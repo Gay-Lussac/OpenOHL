@@ -84,10 +84,12 @@ measured in that run (*Last run: …*).
 | 4. Target usage (%) | 100 % (the most) | the largest usage of a chosen section, as in Choose the members | lower: heavier (80 %: 136 kg instead of 129 kg on the invented outline) | about the same |
 | 4. Keep to the joint-fit limits | on | as in Choose the members; a member without bolts is checked with the largest bolt of the bolt library its leg takes | off: the check alone | none extra |
 | 4. Rounds at most | 10 (at least 2) | as in Choose the members | not settled: the heavier of the last two choices, said | one solve of every case and one trial per section tried, per round |
-| 5. Level 2 to 4 (folded): Lay out the joints too (level 2 to 4) | off | (2026-12-09) one run goes on to level 4: the members created as above (a structure whose members all have a section is sized instead), every joint laid out with the settings the [Lay out joints](joint-layout.md) window starts with, then the loop — each joint left not whole gives the member its ends bolt onto a floor (legs 1 mm wider than now), the members sized again, the joints laid out again ([theory](../theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)) | the best round's file (the most joints whole, then the least member steel); the button becomes **Create and lay out the joints** | one sizing and one layout of every joint per round; the estimate is shown under the fields |
+| 5. Level 2 to 4 (folded): Lay out the joints too (level 2 to 4) | off | (2026-12-09) one run goes on to level 4: the members created as above (a structure whose members all have a section is sized instead), every joint laid out with the settings the [Lay out joints](joint-layout.md) window starts with, then the loop — each joint left not whole (for a reason wider legs can help, below) gives the member its ends bolt onto a floor (legs 1 mm wider than now), the members sized again, the joints laid out again ([theory](../theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)) | the best round's file (the most joints whole, then the least member steel); the button becomes **Create and lay out the joints** | one sizing and one layout of every joint per round; the estimate is shown under the fields |
 | 5. Rounds at most | 3 | after the first layout, at most this many times sized again with the floors and laid out again (0: create and lay out once) | more rounds: more chances for a joint to become whole, never a worse answer (the best round is kept) | one sizing and one layout per round |
+| 5. Orient angles before each layout | off | (2026-12-10) before each round's layout, Design › Orient angles turns the angles of its level 3 file from the tower's shape and its joints' planes (its own defaults, the rolls in the file replaced; joint details given by hand kept); each round says how many it turned ([theory](../theory/member-sizing.md#orient-angles-before-each-layout-question-21)) | measured on eight real towers: from their outlines 1 338 instead of 624 joints whole, 161.6 instead of 149.8 t of member steel; from their real sections 1 425 instead of 694, 152.0 instead of 149.4 t (every tower gained) | about 2.3 to 2.6 times as long (+133 % and +158 % measured: the layout plans many more ends in depth) |
+| 5. Floors only where wider legs help | on | (2026-12-10) a joint left asks its host a floor only where an end is left for a bolt or an edge distance that does not fit, a clash, or no room (not for an end's own roll, plane or length, a form, a value given by hand); a floor is kept into the next round only where its joints laid out better (fewer ends left), else dropped and its member not asked again in the run, each round saying how many it kept and dropped ([theory](../theory/member-sizing.md#floors-only-where-wider-legs-help-question-22)) | measured on eight real towers: from their outlines 624 instead of 753 joints whole, 149.8 instead of 210.5 t of member steel; from their real sections 694 instead of 881, 149.4 instead of 221.3 t (off: every joint left asks, every floor kept) | less (−5 % and −20 % measured) |
 | 5. Time limit (min) | 60 | looked at between the steps: a layout once started runs to its end, a sizing past the limit is stopped; the best round so far is kept, said | a short limit may end before the loop gains | the limit itself |
-| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers from level 2 to 4 (the most a run took per joint), under a minute in seconds, else in minutes with the seconds; the loop often ends sooner (it stops after two rounds in a row that gain no joint whole); after: *Last run: n round(s) laid out, s in all* (measured; the first layout counts as a round) | | |
+| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers from level 2 to 4 (the most a run took per joint), the layout three times as long with Orient angles before each layout, under a minute in seconds, else in minutes with the seconds; the loop often ends sooner (it stops after two rounds in a row that gain no joint whole); after: *Last run: n round(s) laid out, s in all* (measured; the first layout counts as a round) | | |
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
@@ -99,7 +101,7 @@ measured in that run (*Last run: …*).
 | Create again | | runs again with the settings above | | |
 | Cancel, Escape | | closes the window, a run going on stopped; nothing changes | | |
 
-![The window after a level 2 to 4 run on the invented outline: section 5 open with its tick, the rounds and the time limit and the estimate under them, then the report — per round the joints whole and left, the member steel, the groups changed, the floors and the times, the best round marked and why the loop ended — and Apply (the best round)](../images/structure-tools/tool-outline-members-level4.png)
+![The window after a level 2 to 4 run on the invented outline: section 5 open with its tick, the rounds and the time limit, the ticks for Orient angles before each layout (off) and for the floors only where wider legs help (on) and the estimate under them, then the report — per round the joints whole and left, the member steel, the groups changed, the floors and the times, the best round marked and why the loop ended — and Apply (the best round)](../images/structure-tools/tool-outline-members-level4.png)
 
 **What Apply writes**, for each ticked group: every member's `section`;
 the proposed `group` of a member that had none; the `class` (`leg`,
@@ -177,7 +179,11 @@ those of [Choose the members](member-sizing.md#the-command-line):
 `--family role=shape:material` (repeatable), `--replace group`
 (repeatable), `--longest-piece metres` (below), `--heavier-named-only`
 (where the first choice does not solve, only the named members' groups
-start heavier: the rule before 2026-12-09). For many outlines, call
+start heavier: the rule before 2026-12-09), `--heavier-every-try` (where
+the first choice's buckling mode returns to a joint held in one line or one
+plane, go on with the tries up to 12: the rule before 2026-12-10; by
+default refused at once, naming the joint, the members holding it and their
+plane). For many outlines, call
 it once per file from a script.
 
 **From level 2 to level 4** (`--to-level-4`, 2026-12-09): the members
@@ -189,6 +195,12 @@ above; at most `--loop-rounds` (3) rounds after the first layout and
 `--time-limit` minutes (60), and it stops after `--stop-without-gain`
 (2) rounds in a row that gain no joint whole (0: never; 2026-12-09,
 [theory](../theory/member-sizing.md#the-loop-stops-without-gain-question-20));
+`--floors-where-helps true|false` (true: floors only where wider legs
+help, kept where they paid; false: every joint left asks — 2026-12-10,
+[theory](../theory/member-sizing.md#floors-only-where-wider-legs-help-question-22));
+`--orient-angles true|false` (false; true: Orient angles before each
+layout, 2026-12-10,
+[theory](../theory/member-sizing.md#orient-angles-before-each-layout-question-21));
 `--threads` the threads Lay out joints
 plans joints on (0, the default: one per core; the result is the same on
 any number). It prints the estimate first, then per
@@ -238,9 +250,10 @@ said with the family.
   solver names and of every member meeting at the joints its mode moves
   most (2026-12-09) start two sections up in their family at once and it
   is solved again, at most 12 times — said in the notes, in each try's
-  progress and in each such group's First choice (hover). A mode that
-  moves between joints held in one plane is the outline's bracing, not
-  its sections: it stays refused, said
+  progress and in each such group's First choice (hover). A mode
+  returning to a joint held only in one line or one plane is the
+  outline's bracing, not its sections: refused at once (2026-12-10),
+  the joint, the members holding it and their plane named
   ([theory](../theory/outline-members.md#3-the-first-choice)).
 - Where the structure does not solve with a lighter choice, a group goes
   back **half-way** to its first choice each time, not all the way (as in

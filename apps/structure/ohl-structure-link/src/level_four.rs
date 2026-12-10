@@ -46,7 +46,7 @@
 //! runs to its end; the limit is looked at between steps, and a sizing past
 //! the limit is stopped (its round not counted), said.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use ohl_core::budget::{Budget, CancelToken};
@@ -81,6 +81,14 @@ pub const SIZE_S_PER_MEMBER: f64 = 0.04;
 /// estimate is the most a run takes.
 pub const LAYOUT_S_PER_JOINT: f64 = 0.55;
 
+/// (Question 21) The layout's rate with Orient angles before each layout,
+/// times [`LAYOUT_S_PER_JOINT`]: with the ends on their faces the layout
+/// plans many more of them in depth. Measured on the eight towers from
+/// their outlines (2026-12-10): the runs with it took up to 2.3 times the
+/// estimate without it, a layout factor of up to 2.6 (0.4 to 2.6 per
+/// tower); 3 so that the estimate stays the most a run takes.
+pub const ORIENT_LAYOUT_FACTOR: f64 = 3.0;
+
 /// (Question 20) Rounds in a row gaining no joint whole that end the loop,
 /// by default. Measured on eight real towers from their real sections and
 /// from their outlines (2026-12-09): after one such round the next rounds
@@ -104,6 +112,19 @@ pub struct Settings {
     /// before each); [`STOP_WITHOUT_GAIN`] by default; 0: never (the rule
     /// until 2026-12-09, on to the most rounds).
     pub stop_without_gain: usize,
+    /// (Question 22) A floor asked only by a joint left for a reason wider
+    /// legs can help ([`widening_helps`]: a bolt or an edge distance that
+    /// does not fit, a clash, no room), and kept into the next round only
+    /// where its joints laid out better with it (fewer ends left); a floor
+    /// that did not pay is dropped and its member not asked again in the
+    /// run. Off: every joint left asks, every floor kept (the rule until
+    /// 2026-12-10).
+    pub floors_where_helps: bool,
+    /// (Question 21) Orient angles ([`crate::orient_angles`], its own
+    /// defaults, the rolls in the file replaced) on each round's level 3
+    /// file before its layout. Off: the rolls as the file and the sizer
+    /// give them (the rule until 2026-12-10).
+    pub orient: bool,
 }
 
 impl Default for Settings {
@@ -113,8 +134,45 @@ impl Default for Settings {
             rounds: DEFAULT_ROUNDS,
             time_limit: DEFAULT_TIME_LIMIT,
             stop_without_gain: STOP_WITHOUT_GAIN,
+            floors_where_helps: FLOORS_WHERE_HELPS,
+            orient: ORIENT,
         }
     }
+}
+
+/// (Question 22) Floors only where wider legs can help, by default
+/// ([`Settings::floors_where_helps`]).
+pub const FLOORS_WHERE_HELPS: bool = true;
+
+/// (Question 21) Orient angles before each layout, by default
+/// ([`Settings::orient`]).
+pub const ORIENT: bool = false;
+
+/// (Question 22) Whether wider legs of the member an end bolts onto can
+/// help an end left for `reason`: a bolt or an edge distance that does not
+/// fit ([`LeftReason::NotFitAfter`], [`LeftReason::BoltsOffFlange`]), a
+/// clash ([`LeftReason::Clash`], [`LeftReason::ClashLeft`],
+/// [`LeftReason::PlateRunsInto`]), no room ([`LeftReason::PullBack`]). The
+/// others are the end's own roll, plane or length, a form, or a value
+/// given by hand: a wider host does not change them.
+///
+/// [`LeftReason::NotFitAfter`]: crate::left_reasons::LeftReason::NotFitAfter
+/// [`LeftReason::BoltsOffFlange`]: crate::left_reasons::LeftReason::BoltsOffFlange
+/// [`LeftReason::Clash`]: crate::left_reasons::LeftReason::Clash
+/// [`LeftReason::ClashLeft`]: crate::left_reasons::LeftReason::ClashLeft
+/// [`LeftReason::PlateRunsInto`]: crate::left_reasons::LeftReason::PlateRunsInto
+/// [`LeftReason::PullBack`]: crate::left_reasons::LeftReason::PullBack
+pub fn widening_helps(reason: crate::left_reasons::LeftReason) -> bool {
+    use crate::left_reasons::LeftReason as R;
+    matches!(
+        reason,
+        R::NotFitAfter
+            | R::BoltsOffFlange
+            | R::Clash
+            | R::ClashLeft
+            | R::PlateRunsInto
+            | R::PullBack
+    )
 }
 
 /// What the run works on.
@@ -185,9 +243,10 @@ pub struct LevelFour {
 
 /// The estimated processor time of a run on `t` (s): the first sizing and
 /// `rounds + 1` layouts and `rounds` sizings, at the rates measured
-/// ([`CREATE_S_PER_MEMBER`], [`SIZE_S_PER_MEMBER`], [`LAYOUT_S_PER_JOINT`]).
+/// ([`CREATE_S_PER_MEMBER`], [`SIZE_S_PER_MEMBER`], [`LAYOUT_S_PER_JOINT`],
+/// times [`ORIENT_LAYOUT_FACTOR`] with Orient angles before each layout).
 /// The most a run takes when every round runs; the loop often ends sooner.
-pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
+pub fn estimate(t: &StructureType, rounds: usize, orient: bool) -> f64 {
     let members = t.members.len() as f64;
     let joints = t.nodes.len() as f64;
     let bare = t.members.iter().any(|m| m.section.is_none());
@@ -199,7 +258,10 @@ pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
         };
     first
         + rounds as f64 * members * SIZE_S_PER_MEMBER
-        + (rounds + 1) as f64 * joints * LAYOUT_S_PER_JOINT
+        + (rounds + 1) as f64
+            * joints
+            * LAYOUT_S_PER_JOINT
+            * if orient { ORIENT_LAYOUT_FACTOR } else { 1.0 }
 }
 
 /// A processor time `s` (seconds) in words: under a minute in seconds
@@ -336,6 +398,11 @@ pub fn run(
     let mut rounds: Vec<Round> = Vec::new();
     let mut runs: Vec<(String, String, Vec<String>)> = Vec::new();
     let mut no_gain = 0;
+    // (Question 22) The floors raised in the step before, judged after this
+    // round's layout: per member its joints asking, the ends left there
+    // then, its floor before; the members whose floor did not pay.
+    let mut pending: BTreeMap<String, (Vec<String>, usize, Option<f64>)> = BTreeMap::new();
+    let mut refused: BTreeSet<String> = BTreeSet::new();
     let ended;
     let loads = crate::two_plates::Loads {
         table: input.table,
@@ -344,8 +411,35 @@ pub fn run(
     loop {
         // 2. Level 4: the joints laid out.
         let k = rounds.len();
-        progress(&format!("round {}: Lay out joints", k + 1));
         let t1 = Instant::now();
+        // (Question 21) Orient angles first: the rolls from the tower's
+        // shape and its joints' planes (the layout's tool, its defaults).
+        if settings.orient {
+            progress(&format!("round {}: Orient angles", k + 1));
+            match crate::orient_angles(
+                &level3,
+                input.sections,
+                &crate::OrientAsk {
+                    replace_hand: true,
+                    ..Default::default()
+                },
+            ) {
+                Ok(o) => {
+                    notes.push(format!(
+                        "round {}: Orient angles turned {} angle(s) before the layout ({:.0} s)",
+                        k + 1,
+                        o.turned.len(),
+                        o.seconds
+                    ));
+                    level3 = o.text;
+                }
+                Err(e) => notes.push(format!(
+                    "round {}: Orient angles refused ({e}): the rolls as they were",
+                    k + 1
+                )),
+            }
+        }
+        progress(&format!("round {}: Lay out joints", k + 1));
         let ask = crate::RunAsk {
             library: input.sections,
             bolts: input.bolts,
@@ -356,7 +450,13 @@ pub fn run(
         };
         let laid = crate::lay_out_loads(&level3, &ask, Some(&loads))?;
         let share = crate::left_reasons::WholeShare::of_run(&laid);
-        let left: Vec<String> = crate::left_reasons::joints_left_of_run(&laid)
+        let left_joints = crate::left_reasons::joints_left_of_run(&laid);
+        // The ends left per joint left (one where none is named).
+        let ends_left: BTreeMap<String, usize> = left_joints
+            .iter()
+            .map(|j| (j.joint.clone(), j.ends.len().max(1)))
+            .collect();
+        let left: Vec<String> = left_joints
             .iter()
             .map(|j| {
                 format!(
@@ -391,7 +491,45 @@ pub fn run(
             took_size.as_secs_f64(),
             t1.elapsed().as_secs_f64()
         ));
-        let hosts = crate::bigger_members::hosts(&laid, &parse(&laid.text)?, input.sections);
+        // (Question 22) The floors raised before: kept where their joints
+        // laid out better (fewer ends left), else dropped, not asked again.
+        if !pending.is_empty() {
+            let (mut kept, mut dropped) = (0, 0);
+            for (h, (joints, then, before)) in std::mem::take(&mut pending) {
+                let now: usize = joints
+                    .iter()
+                    .map(|j| ends_left.get(j).copied().unwrap_or(0))
+                    .sum();
+                if now < then {
+                    kept += 1;
+                } else {
+                    match before {
+                        Some(b) => floors.insert(h.clone(), b),
+                        None => floors.remove(&h),
+                    };
+                    refused.insert(h);
+                    dropped += 1;
+                }
+            }
+            notes.push(format!(
+                "round {}: {kept} floor(s) raised for it kept (their joints laid out better), \
+                 {dropped} dropped (their joints not better: those members not asked again)",
+                k + 1
+            ));
+        }
+        let ask_all = |_: &crate::left_reasons::LeftJoint| true;
+        let ask_helps =
+            |j: &crate::left_reasons::LeftJoint| j.ends.iter().any(|e| widening_helps(e.reason));
+        let hosts = crate::bigger_members::hosts_asking(
+            &laid,
+            &parse(&laid.text)?,
+            input.sections,
+            if settings.floors_where_helps {
+                &ask_helps
+            } else {
+                &ask_all
+            },
+        );
         runs.push((level3.clone(), laid.text, left));
         if share.left == 0 {
             ended = "every joint the layout can lay out is whole".to_owned();
@@ -437,7 +575,12 @@ pub fn run(
         // 3. The floors: each host one millimetre wider than its legs now.
         let t3 = parse(&level3)?;
         let mut added = 0;
-        for id in hosts.keys() {
+        let mut not_again = 0;
+        for (id, joints) in &hosts {
+            if settings.floors_where_helps && refused.contains(id) {
+                not_again += 1;
+                continue;
+            }
             let Some(leg) = t3
                 .members
                 .iter()
@@ -448,14 +591,32 @@ pub fn run(
             else {
                 continue;
             };
-            let e = floors.entry(id.clone()).or_insert(0.0);
-            if leg + 1e-3 > *e + 1e-9 {
-                *e = leg + 1e-3;
+            let before = floors.get(id).copied();
+            if leg + 1e-3 > before.unwrap_or(0.0) + 1e-9 {
+                if settings.floors_where_helps {
+                    let then = joints
+                        .iter()
+                        .map(|j| ends_left.get(j).copied().unwrap_or(0))
+                        .sum();
+                    pending.insert(id.clone(), (joints.clone(), then, before));
+                }
+                floors.insert(id.clone(), leg + 1e-3);
                 added += 1;
             }
         }
         if added == 0 {
-            ended = "no joint left asks a new floor (each host is at its floor already)".to_owned();
+            ended = if hosts.is_empty() && settings.floors_where_helps {
+                "no joint left asks a floor (none is left for a reason wider legs can help: \
+                 a bolt or an edge distance that does not fit, a clash, no room)"
+                    .to_owned()
+            } else if not_again > 0 {
+                format!(
+                    "no joint left asks a new floor (each host is at its floor already, or its \
+                     floor did not pay before: {not_again} member(s) not asked again)"
+                )
+            } else {
+                "no joint left asks a new floor (each host is at its floor already)".to_owned()
+            };
             break;
         }
         progress(&format!(
@@ -473,7 +634,10 @@ pub fn run(
         let sized = size_once(input, &level3, &s, &sizing_budget(&token), progress);
         done.store(true, std::sync::atomic::Ordering::Relaxed);
         match sized {
-            Ok((text, n, o, _)) => {
+            Ok((text, n, o, words)) => {
+                if let Some(at) = words.find(sizing::FINAL_TAKEN_BACK) {
+                    notes.push(format!("round {}: the sizing: {}", k + 2, &words[at..]));
+                }
                 if n == 0 || text == level3 {
                     ended = "no group changed with the floors".to_owned();
                     break;
@@ -569,10 +733,19 @@ fn size_once(
         .filter(|g| g.from != g.to)
         .map(|g| g.group.name.clone())
         .collect();
-    let words = sizing::summary(&sized)
+    let mut words = sizing::summary(&sized)
         .into_iter()
         .next()
         .unwrap_or_default();
+    // (Question 23) The groups the final run took back, said.
+    if let Some(n) = sized
+        .notes
+        .iter()
+        .find(|n| n.starts_with(sizing::FINAL_TAKEN_BACK))
+    {
+        words.push_str("; ");
+        words.push_str(n);
+    }
     Ok((
         sizing::apply(text, &sized, &names)?,
         names.len(),
