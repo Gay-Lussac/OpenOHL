@@ -1645,9 +1645,11 @@ impl Session {
                 }
             }
             // Settings and library files: every outside route may change.
-            let settings = after
-                .keys()
-                .any(|(k, id)| (*k == Kind::Meta && id != "circuit_starts") || *k == Kind::Library);
+            let settings = after.keys().any(|(k, id)| {
+                (*k == Kind::Meta && id != "circuit_starts")
+                    || *k == Kind::Library
+                    || matches!(k, Kind::System | Kind::Circuit | Kind::StructureGroup)
+            });
             if settings {
                 let all: BTreeSet<String> = self.line.routes.iter().map(|r| r.id.clone()).collect();
                 let outside_r = ctx.outside_of(&all);

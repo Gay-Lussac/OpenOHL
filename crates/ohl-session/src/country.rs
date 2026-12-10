@@ -49,6 +49,28 @@ use crate::Kind;
 /// library).
 pub const REFERENCED_KINDS: [&str; 4] = ["cables", "structures", "insulators", "objects"];
 
+/// The library kinds a computation reads, enforced for a network by
+/// default (O17, C3's question 6; question 12, decided 2026-12-10): locked
+/// on a new network (`ohl network init`; additions by request), listed
+/// where an existing network leaves one unlocked (never locked silently).
+/// Not by default: costs, field plans, sheet templates.
+pub const ENFORCED_KINDS: [&str; 14] = [
+    "cables",
+    "structures",
+    "insulators",
+    "objects",
+    "weather",
+    "loadcases",
+    "rules",
+    "galloping",
+    "ambient",
+    "poles",
+    "femodels",
+    "sections",
+    "bolts",
+    "loads",
+];
+
 /// An entry of a library file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
