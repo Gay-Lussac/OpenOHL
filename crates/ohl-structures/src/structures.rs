@@ -359,8 +359,13 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// detailing practice's values for the member sizer (`[layout_practice.sizing]`
 /// `longest_piece` and `[layout_practice.classes.<class>]` `steel`:
 /// [`LAYOUT_PRACTICE_SIZING_VERSION`]); a file is written at 38 only when its
-/// practice gives one.
-pub const STRUCTURE_FILE_VERSION: u32 = 38;
+/// practice gives one. Version 39 (2026-12-10, the automatic joint
+/// layout's L34, question 77) adds a crossing bolt — one bolt where two
+/// members' runs cross, each running on through the joint as one part
+/// (`[[crossing]]`: [`StructureType::crossings`],
+/// [`crate::connections::CROSSING_VERSION`]); a file is written at 39 only
+/// when it has one.
+pub const STRUCTURE_FILE_VERSION: u32 = 39;
 
 /// The structure file version of the detailing practice's values for the
 /// member sizer (`[layout_practice.sizing]` `longest_piece`,
@@ -1470,6 +1475,11 @@ pub struct StructureType {
     /// (2026-11-05, still version 9).
     #[serde(rename = "splice", default)]
     pub splices: Vec<crate::connections::TypeSplice>,
+    /// Version 39 (2026-12-10, the automatic joint layout's L34, question
+    /// 77): crossing bolts, one where two members' runs cross at a joint
+    /// ([`crate::connections::TypeCrossing`]).
+    #[serde(rename = "crossing", default)]
+    pub crossings: Vec<crate::connections::TypeCrossing>,
     /// Version 11 (decided 2026-11-11): the calculation takes the joint
     /// details — each member end's eccentricity, restraint and bolts from
     /// its `[[connection]]`, a connection's `shift` as a rigid end offset.

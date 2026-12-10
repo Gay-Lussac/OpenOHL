@@ -797,3 +797,91 @@ fn a_plates_own_bolts_onto_a_second_member_are_read() {
     );
     assert!(parse(&text.replace("version = 26", &newer)).is_err());
 }
+
+/// The leg L1–L2 and a horizontal H1–H2 crossing it at N2, each running
+/// on through N2 as one part, and `extra`.
+fn crossing(extra: &str) -> String {
+    in_line(&format!(
+        "[[node]]\nid = \"N5\"\npoint = [\"-4 m\", \"0 m\", \"5 m\"]\n\
+         [[node]]\nid = \"N6\"\npoint = [\"4 m\", \"0 m\", \"5 m\"]\n\
+         [[member]]\nid = \"H1\"\nnodes = [\"N5\", \"N2\"]\nsection = \"L100\"\n\
+         [[member]]\nid = \"H2\"\nnodes = [\"N2\", \"N6\"]\nsection = \"L100\"\n\
+         [[connection]]\nmember = \"L1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"L2\"\n\
+         [[connection]]\nmember = \"H1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"H2\"\n\
+         {extra}"
+    ))
+}
+
+/// A crossing bolt (`[[crossing]]`, version 39, 2026-12-10; question 77):
+/// read with its members, bolt and packing; wrong ones refused or said
+/// and kept; a file without one reads as before (none).
+#[test]
+fn a_crossing_bolt_is_read_between_two_runs() {
+    assert_eq!(crate::connections::CROSSING_VERSION, 39);
+    const { assert!(crate::structures::STRUCTURE_FILE_VERSION >= 39) };
+    const X: &str = "[[crossing]]\njoint = \"N2\"\nmembers = [\"L1\", \"H2\"]\n\
+        bolts = { count = 1, diameter = \"16 mm\", grade = \"8.8\" }\npacking = \"5 mm\"\n";
+    let t = parse(&crossing(X)).unwrap();
+    assert_eq!(t.crossings.len(), 1);
+    let c = &t.crossings[0];
+    assert_eq!(c.joint, "N2");
+    assert_eq!(c.members, vec!["L1".to_owned(), "H2".to_owned()]);
+    assert_eq!(c.bolts.count, 1);
+    assert!((c.bolts.diameter.unwrap().si() - 0.016).abs() < 1e-12);
+    assert!((c.packing.unwrap().si() - 0.005).abs() < 1e-12);
+    assert!(
+        t.connection_notes().is_empty(),
+        "{:?}",
+        t.connection_notes()
+    );
+    // Without a packing: the legs touch.
+    let touch = parse(&crossing(&X.replace("packing = \"5 mm\"\n", ""))).unwrap();
+    assert_eq!(touch.crossings[0].packing, None);
+    // Refused: one member, the same twice, no bolt, a packing of 0, given twice.
+    for (bad, why) in [
+        (X.replace("[\"L1\", \"H2\"]", "[\"L1\"]"), "two members"),
+        (
+            X.replace("[\"L1\", \"H2\"]", "[\"L1\", \"L1\"]"),
+            "two members",
+        ),
+        (X.replace("count = 1", "count = 0"), "count above 0"),
+        (X.replace("\"5 mm\"", "\"0 mm\""), "packing"),
+        (
+            format!("{X}{}", X.replace("[\"L1\", \"H2\"]", "[\"H2\", \"L1\"]")),
+            "given twice",
+        ),
+    ] {
+        let e = parse(&crossing(&bad)).unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
+    // Said and kept: one run, a member not running on, not meeting there.
+    let one_run = parse(&crossing(&X.replace("\"H2\"]", "\"L2\"]"))).unwrap();
+    assert!(
+        one_run
+            .connection_notes()
+            .iter()
+            .any(|n| n.contains("one run")),
+        "{:?}",
+        one_run.connection_notes()
+    );
+    let diagonal = parse(&crossing(&X.replace("\"H2\"]", "\"D1\"]"))).unwrap();
+    assert!(
+        diagonal
+            .connection_notes()
+            .iter()
+            .any(|n| n.contains("D1 does not run on through")),
+        "{:?}",
+        diagonal.connection_notes()
+    );
+    let elsewhere = parse(&crossing(&X.replace("joint = \"N2\"", "joint = \"N3\""))).unwrap();
+    assert!(
+        elsewhere
+            .connection_notes()
+            .iter()
+            .any(|n| n.contains("does not meet at joint N3")),
+        "{:?}",
+        elsewhere.connection_notes()
+    );
+    // Every file before version 39: no crossing, as before.
+    assert!(parse(&crossing("")).unwrap().crossings.is_empty());
+}

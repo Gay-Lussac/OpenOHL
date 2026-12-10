@@ -2024,6 +2024,88 @@ fn a_plates_own_bolts_onto_the_leg_are_written() {
     assert!(read(&doc).plates[0].leg_bolts.is_none());
 }
 
+/// A crossing bolt (`[[crossing]]`, version 39, 2026-12-10; question 77):
+/// written with the file raised to 39, read back, replaced for the same
+/// pair, removed (the file as it was, its version kept); a member not
+/// running on, the two of one run and a packing of 0 refused.
+#[test]
+fn a_crossing_bolt_is_written_read_back_and_removed() {
+    use crate::connection_edits::{CrossingBolt, set_crossing};
+    let text = "format = \"ohl-structure\"\nversion = 9\nid = \"T\"\nname = \"t\"\n\
+        kind = \"lattice\"\n\
+        [[node]]\nid = \"N1\"\npoint = [\"0 m\", \"0 m\", \"0 m\"]\nsupport = \"fixed\"\n\
+        [[node]]\nid = \"N2\"\npoint = [\"0 m\", \"0 m\", \"5 m\"]\n\
+        [[node]]\nid = \"N3\"\npoint = [\"0 m\", \"0 m\", \"10 m\"]\n\
+        [[node]]\nid = \"N5\"\npoint = [\"-4 m\", \"0 m\", \"5 m\"]\n\
+        [[node]]\nid = \"N6\"\npoint = [\"4 m\", \"0 m\", \"5 m\"]\n\
+        [[member]]\nid = \"L1\"\nnodes = [\"N1\", \"N2\"]\nsection = \"L100\"\n\
+        [[member]]\nid = \"L2\"\nnodes = [\"N2\", \"N3\"]\nsection = \"L100\"\n\
+        [[member]]\nid = \"H1\"\nnodes = [\"N5\", \"N2\"]\nsection = \"L100\"\n\
+        [[member]]\nid = \"H2\"\nnodes = [\"N2\", \"N6\"]\nsection = \"L100\"\n\
+        [[member]]\nid = \"D1\"\nnodes = [\"N5\", \"N3\"]\nsection = \"L100\"\n\
+        [[connection]]\nmember = \"L1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"L2\"\n\
+        [[connection]]\nmember = \"H1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"H2\"\n";
+    let mut doc: DocumentMut = text.parse().unwrap();
+    let t = read(&doc);
+    let b = CrossingBolt {
+        members: ["L1", "H2"],
+        count: 1,
+        diameter: 0.016,
+        grade: Some("8.8"),
+        packing: Some(0.005),
+    };
+    set_crossing(&mut doc, &t, "N2", ["L1", "H2"], Some(&b)).unwrap();
+    assert_eq!(
+        doc["version"].as_integer(),
+        Some(i64::from(ohl_structures::connections::CROSSING_VERSION))
+    );
+    let t2 = read(&doc);
+    assert_eq!(t2.crossings.len(), 1);
+    assert!((t2.crossings[0].packing.unwrap().si() - 0.005).abs() < 1e-9);
+    assert!(
+        t2.connection_notes().is_empty(),
+        "{:?}",
+        t2.connection_notes()
+    );
+    // The same pair again, either order: replaced, the legs touching.
+    let touch = CrossingBolt {
+        members: ["H2", "L1"],
+        packing: None,
+        ..b
+    };
+    set_crossing(&mut doc, &t2, "N2", ["H2", "L1"], Some(&touch)).unwrap();
+    let t3 = read(&doc);
+    assert_eq!(t3.crossings.len(), 1);
+    assert_eq!(t3.crossings[0].packing, None);
+    // Refused.
+    for (m, bad) in [
+        (["L1", "D1"], b),
+        (["L1", "L2"], b),
+        (
+            ["L1", "H2"],
+            CrossingBolt {
+                packing: Some(0.0),
+                ..b
+            },
+        ),
+        (["L1", "H2"], CrossingBolt { count: 0, ..b }),
+    ] {
+        let bad = CrossingBolt { members: m, ..bad };
+        assert!(
+            set_crossing(&mut doc, &t3, "N2", m, Some(&bad)).is_err(),
+            "{m:?}"
+        );
+    }
+    // Removed: the file's tables as they were (its version raised stays).
+    set_crossing(&mut doc, &t3, "N2", ["H2", "L1"], None).unwrap();
+    assert!(read(&doc).crossings.is_empty());
+    assert_eq!(
+        doc.to_string().replace("version = 39", "version = 9"),
+        text,
+        "the file as it was"
+    );
+}
+
 /// The plates taken out in one pass leave the file `remove_plate` of each
 /// leaves, and the connections' index moved along is the index read again
 /// (speed only, 2026-11-28: the automatic layout on a tower laid out

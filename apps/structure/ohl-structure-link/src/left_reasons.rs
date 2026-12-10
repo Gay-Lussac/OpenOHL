@@ -395,6 +395,10 @@ pub struct NothingKinds {
     /// The rest: only members the layout does not lay out (a built-up
     /// member's, an end given by hand…).
     pub other: usize,
+    /// (O44 L34, question 77, [`crate::LayoutSettings::crossing_bolt`]) Of
+    /// the crossings, those with a crossing bolt written by the run (not
+    /// drawn in the joint details nor checked yet: not counted whole).
+    pub crossing_bolted: usize,
 }
 
 impl NothingKinds {
@@ -445,6 +449,10 @@ impl NothingKinds {
                 self.crossing,
                 "crossing(s) of members running through with no bolt in the file",
             ),
+            (
+                self.crossing_bolted,
+                "crossing(s) with a crossing bolt written (not drawn nor checked yet)",
+            ),
             (self.onto_nothing, "with an end bolting onto nothing there"),
             (self.other, "with only members the layout does not lay out"),
         ]
@@ -468,7 +476,15 @@ impl WholeShare {
             .iter()
             .filter(|o| !o.whole() && o.plan.ends.is_empty() && o.plan.hand_members.is_empty())
         {
-            kinds.add(&o.plan.left);
+            if o.plan
+                .notes
+                .iter()
+                .any(|n| n.starts_with(crate::crossing_bolt::CROSSING_WRITTEN))
+            {
+                kinds.crossing_bolted += 1;
+            } else {
+                kinds.add(&o.plan.left);
+            }
         }
         Self {
             whole,
