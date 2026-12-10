@@ -1436,6 +1436,13 @@ pub fn apply_copy(data: &RightsData, command: &RightsCommand) -> RightsData {
                 r.protected = protected.unwrap_or(r.protected);
             }
         }
+        RightsCommand::LockParameter { name, locked } => {
+            if *locked {
+                d.locked_parameters.insert(name.clone());
+            } else {
+                d.locked_parameters.remove(name);
+            }
+        }
         RightsCommand::ReissueInvitation { .. }
         | RightsCommand::MapIdentity { .. }
         | RightsCommand::UnmapIdentity { .. } => {}
@@ -1499,6 +1506,14 @@ pub fn what_changes(data: &RightsData, command: &RightsCommand) -> WhatChanges {
         RightsCommand::AddUser { name, .. } if !data.users.contains_key(name) => out.notes.push(
             format!("{name} becomes a user of the network (no rights yet)"),
         ),
+        RightsCommand::LockParameter { name, locked } => out.notes.push(if *locked {
+            format!(
+                "route parameter {name} locked for the network: a route's own may no longer \
+                 differ from its model's, unless changed by a network admin"
+            )
+        } else {
+            format!("route parameter {name} unlocked: each route may carry its own")
+        }),
         RightsCommand::ReissueInvitation { name } => out.notes.push(format!(
             "every older invitation of {name} is refused from now on; {name} is let go if \
              connected"

@@ -178,6 +178,11 @@ pub struct Route {
     /// ([`crate::Fields`]).
     #[serde(default, skip_serializing_if = "crate::Fields::is_empty")]
     pub fields: crate::Fields,
+    /// Its own parameters (line file version 28; roadmap O17, the one
+    /// country-wide model's C3): the criteria its sections are solved and
+    /// checked under ([`crate::parameters`]). None: the line's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<crate::parameters::Parameters>,
 }
 
 impl Route {
@@ -190,6 +195,7 @@ impl Route {
             legacy_alignment: Vec::new(),
             legacy_structures: None,
             fields: crate::Fields::new(),
+            parameters: None,
         }
     }
 

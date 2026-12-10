@@ -11923,7 +11923,8 @@ or three, L four or more. The phases, in order:
            protected main line); a built route's pins only by whoever may
            review it whole → yes (*taken*); per-route pins are C3's.
 
-      - [ ] C3 Parameters per route (L; new questions 6–8 first): each
+      - [ ] C3 Parameters per route (L; new questions 6–8 decided
+        2026-12-10; part 1 built, part 2 open): each
         route's parameters and pins, library sets, the network-enforced
         kinds and locks, structure groups, systems, circuits and circuit
         starts as objects; the desktop format step and the solvers taking
@@ -11939,6 +11940,88 @@ or three, L four or more. The phases, in order:
         model read again after a command not kept (2.4 s; 15–19 s) —
         become a route's here (its settings and pins, their rows
         objects); no step of their own before.
+        **Decision (2026-12-10):** "Yes go ahead but we'll put the
+        structure part on hold after that to focus on the line design for
+        a bit" — new question 7 (the engine change) as recommended.
+        **Decision (2026-12-10):** "Unless it's very critical go ahead
+        with recommendations" — new questions 6 and 8 as recommended.
+        **Part 1 built 2026-12-10** (in active development, not approved
+        yet; [theory](docs/theory/route-parameters.md),
+        [user guide](docs/user-guide/route-parameters.md),
+        [decision log](docs/development/decisions.md#2026-12-10-decided-and-built-c3-parameters-per-route-part-1-o17)):
+        - **A route's own parameters** (`Route.parameters`: Creep-Stretch,
+          the bimetallic conductor model, the calculation options, the
+          default values, the electrical settings), part of the route's
+          object — its history keeps them; **line file version 28**,
+          written only by a line with a route carrying them (every file of
+          today reads and writes as before); OHL XML carries them in the
+          `<route>` (`<parameters>`).
+        - **The solvers** (question 7): each section under the set of the
+          routes all its structures share (else of every route of its
+          structures), the line solved once per set governing a section
+          (`ohl_line::parameters::per_set`: every line solve and the live
+          solve); a line whose routes carry no set of their own solves as
+          before, bit for bit; one set on every route solves as the line
+          with that set (random assignments tested). A section on routes
+          of different sets, or solved together with one of another set
+          (an assembly, a spacer, a jumper; a shared tower at levels 3 and
+          4), solved under each: the **wire clearances** check it under
+          each, the worst governing; the structure loads and the fields
+          say NOT ON THE SAFE SIDE where they take the own routes' set only
+          (the envelope there is decision 10, part 2).
+        - **Line › Criteria › Parameters per route…**: a route given a
+          copy of the line's or of a chosen route's set (question 8; none
+          copied silently), or taking the line's again; the Criteria
+          windows edit the set of the one route worked on (View › Working
+          on) when it carries its own.
+        - **Measured** (synthetic country, 12 000 pylons, from scratch):
+          two sets 442 s against 223 s for one whole solve, a tower moved
+          6.9 s against 4.6 s ([performance](docs/development/performance.md#parameters-per-route-c3-part-1-2026-12-10)).
+        - **Locks** (question 6): `ohl network rights lock-parameter
+          NAME [--unlock]` (network admins; `net_meta`
+          `locked_parameters`, no schema step — C4's stays 10); a
+          command leaving a route's own set differing from the model's on
+          a locked parameter refused unless by a network admin.
+        - **Not built yet** (part 2): question 6's library kinds enforced
+          by default (question 12), the settings rows as objects and C1's
+          question 3's measures (structure groups, systems, circuits,
+          circuit starts), pins and library sets per route on the
+          network, decisions 10–14 below (9 needs nothing built).
+
+        **Questions 9–15 of C3** (asked 2026-12-10). **Decision
+        (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — all seven taken as recommended:
+        - **9. The structures' reference case** stays the line's (the
+          network's) for every route — a reference state per set would
+          need the reference check once per set — until a route needs its
+          own.
+        - **10. The envelope in the structure loads and the fields** (now
+          NOT ON THE SAFE SIDE notes): each structure where a section of
+          several sets hangs computed again under each other set, the
+          largest usage kept and named; the fields per span with the
+          electrical settings of the span's routes. Part 2.
+        - **11. The cost at scale** (one solve of the whole line per set: a
+          country of 147 routes each with its own set, 147 solves): each
+          set solved only on the part of the line it governs (the sections
+          it governs and what solving them reads, `line_part`), its
+          equality to the whole solve tested and measured at 12 000 and
+          50 000 pylons. Part 2.
+        - **12. Question 6's library kinds enforced by default:** locked on
+          a new network (`ohl network init`) and listed at C8's migration;
+          never an existing network's unlocked kind locked silently.
+        - **13. A parameter locked for the network changed on the model**
+          by a network admin: the routes whose own set carries it updated
+          in the same command (else a designer's next change to such a
+          route is refused).
+        - **14. The check windows' own settings** among the default values
+          (the clearances' wind step, vertical band and search margin, the
+          zones' width and depth): the finest of the sets of the sections
+          checked (conservative) rather than the line's.
+        - **15. Part 2's order:** the settings rows as objects with C1's
+          question 3 measured first (structure groups, systems, circuits
+          and circuit starts; the circuits' row held 1.1 s at 12 000
+          pylons), then question 6's library kinds (12), pins and library
+          sets per route, then questions 10, 11, 13 and 14.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
@@ -12057,6 +12140,12 @@ or three, L four or more. The phases, in order:
          bit).
       8. (C3) A new route offered a copy of a chosen route's parameters, on
          the server and on the desktop (none copied silently)? → yes.
+      **Decision (2026-12-10):** "Yes go ahead but we'll put the structure
+      part on hold after that to focus on the line design for a bit" —
+      question 7 as recommended; **Decision (2026-12-10):** "Unless it's
+      very critical go ahead with recommendations" — questions 6 and 8 as
+      recommended. Part 1 built under C3 above; question 6's library kinds
+      enforced by default are part 2 (C3's question 12).
 - [ ] **Versions per route (plan 2026-12-09)** — a plan, approved
   2026-12-09 (decision at item 13); nothing built yet. Asked (2026-12-09): "i was just thinking
   that the versionning for models should be reworked. it should be per

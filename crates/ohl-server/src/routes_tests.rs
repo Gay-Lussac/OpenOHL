@@ -367,3 +367,118 @@ fn routes_decide_rights_and_protection_on_the_server() {
     drop((rita, lena, max, admin_j));
     server.stop();
 }
+
+/// C3 (decided 2026-12-10, question 6): a route parameter locked for the
+/// network by a network admin — a designer's route may carry its own set
+/// differing on unlocked parameters only; a network admin's change passes;
+/// only network admins lock.
+#[test]
+fn a_locked_parameter_keeps_routes_to_the_models() {
+    let Some((_cluster, url)) = one_model("locks", 400) else {
+        return;
+    };
+    let code = "CH".to_owned();
+    let net = Network::connect(&url).unwrap();
+    let s = Session::open_on(Box::new(net.store(&code).unwrap()), &code).unwrap();
+    let line = s.line().clone();
+    drop(s);
+    let r1 = line.routes[0].clone();
+    add_user(&net, "rita", "designer", route_scope(&r1.id));
+    drop(net);
+    let e = admin(
+        &url,
+        "rita",
+        R::LockParameter {
+            name: "solver".into(),
+            locked: true,
+        },
+    )
+    .unwrap_err();
+    assert!(e.contains("network admin"), "{e}");
+    let e = admin(
+        &url,
+        "admin",
+        R::LockParameter {
+            name: "no such".into(),
+            locked: true,
+        },
+    )
+    .unwrap_err();
+    assert!(e.contains("no route parameter"), "{e}");
+    admin(
+        &url,
+        "admin",
+        R::LockParameter {
+            name: "solver".into(),
+            locked: true,
+        },
+    )
+    .unwrap();
+    let rights = Network::connect(&url).unwrap().rights().unwrap();
+    assert!(rights.locked_parameters.contains("solver"));
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let join = |who: &str| {
+        let j = join_network(
+            &server.invitation_for(who),
+            who,
+            &NetJoin::default(),
+            &mut |_| {},
+        )
+        .unwrap();
+        pump(&j, &mut Vec::new(), |m| matches!(m, ServerMsg::Network(_)));
+        j
+    };
+    let mut next = 0u64;
+    let mut ask = |j: &crate::client::Joined, op: Op| -> Result<String, String> {
+        next += 1;
+        let id = next;
+        j.link
+            .send(ClientMsg::RequestOn {
+                id,
+                model: code.clone(),
+                op,
+                line: "main".into(),
+            })
+            .unwrap();
+        let got = pump(
+            j,
+            &mut Vec::new(),
+            |x| matches!(x, ServerMsg::Response { id: i, .. } if *i == id),
+        );
+        match got.last() {
+            Some(ServerMsg::Response { result, .. }) => result.clone(),
+            other => Err(format!("no answer: {other:?}")),
+        }
+    };
+    let put = |p: ohl_line::parameters::Parameters| {
+        let mut r = r1.clone();
+        r.parameters = Some(p);
+        Op::Do {
+            command: Command::Put {
+                kind: Kind::Route,
+                id: r.id.clone(),
+                value: serde_json::to_value(&r).unwrap(),
+                ord: None,
+            },
+        }
+    };
+    let rita = join("rita");
+    let admin_j = join("admin");
+    // Differing on the defaults (unlocked): passes.
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 0.5;
+    ask(&rita, put(p.clone())).unwrap();
+    // On the calculation options (locked): refused, by name.
+    let mut q = p.clone();
+    q.solver.blocks = match q.solver.blocks {
+        ohl_line::InTheBlocks::Sheaves => ohl_line::InTheBlocks::EqualH,
+        _ => ohl_line::InTheBlocks::Sheaves,
+    };
+    let e = ask(&rita, put(q.clone())).unwrap_err();
+    assert!(
+        e.contains("Calculation options") && e.contains("locked"),
+        "{e}"
+    );
+    // A network admin's change passes.
+    ask(&admin_j, put(q)).unwrap();
+}

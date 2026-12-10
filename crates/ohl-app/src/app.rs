@@ -438,6 +438,8 @@ pub struct Ready {
     pub merge_cases: crate::merge_cases::MergeCasesWindow,
     /// Line › Criteria › Bimetallic conductor model, when open: the choice.
     pub bimetallic_window: Option<ohl_cables::BimetallicModel>,
+    /// Line › Criteria › Parameters per route (O17, C3).
+    pub route_parameters: crate::route_parameters::Window,
     /// Line › Criteria › Calculation options (a draft while open).
     pub solver_window: Option<ohl_line::SolverOptions>,
     /// The line's reference state of the structures: its solve, its
@@ -634,6 +636,7 @@ impl Ready {
             structure_groups: Default::default(),
             merge_cases: Default::default(),
             bimetallic_window: None,
+            route_parameters: Default::default(),
             solver_window: None,
             structure_reference: Default::default(),
             circuit_join: None,
@@ -2999,11 +3002,16 @@ impl App {
             ready.go_to_all(spans);
         }
         if let Some(settings) = out.settings {
-            let command = ready
-                .model
-                .editing
-                .as_ref()
-                .map(|e| e.session.electrical_command(settings));
+            let command =
+                crate::route_parameters::route_command(&ready.model, |p| p.electrical = settings)
+                    .unwrap_or_else(|| {
+                        ready
+                            .model
+                            .editing
+                            .as_ref()
+                            .map(|e| e.session.electrical_command(settings))
+                            .map_err(Clone::clone)
+                    });
             if let Ok(command) = command {
                 ready.perform(crate::edit::Action::Command {
                     what: "electrical settings".into(),

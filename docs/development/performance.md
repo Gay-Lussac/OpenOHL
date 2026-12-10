@@ -1851,6 +1851,42 @@ What it shows:
   with any choice — the network's working sets are the way to work on a
   country (phase 12); noted for C10.
 
+## Parameters per route, C3 part 1 (2026-12-10)
+
+Each route may carry its own parameters (roadmap O17, C3;
+[theory](../theory/route-parameters.md)); a line whose sections take
+several sets is solved once per set governing a section. Measured on the
+synthetic country (`route_parameters_on_a_country` in `ohl-synth`,
+build profile `bench-fast`), every other route given a set of its own
+(the strings' stiffness a quarter of the line's), against the same
+country with one set; each step from scratch (the memos and the
+jumpers' cut lengths forgotten before it, so no step finds what an
+earlier one worked out); the machine shared, load 7–16:
+
+```bash
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+  route_parameters_on_a_country -- --nocapture
+```
+
+| Pylons (routes, sections) | Sections under several sets | The sets found | Whole solve, one set | One set on every route | Two sets | A tower moved, one set | Two sets |
+|---|---|---|---|---|---|---|---|
+| 300 (4, 1 378) | 98 | 6.7 ms | 6.6 s | 6.6 s | 13.1 s | 0.46 s | 0.85 s |
+| 12 000 (147, 50 936) | 8 909 | 312 ms | 223 s | 221 s | 442 s | 4.6 s | 6.9 s |
+
+- **One set on every route** costs what the line costs: the routes'
+  sets equal, the line is solved once (the sets found: one).
+- **Two sets** cost two whole solves (each set's solve solves every
+  section, the results of the sections it does not govern set aside),
+  a move about one and a half to two times one set's (each set's solve
+  brought up to date; the sets found again at each edit: 312 ms at
+  12 000 pylons). Every result equals the line solved with each
+  section's set, bit for bit (the test's oracle).
+- A line whose routes carry no set of their own is solved as before
+  (one test of its routes).
+- Open (C3's question 11, part 2): each set solved only on the part of
+  the line it governs, so that a country of many sets costs about what
+  one set costs.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

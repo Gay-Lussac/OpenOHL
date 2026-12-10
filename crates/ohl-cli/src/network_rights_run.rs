@@ -236,6 +236,21 @@ pub enum RightsCommandArgs {
         #[arg(long)]
         user: String,
     },
+    /// C3: a route parameter locked (or with --unlock unlocked) for the
+    /// whole network (network admins): a route's own set may then not
+    /// differ from its model's on it, unless changed by a network admin.
+    /// The names: creep_stretch, bimetallic, solver, defaults, electrical.
+    LockParameter {
+        /// The parameter.
+        name: String,
+        /// Unlock it.
+        #[arg(long)]
+        unlock: bool,
+        #[arg(long)]
+        database: Option<String>,
+        #[arg(long)]
+        user: String,
+    },
     /// Take an assignment away (by its number, as listed).
     Unassign {
         id: i64,
@@ -509,6 +524,19 @@ pub fn run(command: RightsCommandArgs) -> Result<(), String> {
                 deny,
                 scope: scope.scope()?,
                 note,
+            },
+        ),
+        RightsCommandArgs::LockParameter {
+            name,
+            unlock,
+            database,
+            user,
+        } => change(
+            database,
+            &user,
+            RightsCommand::LockParameter {
+                name,
+                locked: !unlock,
             },
         ),
         RightsCommandArgs::Unassign { id, database, user } => {

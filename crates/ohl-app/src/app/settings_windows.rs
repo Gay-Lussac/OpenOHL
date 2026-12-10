@@ -66,6 +66,7 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
                 "Bimetallic conductor model",
                 crate::guides::BIMETALLIC,
             );
+            crate::route_parameters::for_label(ui, &r.model);
             ui.label(
                 "The outer strands of a bimetallic conductor (e.g. aluminium over steel) expand \
                  more with heat than the core: above a transition temperature they carry no more \
@@ -145,11 +146,14 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
         {
             draft.max_virtual_compression = None;
         }
-        let command = r
-            .model
-            .editing
-            .as_ref()
-            .map(|e| e.session.bimetallic_command(draft));
+        let command = crate::route_parameters::route_command(&r.model, |p| p.bimetallic = draft)
+            .unwrap_or_else(|| {
+                r.model
+                    .editing
+                    .as_ref()
+                    .map(|e| e.session.bimetallic_command(draft))
+                    .map_err(Clone::clone)
+            });
         if let Ok(command) = command {
             r.perform(crate::edit::Action::Command {
                 what: "bimetallic conductor model".into(),
@@ -191,6 +195,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             said = crate::help::guide_button(ui, "Default values", crate::guides::DEFAULT_VALUES);
+            crate::route_parameters::for_label(ui, &r.model);
             ui.label(
                 "What new objects start with in this project, and what the calculations take \
                  where an object, a cable, a weather or ambient case or a rule file gives no \
@@ -305,7 +310,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
                 ok = ui
                     .add_enabled(
                         r.model.can_edit().is_ok()
-                            && draft != r.model.line.defaults
+                            && draft != crate::route_parameters::current(&r.model).defaults
                             && draft.validate().is_ok(),
                         egui::Button::new("OK"),
                     )
@@ -314,11 +319,14 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
             });
         });
     if ok {
-        let command = r
-            .model
-            .editing
-            .as_ref()
-            .map(|e| e.session.defaults_command(draft));
+        let command = crate::route_parameters::route_command(&r.model, |p| p.defaults = draft)
+            .unwrap_or_else(|| {
+                r.model
+                    .editing
+                    .as_ref()
+                    .map(|e| e.session.defaults_command(draft))
+                    .map_err(Clone::clone)
+            });
         if let Ok(command) = command {
             r.perform(crate::edit::Action::Command {
                 what: "default values".into(),
@@ -381,6 +389,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
                 "Calculation options",
                 crate::guides::CALCULATION_OPTIONS,
             );
+            crate::route_parameters::for_label(ui, &r.model);
             // Scrolled, its OK and Cancel always in view (2026-11-15: the
             // window grew past a small screen).
             let tall = ui.ctx().content_rect().height() * 0.55;
@@ -666,7 +675,8 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             ui.horizontal(|ui| {
                 ok = ui
                     .add_enabled(
-                        r.model.can_edit().is_ok() && draft != r.model.line.solver,
+                        r.model.can_edit().is_ok()
+                            && draft != crate::route_parameters::current(&r.model).solver,
                         egui::Button::new("OK"),
                     )
                     .clicked();
@@ -674,11 +684,14 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             });
         });
     if ok {
-        let command = r
-            .model
-            .editing
-            .as_ref()
-            .map(|e| e.session.solver_command(draft));
+        let command = crate::route_parameters::route_command(&r.model, |p| p.solver = draft)
+            .unwrap_or_else(|| {
+                r.model
+                    .editing
+                    .as_ref()
+                    .map(|e| e.session.solver_command(draft))
+                    .map_err(Clone::clone)
+            });
         if let Ok(command) = command {
             r.perform(crate::edit::Action::Command {
                 what: "calculation options".into(),
@@ -710,6 +723,7 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
         .default_width(520.0)
         .show(ctx, |ui| {
             said = crate::help::guide_button(ui, "Creep-Stretch", crate::guides::CREEP_STRETCH);
+            crate::route_parameters::for_label(ui, &r.model);
             ui.strong("Weather case for final after creep");
             ui.label(
                 egui::RichText::new(
@@ -786,11 +800,15 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
         });
     if ok {
         draft.load_cases.dedup();
-        let command = r
-            .model
-            .editing
-            .as_ref()
-            .map(|e| e.session.creep_stretch_command(draft.clone()));
+        let command =
+            crate::route_parameters::route_command(&r.model, |p| p.creep_stretch = draft.clone())
+                .unwrap_or_else(|| {
+                    r.model
+                        .editing
+                        .as_ref()
+                        .map(|e| e.session.creep_stretch_command(draft.clone()))
+                        .map_err(Clone::clone)
+                });
         if let Ok(command) = command {
             r.perform(crate::edit::Action::Command {
                 what: "creep-stretch weather cases".into(),

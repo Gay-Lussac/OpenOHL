@@ -20,19 +20,20 @@ fn small(seed: u64) -> Country {
 /// that number (the hashes with the version set back to 23 are those of
 /// before, checked); so did version 25 (2026-12-06, set back to 24:
 /// those of before, checked), version 26 (2026-12-06, the sections'
-/// display settings; set back to 25: those of before, checked) and
+/// display settings; set back to 25: those of before, checked),
 /// version 27 (2026-12-08, the strings' ratings kind; set back to 26:
-/// those of before, checked).
+/// those of before, checked) and version 28 (2026-12-10, the routes' own
+/// parameters; set back to 27: those of before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "072ba3d0b9c19167c194909e439b5e63657dd2de9ced99ddf4bd5d825c9c1072",
+            "8824818a7fc00a10ff1e77d364c3ee31fd4f037b573311f655d80a6241a44a62",
         ),
         (
             2,
-            "d959f309a5ad4dda20bac6e84de959c10d7a753813ba346f1308bd5191697d9f",
+            "31c7588857e21159d7a36775f0fbc4c12dea0f08ff2605ec67f0d2074b1ef95e",
         ),
     ] {
         let c = small(seed);

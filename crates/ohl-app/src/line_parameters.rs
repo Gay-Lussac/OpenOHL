@@ -443,7 +443,7 @@ impl LineParametersWindow {
 
 /// The line's electrical settings; the new ones when changed.
 fn settings_ui(ui: &mut egui::Ui, model: &Model) -> Option<ElectricalSettings> {
-    let current = model.line.electrical;
+    let current = crate::route_parameters::current(model).electrical;
     let mut s = current;
     let editable = model.can_edit().is_ok();
     ui.add_enabled_ui(editable, |ui| {

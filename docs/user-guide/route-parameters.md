@@ -1,0 +1,82 @@
+# Parameters per route
+
+*Built, in active development (not approved yet).* A line's routes may
+each carry **parameters of their own** — the criteria their sections are
+solved and checked under: **Creep-Stretch**, the **bimetallic conductor
+model**, the **calculation options** (with the calculation level), the
+**default values** and the **electrical settings**. A route without its
+own takes the line's, so a line of before solves as it did. This is the
+first part of C3 of the one country-wide model (roadmap O17): a model of a
+whole network holds routes designed under different criteria.
+
+## Parameters per route
+
+**Line › Criteria › Parameters per route…** lists the line's routes, each
+with what it takes:
+
+![The Parameters per route window on the example line: its user guide button and what it does; route main taking the line's, with the list a copy of the line's and the button Give it its own; route branch carrying its own, Calculation options differing from the line's, with the button Take the line's](../images/settings/route-parameters-1.png)
+
+- **the line's** — the route takes the line's criteria (every route of a
+  line of before);
+- **its own** — it carries a set of its own, and the window says which of
+  the five differ from the line's ("its own: Calculation options differ";
+  "its own (as the line's)" while none does).
+
+A route taking the line's shows a list **a copy of the line's** / **a copy
+of route X's** and **Give it its own**: the route then carries a copy of
+the set chosen — nothing is copied without that choice (decided
+2026-12-10). A route carrying its own shows **Take the line's**, which
+drops its set. Each is one command (Edit › Undo takes it back); the
+sections of the route are solved again.
+
+**To change a route's own parameters:** View › Working on that one route
+(see [Working on chosen routes](working-on.md)), then the windows of
+**Line › Criteria** (Creep-Stretch…, Bimetallic conductor model…,
+Calculation options…, Default values…) and Checks › Electrical › Line
+parameters' settings edit **that route's** set; their first line says so
+("For route B (its own parameters…)"). Working on every route, or on a
+route taking the line's, they edit the line's ("For the line: every route
+without parameters of its own").
+
+## Which parameters a section takes
+
+A section takes the parameters of the **routes all its structures share**
+(a structure on no route left out): a section along route A, ending at a
+tower A shares with B, is A's alone. Where its structures share no route
+(a section from one route's towers into another's), it takes **every**
+route its structures are on; a section on no route takes the line's.
+
+A section whose routes carry **different** parameters — or a section
+solved together with a section of another route's set (a shared
+assembly, a spacer, a jumper; at calculation levels 3 and 4 the towers
+they share) — is solved **under each** set (decided 2026-12-09: "it
+should take the safe side option by default"). It is drawn under its
+**own routes'** set (where its own routes carry several: the line's
+first, then the routes' in their order), and:
+
+- **Wire clearances** check it again under each other set, against the
+  line's other wires as targets: its findings under each are listed
+  ("… (under route B's parameters)"), the worst governs, said in the
+  notes;
+- the **structure loads**, the **electric and magnetic fields** say which
+  sections are taken under their own routes' set only — **NOT ON THE SAFE
+  SIDE**, with what is left out, why it can be unsafe and what makes it
+  safe (the same parameters on those routes); the fields also say when a
+  route carries **electrical settings** of its own, which they do not
+  take yet.
+
+Every other result takes each section's drawn shape — its own routes'
+set's.
+The theory: [Parameters per route](../theory/route-parameters.md).
+
+## The file
+
+A line whose routes carry their own parameters is written as line file
+**version 28** (an older OpenOHL refuses it rather than solve those
+sections under the line's criteria); every other line is written as
+before ([data model](../development/data-model.md#route-alignment-and-alignmentpoint-routers)).
+On a network the parameters are part of the route (its history keeps
+them), and a network admin may **lock** a parameter for the whole network
+(`ohl network rights lock-parameter NAME`, `--unlock` to take it back):
+a route's own may then not differ from the model's on it, except when a
+network admin changes it ([network commands](network-commands.md)).

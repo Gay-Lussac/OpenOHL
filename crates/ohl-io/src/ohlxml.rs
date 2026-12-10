@@ -1182,16 +1182,21 @@ pub fn to_xml(line: &Line) -> String {
             legacy_alignment: _,
             legacy_structures: _,
             fields,
+            parameters,
         } = r;
         out.push_str("  <route");
         attr(&mut out, "id", id);
         nonempty(&mut out, "name", name);
         nonempty(&mut out, "description", description);
-        if fields.is_empty() {
+        if fields.is_empty() && parameters.is_none() {
             out.push_str("/>\n");
         } else {
             out.push_str(">\n");
             write_fields(&mut out, fields);
+            // Its own parameters (line file version 28).
+            if let Some(p) = parameters {
+                write_parameters(&mut out, "    ", p);
+            }
             out.push_str("  </route>\n");
         }
     }
@@ -1243,88 +1248,10 @@ pub fn to_xml(line: &Line) -> String {
         attr(&mut out, "color", color);
         out.push_str("/>\n");
     }
-    let CreepStretch {
-        creep_case,
-        load_cases,
-        hot,
-    } = creep_stretch;
-    if !creep_stretch.is_empty() {
-        out.push_str("  <creep_stretch");
-        opt_text(&mut out, "creep_case", creep_case.as_deref());
-        out.push_str(">\n");
-        for c in load_cases {
-            out.push_str("    <load_case");
-            attr(&mut out, "name", c);
-            out.push_str("/>\n");
-        }
-        // Time at high temperature (line file version 15).
-        for s in hot {
-            out.push_str("    <hot");
-            attr(&mut out, "temperature", &num(s.temperature));
-            attr(&mut out, "hours", &num(s.hours));
-            out.push_str("/>\n");
-        }
-        out.push_str("  </creep_stretch>\n");
-    }
-    let ohl_cables::BimetallicModel {
-        behavior,
-        max_virtual_compression,
-    } = bimetallic;
-    if !defaults.is_default() {
-        // The values not the program's, `section_key="value"` (SI).
-        let program = ohl_line::Defaults::default();
-        out.push_str("  <defaults");
-        for f in ohl_line::DEFAULT_FIELDS {
-            let v = (f.get)(defaults);
-            if v != (f.get)(&program) {
-                attr(&mut out, &format!("{}_{}", f.section, f.key), &num(v));
-            }
-        }
-        out.push_str("/>\n");
-    }
-    if !solver.is_default() {
-        let ohl_line::SolverOptions {
-            jumper_loads,
-            taps,
-            loads_per,
-            blocks,
-            local_spans,
-            wind,
-            structures,
-        } = solver;
-        out.push_str("  <solver");
-        attr(&mut out, "jumper_loads", jumper_loads.as_str());
-        if !taps.is_default() {
-            attr(&mut out, "taps", taps.as_str());
-        }
-        if !loads_per.is_default() {
-            attr(&mut out, "loads_per", loads_per.as_str());
-        }
-        if !blocks.is_default() {
-            attr(&mut out, "blocks", blocks.as_str());
-        }
-        if !local_spans.is_default() {
-            attr(&mut out, "local_spans", local_spans.as_str());
-        }
-        if !wind.law.is_default() {
-            attr(&mut out, "wind_law", wind.law.as_str());
-        }
-        if let Some(f) = wind.friction {
-            attr(&mut out, "wire_friction", &format!("{:?}", f.0));
-        }
-        if !structures.is_default() {
-            attr(&mut out, "structures", structures.as_str());
-        }
-        out.push_str("/>\n");
-    }
-    if !bimetallic.is_default() {
-        out.push_str("  <bimetallic");
-        attr(&mut out, "behavior", behavior.as_str());
-        if let Some(s) = max_virtual_compression {
-            let _ = write!(out, " max_virtual_compression_pa=\"{}\"", s.si());
-        }
-        out.push_str("/>\n");
-    }
+    write_creep_stretch(&mut out, "  ", creep_stretch);
+    write_defaults(&mut out, "  ", defaults);
+    write_solver(&mut out, "  ", solver);
+    write_bimetallic(&mut out, "  ", bimetallic);
     if !structure_loads.is_default() {
         let ohl_line::StructureLoads {
             load_cases,
@@ -1380,6 +1307,123 @@ pub fn to_xml(line: &Line) -> String {
     for g in structure_groups {
         write_group(&mut out, g);
     }
+    write_electrical(&mut out, "  ", electrical);
+    out.push_str("</line>\n");
+    out
+}
+
+/// `<creep_stretch>` of the line or of a route's `<parameters>`, at
+/// indent `ind` (none when empty).
+fn write_creep_stretch(out: &mut String, ind: &str, creep_stretch: &CreepStretch) {
+    let CreepStretch {
+        creep_case,
+        load_cases,
+        hot,
+    } = creep_stretch;
+    if !creep_stretch.is_empty() {
+        out.push_str(ind);
+        out.push_str("<creep_stretch");
+        opt_text(out, "creep_case", creep_case.as_deref());
+        out.push_str(">\n");
+        for c in load_cases {
+            out.push_str(ind);
+            out.push_str("  <load_case");
+            attr(out, "name", c);
+            out.push_str("/>\n");
+        }
+        // Time at high temperature (line file version 15).
+        for s in hot {
+            out.push_str(ind);
+            out.push_str("  <hot");
+            attr(out, "temperature", &num(s.temperature));
+            attr(out, "hours", &num(s.hours));
+            out.push_str("/>\n");
+        }
+        out.push_str(ind);
+        out.push_str("</creep_stretch>\n");
+    }
+}
+
+/// `<defaults>`: the values not the program's (none when all are).
+fn write_defaults(out: &mut String, ind: &str, defaults: &ohl_line::Defaults) {
+    if !defaults.is_default() {
+        // The values not the program's, `section_key="value"` (SI).
+        let program = ohl_line::Defaults::default();
+        out.push_str(ind);
+        out.push_str("<defaults");
+        for f in ohl_line::DEFAULT_FIELDS {
+            let v = (f.get)(defaults);
+            if v != (f.get)(&program) {
+                attr(out, &format!("{}_{}", f.section, f.key), &num(v));
+            }
+        }
+        out.push_str("/>\n");
+    }
+}
+
+/// `<solver>` (none when the program's).
+fn write_solver(out: &mut String, ind: &str, solver: &ohl_line::SolverOptions) {
+    if !solver.is_default() {
+        let ohl_line::SolverOptions {
+            jumper_loads,
+            taps,
+            loads_per,
+            blocks,
+            local_spans,
+            wind,
+            structures,
+        } = solver;
+        out.push_str(ind);
+        out.push_str("<solver");
+        attr(out, "jumper_loads", jumper_loads.as_str());
+        if !taps.is_default() {
+            attr(out, "taps", taps.as_str());
+        }
+        if !loads_per.is_default() {
+            attr(out, "loads_per", loads_per.as_str());
+        }
+        if !blocks.is_default() {
+            attr(out, "blocks", blocks.as_str());
+        }
+        if !local_spans.is_default() {
+            attr(out, "local_spans", local_spans.as_str());
+        }
+        if !wind.law.is_default() {
+            attr(out, "wind_law", wind.law.as_str());
+        }
+        if let Some(f) = wind.friction {
+            attr(out, "wire_friction", &format!("{:?}", f.0));
+        }
+        if !structures.is_default() {
+            attr(out, "structures", structures.as_str());
+        }
+        out.push_str("/>\n");
+    }
+}
+
+/// `<bimetallic>` (none when the program's).
+fn write_bimetallic(out: &mut String, ind: &str, bimetallic: &ohl_cables::BimetallicModel) {
+    let ohl_cables::BimetallicModel {
+        behavior,
+        max_virtual_compression,
+    } = bimetallic;
+    if !bimetallic.is_default() {
+        out.push_str(ind);
+        out.push_str("<bimetallic");
+        attr(out, "behavior", behavior.as_str());
+        if let Some(s) = max_virtual_compression {
+            let _ = write!(out, " max_virtual_compression_pa=\"{}\"", s.si());
+        }
+        out.push_str("/>\n");
+    }
+}
+
+/// `<electrical>` (none when the program's).
+fn write_electrical(
+    out: &mut String,
+    ind: &str,
+    electrical: &ohl_line::electrical::ElectricalSettings,
+) {
     if !electrical.is_default() {
         let ohl_line::electrical::ElectricalSettings {
             soil_resistivity_ohm_m,
@@ -1387,23 +1431,66 @@ pub fn to_xml(line: &Line) -> String {
             mean_height,
             earthing_resistance_ohm,
         } = electrical;
-        out.push_str("  <electrical");
+        out.push_str(ind);
+        out.push_str("<electrical");
         if let Some(r) = soil_resistivity_ohm_m {
-            attr(&mut out, "soil_resistivity_ohm_m", &num(*r));
+            attr(out, "soil_resistivity_ohm_m", &num(*r));
         }
         if let Some(r) = earthing_resistance_ohm {
-            attr(&mut out, "earthing_resistance_ohm", &num(*r));
+            attr(out, "earthing_resistance_ohm", &num(*r));
         }
         if !earth_return.is_default() {
-            attr(&mut out, "earth_return", earth_return.as_str());
+            attr(out, "earth_return", earth_return.as_str());
         }
         if !mean_height.is_default() {
-            attr(&mut out, "mean_height", mean_height.as_str());
+            attr(out, "mean_height", mean_height.as_str());
         }
         out.push_str("/>\n");
     }
-    out.push_str("</line>\n");
-    out
+}
+
+/// A route's own parameters (line file version 28): `<parameters>` with
+/// the criteria as the line writes them, at indent `ind`.
+fn write_parameters(out: &mut String, ind: &str, p: &ohl_line::parameters::Parameters) {
+    let ohl_line::parameters::Parameters {
+        creep_stretch,
+        bimetallic,
+        solver,
+        defaults,
+        electrical,
+    } = p;
+    let inner = format!("{ind}  ");
+    out.push_str(ind);
+    out.push_str("<parameters>\n");
+    write_creep_stretch(out, &inner, creep_stretch);
+    write_defaults(out, &inner, defaults);
+    write_solver(out, &inner, solver);
+    write_bimetallic(out, &inner, bimetallic);
+    write_electrical(out, &inner, electrical);
+    out.push_str(ind);
+    out.push_str("</parameters>\n");
+}
+
+/// A route's `<parameters>`: its own set (line file version 28).
+fn read_parameters(e: &Element) -> Result<ohl_line::parameters::Parameters, String> {
+    check(
+        e,
+        &[],
+        &[
+            "creep_stretch",
+            "defaults",
+            "solver",
+            "bimetallic",
+            "electrical",
+        ],
+    )?;
+    Ok(ohl_line::parameters::Parameters {
+        creep_stretch: read_creep_stretch(e.child("creep_stretch"))?,
+        bimetallic: read_bimetallic(e.child("bimetallic"))?,
+        solver: read_solver(e.child("solver"))?,
+        defaults: read_defaults(e.child("defaults"))?,
+        electrical: read_electrical(e.child("electrical"))?,
+    })
 }
 
 /// A structure group: `<structure_group name description?>` with its
@@ -1557,6 +1644,205 @@ fn read_group(e: &Element) -> Result<ohl_line::StructureGroup, String> {
         load_cases: names("case", "name")?,
         load_case,
         excluded: names("excluded", "id")?,
+    })
+}
+
+/// `<creep_stretch>` of the line or of a route's `<parameters>` (absent: the
+/// program's).
+fn read_creep_stretch(e: Option<&Element>) -> Result<CreepStretch, String> {
+    Ok(match e {
+        None => CreepStretch::default(),
+        Some(c) => {
+            check(c, &["creep_case"], &["load_case", "hot"])?;
+            CreepStretch {
+                creep_case: owned(c, "creep_case"),
+                load_cases: c
+                    .children_named("load_case")
+                    .map(|l| {
+                        check(l, &["name"], &[])?;
+                        Ok(text(l, "name")?.to_owned())
+                    })
+                    .collect::<Result<_, String>>()?,
+                hot: c
+                    .children_named("hot")
+                    .map(|h| {
+                        check(h, &["temperature", "hours"], &[])?;
+                        Ok(ohl_line::condition::HotStage {
+                            temperature: number(h, "temperature")?,
+                            hours: number(h, "hours")?,
+                        })
+                    })
+                    .collect::<Result<_, String>>()?,
+            }
+        }
+    })
+}
+
+/// `<solver>` of the line or of a route's `<parameters>` (absent: the
+/// program's).
+fn read_solver(e: Option<&Element>) -> Result<ohl_line::SolverOptions, String> {
+    Ok(match e {
+        None => ohl_line::SolverOptions::default(),
+        Some(s) => {
+            check(
+                s,
+                &[
+                    "jumper_loads",
+                    "taps",
+                    "loads_per",
+                    "blocks",
+                    "local_spans",
+                    "wind_law",
+                    "wire_friction",
+                    "structures",
+                ],
+                &[],
+            )?;
+            let jumper_loads = match owned(s, "jumper_loads") {
+                None => ohl_line::JumperLoads::default(),
+                Some(t) => ohl_line::JumperLoads::parse(&t)
+                    .ok_or_else(|| format!("solver jumper_loads \"{t}\": estimate or pull"))?,
+            };
+            let taps = match owned(s, "taps") {
+                None => ohl_line::TapLoads::default(),
+                Some(t) => ohl_line::TapLoads::parse(&t)
+                    .ok_or_else(|| format!("solver taps \"{t}\": loop or once"))?,
+            };
+            let loads_per = match owned(s, "loads_per") {
+                None => ohl_line::LoadsPer::default(),
+                Some(t) => ohl_line::LoadsPer::parse(&t)
+                    .ok_or_else(|| format!("solver loads_per \"{t}\": stretched or unstretched"))?,
+            };
+            let blocks = match owned(s, "blocks") {
+                None => ohl_line::InTheBlocks::default(),
+                Some(t) => ohl_line::InTheBlocks::parse(&t)
+                    .ok_or_else(|| format!("solver blocks \"{t}\": sheaves or equal_h"))?,
+            };
+            let local_spans = match owned(s, "local_spans") {
+                None => ohl_line::local::SpanRule::default(),
+                Some(t) => ohl_line::local::SpanRule::parse(&t)
+                    .ok_or_else(|| format!("solver local_spans \"{t}\": worst or mean"))?,
+            };
+            let law = match owned(s, "wind_law") {
+                None => ohl_weather::ObliqueLaw::default(),
+                Some(t) => ohl_weather::ObliqueLaw::parse(&t)
+                    .ok_or_else(|| format!("solver wind_law \"{t}\": projected or cross_flow"))?,
+            };
+            let friction = match owned(s, "wire_friction") {
+                None => None,
+                Some(t) => Some(
+                    t.trim()
+                        .parse::<f64>()
+                        .map_err(|_| format!("solver wire_friction \"{t}\": a number"))
+                        .and_then(ohl_line::wind::Friction::new)?,
+                ),
+            };
+            // The structures in the wire solve (line file version 21).
+            let structures = match owned(s, "structures") {
+                None => ohl_line::StructuresInSolve::default(),
+                Some(t) => ohl_line::StructuresInSolve::parse(&t)
+                    .ok_or_else(|| format!("solver structures \"{t}\": rigid, linear or full"))?,
+            };
+            ohl_line::SolverOptions {
+                jumper_loads,
+                taps,
+                loads_per,
+                blocks,
+                local_spans,
+                wind: ohl_line::wind::WireWindOptions { law, friction },
+                structures,
+            }
+        }
+    })
+}
+
+/// `<electrical>` of the line or of a route's `<parameters>` (absent: the
+/// program's).
+fn read_electrical(
+    e: Option<&Element>,
+) -> Result<ohl_line::electrical::ElectricalSettings, String> {
+    Ok(match e {
+        None => ohl_line::electrical::ElectricalSettings::default(),
+        Some(e) => {
+            check(
+                e,
+                &[
+                    "soil_resistivity_ohm_m",
+                    "earth_return",
+                    "mean_height",
+                    "earthing_resistance_ohm",
+                ],
+                &[],
+            )?;
+            use ohl_line::electrical::{EarthReturn, MeanHeight};
+            ohl_line::electrical::ElectricalSettings {
+            soil_resistivity_ohm_m: optional(e, "soil_resistivity_ohm_m")?,
+            earthing_resistance_ohm: optional(e, "earthing_resistance_ohm")?,
+            earth_return: match owned(e, "earth_return") {
+                None => EarthReturn::default(),
+                Some(t) => EarthReturn::parse(&t).ok_or_else(|| {
+                    format!(
+                        "electrical earth_return \"{t}\": carson_series, complex_depth or carson_first_terms"
+                    )
+                })?,
+            },
+            mean_height: match owned(e, "mean_height") {
+                None => MeanHeight::default(),
+                Some(t) => MeanHeight::parse(&t).ok_or_else(|| {
+                    format!("electrical mean_height \"{t}\": solved or two_thirds_sag")
+                })?,
+            },
+        }
+        }
+    })
+}
+
+/// `<bimetallic>` of the line or of a route's `<parameters>` (absent: the
+/// program's).
+fn read_bimetallic(e: Option<&Element>) -> Result<ohl_cables::BimetallicModel, String> {
+    Ok(match e {
+        None => ohl_cables::BimetallicModel::default(),
+        Some(b) => {
+            check(b, &["behavior", "max_virtual_compression_pa"], &[])?;
+            let behavior = match owned(b, "behavior").as_deref() {
+                None | Some("compression") => ohl_cables::BimetallicBehavior::Compression,
+                Some("bird_cage") => ohl_cables::BimetallicBehavior::BirdCage,
+                Some(other) => {
+                    return Err(format!(
+                        "bimetallic behavior \"{other}\": compression or bird_cage"
+                    ));
+                }
+            };
+            ohl_cables::BimetallicModel {
+                behavior,
+                max_virtual_compression: optional::<f64>(b, "max_virtual_compression_pa")?
+                    .map(ohl_core::units::Stress::from_pascals),
+            }
+        }
+    })
+}
+
+/// `<defaults>` of the line or of a route's `<parameters>` (absent: the
+/// program's).
+fn read_defaults(e: Option<&Element>) -> Result<ohl_line::Defaults, String> {
+    Ok(match e {
+        None => ohl_line::Defaults::default(),
+        Some(d) => {
+            let names: Vec<String> = ohl_line::DEFAULT_FIELDS
+                .iter()
+                .map(|f| format!("{}_{}", f.section, f.key))
+                .collect();
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            check(d, &refs, &[])?;
+            let mut defaults = ohl_line::Defaults::default();
+            for (f, name) in ohl_line::DEFAULT_FIELDS.iter().zip(&names) {
+                if let Some(v) = optional(d, name)? {
+                    (f.set)(&mut defaults, v);
+                }
+            }
+            defaults.validate()?;
+            defaults
+        }
     })
 }
 
@@ -2570,7 +2856,7 @@ pub fn from_element(root: &Element) -> Result<Line, String> {
             check(
                 r,
                 &["id", "name", "description"],
-                &["alignment", "structure", "field"],
+                &["alignment", "structure", "field", "parameters"],
             )?;
             let structures: Vec<String> = r
                 .children_named("structure")
@@ -2587,6 +2873,7 @@ pub fn from_element(root: &Element) -> Result<Line, String> {
                 legacy_alignment: read_alignment(r.child("alignment"))?,
                 legacy_structures: legacy.then_some(structures),
                 fields: read_fields(r)?,
+                parameters: r.child("parameters").map(read_parameters).transpose()?,
             })
         })
         .collect::<Result<_, String>>()?;
@@ -2612,159 +2899,10 @@ pub fn from_element(root: &Element) -> Result<Line, String> {
             .phase_colors
             .insert(text(c, "label")?.to_owned(), text(c, "color")?.to_owned());
     }
-    let creep_stretch = match root.child("creep_stretch") {
-        None => CreepStretch::default(),
-        Some(c) => {
-            check(c, &["creep_case"], &["load_case", "hot"])?;
-            CreepStretch {
-                creep_case: owned(c, "creep_case"),
-                load_cases: c
-                    .children_named("load_case")
-                    .map(|l| {
-                        check(l, &["name"], &[])?;
-                        Ok(text(l, "name")?.to_owned())
-                    })
-                    .collect::<Result<_, String>>()?,
-                hot: c
-                    .children_named("hot")
-                    .map(|h| {
-                        check(h, &["temperature", "hours"], &[])?;
-                        Ok(ohl_line::condition::HotStage {
-                            temperature: number(h, "temperature")?,
-                            hours: number(h, "hours")?,
-                        })
-                    })
-                    .collect::<Result<_, String>>()?,
-            }
-        }
-    };
-    let solver = match root.child("solver") {
-        None => ohl_line::SolverOptions::default(),
-        Some(s) => {
-            check(
-                s,
-                &[
-                    "jumper_loads",
-                    "taps",
-                    "loads_per",
-                    "blocks",
-                    "local_spans",
-                    "wind_law",
-                    "wire_friction",
-                    "structures",
-                ],
-                &[],
-            )?;
-            let jumper_loads = match owned(s, "jumper_loads") {
-                None => ohl_line::JumperLoads::default(),
-                Some(t) => ohl_line::JumperLoads::parse(&t)
-                    .ok_or_else(|| format!("solver jumper_loads \"{t}\": estimate or pull"))?,
-            };
-            let taps = match owned(s, "taps") {
-                None => ohl_line::TapLoads::default(),
-                Some(t) => ohl_line::TapLoads::parse(&t)
-                    .ok_or_else(|| format!("solver taps \"{t}\": loop or once"))?,
-            };
-            let loads_per = match owned(s, "loads_per") {
-                None => ohl_line::LoadsPer::default(),
-                Some(t) => ohl_line::LoadsPer::parse(&t)
-                    .ok_or_else(|| format!("solver loads_per \"{t}\": stretched or unstretched"))?,
-            };
-            let blocks = match owned(s, "blocks") {
-                None => ohl_line::InTheBlocks::default(),
-                Some(t) => ohl_line::InTheBlocks::parse(&t)
-                    .ok_or_else(|| format!("solver blocks \"{t}\": sheaves or equal_h"))?,
-            };
-            let local_spans = match owned(s, "local_spans") {
-                None => ohl_line::local::SpanRule::default(),
-                Some(t) => ohl_line::local::SpanRule::parse(&t)
-                    .ok_or_else(|| format!("solver local_spans \"{t}\": worst or mean"))?,
-            };
-            let law = match owned(s, "wind_law") {
-                None => ohl_weather::ObliqueLaw::default(),
-                Some(t) => ohl_weather::ObliqueLaw::parse(&t)
-                    .ok_or_else(|| format!("solver wind_law \"{t}\": projected or cross_flow"))?,
-            };
-            let friction = match owned(s, "wire_friction") {
-                None => None,
-                Some(t) => Some(
-                    t.trim()
-                        .parse::<f64>()
-                        .map_err(|_| format!("solver wire_friction \"{t}\": a number"))
-                        .and_then(ohl_line::wind::Friction::new)?,
-                ),
-            };
-            // The structures in the wire solve (line file version 21).
-            let structures = match owned(s, "structures") {
-                None => ohl_line::StructuresInSolve::default(),
-                Some(t) => ohl_line::StructuresInSolve::parse(&t)
-                    .ok_or_else(|| format!("solver structures \"{t}\": rigid, linear or full"))?,
-            };
-            ohl_line::SolverOptions {
-                jumper_loads,
-                taps,
-                loads_per,
-                blocks,
-                local_spans,
-                wind: ohl_line::wind::WireWindOptions { law, friction },
-                structures,
-            }
-        }
-    };
-    let electrical = match root.child("electrical") {
-        None => ohl_line::electrical::ElectricalSettings::default(),
-        Some(e) => {
-            check(
-                e,
-                &[
-                    "soil_resistivity_ohm_m",
-                    "earth_return",
-                    "mean_height",
-                    "earthing_resistance_ohm",
-                ],
-                &[],
-            )?;
-            use ohl_line::electrical::{EarthReturn, MeanHeight};
-            ohl_line::electrical::ElectricalSettings {
-                soil_resistivity_ohm_m: optional(e, "soil_resistivity_ohm_m")?,
-                earthing_resistance_ohm: optional(e, "earthing_resistance_ohm")?,
-                earth_return: match owned(e, "earth_return") {
-                    None => EarthReturn::default(),
-                    Some(t) => EarthReturn::parse(&t).ok_or_else(|| {
-                        format!(
-                            "electrical earth_return \"{t}\": carson_series, complex_depth or carson_first_terms"
-                        )
-                    })?,
-                },
-                mean_height: match owned(e, "mean_height") {
-                    None => MeanHeight::default(),
-                    Some(t) => MeanHeight::parse(&t).ok_or_else(|| {
-                        format!("electrical mean_height \"{t}\": solved or two_thirds_sag")
-                    })?,
-                },
-            }
-        }
-    };
-    let bimetallic = match root.child("bimetallic") {
-        None => ohl_cables::BimetallicModel::default(),
-        Some(b) => {
-            check(b, &["behavior", "max_virtual_compression_pa"], &[])?;
-            let behavior = match owned(b, "behavior").as_deref() {
-                None | Some("compression") => ohl_cables::BimetallicBehavior::Compression,
-                Some("bird_cage") => ohl_cables::BimetallicBehavior::BirdCage,
-                Some(other) => {
-                    return Err(format!(
-                        "bimetallic behavior \"{other}\": compression or bird_cage"
-                    ));
-                }
-            };
-            ohl_cables::BimetallicModel {
-                behavior,
-                max_virtual_compression: optional::<f64>(b, "max_virtual_compression_pa")?
-                    .map(ohl_core::units::Stress::from_pascals),
-            }
-        }
-    };
+    let creep_stretch = read_creep_stretch(root.child("creep_stretch"))?;
+    let solver = read_solver(root.child("solver"))?;
+    let electrical = read_electrical(root.child("electrical"))?;
+    let bimetallic = read_bimetallic(root.child("bimetallic"))?;
     // Older versions are read into the current one; newer ones refused.
     // A document without a version is of the first one.
     let version: u32 = optional(root, "version")?.unwrap_or(1);
@@ -2837,25 +2975,7 @@ pub fn from_element(root: &Element) -> Result<Line, String> {
             .children_named("spacer")
             .map(read_spacer)
             .collect::<Result<_, _>>()?,
-        defaults: match root.child("defaults") {
-            None => ohl_line::Defaults::default(),
-            Some(d) => {
-                let names: Vec<String> = ohl_line::DEFAULT_FIELDS
-                    .iter()
-                    .map(|f| format!("{}_{}", f.section, f.key))
-                    .collect();
-                let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-                check(d, &refs, &[])?;
-                let mut defaults = ohl_line::Defaults::default();
-                for (f, name) in ohl_line::DEFAULT_FIELDS.iter().zip(&names) {
-                    if let Some(v) = optional(d, name)? {
-                        (f.set)(&mut defaults, v);
-                    }
-                }
-                defaults.validate()?;
-                defaults
-            }
-        },
+        defaults: read_defaults(root.child("defaults"))?,
     };
     // Older documents: read into routes, alignments and alignment points.
     line.upgrade_routes();
