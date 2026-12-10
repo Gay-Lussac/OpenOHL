@@ -738,3 +738,100 @@ fn a_section_edit_goes_in_place_on_circuits_by_name() {
     drop((a, b));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// C1's question 7 (O17, decided 2026-12-10), measured: a command the
+/// whole way (a settings row; a settings row with a structure moved) and
+/// the first move after it, on a synthetic country of `OHL_BENCH_PYLONS`
+/// (12 000) as one model at the density of 12 000 pylons; `OHL_BENCH_REPS`
+/// rounds (5). One JSON line per round on stdout.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=12000 cargo test --release -p ohl-synth \
+///   whole_way_then_a_move_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark"]
+fn whole_way_then_a_move_benchmark() {
+    use ohl_session::{Command, Session};
+    let pylons: usize = ohl_core::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(12_000);
+    let reps: usize = ohl_core::env::var("OHL_BENCH_REPS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5);
+    let c = country(&Settings {
+        pylons,
+        extent_scale: (pylons as f64 / 12_000.0).sqrt().clamp(0.1, 10.0),
+        ..Settings::default()
+    })
+    .unwrap();
+    let dir = std::env::temp_dir().join(format!("ohl-synth-q7-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("c.ohl");
+    crate::project::write_project(&c, &path, "ana").unwrap();
+    let mut s = Session::open(&path).unwrap();
+    let ids: Vec<String> = s
+        .line()
+        .structures
+        .iter()
+        .step_by(97)
+        .map(|t| t.id.clone())
+        .collect();
+    let mut k = 0;
+    let mut move_one = |s: &mut Session| {
+        let id = &ids[k % ids.len()];
+        k += 1;
+        let p = s.line().structure(id).unwrap().position;
+        let t = std::time::Instant::now();
+        s.apply(
+            "ana",
+            Command::MoveStructure {
+                id: id.clone(),
+                position: [p[0] + 0.5, p[1], p[2]],
+            },
+        )
+        .unwrap();
+        t.elapsed().as_secs_f64() * 1e3
+    };
+    // A move first: the wind sides made.
+    move_one(&mut s);
+    for round in 0..reps {
+        let mut d = s.line().defaults.clone();
+        d.jumper_stiffness_factor = 1.0 + 0.01 * (round + 1) as f64;
+        let settings = s.defaults_command(d);
+        let t = std::time::Instant::now();
+        s.apply("ana", settings).unwrap();
+        let settings_ms = t.elapsed().as_secs_f64() * 1e3;
+        let after_settings_ms = move_one(&mut s);
+        // A settings row and a structure moved, the whole way.
+        let mut d = s.line().defaults.clone();
+        d.jumper_exit_angle_deg = 10.0 + (round + 1) as f64;
+        let id = &ids[(round * 7 + 3) % ids.len()];
+        let p = s.line().structure(id).unwrap().position;
+        let batch = Command::Batch {
+            commands: vec![
+                s.defaults_command(d),
+                Command::MoveStructure {
+                    id: id.clone(),
+                    position: [p[0], p[1] + 0.5, p[2]],
+                },
+            ],
+        };
+        let t = std::time::Instant::now();
+        s.apply("ana", batch).unwrap();
+        let batch_ms = t.elapsed().as_secs_f64() * 1e3;
+        let after_batch_ms = move_one(&mut s);
+        println!(
+            "{}",
+            serde_json::json!({"round": round, "pylons": pylons,
+                "settings_ms": settings_ms, "move_after_settings_ms": after_settings_ms,
+                "batch_ms": batch_ms, "move_after_batch_ms": after_batch_ms})
+        );
+    }
+    s.check_kept().unwrap();
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
