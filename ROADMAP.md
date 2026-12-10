@@ -8865,6 +8865,20 @@ only where it helps):
       it would stand on the plate); of the 125 ends left at the 104
       joints within 10°, 122 lie on a flange's outer face, none on a
       built-up member.
+
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on). Of the 104 joints within 10°: the 45 with no form's
+      words — 18 whole with question 69's form, which is what the trace
+      points to (built, off: question 79 gates it); of the other 27, 22
+      still name only the welded plate refused (no other form's words),
+      10 a bent plate whose flat runs into a part or onto a plate. The 39
+      refused by decision 46's 2°: 15 whole with question 69's form. The
+      20 another end bolts onto: none. Nothing new built. Open question 82.
+  82. **The rest of question 75's 45 joints** (asked 2026-12-10). **Open
+      — Recommended:** after question 79 (which may turn question 69's
+      form on: 33 of these joints), the same words as question 81 (every
+      form's refusal said) for the 22, then decide; nothing before.
+      Expected: counted with question 81's words.
   76. **Ends off the flange that a plate in their own plane would need
       welded** (asked 2026-12-10). 204 joints have no other cause: 76
       within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
