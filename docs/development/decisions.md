@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the joint layout's open question 71, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 71
+  as recommended: a form of the joint layout built off by default is
+  turned on by default only if, besides question 63's rule (whole joints
+  gained, none lost, within a tenth more processor time), no plate row
+  the layout's geometry decides (edge and end distances, spacing, pitch,
+  fits, clashes) fails anew at the ends it lays out. Rows asked by the
+  forces and rows at ends left for a hand detail do not count; they stay
+  reported, listed with the count.
+  **Written 2026-12-10**
+  ([theory](../theory/joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71));
+  nothing in the program changed. Question 69's form measured by it:
+  40 joints whole gained, none lost, 5.5 % more time, 8 rows the
+  geometry decides failing anew (a plate's end distance at a holding
+  bolt) — it stays off; open question 73.
+
 ## 2026-12-09 (decided: the joint layout's open question 72, as recommended; L34)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
