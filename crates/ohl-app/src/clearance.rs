@@ -158,6 +158,213 @@ pub struct Input {
     /// other lines take their wires ([`crate::offline_neighbours`]); an
     /// error: they could not be read (NOT ALL CHECKED).
     pub neighbours: Option<Arc<Result<crate::offline_neighbours::Neighbours, String>>>,
+    /// Working on chosen routes (View › Working on; O17 phase W): the
+    /// routes' jumpers checked, and the line's other sections, of which
+    /// those within the wire rules' reach are read as targets only
+    /// (decision 17); none: every section of `sections` checked, nothing
+    /// else read.
+    pub worked: Option<Worked>,
+}
+
+/// The routes worked on as the wire clearances take them (O17 phase W,
+/// decided 2026-12-10, question 17: "checks needing what is near read the
+/// routes not chosen within each check's reach, read-only").
+#[derive(Debug, Clone, Default)]
+pub struct Worked {
+    /// The routes worked on, in words ("route A", "routes A, B").
+    pub words: String,
+    /// The jumpers on them: checked (the sections checked are
+    /// [`Input::sections`]).
+    pub jumpers: BTreeSet<String>,
+    /// The line's sections on no route worked on (in the window's scope),
+    /// with their routes: read as targets where their wires can come
+    /// within the rules' reach of a wire checked.
+    pub others: BTreeMap<String, Vec<String>>,
+}
+
+impl Worked {
+    /// The routes worked on in `model` with the sections of the window's
+    /// scope `in_scope` (none: worked on every route).
+    pub fn of(model: &Model, in_scope: &dyn Fn(&ohl_line::Section) -> bool) -> Option<Self> {
+        let words = model.work_routes_words()?;
+        let scope = model.scope()?;
+        let routes = model.routes_of();
+        Some(Self {
+            words,
+            jumpers: scope.jumpers,
+            others: model
+                .line
+                .sections
+                .iter()
+                .filter(|s| !scope.sections.contains(&s.id) && in_scope(s))
+                .map(|s| {
+                    let rs = routes.sections.get(&s.id).cloned().unwrap_or_default();
+                    (s.id.clone(), rs)
+                })
+                .collect(),
+        })
+    }
+}
+
+/// The sections of the routes not worked on read as targets (O17 phase W,
+/// decision 17): those whose span bounds ([`ohl_scope::bound`]: a wire
+/// within its margin of its chord) come within the wire rules' largest
+/// reach of a checked span's bound, and those a checked jumper joins (it
+/// is solved with them). What was read, and from which routes, said in
+/// `report`; with the bounds of the spans checked and read (by section),
+/// to be checked on the wires solved. Expected cost: one pass over the
+/// spans of the line.
+fn worked_context(
+    input: &Input,
+    line: &Line,
+    voltages: &[Option<ohl_line::electrical::Potential>],
+    report: &mut Report,
+) -> (Vec<String>, BTreeMap<String, Vec<ohl_scope::SpanChord>>) {
+    let Some(w) = &input.worked else {
+        return Default::default();
+    };
+    let checked: BTreeSet<&str> = input.sections.iter().map(String::as_str).collect();
+    let by_id: std::collections::HashMap<&str, &ohl_line::Structure> =
+        line.structures.iter().map(|s| (s.id.as_str(), s)).collect();
+    let chords =
+        |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
+    let mut read: BTreeSet<String> = BTreeSet::new();
+    // A checked jumper is solved only with every section at its ends.
+    for j in line.jumpers.iter().filter(|j| w.jumpers.contains(&j.id)) {
+        for end in [&j.from, &j.to] {
+            match end {
+                ohl_line::JumperEnd::Wire(at) => read.extend(
+                    line.sections
+                        .iter()
+                        .filter(|s| s.points.contains(at) && w.others.contains_key(&s.id))
+                        .map(|s| s.id.clone()),
+                ),
+                ohl_line::JumperEnd::Tap { tap } => read.extend(
+                    line.tap_section(tap, 0)
+                        .filter(|s| w.others.contains_key(&s.id))
+                        .map(|s| s.id.clone()),
+                ),
+            }
+        }
+    }
+    let wire_rules: Vec<&Rule> = input
+        .rules
+        .iter()
+        .filter(|r| matches!(r.target, ohl_clearance::Target::SameLine { .. }))
+        .filter(|r| report.cases.iter().any(|c| ohl_clearance::applies(r, c)))
+        .collect();
+    let mut reach = 0.0;
+    let mut bounds: BTreeMap<String, Vec<ohl_scope::SpanChord>> = BTreeMap::new();
+    if !wire_rules.is_empty() {
+        let mut grid = ohl_scope::bound::SegmentGrid::new(50.0);
+        let mut margin: f64 = 0.0;
+        let mut top: f64 = 0.0;
+        for s in line
+            .sections
+            .iter()
+            .filter(|s| checked.contains(s.id.as_str()))
+        {
+            let cs = chords(s);
+            for c in &cs {
+                grid.add(c.a, c.b);
+                margin = margin.max(c.margin);
+                top = top.max(c.top);
+            }
+            bounds.insert(s.id.clone(), cs);
+        }
+        let others: Vec<(&ohl_line::Section, Vec<ohl_scope::SpanChord>)> = line
+            .sections
+            .iter()
+            .filter(|s| w.others.contains_key(&s.id))
+            .map(|s| (s, chords(s)))
+            .collect();
+        top = others
+            .iter()
+            .flat_map(|(_, cs)| cs.iter().map(|c| c.top))
+            .fold(top, f64::max);
+        reach = wire_rules
+            .iter()
+            .map(|r| r.reach_in_plan(voltages, voltages, top))
+            .fold(0.0, f64::max);
+        for (s, cs) in &others {
+            // Any point of either wire lies within its margin of its chord.
+            if cs
+                .iter()
+                .any(|c| grid.nearest(c.a, c.b, reach + c.margin + margin).is_some())
+            {
+                read.insert(s.id.clone());
+                bounds.insert(s.id.clone(), cs.clone());
+            }
+        }
+    }
+    let routes: BTreeSet<&str> = read
+        .iter()
+        .flat_map(|s| w.others.get(s).into_iter().flatten())
+        .map(String::as_str)
+        .collect();
+    report.neighbours.push(if wire_rules.is_empty() {
+        format!(
+            "Working on {}: {} section(s) and {} jumper(s) checked; no rule between this \
+             line's wires applies, so no wire of the other routes is needed{}.",
+            w.words,
+            checked.len(),
+            w.jumpers.len(),
+            if read.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " ({} section(s) of other routes solved with the jumpers checked)",
+                    read.len()
+                )
+            }
+        )
+    } else if read.is_empty() {
+        format!(
+            "Working on {}: {} section(s) and {} jumper(s) checked; no wire of the other \
+             routes within the rules' reach ({reach:.1} m), none read.",
+            w.words,
+            checked.len(),
+            w.jumpers.len()
+        )
+    } else {
+        format!(
+            "Working on {}: {} section(s) and {} jumper(s) checked; read as targets, \
+             read-only, within the rules' reach ({reach:.1} m): {} section(s) of {} {} — \
+             their wires solved in every position checked, their findings with each other \
+             not reported.",
+            w.words,
+            checked.len(),
+            w.jumpers.len(),
+            read.len(),
+            if routes.len() == 1 { "route" } else { "routes" },
+            routes.into_iter().collect::<Vec<_>>().join(", ")
+        )
+    });
+    (read.into_iter().collect(), bounds)
+}
+
+/// The first wire of `wires` outside its span's bound (`bounds`), in
+/// words: the candidates were picked by those bounds, so a wire farther
+/// away may have been left out (NOT ON THE SAFE SIDE, said).
+fn outside_bound(
+    wires: &[Vec<Wire>],
+    bounds: &BTreeMap<String, Vec<ohl_scope::SpanChord>>,
+) -> Option<String> {
+    wires.iter().flatten().find_map(|w| {
+        let c = bounds.get(&w.section)?.iter().find(|c| c.span == w.span)?;
+        (!c.holds(&w.points)).then(|| {
+            format!(
+                "NOT ON THE SAFE SIDE: section {} span {}: its wire lies outside its assumed \
+                 bound (a wire at most {} times its ends' distance), by which the other routes' \
+                 sections were picked as targets — a wire of another route farther away may have \
+                 been left out, so a distance can be smaller than shown. What makes it safe: \
+                 every route worked on (View › Working on › All), the whole line checked.",
+                w.section,
+                w.span + 1,
+                ohl_scope::bound::WIRE_LENGTH_FACTOR
+            )
+        })
+    })
 }
 
 impl Input {
@@ -198,6 +405,7 @@ impl Input {
             points: 0,
             arc: None,
             neighbours: None,
+            worked: None,
         }
     }
 }
@@ -322,6 +530,7 @@ fn swing_findings(
     found: &mut BTreeMap<Key, Finding>,
     results: &mut [Vec<WireResult>],
     (offset, suffix): (usize, &str),
+    checked: &dyn Fn(&Wire) -> bool,
 ) -> Result<(), String> {
     use ohl_clearance::wire_arc::{WIRE_ARC_COARSE, WIRE_ARC_STEP, swings};
     // The rules between the line's own wires in one case only.
@@ -373,6 +582,10 @@ fn swing_findings(
                     continue;
                 };
                 for p in pairs {
+                    // A pair of the other routes' wires only: not checked.
+                    if !(checked(&c.wires[p.a]) || checked(&c.wires[p.b])) {
+                        continue;
+                    }
                     let (Some(a), Some(b)) = (
                         swing.arc_of(arcs, &c.wires[p.a]),
                         swing.arc_of(arcs, &c.wires[p.b]),
@@ -430,6 +643,9 @@ fn swing_findings(
                         continue;
                     };
                     for p in pairs {
+                        if !(checked(&c.wires[p.a]) || checked(&c.wires[p.b])) {
+                            continue;
+                        }
                         findings(
                             own[c.rule],
                             &subset[c.rule],
@@ -730,6 +946,26 @@ pub fn run(input: &Input) -> Result<Report, String> {
     // An offline working set's neighbours near the checked wires: the
     // rules to other lines take their wires (2026-11-23).
     let (near, reach) = neighbours_near(input, line, &voltages, &mut report);
+    // Working on chosen routes (decision 17): the other routes' sections
+    // within the wire rules' reach solved too, as targets only.
+    let (context, bounds) = worked_context(input, line, &voltages, &mut report);
+    let mut bound_said = false;
+    let solved_sections: Vec<String> = if context.is_empty() {
+        input.sections.clone()
+    } else {
+        line.sections
+            .iter()
+            .filter(|s| input.sections.contains(&s.id) || context.contains(&s.id))
+            .map(|s| s.id.clone())
+            .collect()
+    };
+    let checked = |w: &Wire| match &input.worked {
+        None => true,
+        Some(worked) => match w.section.strip_prefix("jumper:") {
+            Some(j) => worked.jumpers.contains(j),
+            None => input.sections.contains(&w.section),
+        },
+    };
     let mut other_voltages: Vec<Option<ohl_line::electrical::Potential>> = Vec::new();
     for (n, _) in &near {
         for p in
@@ -860,7 +1096,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
                     line,
                     &input.library,
                     states,
-                    &input.sections,
+                    &solved_sections,
                     true,
                     &budget(),
                     &input.done,
@@ -891,6 +1127,12 @@ pub fn run(input: &Input) -> Result<Report, String> {
                 wires
             })
             .collect();
+        // The bounds the other routes' sections were picked by, checked on
+        // what was solved (said once).
+        if !bound_said && let Some(note) = outside_bound(&wires, &bounds) {
+            report.not_all_checked.push(note);
+            bound_said = true;
+        }
         if wires.iter().all(Vec::is_empty) && (!input.check.circuits.is_empty() || on.is_some()) {
             return Err("no wire of the circuits, routes and alignments chosen".into());
         }
@@ -955,6 +1197,10 @@ pub fn run(input: &Input) -> Result<Report, String> {
                     }
                     Outcome::Wires(list) => {
                         for (w, r) in list.iter().enumerate() {
+                            // The other routes' wires are targets only.
+                            if !checked(&c.wires[w]) {
+                                continue;
+                            }
                             findings(
                                 c.rule,
                                 rule,
@@ -966,7 +1212,12 @@ pub fn run(input: &Input) -> Result<Report, String> {
                                 &mut found,
                             );
                         }
-                        results[c.rule].extend(list.iter().cloned());
+                        results[c.rule].extend(
+                            list.iter()
+                                .enumerate()
+                                .filter(|(w, _)| checked(&c.wires[*w]))
+                                .map(|(_, r)| r.clone()),
+                        );
                     }
                     // Wires of this line, or of the export's neighbour
                     // lines for the rules to other lines.
@@ -977,7 +1228,13 @@ pub fn run(input: &Input) -> Result<Report, String> {
                             } else {
                                 &c.wires
                             };
-                        for p in pairs {
+                        // A pair with a wire checked (the other routes'
+                        // wires are targets only).
+                        let same = !matches!(rule.target, ohl_clearance::Target::OtherLines);
+                        let kept = |p: &&ohl_clearance::PairResult| {
+                            checked(&c.wires[p.a]) || (same && checked(&targets[p.b]))
+                        };
+                        for p in pairs.iter().filter(kept) {
                             findings(
                                 c.rule,
                                 rule,
@@ -989,7 +1246,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
                                 &mut found,
                             );
                         }
-                        results[c.rule].extend(pairs.iter().map(|p| p.result.clone()));
+                        results[c.rule].extend(pairs.iter().filter(kept).map(|p| p.result.clone()));
                     }
                 }
             }
@@ -1022,6 +1279,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
                 &mut found,
                 &mut results,
                 (offset, &suffix),
+                &checked,
             )?;
         }
         // The case pairs: each case as it is (its own wind, from each side
@@ -1042,7 +1300,9 @@ pub fn run(input: &Input) -> Result<Report, String> {
                 states[a].describe(),
                 states[b].describe()
             );
-            for p in &c.pairs {
+            let kept =
+                |p: &&ohl_clearance::PairResult| checked(&c.wires[p.a]) || checked(&c.others[p.b]);
+            for p in c.pairs.iter().filter(kept) {
                 findings(
                     c.rule,
                     rule,
@@ -1054,7 +1314,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
                     &mut found,
                 );
             }
-            results[c.rule].extend(c.pairs.iter().map(|p| p.result.clone()));
+            results[c.rule].extend(c.pairs.iter().filter(kept).map(|p| p.result.clone()));
         }
         paired.extend(pairs.iter().map(|c| c.rule));
     }
