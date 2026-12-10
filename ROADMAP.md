@@ -8774,6 +8774,34 @@ only where it helps):
       off by default and measured (up to 74 joints whole, 85 with three
       runs). Expected: two parts (format, drawing and checks; the layout
       and its measurement).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Built 2026-12-10, off by default**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-crossing-bolt-where-two-runs-cross-question-77)):
+      `[[crossing]]` at structure file **version 39** (37 and 38 had been
+      taken meanwhile; `ohl_structures::connections::TypeCrossing`,
+      `CROSSING_VERSION`; every file of before reads and writes as before,
+      tested), `connection_edits::set_crossing`; the layout's
+      `LayoutSettings::crossing_bolt` (`--crossing-bolt`, a packing at
+      most 16 mm, `--crossing-packing-max`), after the run at the joints
+      where two runs cross; such a joint counted apart, not whole (not
+      drawn, clash-tested or checked yet; the analysis joins the runs as
+      before). Measured in one sitting on eight private towers: the 74
+      crossings of two runs asked, **none bolted** — every one "no legs
+      facing each other" (no two legs with their faces' normals within 5°
+      of opposite); all else byte for byte as with it off, the same time.
+      Open question 80.
+  80. **How the towers' crossings lie** (asked 2026-12-10). The crossing
+      bolt as built takes two legs back to back (their outer faces facing
+      each other); on the eight private towers none of the 74 crossings of
+      two runs has such legs. **Open — Recommended:** trace a few
+      crossings (each leg's face and normal at the node, which legs lie on
+      which), then let the rule take the way they lie — likely one leg's
+      back on the other's inner face, the outstanding legs clear — still
+      off by default and measured; the drawing, clash test and checks of
+      the bolt after that, before any joint is counted whole by it.
+      Expected: half a part for the trace and the rule.
   78. **Question 73's fixed form measured** (asked 2026-12-10). The
       setting as built (holding bolts' own diameter; plates with a plate
       welded or bent onto them left as drawn) was not measured in part
@@ -8782,6 +8810,35 @@ only where it helps):
       default if no whole joint is lost, within the speed rule and the
       holding-bolt rows no longer short; then question 69's form again on
       the new defaults by question 71's rule. Expected: half a part.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Measured 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-keeps-the-checks-end-distance-round-its-holding-bolts-question-73)),
+      one sitting, eight private towers, the checks on the written files:
+      the defaults as before byte for byte (4 188 whole, 2 913 s, 277
+      holding-bolt rows); `hold_plate_distances` on 4 180 whole (8 lost
+      by their plate buckling row, 39 joints worse), 2 929 s (+0.6 %), 275
+      rows, 10 rows the geometry decides failing anew; with question 69's
+      form on too 4 220 whole (+40, none lost against the row before),
+      +6.0 % time, the same 8 geometry rows as before. No condition met:
+      **both stay off.** Every one of the 277 rows is on a plate whose
+      outline the run writes already; the setting grows those outlines by
+      the rounding only (it reads the holding bolts far enough inside),
+      while the checks read 20–20.5 mm along the force against 21 mm —
+      open question 79.
+  79. **Question 73's plates read two ways** (asked 2026-12-10). The
+      setting reads each failing plate's holding bolts as far enough
+      inside its outline; the checks read 20–20.5 mm along the bolt's
+      force against 21 mm on the same written plate. Either the two
+      place the holding bolt differently, or the outline is cut after it
+      is grown (the cut at the flange's heel, a reach, a cut short), or
+      the distance asked differs. **Open — Recommended:** trace one such
+      plate both ways (the bolt's place, the distance asked, each edge of
+      the outline as written) and fix what differs, then measure again by
+      question 78's conditions; until then the setting stays off and the
+      rows stay reported. Expected: half a part; the 8 joints lost by
+      their plate buckling row looked at in the same trace.
   75. **Ends off the flange with the outstanding leg towards it**
       (asked 2026-12-10). 214 joints have no other cause:
       by the largest angle off among their ends left 61 within 5°, 43
@@ -8808,6 +8865,20 @@ only where it helps):
       it would stand on the plate); of the 125 ends left at the 104
       joints within 10°, 122 lie on a flange's outer face, none on a
       built-up member.
+
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on). Of the 104 joints within 10°: the 45 with no form's
+      words — 18 whole with question 69's form, which is what the trace
+      points to (built, off: question 79 gates it); of the other 27, 22
+      still name only the welded plate refused (no other form's words),
+      10 a bent plate whose flat runs into a part or onto a plate. The 39
+      refused by decision 46's 2°: 15 whole with question 69's form. The
+      20 another end bolts onto: none. Nothing new built. Open question 82.
+  82. **The rest of question 75's 45 joints** (asked 2026-12-10). **Open
+      — Recommended:** after question 79 (which may turn question 69's
+      form on: 33 of these joints), the same words as question 81 (every
+      form's refusal said) for the 22, then decide; nothing before.
+      Expected: counted with question 81's words.
   76. **Ends off the flange that a plate in their own plane would need
       welded** (asked 2026-12-10). 204 joints have no other cause: 76
       within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
@@ -8827,6 +8898,24 @@ only where it helps):
       > **Decision (2026-12-10):** *"Unless it's very critical go ahead
       > with recommendations"* — as recommended: the turned flat tried for the
       > 67 ends, off by default, measured.
+
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on): the 67 ends lie on a flange's **outer** face, 2–10°
+      off; the turned flat as built is a form for ends on the inner face
+      leaving over the heel (or, with question 69's form, the back away
+      over the heel), so it does not reach them — with question 69's form
+      on, 2 of the 67 joints are whole. Each end's words name only the
+      first form refused ("a welded plate in its own plane does not fit:
+      no plate welded"); why the plate bent by the end's few degrees is
+      not taken is not said. Nothing built. Open question 81.
+  81. **The 67 ends off an outer face** (asked 2026-12-10). **Open —
+      Recommended:** say every form's refusal for such an end (a trace
+      in the run's words, nothing else changed), then decide between a
+      turned flat on the outer face (the plate's far part turned about a
+      line along the flange's toe) and the plate bent by the end's few
+      degrees, whichever the refusals point to; off by default and
+      measured. Expected: a part for the words and the trace, another
+      for the form.
 
       *Not started in part 43 (2026-12-10): questions 73 and 74 took the
       part; next.*

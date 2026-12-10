@@ -1660,6 +1660,127 @@ pub fn set_plate_leg_bolts(
     Ok(())
 }
 
+/// A crossing bolt to write ([`set_crossing`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CrossingBolt<'a> {
+    /// The two members crossing (one piece of each run).
+    pub members: [&'a str; 2],
+    /// The bolts' count.
+    pub count: u32,
+    /// The bolts' diameter, m.
+    pub diameter: f64,
+    /// Their grade, as the standard names it (none: not written).
+    pub grade: Option<&'a str>,
+    /// The packing between the legs, m (none: the legs touch).
+    pub packing: Option<f64>,
+}
+
+/// The crossing bolt of `bolt.members` at `joint` (`[[crossing]]`, O44
+/// L34 question 77, decided 2026-12-10) given (`Some`: written, the one
+/// of the same pair at the joint replaced, the file raised to version 39)
+/// or removed (`None`: the one of `members` there). Refused for a joint
+/// not in the file, a member not meeting there or not running on through
+/// it as one part, the two of one run, no bolt or a packing not above 0.
+pub fn set_crossing(
+    doc: &mut DocumentMut,
+    t: &StructureType,
+    joint: &str,
+    members: [&str; 2],
+    bolt: Option<&CrossingBolt<'_>>,
+) -> Result<(), String> {
+    let same = |x: &Table| {
+        x.get("joint").and_then(Item::as_str) == Some(joint) && {
+            let m: Vec<&str> = x
+                .get("members")
+                .and_then(Item::as_array)
+                .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
+                .unwrap_or_default();
+            m.len() == 2 && m.contains(&members[0]) && m.contains(&members[1])
+        }
+    };
+    let Some(b) = bolt else {
+        if let Some(a) = doc
+            .get_mut("crossing")
+            .and_then(Item::as_array_of_tables_mut)
+        {
+            a.retain(|x| !same(x));
+            if a.is_empty() {
+                doc.remove("crossing");
+            }
+        }
+        return Ok(());
+    };
+    if !t.nodes.iter().any(|n| n.id == joint) {
+        return Err(format!("no joint {joint}"));
+    }
+    if b.members != members && b.members != [members[1], members[0]] {
+        return Err("the crossing's members differ from the pair named".to_owned());
+    }
+    for m in members {
+        if !t
+            .members
+            .iter()
+            .any(|x| x.id == m && x.nodes.iter().any(|n| n == joint))
+        {
+            return Err(format!("{m} does not meet at joint {joint}"));
+        }
+        if t.continuous_with(m, joint).is_none() {
+            return Err(format!(
+                "{m} does not run on through joint {joint} as one part"
+            ));
+        }
+    }
+    if members[0] == members[1] || t.continuous_with(members[0], joint) == Some(members[1]) {
+        return Err(format!("{} and {} are one run", members[0], members[1]));
+    }
+    if b.count == 0 || b.diameter.is_nan() || b.diameter <= 0.0 {
+        return Err("a crossing bolt: its count and diameter above 0".to_owned());
+    }
+    if b.packing.is_some_and(|p| p.is_nan() || p <= 0.0) {
+        return Err("a crossing bolt: its packing above 0 (none: the legs touch)".to_owned());
+    }
+    let mut x = Table::new();
+    x.insert("joint", toml_edit::value(joint));
+    let mut m = toml_edit::Array::new();
+    m.push(members[0]);
+    m.push(members[1]);
+    x.insert("members", Item::Value(Value::Array(m)));
+    let mut bt = InlineTable::new();
+    bt.insert("count", Value::from(i64::from(b.count)));
+    bt.insert("diameter", mm(b.diameter));
+    if let Some(g) = b.grade {
+        bt.insert("grade", Value::from(g));
+    }
+    x.insert("bolts", Item::Value(Value::InlineTable(bt)));
+    if let Some(p) = b.packing {
+        x.insert("packing", Item::Value(mm(p)));
+    }
+    // The crossings written last in the file, in their order, the same
+    // pair's taken out and this one after them (a run again writes the
+    // same file).
+    let mut all = toml_edit::ArrayOfTables::new();
+    match doc.remove("crossing") {
+        Some(Item::ArrayOfTables(old)) => {
+            for mut y in old.into_iter().filter(|y| !same(y)) {
+                y.set_position(None);
+                all.push(y);
+            }
+        }
+        Some(other) => {
+            doc.insert("crossing", other);
+            return Err("crossing: not a list of tables in the file".to_owned());
+        }
+        None => {}
+    }
+    all.push(x);
+    doc.insert("crossing", Item::ArrayOfTables(all));
+    raise_version(
+        doc,
+        i64::from(ohl_structures::connections::CROSSING_VERSION),
+    );
+    Ok(())
+}
+
 /// Plate `id`'s outline taken out of the file: drawn round its bolts
 /// again (the code's end and edge distances kept).
 pub fn clear_plate_outline(doc: &mut DocumentMut, id: &str) -> Result<(), String> {

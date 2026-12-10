@@ -10283,6 +10283,92 @@ sitting, on by default if it loses no whole joint and stays within the
 speed rule; then question 69's form again by [question 71's
 rule](#which-new-failing-rows-count-for-a-form-on-by-default-question-71).
 
+**The fixed form measured (question 78, 2026-12-10).** *Decision
+(2026-12-10): "Unless it's very critical go ahead with recommendations" —
+question 78 as recommended.* One sitting, eight private towers, the
+structure checks run on the written files:
+
+| Variant | Joints whole | Processor time | Holding-bolt end-distance rows failing | Rows the geometry decides failing anew |
+|---|---|---|---|---|
+| Defaults (the same files as before, byte for byte) | 4 188 | 2 913 s | 277 | — |
+| `hold_plate_distances` on | 4 180 (8 lost, 39 joints worse) | 2 929 s (+0.6 %) | 275 | 10 |
+| The same with question 69's form on | 4 220 (+40 against the row above, none lost) | 3 099 s (+6.0 % against the defaults) | 283 | 8 more |
+
+None of the three conditions is met, so **the setting stays off**, and
+with it question 69's form (the same 8 rows as before: a holding bolt's
+end distance 20.9 mm against 21 mm at two joint designs, four faces
+each). What the numbers show: every one of the 277 rows is on a plate
+whose outline the run already writes (cut at the flange's heel, or
+reaching or cut short), and with the setting on those outlines grow only
+by the 0.2 mm of rounding — the setting reads its holding bolts as far
+enough inside the outline, while the checks read 20–20.5 mm along the
+bolt's force against 21 mm. The two read the same plate differently, and
+that is not traced yet. The 8 joints lost are plates grown into their
+plate buckling row (no listed thickness makes it pass), as before.
+Open question 79 asks to trace one plate both ways before anything more
+is measured.
+
+### A crossing bolt where two runs cross (question 77)
+
+*Decision (2026-12-10): "Unless it's very critical go ahead with
+recommendations" — question 77 as recommended. Built 2026-12-10, in
+active development (not approved yet); `LayoutSettings::crossing_bolt`,
+**off by default** (`ohl-structure-layout run --crossing-bolt` turns it
+on).*
+
+**The file.** A crossing bolt has its own table, `[[crossing]]`
+(structure file version 39; the numbers 37 and 38 had been taken by
+then): the joint, the two members (one piece of each run, both running
+on through the joint as one part), the bolts and a packing's thickness
+where the legs do not touch. Which legs it passes through is worked out
+— the two whose faces face each other — so the table cannot name a leg
+that does not. A file is written at 39 only when it has one; every file
+of before reads and writes as before; an older program refuses a file
+at 39, as for every new table. The analysis does not read it (it joins
+the two runs at the node, as before); the joint details do not draw it,
+the clash check does not test it and the checks do not check it yet —
+so a joint with a crossing bolt is **not counted whole**: it is counted
+apart ("crossing(s) with a crossing bolt written, not drawn nor checked
+yet").
+
+**The layout.** After the run, at each joint with nothing else to lay
+out whose members are two runs crossing, each one part through the
+joint (the run's own words for them), the two single angles are read at
+the joint: for each pair of legs whose outer faces' normals lie within
+5° of opposite, the gap between the faces along the first's normal. A
+gap above 0.5 mm takes a packing, at most 16 mm thick by default
+(`crossing_packing_max`: the common bolt's own diameter; a thicker one
+bends the bolt, and its checks are not built). A gap below 0 is how the
+model has it: both members' lines meet at the node, so the legs facing
+each other overlap by as much as the two lines lie behind their faces;
+in the joint they lie back to back, their lines that far apart across
+them. The bolt is taken while the overlap is no more than that, and
+said **NOT ON THE SAFE SIDE** — left out: that offset, in the analysis
+(both lines through the node) and in the checks; why it can be unsafe:
+the moment it adds at the crossing is not checked; what makes it safe:
+the joint detailed and checked by hand, or the members modelled with
+that offset. Each leg must have room for the bolt across it — the
+member's gauge, else one worked out midway between the least (the nut
+clear of the root fillet and the other leg) and the most (the edge
+distance kept to the toe; the member's, else 1.3 bolt diameters, the
+larger of the codes' rules for a sheared edge at M16–M24 — on the safe
+side) — and the two runs must cross at 20° or more (nearer parallel
+their legs overlap along a length: more than one bolt's joint). The bolt
+is one of the members' design data (their diameters must agree; the
+grade where given); of several pairs, the one with the smallest gap.
+Where none fits, the joint's notes say why.
+
+**Measured** (2026-12-10, one sitting, eight private towers, against the
+defaults): of the 85 crossings, the 74 of two runs were asked (the 11 of
+three runs are not); **none got a bolt** — every one refused with "no
+legs facing each other" (no two legs whose faces' normals lie within 5°
+of opposite). Everything else the same as with the setting off: the
+joints, the written files but for the crossings (none), the checks'
+rows byte for byte; processor time 2 989 → 2 983 s (the same within the
+noise). So these towers' crossings are not laid back to back as the
+rule reads them; how their legs lie is not traced yet (open question
+80). The setting stays off.
+
 ### The joints not whole by one cause, traced (questions 74–76)
 
 *Traced 2026-12-10; nothing built.* Of the joints the defaults leave not
@@ -11565,6 +11651,25 @@ never thins it).
 **Measured** on the eight private towers (one vertical case; kept
 privately): see O49 stage 1b in the roadmap.
 
+
+**Question 76 traced (2026-12-10).** The 67 ends refused because their
+line would be pulled into the face beyond decision 46's 2° lie on a
+flange's outer face, 2–10° off. The turned flat is built for ends on the
+inner face leaving over the heel (and, with question 69's form, the
+back away over the heel): it does not reach them, and with question
+69's form on only 2 of their joints are whole. Their words name only
+the first form refused (the welded plate), so why the plate bent by
+their few degrees is not taken is not known yet (open question 81).
+Nothing built.
+
+**Question 75 traced (2026-12-10).** Of the 45 joints whose ends lie at
+most 10° off with their outstanding leg towards the flange and no form's
+words, 18 are whole with question 69's form on (built, off by default,
+held off by question 71's rule until question 79 is settled), and of the
+39 refused by decision 46's 2° another 15; the other 27 of the 45 name
+only the welded plate refused (22) or a bent plate whose flat runs into
+a part (10 words). The trace points to question 69's form; nothing new
+built (open question 82).
 ### The second plate's room and the joint's bolt size (O49 stage 1c)
 
 Built 2026-11-27, in active development, not approved yet (the decisions of that day to O49 stage 1b's question 4, and *"for the bolts

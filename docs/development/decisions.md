@@ -74,6 +74,32 @@ desktop and the server alike. Built the same day, in active development
   enough. New question 7 (the wind sides after a command the whole way)
   in the roadmap.
 
+## 2026-12-10 (decided and measured: the joint layout's questions 77 and 78; L34)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — questions 77 and 78 of the joint layout (ROADMAP O44,
+L34) as recommended:
+
+- **78.** Question 73's fixed form measured against the defaults in one
+  sitting, the checks on the written files, then question 69's form
+  again. Measured the same day
+  ([theory](../theory/joint-layout.md#a-plate-keeps-the-checks-end-distance-round-its-holding-bolts-question-73)):
+  4 188 → 4 180 joints whole (8 lost), the holding-bolt rows 277 → 275,
+  10 rows the geometry decides failing anew; question 69's form on top
+  +40 whole, the same 8 geometry rows as before. No condition met: both
+  stay off; open question 79 asks to trace why the setting and the
+  checks read the same plate differently.
+- **77.** A crossing bolt in the structure file and the layout's crossing
+  bolt, off by default, measured. Built the same day
+  ([theory](../theory/joint-layout.md#a-crossing-bolt-where-two-runs-cross-question-77)):
+  `[[crossing]]` at structure file version 39 (37 and 38 had been taken),
+  the layout's `crossing_bolt` off by default; measured on eight private
+  towers, none of the 74 crossings of two runs got a bolt (no legs back
+  to back), all else the same: open question 80.
+- The note of a plate held by the other face's holding bolts written
+  without the source's runs of spaces (the same words; only the joint
+  records' notes change).
+
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with
