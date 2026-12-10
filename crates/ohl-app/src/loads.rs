@@ -812,6 +812,9 @@ pub struct LoadsPage {
     /// offline working set's file (2026-11-23): the towers shared with
     /// the export's neighbour lines named, or that there is none.
     pub replica_note: Vec<String>,
+    /// Working on chosen routes (O17 phase W): what the run computed on,
+    /// said first with its results.
+    pub worked_note: Option<String>,
     /// On an offline working set's file (2026-11-24): its shared towers
     /// with the export's other lines' sections, by the network's code
     /// (the Shared towers view).
@@ -1151,8 +1154,25 @@ impl LoadsPage {
             }
             Ok(set.cases)
         });
+        // Working on chosen routes (O17 phase W, decision 18): at level 2
+        // the part of the line their structures' sections read, every
+        // route's sections on them included; said with the results.
+        let (part, worked_note) = match (model.work_routes_words(), model.scope()) {
+            (Some(words), Some(scope)) => {
+                let on: std::collections::BTreeSet<String> = plan
+                    .order
+                    .iter()
+                    .filter(|s| scope.structures.contains(*s))
+                    .cloned()
+                    .collect();
+                let (part, note) = crate::loads_plan::worked_part(&model.line, &on, level, &words);
+                (part, Some(note))
+            }
+            _ => (None, None),
+        };
+        self.worked_note = worked_note;
         let inputs = Inputs {
-            line: model.line.clone(),
+            line: part.unwrap_or_else(|| model.line.clone()),
             library: model.library.clone(),
             types: model
                 .types
@@ -1178,7 +1198,7 @@ impl LoadsPage {
             model,
             &plan.order,
             || crate::loads_shared::UsageInputs {
-                line: inputs.line.clone(),
+                line: model.line.clone(),
                 library: inputs.library.clone(),
                 types: inputs.types.clone(),
                 sections: inputs.sections.clone(),
@@ -1286,6 +1306,9 @@ impl LoadsPage {
                 self.given = run.given;
                 self.notes = notes;
                 for n in self.replica_note.iter().rev() {
+                    self.notes.insert(0, n.clone());
+                }
+                if let Some(n) = &self.worked_note {
                     self.notes.insert(0, n.clone());
                 }
                 Some(run.loads)

@@ -299,6 +299,29 @@ whole network's (tested on the synthetic country, to the bit for the
 clearances and the loads). The plugin step: an optional manifest key
 `[reach]` (interface 0.3 unchanged).
 
+Built 2026-12-10 (O17, *Versions per route* item 14, phase W, in active
+development; questions 17–19 decided as recommended): **working on
+chosen routes**, desktop and network alike. OHL-Design's View › Working
+on picks routes (one, several; every route: the whole line) and keeps
+the lists (tables, the check windows' scope menus) to their objects,
+each saying how many it leaves out; the 3D view and the plan draw the
+other routes faded, or not at all. The calculations run on the routes'
+objects only and each result names the routes it covers: the wire
+clearances read the other routes' sections within the rules' reach as
+targets, read-only, picked by the same span bounds as the network's
+checks (`ohl_scope::bound`); the structure loads at level 2 solve the
+part of the line the routes' structures read — every route's sections on
+them (a shared tower carries every wire on it) — and the whole line at
+levels 3 and 4 (flexible structures couple every section); the fields
+take every wire within their distance. Each result equals the whole
+line's for the routes' objects, to the bit (tested). On a network the
+same is a working set of whole routes, checked by the server with the
+other routes within reach (phase 10): tested on one model of the whole
+synthetic country. A branch's covered routes as the default choice come
+with R2. Measured: [performance](../development/performance.md#working-on-chosen-routes-phase-w-2026-12-10);
+the guide: [Working on chosen routes](../user-guide/working-on.md). No
+format change (the choice is a view setting, kept on each computer).
+
 ### Towers shared by several routes
 
 A user may edit a tower shared with routes outside the working set (decided 2026-11-16); a change that breaks another line's connection is **refused**,

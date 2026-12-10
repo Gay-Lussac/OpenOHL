@@ -231,7 +231,7 @@ files written with the arc off read.
 | Control | Default | What it does — and what changes in the results | Time |
 |---|---|---|---|
 | **Circuits: …** (a tick menu) | every one (also those added later) | only the wires of the circuits ticked are checked; none ticked: Run greyed | fewer sections solved |
-| **Routes: …** and their **alignments** (a tick menu) | the whole line | only the sections with a structure on a route or alignment ticked; *View › Work on route* narrows it further | fewer sections solved |
+| **Routes: …** and their **alignments** (a tick menu) | the whole line | only the sections with a structure on a route or alignment ticked; *View › Working on* narrows it further ([Working on chosen routes](working-on.md)) | fewer sections solved |
 
 The line under them repeats the scope in words. The rules give their
 own voltages and weather cases besides (*2 Rules*).

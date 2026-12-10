@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (built: working on chosen routes, phase W; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — *Versions per route* item 14's questions 17–19 as
+recommended (checks needing what is near read the routes not chosen
+within their reach, read-only, and say which; a tower shared with a route
+not chosen carries that route's sections' loads; phase W after C2, before
+R1). Built the same day, in active development (ROADMAP O17;
+[Working on chosen routes](../user-guide/working-on.md),
+[theory](../theory/scoped-checks.md#working-on-chosen-routes-on-the-desktop),
+[performance](performance.md#working-on-chosen-routes-phase-w-2026-12-10)):
+
+- **View › Working on** (OHL-Design) picks routes, one or several, in a
+  tick list (until now View › Work on route, one route or all, since
+  2026-11-01); the choice is a view setting kept on each computer (`work_routes`,
+  `hide_other_routes`), the file format unchanged.
+- **Lists:** the tables and the check windows' scope menus keep to the
+  routes' objects; each table counts the rows it leaves out. **Views:**
+  the other routes faded, or hidden (**Hide the other routes**; hidden
+  objects are not clicked).
+- **Calculations:** each result names its routes. Wire clearances read
+  the other routes' sections within the rules' reach as targets (picked
+  by the span bounds of the network's checks; a solved wire outside its
+  bound said NOT ON THE SAFE SIDE); structure loads at level 2 solve the
+  part of the line the routes' structures read, every route's sections on
+  them included, at levels 3 and 4 the whole line; the fields read every
+  wire within their distance. Results equal the whole line's for the
+  routes' objects, to the bit (tested).
+- On a network, a working set of routes and the server's scoped checks
+  (phases 10, 12) are this already; tested on one model of the synthetic
+  country. A branch's covered routes as the default come with R2. Open
+  questions 24–27 asked. Measured: a route's wire clearances and loads in
+  seconds where the whole country of 12 000 pylons takes more than an
+  hour; the tables of other routes' objects no longer made.
+
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with
