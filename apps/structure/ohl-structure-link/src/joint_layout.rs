@@ -8424,7 +8424,9 @@ fn plan_avoiding(
                         if let (Some(h), Some(mine)) = (plan.plates[at].hold.clone(), &mut flat.hold)
                         {
                             plan.notes.push(format!(
-                                "a plate on {}: held by the {} holding bolt(s) of the plate on                                  the other face of {}'s flange — {HOLD_SHARED}, the bolts drawn                                  and counted once, each plate's plane checked with its own force",
+                                "a plate on {}: held by the {} holding bolt(s) of the plate on the other \
+                                 face of {}'s flange — {HOLD_SHARED}, the bolts drawn and counted \
+                                 once, each plate's plane checked with its own force",
                                 flat.on,
                                 h.points.len(),
                                 h.member
