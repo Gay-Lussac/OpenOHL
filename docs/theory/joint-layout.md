@@ -10132,6 +10132,28 @@ new failing rows appear, though none of a kind the layout decides.
 Open question 71 asks whether rows asked by the forces and rows of
 ends left for a hand detail count (recommended: they do not; then on).
 
+**Measured by question 71's rule** (2026-12-10, one sitting, against
+the defaults with question 72's marks, [the rule
+below](#which-new-failing-rows-count-for-a-form-on-by-default-question-71)):
+joints whole 4 188 → 4 228 (**40 gained, none lost**), processor time
+2 740 s → 2 892 s (5.5 % more), plates 6 821 → 6 959. Of the plate rows
+(29 523 → 29 794) 57 fail anew, counted over every joint: 40 asked by
+the forces (24 net sections at joints with a turned flat, as above; 16
+at other joints: 8 plates bent under a bolt's pull, 6 plates as struts,
+2 bolts in shear and tension), 9 at ends left for a hand detail (6 end
+distances at a bolt carrying an end with a hand-left end laid onto it, 3
+bolts not within the flange) — and **8 the layout's geometry decides**:
+at two joint designs (four faces each, on two towers) the form lays an
+end onto a plate held on another member by two provisional bolts, and
+that plate's end distance at a holding bolt, along the bolt's force, is
+20.9 mm against the 21 mm asked (0.6 % short). The rule is not met: the
+setting **stays off by default**. The same kind of row already fails
+277 times with the defaults (holding bolts of plates laid out; 84 rows
+less than 2 % short, 191 by 2–6 %, 2 more): the plate round a holding
+bolt is laid out with the member's distances along the member, not with
+the checks' end distance along the bolt's force. Open question 73 asks
+for that fix, then this setting measured again.
+
 ### The checks' rows at ends left for a hand detail (question 72)
 
 *Built 2026-12-09, in active development, not approved yet.*
@@ -10148,6 +10170,41 @@ No layout output changes. On the eight private towers as laid out with
 the defaults, 1 984 of the 4 263 plate rows failing are at ends left for
 a hand detail (1 744 of them the rows that do not fit as assumed), so
 2 279 fail at ends laid out.
+
+### Which new failing rows count for a form on by default (question 71)
+
+*Decided 2026-12-09; a rule of the measurements, nothing in the
+program.* **Decision (2026-12-09):** "Unless it's very critical go
+ahead with recommendations" — question 71 as recommended. A form of the
+layout built off by default is turned on by default only if, measured
+against the defaults in one sitting, it gains whole joints, loses none,
+stays within a tenth more processor time (question 63's rule), and **no
+row of the plate checks that the layout's geometry decides fails anew at
+the ends it lays out**. Counted:
+
+1. **Rows the geometry decides** — a row that does not fit as assumed
+   (its misfit), or whose governing check is an edge or end distance, a
+   spacing or pitch, or a clash. The layout places every bolt, plate
+   outline and part: such a row failing anew is the layout's own doing,
+   and the form waits for a fix.
+2. **Not counted**: rows asked by the forces — net section, bearing,
+   block shear, bolt shear and tension, a plate's bending or buckling,
+   welds — because the layout sizes no plate or bolt by the forces (the
+   checks do, and the designer acts on them; a form that lays out more
+   ends gives more such rows by its count alone); and rows at ends left
+   for a hand detail ([question
+   72](joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)),
+   because they read a default drawing nobody made.
+3. **Every row still reported**: the rows not counted are listed with
+   the count, by kind, in the measurement; they stay in the checks
+   failing with their usage. The rule decides a default, never a result.
+
+*Why on the safe side:* a rule of when a setting is on changes no
+check; every row failing, counted for the rule or not, is shown failing
+in the results, the joint checks, the report and the command line.
+Measured with it: [question
+69's form](#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69)
+(it stays off: 8 rows the geometry decides fail anew).
 
 ## A bigger member where a joint needs room
 

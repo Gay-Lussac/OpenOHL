@@ -6799,8 +6799,12 @@ only where it helps):
     kept off until open question 70's fix. Measured again with that fix
     (2026-12-09): 40 gained, none lost, 5.1 % more time, no edge or end
     distance failing anew — still off (33 rows failing anew asked by the
-    forces or at ends left for a hand detail; open question 71). No file
-    format, check, core, interface or plugin rule changed.
+    forces or at ends left for a hand detail; open question 71). By
+    question 71's rule (2026-12-10): 40 gained, none lost, 5.5 % more
+    time, but 8 rows the geometry decides fail anew (a plate's end
+    distance at a holding bolt, 20.9 mm against 21 mm) — still off; open
+    question 73. No file format, check, core, interface or plugin rule
+    changed.
   - [x] (2026-12-09) **The turned flat's plate keeps the checks'
     distances (question 70)** — in active development, not approved yet
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
@@ -8612,6 +8616,24 @@ only where it helps):
       asked by the forces nor rows at ends left for a hand detail — and
       turn it on (the rule then met). Expected: 40 joints whole more;
       time: a commit.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: a form is turned on by
+      > default only if no row the layout's geometry decides (distances,
+      > fits, clashes) fails anew at the ends it lays out; rows asked by
+      > the forces and rows at ends left for a hand detail do not count
+      > and stay reported.
+
+      **Rule written 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71));
+      nothing in the program. Measured by it, one sitting against the
+      defaults (the checks run on the written files, every joint
+      counted): `back_over_heel` gives joints whole 4 188 → 4 228 (40
+      gained, none lost), processor time 2 740 → 2 892 s (5.5 % more);
+      57 plate rows fail anew — 40 asked by the forces, 9 at ends left
+      for a hand detail, and **8 the geometry decides**: a plate's end
+      distance at a provisional holding bolt along the bolt's force, 20.9
+      mm against 21 mm, at two joint designs (four faces each). The rule
+      not met, it **stays off**; open question 73.
   72. **The checks' rows at ends left for a hand detail** (asked
       2026-12-09). Of the rows failing anew with the turned flat, every
       "end laid onto another end" (6) and "bolt not within the flange"
@@ -8649,6 +8671,25 @@ only where it helps):
       do not fit as assumed, every one of those, the rest 180 its bearing and
       end bolts mostly — so 2 279 rows fail at ends laid out. Every usage,
       misfit and word of the rows the same as before, byte for byte.
+  73. **A plate's end distance at its holding bolts, along the bolt's
+      force** (asked 2026-12-10). With the defaults 277 plate rows fail
+      by the plate's end distance at a provisional holding bolt (the
+      bolts holding a plate on a member), read along the bolt's force:
+      84 less than 2 % short (a few tenths of a millimetre), 191 by
+      2–6 % (about a millimetre), 2 more. The layout grows the plate
+      round its holding bolts with the member's distances along the
+      member, not the checks' end distance in the plate along the
+      force. Question 69's form adds 8 such rows (20.9 mm against 21 mm),
+      the only rows the geometry decides that keep it off by question
+      71's rule. **Open — Recommended:** as question 70 for the turned
+      flat: the plate's outline round each holding bolt with the larger
+      of the plate's and the member's edge and end distances in every
+      direction (the weakest steel at the joint), grown by 0.2 mm against
+      rounding; on by default if no whole joint is lost and within the
+      speed rule; then question 69's form measured again and turned on by
+      question 71's rule if met. Expected: the 275 rows within 6 % no
+      longer short, a few joints may lose a plate that no longer fits;
+      40 joints whole more with question 69's form; time: a part.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
