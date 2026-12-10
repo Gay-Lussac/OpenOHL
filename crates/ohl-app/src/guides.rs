@@ -23,6 +23,8 @@ pub const MERGE_CASES: (&str, &str) = (
 pub const DISPLAY_CASES: (&str, &str) = ("user-guide/weather-case-groups", "display-weather-cases");
 /// Line › Criteria › Creep-Stretch….
 pub const CREEP_STRETCH: (&str, &str) = ("user-guide/creep-and-bimetallic", "creep-stretch");
+/// Line › Criteria › Parameters per route… (O17, C3).
+pub const ROUTE_PARAMETERS: (&str, &str) = ("user-guide/route-parameters", "parameters-per-route");
 /// Line › Criteria › Bimetallic conductor model….
 pub const BIMETALLIC: (&str, &str) = (
     "user-guide/creep-and-bimetallic",
@@ -127,22 +129,31 @@ mod tests {
         let windows: [(&str, Open, (&str, &str)); 7] = [
             (
                 "Creep-Stretch",
-                |r| r.creep_stretch_window = Some(r.model.line.creep_stretch.clone()),
+                |r| {
+                    r.creep_stretch_window =
+                        Some(crate::route_parameters::current(&r.model).creep_stretch)
+                },
                 CREEP_STRETCH,
             ),
             (
                 "Bimetallic conductor model",
-                |r| r.bimetallic_window = Some(r.model.line.bimetallic),
+                |r| {
+                    r.bimetallic_window =
+                        Some(crate::route_parameters::current(&r.model).bimetallic)
+                },
                 BIMETALLIC,
             ),
             (
                 "Calculation options",
-                |r| r.solver_window = Some(r.model.line.solver),
+                |r| r.solver_window = Some(crate::route_parameters::current(&r.model).solver),
                 CALCULATION_OPTIONS,
             ),
             (
                 "Default values",
-                |r| r.defaults_window = Some((r.model.line.defaults, None)),
+                |r| {
+                    r.defaults_window =
+                        Some((crate::route_parameters::current(&r.model).defaults, None))
+                },
                 DEFAULT_VALUES,
             ),
             ("Design code", |r| r.design_code.open = true, DESIGN_CODE),

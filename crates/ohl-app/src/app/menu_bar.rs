@@ -671,7 +671,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 )
                 .clicked()
             {
-                r.creep_stretch_window = Some(r.model.line.creep_stretch.clone());
+                r.creep_stretch_window = Some(crate::route_parameters::current(&r.model).creep_stretch);
                 ui.close();
             }
             if ui
@@ -682,7 +682,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 )
                 .clicked()
             {
-                r.bimetallic_window = Some(r.model.line.bimetallic);
+                r.bimetallic_window = Some(crate::route_parameters::current(&r.model).bimetallic);
                 ui.close();
             }
             if ui
@@ -693,7 +693,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 )
                 .clicked()
             {
-                r.solver_window = Some(r.model.line.solver);
+                r.solver_window = Some(crate::route_parameters::current(&r.model).solver);
                 ui.close();
             }
             if ui
@@ -705,7 +705,18 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 )
                 .clicked()
             {
-                r.defaults_window = Some((r.model.line.defaults, None));
+                r.defaults_window = Some((crate::route_parameters::current(&r.model).defaults, None));
+                ui.close();
+            }
+            if ui
+                .button("Parameters per route…")
+                .on_hover_text(
+                    "Which routes carry parameters of their own (their sections solved and \
+                     checked under them) and which take the line's",
+                )
+                .clicked()
+            {
+                r.route_parameters.open = true;
                 ui.close();
             }
             if ui
