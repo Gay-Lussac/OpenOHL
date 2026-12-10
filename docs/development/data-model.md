@@ -5257,7 +5257,9 @@ Notes:
   current state of the file's main project line — objects, spatial index,
   meta rows, users, edit grants, surfaces — as one transaction, **one**
   `oplog` entry (kind `import`, an empty batch as command, the file and
-  revision in its note) and one revision "imported from FILE"; the file's
+  revision in its note) and one revision "imported from FILE" (in the
+  same transaction since 2026-12-10, its blobs written in batches; no
+  `--no-revision` any more); the file's
   history, other project lines, tags, point clouds and backgrounds stay
   in the file (listed in the report); twin towers (another model's
   structure within 0.5 m in plan, of the same type) listed, never merged;
