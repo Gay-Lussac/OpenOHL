@@ -1768,7 +1768,8 @@ fn circuit_starts_follow_renames_and_deletions() {
     )
     .unwrap();
     let stored = |s: &Session| -> Vec<ohl_line::SectionPoint> {
-        meta_of(&s.objects).unwrap().unwrap().circuit_starts
+        // Kept as objects since session schema 7.
+        crate::setting_objects::stored_starts(&s.objects).unwrap()
     };
     s.apply(
         "ana",
@@ -1998,7 +1999,8 @@ fn settings_changed_by_two_users_are_both_kept() {
 }
 
 /// The structure groups (2026-11-15): their own settings row
-/// (`structure_groups`), put alone, read back when the project opens
+/// (`structure_groups`; one object per group since session schema 7),
+/// put alone, read back when the project opens
 /// again, no section solved again; undone and redone.
 #[test]
 fn structure_groups_are_a_settings_row() {
@@ -2020,13 +2022,19 @@ fn structure_groups_are_a_settings_row() {
     let applied = s.apply("ana", command).unwrap();
     assert!(applied.sections.is_empty(), "{:?}", applied.sections);
     assert_eq!(s.line().structure_groups, groups);
-    let row = &*s.objects[&(Kind::Meta, "structure_groups".to_owned())].value;
+    // Kept as an object since session schema 7 (the row put turned
+    // into it).
+    assert!(
+        !s.objects
+            .contains_key(&(Kind::Meta, "structure_groups".to_owned()))
+    );
+    let object = &*s.objects[&(Kind::StructureGroup, "group/angle".to_owned())].value;
     assert_eq!(
-        row,
-        &serde_json::json!({ "structure_groups": [{
+        object,
+        &serde_json::json!({
             "name": "angle", "structures": ["T2"], "rules": { "angle_from_deg": 10.0 },
             "load_cases": ["wind"]
-        }] })
+        })
     );
     drop(s);
     let mut s = Session::open(&path).unwrap();

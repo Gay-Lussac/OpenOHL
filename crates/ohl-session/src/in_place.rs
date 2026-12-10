@@ -74,7 +74,15 @@ pub(crate) fn of_kind(kind: Kind) -> Option<Of> {
         Kind::Section => Of::Section,
         Kind::Jumper => Of::Jumper,
         Kind::Spacer => Of::Spacer,
-        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud | Kind::Annotation => {
+        Kind::Meta
+        | Kind::Report
+        | Kind::Library
+        | Kind::PointCloud
+        | Kind::Annotation
+        | Kind::System
+        | Kind::Circuit
+        | Kind::StructureGroup
+        | Kind::CircuitStart => {
             return None;
         }
     })
@@ -103,6 +111,11 @@ pub(crate) struct Journal {
     items: Vec<(Of, String, Was)>,
     /// The circuit starts as they were, when they changed.
     starts: Option<Vec<SectionPoint>>,
+    /// The systems, circuits and structure groups as they were, when
+    /// their objects changed (session schema 7).
+    systems: Option<Vec<ohl_line::electrical::System>>,
+    circuits: Option<Vec<ohl_line::circuits::Circuit>>,
+    groups: Option<Vec<ohl_line::StructureGroup>>,
     /// The spatial index entries as they were, in the order changed.
     spatial: Vec<((Kind, String), Option<spatial::Entry>)>,
     /// The wind sides kept were brought up to date (put back: dropped,
@@ -118,6 +131,9 @@ struct LineChange {
     sides: Option<BTreeSet<String>>,
     /// The objects whose index entry may differ.
     placed: BTreeSet<(Kind, String)>,
+    /// The systems changed: every section is solved again (as the whole
+    /// way's [`ohl_line::diff`] has it).
+    systems: bool,
 }
 
 /// Puts back what `j` changed, in `objects`, `line` (with its `index`)
@@ -152,6 +168,15 @@ pub(crate) fn revert(
     }
     if let Some(s) = j.starts {
         line.circuit_starts = s;
+    }
+    if let Some(s) = j.systems {
+        line.systems = s;
+    }
+    if let Some(c) = j.circuits {
+        line.circuits = c;
+    }
+    if let Some(g) = j.groups {
+        line.structure_groups = g;
     }
     for (key, e) in j.spatial.into_iter().rev() {
         match e {
@@ -460,6 +485,10 @@ impl Session {
         changed.dedup();
         let index = self.index.as_ref().expect("made above");
         let sections: Vec<String> = match &change {
+            Some(c) if c.systems => {
+                let all: BTreeSet<&String> = self.line.sections.iter().map(|s| &s.id).collect();
+                all.into_iter().cloned().collect()
+            }
             Some(c) => ohl_line::diff::sections_to_solve_again_local(
                 &c.before,
                 &self.line,
@@ -605,17 +634,35 @@ impl Session {
                 parse(of, &o.value).map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
             new.insert((of, id.clone()), item);
         }
+        // The settings kept as objects (session schema 7) read, in the
+        // order the whole way reads them (after the line's objects: by
+        // kind and place).
+        let mut settings: Vec<(Kind, i64, String)> = changed
+            .iter()
+            .filter(|(k, _)| crate::setting_objects::is_setting(*k))
+            .filter_map(|(k, id)| Some((*k, self.objects.get(&(*k, id.clone()))?.ord, id.clone())))
+            .collect();
+        settings.sort();
+        settings.dedup();
+        for (kind, _, id) in &settings {
+            crate::setting_objects::parse_check(*kind, &self.objects[&(*kind, id.clone())].value)
+                .map_err(|e| refused(format!("{} {id}: {e}", kind.as_str())))?;
+        }
+        let mut setting_kinds: Vec<Kind> = changed
+            .iter()
+            .map(|(k, _)| *k)
+            .filter(|k| crate::setting_objects::is_setting(*k))
+            .collect();
+        setting_kinds.sort();
+        setting_kinds.dedup();
         // Ids inside the JSON must match the object ids (in the order the
         // whole way checks them: by kind and id).
         let mut by_key: Vec<&(Kind, String)> = changed.iter().collect();
         by_key.sort();
         by_key.dedup();
         for (kind, id) in by_key {
-            if *kind == Kind::Meta {
-                continue;
-            }
             if let Some(o) = self.objects.get(&(*kind, id.clone()))
-                && o.value.get("id").and_then(Value::as_str) != Some(id)
+                && !crate::id_matches(*kind, id, &o.value)
             {
                 return Err(refused(format!(
                     "{} {id}: its \"id\" field differs",
@@ -684,6 +731,13 @@ impl Session {
             if adopted {
                 return Ok(None);
             }
+        }
+        // Structure groups read by the whole way from load case sets of
+        // before 2026-11-15 still stored: a change of the groups goes there.
+        if setting_kinds.contains(&Kind::StructureGroup)
+            && crate::setting_objects::old_case_sets_stored(&self.objects)
+        {
+            return Ok(None);
         }
         // The structures' strings placed (in the line's order).
         for (kind, _, id) in &keys {
@@ -826,12 +880,42 @@ impl Session {
                 index.insert(line, item, at);
             }
         }
+        // The systems, circuits and structure groups kept as objects made
+        // again from their objects (session schema 7), as the whole way
+        // reads them: the circuits named on sections and on no circuit
+        // given one ([`Line::adopt_circuits`]).
+        let kept_lists =
+            |kind: Kind, line: &mut Line, j: &mut Journal| -> Result<(), SessionError> {
+                match kind {
+                    Kind::System => {
+                        j.systems.get_or_insert_with(|| line.systems.clone());
+                    }
+                    Kind::Circuit => {
+                        j.circuits.get_or_insert_with(|| line.circuits.clone());
+                    }
+                    Kind::StructureGroup => {
+                        j.groups
+                            .get_or_insert_with(|| line.structure_groups.clone());
+                    }
+                    _ => return Ok(()),
+                }
+                crate::setting_objects::read_into(objects, kind, line).map_err(refused)?;
+                if kind == Kind::Circuit {
+                    line.adopt_circuits();
+                }
+                Ok(())
+            };
+        for kind in &setting_kinds {
+            kept_lists(*kind, line, j)?;
+        }
+        // As the whole way: every section when the systems differ (an
+        // object put again in another form changes none).
+        let systems_changed = j.systems.as_ref().is_some_and(|was| *was != line.systems);
         // The circuit starts: those a section's point (once each).
-        if made.iter().any(|(of, _)| *of == Of::Section) {
-            let stored = crate::meta_of(objects)
-                .map_err(refused)?
-                .map(|m| m.circuit_starts)
-                .unwrap_or_default();
+        if made.iter().any(|(of, _)| *of == Of::Section)
+            || setting_kinds.contains(&Kind::CircuitStart)
+        {
+            let stored = crate::setting_objects::stored_starts(objects).map_err(refused)?;
             let mut seen: Vec<&SectionPoint> = Vec::new();
             let mut starts = Vec::new();
             for p in &stored {
@@ -852,9 +936,38 @@ impl Session {
         scope.merge(Scope::of_change(line, &index, &made));
         placed.extend(placed_by(line, &index, &made));
         let checked = line.validate_local(&index, &scope);
+        // The checks of the whole validation reading the settings changed
+        // (session schema 7), in its order: the groups, the systems with
+        // every conductor path's phase, the circuits. The line was valid
+        // before, so the first of these failing is the whole way's first
+        // problem — unless a check of the objects failed too: then only the
+        // whole way knows which comes first, and it is taken.
+        let has = |k: Kind| setting_kinds.contains(&k);
+        let mut problems: Vec<ohl_line::LineError> = Vec::new();
+        if has(Kind::StructureGroup)
+            && let Some(p) = line.groups_problem()
+        {
+            problems.push(ohl_line::LineError::Invalid(p));
+        }
+        if has(Kind::System)
+            && let Err(e) = line.section_phases()
+        {
+            problems.push(e);
+        }
+        if (has(Kind::Circuit) || has(Kind::System))
+            && let Err(e) = line.validate_circuits()
+        {
+            problems.push(ohl_line::LineError::Invalid(e));
+        }
         moved_by(&mut moved, &index);
         self.index = Some(index);
+        if checked.is_err() && !problems.is_empty() {
+            return Ok(None);
+        }
         checked.map_err(|e| refused(e.to_string()))?;
+        if let Some(e) = problems.into_iter().next() {
+            return Err(refused(e.to_string()));
+        }
         // The wind sides kept (when kept): those that may turn worked out.
         let mut sides = None;
         if let Some(kept) = &mut self.sides {
@@ -879,6 +992,7 @@ impl Session {
                 .collect(),
             sides,
             placed,
+            systems: systems_changed,
         }))
     }
 }

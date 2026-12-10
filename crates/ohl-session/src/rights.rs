@@ -669,6 +669,16 @@ impl<'a> Target<'a> {
                 entry: None,
             };
         }
+        // The settings kept as objects (session schema 7, O17's C3): the
+        // line's settings, as their rows were.
+        if crate::setting_objects::is_setting(kind) {
+            return Target::Object {
+                line,
+                kind: Kind::Meta,
+                id: "line",
+                at: Placement::default(),
+            };
+        }
         Target::Object { line, kind, id, at }
     }
 }
@@ -995,7 +1005,14 @@ impl Compiled {
                 // reports, annotations, point clouds.
                 let placeless = matches!(
                     kind,
-                    Kind::Meta | Kind::Report | Kind::Annotation | Kind::PointCloud
+                    Kind::Meta
+                        | Kind::Report
+                        | Kind::Annotation
+                        | Kind::PointCloud
+                        | Kind::System
+                        | Kind::Circuit
+                        | Kind::StructureGroup
+                        | Kind::CircuitStart
                 );
                 if placeless {
                     let direct = s.route.is_none()
@@ -1004,7 +1021,9 @@ impl Compiled {
                     return if direct {
                         true
                     } else {
-                        *kind == Kind::Meta && !deny && self.sees_line_shared(line, p)
+                        (*kind == Kind::Meta || crate::setting_objects::is_setting(*kind))
+                            && !deny
+                            && self.sees_line_shared(line, p)
                     };
                 }
                 if s.object.as_deref().is_some_and(|o| o != *id) {

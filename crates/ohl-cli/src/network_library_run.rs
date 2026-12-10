@@ -568,6 +568,16 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
                     );
                 }
             }
+            // Question 12 (decided 2026-12-10): the kinds a computation
+            // reads left unlocked, listed (never locked silently).
+            let open = net.unenforced_kinds().map_err(|e| e.to_string())?;
+            if !open.is_empty() {
+                println!(
+                    "library kinds a computation reads, not locked on this network (locked by \
+                     default on a new one; lock them with ohl network library lock KIND): {}",
+                    open.join(", ")
+                );
+            }
             Ok(())
         }
         A::Uses {

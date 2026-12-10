@@ -513,7 +513,7 @@ pub(crate) fn check_guarded_routes(
     let mut touched: BTreeSet<&str> = BTreeSet::new();
     if changed
         .iter()
-        .any(|(k, _)| matches!(k, Kind::Meta | Kind::Library))
+        .any(|(k, _)| matches!(k, Kind::Meta | Kind::Library) || settings(*k))
     {
         touched.extend(guarded.keys().copied());
     } else {
@@ -814,7 +814,7 @@ pub(crate) fn check_objects(
     let mut after_rights: Option<UserRights> = None;
     for (kind, id) in changed {
         let b = before.get(*kind, id);
-        let existed = b.is_some() || (*kind == Kind::Meta);
+        let existed = b.is_some() || settings(*kind);
         let a = after.get(*kind, id);
         if !existed && a.is_some() {
             let t = target(line, *kind, id, a);
@@ -831,7 +831,7 @@ pub(crate) fn check_objects(
     }
     for (kind, id) in changed {
         let b = before.get(*kind, id);
-        let existed = b.is_some() || (*kind == Kind::Meta);
+        let existed = b.is_some() || settings(*kind);
         let a = after.get(*kind, id);
         let exists = a.is_some();
         let decided = |p: Permission, place: Option<&Place>| -> Result<(), String> {
@@ -983,6 +983,16 @@ impl ohl_session::rights::Resolve for Resolved {
             .cloned()
             .unwrap_or_default()
     }
+}
+
+/// The line's settings: its rows and the settings kept as objects (session
+/// schema 7: systems, circuits, structure groups, circuit starts; O17's
+/// C3) — decided as the line's settings.
+fn settings(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Meta | Kind::System | Kind::Circuit | Kind::StructureGroup | Kind::CircuitStart
+    )
 }
 
 #[cfg(test)]

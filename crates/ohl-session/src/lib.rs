@@ -75,7 +75,11 @@ use serde_json::Value;
 use store::Store;
 use store::sqlite::SqliteStore;
 
-/// Schema version of the session tables: 6 keeps a project line started
+/// Schema version of the session tables: 7 keeps the line's systems,
+/// circuits, structure groups and circuit starts as objects, one per item
+/// (`setting_objects`, O17's C3) — an older program would not know the
+/// kinds, so it refuses the project; the rows of older projects are read
+/// as before and turned into objects by the first change of their list. 6 keeps a project line started
 /// since as the revision it starts from (`vc_ref.base`) and only what it
 /// changes (`model_object` rows, tombstones with `gone` for objects
 /// deleted) — an older program would read such a line as nearly empty, so
@@ -87,7 +91,7 @@ use store::sqlite::SqliteStore;
 /// changes when it opens (it has none). 4 keeps library files as objects
 /// of each project line (before, a `library_file` table shared by all
 /// lines).
-pub const SCHEMA_VERSION: u32 = 6;
+pub const SCHEMA_VERSION: u32 = 7;
 
 /// Several deletions in one user's command (Delete selected with several
 /// objects, 2026-10-27) may take the same dependents (two structures, one
@@ -364,6 +368,16 @@ pub enum Kind {
     /// An annotation ([`annotations`]): a kept measurement, a note or a
     /// leader; kept with the line's branch, not part of the line itself.
     Annotation,
+    /// An electrical system of the line (its id; session schema 7, O17's
+    /// C3: the settings rows as objects, `setting_objects`).
+    System,
+    /// A circuit of the line (its id; session schema 7).
+    Circuit,
+    /// A structure group (`group/NAME`, a load case's own list
+    /// `case/CASE`; session schema 7).
+    StructureGroup,
+    /// A circuit start (`SET@STRUCTURE`; session schema 7).
+    CircuitStart,
 }
 
 impl Kind {
@@ -382,6 +396,10 @@ impl Kind {
             Self::Library => "library",
             Self::PointCloud => "point_cloud",
             Self::Annotation => "annotation",
+            Self::System => "system",
+            Self::Circuit => "circuit",
+            Self::StructureGroup => "structure_group",
+            Self::CircuitStart => "circuit_start",
         }
     }
 
@@ -400,6 +418,10 @@ impl Kind {
             "library" => Self::Library,
             "point_cloud" => Self::PointCloud,
             "annotation" => Self::Annotation,
+            "system" => Self::System,
+            "circuit" => Self::Circuit,
+            "structure_group" => Self::StructureGroup,
+            "circuit_start" => Self::CircuitStart,
             other => return Err(SessionError::Store(format!("unknown object kind {other}"))),
         })
     }
@@ -1506,12 +1528,33 @@ fn put<T: Serialize>(kind: Kind, id: &str, v: &T) -> Command {
     }
 }
 
-/// Objects of a line, in line order.
+/// Whether object `kind`/`id`'s value gives that id (the settings kept as
+/// objects: the id made of it, [`setting_objects::item_id`]; the settings
+/// rows: any).
+pub(crate) fn id_matches(kind: Kind, id: &str, value: &Value) -> bool {
+    match kind {
+        Kind::Meta => true,
+        k if setting_objects::is_setting(k) => {
+            setting_objects::item_id(k, value).as_deref() == Some(id)
+        }
+        _ => value.get("id").and_then(Value::as_str) == Some(id),
+    }
+}
+
+/// Objects of a line, in line order: the settings rows, the systems,
+/// circuits, structure groups and circuit starts as objects (session
+/// schema 7; as rows when an item has no id, [`setting_objects`]), then
+/// the line's objects.
 fn objects_of(line: &Line) -> Vec<(Kind, String, Value)> {
+    let settings = setting_objects::objects_of_line(line);
     let mut out: Vec<(Kind, String, Value)> = meta_rows(&Meta::of(line))
         .into_iter()
+        .filter(|(id, _)| {
+            settings.is_none() || !setting_objects::SETTING_KINDS.iter().any(|(_, r)| r == id)
+        })
         .map(|(id, v)| (Kind::Meta, id, v))
         .collect();
+    out.extend(settings.unwrap_or_default());
     out.extend(
         line.routes
             .iter()
@@ -1568,7 +1611,11 @@ fn sides_kept_through(before: &Line, after: &Line, changed: &[(Kind, String)]) -
         | Kind::Spacer
         | Kind::Library
         | Kind::PointCloud
-        | Kind::Annotation => true,
+        | Kind::Annotation
+        | Kind::System
+        | Kind::Circuit
+        | Kind::StructureGroup
+        | Kind::CircuitStart => true,
     })
 }
 
@@ -1751,11 +1798,15 @@ fn stored_line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, Se
             Kind::Spacer => line
                 .spacers
                 .push(serde_json::from_value::<ohl_line::Spacer>(v).map_err(parse_err)?),
+            // After their row's items (projects written before).
+            Kind::System | Kind::Circuit | Kind::StructureGroup | Kind::CircuitStart => {
+                setting_objects::append(&mut line, *kind, v).map_err(parse_err)?
+            }
         }
     }
     // Ids inside the JSON must match the object ids.
     for ((kind, id), o) in objects {
-        if *kind != Kind::Meta && o.value.get("id").and_then(Value::as_str) != Some(id) {
+        if !id_matches(*kind, id, &o.value) {
             return Err(bad(format!(
                 "{} {id}: its \"id\" field differs",
                 kind.as_str()
@@ -3441,7 +3492,14 @@ impl Session {
                     .filter(|j| j != id)
                     .collect();
             }
-            Kind::Report | Kind::Spacer | Kind::Library | Kind::Annotation => {
+            Kind::Report
+            | Kind::Spacer
+            | Kind::Library
+            | Kind::Annotation
+            | Kind::System
+            | Kind::Circuit
+            | Kind::StructureGroup
+            | Kind::CircuitStart => {
                 if !self.objects.contains_key(&(kind, id.to_owned())) {
                     return Err(refused(format!("no {} {id}", kind.as_str())));
                 }
@@ -3600,6 +3658,22 @@ impl Session {
         if self.line.circuit_starts.is_empty() && !starts_given {
             return;
         }
+        // Starts given as objects (session schema 7): as given (a start
+        // left on no section's point is not read, [`Line::read_older`]).
+        if prims.iter().any(|p| {
+            matches!(
+                p,
+                Command::Put {
+                    kind: Kind::CircuitStart,
+                    ..
+                } | Command::Delete {
+                    kind: Kind::CircuitStart,
+                    ..
+                }
+            )
+        }) {
+            return;
+        }
         let mut sections: BTreeMap<String, Vec<ohl_line::SectionPoint>> = self
             .line
             .sections
@@ -3674,6 +3748,63 @@ impl Session {
         let mut line = self.line.clone();
         line.defaults = defaults;
         line_settings_change(&self.line, &line)
+    }
+
+    /// `command` with the routes following the model's locked parameters
+    /// (O17, C3's question 13, decided 2026-12-10): for each parameter of
+    /// `locked` (the network's locks, [`ohl_line::parameters::PARAMETER_NAMES`])
+    /// whose settings row `command` puts, every route whose own set holds
+    /// another value of it given the model's new one — in the same command
+    /// (a network admin's change; else a designer's next change to such a
+    /// route would be refused by the lock). `command` as it is when it
+    /// puts none.
+    pub fn with_locked_followed(&self, command: Command, locked: &BTreeSet<String>) -> Command {
+        fn rows(c: &Command, locked: &BTreeSet<String>, out: &mut BTreeMap<String, Value>) {
+            match c {
+                Command::Put {
+                    kind: Kind::Meta,
+                    id,
+                    value,
+                    ..
+                } if locked.contains(id) => {
+                    if let Some(v) = value.get(id.as_str()) {
+                        out.insert(id.clone(), v.clone());
+                    }
+                }
+                Command::Batch { commands } => {
+                    for c in commands {
+                        rows(c, locked, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut given = BTreeMap::new();
+        rows(&command, locked, &mut given);
+        if given.is_empty() {
+            return command;
+        }
+        let mut commands = vec![command];
+        for r in &self.line.routes {
+            let Some(own) = &r.parameters else { continue };
+            let Value::Object(mut fields) = json(own) else {
+                continue;
+            };
+            for (name, v) in &given {
+                fields.insert(name.clone(), v.clone());
+            }
+            let Ok(new) =
+                serde_json::from_value::<ohl_line::parameters::Parameters>(Value::Object(fields))
+            else {
+                continue;
+            };
+            if new != *own {
+                let mut route = r.clone();
+                route.parameters = Some(new);
+                commands.push(put(Kind::Route, &r.id, &route));
+            }
+        }
+        Command::Batch { commands }
     }
 
     /// The command giving route `id` its own parameters (none: the line's;
@@ -3796,6 +3927,8 @@ impl Session {
             self.starts_follow(&mut prims);
             self.check_part_objects(&prims)?;
         }
+        // The settings rows kept as objects (session schema 7).
+        let mut prims = self.setting_objects(prims, cascade);
         // Settings rows unchanged are left out: a setting changed touches
         // its own row only ([`META_ROWS`]).
         let same = |c: &Command| {
@@ -4493,6 +4626,7 @@ pub mod reproject;
 pub mod rights;
 #[cfg(test)]
 mod rights_tests;
+pub(crate) mod setting_objects;
 pub mod shared;
 #[cfg(test)]
 mod shared_tests;
