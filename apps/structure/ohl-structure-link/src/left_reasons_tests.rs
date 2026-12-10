@@ -218,7 +218,8 @@ fn the_joints_with_nothing_to_lay_out_are_said_by_what_is_there() {
             one_part: 2,
             crossing: 2,
             onto_nothing: 1,
-            other: 1
+            other: 1,
+            crossing_bolted: 0
         }
     );
     let share = WholeShare {

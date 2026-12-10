@@ -8774,6 +8774,34 @@ only where it helps):
       off by default and measured (up to 74 joints whole, 85 with three
       runs). Expected: two parts (format, drawing and checks; the layout
       and its measurement).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Built 2026-12-10, off by default**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-crossing-bolt-where-two-runs-cross-question-77)):
+      `[[crossing]]` at structure file **version 39** (37 and 38 had been
+      taken meanwhile; `ohl_structures::connections::TypeCrossing`,
+      `CROSSING_VERSION`; every file of before reads and writes as before,
+      tested), `connection_edits::set_crossing`; the layout's
+      `LayoutSettings::crossing_bolt` (`--crossing-bolt`, a packing at
+      most 16 mm, `--crossing-packing-max`), after the run at the joints
+      where two runs cross; such a joint counted apart, not whole (not
+      drawn, clash-tested or checked yet; the analysis joins the runs as
+      before). Measured in one sitting on eight private towers: the 74
+      crossings of two runs asked, **none bolted** — every one "no legs
+      facing each other" (no two legs with their faces' normals within 5°
+      of opposite); all else byte for byte as with it off, the same time.
+      Open question 80.
+  80. **How the towers' crossings lie** (asked 2026-12-10). The crossing
+      bolt as built takes two legs back to back (their outer faces facing
+      each other); on the eight private towers none of the 74 crossings of
+      two runs has such legs. **Open — Recommended:** trace a few
+      crossings (each leg's face and normal at the node, which legs lie on
+      which), then let the rule take the way they lie — likely one leg's
+      back on the other's inner face, the outstanding legs clear — still
+      off by default and measured; the drawing, clash test and checks of
+      the bolt after that, before any joint is counted whole by it.
+      Expected: half a part for the trace and the rule.
   78. **Question 73's fixed form measured** (asked 2026-12-10). The
       setting as built (holding bolts' own diameter; plates with a plate
       welded or bent onto them left as drawn) was not measured in part
