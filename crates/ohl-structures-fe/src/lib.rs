@@ -534,6 +534,8 @@ mod held_limit_tests;
 #[cfg(test)]
 mod joint_stiffness_tests;
 #[cfg(test)]
+mod legs_alike_tests;
+#[cfg(test)]
 mod member_tests;
 #[cfg(test)]
 mod offset_tests;

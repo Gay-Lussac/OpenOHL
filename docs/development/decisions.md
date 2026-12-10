@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided: equal legs within a tolerance in the frame analysis; the structure work on hold after it)
+
+- **Decision (2026-12-10):** "Yes go ahead but we'll put the structure
+  part on hold after that to focus on the line design for a bit" — on the
+  core question asked in the member sizer's part C (roadmap O49): the
+  frame analysis takes a section's two legs as alike — a mirrored
+  `orientation` then swaps them instead of being refused — where iy and
+  iz (and wy and wz where given) agree within a millionth of the larger
+  (`model::LEGS_ALIKE`), not only where they are exactly equal. **Built
+  2026-12-10** (no format change): a library's equal angle has iy and iz
+  worked out from its outline, which may differ in their last digits; a
+  real unequal angle differs by percents and is still refused; swapping
+  legs alike within the tolerance changes the bending stiffness by at
+  most a millionth. In the example library five sections are taken alike
+  now and not before (equal angles single, double, cross and invented,
+  and a regular polygonal pole), none other; every model of the examples
+  and of the structure analysis benchmarks reads to the same model as
+  before (a test), so solves the same. After this part the structure work
+  is on hold.
+
 ## 2026-12-09 (decided: the member sizer's questions 21 to 25, each as recommended; O49 part E)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

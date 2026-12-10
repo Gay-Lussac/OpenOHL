@@ -2787,7 +2787,10 @@ factored weights — the structure application's load sum —,
 `Model::steel_weight` the plain ones); a member's
 `orientation` is resolved when the file is read into its `reference`
 (`model::orientation_reference`), so the solver, the member wind and the
-exports see only `reference` and `roll`.
+exports see only `reference` and `roll`; a mirrored orientation swaps the
+legs of a section whose legs are alike (`Section::legs_alike`: iy, iz and
+wy, wz within `model::LEGS_ALIKE` = 1e-6 of the larger, 2026-12-10;
+exact equality before), else it is refused. No format change.
 
 Eccentric member ends (2026-11-02, stage 4.4 of the [joint
 details](joint-details.md)): `Member::offsets` (`[[f64; 3]; 2]`, m,

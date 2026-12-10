@@ -20,18 +20,15 @@ fn table() -> ohl_structure_loads::LoadTable {
     .unwrap()
 }
 
-/// The bent plate's joint, its horizontals' orientation given the way
-/// round any angle of their family takes it (the sizer tries the example
-/// library's angles, not all of which the model takes as symmetric).
-fn over() -> String {
-    OVER.replace("orientation = \"y+z-\"", "orientation = \"z-y+\"")
-}
 
 fn go(settings: &Settings) -> Result<LevelFour, String> {
     let lib = library();
     let bolts = Default::default();
     let table = table();
-    let text = over();
+    // The bent plate's joint as it is: its horizontals' mirrored
+    // orientation taken by every equal angle the sizer tries (their legs
+    // alike within the model's tolerance since 2026-12-10).
+    let text = OVER.to_owned();
     let t = StructureType::parse(std::path::Path::new("over.ohls"), &text).unwrap();
     let layout = LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
