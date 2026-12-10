@@ -11651,6 +11651,16 @@ never thins it).
 **Measured** on the eight private towers (one vertical case; kept
 privately): see O49 stage 1b in the roadmap.
 
+
+**Question 76 traced (2026-12-10).** The 67 ends refused because their
+line would be pulled into the face beyond decision 46's 2° lie on a
+flange's outer face, 2–10° off. The turned flat is built for ends on the
+inner face leaving over the heel (and, with question 69's form, the
+back away over the heel): it does not reach them, and with question
+69's form on only 2 of their joints are whole. Their words name only
+the first form refused (the welded plate), so why the plate bent by
+their few degrees is not taken is not known yet (open question 81).
+Nothing built.
 ### The second plate's room and the joint's bolt size (O49 stage 1c)
 
 Built 2026-11-27, in active development, not approved yet (the decisions of that day to O49 stage 1b's question 4, and *"for the bolts

@@ -8885,6 +8885,24 @@ only where it helps):
       > with recommendations"* — as recommended: the turned flat tried for the
       > 67 ends, off by default, measured.
 
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on): the 67 ends lie on a flange's **outer** face, 2–10°
+      off; the turned flat as built is a form for ends on the inner face
+      leaving over the heel (or, with question 69's form, the back away
+      over the heel), so it does not reach them — with question 69's form
+      on, 2 of the 67 joints are whole. Each end's words name only the
+      first form refused ("a welded plate in its own plane does not fit:
+      no plate welded"); why the plate bent by the end's few degrees is
+      not taken is not said. Nothing built. Open question 81.
+  81. **The 67 ends off an outer face** (asked 2026-12-10). **Open —
+      Recommended:** say every form's refusal for such an end (a trace
+      in the run's words, nothing else changed), then decide between a
+      turned flat on the outer face (the plate's far part turned about a
+      line along the flange's toe) and the plate bent by the end's few
+      degrees, whichever the refusals point to; off by default and
+      measured. Expected: a part for the words and the trace, another
+      for the form.
+
       *Not started in part 43 (2026-12-10): questions 73 and 74 took the
       part; next.*
   60. **A plate bent by an end's few degrees on a built-up member's
