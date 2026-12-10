@@ -19,8 +19,8 @@
 //! 4. The **current state of the main project line** comes in — its
 //!    objects as they are (order, versions, JSON text), its spatial index,
 //!    its meta rows and settings, users, edit grants and surfaces — as
-//!    **one log entry** (kind `import`), and (unless asked not to) one
-//!    revision "imported from FILE". The file's history, its other project
+//!    **one log entry** (kind `import`), and one revision "imported from
+//!    FILE". The file's history, its other project
 //!    lines, tags, point clouds and backgrounds stay in the file and are
 //!    listed in the report (decision on question 12: the current
 //!    state, not the history).
@@ -32,8 +32,8 @@
 //!    designer → designer, admin → line admin); rights are evaluated
 //!    from phase 7.
 //!
-//! Everything but the revision is one transaction: a refused or failed
-//! import leaves nothing behind.
+//! Everything, the revision too (since 2026-12-10), is one transaction: a
+//! refused or failed import leaves nothing behind.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -62,7 +62,11 @@ pub struct ImportOptions {
     pub name: Option<String>,
     /// Twin towers within this distance, m.
     pub tolerance: f64,
-    /// Make the revision "imported from FILE" (a tree of every object).
+    /// Make the revision "imported from FILE" (a tree of every object), in
+    /// the import's transaction. Always on `ohl network import` (since
+    /// 2026-12-10, C1's question 4: no `--no-revision`); off only for
+    /// tests that need no revision — such a model's first export then
+    /// records every object on the authority.
     pub revision: bool,
 }
 
@@ -537,10 +541,7 @@ pub fn import(
         Ok((twins, mapping))
     })();
     let (twins, libraries) = match written {
-        Ok(x) => {
-            store.release("ohl_import")?;
-            x
-        }
+        Ok(x) => x,
         Err(e) => {
             let _ = store.roll_back_to("ohl_import");
             return Err(e);
@@ -548,11 +549,13 @@ pub fn import(
     };
     drop(session);
 
-    // The revision "imported from FILE" (the line is in the network
-    // already: a failure here says so).
+    // The revision "imported from FILE", in the import's transaction
+    // (C1's question 4, decided 2026-12-10): the model comes in with its
+    // revision or not at all, and its first export or commit never hashes
+    // every object on the authority.
     let t = Instant::now();
-    let revision = if options.revision {
-        let made = (|| -> Result<String, NetError> {
+    let made = if options.revision {
+        (|| -> Result<Option<String>, NetError> {
             let mut s = Session::open_on(Box::new(net.store(code)?), code)?;
             let message = match &source_revision {
                 Some(r) => format!(
@@ -561,15 +564,22 @@ pub fn import(
                 ),
                 None => format!("imported from {file} (uncommitted state)"),
             };
-            Ok(s.commit(&options.user, &message)?.id)
-        })();
-        Some(made.map_err(|e| {
-            NetError::Database(format!(
-                "line {code} imported, its revision \"imported from {file}\" not made: {e}"
-            ))
-        })?)
+            Ok(Some(s.commit(&options.user, &message)?.id))
+        })()
     } else {
-        None
+        Ok(None)
+    };
+    let revision = match made {
+        Ok(r) => {
+            store.release("ohl_import")?;
+            r
+        }
+        Err(e) => {
+            let _ = store.roll_back_to("ohl_import");
+            return Err(NetError::Database(format!(
+                "line {code} not imported: its revision \"imported from {file}\" not made: {e}"
+            )));
+        }
     };
     let revision_seconds = t.elapsed().as_secs_f64();
 
