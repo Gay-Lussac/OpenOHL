@@ -49,6 +49,7 @@ pub mod local;
 pub mod lookups;
 pub mod objects;
 pub mod parameters;
+pub mod part;
 pub mod post;
 pub mod reference;
 pub mod reverse;

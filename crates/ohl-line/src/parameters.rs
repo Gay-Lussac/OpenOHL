@@ -134,6 +134,10 @@ pub struct ParameterSets {
     /// own routes' sets (before the sets of the sections solved together
     /// with it are added): what it is drawn with.
     pub governing_set: Vec<usize>,
+    /// For each section, in order: the sets of its own routes (indices,
+    /// ascending; never empty) — those it may be under, before the sets of
+    /// the sections solved together with it are added.
+    pub own: Vec<Vec<usize>>,
 }
 
 impl ParameterSets {
@@ -201,6 +205,7 @@ impl ParameterSets {
                 sets,
                 of_section: vec![vec![0]; line.sections.len()],
                 governing_set: vec![0; line.sections.len()],
+                own: vec![vec![0]; line.sections.len()],
             };
         }
         let routes = line.section_parameter_routes();
@@ -232,6 +237,10 @@ impl ParameterSets {
             governing_set: own_sets
                 .iter()
                 .map(|s| s.first().copied().unwrap_or(0))
+                .collect(),
+            own: own_sets
+                .iter()
+                .map(|s| s.iter().copied().collect())
                 .collect(),
             of_section: of_section
                 .into_iter()
@@ -360,6 +369,26 @@ impl Line {
         line
     }
 
+    /// This line with set `i` of `sets` (its [`ParameterSets`]) preferred
+    /// (C3's question 10, the envelope): every section whose own routes
+    /// carry set `i` taken under it, every other section under its
+    /// governing set as before. The line's criteria become set `i` and
+    /// each route without a set of its own carries the line's, so that set
+    /// `i` comes first ([`ParameterSets::of`]); nothing else changes.
+    pub fn preferring(&self, sets: &ParameterSets, i: usize) -> Line {
+        let own = self.parameters();
+        let mut line = self.clone();
+        if let Some((p, _)) = sets.sets.get(i) {
+            line.set_parameters(p);
+            for r in &mut line.routes {
+                if r.parameters.is_none() {
+                    r.parameters = Some(own.clone());
+                }
+            }
+        }
+        line
+    }
+
     /// Sets the line's criteria to `p` (the routes' own sets kept).
     pub fn set_parameters(&mut self, p: &Parameters) {
         self.creep_stretch = p.creep_stretch.clone();
@@ -409,26 +438,48 @@ impl Line {
     }
 }
 
-/// `per_set(line, f)` runs `f` on the line once per parameter set its
-/// sections take and gives each section the result of its governing set
-/// ([`ParameterSets::governing`]): `f(line)` itself when the sets are
-/// trivial (bit for bit as before). `f` gives one result per section of
-/// the line it is given, in order.
-pub fn per_set<T>(line: &Line, f: impl Fn(&Line) -> Vec<T>) -> Vec<T> {
+/// `per_set(line, f)` runs `f` once per parameter set the line's sections
+/// take and gives each section the result of its governing set
+/// ([`ParameterSets::governing`]): `f(line, identity)` itself when the sets
+/// are trivial (bit for bit as before). `f` is given a line and, for each
+/// of its sections in order, that section's index in `line`; it gives one
+/// result per section of the line it is given, in order.
+///
+/// Each set is solved only on **its part of the line** ([`SetPart`], C3's
+/// question 11, decided 2026-12-10): the sections it governs, those
+/// solved together with them, and what solving those reads
+/// ([`crate::part::part_of`]) — each governed section's result the one the
+/// whole line under that set gives, bit for bit (tested); where the part
+/// would not be exact ([`SetPart::of`]) or is the whole line, the whole
+/// line under the set.
+///
+/// Expected cost: per set governing a section, the solve of its part (a
+/// line of many sets costs about one whole solve, plus the sections at the
+/// sets' borders once per set), and once the line's index and sets (a pass
+/// over the line).
+pub fn per_set<T>(line: &Line, f: impl Fn(&Line, &[usize]) -> Vec<T>) -> Vec<T> {
+    let whole: Vec<usize> = (0..line.sections.len()).collect();
     if !line.has_route_parameters() {
-        return f(line);
+        return f(line, &whole);
     }
     let sets = line.parameter_sets();
     if sets.is_trivial() {
-        return f(line);
+        return f(line, &whole);
     }
+    let parts = SetParts::new(line, &sets);
     let mut out: Vec<Option<T>> = (0..line.sections.len()).map(|_| None).collect();
     for (i, (p, _)) in sets.sets.iter().enumerate() {
         if !(0..line.sections.len()).any(|k| sets.governing(k) == i) {
             continue;
         }
-        let results = f(&line.with_parameters(p));
-        for (k, r) in results.into_iter().enumerate() {
+        let (results, at) = match parts.part(i) {
+            Some(part) => (
+                f(&part.line.with_parameters(p), &part.to_whole),
+                part.to_whole,
+            ),
+            None => (f(&line.with_parameters(p), &whole), whole.clone()),
+        };
+        for (r, &k) in results.into_iter().zip(&at) {
             if k < out.len() && sets.governing(k) == i {
                 out[k] = Some(r);
             }
@@ -437,6 +488,212 @@ pub fn per_set<T>(line: &Line, f: impl Fn(&Line) -> Vec<T>) -> Vec<T> {
     out.into_iter()
         .map(|r| r.expect("every section has a governing set"))
         .collect()
+}
+
+/// The part of a line a parameter set is solved on (C3's question 11):
+/// the line's part ([`crate::part::part_of`]) holding what the set's
+/// **exact** sections ([`SetPart::exact`]) read when solved.
+#[derive(Debug, Clone)]
+pub struct SetPart {
+    /// The part (its own parameters still the line's: solved with
+    /// [`Line::with_parameters`]).
+    pub line: Line,
+    /// For each of the part's sections, in order, its index in the line.
+    pub to_whole: Vec<usize>,
+    /// The sections (indices in the line) whose result in the part is the
+    /// whole line's under the set: those the set governs, the sections at
+    /// the ends of the jumpers it gives (a jumper takes the set of the
+    /// section at its first end), and every section solved together with
+    /// them — a shared assembly, a spacer, a jumper pulling on its clamps.
+    pub exact: BTreeSet<usize>,
+}
+
+/// The parts of a line's sets, made from one index of the line.
+pub struct SetParts<'a> {
+    line: &'a Line,
+    sets: &'a ParameterSets,
+    index: crate::index::LineIndex,
+    /// Sections sharing an assembly or joined by spacers (indices).
+    groups: Vec<Vec<usize>>,
+    /// Per jumper, the sections at its ends.
+    ends: Vec<Vec<usize>>,
+    /// Per jumper, the section its result is taken from (that at its
+    /// first end, as the live solve takes it).
+    first: Vec<Option<usize>>,
+}
+
+impl<'a> SetParts<'a> {
+    /// The parts of `line`'s sets `sets` (its index and groups made once).
+    pub fn new(line: &'a Line, sets: &'a ParameterSets) -> Self {
+        let groups: Vec<Vec<usize>> = crate::solve::coupled_groups(line)
+            .into_iter()
+            .chain(crate::solve::spacer_groups(line))
+            .collect();
+        let mut holding: std::collections::HashMap<&crate::SectionPoint, Vec<usize>> =
+            std::collections::HashMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            for p in &s.points {
+                let at = holding.entry(p).or_default();
+                if at.last() != Some(&k) {
+                    at.push(k);
+                }
+            }
+        }
+        let index = crate::index::LineIndex::of(line);
+        let tap = |t: &crate::Tap| -> Option<usize> {
+            index
+                .tap_section(line, t, 0)
+                .and_then(|s| index.position(crate::index::Of::Section, &s.id))
+        };
+        let mut ends = Vec::with_capacity(line.jumpers.len());
+        let mut first = Vec::with_capacity(line.jumpers.len());
+        for j in &line.jumpers {
+            let mut at = Vec::new();
+            for end in [&j.from, &j.to] {
+                match end {
+                    crate::JumperEnd::Wire(p) => {
+                        at.extend(holding.get(p).into_iter().flatten().copied())
+                    }
+                    crate::JumperEnd::Tap { tap: t } => at.extend(tap(t)),
+                }
+            }
+            first.push(match &j.from {
+                crate::JumperEnd::Wire(p) => holding.get(p).and_then(|v| v.first().copied()),
+                crate::JumperEnd::Tap { tap: t } => tap(t),
+            });
+            ends.push(at);
+        }
+        Self {
+            line,
+            sets,
+            index,
+            groups,
+            ends,
+            first,
+        }
+    }
+
+    /// Set `i`'s part ([`SetPart::of`]); none: the whole line.
+    pub fn part(&self, i: usize) -> Option<SetPart> {
+        SetPart::of(self, i)
+    }
+}
+
+impl SetPart {
+    /// The part set `i` of `parts` is solved on; none where it must be the
+    /// whole line: its exact sections are every section, or a section of
+    /// the part has no alignment of the part holding a span of it (its
+    /// direction would then be the nearest of every alignment, which the
+    /// part may not hold).
+    ///
+    /// The exact sections are closed under what couples sections in a
+    /// solve under set `i`'s calculation options: a shared assembly, a
+    /// spacer, a jumper whose own pull is put on its clamps (the jumper
+    /// pull option; a tapped jumper with the full loop; a jumper with a cut
+    /// length, which may be taut); and where a jumper may be taut anywhere
+    /// in the line, every section the jumpers' passes may move once they
+    /// touch one (their passes and their relaxation are the line's, not
+    /// each jumper's).
+    pub fn of(parts: &SetParts<'_>, i: usize) -> Option<Self> {
+        let line = parts.line;
+        let sets = parts.sets;
+        let n = line.sections.len();
+        let p = &sets.sets.get(i)?.0;
+        // Which jumpers pull on their clamps under this set.
+        let taut = |j: &crate::Jumper| j.length.is_some() && !j.rigid;
+        let pulls = |j: &crate::Jumper| {
+            p.solver.jumper_loads == crate::JumperLoads::Pull
+                || (p.solver.taps == crate::TapLoads::Loop && j.on_tap())
+                || taut(j)
+        };
+        // Sections solved together: a union-find over them.
+        let mut parent: Vec<usize> = (0..n).collect();
+        fn find(parent: &mut [usize], mut k: usize) -> usize {
+            while parent[k] != k {
+                parent[k] = parent[parent[k]];
+                k = parent[k];
+            }
+            k
+        }
+        fn join(parent: &mut [usize], a: usize, b: usize) {
+            let (ra, rb) = (find(parent, a), find(parent, b));
+            if ra != rb {
+                parent[ra.max(rb)] = ra.min(rb);
+            }
+        }
+        for g in &parts.groups {
+            for w in g.windows(2) {
+                join(&mut parent, w[0], w[1]);
+            }
+        }
+        let mut pulling: Vec<usize> = Vec::new();
+        for (j, at) in line.jumpers.iter().zip(&parts.ends) {
+            if pulls(j) {
+                for w in at.windows(2) {
+                    join(&mut parent, w[0], w[1]);
+                }
+                pulling.extend(at.iter().copied());
+            }
+        }
+        // The start: the governed sections, and the ends of the jumpers
+        // taken from this set.
+        let mut start: Vec<usize> = (0..n).filter(|&k| sets.governing(k) == i).collect();
+        for (at, first) in parts.ends.iter().zip(&parts.first) {
+            if first.is_some_and(|k| sets.governing(k) == i) {
+                start.extend(at.iter().copied());
+            }
+        }
+        let mut roots: BTreeSet<usize> = start.iter().map(|&k| find(&mut parent, k)).collect();
+        // A jumper that may be taut anywhere: the passes are the line's.
+        if line.jumpers.iter().any(taut) {
+            let pulled: BTreeSet<usize> = pulling.iter().map(|&k| find(&mut parent, k)).collect();
+            if roots.iter().any(|r| pulled.contains(r)) {
+                roots.extend(pulled);
+            }
+        }
+        let exact: BTreeSet<usize> = (0..n)
+            .filter(|&k| roots.contains(&find(&mut parent, k)))
+            .collect();
+        if exact.len() == n {
+            return None;
+        }
+        let ids: Vec<String> = exact.iter().map(|&k| line.sections[k].id.clone()).collect();
+        let part =
+            crate::part::part_of(line, &parts.index, &[], &ids, &[], crate::part::SOLVE_NEAR);
+        if part.sections.len() == n {
+            return None;
+        }
+        // Every section of the part measured on an alignment of the part.
+        if !line.alignments.is_empty() {
+            let views = part.views();
+            let holding = crate::solve::holding_of(&views);
+            let spans = |s: &crate::Section| {
+                s.points
+                    .windows(2)
+                    .any(|w| w[0].structure != w[1].structure)
+            };
+            if part
+                .sections
+                .iter()
+                .any(|s| spans(s) && crate::solve::measured_on(s, &holding).is_none())
+            {
+                return None;
+            }
+        }
+        let to_whole: Vec<usize> = part
+            .sections
+            .iter()
+            .filter_map(|s| parts.index.position(crate::index::Of::Section, &s.id))
+            .collect();
+        if to_whole.len() != part.sections.len() {
+            return None;
+        }
+        Some(Self {
+            line: part,
+            to_whole,
+            exact,
+        })
+    }
 }
 
 #[cfg(test)]
