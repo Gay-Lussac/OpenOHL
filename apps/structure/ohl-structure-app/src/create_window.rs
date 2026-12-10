@@ -54,9 +54,9 @@ struct Job {
 }
 
 /// (O49 stage 4) What a level 2 → 4 run is worked out with: the
-/// settings, the rounds, the time limit (minutes), the floors only where
-/// wider legs help (question 22).
-pub type Level4Key = (Settings, usize, u32, bool);
+/// settings, the rounds, the time limit (minutes), Orient angles first
+/// (question 21), the floors only where wider legs help (question 22).
+pub type Level4Key = (Settings, usize, u32, bool, bool);
 
 /// A level 2 → 4 run's answer, for the file's revision and its key.
 pub struct Level4Result {
@@ -94,6 +94,8 @@ pub struct CreateWindow {
     pub rounds: usize,
     /// Its time limit, minutes.
     pub limit_min: u32,
+    /// (Question 21) Orient angles before each layout.
+    pub orient: bool,
     /// (Question 22) Floors only where wider legs help, kept where they
     /// paid.
     pub floors_where_helps: bool,
@@ -119,6 +121,7 @@ impl CreateWindow {
             self.settings.clone(),
             self.rounds,
             self.limit_min,
+            self.orient,
             self.floors_where_helps,
         )
     }
@@ -157,6 +160,7 @@ impl StructureApp {
             to_level_4: false,
             rounds: level_four::DEFAULT_ROUNDS,
             limit_min: (level_four::DEFAULT_TIME_LIMIT.as_secs() / 60) as u32,
+            orient: level_four::ORIENT,
             floors_where_helps: level_four::FLOORS_WHERE_HELPS,
             level4: None,
             job4: None,
@@ -190,6 +194,7 @@ impl StructureApp {
             create: w.settings.clone(),
             rounds: w.rounds,
             time_limit: std::time::Duration::from_secs(u64::from(w.limit_min) * 60),
+            orient: w.orient,
             floors_where_helps: w.floors_where_helps,
             ..level_four::Settings::default()
         };
@@ -426,7 +431,7 @@ impl StructureApp {
                     &mut w.to_level_4,
                     &mut w.rounds,
                     &mut w.limit_min,
-                    &mut w.floors_where_helps,
+                    (&mut w.orient, &mut w.floors_where_helps),
                     estimate,
                     w.level4.as_ref().map(|r| &r.run),
                 );
@@ -622,6 +627,17 @@ impl StructureApp {
     }
 }
 
+/// (O49 question 21) What *Orient angles before each layout* does.
+const ORIENT_HELP: &str = "On: before each layout, Design › Orient angles turns the angles of \
+     the round's level 3 file from the tower's shape and its joints' planes (its own defaults; \
+     the rolls in the file are replaced — in this run the program chooses the members' rolls \
+     as it chooses their sections; joint details given by hand are kept). Most joints a fresh \
+     level 3 file leaves are ends lying off the face they bolt onto. Each round says the \
+     angles it turned. Off: the rolls as the file gives them. Measured on eight real towers \
+     from their outlines: 1 338 instead of 624 joints whole (every tower gained), 161.6 instead \
+     of 149.8 t of member steel, about 2.3 times the processor time (the layout plans many \
+     more ends in depth).";
+
 /// (O49 question 22) What *Floors only where wider legs help* does.
 const FLOORS_HELP: &str = "On: a joint left asks its host member wider legs only where wider \
      legs can help — an end left for a bolt or an edge distance that does not fit, a clash, \
@@ -639,7 +655,7 @@ fn level4_setup(
     on: &mut bool,
     rounds: &mut usize,
     limit_min: &mut u32,
-    floors_where_helps: &mut bool,
+    (orient, floors_where_helps): (&mut bool, &mut bool),
     estimate: Option<f64>,
     last: Option<&LevelFour>,
 ) {
@@ -678,6 +694,8 @@ fn level4_setup(
             );
             ui.add(egui::DragValue::new(limit_min).range(1..=1440));
         });
+                ui.checkbox(orient, "Orient angles before each layout")
+                    .on_hover_text(ORIENT_HELP);
                 ui.checkbox(floors_where_helps, "Floors only where wider legs help")
                     .on_hover_text(FLOORS_HELP);
                 if let Some(e) = estimate {
