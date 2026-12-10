@@ -1839,17 +1839,158 @@ What it shows:
   objects): the jumpers 40–60 times quicker. The sections and strings
   stay at 8–16 s on one route: each row looks things up over the whole
   line (a section its solved shapes, a string whether it is a dead end) —
-  as before phase W, now on fewer rows; open question 27.
+  as before phase W, now on fewer rows; open question 27, [built
+  since](#phase-ws-question-27-the-lists-and-views-looked-up-once-per-line-version-2026-12-10).
 - **The 3D view's wires** are made again in about 2 s at 300 pylons
   whatever is chosen: the wires' styles (each section's direction along
   its route) are worked out over the whole line each time; hiding the
   other routes saves their primitives (7 940 → 3 010), not that. At
   12 000 pylons the views were left out of the measurement (minutes
-  each); open question 27.
+  each); open question 27, [built since](#phase-ws-question-27-the-lists-and-views-looked-up-once-per-line-version-2026-12-10).
 - Opening a country as one desktop model solves the whole line once (the
   jumpers' rod solve dominates): 7–8 minutes at 12 000 pylons, the same
   with any choice — the network's working sets are the way to work on a
   country (phase 12); noted for C10.
+
+## Phase W's question 27: the lists and views looked up once per line version (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — question 27 of *Versions per route* item 14 as
+recommended (roadmap O17;
+[decision log](decisions.md#2026-12-10-decided-and-built-phase-ws-question-27-and-c1s-question-7-o17)).
+On a country-size line each table row and each wire looked things up over
+the whole line. Profiled (the benchmark of
+[phase W](#working-on-chosen-routes-phase-w-2026-12-10) under `sample`),
+the time went to:
+
+- **the tables**: a row finding its section, jumper or structure by
+  searching the line's lists; a string asking whether it is a dead end
+  (every section's ends searched); a section's row finding its solved
+  shapes in each case; with routes chosen, a conductor path's row
+  working out the line's circuits again, a spacer's and an alignment
+  point's row searching for their objects;
+- **the 3D view's wires, the plan and the profile**: the wires' styles
+  (each section's direction along its route, `electrical::directions`)
+  made in each view and for each change, the route views made again for
+  each conductor path, the sections searched per id.
+
+Now each of them is looked up once: the line's own lookups
+(`ohl_line::lookups::indexed`, a public interface since C1: an object by
+its id, the sections at a wire point, a jumper's section and bundle, the
+route views) opened around the making of the rows and the wires; the
+sections' ends gathered once for the strings' dead ends; each case's
+solved shapes by section; the conductor paths, spacers and alignment
+points on the routes chosen gathered once per table; the wires' styles
+kept per version of the line (`Model::wire_styles`), one making shared by
+the 3D view, the plan and the profile. The app's own code; the core
+unchanged.
+
+**The same results.** Tests make every table (rows, their order, what
+each selects, the defaults shown, the rows left out) and the 3D view's
+wires and styles both ways — with the lookups, and searching the line as
+before — on the example line (every route, the main line, the branch;
+each section's own case; after a colour edit) and on a generated country
+of 300 pylons (every route, one, two), and find them equal, bit for bit.
+The benchmark adds a digest of each table's rows and each view's
+primitives: the old and the new build's are equal in every run below.
+
+Measured in pairs within one sitting (the `bench-fast` build: release without
+link-time optimisation; the benchmark of phase W with
+`OHL_BENCH_CALC=0`; one route of median size against every route; the
+machine shared, load given). **2 000 pylons** (order new, old, new, old;
+3 runs each; load 7–32):
+
+| | before | after |
+|---|---|---|
+| tables, every route: jumpers, sections, strings, structures | 172–210, 179–213, 729–942, 30–31 ms | 16–18, 30–34, 45–49, 7–8 ms |
+| tables, one route | 27–38, 104–131, 120–147, 27–28 ms | 8–9, 17–18, 14–15, 4–5 ms |
+| the wires' styles | 77–99 s | 0.33 s |
+| 3D view's wires made again, every route / one route, the others hidden | 77–102 s / 79–99 s | 0.7–1.1 s / 61–62 ms |
+| the plan's first frame / the next | 78–99 s / 12–15 ms | 0.36–0.39 s / 14–15 ms |
+| opening the model | 55–83 s | 58–83 s |
+
+(the second new run's figures 2–4 times these under load 30.)
+
+**12 000 pylons** (50 936 sections, 147 routes, the route of 92
+structures; order new, old, new; one run each; before: the views left
+out, they took minutes each at 2 000 already):
+
+| | before | after |
+|---|---|---|
+| opening the model | 494 s | 260–460 s |
+| tables, every route: jumpers (43 041 rows) | 16.4–17.1 s | 123–164 ms |
+| sections (50 936) | 20.1–21.0 s | 233–295 ms |
+| strings (153 046) | 81–106 s | 330–487 ms |
+| structures (12 000) | 0.23–0.27 s | 52–87 ms |
+| tables, one route: jumpers (474), sections (604), strings (1 677), structures (92) | 0.24–0.31, 7.8–11.3, 8.3–11.2, 0.19–0.22 s | 61–71, 125–141, 90–108, 36–42 ms |
+| the wires' styles | not measured | 25–31 s |
+| 3D view's wires: the first making (the styles made) / again, every route | not measured | 30–36 s / 4.5–5.8 s |
+| 3D view's wires, one route, the others faded / hidden | not measured | 4.5–5.7 s / 0.16–0.18 s |
+| the plan's first frame / the next (styles shared with the 3D view) | not measured | 0.14–0.34 s / 89–100 ms |
+
+(the first new run before the plan shared the 3D view's styles: its
+first frame 25–31 s, the styles made again.)
+
+What it shows:
+
+- **The tables** stay under a second on every route of 12 000 pylons and
+  around a tenth on one route: the target (one route under a second,
+  every route under five) met, and the rows the same.
+- **The wires' styles** are what is left in the views: 25–31 s at 12 000
+  pylons (0.33 s at 2 000), all of it in the core's
+  `electrical::circuits` and `directions` (the sections searched for each
+  section id, every jumper gone through for each conductor path: growing
+  with the square of the line). They are now made once per version of
+  the line and shared by the three views; each edit still makes them
+  again. Indexing them in the core is new question 29.
+- **Opening** a country as one model is the core's solve of the first
+  weather case (sampled at 2 000 pylons: the app's own part 0.3 s; about
+  three quarters in the jumpers' cut length, `stiff_length_for_sag`,
+  solving the jumper's rod for each length tried — a dense LU per Newton
+  step and a dense eigenvalue check of stability). New question 28.
+
+## C1's question 7: the wind sides kept through a command the whole way (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C1's question 7 as recommended (roadmap O17, *One
+country-wide model*, C1; the session's code only). A command the whole
+way (a settings row, Update library pins, a batch with either) dropped
+the wind sides, and the next edit made them whole (`Sides::of`). Now the
+session keeps them when the command changed no route, alignment,
+alignment point, structure or section, and otherwise makes them again
+itself, inside the command's own time. The random-edit tests of the
+session take settings rows, Update library pins and a settings row
+batched with another command, and compare the sides kept with a whole
+remake after every step (kept through 55 commands, made again in 39, in
+one run).
+
+Measured in pairs within one sitting (`whole_way_then_a_move_benchmark`
+in `ohl-synth`, `bench-fast`; the synthetic country opened in a session;
+each round a settings row, a move, a settings row with a move batched,
+a move; 5 rounds; order new, old, new, old):
+
+```bash
+OHL_BENCH_PYLONS=12000 cargo test --release -p ohl-synth \
+  whole_way_then_a_move_benchmark -- --ignored --nocapture
+```
+
+**12 000 pylons** (5 rounds in each of 4 runs; load 8–33):
+
+| | before | after |
+|---|---|---|
+| a settings row | 1.12–1.31 s | 1.06–1.16 s |
+| the first move after it | 390–452 ms | 135–208 ms |
+| a settings row with a move, batched | 1.61–1.97 s | 1.77–2.14 s |
+| the first move after the batch | 384–473 ms | 135–161 ms |
+
+The move after a settings row no longer makes the wind sides whole: the
+0.25–0.3 s it saves is the whole remake's (C1's question 1). A batch with
+a move makes them again inside its own time (about 0.1 s more, within
+the spread of the runs); the move after it is then quick too. What the
+move still takes here (0.14 s) is the session's own apply of a move on
+this country, the same after any command; the sides' update in it is
+milliseconds. At the end of each run the sides and views kept are compared
+with those worked out again (`check_kept`): equal.
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 

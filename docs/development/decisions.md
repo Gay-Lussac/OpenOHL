@@ -8,6 +8,40 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and built: phase W's question 27 and C1's question 7; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — *Versions per route* item 14's questions 24–27 as
+recommended (structure loads at levels 3 and 4 keep solving the whole
+line; on the desktop the other routes' sections on a shared tower are
+solved again, on the network read from the stored results once R1–R5
+keep them current; a result keeps its rows, only marked out of date;
+the lists and views indexed), and C1's question 7 as recommended (the
+wind sides kept through a command the whole way). Built the same day, in
+active development (ROADMAP O17;
+[performance](performance.md#phase-ws-question-27-the-lists-and-views-looked-up-once-per-line-version-2026-12-10),
+[question 7](performance.md#c1s-question-7-the-wind-sides-kept-through-a-command-the-whole-way-2026-12-10)):
+
+- **Question 27, OHL-Design's own code:** the tables, the 3D view's
+  wires, the plan and the profile look up what each row or wire needs
+  once (the line's lookups by id, the sections' ends, each case's solved
+  shapes by section, the routes' conductor paths, spacers and alignment
+  points) and keep the wires' styles per version of the line, one making
+  for the three views. The same rows in the same order, the same wires
+  and styles, bit for bit (tested against the searches as before on the
+  example line and a generated country). At 12 000 pylons one route's
+  tables take a tenth of a second, every route's under half a second.
+- **Question 7, the session's code:** a command the whole way that
+  changed no route, alignment, alignment point, structure or section (a
+  settings row, Update library pins) keeps the wind sides; otherwise it
+  makes them again itself. The random-edit tests compare them with a
+  whole remake after every step. The first move after a settings row at
+  12 000 pylons 0.39–0.45 s → 0.14–0.21 s.
+- **No core change.** Two new questions in the roadmap: 28, the opening's
+  jumper solve (4–8 minutes at 12 000 pylons, all in the core), and 29,
+  the wires' styles' circuits and directions indexed in the core (25–31 s
+  at 12 000 pylons, once per version of the line).
+
 ## 2026-12-10 (decided and built: C1's question 1; O17)
 
 **Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
