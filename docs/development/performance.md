@@ -1454,7 +1454,7 @@ synthetic country **as one model**, at 12 000 pylons (the default) and at
 ```bash
 ohl synth country --pylons 50000 --extent-scale 2.04 --lidar-density 0 --out DIR
 ohl synth measure DIR/country.ohl --edits 50
-ohl network import DIR/country.ohl --line CH --no-revision --user synth
+ohl network import DIR/country.ohl --line CH --no-revision --user synth   # (option gone 2026-12-10)
 ohl network bench-model --line CH --user synth --log-edits 50   # new (C1)
 ohl network bench --line CH --user synth --viewers 4 --moves 100 --areas 50 --work W
 ohl network bench-library --user synth
@@ -1512,8 +1512,10 @@ What it says:
   again from every object and validated whole: 1.8 s at 12 000 pylons),
   also with the circuits stored as a row (`bench-model` stores them first:
   the synthetic country gives them only by the names on its sections,
-  which sends every section's edit the whole way). Why the in-place path
-  refuses it here is not traced yet.
+  which sends every section's edit the whole way). Traced and fixed
+  2026-12-10 ([below](#c1s-follow-up-a-sections-edit-in-place-the-first-revision-in-the-import-2026-12-10)):
+  the bench's row was a bare list, never read, and the in-place path sent
+  every section's edit on a line of circuits given by names the whole way.
 - **The commands the whole way** (a settings row, Update library pins, a
   model read again after a failure) hold the authority 1.1–2.5 s at
   12 000 pylons and more than linearly beyond: a settings row 13.5 s at
@@ -1533,6 +1535,84 @@ the shared machine had no quiet hour for it. From the two sizes (linear
 where they were): memory idle about 9 GB, start about 25 s, a move held
 about 2.7 s; a settings row, if it keeps growing as from 12 000 to
 50 000, about a minute.
+
+## C1's follow-up: a section's edit in place, the first revision in the import (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C1's questions 2–5 as recommended (roadmap O17, *One
+country-wide model*, C1). Measured in pairs within one sitting each size
+(C1's build against this one, the same generated country, a throwaway
+PostgreSQL 17 cluster as in C1; the machine shared, load 6–45):
+
+```bash
+ohl synth country --pylons 50000 --extent-scale 2.04 --lidar-density 0 --out DIR
+ohl network import DIR/country.ohl --line CH --user synth          # its revision in the import
+ohl network bench-offline --line CH --user synth --rounds 3 --work W   # the first export after it
+ohl network bench-model --line CH --user synth --rounds 3 --log-edits 10
+```
+
+**Question 2 — a section's edit went the whole way.** Two causes, both
+plain bugs:
+
+- The in-place path (`ohl_session::in_place`) sent **every** command
+  touching a section the whole way on a line whose circuits are given by
+  the names on its sections (files of before circuits were objects, and
+  the synthetic country): reading such a line adopts one circuit per name,
+  so a name added or dropped changes the line's circuits. Now only a
+  section added, deleted, put in another place or given another circuit
+  name goes the whole way; an edit keeping its name and place (a wind
+  factor, a tension, its points) leaves the adopted circuits as they are
+  and goes in place — the same line, tested against the whole way
+  (`a_section_edit_goes_in_place_on_circuits_by_name`, and the random
+  commands of `in_place_equals_the_whole_way_on_a_small_country`).
+- `bench-model` stored the circuits row as a bare list; a settings row is
+  read only as `{"circuits": […]}`, so the row was kept and never read, and
+  the line still had its circuits by names. The bench writes the row's
+  form now, and a settings row of another form is refused.
+
+| A section's wind factor set (held by the authority) | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Before (C1's build) p50 / p95 | 1 809 / 2 409 ms | 8 191 / 8 474 ms |
+| After, the circuits as a row p50 / p95 | **5.4 / 5.8 ms** | **9.8 / 10.7 ms** |
+| After, the circuits by names only (the model as it came) p50 | 2.9 ms | 10.3 ms |
+| As the writer, through the store, p50 (the first edit: the wind sides made, 0.4 s / 1.8 s) | 2.7 ms (before 1 976 ms) | 6.7 ms (before 8 030 ms) |
+
+Unchanged by this (the same model, either build): open 2.0 s / 8.6–8.8
+s, start 2.3–3.4 s / 10.8–11.0 s, a move held p50 256–312 ms / 1.12–1.13 s
+(question 1, not built), a circuit's description changed 1.1–1.8 s /
+5.7–6.4 s, the model read again 2.6–4.0 s / 12.2–13.8 s (the spread is
+the machine's load; question 3 leaves these to C3 and C10). A model with
+the offline bench's branches opens in 4.8–6.0 s / 22.6 s (C1: "opened with
+branches").
+
+**Question 4 — the first revision in the import's transaction.** `ohl
+network import` makes the revision "imported from FILE" before its
+transaction is committed (the model comes in with its revision or not at
+all) and always (`--no-revision` is gone): no model of a network is
+without a revision, so an export or a commit never records every object
+on the authority. The revision's blobs are asked for and written 2 000
+at a time (`Store::missing_blobs`, `Store::put_blobs`: two statements a
+batch on PostgreSQL instead of three per blob; the same rows, the same
+revision id, the same database size).
+
+| | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Import without a revision (C1's `--no-revision`) | 13.9 s, 281 MB | 88 s, 1 096 MB |
+| Import with its revision, before (after the transaction, a blob at a time): its revision | 47.9 s: 32.6 s, peak 1.9 GB | 234 s: 144 s, peak 7.0 GB |
+| Import with its revision, **after** (in the transaction, in batches): its revision | **21.0 s: 6.8 s**, peak 1.9 GB | **125 s: 34.7 s**, peak 6.2 GB |
+| Database with its revision | 357 MB | 1 438 MB |
+| The authority's first command after: an offline working set's export, its decision held — before (imported without a revision: the revision made on the authority) | 26.0 s | 123.8 s |
+| — after (imported with its revision) | **1.33 s** (then 0.22–0.23 s) | **5.2 s** (then 0.26 s) |
+
+What remains of the first export's decision after the import (1.3 s, 5.2
+s) is not a revision: it is the first time a server's session hashes
+every object of the model in memory, to know whether main has changes to
+record (`has_uncommitted` → the split tree's index, made once per start).
+At 50 000 pylons it still holds the authority more than 2 s — a new
+question (C1's question 6, in the roadmap).
+
+**Question 5 — 100 000 pylons** waits: it is measured once questions 1
+and 2 are built (question 1 is not approved yet).
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 

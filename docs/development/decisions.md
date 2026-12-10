@@ -8,6 +8,38 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and built: C1's questions 2–5; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" (the standing direction) — the one country-wide model's
+C1 questions 2, 3, 4 and 5 as recommended; question 1 (the route views
+made again only within reach of an edit, an engine change) stays asked.
+Built the same day, in active development (ROADMAP O17, C1;
+[performance](performance.md#c1s-follow-up-a-sections-edit-in-place-the-first-revision-in-the-import-2026-12-10)):
+
+- **2. A section's edit in place.** On a line whose circuits are given by
+  the names on its sections (older files, the synthetic country), only a
+  section added, deleted, put in another place or given another circuit
+  name goes the whole way; any other edit of a section goes in place (the
+  same line: tested against the whole way). A settings row (`systems`,
+  `circuits`, …) put in another form than `{"ROW": …}` is refused: it
+  would be stored and never read (`bench-model` had put the circuits as a
+  bare list). A wind factor held 1.8 s → 5 ms at 12 000 pylons, 8.2 s →
+  10 ms at 50 000.
+- **4. The first revision in the import.** `ohl network import` makes the
+  revision "imported from FILE" in its own transaction, always
+  (`--no-revision`, decided in phase 4 on 2026-11-19, is gone): no model of
+  a network is without a revision, so no export or commit records every
+  object on the authority. The version store writes a revision's blobs in
+  batches (`Store::missing_blobs`, `Store::put_blobs`; the same rows). The
+  revision 33 → 7 s at 12 000 pylons, 144 → 35 s at 50 000; the first
+  export's decision after an import held 26 → 1.3 s and 124 → 5.2 s (the
+  rest asked as question 6: the split tree's index made at the start).
+- **3.** The commands going the whole way by nature (a circuit's settings
+  row, Update library pins, the model read again) are C3's (each route's
+  settings and pins) and measured again in C10; nothing built before.
+- **5.** 100 000 pylons waits until questions 1 and 2 are built.
+
 ## 2026-12-10 (decided: a branch from an area, working on chosen routes; O17)
 
 **Decision (2026-12-10):** "Ok go ahead" — *Versions per route* item 15's

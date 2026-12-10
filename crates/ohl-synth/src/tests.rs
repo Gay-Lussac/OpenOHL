@@ -654,3 +654,87 @@ fn extent_scale_spreads_the_routes() {
         assert!(s.check().is_err(), "{bad}");
     }
 }
+
+/// C1's question 2 (2026-12-10): on a line whose circuits are given only
+/// by the names on its sections (the synthetic country, files of before
+/// circuits were objects), a section's edit keeping its circuit name and
+/// place goes in place — the same line as the whole way; one giving it
+/// another circuit name still goes the whole way. A settings row not of
+/// its own shape is refused (it would never be read).
+#[test]
+fn a_section_edit_goes_in_place_on_circuits_by_name() {
+    use ohl_session::{Command, Kind, Session};
+    let dir = std::env::temp_dir().join(format!("ohl-synth-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let c = country(&Settings {
+        pylons: 400,
+        ..Settings::default()
+    })
+    .unwrap();
+    let (pa, pb) = (dir.join("a.ohl"), dir.join("b.ohl"));
+    project::write_project(&c, &pa, "synth").unwrap();
+    project::write_project(&c, &pb, "synth").unwrap();
+    let mut a = Session::open(&pa).unwrap();
+    let mut b = Session::open(&pb).unwrap();
+    b.set_whole_only(true);
+    assert!(!a.line().circuits.is_empty());
+    let sec = a.line().sections[7].id.clone();
+    for factor in [1.1, 1.0] {
+        let wind = Command::SetWindFactor {
+            section: sec.clone(),
+            spans: [0, 0],
+            factor,
+        };
+        let x = a.apply("synth", wind.clone()).unwrap();
+        let y = b.apply("synth", wind).unwrap();
+        assert!(!x.whole, "a wind factor in place");
+        assert_eq!(x.sections, y.sections);
+        assert_eq!(a.line(), b.line());
+        a.check_kept().unwrap();
+    }
+    // Another circuit name: the circuits given by the names change.
+    let mut s = a
+        .line()
+        .sections
+        .iter()
+        .find(|x| x.id == sec)
+        .unwrap()
+        .clone();
+    s.circuit_name = "Bench circuit".into();
+    let put = Command::Put {
+        kind: Kind::Section,
+        id: sec.clone(),
+        value: serde_json::to_value(&s).unwrap(),
+        ord: None,
+    };
+    let x = a.apply("synth", put.clone()).unwrap();
+    b.apply("synth", put).unwrap();
+    assert!(x.whole, "a circuit name changed: the whole way");
+    assert_eq!(a.line(), b.line());
+    assert!(a.line().circuits.iter().any(|c| c.name == "Bench circuit"));
+    // A settings row as a bare list: refused.
+    let circuits = serde_json::to_value(&a.line().circuits).unwrap();
+    let bare = a.apply(
+        "synth",
+        Command::Put {
+            kind: Kind::Meta,
+            id: "circuits".into(),
+            value: circuits.clone(),
+            ord: None,
+        },
+    );
+    assert!(bare.is_err(), "{bare:?}");
+    a.apply(
+        "synth",
+        Command::Put {
+            kind: Kind::Meta,
+            id: "circuits".into(),
+            value: serde_json::json!({ "circuits": circuits }),
+            ord: None,
+        },
+    )
+    .unwrap();
+    drop((a, b));
+    let _ = std::fs::remove_dir_all(&dir);
+}
