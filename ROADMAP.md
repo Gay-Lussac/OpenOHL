@@ -11690,6 +11690,18 @@ or three, L four or more. The phases, in order:
            edit's)? → yes: a session change outside the engine (the
            views stay those of `Sides::of`, tested the same); the
            settings rows become a route's in C3 anyway.
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — question 7 as recommended. **Built 2026-12-10**
+        (in active development, not approved yet;
+        [performance](docs/development/performance.md#c1s-question-7-the-wind-sides-kept-through-a-command-the-whole-way-2026-12-10)):
+        a command the whole way keeps the wind sides (and the route views
+        kept with them) when it changed no route, alignment, alignment
+        point, structure or section; otherwise it makes them again itself
+        (`Sides::of`), so the next edit takes only its own reach. The
+        session's code only; the random-edit tests now take settings
+        rows, Update library pins and a settings row with another command,
+        and compare the sides kept with a whole remake after every step.
       - [x] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
@@ -12453,6 +12465,60 @@ or three, L four or more. The phases, in order:
           line version (the app's own code, no core change; the same rows,
           tested equal)? → yes, as a part of its own after phase W, before
           R1: a choice of routes should make the lists quick.
+      **Decision (2026-12-10):** "Unless it's very critical go ahead with
+      recommendations" — questions 24–27 taken as recommended: 24 the
+      loads at levels 3 and 4 keep solving the whole line; 25 the desktop
+      solves the other routes' sections again, the network reads them
+      from the stored results once R1–R5 keep them current; 26 a result
+      keeps its rows (only marked out of date); 27 built the same day (in
+      active development, not approved yet;
+      [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#phase-ws-question-27-the-lists-and-views-looked-up-once-per-line-version-2026-12-10)):
+      the tables, the 3D view's wires, the plan and the profile find what
+      each row or wire needs through lookups made once — the line's own
+      (`ohl_line::lookups::indexed`: an object by its id, the sections at
+      a wire point, a jumper's section and bundle, the route views), the
+      sections' ends for the strings' dead ends, each case's solved shapes
+      by section, the conductor paths, spacers and alignment points of
+      the routes chosen — and the wires' styles kept per version of the
+      line, one making shared by the 3D view, the plan and the profile.
+      The app's own code, no core change; the same rows in the same
+      order, the same wires and styles, bit for bit (tests against the
+      searches as before on the example line and a generated country, and
+      the benchmark's digests of the old and new builds). Measured at
+      12 000 pylons: one route's tables 36–141 ms, every route's 52–487 ms
+      (before, in the same sitting: up to 11 s and 106 s); at 2 000 pylons
+      the 3D wires and the plan's first frame 0.4–1.1 s where they took
+      77–102 s. Left in the
+      core (new questions 28 and 29): the wires' styles' circuits and
+      directions (25–31 s at 12 000 pylons, once per version of the line)
+      and the opening's jumper solve.
+      New questions (asked 2026-12-10; the recommendation after the
+      arrow):
+      28. Opening a country as one desktop model takes 4–8 minutes at
+          12 000 pylons (55–83 s at 2 000), all of it in the core's solve
+          of the first weather case: the jumpers' cut length
+          (`jumper::cut_length` → `stiff_length_for_sag`, about three
+          quarters of the time) solves the jumper's rod again for each
+          length tried, each solve a dense LU per Newton step
+          (`rod::Rod::newton_by`) and a dense eigenvalue check
+          (`rod::Rod::stable`, a quarter to a third); the app's own share
+          is 0.3 s. Make the rod solve faster in the core — the Newton
+          steps' matrix factored as the band it is, the stability check
+          once on the length found where that gives the same length —
+          with the results compared before and after (bit for bit where
+          the operations stay the same; otherwise within the solve's own
+          tolerance, said)? → yes, as a core part of its own after the
+          line-design work now in hand; until then the network's working
+          sets (phase 12) are the way to open a country.
+      29. The wires' styles take 25–31 s at 12 000 pylons, once per
+          version of the line (0.33 s at 2 000): the core's
+          `electrical::circuits` and `directions` search the line's
+          sections for each section id and go through every jumper for
+          each conductor path. Index those lookups in the core (the
+          sections by id, the jumpers by their ends; the same circuits and
+          directions, tested equal)? → yes: a core change of the same kind
+          as question 27's, small; every edit then makes the styles again
+          in well under a second.
   15. **A branch from an area of work** (asked 2026-12-09: "Also on the
       server I would like to be able to define an area of work to create a
       new branch an it would stop at the nearest tension pylons outside of
