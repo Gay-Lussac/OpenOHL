@@ -29,7 +29,9 @@ of Parts A, B and C).
     final run does not solve with them, the groups not at the sections
     last solved go back to them until it solves, said. On the two
     private towers it stopped, one group went back each and the loop
-    ran its four rounds (89 → 132 and 79 → 95 joints whole).
+    ran its four rounds (89 → 132 and 79 → 95 joints whole). The same
+    within a round where no group is lighter than the sections that
+    solved (before: refused, "no lighter group left to take back").
   - **Question 24:** the stop after **two** rounds in a row without gain
     is kept (recorded as decided, replacing "one" of question 20).
   - **Question 25:** where the buckling mode of Create the members' first

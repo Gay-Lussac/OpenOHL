@@ -2023,6 +2023,49 @@ pub(crate) fn size_from(
                         if back.is_empty() {
                             back = all;
                         }
+                        // (O49 question 23) No group lighter than the
+                        // sections that solved, and still not solving (a
+                        // floor's wider legs, a group heavier): the groups
+                        // not at those sections go back to them — those of
+                        // the members the mode names, else those around,
+                        // else all of them — said; all back is the choice
+                        // that solved.
+                        if back.is_empty() && s.final_solved {
+                            let differ: Vec<usize> = (0..groups.len())
+                                .filter(|&g| choice[g] != solved[g])
+                                .collect();
+                            let of = |ids: &[String]| -> Vec<usize> {
+                                let mut out: Vec<usize> = ids
+                                    .iter()
+                                    .filter_map(|m| group_of.get(m.as_str()).copied())
+                                    .filter(|g| differ.contains(g))
+                                    .collect();
+                                out.sort_unstable();
+                                out.dedup();
+                                out
+                            };
+                            let mut to_solved = of(&e.members);
+                            if to_solved.is_empty() {
+                                to_solved = of(&e.around);
+                            }
+                            if to_solved.is_empty() {
+                                to_solved = differ;
+                            }
+                            if !to_solved.is_empty() {
+                                progress(&format!(
+                                    "round {}: {} group(s) back to the sections that solved (the \
+                                     structure did not solve with them, none lighter)",
+                                    r + 1,
+                                    to_solved.len()
+                                ));
+                                for g in to_solved {
+                                    steps[g].push((choice[g].clone(), solved[g].clone()));
+                                    taken.insert(g);
+                                    choice[g] = solved[g].clone();
+                                }
+                                continue;
+                            }
+                        }
                         if back.is_empty() {
                             return Err(format!(
                                 "{} — with the sections chosen in round {r} (the structure as it \

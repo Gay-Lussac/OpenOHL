@@ -9438,6 +9438,11 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      back on each tower, both ran all four rounds — joints whole in the
      best round 89 → 132 and 79 → 95, member steel 16.6 → 22.6 t and
      15.8 → 22.0 t, processor time 795 → 2 114 s and 649 → 1 800 s.
+     The same within a round (found measuring question 22): a round's
+     choice not solving with **no group lighter** than the sections that
+     solved (a floor's wider legs) was refused ("no lighter group left
+     to take back"); now the groups not at the sections that solved go
+     back to them the same way, said.
   24. **Question 20's stop: two rounds in a row, or one** (as decided):
      one round without gain stops too early on three of sixteen runs
      (58 joints whole lost in all); two saved processor time on one run
