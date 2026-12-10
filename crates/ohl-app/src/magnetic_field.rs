@@ -840,6 +840,12 @@ impl MagneticFieldWindow {
                  distance modelled (4 Model) taken, the other routes' too (read-only): a \
                  circuit's field over its whole length (O17 phase W)",
         ));
+        // Parameters per route (O17, C3): said.
+        neighbour_notes.extend(crate::route_parameters::several_note(
+            &model.line,
+            "the magnetic field",
+        ));
+        neighbour_notes.extend(crate::route_parameters::electrical_note(&model.line));
         self.common.job.start_at(ctx, model.revision(), move || {
             progress.plan_steps(field_common::steps_planned(
                 &steps

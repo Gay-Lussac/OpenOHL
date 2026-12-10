@@ -1045,6 +1045,12 @@ impl ElectricFieldWindow {
                  distance modelled (4 Model) taken, the other routes' too (read-only): a \
                  circuit's field over its whole length (O17 phase W)",
         ));
+        // Parameters per route (O17, C3): said.
+        neighbour_notes.extend(crate::route_parameters::several_note(
+            &model.line,
+            "the electric field",
+        ));
+        neighbour_notes.extend(crate::route_parameters::electrical_note(&model.line));
         let given = settings.voltages.clone();
         self.common.job.start_at(ctx, model.revision(), move || {
             progress.plan_steps(field_common::steps_planned(

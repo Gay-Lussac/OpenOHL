@@ -826,6 +826,7 @@ pub(super) fn tool_windows(
     crate::structure_groups::window(ctx, r);
     crate::merge_cases::window(ctx, r);
     bimetallic_window(ctx, r);
+    crate::route_parameters::window(ctx, r);
     solver_window(ctx, r);
     circuit_join_window(ctx, r);
     if let Some(remote) = r.model.remote.as_mut()
