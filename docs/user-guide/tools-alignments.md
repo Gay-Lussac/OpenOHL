@@ -71,7 +71,7 @@ to one route.
 |---|---|---|---|---|
 | **User guide ↗** | — | — | — | This section. |
 | (the count) | — | — | — | How many points, and how many of them are existing points (shared). |
-| the routes | — | the route you work on (View › Work on route), else the one route of the points it shares, else the line's only route | one per route of the line | The route it belongs to: the route filters of the views and tables and the route's profile show it. |
+| the routes | — | the route you work on (View › Working on, when it is one), else the one route of the points it shares, else the line's only route | one per route of the line | The route it belongs to: the route filters of the views and tables and the route's profile show it. |
 | **+ New route** | — | empty (with no route yet, a name is proposed) | a name not taken (a name taken says so) | A new route: a line is a route first, then its alignments. |
 | **Make the alignment** / **Create the route and the alignment** (Enter) | — | — | — | Makes it (and the new route) as one step. |
 | **Back** (Escape, ×) | — | — | — | Back to laying out the points, the points kept. |

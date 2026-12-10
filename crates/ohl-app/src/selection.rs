@@ -1453,6 +1453,9 @@ pub struct PickKey {
     sections: Vec<usize>,
     bodies: usize,
     ground: usize,
+    /// The routes worked on when the others are hidden (View › Working
+    /// on): what is not drawn is not clicked.
+    hidden: Option<BTreeSet<String>>,
 }
 
 /// What can be clicked in `case` with `snaps`, made again only when
@@ -1480,17 +1483,29 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
             .ground
             .as_ref()
             .map_or(0, |g| std::sync::Arc::as_ptr(g) as usize),
+        hidden: model
+            .hide_other_routes
+            .then(|| model.work_routes.clone())
+            .filter(|w| !w.is_empty()),
     };
     model.kept.pick_set.get(key, || {
         #[cfg(test)]
         PICK_SETS_MADE.with(|n| n.set(n.get() + 1));
         let mut set = PickSet::default();
+        // The other routes hidden: not clicked either.
+        let scope = model.hide_other_routes.then(|| model.scope()).flatten();
+        let shown = |c: &Candidate| scope.as_ref().is_none_or(|s| s.holds(&model.line, &c.0));
         set.here = set.runs(
             candidates(model, case, snaps)
                 .into_iter()
+                .filter(|c| shown(c))
                 .map(|c| (c, case)),
         );
-        set.others = set.runs(other_case_candidates(model, case, snaps).into_iter());
+        set.others = set.runs(
+            other_case_candidates(model, case, snaps)
+                .into_iter()
+                .filter(|(c, _)| shown(c)),
+        );
         std::sync::Arc::new(set)
     })
 }

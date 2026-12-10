@@ -1679,6 +1679,77 @@ route views made again whole (C1's question 1, an engine change, still
 asked). The start is that of a model with the offline bench's branches
 (as in C1's follow-up).
 
+## Working on chosen routes, phase W (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — *Versions per route* item 14 built (roadmap O17;
+[decision log](decisions.md#2026-12-10-built-working-on-chosen-routes-phase-w-o17);
+[Working on chosen routes](../user-guide/working-on.md)). Measured in
+OHL-Design's own code (release build), the synthetic country opened as
+one model, one route of median size with a section shared with another
+route chosen against every route, in pairs within one sitting (order
+every, one, one, every); the machine shared, load 10–20:
+
+```bash
+OHL_BENCH_FILE=DIR/country.ohl OHL_BENCH_PYLONS=12000 [OHL_BENCH_CALC=0|one] \
+  [OHL_BENCH_VIEWS=0] [OHL_BENCH_REPS=n] cargo test --release -p ohl-app \
+  working_on_benchmark -- --ignored --nocapture
+```
+
+(the country written there first when the file is missing, at the
+density of 12 000 pylons; each figure the median of `REPS` runs).
+
+**300 pylons** (1 378 sections, 4 routes; route of 97 structures, 470
+sections, 405 jumpers; every calculation on both sides, 5 runs each):
+
+| | every route | one route |
+|---|---|---|
+| tables' rows (structures, sections, strings, jumpers) | 4.0–4.1, 10.4–10.9, 27.6–28.6, 8.3–8.7 ms | the same (rows of 97, 470, 1 530, 405; 203, 908, 2 633, 780 left out) |
+| 3D view made again: structures / wires | 1.6–2.0 ms / 1.94 s | 1.7 ms (faded), 1.2–1.3 ms hidden / 1.92 s |
+| wire clearances (one rule, phase to phase 3 m, the first weather case) | 3.3–3.6 s, 112 findings | 1.2–1.4 s, 57 findings, 20 sections of another route read as targets |
+| structure loads (one load case, level 2) | 0.45 s (300 structures) | 0.19–0.20 s on a part of 103 structures and 480 sections, made in 13–14 ms |
+
+The route's 57 findings and 1 080 load rows equal the whole line's for its
+objects, to the bit (the benchmark's own test).
+
+**12 000 pylons** (50 936 sections, 147 routes; route of 92 structures,
+604 sections, 474 jumpers; one run each; the calculations on the one
+route only — on the whole line they ran more than an hour and were
+stopped):
+
+| | every route | one route |
+|---|---|---|
+| opening the model (it solves the line in the first case) | 417–476 s | — |
+| which objects are on the routes (`Model::scope`) | — | 1.7–5.0 ms |
+| tables' rows: structures | 0.28–0.43 s (12 000) | 0.22–0.55 s (92; 11 908 left out) |
+| sections | 13.3–25.0 s (50 936) | 8.5–14.6 s (604) |
+| strings | 125–146 s (153 046) | 7.9–16.4 s (1 677) |
+| jumpers | 21.5–21.8 s (43 041) | 0.35–0.55 s (474) |
+| wire clearances | not measured (more than an hour) | 20–33 s, 72 findings, 176 sections of 10 other routes read as targets |
+| structure loads (level 2) | not measured | 0.42–0.50 s on a part of 105 structures and 661 sections, made in 0.25–0.32 s |
+
+What it shows:
+
+- **The calculations** gain most: a route's wire clearances and loads in
+  seconds where the whole country takes more than an hour, the targets
+  read from the other routes included.
+- **The tables** of other routes' structures, strings, sections and
+  jumpers are no longer made at all (the rows left out counted from their
+  objects): the jumpers 40–60 times quicker. The sections and strings
+  stay at 8–16 s on one route: each row looks things up over the whole
+  line (a section its solved shapes, a string whether it is a dead end) —
+  as before phase W, now on fewer rows; open question 27.
+- **The 3D view's wires** are made again in about 2 s at 300 pylons
+  whatever is chosen: the wires' styles (each section's direction along
+  its route) are worked out over the whole line each time; hiding the
+  other routes saves their primitives (7 940 → 3 010), not that. At
+  12 000 pylons the views were left out of the measurement (minutes
+  each); open question 27.
+- Opening a country as one desktop model solves the whole line once (the
+  jumpers' rod solve dominates): 7–8 minutes at 12 000 pylons, the same
+  with any choice — the network's working sets are the way to work on a
+  country (phase 12); noted for C10.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

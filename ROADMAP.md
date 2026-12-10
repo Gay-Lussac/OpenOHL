@@ -12334,8 +12334,9 @@ or three, L four or more. The phases, in order:
       show on the lists at once for pylons and other things and also limit
       the reach of calculations. Of course circuit dependent calculations
       are done in a different way." — item 14.
-  14. **Working on chosen routes** (asked 2026-12-09, above; planned, not
-      built). *Working on* picks **routes** — one, several, never
+  14. **Working on chosen routes** (asked 2026-12-09, above; **built
+      2026-12-10 as phase W**, in active development, not approved yet —
+      below the questions). *Working on* picks **routes** — one, several, never
       necessarily the whole model; a branch's covered routes by default,
       narrowed or widened by the user (widening the branch itself stays
       item 4's *Widen to route…*).
@@ -12373,6 +12374,51 @@ or three, L four or more. The phases, in order:
           current)? → yes: the tower's checks must see every wire on it.
       19. Phase W built after C2 and before R1 (it needs routes in the
           model, not route histories)? → yes.
+      **Decision (2026-12-10):** "Unless it's very critical go ahead with
+      recommendations" — questions 17–19 as recommended. **Built
+      2026-12-10** ([Working on chosen routes](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/working-on.md),
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/scoped-checks.md#working-on-chosen-routes-on-the-desktop),
+      [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#working-on-chosen-routes-phase-w-2026-12-10)):
+      OHL-Design's View › Working on picks routes (a tick list; every route
+      = the whole line), the tables and check windows' scope menus keep to
+      their objects and count the rows left out, the 3D view and the plan
+      draw the others faded or hide them (hidden: not clicked either);
+      wire clearances read the other routes' sections within the rules'
+      reach as targets (findings equal the whole line's, to the bit;
+      a wire outside its assumed bound said NOT ON THE SAFE SIDE),
+      structure loads at level 2 solve the part the routes' structures
+      read, every route's sections on them included (equal to the bit),
+      at levels 3 and 4 the whole line; the fields read every wire within
+      their distance; each result names its routes. On the network the
+      working set of routes and the server's scoped checks (phases 10, 12)
+      are this already, tested on one model of the synthetic country. Not
+      built: a branch's covered routes as the default (with R2). The
+      desktop file format unchanged (the choice is a view setting).
+      Open questions (asked 2026-12-10; the recommendation after the
+      arrow):
+      24. Structure loads at calculation levels 3 and 4 with routes chosen:
+          keep solving the whole line (the only part giving the same loads:
+          flexible towers couple every section), rather than a part of the
+          line around the routes with the difference said? → keep the whole
+          line; a part only if measured times on a country make it needed,
+          and then said NOT ON THE SAFE SIDE until its difference is bounded.
+      25. On the desktop the other routes' sections a shared tower carries
+          are solved again with the routes' (the desktop keeps no loads of
+          them); on the network they are read from the stored results once
+          the route histories (R1–R5) keep them current? → yes.
+      26. A check's results run before the choice changed keep their rows
+          (each result names the routes it covered) rather than being
+          filtered by the new choice; a new run follows the new choice? →
+          yes: a result is never changed after its run, only marked out of
+          date.
+      27. On a country-size desktop line the lists and views stay slow
+          where each row or wire looks things up over the whole line
+          (measured at 12 000 pylons on one route: the sections' and
+          strings' rows 8–16 s, the 3D wires' styles minutes; the whole
+          tables 13–146 s): profile them and index those lookups once per
+          line version (the app's own code, no core change; the same rows,
+          tested equal)? → yes, as a part of its own after phase W, before
+          R1: a choice of routes should make the lists quick.
   15. **A branch from an area of work** (asked 2026-12-09: "Also on the
       server I would like to be able to define an area of work to create a
       new branch an it would stop at the nearest tension pylons outside of
