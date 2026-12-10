@@ -180,6 +180,32 @@ fn floors_only_where_wider_legs_help() {
     }
 }
 
+/// (Question 21) Orient angles before each layout: each round says the
+/// angles it turned, and the run ends with its best round as before; off
+/// (the default), no round turns an angle.
+#[test]
+fn orient_angles_before_each_layout() {
+    let off = go(&Settings::default()).unwrap();
+    assert!(!off.notes.iter().any(|n| n.contains("Orient angles")));
+    let on = go(&Settings {
+        orient: true,
+        ..Settings::default()
+    })
+    .unwrap();
+    assert!(
+        on.notes
+            .iter()
+            .any(|n| n.starts_with("round 1: Orient angles")),
+        "{:?}",
+        on.notes
+    );
+    assert!(
+        on.rounds
+            .iter()
+            .all(|x| x.whole <= on.rounds[on.best].whole)
+    );
+}
+
 /// The estimate in words: under a minute in seconds, else minutes and
 /// seconds.
 #[test]

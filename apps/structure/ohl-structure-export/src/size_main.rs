@@ -183,6 +183,11 @@ struct Args {
     /// 2026-12-10).
     #[arg(long, requires = "to_level_4", action = clap::ArgAction::Set, default_value_t = ohl_structure_link::level_four::FLOORS_WHERE_HELPS)]
     floors_where_helps: bool,
+    /// With --to-level-4: Orient angles on each round's level 3 file before
+    /// its layout, the rolls in the file replaced (false: the rolls as the
+    /// file gives them — the rule until 2026-12-10).
+    #[arg(long, requires = "to_level_4", action = clap::ArgAction::Set, default_value_t = ohl_structure_link::level_four::ORIENT)]
+    orient_angles: bool,
     /// With --to-level-4: the time limit of the run, minutes (looked at
     /// between the steps; the best round so far kept).
     #[arg(long, requires = "to_level_4", default_value_t = 60)]
@@ -312,6 +317,7 @@ fn run(args: &Args) -> Result<bool, String> {
             time_limit: std::time::Duration::from_secs(args.time_limit * 60),
             stop_without_gain: args.stop_without_gain,
             floors_where_helps: args.floors_where_helps,
+            orient: args.orient_angles,
         };
         eprintln!(
             "… estimated: at most about {} of processor time with every round",

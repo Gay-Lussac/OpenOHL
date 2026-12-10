@@ -9410,7 +9410,16 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      whole (+54 %), processor time +0.6 %. Run Orient angles in the loop
      before each layout (Lay out joints itself unchanged)? *Recommended:
      yes, on by default in the level 2 to 4 run, said in its notes,
-     measured on the eight towers before it is on.*
+     measured on the eight towers before it is on.* **Built 2026-12-10**,
+     off by default
+     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#orient-angles-before-each-layout-question-21);
+     `--orient-angles true`, the window's tick): measured on the eight
+     towers from their outlines (floors only where wider legs help in
+     both), 624 → 1 338 joints whole (every tower gained, none lost),
+     149.8 → 161.6 t of member steel, processor time 14 571 → 33 944 s
+     (+133 %: the layout plans many more ends in depth; the turning
+     itself 1 to 2 s a round) — above the tenth more time the decision
+     allows, so off by default. Open question 27.
   22. **Floors only where wider legs can help**: every joint left asks
      its host wider legs, whatever its reason; the joints gained cost
      +63 % member steel from the real sections (+325 joints whole) and

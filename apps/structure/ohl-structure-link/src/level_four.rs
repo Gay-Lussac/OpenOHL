@@ -112,6 +112,11 @@ pub struct Settings {
     /// run. Off: every joint left asks, every floor kept (the rule until
     /// 2026-12-10).
     pub floors_where_helps: bool,
+    /// (Question 21) Orient angles ([`crate::orient_angles`], its own
+    /// defaults, the rolls in the file replaced) on each round's level 3
+    /// file before its layout. Off: the rolls as the file and the sizer
+    /// give them (the rule until 2026-12-10).
+    pub orient: bool,
 }
 
 impl Default for Settings {
@@ -122,6 +127,7 @@ impl Default for Settings {
             time_limit: DEFAULT_TIME_LIMIT,
             stop_without_gain: STOP_WITHOUT_GAIN,
             floors_where_helps: FLOORS_WHERE_HELPS,
+            orient: ORIENT,
         }
     }
 }
@@ -129,6 +135,10 @@ impl Default for Settings {
 /// (Question 22) Floors only where wider legs can help, by default
 /// ([`Settings::floors_where_helps`]).
 pub const FLOORS_WHERE_HELPS: bool = true;
+
+/// (Question 21) Orient angles before each layout, by default
+/// ([`Settings::orient`]).
+pub const ORIENT: bool = false;
 
 /// (Question 22) Whether wider legs of the member an end bolts onto can
 /// help an end left for `reason`: a bolt or an edge distance that does not
@@ -390,6 +400,33 @@ pub fn run(
         // 2. Level 4: the joints laid out.
         let k = rounds.len();
         let t1 = Instant::now();
+        // (Question 21) Orient angles first: the rolls from the tower's
+        // shape and its joints' planes (the layout's tool, its defaults).
+        if settings.orient {
+            progress(&format!("round {}: Orient angles", k + 1));
+            match crate::orient_angles(
+                &level3,
+                input.sections,
+                &crate::OrientAsk {
+                    replace_hand: true,
+                    ..Default::default()
+                },
+            ) {
+                Ok(o) => {
+                    notes.push(format!(
+                        "round {}: Orient angles turned {} angle(s) before the layout ({:.0} s)",
+                        k + 1,
+                        o.turned.len(),
+                        o.seconds
+                    ));
+                    level3 = o.text;
+                }
+                Err(e) => notes.push(format!(
+                    "round {}: Orient angles refused ({e}): the rolls as they were",
+                    k + 1
+                )),
+            }
+        }
         progress(&format!("round {}: Lay out joints", k + 1));
         let ask = crate::RunAsk {
             library: input.sections,

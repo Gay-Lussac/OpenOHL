@@ -756,6 +756,37 @@ loop gains 114 joints whole for 17.4 t more steel with it (6.6 joints
 per tonne), 243 for 78.1 t without (3.1 per tonne). On by default as
 decided; the counts both ways are said here (open question 26).
 
+### Orient angles before each layout (question 21)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built 2026-12-10, in active development, not approved
+yet.) With `--orient-angles true` (the window's tick *Orient angles
+before each layout*), each round's level 3 file goes through Design ›
+Orient angles before its layout — the layout's own tool with its
+defaults, the rolls in the file replaced (in this run the program
+chooses the members' rolls as it chooses their sections; joint details
+given by hand are kept) — and each round says how many angles it
+turned. Most joints a fresh level 3 file leaves are ends lying off the
+face they bolt onto, by the generator's rolls; Orient angles lays them
+on it. Lay out joints and Orient angles themselves are unchanged.
+
+**Measured** (2026-12-10, the eight towers from their outlines as
+above, floors only where wider legs help in both):
+
+| Orient angles | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|
+| off | 624 | 149.8 t | 14 571 s |
+| on | 1 338 (+714, ×2.1) | 161.6 t (+8 %) | 33 944 s (+133 %) |
+
+Every tower gained (+29 to +136 joints whole), none lost. The
+turning itself takes 1 to 2 s a round (2 064 to 2 260 angles in round
+1, up to 37 in the later rounds); the time is the layout's: with the
+ends on their faces it plans and checks about four times as many ends
+in depth (layout 4 533 → 18 497 s of the runs' clock in all), about the
+same time per joint whole (23 → 25 s). The decision kept it on only at
+no more than a tenth more time: **off by default**, said (open question
+27).
+
 ## Later stages (ROADMAP O49)
 
 Level 3 members created from a level 2 outline: built as stage 2
