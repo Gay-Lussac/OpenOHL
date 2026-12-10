@@ -635,13 +635,45 @@ impl Session {
                 return Ok(None);
             }
         }
-        let sections_change = new
-            .keys()
-            .chain(gone.iter())
-            .any(|(of, _)| *of == Of::Section);
-        if sections_change {
-            // A line with circuits given when it was read keeps them only
-            // while the names are on its sections.
+        // A line with circuits given when it was read (one per name on its
+        // sections, in the order the names first come: files of before
+        // circuits were objects) keeps them only while the names are on
+        // its sections: a section added, deleted, put in another place or
+        // given another circuit name goes the whole way. One whose name
+        // and place stay (a wind factor, a tension, its ends) leaves them
+        // as they were — before 2026-12-10 every section's edit on such a
+        // line went the whole way (C1's question 2: 1.8 s at 12 000
+        // pylons).
+        let index = self.index.as_ref().expect("made above");
+        let renamed = |id: &str, now: Option<&Item>| -> bool {
+            let was = index.get(&self.line, Of::Section, id);
+            let name = |x: Option<&Item>| match x {
+                Some(Item::Section(s)) => Some(s.circuit_name.clone()),
+                _ => None,
+            };
+            let (a, b) = (name(was.as_ref()), name(now));
+            // (Not in the journal: its object unchanged, made again for a
+            // spacer's clamp.)
+            let placed_again = match j
+                .objects
+                .iter()
+                .find(|(k, _)| k.0 == Kind::Section && k.1 == id)
+            {
+                None => false,
+                Some((_, None)) => true,
+                Some((_, Some(o))) => self
+                    .objects
+                    .get(&(Kind::Section, id.to_owned()))
+                    .is_none_or(|n| n.ord != o.ord),
+            };
+            a.is_none() || b.is_none() || a != b || placed_again
+        };
+        let sections_named_again = new
+            .iter()
+            .filter(|((of, _), _)| *of == Of::Section)
+            .any(|((_, id), item)| renamed(id, Some(item)))
+            || gone.iter().any(|(of, _)| *of == Of::Section);
+        if sections_named_again {
             let stored = crate::meta_of(&self.objects).map_err(refused)?;
             let adopted = stored.is_some_and(|m| m.circuits.len() != self.line.circuits.len());
             if adopted {
