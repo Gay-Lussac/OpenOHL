@@ -99,7 +99,13 @@ and its joint-fit problems are said (a joint to detail by hand).
    section just above the one that failed — **never as light as a choice
    that failed**; after 40 such tries (twice a round's 20) the groups named
    go all the way back for up to 20 more, and only then every group made
-   lighter at once.
+   lighter at once. **Not solving with no group lighter** than the
+   sections that solved (a group made heavier — a floor's wider legs,
+   [below](#from-level-2-to-level-4-o49-stage-4) —, or of the same mass):
+   the groups not at the sections that solved go back to them, those of
+   the members the mode names, else those around, else all, said (O49
+   question 23, 2026-12-10; before, refused there: "no lighter group left
+   to take back"); all back is the choice that solved.
 4. **Settled** when a choice equals the one before. A choice that
    **comes back** after a different one (a cycle): per group the heaviest
    section of the cycle's choices, said. **Not settled** within the most
