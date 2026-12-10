@@ -159,6 +159,11 @@ tiles and backgrounds are never held whole. Targets (to measure, phase 1
 onwards): server start < 60 s, idle memory < 2 GB for the 12 000-pylon
 country, a command applied and broadcast < 50 ms at p95.
 
+A model's main line is indexed for its versions (the split tree's
+index, every object hashed once) **when the server opens it**, on the
+start's own threads (C1's question 6, 2026-12-10): no command holds the
+authority for it.
+
 **Measured for one country-wide model (C1, 2026-12-09)**: the synthetic
 country as one model holds about **10–12 kB an object, 90–110 kB a
 pylon**, growing linearly — idle 1 318 MB at 12 000 pylons, 4 521 MB at 50 000;
@@ -171,6 +176,15 @@ more than 2 s as the model grows. A model bigger than memory (the plan's
 C11) is not needed for these sizes; the questions are in the roadmap (O17,
 C1) and the numbers in
 [performance](../development/performance.md#synthetic-country-one-model-at-12-000-and-50-000-pylons-c1-2026-12-09).
+
+**The route views within reach of an edit (C1's question 1,
+2026-12-10).** After an edit the engine makes again only the views of
+the alignments the edit can change (`ohl_line::solve::Sides::update`;
+each alignment's view made on its own), on the desktop and the server
+alike, with the same views as the whole remake, bit for bit (tested on
+random edits); a move costs about what it did before 2026-12-06 again,
+at every size
+([performance](../development/performance.md#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10)).
 
 ### Local validation
 
@@ -294,6 +308,29 @@ whole network's (tested on the synthetic country, to the bit for the
 clearances and the loads). The plugin step: an optional manifest key
 `[reach]` (interface 0.3 unchanged).
 
+Built 2026-12-10 (O17, *Versions per route* item 14, phase W, in active
+development; questions 17–19 decided as recommended): **working on
+chosen routes**, desktop and network alike. OHL-Design's View › Working
+on picks routes (one, several; every route: the whole line) and keeps
+the lists (tables, the check windows' scope menus) to their objects,
+each saying how many it leaves out; the 3D view and the plan draw the
+other routes faded, or not at all. The calculations run on the routes'
+objects only and each result names the routes it covers: the wire
+clearances read the other routes' sections within the rules' reach as
+targets, read-only, picked by the same span bounds as the network's
+checks (`ohl_scope::bound`); the structure loads at level 2 solve the
+part of the line the routes' structures read — every route's sections on
+them (a shared tower carries every wire on it) — and the whole line at
+levels 3 and 4 (flexible structures couple every section); the fields
+take every wire within their distance. Each result equals the whole
+line's for the routes' objects, to the bit (tested). On a network the
+same is a working set of whole routes, checked by the server with the
+other routes within reach (phase 10): tested on one model of the whole
+synthetic country. A branch's covered routes as the default choice come
+with R2. Measured: [performance](../development/performance.md#working-on-chosen-routes-phase-w-2026-12-10);
+the guide: [Working on chosen routes](../user-guide/working-on.md). No
+format change (the choice is a view setting, kept on each computer).
+
 ### Towers shared by several routes
 
 A user may edit a tower shared with routes outside the working set (decided 2026-11-16); a change that breaks another line's connection is **refused**,
@@ -336,7 +373,8 @@ element and library".
   defaults: *viewer* (see), *designer* (see, edit, create, delete, export,
   request), *checker* (see, review, export), *library maintainer* (see,
   edit, create, delete, review on library scopes; lock), *line admin*
-  (everything on its lines, including manage_rights for them), *network
+  (everything on its lines, including manage_rights for them; the
+  *route admin* since C2, on its routes), *network
   admin* (everything everywhere).
 - **Assignments** are (user or group, role, scope). A **scope** is one of:
   the network; a region (a polygon); a line; a route or part of a route
@@ -391,6 +429,35 @@ audited, taken by the running server before its next job; a client
 whose rights changed is let go. "See as user" is the intersection of
 both users' rights. A project's edit grants imported with it are still
 checked by the session beside the assignments.
+
+**Routes in place of lines** (C2 of the one country-wide model, built
+2026-12-10, in active development; network schema 9; the
+[decision log](../development/decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)):
+the scope that names where a user works is the **route** (a route, a
+part of one, or several routes — one assignment each, as the migration
+will give a line's); the shipped *line admin* is the **route admin**
+(`route_admin`, the same permissions). The one function gains **a route
+as a whole** (`Target::Route`: granted by a scope of that route whole,
+its line or the network; denied by any deny that may touch it) — what a
+route's own settings and its admin are decided on; `Target::Line` stays
+the model as a whole (tags, branches of the whole model, rollbacks,
+reviews' merges, the model's export) until C4 and the versions per route
+give routes their tags and exports. **A section, jumper or spacer on
+several routes** is edited, made or removed only with the permission on
+**each** of its routes (seen with any one); a structure keeps phase 8's
+rules. **A route's own settings** — its owner group, built, protected —
+are kept with the rights (`route_setting`, changed by `ohl network
+rights route`, audited, the rights' revision moved on): its owner group
+by its route admin, built and protected by whoever may lock it whole. On
+the server, a command on the main line changing an object of a **built
+or protected route** (on it before or after the command, or the route
+itself), or the model's settings or library files (every route's results
+may change), is refused unless its user is the route admin of each such
+route; otherwise the change comes through an approved review's merge, as
+a protected main line's. A built route's library pins move only by
+whoever may review it whole; the owner group's members who see the route
+are told when its results go out of date. Every refusal names only what
+its user may see (phase 7's property, its test extended to routes).
 
 ### Country libraries
 
@@ -523,7 +590,10 @@ in as **one** log entry per line, the file kept as an archive; libraries
 mapped to the country libraries (same content mapped, conflicts to a
 maintainer, never silently replaced); a report lists every decision.
 Built 2026-11-19 (`ohl network import`, in active development): as one
-transaction with one log entry and a revision "imported from FILE";
+transaction with one log entry and a revision "imported from FILE"
+(the revision in the same transaction since 2026-12-10, C1's question 4:
+no model of a network is without one, so that no export or commit hashes
+a whole model on the authority);
 the twin towers within 0.5 m in plan and of the same type (an estimate
 still to be decided); the file's history, other project lines, tags,
 point clouds and backgrounds left in the file and listed; library mapping
@@ -645,7 +715,7 @@ checked by the rights' one function; every change and refusal audited.
 No schema change; the desktop `.ohl` format unchanged. Reviewed:
 [the security review](../development/server-security-review.md#the-admin-messages-of-stages-c-to-f-2026-11-28).
 
-### One country-wide model (plan of 2026-12-09, approved, not built yet)
+### One country-wide model (plan of 2026-12-09, approved, being built)
 
 **Decision (2026-12-09):** "yes write the plan for one country-wide
 model". The models of this record are one per line (decided 2026-11-25:
@@ -671,7 +741,8 @@ C1's measurements first) and its new questions; the
 [decision log](../development/decisions.md#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17)
 records it. **It replaces one model per line** (the desktop keeps *Join
 routes from another project…*); this record is amended as its phases
-are built.
+are built: C1 measured (*Server memory*), C2 — routes in place of lines
+in the rights — built 2026-12-10 (*Rights and roles*).
 
 ### Versions per route (plan of 2026-12-09, proposed)
 

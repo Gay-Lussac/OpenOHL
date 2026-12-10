@@ -367,6 +367,17 @@ out. Each change is one undo step.
     again (the run's summary, the report) — still failing, never a pass:
     detail the joint (by hand or Design › Lay out joints…) and run again
     (the decision of 2026-11-19).
+  - **A row at an end left for a hand detail** (2026-12-09, question 72;
+    in active development, not approved yet): where Design › Lay out
+    joints… left a member end as it was (its layout record names the
+    end), the checks read that end's default drawing, which nobody
+    made. Such a row keeps its usage and colour (a row failing still
+    fails, the joint's usage includes it); its *Part* ends with **— left
+    for a hand detail (P1)** in blue, and above the table the joint says
+    **N of its rows at ends left for a hand detail (P1), counted apart**.
+    The results, the report and `ohl-structure-report` count such rows
+    apart. Detail the end (by hand or Lay out joints…) and run again
+    ([which rows](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)).
   - **Pieces of a leg in line that are not said continuous** each end at
     the joint (on the safe side, said in the notes: "… not said
     continuous: each taken as ending at the joint"). Where they are one

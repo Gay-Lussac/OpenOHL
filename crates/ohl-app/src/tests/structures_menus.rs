@@ -1355,9 +1355,9 @@ fn routes_are_made_renamed_and_deleted_and_structures_take_them() {
     assert_eq!(line.structure("T6").unwrap().routes, ["north"]);
 }
 
-/// View › Work on route: the branch chosen, its structures, sections and
-/// jumpers are what the checks and loads keep to; the profile shows it;
-/// remembered with the display choices.
+/// View › Working on: the branch chosen (None, then its tick), its
+/// structures, sections and jumpers are what the checks and loads keep to;
+/// the profile shows it; remembered with the display choices.
 #[test]
 fn work_on_one_route() {
     let model = synthetic_project("work-on-route");
@@ -1367,13 +1367,15 @@ fn work_on_one_route() {
     harness.run();
     harness.get_by_label("View").click();
     harness.run();
-    harness.get_by_label_contains("Work on route").hover();
+    harness.get_by_label_contains("Working on").hover();
     harness.run();
-    harness.get_by_label("branch").click();
+    harness.get_by_label("None").click();
+    harness.run();
+    harness.get_by_label_contains("(branch)").click();
     harness.run();
     let r = harness.state_mut().ready().unwrap();
-    assert_eq!(r.model.work_route.as_deref(), Some("branch"));
-    assert_eq!(r.model.view_prefs().work_route.as_deref(), Some("branch"));
+    assert_eq!(r.model.one_work_route(), Some("branch"));
+    assert_eq!(r.model.view_prefs().work_routes, ["branch"]);
     assert_eq!(
         r.profile.show,
         Some(crate::profile::Show::Route("branch".into()))
@@ -1411,7 +1413,7 @@ fn the_route_worked_on_keeps_the_tables_and_lists_to_it() {
     use crate::tables::TableKind;
     let mut model = synthetic();
     let all = TableKind::Structures.rows(&model, 0).len();
-    model.work_route = Some("branch".into());
+    model.work_routes = ["branch".to_owned()].into();
     let scope = model.scope().expect("a route");
     let structures: Vec<String> = TableKind::Structures
         .rows(&model, 0)
@@ -1445,8 +1447,8 @@ fn the_route_worked_on_keeps_the_tables_and_lists_to_it() {
         .map(|s| s.circuit_name.clone())
         .collect();
     assert_eq!(on.circuits, expected);
-    assert_eq!(on.route, "branch");
+    assert_eq!(on.routes, ["branch".to_owned()].into());
     // Weather cases and libraries stay whole.
-    model.work_route = None;
+    model.work_routes.clear();
     assert_eq!(TableKind::Structures.rows(&model, 0).len(), all);
 }

@@ -1422,6 +1422,20 @@ pub fn apply_copy(data: &RightsData, command: &RightsCommand) -> RightsData {
             });
         }
         RightsCommand::Unassign { id } => d.assignments.retain(|a| a.id != *id),
+        RightsCommand::SetRoute {
+            route,
+            owner_group,
+            built,
+            protected,
+        } => {
+            if let Some(r) = d.routes.get_mut(route) {
+                if let Some(g) = owner_group {
+                    r.owner_group = (!g.trim().is_empty()).then(|| g.trim().to_owned());
+                }
+                r.built = built.unwrap_or(r.built);
+                r.protected = protected.unwrap_or(r.protected);
+            }
+        }
         RightsCommand::ReissueInvitation { .. }
         | RightsCommand::MapIdentity { .. }
         | RightsCommand::UnmapIdentity { .. } => {}

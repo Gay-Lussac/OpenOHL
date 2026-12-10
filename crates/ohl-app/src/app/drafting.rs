@@ -180,7 +180,7 @@ impl Ready {
                 self.route_choice = Some(crate::alignment_tools::RouteChoice::new(
                     &stored,
                     points,
-                    self.model.work_route.as_deref(),
+                    self.model.one_work_route(),
                 ));
                 self.status = Some((
                     format!(
@@ -206,7 +206,7 @@ impl Ready {
         self.route_choice = Some(crate::alignment_tools::RouteChoice::new(
             stored,
             points,
-            self.model.work_route.as_deref(),
+            self.model.one_work_route(),
         ));
     }
 

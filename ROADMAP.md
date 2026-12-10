@@ -6799,8 +6799,12 @@ only where it helps):
     kept off until open question 70's fix. Measured again with that fix
     (2026-12-09): 40 gained, none lost, 5.1 % more time, no edge or end
     distance failing anew — still off (33 rows failing anew asked by the
-    forces or at ends left for a hand detail; open question 71). No file
-    format, check, core, interface or plugin rule changed.
+    forces or at ends left for a hand detail; open question 71). By
+    question 71's rule (2026-12-10): 40 gained, none lost, 5.5 % more
+    time, but 8 rows the geometry decides fail anew (a plate's end
+    distance at a holding bolt, 20.9 mm against 21 mm) — still off; open
+    question 73. No file format, check, core, interface or plugin rule
+    changed.
   - [x] (2026-12-09) **The turned flat's plate keeps the checks'
     distances (question 70)** — in active development, not approved yet
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
@@ -6812,6 +6816,17 @@ only where it helps):
     end distances failing anew in turned flats' plates 78 → 0, the
     members' rows unchanged. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-09) **The checks' rows at ends left for a hand detail
+    (question 72)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+    `ohl_structure_link::hand_rows`). A joint check's row at a member end
+    the layout left for a hand detail (its default drawing read) says
+    "left for a hand detail", keeps its result and is counted apart in
+    the results, Joint details, the report and `ohl-structure-report`.
+    On the eight private towers: 4 724 of 29 523 plate rows at such ends, 1
+    984 of the 4 263 failing (1 744 of them not fitting as assumed); the rows
+    otherwise the same byte for byte. No file format, layout, core or plugin
+    rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8601,6 +8616,24 @@ only where it helps):
       asked by the forces nor rows at ends left for a hand detail — and
       turn it on (the rule then met). Expected: 40 joints whole more;
       time: a commit.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: a form is turned on by
+      > default only if no row the layout's geometry decides (distances,
+      > fits, clashes) fails anew at the ends it lays out; rows asked by
+      > the forces and rows at ends left for a hand detail do not count
+      > and stay reported.
+
+      **Rule written 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71));
+      nothing in the program. Measured by it, one sitting against the
+      defaults (the checks run on the written files, every joint
+      counted): `back_over_heel` gives joints whole 4 188 → 4 228 (40
+      gained, none lost), processor time 2 740 → 2 892 s (5.5 % more);
+      57 plate rows fail anew — 40 asked by the forces, 9 at ends left
+      for a hand detail, and **8 the geometry decides**: a plate's end
+      distance at a provisional holding bolt along the bolt's force, 20.9
+      mm against 21 mm, at two joint designs (four faces each). The rule
+      not met, it **stays off**; open question 73.
   72. **The checks' rows at ends left for a hand detail** (asked
       2026-12-09). Of the rows failing anew with the turned flat, every
       "end laid onto another end" (6) and "bolt not within the flange"
@@ -8612,6 +8645,280 @@ only where it helps):
       not-detailed joints are (a change to the checks' words in the
       structure app, no plugin rule); nothing built before. Expected: the
       rows said for what they are; time: a part.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the plate checks say a
+      > row is at an end left for a hand detail and count such rows apart,
+      > the way the joints not detailed are counted; the row keeps its
+      > result (never hidden), its status says "left for a hand detail";
+      > the results, the joint checks, the report and the command line's
+      > summary show the count.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+      `ohl_structure_link::hand_rows`, `PlateUsage::hand`; no file format,
+      layout, plugin or core change). A row is at such an end where its
+      own member is one, the ends laid onto its member's end name one,
+      every misfit it names lies at one, or its governing bolt carries
+      one; its usage, misfit and colour unchanged, its *Part* ending
+      "— left for a hand detail (P1)"; counted apart in the results (the
+      case's summary, a row under the joints' usage per check), Joint
+      details' joint checks, the structure report and
+      `ohl-structure-report`'s summary.
+      Measured on the eight private towers as laid out with the defaults (one
+      case each, the checks run on the written files): of 29 523 plate rows 4
+      724 are at ends left for a hand detail (at 1 501 joints); of the 4 263
+      rows failing 1 984 are (at 1 107 joints) — 1 744 of them the rows that
+      do not fit as assumed, every one of those, the rest 180 its bearing and
+      end bolts mostly — so 2 279 rows fail at ends laid out. Every usage,
+      misfit and word of the rows the same as before, byte for byte.
+  73. **A plate's end distance at its holding bolts, along the bolt's
+      force** (asked 2026-12-10). With the defaults 277 plate rows fail
+      by the plate's end distance at a provisional holding bolt (the
+      bolts holding a plate on a member), read along the bolt's force:
+      84 less than 2 % short (a few tenths of a millimetre), 191 by
+      2–6 % (about a millimetre), 2 more. The layout grows the plate
+      round its holding bolts with the member's distances along the
+      member, not the checks' end distance in the plate along the
+      force. Question 69's form adds 8 such rows (20.9 mm against 21 mm),
+      the only rows the geometry decides that keep it off by question
+      71's rule. **Open — Recommended:** as question 70 for the turned
+      flat: the plate's outline round each holding bolt with the larger
+      of the plate's and the member's edge and end distances in every
+      direction (the weakest steel at the joint), grown by 0.2 mm against
+      rounding; on by default if no whole joint is lost and within the
+      speed rule; then question 69's form measured again and turned on by
+      question 71's rule if met. Expected: the 275 rows within 6 % no
+      longer short, a few joints may lose a plate that no longer fits;
+      40 joints whole more with question 69's form; time: a part.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended, first: the plate's outline
+      > round each holding bolt with the checks' own distances plus
+      > 0.2 mm, on by default if no whole joint is lost and within the
+      > speed rule; then question 69's form measured again, on the new
+      > defaults, by question 71's rule.
+
+      **Built 2026-12-10, off by default** (`LayoutSettings::hold_plate_distances`,
+      `ohl-structure-layout run --hold-plate-distances`): the run writes
+      the outline of a plate whose drawn outline comes nearer a holding
+      bolt than the larger of the member's and the plate's edge and end
+      distances (at the holding bolts' diameter), round a circle of that
+      radius plus 0.2 mm at each, grown by 0.2 mm; a plate another plate
+      is welded or bent onto keeps its outline; the plan places the bolts
+      as before. Measured (one sitting, against the defaults): a plan
+      keeping the bolts that far in lost 22 whole joints on one tower
+      (plates held by nothing), dropped; the written outline at the
+      member's bolt diameter 4 188 → 4 192 whole (13 gained, 9 lost at
+      bent plates' flats by their buckling row), 0.4 % less processor
+      time, rows 277 → 275 (the rule took the host's bolt diameter);
+      with question 69's form on 4 232 whole, 5.4 % more time, 283 rows.
+      Both causes fixed in the program as built, not measured yet:
+      open question 78.
+  74. **The joints with nothing for the layout** (asked 2026-12-10). Of
+      the joints not whole with the defaults, 228 have no cause but that
+      nothing there is for the layout (no end it may lay out, nothing
+      left by it; none written) — the largest class whose only cause it
+      is. Traced on the eight private towers: **85 crossings** — two
+      members' runs (74) or three (11) crossing, each one part through
+      the joint, nothing bolted there in the file; 74 of them two single
+      angles of one section crossing at 45° or more with rolls that turn
+      their legs towards each other. The analysis joins them at the node,
+      but no bolt there is drawn, counted or checked. **119 joints** where
+      only the pieces of one part run on into each other (55 with no
+      member to host anything, 48 on a chord of an arm or the top, 16 on
+      a built-up member): a node of the model inside one part, nothing to
+      join. **24 ends** that end there bolting onto nothing (16 on a
+      chord, 8 a leg's end). **Open — Recommended:** (a) a crossing bolt —
+      one bolt of the members' design data through the two legs that
+      face each other, a packing where they do not touch, within each
+      flange's distances and clear of the joint's parts — built off by
+      default and measured, on by question 63's rule; expected: up to 74
+      joints whole (85 with three runs), little time (one bolt a joint);
+      (b) the 119 joints within one part counted as nothing to lay out
+      (said so, not "not whole"), a count only, nothing written —
+      expected 119 fewer joints not whole, no time; (c) the 24 ends
+      onto nothing stay for a hand detail, said as now (the model's
+      question).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: (a) a crossing bolt, off by
+      > default, measured; (b) the nodes inside one part counted apart,
+      > not as "not whole" (said in the theory and the user guide); (c)
+      > the ends onto nothing stay for a hand detail.
+
+      **(b) Built 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-share-of-joints-whole-decision-28);
+      `left_reasons::NothingKinds`; a count only, nothing written). The
+      share of joints whole already counted these joints apart (decision
+      28) — the traces counted every joint not whole, these among them. A
+      run now says what is at the joints it counts apart: on the eight
+      private towers with the defaults, 338 — 119 nodes inside one part,
+      85 crossings with no bolt in the file, 24 with an end onto nothing,
+      110 with only members the layout does not lay out; 4 188 whole of
+      the 6 514 joints the layout can lay out (64.3 %). (c) as before.
+      **(a) not built in this part**: the crossing bolt needs a place in
+      the structure file (no field holds a bolt between two members that
+      both run on through a joint) — open question 77.
+  77. **Where the crossing bolt lives in the file** (asked 2026-12-10).
+      Question 74 (a)'s crossing bolt joins two members' runs that each
+      run on through the joint as one part (`kind = "continuous"` on both
+      pieces); no field of the file holds a bolt between them, so the
+      bolt needs a format change (a new structure file version), read by
+      the core, drawn by the joint details, tested by the clash check,
+      checked (bolt shear and bearing on both legs under the force the
+      analysis passes between the runs at the node, the packing's
+      thickness in its grip) and counted. **Open — Recommended:** a new
+      table `[[crossing]]` (`joint`, `members` = the two runs' pieces on
+      one side, `bolts` = one bolt of the members' design data, `packing`
+      thickness where the legs do not touch, the legs bolted by their
+      faces facing each other), version 37; older programs refuse the
+      file as for every new table; then the layout's crossing bolt built
+      off by default and measured (up to 74 joints whole, 85 with three
+      runs). Expected: two parts (format, drawing and checks; the layout
+      and its measurement).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Built 2026-12-10, off by default**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-crossing-bolt-where-two-runs-cross-question-77)):
+      `[[crossing]]` at structure file **version 39** (37 and 38 had been
+      taken meanwhile; `ohl_structures::connections::TypeCrossing`,
+      `CROSSING_VERSION`; every file of before reads and writes as before,
+      tested), `connection_edits::set_crossing`; the layout's
+      `LayoutSettings::crossing_bolt` (`--crossing-bolt`, a packing at
+      most 16 mm, `--crossing-packing-max`), after the run at the joints
+      where two runs cross; such a joint counted apart, not whole (not
+      drawn, clash-tested or checked yet; the analysis joins the runs as
+      before). Measured in one sitting on eight private towers: the 74
+      crossings of two runs asked, **none bolted** — every one "no legs
+      facing each other" (no two legs with their faces' normals within 5°
+      of opposite); all else byte for byte as with it off, the same time.
+      Open question 80.
+  80. **How the towers' crossings lie** (asked 2026-12-10). The crossing
+      bolt as built takes two legs back to back (their outer faces facing
+      each other); on the eight private towers none of the 74 crossings of
+      two runs has such legs. **Open — Recommended:** trace a few
+      crossings (each leg's face and normal at the node, which legs lie on
+      which), then let the rule take the way they lie — likely one leg's
+      back on the other's inner face, the outstanding legs clear — still
+      off by default and measured; the drawing, clash test and checks of
+      the bolt after that, before any joint is counted whole by it.
+      Expected: half a part for the trace and the rule.
+  78. **Question 73's fixed form measured** (asked 2026-12-10). The
+      setting as built (holding bolts' own diameter; plates with a plate
+      welded or bent onto them left as drawn) was not measured in part
+      43. **Open — Recommended:** measure it against the defaults in one
+      sitting with the structure checks on the written files: on by
+      default if no whole joint is lost, within the speed rule and the
+      holding-bolt rows no longer short; then question 69's form again on
+      the new defaults by question 71's rule. Expected: half a part.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Measured 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-keeps-the-checks-end-distance-round-its-holding-bolts-question-73)),
+      one sitting, eight private towers, the checks on the written files:
+      the defaults as before byte for byte (4 188 whole, 2 913 s, 277
+      holding-bolt rows); `hold_plate_distances` on 4 180 whole (8 lost
+      by their plate buckling row, 39 joints worse), 2 929 s (+0.6 %), 275
+      rows, 10 rows the geometry decides failing anew; with question 69's
+      form on too 4 220 whole (+40, none lost against the row before),
+      +6.0 % time, the same 8 geometry rows as before. No condition met:
+      **both stay off.** Every one of the 277 rows is on a plate whose
+      outline the run writes already; the setting grows those outlines by
+      the rounding only (it reads the holding bolts far enough inside),
+      while the checks read 20–20.5 mm along the force against 21 mm —
+      open question 79.
+  79. **Question 73's plates read two ways** (asked 2026-12-10). The
+      setting reads each failing plate's holding bolts as far enough
+      inside its outline; the checks read 20–20.5 mm along the bolt's
+      force against 21 mm on the same written plate. Either the two
+      place the holding bolt differently, or the outline is cut after it
+      is grown (the cut at the flange's heel, a reach, a cut short), or
+      the distance asked differs. **Open — Recommended:** trace one such
+      plate both ways (the bolt's place, the distance asked, each edge of
+      the outline as written) and fix what differs, then measure again by
+      question 78's conditions; until then the setting stays off and the
+      rows stay reported. Expected: half a part; the 8 joints lost by
+      their plate buckling row looked at in the same trace.
+  75. **Ends off the flange with the outstanding leg towards it**
+      (asked 2026-12-10). 214 joints have no other cause:
+      by the largest angle off among their ends left 61 within 5°, 43
+      within 10°, 110 more. Within 10° (104): 39 refused only because
+      their line would be pulled into the face by more than the 2° of
+      decision 46, 20 because another end bolts onto them, **45 with no
+      form's words** (no bent plate or turned flat said tried — as the
+      50 ends of question 69 were). Beyond 10° (110) the turned flat's
+      bound (10°) and the practice's no welds leave them. **Open —
+      Recommended:** trace the 45 first (which forms each is tried with,
+      why each is refused), as question 69 did, and build what the trace
+      points to off by default, measured; expected: some tens of joints
+      (question 69's trace gave 40 of 45); the 39 stay with decision 46;
+      beyond 10° nothing now.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the 45 ends traced as question
+      > 69's were; what the trace points to built off by default,
+      > measured.
+
+      *Not started in part 43 (2026-12-10): questions 73 and 74 took the
+      part; next after question 76.* A first look at the words: of the 50
+      ends at the 45 joints, every one says only that a welded plate in
+      its own plane does not fit (its outstanding leg towards the flange,
+      it would stand on the plate); of the 125 ends left at the 104
+      joints within 10°, 122 lie on a flange's outer face, none on a
+      built-up member.
+
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on). Of the 104 joints within 10°: the 45 with no form's
+      words — 18 whole with question 69's form, which is what the trace
+      points to (built, off: question 79 gates it); of the other 27, 22
+      still name only the welded plate refused (no other form's words),
+      10 a bent plate whose flat runs into a part or onto a plate. The 39
+      refused by decision 46's 2°: 15 whole with question 69's form. The
+      20 another end bolts onto: none. Nothing new built. Open question 82.
+  82. **The rest of question 75's 45 joints** (asked 2026-12-10). **Open
+      — Recommended:** after question 79 (which may turn question 69's
+      form on: 33 of these joints), the same words as question 81 (every
+      form's refusal said) for the 22, then decide; nothing before.
+      Expected: counted with question 81's words.
+  76. **Ends off the flange that a plate in their own plane would need
+      welded** (asked 2026-12-10). 204 joints have no other cause: 76
+      within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
+      because their line would be pulled into the face beyond decision
+      46's 2°, 18 because the bent plate would run up onto another part,
+      13 out of the bent plate's reach, 10 on a built-up member.
+      **Open — Recommended:** trace the 67 against the turned flat (which
+      takes an end a few degrees off without pulling its line in, but is
+      tried now only for an end on a flange's inner face running towards
+      the angle's other leg — or, with question 69's form, its back away
+      over the heel — at most 10° off, its leg holding the direction of
+      the member it bolts onto within 1°): if the flat fits them, let it
+      be tried for them too, off by default, measured; expected: up to 67
+      joints whole;
+      the 18 and 13 after it; beyond 10° nothing now (no welds in the
+      practice).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the turned flat tried for the
+      > 67 ends, off by default, measured.
+
+      **Traced 2026-12-10** (the run's words, the defaults against question
+      69's form on): the 67 ends lie on a flange's **outer** face, 2–10°
+      off; the turned flat as built is a form for ends on the inner face
+      leaving over the heel (or, with question 69's form, the back away
+      over the heel), so it does not reach them — with question 69's form
+      on, 2 of the 67 joints are whole. Each end's words name only the
+      first form refused ("a welded plate in its own plane does not fit:
+      no plate welded"); why the plate bent by the end's few degrees is
+      not taken is not said. Nothing built. Open question 81.
+  81. **The 67 ends off an outer face** (asked 2026-12-10). **Open —
+      Recommended:** say every form's refusal for such an end (a trace
+      in the run's words, nothing else changed), then decide between a
+      turned flat on the outer face (the plate's far part turned about a
+      line along the flange's toe) and the plate bent by the end's few
+      degrees, whichever the refusals point to; off by default and
+      measured. Expected: a part for the words and the trace, another
+      for the form.
+
+      *Not started in part 43 (2026-12-10): questions 73 and 74 took the
+      part; next.*
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
@@ -11477,10 +11784,145 @@ or three, L four or more. The phases, in order:
            9 GB idle, a start of about 25 s; memory is not what misses —
            C11, a model bigger than memory, is not needed at these
            sizes).
-      - [ ] C2 Routes in place of lines (M): the route scope, route
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — questions 2, 3, 4 and 5 as recommended;
+        question 1 asked (an engine change: not built until approved).
+        **Built 2026-12-10** (in active development; [performance](docs/development/performance.md#c1s-follow-up-a-sections-edit-in-place-the-first-revision-in-the-import-2026-12-10)):
+        - **2.** Traced: two plain bugs — the in-place path sent every
+          command touching a section the whole way on a line whose
+          circuits are given by the names on its sections (now only a
+          section added, deleted, put elsewhere or given another circuit
+          name), and `bench-model` stored its circuits row as a bare
+          list, never read (a settings row of another form is refused
+          now). A section's wind factor held 1 809 → 5.4 ms at 12 000
+          pylons, 8 191 → 9.8 ms at 50 000.
+        - **4.** The revision "imported from FILE" made in the import's
+          transaction, always (`--no-revision` gone), its blobs written
+          in batches: the revision 32.6 → 6.8 s at 12 000 pylons (the
+          import 47.9 → 21.0 s), 144 → 34.7 s at 50 000 (234 → 125 s);
+          the first export's decision after an import held 26.0 → 1.3 s
+          and 124 → 5.2 s.
+        - **3.** Recorded under C3 and C10.
+        - **5.** Waits for question 1 (100 000 pylons once questions 1
+          and 2 are built; since 2026-12-10 also for a quiet machine, and
+          after C2 — see question 6's decision below).
+        - **1.** How it would be built and tested is written down: one
+          alignment's view made alone, the views within reach of an edit
+          made again, the sections whose holding changed measured again;
+          the oracle the whole remake on random edits.
+
+        **New question of C1** (asked 2026-12-10):
+        6. The first export or commit after a server's start hashes every
+           object of the model once in memory (the split tree's index:
+           1.3 s held at 12 000 pylons, 5.2 s at 50 000): make that index
+           when the model is opened, on the start's own threads (start
+           +1–5 s, still < 60 s), instead of on the authority's first
+           command? → yes: no command then holds the authority for it;
+           the start stays far below its target.
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — question 6 as recommended. **Built 2026-12-10**
+        (in active development; [performance](docs/development/performance.md#c1s-question-6-the-split-trees-index-made-when-a-model-is-opened-2026-12-10)):
+        the index made when a server opens (or reads again) a model, on up
+        to 8 threads; the first export's decision after a start held
+        1.31 → 0.30 s at 12 000 pylons, 5.30–5.64 s → 0.70–0.72 s at 50 000; the
+        start 2.4 → 3.1–3.4 s and 10.5–11.7 s → 13.9–15.4 s.
+        **Order changed (2026-12-10):** question 5 (100 000 pylons) waits
+        for question 1 (the engine change, still asked) and a quiet
+        machine; C2 does not depend on it.
+
+        **Decision (2026-12-10):** "Yes go ahead but we'll put the
+        structure part on hold after that to focus on the line design for
+        a bit" — question 1 as recommended. **Built 2026-12-10** (in
+        active development, not approved yet;
+        [performance](docs/development/performance.md#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10),
+        [decision log](docs/development/decisions.md#2026-12-10-decided-and-built-c1s-question-1-o17)):
+        - **1.** After an edit only the views of the alignments it can
+          change are made again (`Sides::update`, each alignment's view
+          made on its own; the whole line's still when an alignment is
+          added, deleted or put elsewhere), the same views bit for bit
+          (random edits compared with the whole remake). A move on the
+          desktop p50 / p95 290–296 / 343–363 → 4–6 / 9–12 ms at 12 000
+          pylons, 1.1–1.2 / 1.1–1.5 s → 11–13 / 21–22 ms at 50 000; held
+          by the server's authority p50 263–272 → 12–25 ms and 1.14–1.35
+          s → 16 ms (p95 30–53 ms and 42–43 ms, of 20 moves; the loaded
+          sittings apart). The engine's update alone p50 2.4 ms, p95
+          8–10 ms at either size. Nothing else measurably slower (the
+          desktop's open at 50 000 pylons within the machine's spread).
+        - **5.** Not measured: the machine was not quiet enough (other
+          runs, load 10–76); waits for a quiet hour.
+
+        **New question of C1** (asked 2026-12-10):
+        7. The first move after a command the whole way (a settings row,
+           Update library pins, the model read again) holds the authority
+           0.28–0.38 s at 12 000 pylons and 1.2–1.8 s at 50 000: such a
+           command drops the wind sides and the next edit makes them whole
+           (`Sides::of`). Keep them through a command the whole way when
+           it changed no structure, section, alignment or route (the
+           settings rows), and make them again on the same thread as the
+           command otherwise (so its own time includes them, not the next
+           edit's)? → yes: a session change outside the engine (the
+           views stay those of `Sides::of`, tested the same); the
+           settings rows become a route's in C3 anyway.
+      - [x] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
-        message holds a hidden object) extended.
+        message holds a hidden object) extended. **Built 2026-12-10** (in
+        active development, not approved yet; [ADR-0013](docs/adr/0013-country-server.md#rights-and-roles-on-almost-every-element-and-library),
+        [decision log](docs/development/decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)):
+        network schema 9 (`route_setting`; `line_admin` renamed
+        `route_admin` with its assignments; C4's schema step becomes 10);
+        `Target::Route` (a route whole: its settings, its admin); a
+        section, jumper or spacer on several routes edited, made or
+        removed only with the permission on each (`UserRights::allows`);
+        `ohl network rights route ROUTE [--owner-group G] [--built B]
+        [--protected B]` (owner group by its route admin, built and
+        protected by who may lock the route whole; audited, the rights'
+        revision moved on) and `explain --route`; on the server a command
+        on main changing a built or protected route's objects (before or
+        after it, or the route itself), or the model's settings or
+        library files, refused unless its user is the admin of each such
+        route — otherwise through an approved review's merge; a built
+        route's pins by who may review it; its owner group told when its
+        results go out of date. Tested on the server (a designer of one
+        route, a section on two, a protected and a built route, their
+        settings, the audit) and phase 7's property test with several
+        routes, route admins and protected and built routes. Measured
+        ([performance](docs/development/performance.md#c2-routes-in-place-of-lines-2026-12-10)):
+        nothing measurable at 12 000 and 50 000 pylons (a move held 264–282 ms and 1.11–1.13 s, a wind factor 4–5 ms and 9–13 ms, before and after alike, for a network admin, a designer of every route and a route admin of protected routes; 147 and 587 route assignments made in 0.2 and 0.8 s); about a quarter of the synthetic country's sections are on several routes (12 294 of 50 936; 48 141 of 210 654).
+
+        **Open questions of C2** (asked 2026-12-10; the recommendation
+        after the arrow; the small and reversible ones taken under the
+        standing direction, marked *taken*):
+        1. Where a route's own settings live: a network table kept with
+           the rights now (`route_setting`); in C3 the owner group and
+           *built* become the route's parameters (objects, versioned) and
+           *protected* the route's own ref (R1), the table read by that
+           step? → yes (*taken*: the table is one step, read by C3/R1).
+        2. Several routes in one assignment: none — several routes are
+           several assignments, one each (as the migration will give a
+           line's) → yes (*taken*).
+        3. The model's settings and library files (every route's results)
+           changed on main while a route of it is built or protected:
+           refused unless the user is that route's admin — on the safe
+           side until C3 makes settings a route's? → yes (*taken*,
+           built).
+        4. An approved review's merge passes every built or protected
+           route of the model (a review is still of the whole model);
+           approval per route is the versions' R4 → leave it to R4.
+        5. A line scope stays valid (it covers every route of its model)
+           until the migration (C8) turns each into one per route; the
+           name `line_admin` is taken as `route_admin` for one release,
+           a new role of that name refused → yes (*taken*).
+        6. The Roles page's picture in the user guide still shows
+           `line_admin` until the apps' pictures are made again → in C9,
+           with the other pages' (*taken*).
+        7. Update library pins on a protected (not built) route: allowed
+           to whoever may edit the model's library pins today (as on a
+           protected main line); a built route's pins only by whoever may
+           review it whole → yes (*taken*); per-route pins are C3's.
+
       - [ ] C3 Parameters per route (L; new questions 6–8 first): each
         route's parameters and pins, library sets, the network-enforced
         kinds and locks, structure groups, systems, circuits and circuit
@@ -11490,14 +11932,20 @@ or three, L four or more. The phases, in order:
         checks) with its routes' parameters, a section on routes of
         different parameters solved under each, the worst kept (item 3);
         tested: every section solves to the bit as in its old model, and
-        every file of today reads and writes as before.
+        every file of today reads and writes as before. Also (C1's
+        question 3, decided 2026-12-10): the commands that go the whole
+        way by nature — a circuit's settings row (1.1 s held at 12 000
+        pylons, 13.5 s at 50 000), Update library pins (2.2 s; 10 s), the
+        model read again after a command not kept (2.4 s; 15–19 s) —
+        become a route's here (its settings and pins, their rows
+        objects); no step of their own before.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
         parameters, the routes met as read-only neighbours, the standalone
         export recorded, the file imported as new branches (one per
-        project line) compared with main; network schema 9; protocol
-        additive.
+        project line) compared with main; network schema 10 (9 is C2's);
+        protocol additive.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
       - [ ] C6 History and versions in one model (M): the log's routes,
@@ -11512,7 +11960,10 @@ or three, L four or more. The phases, in order:
         branches); the `ohl network` options; *project lines* renamed
         *branches*; user guide, help pages, data model.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
-        network's migration measured locally only.
+        network's migration measured locally only. Measured again here
+        (C1's question 3, decided 2026-12-10): the commands C3 made a
+        route's against the target of no command holding the authority
+        more than 2 s; C11 only if one still misses it.
       - [ ] C11 Bigger than memory (L or more) — only if C1 or C10 miss a
         target (decided: "Measure first"): its own plan first.
 
@@ -12092,8 +12543,9 @@ or three, L four or more. The phases, in order:
       show on the lists at once for pylons and other things and also limit
       the reach of calculations. Of course circuit dependent calculations
       are done in a different way." — item 14.
-  14. **Working on chosen routes** (asked 2026-12-09, above; planned, not
-      built). *Working on* picks **routes** — one, several, never
+  14. **Working on chosen routes** (asked 2026-12-09, above; **built
+      2026-12-10 as phase W**, in active development, not approved yet —
+      below the questions). *Working on* picks **routes** — one, several, never
       necessarily the whole model; a branch's covered routes by default,
       narrowed or widened by the user (widening the branch itself stays
       item 4's *Widen to route…*).
@@ -12131,6 +12583,110 @@ or three, L four or more. The phases, in order:
           current)? → yes: the tower's checks must see every wire on it.
       19. Phase W built after C2 and before R1 (it needs routes in the
           model, not route histories)? → yes.
+      **Decision (2026-12-10):** "Unless it's very critical go ahead with
+      recommendations" — questions 17–19 as recommended. **Built
+      2026-12-10** ([Working on chosen routes](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/working-on.md),
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/scoped-checks.md#working-on-chosen-routes-on-the-desktop),
+      [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#working-on-chosen-routes-phase-w-2026-12-10)):
+      OHL-Design's View › Working on picks routes (a tick list; every route
+      = the whole line), the tables and check windows' scope menus keep to
+      their objects and count the rows left out, the 3D view and the plan
+      draw the others faded or hide them (hidden: not clicked either);
+      wire clearances read the other routes' sections within the rules'
+      reach as targets (findings equal the whole line's, to the bit;
+      a wire outside its assumed bound said NOT ON THE SAFE SIDE),
+      structure loads at level 2 solve the part the routes' structures
+      read, every route's sections on them included (equal to the bit),
+      at levels 3 and 4 the whole line; the fields read every wire within
+      their distance; each result names its routes. On the network the
+      working set of routes and the server's scoped checks (phases 10, 12)
+      are this already, tested on one model of the synthetic country. Not
+      built: a branch's covered routes as the default (with R2). The
+      desktop file format unchanged (the choice is a view setting).
+      Open questions (asked 2026-12-10; the recommendation after the
+      arrow):
+      24. Structure loads at calculation levels 3 and 4 with routes chosen:
+          keep solving the whole line (the only part giving the same loads:
+          flexible towers couple every section), rather than a part of the
+          line around the routes with the difference said? → keep the whole
+          line; a part only if measured times on a country make it needed,
+          and then said NOT ON THE SAFE SIDE until its difference is bounded.
+      25. On the desktop the other routes' sections a shared tower carries
+          are solved again with the routes' (the desktop keeps no loads of
+          them); on the network they are read from the stored results once
+          the route histories (R1–R5) keep them current? → yes.
+      26. A check's results run before the choice changed keep their rows
+          (each result names the routes it covered) rather than being
+          filtered by the new choice; a new run follows the new choice? →
+          yes: a result is never changed after its run, only marked out of
+          date.
+      27. On a country-size desktop line the lists and views stay slow
+          where each row or wire looks things up over the whole line
+          (measured at 12 000 pylons on one route: the sections' and
+          strings' rows 8–16 s, the 3D wires' styles minutes; the whole
+          tables 13–146 s): profile them and index those lookups once per
+          line version (the app's own code, no core change; the same rows,
+          tested equal)? → yes, as a part of its own after phase W, before
+          R1: a choice of routes should make the lists quick.
+  15. **A branch from an area of work** (asked 2026-12-09: "Also on the
+      server I would like to be able to define an area of work to create a
+      new branch an it would stop at the nearest tension pylons outside of
+      the area for each route included."; planned, not built). *New
+      branch from an area…*: the user draws a polygon on the map (OHL-Server's
+      map, whose drawn regions exist since stage C, and OHL-Design's plan
+      view on a network) or loads one from a GeoJSON file.
+      - **Routes included**: every route with a section crossing or lying
+        in the area.
+      - **The stretch of each route**: from the nearest **tension pylon
+        outside the area** before it to the nearest one after it (a
+        route's end where there is none) — always whole sections, tension
+        to tension, as the export's perimeter rule (*One country-wide
+        model*, item 6) keeps them. A branch then covers **stretches of
+        routes**, not only whole routes: item 4's covered routes become
+        covered stretches (a whole route is the stretch from its one end
+        to the other).
+      - **Outside its stretches** the branch reads the routes as their
+        mains are now (question 4), read-only; an edit there is refused
+        with *Widen…* offered — to the next tension pylon, or to a drawn
+        area again.
+      - **The tension pylons at the ends**: in the branch; an edit that
+        moves what hangs on the section beyond (its position, an
+        attachment point, a string) widens the stretch to the next tension
+        pylon first, asked (question 22).
+      - **The area is kept with the branch**: drawn on its page and map;
+        lists and calculations of *Working on* (item 14) default to its
+        stretches, with question 17's reach read around them.
+      - **Rights**: making a branch from an area needs the right to make a
+        branch on each stretch included; the area may also be the region
+        of the branch's grants (phase 7's region scopes).
+      - Phases: in R2 (stretches) and R5/R6 (the server's and the apps'
+        windows); measured: an area of 50 km² on the 12 000-pylon country
+        worked out in < 1 s.
+      - Checked on the real project's temporary by-pass (read-only,
+        locally): an area of about 1.3 × 1.3 km gives three routes cut
+        into stretches of 4, 3 and 2 spans (the fourth route not
+        included) — the routes the work covers by hand, but its overlaps
+        with the other works only where they really touch.
+      Open questions (asked 2026-12-09; the recommendation after the
+      arrow):
+      20. A branch covers stretches of routes (tension to tension), not
+          only whole routes, its page and overlaps worked out by stretch?
+          → yes: two works on one long route then do not overlap where
+          they do not touch.
+      21. A route included when one of its sections crosses or lies in
+          the area (a route only passing near it is read as context, not
+          included)? → yes.
+      22. An edit at an end tension pylon that changes the section beyond
+          widens the stretch to the next tension pylon, asked first, rather
+          than being refused? → yes: the section beyond must be strung
+          again with the change (on the safe side).
+      23. Drawn on both OHL-Server's map and OHL-Design's plan view (on a
+          network; on a desktop file the same with its routes)? → yes.
+      **Decision (2026-12-10):** "Ok go ahead" (after the by-pass example)
+      — questions 20–23 as recommended; questions 17–19 (item 14) taken as
+      recommended under the standing direction "Unless it's very critical
+      go ahead with recommendations". Built in the order of question 15
+      and 19: C2, then W, C3, R1–R5.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay

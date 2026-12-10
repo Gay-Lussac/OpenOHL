@@ -437,7 +437,8 @@ pub fn role_color(scheme: &ohl_lidar::ClassScheme, code: u8) -> Option<[u8; 3]> 
     })
 }
 
-/// Off the route worked on (View › Work on route): grey and faint.
+/// Off the routes worked on (View › Working on): grey and faint (or not
+/// drawn: View › Working on › Hide the other routes).
 const FADED: [u8; 4] = [130, 134, 140, 70];
 
 fn rgba(c: [u8; 3], a: u8) -> [u8; 4] {
@@ -603,6 +604,9 @@ pub fn structures(
         let faded = scope
             .as_ref()
             .is_some_and(|s| !s.structures.contains(&st.id));
+        if faded && model.hide_other_routes {
+            continue;
+        }
         let pick = |c: [u8; 4]| if faded { FADED } else { c };
         // Coloured by usage (Checks › Structure loads › Usage): the steel.
         let by_usage = tint
@@ -847,6 +851,9 @@ pub fn wires(
             let faded = scope
                 .as_ref()
                 .is_some_and(|s| !s.sections.contains(&shape.section));
+            if faded && model.hide_other_routes {
+                continue;
+            }
             let forward = styles.directions.sections.get(&shape.section).copied();
             for (n, span) in shape.spans.iter().enumerate() {
                 // Bundles: each subconductor (one section, solved and
@@ -944,6 +951,9 @@ pub fn wires(
             let faded = scope
                 .as_ref()
                 .is_some_and(|s| !s.jumpers.contains(&j.jumper));
+            if faded && model.hide_other_routes {
+                continue;
+            }
             wire(
                 out,
                 &j.points,

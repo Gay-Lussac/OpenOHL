@@ -32,7 +32,7 @@ Every table works the same way. Its controls, top to bottom:
 
 | Control | What it does |
 |---|---|
-| a note in orange above the bar | **Route *r* worked on: its rows only** when View › Work on route limits the project to one route (the libraries, routes, weather cases and load types are always whole); the Routes table also lists a route whose results are out of date. |
+| a note in orange above the bar | **Working on route *r*: its rows only — *n* rows of other routes left out** when View › Working on limits the project to some routes ([Working on chosen routes](working-on.md); the libraries, routes, weather cases and load types are always whole); the Routes table also lists a route whose results are out of date. |
 | **filter** | Keeps the rows with the text typed in any cell (case ignored). |
 | **+ Add row** | A new object, typed in a green row at the bottom (pending until Apply). Greyed where rows come from elsewhere: spacers (Add string between two span points), span points and loads (the Add on span tool), conductor paths (the connections), and in a read-only project. |
 | **Apply *n* changes** | Every change pending in the table as **one command** (one undo, ⌘Z), through the same checks as the editor windows. A cell that does not read is named, in red under the bar, and nothing is applied. Weather cases are written to their file instead ([its page](weather-cases-window.md)). |

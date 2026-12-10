@@ -331,3 +331,59 @@ network) reads what the replica holds. Where its reach needs more — the
 wire rules, the structure loads, a plugin's check without a reach of 0 —
 its result starts with **NOT ALL CHECKED** and says what was not pulled
 in.
+
+## Working on chosen routes on the desktop
+
+*O17, Versions per route, phase W; decided 2026-12-10 (questions 17 and
+18 as recommended); built, in active development, not approved yet.*
+OHL-Design's **View › Working on** ([user guide](../user-guide/working-on.md))
+keeps the lists and the calculations to the routes picked. A route is
+not a boundary of what a wire comes near: two routes of one line run side
+by side, cross, or meet at a junction tower. So the same rule as on the
+network holds: **never less than the same check on the whole line**.
+
+- **Wire clearances.** The routes' sections and jumpers are checked. The
+  other routes' sections are **read as targets** when a bound of one of
+  their spans comes within the reach of a checked span's bound: every
+  point of a wire lies within its margin of its chord's midpoint
+  ([the bound](#clearances-between-wires): ℓ/2 for a wire of length
+  ℓ ≤ 1.5 × its ends' distance, plus the structures' radii), so two
+  wires can come within the reach *r* only if their chords come within
+  *r* + both margins; *r* is the largest reach in plan of the rules
+  between this line's wires, for every voltage of the line and the
+  highest wire there can be. The sections a checked jumper joins are
+  solved with it (a jumper is solved from its sections). The targets are
+  solved with the checked sections in one solve, as on the whole line;
+  every rule is then run on all of them and a result is kept when one of
+  its wires is checked. A pair is measured on its two wires only, so the
+  results kept are those of the whole line for the checked wires, **to
+  the bit** (tested on the example line and on the synthetic country).
+  **Assumed (conservative):** a wire is at most 1.5 times as long as the
+  straight line between its ends, as for the network's checks; a section
+  read too many makes the run longer, never a result smaller.
+- **Structure loads.** At calculation level 2 the structures are rigid:
+  a section's tension and shape depend only on its own spans, wires and
+  structures' points, so the loads at a structure are the sums of the
+  sections and jumpers at it. The part solved holds **every section with
+  a point on a structure worked on, of every route** — a tower shared
+  with a route not worked on carries that route's wires (decision 18) —
+  and what solving each of them reads (its other structures, the
+  sections and jumpers at those, its spacers' sections, the alignments
+  within 500 m): each solves as on the whole line, and the loads of the
+  structures worked on equal the whole line's, to the bit (tested). The
+  other routes' sections are solved again here (the desktop keeps no
+  loads of them to read). **At levels 3 and 4** the structures are
+  flexible: a section's ends move with its towers, which move under every
+  section on them, so every section of the line is coupled to the next
+  through the towers they share; no part short of the whole line gives
+  the same loads, and the whole line is solved (said with the results).
+- **Fields.** The magnetic and electric fields at the routes' spans are
+  computed from every wire of the line within the distance modelled
+  (*4 Model*), the other routes' too: a circuit's field over its whole
+  length, as without a choice. Beyond the distance modelled: as without a
+  choice (said there).
+- **Ground, points and vegetation.** A clearance to the ground or to
+  LiDAR points needs no other wire: the routes' sections only.
+
+The choice is said first with every result ("Working on route A: …"),
+with what was read from the other routes.

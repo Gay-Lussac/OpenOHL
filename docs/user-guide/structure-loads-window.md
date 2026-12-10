@@ -228,6 +228,26 @@ it, and the structures left out with why. A structure that was to be
 computed in a case that could not be computed is **not checked** in the
 governing usage (grey), never a pass.
 
+### With routes worked on (View › Working on)
+
+*Built 2026-12-10 (O17 phase W), in active development, not approved
+yet.* With routes picked in **View › Working on**
+([Working on chosen routes](working-on.md)), only their structures are
+computed (the others are listed as *not on the routes worked on*), and
+the first note of the results says what the run was computed on:
+
+- at calculation level 2 — "Working on route B: the loads of their *n*
+  structure(s), solved on a part of the line — the *k* section(s) hanging
+  on them, of every route …": every section hanging on the routes'
+  structures is solved, **another route's too** (a tower shared with a
+  route not worked on carries its wires), with what solving them reads;
+  the loads are those of the whole line for these structures, to the bit,
+  in a fraction of the time on a large line
+  ([performance](../development/performance.md#working-on-chosen-routes-phase-w-2026-12-10));
+- at levels 3 and 4 — "… solved on the whole line": flexible structures
+  couple every section of the line through the towers they share, so the
+  whole line is solved (the time of the whole line).
+
 ### Shared towers (offline working set)
 
 *Built 2026-11-24, in active development, not approved yet.* On an

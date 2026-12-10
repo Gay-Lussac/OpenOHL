@@ -215,6 +215,27 @@ pub enum RightsCommandArgs {
         #[arg(long)]
         user: String,
     },
+    /// C2: a route's own settings — its owner group (its route admin),
+    /// built or protected (whoever may lock the route whole). A built or
+    /// protected route's objects change on main only through an approved
+    /// review or by its route admin.
+    Route {
+        /// The route (its line found).
+        route: String,
+        /// The group owning it ("": none).
+        #[arg(long)]
+        owner_group: Option<String>,
+        /// Built (true) or in design (false).
+        #[arg(long)]
+        built: Option<bool>,
+        /// Protected (true) or not (false).
+        #[arg(long)]
+        protected: Option<bool>,
+        #[arg(long)]
+        database: Option<String>,
+        #[arg(long)]
+        user: String,
+    },
     /// Take an assignment away (by its number, as listed).
     Unassign {
         id: i64,
@@ -238,6 +259,9 @@ pub enum RightsCommandArgs {
         /// The target's object kind (none with --line: the line whole).
         #[arg(long)]
         kind: Option<String>,
+        /// C2: a route whole as the target (with --line, no --kind).
+        #[arg(long)]
+        route: Option<String>,
         /// The target's id (an object; a library file as KIND/FILE with
         /// --kind library).
         #[arg(long)]
@@ -490,11 +514,29 @@ pub fn run(command: RightsCommandArgs) -> Result<(), String> {
         RightsCommandArgs::Unassign { id, database, user } => {
             change(database, &user, RightsCommand::Unassign { id })
         }
+        RightsCommandArgs::Route {
+            route,
+            owner_group,
+            built,
+            protected,
+            database,
+            user,
+        } => change(
+            database,
+            &user,
+            RightsCommand::SetRoute {
+                route,
+                owner_group,
+                built,
+                protected,
+            },
+        ),
         RightsCommandArgs::Explain {
             who,
             permission,
             line,
             kind,
+            route,
             id,
             database,
             user,
@@ -515,8 +557,17 @@ pub fn run(command: RightsCommandArgs) -> Result<(), String> {
                 _ => (None, Vec::new()),
             };
             let target = match (&line, kind, &id) {
+                (None, _, _) if route.is_some() => {
+                    return Err("--route needs --line (the route's)".into());
+                }
                 (None, _, _) => Target::Network,
-                (Some(l), None, _) => Target::Line(l),
+                (Some(l), None, _) => match &route {
+                    Some(r) => Target::Route { line: l, route: r },
+                    None => Target::Line(l),
+                },
+                (Some(_), Some(_), _) if route.is_some() => {
+                    return Err("--route names a route whole: no --kind".into());
+                }
                 (Some(l), Some(k), Some(i)) => Target::object(
                     l,
                     k,

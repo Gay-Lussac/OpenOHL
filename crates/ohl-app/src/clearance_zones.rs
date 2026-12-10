@@ -655,8 +655,14 @@ impl ZoneWindow {
         );
         let zone = self.zone;
         let check = self.check.clone();
-        // The route worked on only (View › Work on route).
+        // The routes worked on only (View › Working on); said first (the
+        // ground and points need no wire of the other routes).
         let scope = model.scope().map(|s| s.sections);
+        let worked = crate::model::worked_note(
+            model,
+            "their sections only checked (to the ground and LiDAR points: no wire of the \
+             other routes is needed)",
+        );
         let progress = Arc::new(ZoneProgress::new());
         let cancel = CancelToken::new();
         let (tx, rx) = channel();
@@ -701,6 +707,7 @@ impl ZoneWindow {
                     .notes
                     .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
                 rep.zone.notes.splice(0..0, ground_notes);
+                rep.zone.notes.splice(0..0, worked);
                 rep.zone.notes.extend(by_default);
                 rep
             });

@@ -730,10 +730,15 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
     let m = &r.model;
     let check = r.clearances.check.clone();
     let arc = r.clearances.wind.arc.then(|| r.clearances.wind.margins());
-    // The sections solved: the circuits and routes chosen, and the route
-    // worked on (View › Work on route).
+    // The sections solved: the circuits and routes chosen, and the routes
+    // worked on (View › Working on); the other routes' sections within the
+    // wire rules' reach read as targets (O17 phase W, decision 17).
     let on = check.wires_on(&m.line).map(|(s, _)| s);
     let worked = m.scope().map(|s| s.sections);
+    let in_scope = |s: &ohl_line::Section| {
+        check.takes_circuit(&s.circuit_name) && on.as_ref().is_none_or(|on| on.contains(&s.id))
+    };
+    let worked_routes = crate::clearance::Worked::of(m, &in_scope);
     // An offline working set's file: its export's neighbours are the
     // targets of the rules to other lines (2026-11-23), said with the
     // report.
@@ -826,6 +831,7 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         done: Default::default(),
         cancel: Default::default(),
         neighbours,
+        worked: worked_routes,
     });
 }
 
@@ -1180,7 +1186,8 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
             "Every circuit, the whole line and every weather case of the rules, unless ticked \
              otherwise. Fewer circuits, routes or cases: fewer sections and positions solved, a \
              faster run; what is not ticked is not checked. Kept in the rule file's [check]. \
-             View › Work on route narrows the routes further.",
+             View › Working on narrows the routes further: the other routes' sections within \
+             the reach of the rules between this line's wires are then read as targets only.",
         )),
     ));
     // The circuits, routes and alignments checked: kept in the rule

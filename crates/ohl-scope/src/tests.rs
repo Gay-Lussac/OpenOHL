@@ -1031,3 +1031,118 @@ fn a_neighbour_not_solved_is_said_never_a_lower_field() {
     }
     assert!(found > 0);
 }
+
+/// O17, Versions per route, phase W (decided 2026-12-10, question 17), the
+/// network alike: one model of the whole country (routes in place of
+/// lines, C2), a working set of one route's objects as a pick of whole
+/// routes takes them — the scoped clearances read the other routes' wires
+/// within the rules' reach, read-only, and equal the whole model's for the
+/// route's wires, to the bit; pairs with another route's wires among
+/// them (found, not missed).
+#[test]
+fn a_route_of_one_model_reads_the_other_routes_near() {
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons: 150,
+        seed: 1,
+        ..Default::default()
+    })
+    .expect("a country");
+    let dir = std::env::temp_dir().join(format!("ohl-scope-one-model-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let path = dir.join("country.ohl");
+    ohl_synth::project::write_project(&country, &path, "ana").expect("one model");
+    let session = Session::open(&path).expect("opens");
+    let margin = crate::bound::max_margin(session.line());
+    let mut net = Net {
+        dir,
+        models: vec![("CH".to_owned(), session)],
+        library: Arc::new(
+            ohl_cables::Library::load(&ohl_core::files::shipped_library("cables")).expect("wires"),
+        ),
+        cases: Arc::new(crate::default_cases().expect("cases")),
+        margin,
+        asked: 0,
+        whole: false,
+        unsolved: None,
+    };
+    let line = net.line("CH").clone();
+    let (section_routes, jumper_routes) = line.wire_routes();
+    let structure_routes = line.structure_routes();
+    // The routes with a section on another route too (a junction): the
+    // first two.
+    let mut picked: Vec<String> = line
+        .routes
+        .iter()
+        .map(|r| r.id.clone())
+        .filter(|r| {
+            section_routes
+                .values()
+                .any(|rs| rs.len() > 1 && rs.contains(r))
+        })
+        .collect();
+    picked.truncate(2);
+    assert!(!picked.is_empty(), "a route sharing a section");
+    let rules = rules();
+    let (mut compared, mut across) = (0, 0);
+    for route in &picked {
+        let on = |rs: &Vec<String>| rs.contains(route);
+        let ws = WorkingSet {
+            model: "CH".into(),
+            sections: line
+                .sections
+                .iter()
+                .filter(|s| section_routes.get(&s.id).is_some_and(on))
+                .map(|s| s.id.clone())
+                .collect(),
+            jumpers: line
+                .jumpers
+                .iter()
+                .filter(|j| jumper_routes.get(&j.id).is_some_and(on))
+                .map(|j| j.id.clone())
+                .collect(),
+            structures: line
+                .structures
+                .iter()
+                .filter(|s| structure_routes.get(&s.id).is_some_and(on))
+                .map(|s| s.id.clone())
+                .collect(),
+        };
+        let mine: BTreeSet<&str> = ws.sections.iter().map(String::as_str).collect();
+        let case = case(&net, "10 °C + 300 Pa wind");
+        let scoped = clearance::clearances(&mut net, &ws, &rules, &case).expect("scoped");
+        assert!(
+            scoped.not_all_checked.is_empty(),
+            "{:?}",
+            scoped.not_all_checked
+        );
+        let crate::Reach::Wires { metres } = scoped.reach else {
+            panic!("a reach")
+        };
+        let min = scoped_min_reach(&mut net, &ws, &case, metres);
+        let whole = whole_clearances(&mut net, &ws, &rules, &case, min);
+        let (a, _) = by_pair(&scoped.rules);
+        let (b, _) = by_pair(&whole);
+        assert_eq!(
+            a.keys().collect::<Vec<_>>(),
+            b.keys().collect::<Vec<_>>(),
+            "route {route}: the same pairs"
+        );
+        for (k, x) in &a {
+            assert_eq!(Some(x), b.get(k), "route {route}: {k:?}");
+        }
+        compared += a.len();
+        let other =
+            |w: &WireId| !w.section.starts_with("jumper:") && !mine.contains(w.section.as_str());
+        across += a
+            .keys()
+            .filter(|(_, x, y)| other(x) || y.as_ref().is_some_and(other))
+            .count();
+    }
+    eprintln!(
+        "one model: routes {picked:?}, {compared} results equal, {across} with another route's \
+         wire"
+    );
+    assert!(compared > 50, "{compared}");
+    assert!(across > 0, "a pair with another route's wire");
+}

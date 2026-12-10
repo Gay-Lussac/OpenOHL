@@ -481,9 +481,13 @@ impl PlanView {
         self.paint_backgrounds(ui, &painter, &fr);
         let wires = crate::perf::span("plan wires");
         paint_alignments(&painter, &fr, selection);
-        // Off the route worked on: faded.
+        // Off the routes worked on: faded (hidden: transparent, not drawn).
         let scope = model.scope();
-        let faded = egui::Color32::from_rgba_unmultiplied(130, 134, 140, 70);
+        let faded = if model.hide_other_routes {
+            egui::Color32::TRANSPARENT
+        } else {
+            egui::Color32::from_rgba_unmultiplied(130, 134, 140, 70)
+        };
         self.paint_sections(&painter, &fr, selection, &response, &scope, faded);
         self.paint_jumpers(&painter, &fr, selection, &scope, faded);
         paint_other_lines(&painter, &fr);
@@ -693,6 +697,9 @@ impl PlanView {
                 let off = scope
                     .as_ref()
                     .is_some_and(|s| !s.sections.contains(&shape.section));
+                if off && !selected && faded == egui::Color32::TRANSPARENT {
+                    continue;
+                }
                 let (w, col) = if selected {
                     (4.0, egui::Color32::WHITE)
                 } else if off {
@@ -804,6 +811,9 @@ impl PlanView {
                 let off = scope
                     .as_ref()
                     .is_some_and(|s| !s.jumpers.contains(&j.jumper));
+                if off && !selected && faded == egui::Color32::TRANSPARENT {
+                    continue;
+                }
                 let (w, col) = if selected {
                     (4.0, egui::Color32::WHITE)
                 } else if off {
@@ -1141,12 +1151,16 @@ fn paint_labels(
         })
         .collect();
     let is_selected = |s: &ohl_line::Structure| chosen.contains(&s.id);
-    for s in line
-        .structures
-        .iter()
-        .filter(|s| is_selected(s))
-        .chain(line.structures.iter().filter(|s| !is_selected(s)))
-    {
+    // The other routes hidden (View › Working on): their names too.
+    let hidden = model.hide_other_routes.then(|| model.scope()).flatten();
+    let shown = |s: &ohl_line::Structure| {
+        is_selected(s) || hidden.as_ref().is_none_or(|x| x.structures.contains(&s.id))
+    };
+    for s in line.structures.iter().filter(|s| is_selected(s)).chain(
+        line.structures
+            .iter()
+            .filter(|s| !is_selected(s) && shown(s)),
+    ) {
         let p = to_screen(s.position);
         if !rect.expand(20.0).contains(p) {
             continue;
@@ -1214,6 +1228,9 @@ fn paint_structures(
         let off = scope
             .as_ref()
             .is_some_and(|x| !x.structures.contains(&s.id));
+        if off && !selected && faded == egui::Color32::TRANSPARENT {
+            continue;
+        }
         painter.circle_filled(
             p,
             if selected { 6.0 } else { 3.5 },

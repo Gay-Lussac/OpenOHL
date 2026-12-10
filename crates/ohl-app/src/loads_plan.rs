@@ -146,7 +146,7 @@ impl Plan {
 
 /// The plan of `choice` on `line` (its groups resolved: `sets`) with the
 /// load case library's case names `library`; `scope`: the structures of
-/// the route worked on (View › Work on route), others not computed;
+/// the routes worked on (View › Working on), others not computed;
 /// `aligned`: the structures on an alignment ([`on_alignment`]).
 /// Expected cost: one pass over the structures and their groups.
 pub fn plan(
@@ -262,6 +262,69 @@ pub fn given_by(sets: &ohl_line::CaseSets, id: &str, case: &str) -> String {
         by.push(format!("{case} (own list): its rule"));
     }
     by.join(", ")
+}
+
+/// The line the structure loads of `structures` (the routes worked on,
+/// View › Working on) are computed on (O17 phase W, decided 2026-12-10,
+/// question 18: "a tower shared with a route not chosen carries that
+/// route's sections' loads"): at calculation level 2 (structures rigid),
+/// the part of `line` solving every section hanging on them reads —
+/// **every route's** sections on them, so a tower shared with a route not
+/// worked on carries its wires, with what solving those sections alone
+/// reads ([`ohl_session::interest::line_part`]: their structures, the
+/// jumpers and spacers between them, the alignments near); each section
+/// solves on it as on the whole line, so the loads of `structures` are
+/// the whole line's (tested to the bit). At levels 3 and 4 the
+/// structures are flexible and couple every section of the line through
+/// the towers they share: the whole line (`None`), said. With the part,
+/// what it holds in words.
+///
+/// Expected cost: the line's index once and what the part holds.
+pub fn worked_part(
+    line: &ohl_line::Line,
+    structures: &BTreeSet<String>,
+    level: ohl_line::solve::flexible::CalculationLevel,
+    words: &str,
+) -> (Option<ohl_line::Line>, String) {
+    use ohl_line::solve::flexible::CalculationLevel;
+    if level != CalculationLevel::Rigid {
+        return (
+            None,
+            format!(
+                "Working on {words}: the loads of their {} structure(s) only, solved on the \
+                 whole line — at calculation level 3 or 4 the structures are flexible and \
+                 couple every section of the line through the towers they share",
+                structures.len()
+            ),
+        );
+    }
+    let sections: Vec<String> = line
+        .sections
+        .iter()
+        .filter(|s| s.points.iter().any(|p| structures.contains(&p.structure)))
+        .map(|s| s.id.clone())
+        .collect();
+    let on: Vec<String> = structures.iter().cloned().collect();
+    let part = ohl_session::interest::line_part(
+        line,
+        &on,
+        &sections,
+        &[],
+        ohl_session::interest::SOLVE_NEAR,
+    );
+    let words = format!(
+        "Working on {words}: the loads of their {} structure(s), solved on a part of the line \
+         — the {} section(s) hanging on them, of every route (a tower shared with a route not \
+         worked on carries its wires too, read and solved with it), with what solving those \
+         sections reads: {} of {} structures, {} of {} sections",
+        structures.len(),
+        sections.len(),
+        part.structures.len(),
+        line.structures.len(),
+        part.sections.len(),
+        line.sections.len()
+    );
+    (Some(part), words)
 }
 
 #[cfg(test)]

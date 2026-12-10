@@ -173,3 +173,76 @@ fn the_joints_left_by_a_run_are_listed_alike_from_the_file() {
         }
     }
 }
+
+/// O44 L34, question 74 (b) (decided 2026-12-10): the joints with nothing
+/// to lay out are said by what is there, from the layout's words for their
+/// members — a node inside one part (one run), a crossing (two runs or
+/// more), an end bolting onto nothing, the rest — and the share's words
+/// say the kinds; read from a file alone the kinds are not told.
+#[test]
+fn the_joints_with_nothing_to_lay_out_are_said_by_what_is_there() {
+    use crate::left_reasons::{NothingKinds, WholeShare};
+    let w = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    let mut k = NothingKinds::default();
+    // One run: two pieces, or three in a chain.
+    k.add(&w(&["C1: runs on into C2 as one part"]));
+    k.add(&w(&[
+        "C1: runs on into C2 as one part",
+        "C2: runs on into C3 as one part",
+    ]));
+    // Two runs crossing (each piece saying it), and three.
+    k.add(&w(&[
+        "A1: runs on into A2 as one part",
+        "A2: runs on into A1 as one part",
+        "B1: runs on into B2 as one part",
+        "B2: runs on into B1 as one part",
+    ]));
+    k.add(&w(&[
+        "A1: runs on into A2 as one part",
+        "B1: runs on into B2 as one part",
+        "D1: runs on into D2 as one part",
+    ]));
+    // An end bolting onto nothing beside a run.
+    k.add(&w(&[
+        "C1: runs on into C2 as one part",
+        "R1: bolts onto nothing here",
+    ]));
+    // A built-up member's end.
+    k.add(&w(&[
+        "C1: runs on into C2 as one part",
+        "B7: no single angle (two angles back to back, 10 mm apart)",
+    ]));
+    assert_eq!(
+        k,
+        NothingKinds {
+            one_part: 2,
+            crossing: 2,
+            onto_nothing: 1,
+            other: 1,
+            crossing_bolted: 0
+        }
+    );
+    let share = WholeShare {
+        whole: 3,
+        left: 1,
+        nothing: 6,
+        kinds: Some(k),
+    };
+    assert_eq!(
+        share.words(),
+        "3 of the 4 joint(s) the layout can lay out laid out whole (75.0 %), 1 left for a \
+         person to check; 6 more with nothing to lay out, counted apart (2 node(s) inside one \
+         part (nothing to join), 2 crossing(s) of members running through with no bolt in the \
+         file, 1 with an end bolting onto nothing there, 1 with only members the layout does \
+         not lay out)"
+    );
+    let plain = WholeShare {
+        kinds: None,
+        ..share
+    };
+    assert!(
+        plain
+            .words()
+            .ends_with("6 more with nothing to lay out, counted apart")
+    );
+}

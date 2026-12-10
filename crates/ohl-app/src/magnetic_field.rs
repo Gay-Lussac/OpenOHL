@@ -828,11 +828,18 @@ impl MagneticFieldWindow {
             .ok()
             .filter(|a| a.is_finite() && *a > 0.0);
         let neighbours = crate::offline_neighbours::MagneticNeighbours::of(model, others_amps);
-        let neighbour_notes = if neighbours.is_some() {
+        let mut neighbour_notes = if neighbours.is_some() {
             Vec::new()
         } else {
             crate::offline_neighbours::field_notes(model, true)
         };
+        // Working on chosen routes: said first.
+        neighbour_notes.extend(crate::model::worked_note(
+            model,
+            "the field computed at their spans only; every wire of the line within the \
+                 distance modelled (4 Model) taken, the other routes' too (read-only): a \
+                 circuit's field over its whole length (O17 phase W)",
+        ));
         self.common.job.start_at(ctx, model.revision(), move || {
             progress.plan_steps(field_common::steps_planned(
                 &steps

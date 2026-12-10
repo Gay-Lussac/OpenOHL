@@ -2707,6 +2707,23 @@ impl Session {
                     "a point cloud is not an object: its points change by change_points",
                 ));
             }
+            // A settings row is read only as `{"ROW": …}` ([`meta_rows`]):
+            // another value would be stored and never read (C1's bench put
+            // the circuits as a bare list, 2026-12-10).
+            Command::Put {
+                kind: Kind::Meta,
+                ref id,
+                ref value,
+                ..
+            } if META_ROWS.contains(&id.as_str())
+                && !value
+                    .as_object()
+                    .is_some_and(|o| o.contains_key(id.as_str())) =>
+            {
+                return Err(refused(format!(
+                    "settings row \"{id}\": an object {{\"{id}\": …}}"
+                )));
+            }
             // A structure put by a user: its linked attachment points moved
             // stay on their joints, their offsets following the move (the
             // decision 2026-10-21; [`ohl_line::links::follow_moves`]).
