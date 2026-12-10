@@ -143,6 +143,12 @@ struct Args {
     /// hand (repeatable; default: sections given by hand are kept).
     #[arg(long, requires = "create")]
     replace: Vec<String>,
+    /// With --create: where the first choice does not solve, start heavier
+    /// only the groups of the members the solver names (the rule until
+    /// 2026-12-09; by default also those meeting at the joints its
+    /// buckling mode moves most).
+    #[arg(long, requires = "create")]
+    heavier_named_only: bool,
     /// Go on to level 4 (stage 4): the members created (an outline: the
     /// --create settings apply) or sized, every joint laid out, then the
     /// loop (the joints left not whole ask their host member wider legs,
@@ -153,6 +159,11 @@ struct Args {
     /// With --to-level-4: the most rounds after the first layout.
     #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::DEFAULT_ROUNDS)]
     loop_rounds: usize,
+    /// With --to-level-4: the loop stops after this many rounds in a row
+    /// that gain no joint whole (0: never, on to the most rounds — the rule
+    /// until 2026-12-09).
+    #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::STOP_WITHOUT_GAIN)]
+    stop_without_gain: usize,
     /// With --to-level-4: the time limit of the run, minutes (looked at
     /// between the steps; the best round so far kept).
     #[arg(long, requires = "to_level_4", default_value_t = 60)]
@@ -165,6 +176,12 @@ struct Args {
     /// of their own (as `ohl-structure-layout`).
     #[arg(long, requires = "to_level_4", default_value_t = 16.0)]
     bolt_diameter: f64,
+    /// With --to-level-4: how many threads Lay out joints plans joints on
+    /// side by side (0: one per core of the machine; 1: one after another;
+    /// as `ohl-structure-layout --threads`). The result is the same on any
+    /// number.
+    #[arg(long, requires = "to_level_4", default_value_t = 0)]
+    threads: usize,
 }
 
 /// `role=value` split, the role known.
@@ -185,6 +202,7 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
         propose_groups: !args.no_groups,
         longest_piece: args.longest_piece,
         replace: args.replace.clone(),
+        heavier_named_only: args.heavier_named_only,
         ..outline::Settings::default()
     };
     for x in &args.start_slenderness {
@@ -253,6 +271,7 @@ fn run(args: &Args) -> Result<bool, String> {
         floors: Default::default(),
     };
     if args.to_level_4 {
+        ohl_structure_link::set_layout_threads(args.threads);
         let set = create_settings(args, settings)?;
         let (bolts, unread) = ohl_structure_export::load_bolts(&args.bolts, Some(file));
         for e in unread {
@@ -270,10 +289,13 @@ fn run(args: &Args) -> Result<bool, String> {
             create: set,
             rounds: args.loop_rounds,
             time_limit: std::time::Duration::from_secs(args.time_limit * 60),
+            stop_without_gain: args.stop_without_gain,
         };
         eprintln!(
-            "… estimated: at most about {:.0} min of processor time with every round",
-            ohl_structure_link::level_four::estimate(&structure, args.loop_rounds) / 60.0
+            "… estimated: at most about {} of processor time with every round",
+            ohl_structure_link::level_four::duration_words(
+                ohl_structure_link::level_four::estimate(&structure, args.loop_rounds)
+            )
         );
         let r = ohl_structure_link::level_four::run(
             &ohl_structure_link::level_four::Input {
