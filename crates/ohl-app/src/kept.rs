@@ -21,7 +21,7 @@ thread_local! {
 /// Whether the lists and views leave their lookups aside and search the
 /// line as they did before (O17 phase W's question 27): the reference the
 /// tests compare the rows and the wires with, bit for bit
-/// ([`with_searches`]). Never outside the tests.
+/// (`with_searches`). Never outside the tests.
 pub(crate) fn searched() -> bool {
     #[cfg(test)]
     {

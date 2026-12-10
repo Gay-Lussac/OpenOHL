@@ -477,7 +477,7 @@ fn step(a: &mut Session, b: &mut Session, rng: &mut Rng, at: &str) {
         14 => {
             // A settings row (Criteria › Default values, a circuit's
             // settings): the line's settings only.
-            let mut d = a.line().defaults.clone();
+            let mut d = a.line().defaults;
             d.jumper_stiffness_factor = 0.5 + rng.f();
             let c = a.defaults_command(d);
             let (x, y) = (a.apply(user, c.clone()), b.apply(user, c.clone()));
@@ -498,7 +498,7 @@ fn step(a: &mut Session, b: &mut Session, rng: &mut Rng, at: &str) {
             // A settings row with a random command: the whole way, the
             // sides made again when the command moved what they are made
             // of.
-            let mut d = a.line().defaults.clone();
+            let mut d = a.line().defaults;
             d.jumper_exit_angle_deg = 5.0 + 10.0 * rng.f();
             let settings = a.defaults_command(d);
             let c = Command::Batch {
@@ -587,6 +587,8 @@ fn in_place_equals_the_whole_way_on_random_commands() {
     // The wind sides were kept through commands the whole way and made
     // again in them, each compared with a whole remake (question 7).
     let [kept, remade] = crate::in_place::SIDES_THROUGH.with(|c| *c.borrow());
-    eprintln!("rich: wind sides kept through {kept}, made again in {remade} commands the whole way");
+    eprintln!(
+        "rich: wind sides kept through {kept}, made again in {remade} commands the whole way"
+    );
     assert!(kept > 5 && remade > 5, "kept {kept}, made again {remade}");
 }
