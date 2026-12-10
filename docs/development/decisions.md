@@ -20,6 +20,43 @@ Item 14's questions 17–19 taken as recommended under the standing direction
 is near read the routes not chosen within their reach, read-only; a shared
 tower carries the other routes' loads; phase W after C2, before R1).
 
+## 2026-12-09 (decided: the joint layout's open question 71, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 71
+  as recommended: a form of the joint layout built off by default is
+  turned on by default only if, besides question 63's rule (whole joints
+  gained, none lost, within a tenth more processor time), no plate row
+  the layout's geometry decides (edge and end distances, spacing, pitch,
+  fits, clashes) fails anew at the ends it lays out. Rows asked by the
+  forces and rows at ends left for a hand detail do not count; they stay
+  reported, listed with the count.
+  **Written 2026-12-10**
+  ([theory](../theory/joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71));
+  nothing in the program changed. Question 69's form measured by it:
+  40 joints whole gained, none lost, 5.5 % more time, 8 rows the
+  geometry decides failing anew (a plate's end distance at a holding
+  bolt) — it stays off; open question 73.
+
+## 2026-12-09 (decided: the joint layout's open question 72, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 72
+  as recommended: the plate checks say a row is at an end left for a
+  hand detail (the end the layout did not lay out: the checks read a
+  default drawing nobody made) and count such rows apart, the way the
+  joints not detailed are counted — a check change in the structure app,
+  no plugin rule change; the row keeps its result (never hidden), its
+  status says "left for a hand detail".
+  **Built 2026-12-09** (in active development, not approved yet; no
+  file format change; `ohl_structure_link::hand_rows`,
+  `PlateUsage::hand`): a row is at such an end where its own member is
+  one, the ends laid onto its member's end name one, every misfit it
+  names lies at one, or its governing bolt carries one
+  ([theory](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)).
+  Its usage, misfit and colour unchanged; counted apart in the results
+  (the case's summary, the usage per check), Joint details' joint
+  checks, the structure report and `ohl-structure-report`'s summary.
 ## 2026-12-09 (decided: the plan for versions per route approved; O17)
 
 **Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes

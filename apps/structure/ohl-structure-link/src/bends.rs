@@ -374,6 +374,7 @@ fn row(
         notes: plan.notes.clone(),
         does_not_fit: None,
         misfit_assumed: false,
+        hand: Vec::new(),
     }
 }
 
