@@ -590,3 +590,117 @@ fn kept_views_benchmark() {
     }
     sides.check_views(&line).unwrap();
 }
+
+/// O17 C3, parameters per route, on a synthetic country: one set on every
+/// route solves as the line with that set, bit for bit; a set of their own
+/// on every other route solves each section as the line with its governing
+/// set; the live solve after a move equals a fresh one. With the times
+/// (`OHL_BENCH_PYLONS`, default 300; run optimised for the numbers):
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth route_parameters_on_a_country -- --nocapture
+/// ```
+#[test]
+fn route_parameters_on_a_country() {
+    let pylons = ohl_core::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(300);
+    let line = country(&Settings {
+        pylons,
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let lib = cables();
+    let case = weather(0);
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    // Each time from scratch: the jumpers' cut lengths and the memos kept
+    // between solves forgotten first (else a later step finds the cuts an
+    // earlier one made).
+    let cold = || {
+        ohl_line::solve::forget_solves();
+        Instant::now()
+    };
+    let t = cold();
+    let one = SolvedLine::solve(&line, &lib, &case);
+    let one_ms = ms(t);
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 0.25;
+    // One set on every route: the line with that set.
+    let mut every = line.clone();
+    for r in &mut every.routes {
+        r.parameters = Some(p.clone());
+    }
+    let t = Instant::now();
+    let sets_ms = {
+        let s = every.parameter_sets();
+        assert_eq!(s.sets.len(), 2);
+        ms(t)
+    };
+    let under = SolvedLine::solve(&every.with_parameters(&p), &lib, &case);
+    let t = cold();
+    let all = SolvedLine::solve(&every, &lib, &case);
+    let all_ms = ms(t);
+    assert_eq!(
+        text(&every, &all),
+        text(&every.with_parameters(&p), &under),
+        "one set on every route"
+    );
+    // Every other route its own set: each section as its governing set's.
+    let mut half = line.clone();
+    for (k, r) in half.routes.iter_mut().enumerate() {
+        if k % 2 == 1 {
+            r.parameters = Some(p.clone());
+        }
+    }
+    let sets = half.parameter_sets();
+    let t = cold();
+    let mixed = SolvedLine::solve(&half, &lib, &case);
+    let mixed_ms = ms(t);
+    let a = SolvedLine::solve(&half.with_parameters(&half.parameters()), &lib, &case);
+    let b = SolvedLine::solve(&half.with_parameters(&p), &lib, &case);
+    let (ra, rb, rm) = (a.results(&half), b.results(&half), mixed.results(&half));
+    for (k, s) in half.sections.iter().enumerate() {
+        let want = if sets.governing(k) == 0 { &ra } else { &rb };
+        let w = want
+            .iter()
+            .find(|(id, _)| *id == s.id)
+            .map(|x| format!("{:?}", x.1));
+        let g = rm
+            .iter()
+            .find(|(id, _)| *id == s.id)
+            .map(|x| format!("{:?}", x.1));
+        assert_eq!(g, w, "section {}", s.id);
+    }
+    // A move: the live solve brought up to date equals a fresh one.
+    let id = half.structures[half.structures.len() / 2].id.clone();
+    let after = moved(&half, &id);
+    let dirty: Vec<String> = after
+        .sections
+        .iter()
+        .filter(|s| s.points.iter().any(|x| x.structure == id))
+        .map(|s| s.id.clone())
+        .collect();
+    let mut live = mixed;
+    let t = cold();
+    live.update(&after, &lib, &dirty);
+    let move_ms = ms(t);
+    let mut plain = one;
+    let t = cold();
+    plain.update(&moved(&line, &id), &lib, &dirty);
+    let plain_move_ms = ms(t);
+    assert_eq!(
+        text(&after, &live),
+        text(&after, &SolvedLine::solve(&after, &lib, &case))
+    );
+    eprintln!(
+        "route_parameters_on_a_country: {pylons} pylons, {} routes, {} sections ({} under several \
+         sets): parameter sets {sets_ms:.1} ms; whole solve one set {one_ms:.0} ms, one set on \
+         every route {all_ms:.0} ms, two sets {mixed_ms:.0} ms; a move {plain_move_ms:.1} ms \
+         (one set), {move_ms:.1} ms (two sets)",
+        half.routes.len(),
+        half.sections.len(),
+        sets.several().len()
+    );
+}
