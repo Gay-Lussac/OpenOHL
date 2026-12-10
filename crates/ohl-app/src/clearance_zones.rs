@@ -488,13 +488,16 @@ impl ZoneWindow {
         }
         self.loaded = true;
         // A new window's zone: the project's default values.
-        self.zone = Zone::with_defaults(self.zone.measure, &model.line.defaults);
+        // Parameters per route (C3's question 14): the finest of the sets
+        // of the sections checked.
+        let defaults = crate::route_parameters::window_defaults(&model.line, &self.check).0;
+        self.zone = Zone::with_defaults(self.zone.measure, &defaults);
         let file = self
             .file
             .get_or_insert_with(|| Self::project_file(model, self.zone.measure))
             .clone();
         if file.exists() {
-            match RuleSet::load_with(&file, &(&model.line.defaults).into()) {
+            match RuleSet::load_with(&file, &(&defaults).into()) {
                 Ok(set) => self.take(model, &set),
                 Err(e) => self.status = Some((e, true)),
             }
@@ -631,7 +634,15 @@ impl ZoneWindow {
         }
         // The line with the local conditions when ticked (the wind for
         // clearances; kept in the rule file's [check]).
-        let local = crate::local_solve::prepare(&model.line, self.check.local, LOCAL.0);
+        // Parameters per route (C3's question 14): the window's own
+        // settings the finest of the sets of the sections checked, said.
+        let (defaults, parameters_note) =
+            crate::route_parameters::window_defaults(&model.line, &self.check);
+        let local = crate::local_solve::prepare(
+            &crate::route_parameters::with_check_defaults(&model.line, &defaults),
+            self.check.local,
+            LOCAL.0,
+        );
         let library = model.library.clone();
         let cloud = model.cloud.clone();
         let ground = model.ground_for_checks();
@@ -708,6 +719,7 @@ impl ZoneWindow {
                     .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
                 rep.zone.notes.splice(0..0, ground_notes);
                 rep.zone.notes.splice(0..0, worked);
+                rep.zone.notes.splice(0..0, parameters_note);
                 rep.zone.notes.extend(by_default);
                 rep
             });
@@ -1000,7 +1012,9 @@ impl ZoneWindow {
             sections.retain(|id| on.contains(id));
         }
         let voltages = line_voltages(model);
-        let margin = model.line.defaults.clearance_search_margin;
+        let margin = crate::route_parameters::window_defaults(&model.line, &self.check)
+            .0
+            .clearance_search_margin;
         let widest = self
             .rules
             .iter()
@@ -1412,7 +1426,10 @@ impl ZoneWindow {
         if t.import
             && let Some(p) = crate::rule_table::import_file()
         {
-            match RuleSet::load_with(&p, &(&model.line.defaults).into()) {
+            match RuleSet::load_with(
+                &p,
+                &(&crate::route_parameters::window_defaults(&model.line, &self.check).0).into(),
+            ) {
                 Ok(set) => {
                     self.take(model, &set);
                     self.dirty = true;
