@@ -742,7 +742,15 @@ C1's measurements first) and its new questions; the
 records it. **It replaces one model per line** (the desktop keeps *Join
 routes from another project…*); this record is amended as its phases
 are built: C1 measured (*Server memory*), C2 — routes in place of lines
-in the rights — built 2026-12-10 (*Rights and roles*).
+in the rights — built 2026-12-10 (*Rights and roles*). C3's first part
+built 2026-12-10: a route's own parameters are part of the route's object
+(its history keeps them; the desktop's line file version 28), each
+section solved under its routes' set and a section on routes of
+different sets under each, the worst kept by the wire clearances; a
+route parameter lockable for the network by a network admin
+(`net_meta` `locked_parameters`, no schema step; the server refuses a
+route's own set differing on it unless by a network admin)
+([theory](../theory/route-parameters.md)).
 
 ### Versions per route (plan of 2026-12-09, proposed)
 

@@ -202,6 +202,33 @@ const SHOTS: &[Shot] = &[
         pages: 5,
     },
     Shot {
+        name: "route-parameters",
+        title: "Parameters per route",
+        open: |h| {
+            // The second route given its own set, its calculation options
+            // otherwise than the line's (O17, C3).
+            let r = h.state_mut().ready().unwrap();
+            if let Some(id) = r.model.line.routes.get(1).map(|x| x.id.clone()) {
+                let mut p = r.model.line.parameters();
+                p.solver.blocks = ohl_line::InTheBlocks::EqualH;
+                let command = r
+                    .model
+                    .editing
+                    .as_ref()
+                    .unwrap()
+                    .session
+                    .route_parameters_command(&id, Some(p))
+                    .unwrap();
+                r.perform(crate::edit::Action::Command {
+                    what: "route parameters".into(),
+                    command,
+                });
+            }
+            r.route_parameters.open = true;
+        },
+        pages: 1,
+    },
+    Shot {
         name: "design-code",
         title: "Design code",
         open: |h| {

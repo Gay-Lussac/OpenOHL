@@ -2822,6 +2822,9 @@ impl NetHost {
                 )
                 .and_then(|()| {
                     nr::check_guarded_routes(&rights, code, s, places, &objects, &guarded)
+                })
+                .and_then(|()| {
+                    nr::check_locked_parameters(&rights, s, &objects, &data.locked_parameters)
                 });
                 objects_us = t.elapsed().as_secs_f64() * 1e6;
                 decided.map_err(|why| {

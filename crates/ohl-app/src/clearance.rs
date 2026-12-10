@@ -908,8 +908,103 @@ fn other_wires(
     Ok(per)
 }
 
-/// Runs the check.
+/// Runs the check. On a line whose routes carry parameters of their own
+/// (O17, the one country-wide model's C3): every section is solved under
+/// its routes' parameters ([`ohl_line::parameters`]); a section on routes
+/// of different parameters is checked again under each of its other sets
+/// — against the line's other wires as targets, solved under that set
+/// too — and its findings under each are listed, the worst governing
+/// (decided 2026-12-09: "it should take the safe side option by
+/// default"), said in the notes.
 pub fn run(input: &Input) -> Result<Report, String> {
+    let mut report = run_one(input)?;
+    if input.solved.is_some() || !input.line.has_route_parameters() {
+        return Ok(report);
+    }
+    let line = &input.line;
+    let sets = line.parameter_sets();
+    let several = sets.several();
+    let routes = line.section_parameter_routes();
+    for (i, (p, _)) in sets.sets.iter().enumerate() {
+        let again: Vec<String> = several
+            .iter()
+            .filter(|&&k| sets.governing(k) != i && sets.of_section[k].contains(&i))
+            .map(|&k| line.sections[k].id.clone())
+            .filter(|id| input.sections.is_empty() || input.sections.contains(id))
+            .collect();
+        if again.is_empty() {
+            continue;
+        }
+        let words = sets.words(i);
+        let others: BTreeMap<String, Vec<String>> = line
+            .sections
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| !again.contains(&s.id))
+            .map(|(k, s)| (s.id.clone(), routes[k].clone()))
+            .collect();
+        let extra = input.under(
+            line.with_parameters(p),
+            again.clone(),
+            Worked {
+                words: format!("the sections solved again under {words}"),
+                jumpers: BTreeSet::new(),
+                others,
+            },
+        );
+        let r = run_one(&extra)?;
+        for mut f in r.findings {
+            f.rule = format!("{} (under {words})", f.rule);
+            report.findings.push(f);
+        }
+        for n in r.not_all_checked {
+            if !report.not_all_checked.contains(&n) {
+                report.not_all_checked.push(n);
+            }
+        }
+        report.took += r.took;
+        report.notes.push(format!(
+            "Section(s) {} on routes of different parameters: checked again under {words} — \
+             the line's other wires within the rules' reach read as targets, solved under the \
+             same parameters; the findings under each set listed, the worst governs (the safe \
+             side; Line › Criteria › Parameters per route).",
+            again.join(", ")
+        ));
+    }
+    Ok(report)
+}
+
+impl Input {
+    /// This input on `line` (a set of parameters as its criteria), the
+    /// sections `sections` checked, the others `worked` read as targets;
+    /// solved again (O17, C3: a section under another set of its routes).
+    fn under(&self, line: Line, sections: Vec<String>, worked: Worked) -> Self {
+        Self {
+            line,
+            library: self.library.clone(),
+            states: self.states.clone(),
+            solved: None,
+            sections,
+            rules: self.rules.clone(),
+            scheme: self.scheme.clone(),
+            cloud: self.cloud.clone(),
+            ground: self.ground.clone(),
+            surfaces: self.surfaces.clone(),
+            corridor: self.corridor,
+            check: self.check.clone(),
+            progress: self.progress.clone(),
+            done: self.done.clone(),
+            cancel: self.cancel.clone(),
+            points: self.points,
+            arc: self.arc,
+            neighbours: self.neighbours.clone(),
+            worked: Some(worked),
+        }
+    }
+}
+
+/// [`run`] for one parameter set: the check itself.
+fn run_one(input: &Input) -> Result<Report, String> {
     let named = input.surfaces.read();
     let surfaces: Vec<(String, &Terrain)> =
         named.iter().map(|(n, t)| (n.clone(), t.as_ref())).collect();

@@ -48,6 +48,7 @@ pub mod links;
 pub mod local;
 pub mod lookups;
 pub mod objects;
+pub mod parameters;
 pub mod post;
 pub mod reference;
 pub mod reverse;
@@ -192,8 +193,19 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// ([`objects::Hold`]) and a place with one key ([`SpanPlace`],
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
-/// into the current form.
-pub const LINE_FILE_VERSION: u32 = 27;
+/// into the current form. 28 adds a route's own parameters
+/// (`parameters` on a route: [`route::Route::parameters`],
+/// [`parameters::Parameters`]; roadmap O17, the one country-wide model's
+/// C3, decided 2026-12-09 and 2026-12-10), written only by a line with a
+/// route carrying them (else 27 or older, [`Line::to_json`]: an older
+/// program must not solve such a route's sections under the line's
+/// criteria).
+pub const LINE_FILE_VERSION: u32 = 28;
+
+/// The version before a route's own parameters (`parameters` on a route;
+/// decided 2026-12-10): what a line without them is written as (when it
+/// has a string's ratings).
+const BEFORE_ROUTE_PARAMETERS_VERSION: u32 = 27;
 
 /// The version before what a string's ratings are (`ratings`; decided
 /// 2026-12-08): what a line without them is written as (when it has a
@@ -4256,12 +4268,13 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
+            _ if self.routes_carry_parameters() => LINE_FILE_VERSION,
             _ if self
                 .structures
                 .iter()
                 .any(|s| s.strings.iter().any(|x| x.ratings.is_some())) =>
             {
-                LINE_FILE_VERSION
+                BEFORE_ROUTE_PARAMETERS_VERSION
             }
             _ if self.sections.iter().any(Section::has_display) => BEFORE_RATINGS_VERSION,
             _ if stationing => BEFORE_DISPLAY_VERSION,
@@ -5035,7 +5048,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 27);
+        assert_eq!(LINE_FILE_VERSION, 28);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

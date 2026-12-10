@@ -334,6 +334,22 @@
                 </xs:complexType>
               </xs:element>
               <xs:element name="field" type="ohl:field" minOccurs="0" maxOccurs="unbounded"/>
+              <xs:element name="parameters" minOccurs="0">
+                <xs:annotation>
+                  <xs:documentation>Version 28 (2026-12-10, roadmap O17,
+                    C3): the route's own parameters, its sections solved and
+                    checked under them; absent: the line's. Holds the line's
+                    criteria elements as the line writes them:
+                    creep_stretch, defaults, solver, bimetallic and
+                    electrical (each absent where it is the
+                    program's).</xs:documentation>
+                </xs:annotation>
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:any namespace="##targetNamespace" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
             </xs:sequence>
             <xs:attribute name="id" type="xs:string" use="required"/>
             <xs:attribute name="name" type="xs:string"/>

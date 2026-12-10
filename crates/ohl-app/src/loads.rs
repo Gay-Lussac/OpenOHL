@@ -1170,7 +1170,13 @@ impl LoadsPage {
             }
             _ => (None, None),
         };
-        self.worked_note = worked_note;
+        // Parameters per route (O17, C3): said with the results.
+        let parameters_note =
+            crate::route_parameters::several_note(&model.line, "the structure loads");
+        self.worked_note = match (worked_note, parameters_note) {
+            (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+            (a, b) => a.or(b),
+        };
         let inputs = Inputs {
             line: part.unwrap_or_else(|| model.line.clone()),
             library: model.library.clone(),

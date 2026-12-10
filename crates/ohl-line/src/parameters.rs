@@ -1,0 +1,443 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A route's own parameters (roadmap O17, the one country-wide model's C3;
+//! decided 2026-12-09: "in terms of parameters i would say they should be
+//! given per route"; the engine change decided 2026-12-10).
+//!
+//! A line's **criteria** — the calculation options (`solver`), the
+//! creep-stretch weather cases (`creep_stretch`), the bimetallic conductor
+//! model (`bimetallic`), the electrical settings (`electrical`) and the
+//! default values (`defaults`) — are the line's own ([`Line::parameters`]).
+//! A route may carry **its own set** ([`crate::route::Route::parameters`],
+//! line file version 28): the sections on it are then solved and checked
+//! under the route's set. A route without one takes the line's, so a file
+//! of before reads, solves and writes as it did.
+//!
+//! **Which set a section takes**: those of the routes all its structures
+//! share (a structure on no route left out); where they share none (a
+//! section from one route into another), those of every route its
+//! structures are on; a section on no route takes the line's
+//! ([`Line::section_parameter_routes`]). A section whose routes carry
+//! **different sets** is solved under **each**, and every check keeps the
+//! worst (decided 2026-12-09: "it should take the safe side option by
+//! default"): the first of its own routes' sets
+//! ([`ParameterSets::governing`]) is the one it is drawn with.
+//!
+//! **How a section is solved under its set**: the whole line with that
+//! set as its criteria ([`Line::with_parameters`]), so the solve is the
+//! line's own, call for call — a line whose routes all carry the line's
+//! set, or none, is solved exactly as before (bit for bit). The sections
+//! solved together with a section (a shared assembly, a spacer, a jumper's
+//! pull; at calculation levels 3 and 4 the structures they share) are
+//! solved under the same set in that solve; where such a neighbour is on
+//! a route of another set, both sections are solved under both sets
+//! ([`ParameterSets::of`]), the worst kept — the envelope of solves each
+//! admissible for one of the routes. The exact mixed solve (each section
+//! under its own set within one coupled solve) is not made: see the theory
+//! page *Parameters per route*.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Defaults, Line, SolverOptions, condition, electrical};
+
+/// The criteria a route may carry of its own (Line › Criteria): what the
+/// line carries at its top level, the same fields.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parameters {
+    /// Criteria › Creep-Stretch ([`Line::creep_stretch`]).
+    #[serde(default, skip_serializing_if = "condition::CreepStretch::is_empty")]
+    pub creep_stretch: condition::CreepStretch,
+    /// Criteria › Bimetallic conductor model ([`Line::bimetallic`]).
+    #[serde(
+        default,
+        skip_serializing_if = "ohl_cables::BimetallicModel::is_default"
+    )]
+    pub bimetallic: ohl_cables::BimetallicModel,
+    /// Criteria › Calculation options ([`Line::solver`]).
+    #[serde(default, skip_serializing_if = "SolverOptions::is_default")]
+    pub solver: SolverOptions,
+    /// Criteria › Default values ([`Line::defaults`]).
+    #[serde(default, skip_serializing_if = "Defaults::is_default")]
+    pub defaults: Defaults,
+    /// Criteria › Electrical settings ([`Line::electrical`]).
+    #[serde(
+        default,
+        skip_serializing_if = "electrical::ElectricalSettings::is_default"
+    )]
+    pub electrical: electrical::ElectricalSettings,
+}
+
+/// The names of the parameters, as the server's locks and the words name
+/// them (`ohl network parameters lock NAME`).
+pub const PARAMETER_NAMES: [&str; 5] = [
+    "creep_stretch",
+    "bimetallic",
+    "solver",
+    "defaults",
+    "electrical",
+];
+
+impl Parameters {
+    /// The names of the parameters that differ between `self` and `other`
+    /// ([`PARAMETER_NAMES`]).
+    pub fn differing(&self, other: &Self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.creep_stretch != other.creep_stretch {
+            out.push("creep_stretch");
+        }
+        if self.bimetallic != other.bimetallic {
+            out.push("bimetallic");
+        }
+        if self.solver != other.solver {
+            out.push("solver");
+        }
+        if self.defaults != other.defaults {
+            out.push("defaults");
+        }
+        if self.electrical != other.electrical {
+            out.push("electrical");
+        }
+        out
+    }
+
+    /// The criteria menu's name of parameter `name` ([`PARAMETER_NAMES`]).
+    pub fn words(name: &str) -> &'static str {
+        match name {
+            "creep_stretch" => "Creep-Stretch",
+            "bimetallic" => "Bimetallic conductor model",
+            "solver" => "Calculation options",
+            "defaults" => "Default values",
+            "electrical" => "Electrical settings",
+            _ => "(unknown parameter)",
+        }
+    }
+}
+
+/// The parameter sets of a line and which sections take which
+/// ([`ParameterSets::of`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParameterSets {
+    /// The distinct sets, the line's own first, then the routes' in the
+    /// order of their first route (by the line's routes); each with the
+    /// routes taking it (the line's: the routes without a set of their
+    /// own, and none for sections on no route).
+    pub sets: Vec<(Parameters, Vec<String>)>,
+    /// For each section of the line, in order: the sets it is solved
+    /// under (indices into `sets`, ascending; never empty).
+    pub of_section: Vec<Vec<usize>>,
+    /// For each section, in order: its governing set, the first of its
+    /// own routes' sets (before the sets of the sections solved together
+    /// with it are added): what it is drawn with.
+    pub governing_set: Vec<usize>,
+}
+
+impl ParameterSets {
+    /// One set for every section: the line is solved as before.
+    pub fn is_trivial(&self) -> bool {
+        self.sets.len() <= 1
+    }
+
+    /// The set section `k` is drawn with: the first of its own routes'
+    /// sets ([`Self::governing_set`]).
+    pub fn governing(&self, k: usize) -> usize {
+        self.governing_set.get(k).copied().unwrap_or(0)
+    }
+
+    /// The sections (indices) solved under several sets.
+    pub fn several(&self) -> Vec<usize> {
+        (0..self.of_section.len())
+            .filter(|&k| self.of_section[k].len() > 1)
+            .collect()
+    }
+
+    /// The sections (indices) solved under set `i`.
+    pub fn sections_of(&self, i: usize) -> Vec<usize> {
+        (0..self.of_section.len())
+            .filter(|&k| self.of_section[k].contains(&i))
+            .collect()
+    }
+
+    /// Set `i` in words: "the line's parameters" or "route A's parameters"
+    /// ("routes A, B's").
+    pub fn words(&self, i: usize) -> String {
+        match self.sets.get(i) {
+            None => String::new(),
+            Some(_) if i == 0 => "the line's parameters".to_owned(),
+            Some((_, routes)) if routes.len() == 1 => format!("route {}'s parameters", routes[0]),
+            Some((_, routes)) => format!("routes {}'s parameters", routes.join(", ")),
+        }
+    }
+
+    /// The sets of `line` and of each of its sections. Trivial (one set,
+    /// every section on it) when no route carries a set differing from the
+    /// line's.
+    ///
+    /// Expected cost: none when no route carries a set; else the line's
+    /// structure routes once ([`Line::structure_routes`]) and one pass over
+    /// the sections, their jumpers and spacers.
+    pub fn of(line: &Line) -> Self {
+        let own = line.parameters();
+        let mut sets: Vec<(Parameters, Vec<String>)> = vec![(own.clone(), Vec::new())];
+        let mut set_of_route: BTreeMap<&str, usize> = BTreeMap::new();
+        for r in &line.routes {
+            let p = r.parameters.as_ref().unwrap_or(&own);
+            let i = match sets.iter().position(|(q, _)| q == p) {
+                Some(i) => i,
+                None => {
+                    sets.push((p.clone(), Vec::new()));
+                    sets.len() - 1
+                }
+            };
+            sets[i].1.push(r.id.clone());
+            set_of_route.insert(&r.id, i);
+        }
+        if sets.len() == 1 {
+            return Self {
+                sets,
+                of_section: vec![vec![0]; line.sections.len()],
+                governing_set: vec![0; line.sections.len()],
+            };
+        }
+        let routes = line.section_parameter_routes();
+        let mut of_section: Vec<BTreeSet<usize>> = routes
+            .iter()
+            .map(|rs| {
+                let s: BTreeSet<usize> = rs
+                    .iter()
+                    .filter_map(|r| set_of_route.get(r.as_str()).copied())
+                    .collect();
+                if s.is_empty() { BTreeSet::from([0]) } else { s }
+            })
+            .collect();
+        // The sections solved together with each other: a neighbour of
+        // another set solved under both sets (one step, not chained).
+        let own_sets = of_section.clone();
+        let flexible = sets.iter().any(|(p, _)| {
+            p.solver.structures.level() != crate::solve::flexible::CalculationLevel::Rigid
+        });
+        for (a, b) in solved_together(line, flexible) {
+            if own_sets[a] != own_sets[b] {
+                let (sa, sb) = (own_sets[a].clone(), own_sets[b].clone());
+                of_section[a].extend(sb);
+                of_section[b].extend(sa);
+            }
+        }
+        Self {
+            sets,
+            governing_set: own_sets
+                .iter()
+                .map(|s| s.first().copied().unwrap_or(0))
+                .collect(),
+            of_section: of_section
+                .into_iter()
+                .map(|s| s.into_iter().collect())
+                .collect(),
+        }
+    }
+}
+
+/// The pairs of sections (indices, `a < b`) solved together: sharing an
+/// assembly, joined by a spacer or a jumper, and where a set solves at
+/// calculation level 3 or 4 (`flexible`: the structures flexible) holding
+/// the same structure.
+fn solved_together(line: &Line, flexible: bool) -> BTreeSet<(usize, usize)> {
+    let mut out = BTreeSet::new();
+    let mut add = |a: usize, b: usize| {
+        if a != b {
+            out.insert((a.min(b), a.max(b)));
+        }
+    };
+    for group in crate::solve::coupled_groups(line)
+        .into_iter()
+        .chain(crate::solve::spacer_groups(line))
+    {
+        for &a in &group {
+            for &b in &group {
+                add(a, b);
+            }
+        }
+    }
+    let index: BTreeMap<&str, usize> = line
+        .sections
+        .iter()
+        .enumerate()
+        .map(|(k, s)| (s.id.as_str(), k))
+        .collect();
+    // A jumper's ends: the sections holding them.
+    let mut holding: std::collections::HashMap<&crate::SectionPoint, Vec<usize>> =
+        std::collections::HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        for p in &s.points {
+            holding.entry(p).or_default().push(k);
+        }
+    }
+    let at_point =
+        |p: &crate::SectionPoint| -> Vec<usize> { holding.get(p).cloned().unwrap_or_default() };
+    for j in &line.jumpers {
+        let mut ends = Vec::new();
+        for end in [&j.from, &j.to] {
+            match end {
+                crate::JumperEnd::Wire(at) => ends.extend(at_point(at)),
+                crate::JumperEnd::Tap { tap } => ends.extend(
+                    line.tap_section(tap, 0)
+                        .and_then(|s| index.get(s.id.as_str()).copied()),
+                ),
+            }
+        }
+        for &a in &ends {
+            for &b in &ends {
+                add(a, b);
+            }
+        }
+    }
+    if flexible {
+        let mut on: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            for p in &s.points {
+                on.entry(p.structure.as_str()).or_default().push(k);
+            }
+        }
+        for ks in on.values() {
+            for &a in ks {
+                for &b in ks {
+                    add(a, b);
+                }
+            }
+        }
+    }
+    out
+}
+
+impl Line {
+    /// The line's own parameters (its criteria; [`Parameters`]).
+    pub fn parameters(&self) -> Parameters {
+        Parameters {
+            creep_stretch: self.creep_stretch.clone(),
+            bimetallic: self.bimetallic,
+            solver: self.solver,
+            defaults: self.defaults,
+            electrical: self.electrical,
+        }
+    }
+
+    /// The parameters of route `id`: its own, else the line's.
+    pub fn route_parameters(&self, id: &str) -> Parameters {
+        self.routes
+            .iter()
+            .find(|r| r.id == id)
+            .and_then(|r| r.parameters.clone())
+            .unwrap_or_else(|| self.parameters())
+    }
+
+    /// Some route carries parameters differing from the line's: its
+    /// sections are solved under them ([`ParameterSets`]).
+    pub fn has_route_parameters(&self) -> bool {
+        let own = self.parameters();
+        self.routes
+            .iter()
+            .any(|r| r.parameters.as_ref().is_some_and(|p| *p != own))
+    }
+
+    /// Some route carries a set of its own (equal to the line's or not):
+    /// written as line file version 28.
+    pub fn routes_carry_parameters(&self) -> bool {
+        self.routes.iter().any(|r| r.parameters.is_some())
+    }
+
+    /// This line with `p` as its criteria and no route carrying a set of
+    /// its own: what a section taking `p` is solved and checked on.
+    pub fn with_parameters(&self, p: &Parameters) -> Line {
+        let mut line = self.clone();
+        line.set_parameters(p);
+        for r in &mut line.routes {
+            r.parameters = None;
+        }
+        line
+    }
+
+    /// Sets the line's criteria to `p` (the routes' own sets kept).
+    pub fn set_parameters(&mut self, p: &Parameters) {
+        self.creep_stretch = p.creep_stretch.clone();
+        self.bimetallic = p.bimetallic;
+        self.solver = p.solver;
+        self.defaults = p.defaults;
+        self.electrical = p.electrical;
+    }
+
+    /// For each section, in order, the routes whose parameters it takes:
+    /// those all its structures share (a structure on no route left out),
+    /// else those of every structure (a section from one route into
+    /// another); none for a section on no route.
+    pub fn section_parameter_routes(&self) -> Vec<Vec<String>> {
+        let of = self.structure_routes();
+        self.sections
+            .iter()
+            .map(|s| {
+                let on: Vec<&Vec<String>> = s
+                    .points
+                    .iter()
+                    .filter_map(|p| of.get(&p.structure))
+                    .filter(|rs| !rs.is_empty())
+                    .collect();
+                let Some(first) = on.first() else {
+                    return Vec::new();
+                };
+                let shared: Vec<String> = first
+                    .iter()
+                    .filter(|r| on.iter().all(|rs| rs.contains(r)))
+                    .cloned()
+                    .collect();
+                if !shared.is_empty() {
+                    return shared;
+                }
+                let mut all: Vec<String> = on.into_iter().flatten().cloned().collect();
+                all.sort();
+                all.dedup();
+                all
+            })
+            .collect()
+    }
+
+    /// The parameter sets of the line ([`ParameterSets::of`]).
+    pub fn parameter_sets(&self) -> ParameterSets {
+        ParameterSets::of(self)
+    }
+}
+
+/// `per_set(line, f)` runs `f` on the line once per parameter set its
+/// sections take and gives each section the result of its governing set
+/// ([`ParameterSets::governing`]): `f(line)` itself when the sets are
+/// trivial (bit for bit as before). `f` gives one result per section of
+/// the line it is given, in order.
+pub fn per_set<T>(line: &Line, f: impl Fn(&Line) -> Vec<T>) -> Vec<T> {
+    if !line.has_route_parameters() {
+        return f(line);
+    }
+    let sets = line.parameter_sets();
+    if sets.is_trivial() {
+        return f(line);
+    }
+    let mut out: Vec<Option<T>> = (0..line.sections.len()).map(|_| None).collect();
+    for (i, (p, _)) in sets.sets.iter().enumerate() {
+        if !(0..line.sections.len()).any(|k| sets.governing(k) == i) {
+            continue;
+        }
+        let results = f(&line.with_parameters(p));
+        for (k, r) in results.into_iter().enumerate() {
+            if k < out.len() && sets.governing(k) == i {
+                out[k] = Some(r);
+            }
+        }
+    }
+    out.into_iter()
+        .map(|r| r.expect("every section has a governing set"))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

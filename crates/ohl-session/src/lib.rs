@@ -3654,6 +3654,31 @@ impl Session {
         line_settings_change(&self.line, &line)
     }
 
+    /// The command giving route `id` its own parameters (none: the line's;
+    /// roadmap O17, the one country-wide model's C3): one logged, undoable
+    /// put of the route — its history keeps them; its sections are solved
+    /// again under them ([`ohl_line::parameters`]).
+    pub fn route_parameters_command(
+        &self,
+        id: &str,
+        parameters: Option<ohl_line::parameters::Parameters>,
+    ) -> Result<Command, SessionError> {
+        let mut route = self
+            .line
+            .routes
+            .iter()
+            .find(|r| r.id == id)
+            .cloned()
+            .ok_or_else(|| refused(format!("no route {id}")))?;
+        route.parameters = parameters;
+        Ok(Command::Put {
+            kind: Kind::Route,
+            id: id.to_owned(),
+            value: json(&route),
+            ord: None,
+        })
+    }
+
     /// Runs `f` as one unit of work: everything it writes to the file and
     /// changes in memory stays, or — when it fails — nothing does (a merge
     /// is a logged command, its note and a revision; a refusal or an error

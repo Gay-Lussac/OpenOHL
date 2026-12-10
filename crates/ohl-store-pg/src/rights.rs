@@ -160,6 +160,20 @@ pub(crate) fn read(c: &mut crate::Conn) -> Result<RightsData, postgres::Error> {
             },
         );
     }
+    // C3: the route parameters locked for the network (net_meta, no
+    // schema step).
+    if let Some(r) = c.query_opt(
+        "SELECT value FROM net_meta WHERE key = 'locked_parameters'",
+        &[],
+    )? {
+        let v: String = r.get(0);
+        d.locked_parameters = v
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
     d.rev = rev_of(c)?;
     Ok(d)
 }
@@ -763,6 +777,37 @@ impl Network {
                         format!("route:{route}"),
                         json(&serde_json::to_value(&was).expect("serialises")),
                         json(&serde_json::to_value(&now).expect("serialises")),
+                    )
+                }
+                RightsCommand::LockParameter { name, locked } => {
+                    admin_only("lock route parameters for the network")?;
+                    if !ohl_line::parameters::PARAMETER_NAMES.contains(&name.as_str()) {
+                        return Err(refused(format!(
+                            "no route parameter {name} (one of {})",
+                            ohl_line::parameters::PARAMETER_NAMES.join(", ")
+                        )));
+                    }
+                    let was = data.locked_parameters.clone();
+                    let mut now = was.clone();
+                    if *locked {
+                        now.insert(name.clone());
+                    } else {
+                        now.remove(name);
+                    }
+                    let list: Vec<&str> = now.iter().map(String::as_str).collect();
+                    c.execute(
+                        "INSERT INTO net_meta (key, value) VALUES ('locked_parameters', $1)
+                         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                        &[&list.join(",")],
+                    )?;
+                    (
+                        format!(
+                            "route parameter {name} {} for the network",
+                            if *locked { "locked" } else { "unlocked" }
+                        ),
+                        format!("parameter:{name}"),
+                        json(&serde_json::json!({ "locked": was })),
+                        json(&serde_json::json!({ "locked": now })),
                     )
                 }
                 RightsCommand::ReissueInvitation { name } => {

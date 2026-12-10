@@ -178,6 +178,10 @@ pub fn command_words(c: &RightsCommand) -> String {
         RightsCommand::MapIdentity { user, .. } => format!("map an identity to {user}"),
         RightsCommand::UnmapIdentity { .. } => "unmap an identity".into(),
         RightsCommand::SetRoute { route, .. } => format!("change route {route}'s settings"),
+        RightsCommand::LockParameter { name, locked } => format!(
+            "{} route parameter {name} for the network",
+            if *locked { "lock" } else { "unlock" }
+        ),
     }
 }
 

@@ -3771,23 +3771,26 @@ pub(crate) fn solve_line_breaks_based(
             })?;
         by_section.entry(k).or_default().extend(spans);
     }
-    let mut results = solve_line_based(line, library, case, budget, base);
-    let jumpers = crate::jumper::end_loads(line, case, |id| library.get(id));
-    let coupling = Coupling {
-        jumpers: Some(jumpers),
-        ..coupled::carried(base)
-    };
-    for (k, spans) in by_section {
-        let s = &line.sections[k];
-        results[k] = match library.get(&s.cable) {
-            Some(cable) => solve_section_breaks(line, s, cable, case, &spans, budget, &coupling),
-            None => Err(LineError::Invalid(format!(
-                "section {}: wire type {} is not in the wire library",
-                s.id, s.cable
-            ))),
+    // Each section under its routes' parameters (as `solve_line_based`).
+    Ok(crate::parameters::per_set(line, |line| {
+        let mut results = solve_line_based(line, library, case, budget, base);
+        let jumpers = crate::jumper::end_loads(line, case, |id| library.get(id));
+        let coupling = Coupling {
+            jumpers: Some(jumpers),
+            ..coupled::carried(base)
         };
-    }
-    Ok(results)
+        for (&k, spans) in &by_section {
+            let s = &line.sections[k];
+            results[k] = match library.get(&s.cable) {
+                Some(cable) => solve_section_breaks(line, s, cable, case, spans, budget, &coupling),
+                None => Err(LineError::Invalid(format!(
+                    "section {}: wire type {} is not in the wire library",
+                    s.id, s.cable
+                ))),
+            };
+        }
+        results
+    }))
 }
 
 /// A section in its spans' cases (the wind's side already the line's).
@@ -5583,6 +5586,11 @@ pub fn solve_line_with(
 /// structure points and stiffness ([`coupled::carried`]: the coupled
 /// solve of calculation level 3, [`flexible`]). With the default: the
 /// same calls as [`solve_line_with`] always made (bit for bit).
+///
+/// Each section under its routes' parameters ([`crate::parameters::per_set`]:
+/// the line once per parameter set its sections take, each section's result
+/// from its governing set); a line whose routes carry no parameters of
+/// their own (or the line's) solved as before, bit for bit.
 fn solve_line_based(
     line: &Line,
     library: &ohl_cables::Library,
@@ -5590,8 +5598,10 @@ fn solve_line_based(
     budget: &Budget,
     base: &Coupling,
 ) -> Vec<Result<SectionShape, LineError>> {
-    crate::lookups::indexed(line, Some(library), || {
-        solve_line_indexed(line, library, case, budget, base)
+    crate::parameters::per_set(line, |line| {
+        crate::lookups::indexed(line, Some(library), || {
+            solve_line_indexed(line, library, case, budget, base)
+        })
     })
 }
 
@@ -5623,15 +5633,30 @@ pub(crate) fn solve_line_cases_based(
     if cased.own.is_none() {
         return solve_line_based(line, library, &cases.base, budget, base);
     }
+    // Each section under its routes' parameters (as `solve_line_based`).
+    crate::parameters::per_set(line, |line| {
+        solve_line_cases_indexed(line, library, &cased, budget, base)
+    })
+}
+
+/// [`solve_line_cases_based`] for cases of their own, on a line whose
+/// sections take one parameter set.
+fn solve_line_cases_indexed(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cased: &Cased<'_>,
+    budget: &Budget,
+    base: &Coupling,
+) -> Vec<Result<SectionShape, LineError>> {
     crate::lookups::indexed(line, Some(library), || {
         let estimate = cased.end_loads(line, library);
         let mut results =
-            coupled::solve_sections_cased(line, library, cased, budget, &estimate, base);
+            coupled::solve_sections_cased(line, library, *cased, budget, &estimate, base);
         if needs_pull(line) || may_be_taut(line, &results) {
             coupled::jumper_pull_cased(
                 line,
                 library,
-                cased,
+                *cased,
                 budget,
                 &estimate,
                 (*estimate).clone(),
