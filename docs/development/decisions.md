@@ -28,6 +28,40 @@ of Parts A, B and C).
   before (a test), so solves the same. After this part the structure work
   is on hold.
 
+## 2026-12-10 (built: C3 part 2a, the settings rows as objects, questions 12 and 13; O17)
+
+Built under the decisions of the same day (questions 12, 13 and 15
+below, C1's question 3; ROADMAP O17, C3), in active development (not
+approved yet):
+
+- **The settings rows as objects.** The systems, circuits, structure
+  groups and circuit starts are kept one object per item (kinds `system`,
+  `circuit`, `structure_group`, `circuit_start`), so that one circuit
+  changed is one object changed: applied in place, merged, undone and
+  kept in the history by itself, instead of the whole list sent the
+  whole way to every user. **Session schema 7** (an older program refuses
+  the project or model); no network schema step (C4 keeps 10) and no line
+  file step (the line is unchanged). A project of before reads its rows
+  as before; a list's first change turns its row into objects once. A row
+  put (older clients, the settings windows) is turned into the objects
+  that differ. A change of the systems solves every section again, as
+  before. Tested against the whole way on random commands, from projects
+  with their lists in rows and in objects. Measured with the synthetic
+  country: [performance](performance.md#c3-part-2a-the-settings-rows-as-objects-2026-12-10).
+- **Question 12.** `ohl network init` makes a new network with the
+  library kinds a computation reads locked; on a database that holds a
+  network it is refused, and `ohl network library status` lists the
+  kinds left unlocked (for C8's migration too). Nothing is locked on an
+  existing network.
+- **Question 13.** A network admin's change of a locked parameter on the
+  model puts, in the same command, every route whose own set holds
+  another value of it (one entry, one undo).
+
+Not built in this part: pins and library sets per route, the model read
+again after a command not kept and Update library pins as a route's —
+asked as new questions 16 and 17 (roadmap O17, C3) — and questions 10,
+11 and 14 (part 2b).
+
 ## 2026-12-10 (decided and built: C3, parameters per route, part 1; O17)
 
 **Decision (2026-12-10):** "Yes go ahead but we'll put the structure part

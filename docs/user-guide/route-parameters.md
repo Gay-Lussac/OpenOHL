@@ -80,3 +80,7 @@ them), and a network admin may **lock** a parameter for the whole network
 (`ohl network rights lock-parameter NAME`, `--unlock` to take it back):
 a route's own may then not differ from the model's on it, except when a
 network admin changes it ([network commands](network-commands.md)).
+When a network admin changes a locked parameter on the model (Line ›
+Criteria with no route worked on), every route carrying its own
+parameters takes the new value of that parameter in the same command —
+one entry in the history, one undo — and keeps its other parameters.
