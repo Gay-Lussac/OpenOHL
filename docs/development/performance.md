@@ -2028,6 +2028,43 @@ this country, the same after any command; the sides' update in it is
 milliseconds. At the end of each run the sides and views kept are compared
 with those worked out again (`check_kept`): equal.
 
+## C3 part 2a: the settings rows as objects (2026-12-10)
+
+The systems, circuits, structure groups and circuit starts kept one
+object per item (session schema 7; roadmap O17, C3,
+[decision log](decisions.md#2026-12-10-built-c3-part-2a-the-settings-rows-as-objects-questions-12-and-13-o17)),
+measured as C1 measured the row ([one model at 12 000 and 50 000
+pylons](#synthetic-country-one-model-at-12-000-and-50-000-pylons-c1-2026-12-09)):
+`ohl network bench-model --line CH --user synth --rounds 3`, build
+profile `bench-fast`, the program before (the merge of phase W's
+question 27) and after, each on a model it imported itself from its own
+synthetic country (`ohl synth country --pylons N --lidar-density 0`,
+`--extent-scale 2.04` for 50 000), runs alternated, a throwaway
+PostgreSQL 17 cluster; the machine shared, load 14–53. The bench puts the
+circuits' settings row with one circuit's description changed and back
+(as the settings windows and older clients put it); after, it is turned
+into the one circuit object that differs.
+
+| Held by the authority (p50, p95) | 12 000 pylons, before | after | 50 000 pylons, before | after |
+|---|---|---|---|---|
+| A circuit's description changed (the row put) | 1 362–2 544 ms, 1 509–2 911 ms | 33–57 ms, 38–91 ms | 6 507–7 735 ms, 7 667–7 774 ms | 295–309 ms, 314–325 ms |
+| A structure moved | 77–100 ms, 310–347 ms | 29–37 ms, 72–87 ms | 47–52 ms, 92–132 ms | 51–58 ms, 97–112 ms |
+| A section's wind factor | 5–61 ms, 73–85 ms | 7–9 ms, 15–18 ms | 30–33 ms, 35–68 ms | 28–36 ms, 31–40 ms |
+| The model read again (a command not kept) | 4.1–7.5 s | 4.0–6.9 s | 18.8–20.4 s | 20.3–22.1 s |
+
+- **The circuits' row**: 20–75 times faster, under the 2 s target at both
+  sizes. What is left grows with the line (the row compared item by
+  item with the objects, the circuits read again from their objects and
+  those named only on sections added, `Line::adopt_circuits`, over every
+  section); not profiled further. The first put of a model whose list is
+  still a row turns it into objects, once, the whole way (as before).
+- **A structure moved** at 12 000: its p95 falls from 310–347 ms to
+  72–87 ms, the first move after the row no longer following a command
+  the whole way.
+- **The model read again** is unchanged (question 17: put back from the
+  unit's journal instead), as is Update library pins (not measured here;
+  2.2 s and 10 s in C1).
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

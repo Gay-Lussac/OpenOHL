@@ -328,7 +328,7 @@ common with the main line, so bringing changes between them compares
 whole objects.
 
 A project opened by this version is marked as project schema 6 (its
-lines can be kept as differences) and can then no longer be opened by
+lines can be kept as differences; 7 since 2026-12-10) and can then no longer be opened by
 earlier versions: they say the project is newer than they support. Lines
 of older projects stay as they are when opened; only lines started from
 then on are kept as differences.

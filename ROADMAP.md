@@ -11994,11 +11994,51 @@ or three, L four or more. The phases, in order:
           `locked_parameters`, no schema step — C4's stays 10); a
           command leaving a route's own set differing from the model's on
           a locked parameter refused unless by a network admin.
-        - **Not built yet** (part 2): question 6's library kinds enforced
-          by default (question 12), the settings rows as objects and C1's
-          question 3's measures (structure groups, systems, circuits,
-          circuit starts), pins and library sets per route on the
-          network, decisions 10–14 below (9 needs nothing built).
+        - **Part 2a built 2026-12-10** (in active development, not
+          approved yet; [decision log](docs/development/decisions.md#2026-12-10-built-c3-part-2a-the-settings-rows-as-objects-questions-12-and-13-o17)):
+          - **The settings rows as objects** (C1's question 3): systems,
+            circuits, structure groups and circuit starts kept one object
+            per item (`ohl_session::setting_objects`; kinds `system`,
+            `circuit`, `structure_group`, `circuit_start`; **session
+            schema 7** — an older program refuses the project or model;
+            no network schema step, C4 keeps 10; the line file unchanged,
+            no format step); each list read as its row's items (projects
+            of before) followed by its objects — the line the same; a
+            user's row put (Line › Circuits, the systems and groups
+            tables, older clients) turned into the puts and deletes of the
+            objects that differ, a list's first change turning its row into
+            objects once (the whole way); then a change of one circuit,
+            system, group or start applied **in place**, merged, undone
+            and kept in the history by itself (a system changed solves
+            every section again, as before). Tested: random commands in
+            place against the whole way (settings rows and objects mixed
+            with every other command, from projects in objects and in
+            rows: the same answers, objects, lines and files), a project
+            in rows reading the same line, the undo of the turn putting
+            the row back. **Measured** (synthetic country, the server
+            holding the authority, `ohl network bench-model`): a circuit's
+            description changed, put as the settings row, held 33–57 ms
+            (p50) at 12 000 pylons instead of 1.4–2.5 s, 295–309 ms at
+            50 000 instead of 6.5–7.7 s; the model read again after a
+            command not kept unchanged (4.0–6.9 s, 19–22 s: question 17)
+            ([performance](docs/development/performance.md#c3-part-2a-the-settings-rows-as-objects-2026-12-10)).
+          - **Question 12**: `ohl network init` makes a new network with
+            the library kinds a computation reads locked
+            (`ohl_session::country::ENFORCED_KINDS`: cables, structures,
+            insulators, point and spread loads, weather cases, load cases,
+            clearance rules, galloping, ambient, poles, structure models,
+            cross-sections, bolts, typed loads; in the audit); refused on
+            a database holding a network (never locked silently);
+            `ohl network library status` lists those left unlocked
+            (`Network::unenforced_kinds`, for C8's migration too).
+          - **Question 13**: a network admin's command putting a locked
+            parameter's settings row also puts, in the same command, every
+            route whose own set holds another value of it
+            (`Session::with_locked_followed`; tested on the server).
+        - **Not built yet**: pins and library sets per route (new question
+          16 below), the model read again after a command not kept and
+          Update library pins as a route's (new question 17), decisions
+          10, 11 and 14 (part 2b; 9 needs nothing built).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12034,6 +12074,31 @@ or three, L four or more. The phases, in order:
           and circuit starts; the circuits' row held 1.1 s at 12 000
           pylons), then question 6's library kinds (12), pins and library
           sets per route, then questions 10, 11, 13 and 14.
+
+        **Open questions of C3** (asked 2026-12-10, from part 2a; the
+        recommendation after the arrow):
+        16. **Pins and library sets per route.** A model holds one set of
+            library files today; routes pinned to different releases need
+            a section to read its cables, structure types, insulators and
+            cases from its route's library set — the solvers and check
+            windows reading a section's library from its route, as they
+            read its parameters (an engine change beyond question 7's).
+            Build it in the same way as the parameters (each set solved on
+            the sections it governs, a section of several sets solved
+            under each, the worst kept), the network keeping pins per
+            route and routes pinned alike sharing one set? → yes, as its
+            own part after part 2b: until then Update library pins stays
+            the model's (every route pinned alike, one library set), as
+            today: it only keeps routes from differing.
+        17. **The model read again after a command not kept and Update
+            library pins** (C1's question 3: 2.4 s and 2.2 s held at 12 000
+            pylons): a command kept in memory but not in the database (its
+            commit failed) is put back from the session's journal of the
+            unit instead of the whole model read again — read again only
+            after a command the whole way; Update library pins goes in
+            place where its files change no section's library entry in
+            use, and by route once question 16 is built? → yes, both in
+            part 2b, measured in C10 against the 2 s target.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own

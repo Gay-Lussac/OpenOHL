@@ -186,7 +186,9 @@ but importers. The project's
 made the line file **7** (written at 7 since; the key only when one is
 given; files of 6 and before read without one), OHL XML follows it (root
 attributes `height_datum`, `height_datum_epsg`), and the project file's
-`session_schema` **5** (the `meta` row `line` may hold it: an older
+`session_schema` **5** (and **7** since 2026-12-10: the systems, circuits,
+structure groups and circuit starts as objects, [below](#project-file-tables-cratesohl-session);
+the line file unchanged) (the `meta` row `line` may hold it: an older
 program refuses the project instead of dropping the datum when it writes
 that row; opening a project of schema 4 or before converts nothing, it
 has none, and marks it 5). The attachment points' links (2026-10-21:
@@ -3772,7 +3774,7 @@ keeps them equal to what the exporter writes):
 |---|---|---|---|
 | Line file `*.ohl.json` | JSON, `ohl_line::Line` (serde; unknown fields refused) | one line | [Line files](../user-guide/line-file.md) |
 | OHL XML | XML, namespace `urn:openohl:ohl-line:1`, schema `docs/schema/ohl-line.xsd` | the same content as the line file, lossless round trip (`crates/ohl-io/src/ohlxml.rs`): objects are elements, plain values attributes named like the JSON keys, points `x`/`y`/`z` attributes | [OHL XML schema](../schema/ohl-line.md) |
-| Project file `*.ohl` | SQLite (ADR-0004), session schema 6 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
+| Project file `*.ohl` | SQLite (ADR-0004), session schema 7 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
 | Libraries | TOML directories | see above | — |
 | Plugin settings `settings.toml` (in the user's plugin folder, the line application's data folder `plugins/` — storage id "OLS CAD", kept from before OpenOHL) | TOML, `ohl_plugins::PluginSettings` (unknown fields refused) | `folders` (plugin folders used in place), `disabled` (plugin names turned off), since 2026-10-26 `allowed` (`[allowed."name@version"]`: `unsandboxed = true` for a Python plugin, `seconds`, `memory-mib` for a WebAssembly plugin's larger limits — what the user allowed in the plugin manager, `ohl_plugins::Consent`; written only when something is allowed, so a file without it reads as before); read and written by `ohl-design` and `ohl-structure` alike |
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
@@ -4015,9 +4017,12 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
 - `model_object`: `line` the project line (= `vc_ref.name` of a branch);
   `kind` one of `meta`, `route`, `alignment`, `alignment_point`,
   `structure`, `section`, `jumper`, `spacer`, `report`, `library`,
-  `annotation` (`ohl_session::Kind`; `point_cloud` is a kind of the log only, it has
+  `annotation`, and since session schema 7 `system`, `circuit`,
+  `structure_group`, `circuit_start` (`ohl_session::Kind`; `point_cloud` is a kind of the log only, it has
   no row); `id` the object's id (`line` for the line's own settings row,
-  `kind/name` for a library file); `ord` its place among the objects of
+  `kind/name` for a library file; a system's or a circuit's own id,
+  `group/NAME` for a structure group, `case/CASE` for a load case's own
+  list, `SET@STRUCTURE` for a circuit start); `ord` its place among the objects of
   its kind (the line file's order); `version` counts its changes (1 when
   made) and lets undo see another user's change; `json` the object as in
   the line file; `gone` 0 an object, 1 a **tombstone** (an object of the
@@ -4180,7 +4185,7 @@ Since 2026-11-10 `sheet` also holds `profile_lines` (`corridor`, `distance`, `lo
 
 #### The objects of a project line (`model_object`)
 
-One row per object of a project line — or, for a line kept as differences (schema 6, `vc_ref.base` set), per object it changed or added since its base revision, a **tombstone** (`gone` = 1, `json` `null`) per object of the base it deleted, and a **place** (`gone` = 2, `json` `null`: the base's object unchanged, at `ord`) per object of the base it holds at another place ([below](#project-lines-kept-as-differences-schema-6)); `kind` is `meta`, `route`, `alignment`, `alignment_point`, `structure`, `section`, `jumper`, `spacer`, `report` (`ohl_session::Kind`) — routes, alignments and alignment points are three kinds of row; span points, spreads and jumper points are inside their section's / jumper's row; `report`: a performed check (below), kept with the line, not part of it; `json` as in the line file; the line's settings are `meta` rows: `line` (`name`, `crs`, `height_datum` (schema 5, left out when none), `display`; projects before routes and alignments also an `alignment`, converted once when they open) and one row per setting — `systems`, `circuits` (2026-10-21), `creep_stretch`, `bimetallic`, `solver`, `defaults`, `circuit_starts`, `structure_loads`, `electrical`, `structure_groups` (2026-11-15) (`{"solver": …}` — a row put in another shape, e.g. `circuits` as a bare list, is refused since 2026-12-10: it would be stored and never read; `structure_loads` and `structure_groups` solve nothing again; an older project's load case sets are rewritten as `structure_groups` once when it opens, ols_meta `structure_groups` = 1; a project line kept as differences is upgraded on its whole state — base revision and rows — and what changes is written as its own rows, 2026-11-21) — so two users changing different settings keep both and undo their own; a change puts the rows that differ from the line it was made on (`line_settings_change`). Projects written before kept every setting in `line`: read with the rows over it, until a change writes the rows; spacers are in the spatial index (where their ends are), jumpers with their taps; `replace_line` keeps the replacing line's order.
+One row per object of a project line — or, for a line kept as differences (schema 6, `vc_ref.base` set), per object it changed or added since its base revision, a **tombstone** (`gone` = 1, `json` `null`) per object of the base it deleted, and a **place** (`gone` = 2, `json` `null`: the base's object unchanged, at `ord`) per object of the base it holds at another place ([below](#project-lines-kept-as-differences-schema-6)); `kind` is `meta`, `route`, `alignment`, `alignment_point`, `structure`, `section`, `jumper`, `spacer`, `report` (`ohl_session::Kind`) — routes, alignments and alignment points are three kinds of row; span points, spreads and jumper points are inside their section's / jumper's row; `report`: a performed check (below), kept with the line, not part of it; `json` as in the line file; the line's settings are `meta` rows: `line` (`name`, `crs`, `height_datum` (schema 5, left out when none), `display`; projects before routes and alignments also an `alignment`, converted once when they open) and one row per setting — `systems`, `circuits` (2026-10-21), `creep_stretch`, `bimetallic`, `solver`, `defaults`, `circuit_starts`, `structure_loads`, `electrical`, `structure_groups` (2026-11-15) (`{"solver": …}` — a row put in another shape, e.g. `circuits` as a bare list, is refused since 2026-12-10: it would be stored and never read; `structure_loads` and `structure_groups` solve nothing again; an older project's load case sets are rewritten as `structure_groups` once when it opens, ols_meta `structure_groups` = 1; a project line kept as differences is upgraded on its whole state — base revision and rows — and what changes is written as its own rows, 2026-11-21) — so two users changing different settings keep both and undo their own; a change puts the rows that differ from the line it was made on (`line_settings_change`). Projects written before kept every setting in `line`: read with the rows over it, until a change writes the rows; **session schema 7** (O17's C3, part 2, 2026-12-10; `ohl_session::setting_objects`): the systems, circuits, structure groups and circuit starts are **objects, one per item** (kinds `system`, `circuit`, `structure_group`, `circuit_start`; the ids above; `json` the item as in the line file; `ord` its place in the list) — each list read as its row's items (projects written before) followed by its objects, so the line is the same; a new project, an import and an upgrade write objects (a list with an item without an id — an empty id or name, refused by the validation — stays a row); a user's command putting a row (`line_settings_change`, older clients) is turned into the puts and deletes of the objects that differ, the row deleted, and one putting an object of a list still in its row turns the row into objects first (an undo, a redo or a rollback puts a row as it is while its list has no objects, so undoing the turn puts the row back); a change of one circuit, system, group or start is a change of one object: applied in place (a system changed solves every section again, as a change of the row did; the checks reading them — `Line::groups_problem`, `Line::section_phases`, `Line::validate_circuits` — run on the line after, in the whole validation's order), merged, undone and kept in the history by itself; their edit rights are those of the line's settings (a grant of the row's name, `meta:circuits`; a network's right on the line's settings); an older program refuses a project of schema 7; spacers are in the spatial index (where their ends are), jumpers with their taps; `replace_line` keeps the replacing line's order.
 
 #### Library files (`library` objects)
 
@@ -4253,7 +4258,11 @@ Nothing of this is stored: the file is the same as before.
 - **The whole way** (as before: every object read again into a new line,
   validated whole, the dirty sections from the two lines, the whole
   index worked out) is taken for the import, a change of the line's
-  settings (`meta` rows), an object in a form of older files (routes of
+  settings (`meta` rows; not the systems, circuits, structure groups and
+  circuit starts kept as objects since session schema 7 — a list still in
+  its row goes the whole way once, when its first change turns it into
+  objects; a change of the groups while load case sets of before
+  2026-11-15 are stored), an object in a form of older files (routes of
   version 2, alignments of version 3, a structure's own load case sets,
   a section's circuit name no circuit has, or a line whose circuits were
   given when it was read), and commands changing more than 2 000 line

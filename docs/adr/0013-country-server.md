@@ -750,7 +750,14 @@ different sets under each, the worst kept by the wire clearances; a
 route parameter lockable for the network by a network admin
 (`net_meta` `locked_parameters`, no schema step; the server refuses a
 route's own set differing on it unless by a network admin)
-([theory](../theory/route-parameters.md)).
+([theory](../theory/route-parameters.md)). C3's part 2a built the same
+day: the systems, circuits, structure groups and circuit starts are
+objects of the model, one per item (session schema 7, no network schema
+step; the line file unchanged), so a change of one is applied in place
+and kept by itself instead of a whole row sent the whole way; a new
+network locks the library kinds a computation reads (`ohl network
+init`); a network admin's change of a locked parameter carries the
+routes' own sets with it in the same command.
 
 ### Versions per route (plan of 2026-12-09, proposed)
 
