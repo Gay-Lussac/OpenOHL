@@ -16,7 +16,7 @@
 //! same as solving everything again — checked by the tests after every
 //! kind of edit.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ohl_weather::WeatherCase;
 use ohl_wirefe::default_fe_budget;
@@ -53,6 +53,11 @@ pub struct SolvedLine {
     /// Each jumper's last solution with everything it was solved from:
     /// solved again only when one of them changed.
     memo: JumperMemo,
+    /// A line whose routes carry parameters of their own
+    /// ([`crate::parameters`]): its solutions under each set its sections
+    /// take (the line with that set, every section), from which each
+    /// section and jumper takes its governing set's; empty otherwise.
+    variants: Vec<(crate::parameters::Parameters, SolvedLine)>,
 }
 
 /// What the jumpers' inputs are looked up in, made once for all of them:
@@ -471,6 +476,7 @@ impl SolvedLine {
             jumper_inputs: BTreeMap::new(),
             jumper_weights: BTreeMap::new(),
             memo: JumperMemo::default(),
+            variants: Vec::new(),
         }
     }
 
@@ -483,6 +489,7 @@ impl SolvedLine {
             jumper_inputs: BTreeMap::new(),
             jumper_weights: BTreeMap::new(),
             memo: JumperMemo::default(),
+            variants: Vec::new(),
         };
         let all: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
         solved.update(line, library, &all);
@@ -526,9 +533,100 @@ impl SolvedLine {
         // The line's lookups worked out once for the whole update
         // (O42: each section and jumper solved again searched the whole
         // line before; the same answers).
+        if line.has_route_parameters() {
+            let sets = line.parameter_sets();
+            if !sets.is_trivial() {
+                return self.update_per_set(line, library, dirty, &sets);
+            }
+        }
+        if !self.variants.is_empty() {
+            // The routes' own parameters gone: every section solved again
+            // as the line's (nothing kept from the sets' solves).
+            *self = Self::empty(&self.case);
+            let all: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+            return crate::lookups::indexed(line, Some(library), || {
+                self.update_indexed(line, library, &all)
+            });
+        }
         crate::lookups::indexed(line, Some(library), || {
             self.update_indexed(line, library, dirty)
         })
+    }
+
+    /// [`Self::update`] for a line whose sections take several parameter
+    /// sets (`sets`): each set's solutions brought up to date on the line
+    /// with that set ([`Line::with_parameters`]), each section and jumper
+    /// taking its governing set's ([`crate::parameters::ParameterSets::governing`];
+    /// a jumper that of the section at its first end). A set no longer
+    /// taken is dropped; a new one solves every section.
+    ///
+    /// Expected cost: [`Self::update`] once per set governing a section,
+    /// plus a copy of the line per set.
+    fn update_per_set(
+        &mut self,
+        line: &Line,
+        library: &ohl_cables::Library,
+        dirty: &[String],
+        sets: &crate::parameters::ParameterSets,
+    ) -> Update {
+        if self.variants.is_empty() {
+            // From a line solve: nothing of it kept.
+            *self = Self::empty(&self.case);
+        }
+        let mut before = std::mem::take(&mut self.variants);
+        let mut update = Update::default();
+        let mut used: Vec<Option<usize>> = vec![None; sets.sets.len()];
+        for (i, (p, _)) in sets.sets.iter().enumerate() {
+            if !(0..line.sections.len()).any(|k| sets.governing(k) == i) {
+                continue;
+            }
+            let mut solved = match before.iter().position(|(q, _)| q == p) {
+                Some(at) => before.swap_remove(at).1,
+                None => Self::empty(&self.case),
+            };
+            let u = solved.update(&line.with_parameters(p), library, dirty);
+            update.solved += u.solved;
+            update.dropped += u.dropped;
+            update.kept += u.kept;
+            update.jumpers += u.jumpers;
+            used[i] = Some(self.variants.len());
+            self.variants.push((p.clone(), solved));
+        }
+        let of = |i: usize| -> &SolvedLine {
+            let at = used[i]
+                .or(used.iter().flatten().next().copied())
+                .unwrap_or(0);
+            &self.variants[at].1
+        };
+        let mut sections = BTreeMap::new();
+        let mut at_section: HashMap<&str, usize> = HashMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            let i = sets.governing(k);
+            at_section.insert(s.id.as_str(), i);
+            if let Some(r) = of(i).sections.get(&s.id) {
+                sections.insert(s.id.clone(), r.clone());
+            }
+        }
+        let mut jumpers = BTreeMap::new();
+        let holding: HashMap<&crate::SectionPoint, &str> = line
+            .sections
+            .iter()
+            .rev()
+            .flat_map(|s| s.points.iter().map(move |p| (p, s.id.as_str())))
+            .collect();
+        for j in &line.jumpers {
+            let end = match &j.from {
+                crate::JumperEnd::Wire(at) => holding.get(at).copied(),
+                crate::JumperEnd::Tap { tap } => line.tap_section(tap, 0).map(|s| s.id.as_str()),
+            };
+            let i = end.and_then(|id| at_section.get(id).copied()).unwrap_or(0);
+            if let Some(r) = of(i).jumpers.get(&j.id) {
+                jumpers.insert(j.id.clone(), r.clone());
+            }
+        }
+        self.sections = sections;
+        self.jumpers = jumpers;
+        update
     }
 
     /// [`Self::update`] with the line's lookups open.
@@ -824,6 +922,14 @@ impl SolvedLine {
             m.retain(|id, _| ids.contains(id.as_str()));
         }
         update
+    }
+
+    /// Under each parameter set its sections take, its solutions: the
+    /// set and the line's solutions under it (every section; empty when
+    /// the line takes one set, [`crate::parameters`]). What the checks
+    /// keep the worst of for a section solved under several sets.
+    pub fn per_set(&self) -> impl Iterator<Item = (&crate::parameters::Parameters, &SolvedLine)> {
+        self.variants.iter().map(|(p, s)| (p, s))
     }
 
     /// Solved sections in line order (failed ones left out).

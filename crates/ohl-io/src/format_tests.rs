@@ -708,6 +708,38 @@ fn xsd_lists_every_element_written() {
     }
 }
 
+/// A route's own parameters (line file version 28; roadmap O17, C3):
+/// written inside its `<route>` as the line's criteria are, read back
+/// without loss; a route taking the line's has none.
+#[test]
+fn ohl_xml_writes_a_routes_own_parameters() {
+    let mut line = rich_line();
+    let mut p = line.parameters();
+    p.creep_stretch.load_cases = vec!["cold".into()];
+    p.creep_stretch.hot = vec![ohl_line::condition::HotStage {
+        temperature: 90.0,
+        hours: 400.0,
+    }];
+    p.solver.blocks = ohl_line::InTheBlocks::EqualH;
+    p.defaults.insulator_stiffness *= 0.5;
+    p.electrical.soil_resistivity_ohm_m = Some(250.0);
+    p.bimetallic.behavior = ohl_cables::BimetallicBehavior::BirdCage;
+    line.routes[1].parameters = Some(p.clone());
+    line.routes[0].parameters = Some(ohl_line::parameters::Parameters::default());
+    let xml = ohlxml::to_xml(&line);
+    assert!(xml.contains("<parameters>"), "{xml}");
+    assert!(xml.contains("      <hot temperature=\"90\""), "{xml}");
+    let back = ohlxml::from_xml(&xml).unwrap();
+    assert_eq!(back.routes[1].parameters.as_ref(), Some(&p));
+    assert_eq!(
+        back.routes[0].parameters,
+        Some(ohl_line::parameters::Parameters::default())
+    );
+    assert_eq!(back, line);
+    let xsd = std::fs::read_to_string(root().join("docs/schema/ohl-line.xsd")).unwrap();
+    assert!(xsd.contains("name=\"parameters\""));
+}
+
 #[test]
 fn landxml_has_alignments_and_points_and_reads_back() {
     let m = model();
