@@ -99,6 +99,11 @@ struct Args {
     /// tried at their lighter choice again (the rule until 2026-12-09).
     #[arg(long)]
     no_release: bool,
+    /// Where the final run does not solve with the chosen sections, refuse
+    /// (the rule until 2026-12-10; by default the groups not at the
+    /// sections last solved go back to them until it solves, said).
+    #[arg(long)]
+    no_final_solved: bool,
     /// Print each group's joint-fit problems before and after, in words.
     #[arg(long)]
     problems: bool,
@@ -149,6 +154,13 @@ struct Args {
     /// buckling mode moves most).
     #[arg(long, requires = "create")]
     heavier_named_only: bool,
+    /// With --create: where the first choice's buckling mode returns to a
+    /// joint held in one line or one plane whose groups were already
+    /// started heavier, go on with the tries up to the most (the rule until
+    /// 2026-12-10; by default refused at once, the joints, the members
+    /// holding them and their plane named).
+    #[arg(long, requires = "create")]
+    heavier_every_try: bool,
     /// Go on to level 4 (stage 4): the members created (an outline: the
     /// --create settings apply) or sized, every joint laid out, then the
     /// loop (the joints left not whole ask their host member wider legs,
@@ -164,6 +176,18 @@ struct Args {
     /// until 2026-12-09).
     #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::STOP_WITHOUT_GAIN)]
     stop_without_gain: usize,
+    /// With --to-level-4: a floor asked only by a joint left for a reason
+    /// wider legs can help (a bolt or an edge distance that does not fit, a
+    /// clash, no room) and kept only where its joints laid out better
+    /// (false: every joint left asks, every floor kept — the rule until
+    /// 2026-12-10).
+    #[arg(long, requires = "to_level_4", action = clap::ArgAction::Set, default_value_t = ohl_structure_link::level_four::FLOORS_WHERE_HELPS)]
+    floors_where_helps: bool,
+    /// With --to-level-4: Orient angles on each round's level 3 file before
+    /// its layout, the rolls in the file replaced (false: the rolls as the
+    /// file gives them — the rule until 2026-12-10).
+    #[arg(long, requires = "to_level_4", action = clap::ArgAction::Set, default_value_t = ohl_structure_link::level_four::ORIENT)]
+    orient_angles: bool,
     /// With --to-level-4: the time limit of the run, minutes (looked at
     /// between the steps; the best round so far kept).
     #[arg(long, requires = "to_level_4", default_value_t = 60)]
@@ -203,6 +227,7 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
         longest_piece: args.longest_piece,
         replace: args.replace.clone(),
         heavier_named_only: args.heavier_named_only,
+        heavier_every_try: args.heavier_every_try,
         ..outline::Settings::default()
     };
     for x in &args.start_slenderness {
@@ -269,6 +294,7 @@ fn run(args: &Args) -> Result<bool, String> {
         room: Default::default(),
         release: !args.no_release,
         floors: Default::default(),
+        final_solved: !args.no_final_solved,
     };
     if args.to_level_4 {
         ohl_structure_link::set_layout_threads(args.threads);
@@ -290,11 +316,17 @@ fn run(args: &Args) -> Result<bool, String> {
             rounds: args.loop_rounds,
             time_limit: std::time::Duration::from_secs(args.time_limit * 60),
             stop_without_gain: args.stop_without_gain,
+            floors_where_helps: args.floors_where_helps,
+            orient: args.orient_angles,
         };
         eprintln!(
             "… estimated: at most about {} of processor time with every round",
             ohl_structure_link::level_four::duration_words(
-                ohl_structure_link::level_four::estimate(&structure, args.loop_rounds)
+                ohl_structure_link::level_four::estimate(
+                    &structure,
+                    args.loop_rounds,
+                    args.orient_angles
+                )
             )
         );
         let r = ohl_structure_link::level_four::run(

@@ -99,12 +99,28 @@ and its joint-fit problems are said (a joint to detail by hand).
    section just above the one that failed — **never as light as a choice
    that failed**; after 40 such tries (twice a round's 20) the groups named
    go all the way back for up to 20 more, and only then every group made
-   lighter at once.
+   lighter at once. **Not solving with no group lighter** than the
+   sections that solved (a group made heavier — a floor's wider legs,
+   [below](#from-level-2-to-level-4-o49-stage-4) —, or of the same mass):
+   the groups not at the sections that solved go back to them, those of
+   the members the mode names, else those around, else all, said (O49
+   question 23, 2026-12-10; before, refused there: "no lighter group left
+   to take back"); all back is the choice that solved.
 4. **Settled** when a choice equals the one before. A choice that
    **comes back** after a different one (a cycle): per group the heaviest
    section of the cycle's choices, said. **Not settled** within the most
    rounds (10 by default, at least 2): per group the heavier of the last
-   two choices, said.
+   two choices, said. **Such a choice was never solved as a whole**
+   (each group's section solved in some round, not all of them
+   together): where the full run of step 5 does not solve with it, the
+   groups not at the sections last solved go back to them — those of
+   the members its buckling mode names, else those meeting at the
+   joints it moves most, else all of them — and it is run again, each
+   step said in the group's row and in the notes, until it solves (all
+   back: the choice the loop's forces last solved; where the full run
+   does not solve even with that, refused, said). O49 question 23, Decision
+   (2026-12-09); `--no-final-solved` gives the rule before (refused
+   there).
 5. **The proposal** is then a **full run** of the structure with the
    chosen sections — OHL-Structure's run, the file's own options in it —
    never the estimated forces of the loop: each group's largest usage
@@ -578,7 +594,10 @@ is unchanged.
 2. **Level 4**: every joint laid out with the layout's settings (the
    Lay out joints window's defaults; the command line takes the bolt
    files and the bolt diameter as `ohl-structure-layout` does).
-3. **The loop**: each joint left not whole asks room. Its **host** — the
+3. **The loop**: each joint left not whole for a reason wider legs can
+   help asks room (question 22, [below](#floors-only-where-wider-legs-help-question-22);
+   `--floors-where-helps false`: every joint left asks, the rule before).
+   Its **host** — the
    member at the joint the other ends bolt onto (the widest leg, not one
    of the ends left; the bigger member step's rule) — gets a **floor**,
    its least leg width, 1 mm wider than its legs now, so that its next
@@ -590,7 +609,9 @@ is unchanged.
    only rise and are kept **for the run only** (question 14: nothing
    stored, no file format change; the report lists them). It ends when
    every joint is whole, after two rounds in a row that gain no joint
-   whole (question 20, below), when no new floor is asked or no group
+   whole (question 20, below), when no new floor is asked (said why: none
+   left for a reason wider legs help, each host at its floor, or its
+   floor dropped before) or no group
    changes, after the most rounds (3 by default) or at the time limit (question 16:
    1 h by default; looked at between the steps, a sizing past the limit
    stopped and its round not counted, said).
@@ -604,12 +625,15 @@ round's forces (a floor only makes a group heavier than the sizer would
 choose; every group still passes its checks, a member above the target
 said); the joints are the layout's own, with all its checks and honest
 counts; the best round is chosen only among rounds run to their end.
-**Conservative**: the floor asks the next wider legs for every joint
-left, whatever its reason (a clash, a bolt that does not fit, a plate
-that nothing holds) — wider legs may not help every reason; such a joint
-stays left, said, and costs steel only where its host became heavier in
-the best round, which is counted in the comparison (least steel at equal
-joints whole).
+**Conservative**: a floor that did not pay is dropped only after the
+layout that judged it (the round it was in counted as run); a joint a
+wider host would have helped two family steps on may stay left, said in
+its reasons — the floors only cost steel, never a check. With
+`--floors-where-helps false` the floor asks the next wider legs for
+every joint left, whatever its reason — wider legs may not help every
+reason; such a joint stays left, said, and costs steel only where its
+host became heavier in the best round, which is counted in the
+comparison (least steel at equal joints whole).
 
 **Time**: the estimate shown before a run is the most a run with every
 round takes: creating about 0.07 s and sizing about 0.04 s per member,
@@ -619,10 +643,12 @@ laying out the most per joint and layout, the later rounds' wider
 members laid out slower than the first round's 0.36 to 0.43 s). It is
 above every run's measured time there (27 to 100 % of it; the loop often
 ends sooner). The time taken is measured and shown after. On the
-invented outline of the user guide (32 members, 12 joints) three rounds
-took about 1 s, no joint whole in any round there (the loop stopped
-after two rounds in a row without gain, question 20; the first round
-the best, said).
+invented outline of the user guide (32 members, 12 joints) one round
+took about 1 s, no joint whole there: none of its joints left is left
+for a reason wider legs can help (question 22), so no floor is asked and
+the loop ends, said (with every joint asking, `--floors-where-helps
+false`, three rounds, the loop stopping after two rounds in a row
+without gain, question 20; the first round the best).
 
 **Measured** (2026-12-09, the eight private towers, the graded section
 library, their load tables and bolts, the layout's defaults of that day;
@@ -647,7 +673,17 @@ round its first, said), and two ended after their first round: the
 sizing with the floors did not solve at its final run (a buckling mode
 at joints held in one plane, as in [question
 19](outline-members.md#3-the-first-choice); the first round kept,
-said; open question 23). The joints gained cost steel: +63 % from the
+said). **Question 23** traced this to the sizer: on both towers the
+sizing with the floors ended in a cycle, and the cycle's heaviest
+sections per group were never solved together — one group's among them
+let the mode through. Fixed 2026-12-10 ([the loop](#the-loop), step 4:
+the groups not at the sections last solved go back to them until the
+final run solves): measured again (the two towers side by side, the
+binary of the fix), one group went back on each, and both ran all four
+rounds — 89 → 132 and 79 → 95 joints whole in their best rounds (their
+last), 16.6 → 22.6 t and 15.8 → 22.0 t of member steel, processor time
+795 → 2 114 s and 649 → 1 800 s (three more rounds); with them the
+outlines' total is 753 joints whole (11.3 %), 210.6 t. The joints gained cost steel: +63 % from the
 real sections (+325 joints whole), +50 % from the outlines (+184); most
 joints left are left for reasons wider legs do not change (a member
 lying off the face it bolts onto, by its roll: 461 of the 822 left in
@@ -681,6 +717,115 @@ The window says the estimate under a minute in seconds ("at most about
 ended: the rounds laid out, the first layout one of them ("4 round(s)
 laid out … the most rounds reached (4 laid out: the first and 3
 more)").
+
+### Floors only where wider legs help (question 22)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built 2026-12-10, in active development, not approved
+yet.) A joint left asks its host a floor only where one of its ends is
+left for a reason wider legs can change: a bolt or an edge distance that
+does not fit (the bolts after the fit, bolts off the flange), a clash (a
+clash, one left after the turns, a plate running into a part), or no
+room (pulled back). An end left by its own roll, plane or length, by a
+form, by a value given by hand, or by a plate nothing holds asks nothing:
+a wider host does not change it. A floor raised is **judged after the
+next layout**: kept where the ends left at its joints are fewer than
+before, else dropped (the floor before it back) and its member **not
+asked again** in the run; each round says how many floors it kept and
+dropped. `--floors-where-helps false` (the window's tick off) gives the
+rule before: every joint left asks, every floor kept.
+
+**Measured** (2026-12-10, the eight towers from their outlines, groups
+proposed, the graded library, their load tables and bolts, the layout's
+defaults of that day, three rounds after the first layout; against
+every joint asking, the loop of question 23's fix):
+
+| Start | Floors | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|---|
+| outlines | every joint left asks, every floor kept | 753 | 210.5 t | 15 332 s |
+| outlines | only where wider legs help, kept where they paid | 624 (−129) | 149.8 t (−29 %) | 14 571 s (−5 %) |
+| real sections | every joint left asks, every floor kept | 881 | 221.3 t | 13 185 s |
+| real sections | only where wider legs help, kept where they paid | 694 (−187) | 149.4 t (−32 %) | 10 499 s (−20 %) |
+
+(From the real sections every tower lost: 1 to 40 joints whole each.)
+Most floors raised do not pay: in round 2, 13 to 45 per tower were kept
+and 16 to 210 dropped (most ends left at a joint asking are left by an
+end's own roll or plane too, which no floor changes). One tower gained (30 → 39
+joints whole, 53.4 → 33.3 t), one is the same, six lost 5 to 32 joints
+whole each — a floor kept only where it paid at once misses the joints
+that need two family steps, or whose host's wider legs pay only with a
+neighbour's. Against the run by hand (510 joints whole, 132.4 t from the outlines;
+556, 135.8 t from the real sections) the loop gains 114 joints whole for
+17.4 t more steel with it (6.6 joints per tonne), 243 for 78.1 t without
+(3.1 per tonne); from the real sections 138 for 13.6 t (10.1 per tonne)
+against 325 for 85.5 t (3.8 per tonne). On by default as
+decided; the counts both ways are said here (open question 26).
+
+### Orient angles before each layout (question 21)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built 2026-12-10, in active development, not approved
+yet.) With `--orient-angles true` (the window's tick *Orient angles
+before each layout*), each round's level 3 file goes through Design ›
+Orient angles before its layout — the layout's own tool with its
+defaults, the rolls in the file replaced (in this run the program
+chooses the members' rolls as it chooses their sections; joint details
+given by hand are kept) — and each round says how many angles it
+turned. Most joints a fresh level 3 file leaves are ends lying off the
+face they bolt onto, by the generator's rolls; Orient angles lays them
+on it. Lay out joints and Orient angles themselves are unchanged.
+
+**Measured** (2026-12-10, the eight towers from their outlines (groups
+proposed) and from their real sections, as above, floors only where
+wider legs help in both):
+
+| Start | Orient angles | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|---|
+| outlines | off | 624 | 149.8 t | 14 571 s |
+| outlines | on | 1 338 (+714, ×2.1) | 161.6 t (+8 %) | 33 944 s (+133 %) |
+| real sections | off | 694 | 149.4 t | 10 499 s |
+| real sections | on | 1 425 (+731, ×2.1) | 152.0 t (+2 %) | 27 114 s (+158 %) |
+
+Every tower gained (+29 to +136 joints whole from the outlines, +50 to
++134 from the real sections), none lost. Already its first round — the
+real sections laid out once after Orient angles, no floor yet — has 1 249
+joints whole against 556 by hand. The
+turning itself takes 1 to 2 s a round (2 064 to 2 260 angles in round
+1, up to 37 in the later rounds); the time is the layout's: with the
+ends on their faces it plans and checks about four times as many ends
+in depth (layout 4 533 → 18 497 s of the runs' clock in all), about the
+same time per joint whole (23 → 25 s). The decision kept it on only at
+no more than a tenth more time: **off by default**, said (open question
+27). The estimate shown before a run counts the layout
+`ORIENT_LAYOUT_FACTOR` (3) times as long with the tick on (the runs
+from the outlines took up to 2.3 times the estimate without it; those
+from the real sections, estimated with it, 12 to 67 % of theirs).
+
+### Every default, the four starts (part E)
+
+**Measured** (2026-12-10, the eight towers, the graded library, their
+load tables and bolts, the layout's defaults of that day; floors only
+where wider legs help, Orient angles off, three rounds after the first
+layout, the stop after two rounds without gain; against the same tools
+run by hand — the sizer, then Lay out joints on its file; from the
+outlines a = their groups kept, b = groups proposed, c = no groups):
+
+| Start | By hand: joints whole, steel, time | Level 2 to 4: joints whole, steel, time | Rounds laid out |
+|---|---|---|---|
+| real sections | 556 of 6 551 (8.5 %), 135.8 t, 3 140 s | 694 (10.6 %), 149.4 t, 10 499 s | 32 |
+| outlines a (7 towers) | 332 of 5 717 (5.8 %), 114.1 t, 3 360 s | 432 (7.6 %), 129.1 t, 12 108 s | 28 |
+| outlines b | 510 of 6 691 (7.6 %), 132.4 t, 4 158 s | 624 (9.3 %), 149.8 t, 14 571 s | 31 |
+| outlines c | 514 of 6 691 (7.7 %), 138.0 t, 4 176 s | 586 (8.8 %), 157.4 t, 14 472 s | 30 |
+
+The loop's first round is the run by hand on every tower (the same
+joints whole, the same steel). It gains joints whole from every start
+(+14 % to +30 %) for 10 % to 14 % more member steel at about 3.3 to 3.6
+times the processor time; no member is above the target in any round.
+The eighth tower from its outline with its groups kept (a) is refused
+by both — its first choice's buckling mode returns to a joint held in
+one plane (question 25, the joint and its members named). Every run
+stayed under the estimate shown before it (at most 97 % of it), so the
+estimate's rates are kept.
 
 ## Later stages (ROADMAP O49)
 

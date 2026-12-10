@@ -125,6 +125,12 @@ pub struct Settings {
     /// members); none that wide: the group left as it is, said. Empty:
     /// none. Unlike [`Self::room`] the other groups are sized too.
     pub floors: BTreeMap<String, f64>,
+    /// (O49 question 23) Where the final run does not solve with the
+    /// chosen sections (a cycle's or the last two rounds' heavier
+    /// sections, never solved together), the groups not at the sections
+    /// last solved go back to them, by the buckling mode's members, until
+    /// it solves, said. Off: refused there, as until 2026-12-10.
+    pub final_solved: bool,
 }
 
 impl Default for Settings {
@@ -139,6 +145,7 @@ impl Default for Settings {
             room: BTreeMap::new(),
             release: true,
             floors: BTreeMap::new(),
+            final_solved: true,
         }
     }
 }
@@ -794,6 +801,10 @@ pub(crate) struct NotSolved {
     pub(crate) members: Vec<String>,
     pub(crate) around: Vec<String>,
     places: Vec<[f64; 3]>,
+    /// (O49 question 25) The joints the refusal names as moving most, in
+    /// its order, each with the members holding it and, where they all lie
+    /// in one line or one plane, that line or plane ([`Held`]).
+    pub(crate) held: Vec<Held>,
 }
 
 impl From<String> for NotSolved {
@@ -803,8 +814,140 @@ impl From<String> for NotSolved {
             members: Vec::new(),
             around: Vec::new(),
             places: Vec::new(),
+            held: Vec::new(),
         }
     }
+}
+
+/// (O49 question 25) A joint a buckling mode moves most, and how it is
+/// held: the members meeting there and, where their lines all lie in one
+/// line or one plane through it (within [`HELD_IN_PLANE_DEG`]), that line
+/// or plane in words — such a joint has no member to hold it out of that
+/// plane, and no section change gives it one.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Held {
+    pub(crate) joint: String,
+    pub(crate) members: Vec<String>,
+    /// The line or plane its members lie in, in words (none: they span
+    /// space).
+    pub(crate) plane: Option<String>,
+}
+
+impl Held {
+    /// "397S (held by 886P, 886Y, …, all in the horizontal plane z =
+    /// 12.00 m)".
+    pub(crate) fn words(&self) -> String {
+        let by = if self.members.is_empty() {
+            "held by no member".to_owned()
+        } else {
+            format!("held by {}", self.members.join(", "))
+        };
+        match &self.plane {
+            Some(p) => format!("{} ({by}, all {p})", self.joint),
+            None => format!("{} ({by})", self.joint),
+        }
+    }
+}
+
+/// (O49 question 23) The words opening the note of groups the final run
+/// took back to the sections last solved.
+pub const FINAL_TAKEN_BACK: &str = "the final run did not solve with the chosen sections";
+
+/// Members whose lines are within this angle of one plane (or of one line)
+/// through their joint are taken as lying in it, degrees: a tower's members
+/// meant to lie in one plane do within a fraction of a degree; the
+/// program's bound, not a standard's.
+pub(crate) const HELD_IN_PLANE_DEG: f64 = 1.0;
+
+/// How the joints `joints` of `model` are held ([`Held`]), in that order.
+pub(crate) fn held_of(model: &Model, joints: &[String]) -> Vec<Held> {
+    use ohl_core::geometry::vec3::{cross, dot, norm, scale, sub};
+    let tol = HELD_IN_PLANE_DEG.to_radians().sin();
+    joints
+        .iter()
+        .filter_map(|j| {
+            let n = model.nodes.iter().position(|x| &x.id == j)?;
+            let p = model.nodes[n].point;
+            let mut members = Vec::new();
+            let mut dirs: Vec<[f64; 3]> = Vec::new();
+            for m in &model.members {
+                let other = if m.i == n {
+                    m.j
+                } else if m.j == n {
+                    m.i
+                } else {
+                    continue;
+                };
+                members.push(m.id.clone());
+                let d = sub(model.nodes[other].point, p);
+                let l = norm(d);
+                if l > 1e-9 {
+                    dirs.push(scale(d, 1.0 / l));
+                }
+            }
+            let Some(&a) = dirs.first() else {
+                return Some(Held {
+                    joint: j.clone(),
+                    members,
+                    plane: None,
+                });
+            };
+            // The direction farthest from the first one's line: with it the
+            // plane's normal.
+            let far = dirs
+                .iter()
+                .map(|&d| (norm(cross(a, d)), d))
+                .max_by(|x, y| x.0.total_cmp(&y.0));
+            let plane = match far {
+                Some((s, _)) if s <= tol => {
+                    Some(format!("in one line through it (along {})", axis_words(a)))
+                }
+                Some((s, d)) => {
+                    let nrm = scale(cross(a, d), 1.0 / s);
+                    dirs.iter()
+                        .all(|&x| dot(x, nrm).abs() <= tol)
+                        .then(|| plane_words(nrm, p))
+                }
+                None => None,
+            };
+            Some(Held {
+                joint: j.clone(),
+                members,
+                plane,
+            })
+        })
+        .collect()
+}
+
+/// A direction in words: "x", "y" or "z" within [`HELD_IN_PLANE_DEG`] of
+/// that axis, else its components.
+fn axis_words(d: [f64; 3]) -> String {
+    let near = HELD_IN_PLANE_DEG.to_radians().cos();
+    for (k, name) in ["x", "y", "z"].iter().enumerate() {
+        if d[k].abs() >= near {
+            return (*name).to_owned();
+        }
+    }
+    format!("({:.2}, {:.2}, {:.2})", d[0], d[1], d[2])
+}
+
+/// The plane with normal `n` through `p` in words: an axis plane by its
+/// coordinate ("in the horizontal plane z = 12.00 m", "in the vertical
+/// plane x = 3.10 m"), else by its normal.
+fn plane_words(n: [f64; 3], p: [f64; 3]) -> String {
+    let near = HELD_IN_PLANE_DEG.to_radians().cos();
+    if n[2].abs() >= near {
+        return format!("in the horizontal plane z = {:.2} m", p[2]);
+    }
+    for (k, name) in ["x", "y"].iter().enumerate() {
+        if n[k].abs() >= near {
+            return format!("in the vertical plane {name} = {:.2} m", p[k]);
+        }
+    }
+    format!(
+        "in one plane through it (its normal ({:.2}, {:.2}, {:.2}))",
+        n[0], n[1], n[2]
+    )
 }
 
 /// The places of the joints `joints` of `model` (by id).
@@ -896,6 +1039,12 @@ pub(crate) fn forces(
                         FeError::Unstable { joints, .. }
                         | FeError::Implausible { joints, .. }
                         | FeError::Mechanism { joints, .. } => places_of(&model, joints),
+                        _ => Vec::new(),
+                    },
+                    held: match &e {
+                        FeError::Unstable { joints, .. }
+                        | FeError::Implausible { joints, .. }
+                        | FeError::Mechanism { joints, .. } => held_of(&model, joints),
                         _ => Vec::new(),
                     },
                 }
@@ -1874,6 +2023,49 @@ pub(crate) fn size_from(
                         if back.is_empty() {
                             back = all;
                         }
+                        // (O49 question 23) No group lighter than the
+                        // sections that solved, and still not solving (a
+                        // floor's wider legs, a group heavier): the groups
+                        // not at those sections go back to them — those of
+                        // the members the mode names, else those around,
+                        // else all of them — said; all back is the choice
+                        // that solved.
+                        if back.is_empty() && s.final_solved {
+                            let differ: Vec<usize> = (0..groups.len())
+                                .filter(|&g| choice[g] != solved[g])
+                                .collect();
+                            let of = |ids: &[String]| -> Vec<usize> {
+                                let mut out: Vec<usize> = ids
+                                    .iter()
+                                    .filter_map(|m| group_of.get(m.as_str()).copied())
+                                    .filter(|g| differ.contains(g))
+                                    .collect();
+                                out.sort_unstable();
+                                out.dedup();
+                                out
+                            };
+                            let mut to_solved = of(&e.members);
+                            if to_solved.is_empty() {
+                                to_solved = of(&e.around);
+                            }
+                            if to_solved.is_empty() {
+                                to_solved = differ;
+                            }
+                            if !to_solved.is_empty() {
+                                progress(&format!(
+                                    "round {}: {} group(s) back to the sections that solved (the \
+                                     structure did not solve with them, none lighter)",
+                                    r + 1,
+                                    to_solved.len()
+                                ));
+                                for g in to_solved {
+                                    steps[g].push((choice[g].clone(), solved[g].clone()));
+                                    taken.insert(g);
+                                    choice[g] = solved[g].clone();
+                                }
+                                continue;
+                            }
+                        }
                         if back.is_empty() {
                             return Err(format!(
                                 "{} — with the sections chosen in round {r} (the structure as it \
@@ -2126,10 +2318,71 @@ pub(crate) fn size_from(
     // The final run: a full analysis with the chosen sections.
     progress("the final run with the chosen sections");
     let (before_run, _) = full_run(input, input.text, budget)?;
-    let (mut text, mut removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
-    let (mut after_run, _) = full_run(input, &text, budget)?;
+    // (O49 question 23) The final choice is one the structure solves with:
+    // a cycle's or the last two rounds' heavier sections (or the last
+    // round's choice) were never solved together; where the final run does
+    // not solve, the groups not at the sections last solved go back to
+    // them — those of the members its buckling mode names, else those
+    // meeting at the joints it moves most, else all of them — each step
+    // said, until it solves (all back: the choice last solved).
+    let mut final_back: Vec<usize> = Vec::new();
+    let (mut text, mut removed, mut after) = loop {
+        let (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
+        let (run, _) = full_run(input, &text, budget)?;
+        let words = match usages(&run) {
+            Ok(u) => break (text, removed, u),
+            Err(w) => w,
+        };
+        let differ: Vec<usize> = (0..groups.len())
+            .filter(|&g| choice[g] != solved[g])
+            .collect();
+        if !s.final_solved {
+            return Err(words);
+        }
+        if differ.is_empty() {
+            return Err(format!(
+                "{words} (with the sections the sizer's forces last solved with: its forces and \
+                 the final run's analysis disagree)"
+            ));
+        }
+        let of = |ids: &[String]| -> Vec<usize> {
+            let mut out: Vec<usize> = ids
+                .iter()
+                .filter_map(|m| group_of.get(m.as_str()).copied())
+                .filter(|g| differ.contains(g))
+                .collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        };
+        let mut back = match forces(input, &text, budget) {
+            Err(e) => {
+                let named = of(&e.members);
+                if named.is_empty() {
+                    of(&e.around)
+                } else {
+                    named
+                }
+            }
+            Ok(_) => Vec::new(),
+        };
+        if back.is_empty() {
+            back = differ;
+        }
+        progress(&format!(
+            "the final run did not solve with the chosen sections ({words}): {} group(s) back to \
+             the sections last solved",
+            back.len()
+        ));
+        for g in back {
+            steps[g].push((choice[g].clone(), solved[g].clone()));
+            choice[g] = solved[g].clone();
+            if !final_back.contains(&g) {
+                final_back.push(g);
+            }
+        }
+    };
     let before = usages(&before_run)?;
-    let mut after = usages(&after_run)?;
     // A member taken along whose check fails with the larger bolt (its net
     // section with the larger hole): it keeps its bolts, said; once.
     if !taken.is_empty() {
@@ -2152,7 +2405,7 @@ pub(crate) fn size_from(
         if more {
             (taken, stops) = along(&frozen);
             (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
-            after_run = full_run(input, &text, budget)?.0;
+            let after_run = full_run(input, &text, budget)?.0;
             after = usages(&after_run)?;
         }
     }
@@ -2400,6 +2653,23 @@ pub(crate) fn size_from(
     let mut notes = Vec::new();
     if f_first.model.capacity_plugin.is_none() {
         notes.push(SIMPLE_NOTE.to_owned());
+    }
+    if !final_back.is_empty() {
+        notes.push(format!(
+            "{FINAL_TAKEN_BACK} (the rounds' choices put together: {}): {} group(s) went back to \
+             the sections last solved ({}), said on each",
+            match &settled {
+                Settled::Settled => "the last round's".to_owned(),
+                Settled::Cycle(_) => "a cycle's heavier sections".to_owned(),
+                Settled::NotSettled(_) => "the last two rounds' heavier sections".to_owned(),
+            },
+            final_back.len(),
+            final_back
+                .iter()
+                .map(|&g| groups[g].name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     if let Some(why) = &last.limits_note {
         notes.push(format!(

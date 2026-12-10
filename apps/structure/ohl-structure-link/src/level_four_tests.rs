@@ -20,18 +20,14 @@ fn table() -> ohl_structure_loads::LoadTable {
     .unwrap()
 }
 
-/// The bent plate's joint, its horizontals' orientation given the way
-/// round any angle of their family takes it (the sizer tries the example
-/// library's angles, not all of which the model takes as symmetric).
-fn over() -> String {
-    OVER.replace("orientation = \"y+z-\"", "orientation = \"z-y+\"")
-}
-
 fn go(settings: &Settings) -> Result<LevelFour, String> {
     let lib = library();
     let bolts = Default::default();
     let table = table();
-    let text = over();
+    // The bent plate's joint as it is: its horizontals' mirrored
+    // orientation taken by every equal angle the sizer tries (their legs
+    // alike within the model's tolerance since 2026-12-10).
+    let text = OVER.to_owned();
     let t = StructureType::parse(std::path::Path::new("over.ohls"), &text).unwrap();
     let layout = LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
@@ -117,6 +113,95 @@ fn the_loop_stops_after_rounds_that_gain_no_joint() {
     }
 }
 
+/// (Question 22) Wider legs help only an end left for a fit, a clash or no
+/// room; with the floors only there, a floor that did not pay is dropped
+/// (said) and the run still ends with its best round; with them off the
+/// rounds are the rule before's, the same each time.
+#[test]
+fn floors_only_where_wider_legs_help() {
+    use crate::left_reasons::LeftReason as R;
+    for r in [
+        R::NotFitAfter,
+        R::BoltsOffFlange,
+        R::Clash,
+        R::ClashLeft,
+        R::PlateRunsInto,
+        R::PullBack,
+    ] {
+        assert!(widening_helps(r), "{r:?}");
+    }
+    for r in [
+        R::LegOffFlange,
+        R::AxisOutOfFace,
+        R::LegIntoFlange,
+        R::InnerFace,
+        R::TooShort,
+        R::PartnerLeft,
+        R::BoltsJoinNothing,
+        R::GivenByHand,
+        R::Form,
+        R::PlateNotHeld,
+        R::Other,
+    ] {
+        assert!(!widening_helps(r), "{r:?}");
+    }
+    let before = Settings {
+        floors_where_helps: false,
+        ..Settings::default()
+    };
+    let a = go(&before).unwrap();
+    let b = go(&before).unwrap();
+    assert_eq!(a.text, b.text);
+    let helps = go(&Settings {
+        floors_where_helps: true,
+        ..before
+    })
+    .unwrap();
+    assert!(helps.rounds.len() <= a.rounds.len() + 1, "{helps:?}");
+    assert!(
+        helps
+            .rounds
+            .iter()
+            .all(|x| x.whole <= helps.rounds[helps.best].whole)
+    );
+    if helps.rounds.len() > 2 {
+        assert!(
+            helps
+                .notes
+                .iter()
+                .any(|n| n.contains("floor(s) raised for it kept")),
+            "{:?}",
+            helps.notes
+        );
+    }
+}
+
+/// (Question 21) Orient angles before each layout: each round says the
+/// angles it turned, and the run ends with its best round as before; off
+/// (the default), no round turns an angle.
+#[test]
+fn orient_angles_before_each_layout() {
+    let off = go(&Settings::default()).unwrap();
+    assert!(!off.notes.iter().any(|n| n.contains("Orient angles")));
+    let on = go(&Settings {
+        orient: true,
+        ..Settings::default()
+    })
+    .unwrap();
+    assert!(
+        on.notes
+            .iter()
+            .any(|n| n.starts_with("round 1: Orient angles")),
+        "{:?}",
+        on.notes
+    );
+    assert!(
+        on.rounds
+            .iter()
+            .all(|x| x.whole <= on.rounds[on.best].whole)
+    );
+}
+
 /// The estimate in words: under a minute in seconds, else minutes and
 /// seconds.
 #[test]
@@ -153,6 +238,7 @@ fn the_time_limit_and_the_estimate() {
     .unwrap_err();
     assert!(e.contains("time limit"), "{e}");
     let t = StructureType::parse(std::path::Path::new("over.ohls"), OVER).unwrap();
-    assert!(estimate(&t, 3) > estimate(&t, 0));
-    assert!(estimate(&t, 0) > 0.0);
+    assert!(estimate(&t, 3, false) > estimate(&t, 0, false));
+    assert!(estimate(&t, 0, false) > 0.0);
+    assert!(estimate(&t, 3, true) > estimate(&t, 3, false));
 }

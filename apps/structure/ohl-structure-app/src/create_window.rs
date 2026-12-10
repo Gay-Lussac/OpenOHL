@@ -54,8 +54,9 @@ struct Job {
 }
 
 /// (O49 stage 4) What a level 2 → 4 run is worked out with: the
-/// settings, the rounds, the time limit (minutes).
-pub type Level4Key = (Settings, usize, u32);
+/// settings, the rounds, the time limit (minutes), Orient angles first
+/// (question 21), the floors only where wider legs help (question 22).
+pub type Level4Key = (Settings, usize, u32, bool, bool);
 
 /// A level 2 → 4 run's answer, for the file's revision and its key.
 pub struct Level4Result {
@@ -93,6 +94,11 @@ pub struct CreateWindow {
     pub rounds: usize,
     /// Its time limit, minutes.
     pub limit_min: u32,
+    /// (Question 21) Orient angles before each layout.
+    pub orient: bool,
+    /// (Question 22) Floors only where wider legs help, kept where they
+    /// paid.
+    pub floors_where_helps: bool,
     /// Its answer.
     pub level4: Option<Level4Result>,
     job4: Option<Job4>,
@@ -111,7 +117,13 @@ impl CreateWindow {
 
     /// The level 2 → 4 run's key now.
     pub fn level4_key(&self) -> Level4Key {
-        (self.settings.clone(), self.rounds, self.limit_min)
+        (
+            self.settings.clone(),
+            self.rounds,
+            self.limit_min,
+            self.orient,
+            self.floors_where_helps,
+        )
     }
 }
 
@@ -148,6 +160,8 @@ impl StructureApp {
             to_level_4: false,
             rounds: level_four::DEFAULT_ROUNDS,
             limit_min: (level_four::DEFAULT_TIME_LIMIT.as_secs() / 60) as u32,
+            orient: level_four::ORIENT,
+            floors_where_helps: level_four::FLOORS_WHERE_HELPS,
             level4: None,
             job4: None,
         });
@@ -180,6 +194,8 @@ impl StructureApp {
             create: w.settings.clone(),
             rounds: w.rounds,
             time_limit: std::time::Duration::from_secs(u64::from(w.limit_min) * 60),
+            orient: w.orient,
+            floors_where_helps: w.floors_where_helps,
             ..level_four::Settings::default()
         };
         let cancel = CancelToken::new();
@@ -385,7 +401,7 @@ impl StructureApp {
         let estimate = self
             .file
             .as_ref()
-            .map(|f| level_four::estimate(f.structure(), w.rounds));
+            .map(|f| level_four::estimate(f.structure(), w.rounds, w.orient));
         let busy = w.job.is_some() || w.job4.is_some();
         let mut open = true;
         let mut run = false;
@@ -415,6 +431,7 @@ impl StructureApp {
                     &mut w.to_level_4,
                     &mut w.rounds,
                     &mut w.limit_min,
+                    (&mut w.orient, &mut w.floors_where_helps),
                     estimate,
                     w.level4.as_ref().map(|r| &r.run),
                 );
@@ -610,6 +627,29 @@ impl StructureApp {
     }
 }
 
+/// (O49 question 21) What *Orient angles before each layout* does.
+const ORIENT_HELP: &str = "On: before each layout, Design › Orient angles turns the angles of \
+     the round's level 3 file from the tower's shape and its joints' planes (its own defaults; \
+     the rolls in the file are replaced — in this run the program chooses the members' rolls \
+     as it chooses their sections; joint details given by hand are kept). Most joints a fresh \
+     level 3 file leaves are ends lying off the face they bolt onto. Each round says the \
+     angles it turned. Off: the rolls as the file gives them. Measured on eight real towers \
+     (every tower gained): from their outlines 1 338 instead of 624 joints whole, 161.6 instead \
+     of 149.8 t of member steel; from their real sections 1 425 instead of 694, 152.0 instead \
+     of 149.4 t; about 2.3 to 2.6 times the processor time (the layout plans many more ends \
+     in depth).";
+
+/// (O49 question 22) What *Floors only where wider legs help* does.
+const FLOORS_HELP: &str = "On: a joint left asks its host member wider legs only where wider \
+     legs can help — an end left for a bolt or an edge distance that does not fit, a clash, \
+     or no room (not for an end's own roll, plane or length, a form, or a value given by \
+     hand) — and a floor is kept into the next round only where its joints laid out better \
+     (fewer ends left); a floor that did not pay is dropped and its member not asked again in \
+     the run (said). Off: every joint left asks, every floor is kept. Measured on eight real \
+     towers: from their outlines 624 instead of 753 joints whole, 149.8 instead of 210.5 t of \
+     member steel (−5 % time); from their real sections 694 instead of 881, 149.4 instead of \
+     221.3 t (−20 % time).";
+
 /// (O49 stage 4) Section 5: lay out the joints too — the tick, the rounds,
 /// the time limit, the estimate before the run and the last run's time.
 fn level4_setup(
@@ -617,13 +657,14 @@ fn level4_setup(
     on: &mut bool,
     rounds: &mut usize,
     limit_min: &mut u32,
+    (orient, floors_where_helps): (&mut bool, &mut bool),
     estimate: Option<f64>,
     last: Option<&LevelFour>,
 ) {
     let help = "On: one run creates the members (as above; a structure whose members all have a section \
          is sized instead), lays out every joint (Lay out joints, with the settings its window \
-         starts with), and then loops: each joint left not whole asks room — the member its ends \
-         bolt onto gets a floor, legs one millimetre wider than now (the next wider legs of its \
+         starts with), and then loops: each joint left not whole (with the tick below, only for a reason \
+         wider legs can help) asks room — the member its ends bolt onto gets a floor, legs one millimetre wider than now (the next wider legs of its \
          family) — the members are sized again with the floors (every group, the floored ones \
          only from wider sections) and the joints laid out again. It stops when every joint is \
          whole, after two rounds in a row that gain no joint whole, when no new floor is asked or \
@@ -655,17 +696,29 @@ fn level4_setup(
             );
             ui.add(egui::DragValue::new(limit_min).range(1..=1440));
         });
+                ui.checkbox(orient, "Orient angles before each layout")
+                    .on_hover_text(ORIENT_HELP);
+                ui.checkbox(floors_where_helps, "Floors only where wider legs help")
+                    .on_hover_text(FLOORS_HELP);
                 if let Some(e) = estimate {
                     ui.label(
                         egui::RichText::new(format!(
                             "Estimated: at most about {} of processor time with every round (the \
                      rates measured on eight real towers from level 2 to 4: per member {:.2} s \
-                     creating, {:.2} s sizing, per joint {:.2} s laying out); the loop often \
+                     creating, {:.2} s sizing, per joint {:.2} s laying out{}); the loop often \
                      ends sooner (it stops after two rounds in a row that gain no joint whole).",
                             level_four::duration_words(e),
                             level_four::CREATE_S_PER_MEMBER,
                             level_four::SIZE_S_PER_MEMBER,
-                            level_four::LAYOUT_S_PER_JOINT
+                            level_four::LAYOUT_S_PER_JOINT,
+                            if *orient {
+                                format!(
+                                    ", {:.0} times that with Orient angles first",
+                                    level_four::ORIENT_LAYOUT_FACTOR
+                                )
+                            } else {
+                                String::new()
+                            }
                         ))
                         .small(),
                     );

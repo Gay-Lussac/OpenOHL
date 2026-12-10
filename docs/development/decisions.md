@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided: equal legs within a tolerance in the frame analysis; the structure work on hold after it)
+
+- **Decision (2026-12-10):** "Yes go ahead but we'll put the structure
+  part on hold after that to focus on the line design for a bit" — on the
+  core question asked in the member sizer's part C (roadmap O49): the
+  frame analysis takes a section's two legs as alike — a mirrored
+  `orientation` then swaps them instead of being refused — where iy and
+  iz (and wy and wz where given) agree within a millionth of the larger
+  (`model::LEGS_ALIKE`), not only where they are exactly equal. **Built
+  2026-12-10** (no format change): a library's equal angle has iy and iz
+  worked out from its outline, which may differ in their last digits; a
+  real unequal angle differs by percents and is still refused; swapping
+  legs alike within the tolerance changes the bending stiffness by at
+  most a millionth. In the example library five sections are taken alike
+  now and not before (equal angles single, double, cross and invented,
+  and a regular polygonal pole), none other; every model of the examples
+  and of the structure analysis benchmarks reads to the same model as
+  before (a test), so solves the same. After this part the structure work
+  is on hold.
+
 ## 2026-12-10 (built: working on chosen routes, phase W; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with
@@ -211,6 +231,51 @@ Item 14's questions 17–19 taken as recommended under the standing direction
 is near read the routes not chosen within their reach, read-only; a shared
 tower carries the other routes' loads; phase W after C2, before R1).
 
+## 2026-12-09 (decided: the member sizer's questions 21 to 25, each as recommended; O49 part E)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part D of the member sizer left (roadmap O49):
+  - **Question 21:** Orient angles runs in the loop from level 2 to
+    level 4 before each layout, on by default — measured on the eight
+    towers first (outlines and real sections), kept on only if it gains
+    whole joints with no loss at no more than a tenth more time.
+    **Built 2026-12-10**, off by default (`--orient-angles true`, the
+    window's tick): on the eight towers from their outlines 624 → 1 338
+    joints whole, none lost, but processor time +133 % (the layout plans
+    many more ends in depth); from their real sections 694 → 1 425,
+    +158 % — above the tenth (open question 27).
+  - **Question 22:** a floor is asked only for reasons wider legs can help
+    (a bolt or an edge distance that does not fit, a clash, no room) and
+    kept only where its joint laid out better — measured (joints whole,
+    steel, rounds, time). **Built 2026-12-10**, on by default
+    (`--floors-where-helps false` gives the rule before): a floor is
+    judged after the next layout, kept where its joints' ends left are
+    fewer, else dropped and its member not asked again in the run. On the
+    eight towers from their outlines: 753 → 624 joints whole, 210.5 →
+    149.8 t of member steel, processor time −5 %; from their real
+    sections 881 → 694 and 221.3 → 149.4 t, −20 % (open question 26).
+  - **Question 23:** a round's sizing whose final run does not solve is
+    traced in the sizer and fixed if a fault; until then the rounds so
+    far are kept, said. **Built 2026-12-10** (`--no-final-solved` gives
+    the rule before): a fault — a cycle's heaviest sections (or the last
+    two choices' heavier ones) were never solved together; where the
+    final run does not solve with them, the groups not at the sections
+    last solved go back to them until it solves, said. On the two
+    private towers it stopped, one group went back each and the loop
+    ran its four rounds (89 → 132 and 79 → 95 joints whole). The same
+    within a round where no group is lighter than the sections that
+    solved (before: refused, "no lighter group left to take back").
+  - **Question 24:** the stop after **two** rounds in a row without gain
+    is kept (recorded as decided, replacing "one" of question 20).
+  - **Question 25:** where the buckling mode of Create the members' first
+    choice keeps returning to the same joints, refused at once, naming the
+    joints, the members holding them and their plane (that bracing is the
+    designer's). **Built 2026-12-10** (`--heavier-every-try` gives the rule
+    before): refused where the mode returns to a joint held only in one
+    line or one plane; on the one private tower whose first choice does
+    not solve, refused at the third try instead of the twelfth, processor
+    time −48 %.
 ## 2026-12-09 (decided: the joint layout's open question 71, as recommended; L34)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
