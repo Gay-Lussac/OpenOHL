@@ -859,7 +859,8 @@ fn schema_3_brought_to_4() {
     }
     let net = Network::connect(&url).unwrap();
     assert_eq!(net.schema().unwrap(), ohl_store_pg::schema::SCHEMA);
-    assert_eq!(net.rights_rev().unwrap(), 0);
+    // Schema 9 (C2) renames a shipped role: the rights' revision moved on.
+    assert_eq!(net.rights_rev().unwrap(), 1);
     let d = net.rights().unwrap();
     let rights = d.compile("old", &ohl_session::rights::NoModels);
     assert_eq!(rights.model_role("A"), Some(Role::Designer));

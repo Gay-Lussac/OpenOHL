@@ -37,7 +37,22 @@
 //!   following a whole model) is granted only by a scope of the whole line
 //!   or the network, and denied by any deny that may touch the line;
 //! - the network itself ([`Target::Network`]: users, groups, roles,
-//!   assignments, the audit) only by a scope of the network.
+//!   assignments, the audit) only by a scope of the network;
+//! - a route as a whole ([`Target::Route`]: its owner group, built and
+//!   protected, its admin passing its protection; C2 of the one
+//!   country-wide model, 2026-12-10) only by a scope of that route whole,
+//!   its line or the network, and denied by any deny that may touch it;
+//! - **a section, jumper or spacer on several routes** (two routes on the
+//!   same towers, a section leaving a branching tower) is edited, made or
+//!   removed only with the permission **on each of its routes** — a grant
+//!   on one of them is not enough (seeing it: any one); towers keep phase
+//!   8's rules ([`crate::shared`]).
+//!
+//! Since C2 (2026-12-10) the shipped role `line_admin` is **`route_admin`**
+//! (its permissions unchanged; network schema 9 renames it, and
+//! [`role_alias`] takes the old name for one release). The routes' own
+//! settings — owner group, built, protected ([`RouteSettings`]) — are kept
+//! with the rights and changed by [`RightsCommand::SetRoute`].
 //!
 //! What resolves scopes against a model (the members of a route's part,
 //! the lines a region lies on) is the caller's: [`Resolve`].
@@ -188,7 +203,7 @@ pub const SHIPPED_ROLES: [(&str, &[Permission]); 6] = {
             &[See, Edit, Create, Delete, Review, Lock],
         ),
         (
-            "line_admin",
+            "route_admin",
             &[
                 See,
                 Edit,
@@ -224,7 +239,64 @@ pub fn network_role(role: Role) -> &'static str {
     match role {
         Role::Viewer => "viewer",
         Role::Designer => "designer",
-        Role::Admin => "line_admin",
+        Role::Admin => "route_admin",
+    }
+}
+
+/// A role's name as given: the shipped `line_admin` of before C2
+/// (2026-12-10) is `route_admin` (accepted for one release); any other
+/// name as it is.
+pub fn role_alias(name: &str) -> &str {
+    if name == "line_admin" {
+        "route_admin"
+    } else {
+        name
+    }
+}
+
+/// The kinds edited only with the permission on each of their routes when
+/// they are on several (C2, the section rule of the one country-wide
+/// model's item 5).
+pub const ON_EACH_ROUTE: [Kind; 3] = [Kind::Section, Kind::Jumper, Kind::Spacer];
+
+/// A route's own settings on a network (C2, 2026-12-10; ADR-0013, *One
+/// country-wide model*): kept with the rights, changed by
+/// [`RightsCommand::SetRoute`]. A route without a row has none of them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RouteSettings {
+    /// The model (line) the route is on.
+    pub line: String,
+    /// The group owning it (told when its results go out of date).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_group: Option<String>,
+    /// Built: its objects change on main only through an approved review
+    /// or by its route admin (as protected).
+    #[serde(default)]
+    pub built: bool,
+    /// Protected: its objects change on main only through an approved
+    /// review or by its route admin.
+    #[serde(default)]
+    pub protected: bool,
+    /// Who set them last.
+    #[serde(default)]
+    pub by: String,
+}
+
+impl RouteSettings {
+    /// Built or protected: changed on main only through an approved review
+    /// or by its route admin.
+    pub fn guarded(&self) -> bool {
+        self.built || self.protected
+    }
+
+    /// "built", "protected", "built and protected" (none: "").
+    pub fn guard_word(&self) -> &'static str {
+        match (self.built, self.protected) {
+            (true, true) => "built and protected",
+            (true, false) => "built",
+            (false, true) => "protected",
+            (false, false) => "",
+        }
     }
 }
 
@@ -535,8 +607,18 @@ pub struct Placement<'a> {
 pub enum Target<'a> {
     /// The network's own rows: users, groups, roles, assignments, audit.
     Network,
-    /// A line as a whole (its branches, merges, rollbacks; followed whole).
+    /// A line as a whole (its branches, merges, rollbacks; followed whole);
+    /// on the one country-wide model, the whole model.
     Line(&'a str),
+    /// A route as a whole (C2, 2026-12-10): its owner group, built and
+    /// protected; its admin changes its objects on main while it is built
+    /// or protected. Later a route's tag and export (C4, C6).
+    Route {
+        /// The line (model) it is on.
+        line: &'a str,
+        /// The route.
+        route: &'a str,
+    },
     /// An object of a line (its main branch's place and routes).
     Object {
         /// The line.
@@ -634,6 +716,8 @@ pub struct RightsData {
     pub groups: BTreeMap<String, BTreeSet<String>>,
     /// Every assignment.
     pub assignments: Vec<Assignment>,
+    /// The routes' own settings, by route id (unique in the network; C2).
+    pub routes: BTreeMap<String, RouteSettings>,
     /// The rights' revision (each change of them adds one).
     pub rev: i64,
 }
@@ -648,6 +732,16 @@ impl RightsData {
                 .collect(),
             ..Self::default()
         }
+    }
+
+    /// The routes of model `line` that are built or protected (changed on
+    /// main only through an approved review or by their route admins).
+    pub fn guarded_routes(&self, line: &str) -> BTreeMap<&str, &RouteSettings> {
+        self.routes
+            .iter()
+            .filter(|(_, r)| r.line == line && r.guarded())
+            .map(|(id, r)| (id.as_str(), r))
+            .collect()
     }
 
     /// The groups `user` is a member of.
@@ -841,6 +935,22 @@ impl Compiled {
                     self.whole_line(l)
                 }
             }
+            // A route whole: granted by a scope of it whole (or of its
+            // line, or the network); denied by any deny that may touch it.
+            Target::Route { line, route } => {
+                let route_ok = s.route.as_deref().is_none_or(|r| r == *route);
+                if deny {
+                    self.line_ok(Some(line)) && route_ok
+                } else {
+                    self.line_ok(Some(line))
+                        && route_ok
+                        && s.from_structure.is_none()
+                        && s.region.is_none()
+                        && s.kind.is_none()
+                        && s.object.is_none()
+                        && s.library_kind.is_none()
+                }
+            }
             Target::Library {
                 line,
                 kind,
@@ -973,14 +1083,45 @@ impl UserRights {
 
     fn raw(&self, p: Permission, t: &Target) -> bool {
         self.active
-            && self
-                .grants
-                .iter()
-                .any(|g| g.perms.contains(p) && g.covers(t, p, false))
+            && self.granted(p, t)
             && !self
                 .denies
                 .iter()
                 .any(|d| d.perms.contains(p) && d.covers(t, p, true))
+    }
+
+    /// A grant of `p` covers `t` — for a section, jumper or spacer on
+    /// several routes and any permission but `see`, on **each** of its
+    /// routes (C2, the one country-wide model's item 5): for every route,
+    /// a grant whose scope names no route or that route, covering the
+    /// object as if it were on that route only.
+    fn granted(&self, p: Permission, t: &Target) -> bool {
+        match t {
+            Target::Object { line, kind, id, at }
+                if p != Permission::See && at.routes.len() > 1 && ON_EACH_ROUTE.contains(kind) =>
+            {
+                at.routes.iter().all(|r| {
+                    let alone = Target::Object {
+                        line,
+                        kind: *kind,
+                        id,
+                        at: Placement {
+                            bounds: at.bounds,
+                            routes: std::slice::from_ref(r),
+                        },
+                    };
+                    self.grants.iter().any(|g| {
+                        g.perms.contains(p)
+                            && g.scope.route.as_deref().is_none_or(|x| x == r)
+                            && g.covers(&alone, p, false)
+                    })
+                })
+            }
+            _ => self
+                .grants
+                .iter()
+                .any(|g| g.perms.contains(p) && g.covers(t, p, false)),
+        }
     }
 
     /// Why (or why not): the assignments granting and denying `p` on `t`.
@@ -1398,6 +1539,22 @@ pub enum RightsCommand {
     Unassign {
         /// Its number.
         id: i64,
+    },
+    /// C2 (2026-12-10): a route's own settings — its owner group (its route
+    /// admin: manage rights on the route whole), built or protected (lock
+    /// on the route whole). What is not given stays as it is.
+    SetRoute {
+        /// The route (its line found).
+        route: String,
+        /// The owning group (an empty name: none).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        owner_group: Option<String>,
+        /// Built (true) or in design (false).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        built: Option<bool>,
+        /// Protected (true) or not (false).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        protected: Option<bool>,
     },
     /// Phase 13: a user's personal invitation made again (network admins):
     /// every older one of that user refused from now on, the user let go

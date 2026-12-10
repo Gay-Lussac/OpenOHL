@@ -281,6 +281,12 @@ pub enum NetworkCommand {
         /// before the history is read again.
         #[arg(long, default_value_t = 0)]
         log_edits: usize,
+        /// C2: also route-scoped rights (a user `bench-routes`, designer on
+        /// every route of the model, one assignment each) and every route
+        /// protected (the admin's edits, the designer's refused; the
+        /// protection taken off at the end).
+        #[arg(long)]
+        routes: bool,
     },
     /// Phase 13: back the network up into a new folder (network admins;
     /// runs beside the server): PostgreSQL's dump (custom format) in one
@@ -813,6 +819,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             line,
             rounds,
             log_edits,
+            routes,
         } => {
             let report =
                 crate::network_bench_model::bench(&crate::network_bench_model::ModelBench {
@@ -821,6 +828,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     line,
                     rounds,
                     log_edits,
+                    routes,
                 })?;
             println!(
                 "{}",

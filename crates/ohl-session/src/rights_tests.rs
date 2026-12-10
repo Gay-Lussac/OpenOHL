@@ -89,9 +89,9 @@ fn shipped_roles_hold_the_adr_permissions() {
     assert!(!p("designer").contains(Permission::Review));
     assert!(p("checker").contains(Permission::Review) && !p("checker").contains(Permission::Edit));
     assert!(p("library_maintainer").contains(Permission::Lock));
-    assert_eq!(p("line_admin"), Perms::ALL);
+    assert_eq!(p("route_admin"), Perms::ALL);
     assert_eq!(p("network_admin"), Perms::ALL);
-    assert_eq!(network_role(Role::Admin), "line_admin");
+    assert_eq!(network_role(Role::Admin), "route_admin");
     for perm in Permission::ALL {
         assert_eq!(Permission::parse(perm.as_str()), Some(perm));
     }
@@ -182,7 +182,7 @@ fn a_deny_wins_whatever_the_order() {
     // A deny of the viewer role takes see, and so every permission
     // needing it, but leaves a lock.
     let d = data(vec![
-        grant(1, "user:ann", "line_admin", Scope::line("B")),
+        grant(1, "user:ann", "route_admin", Scope::line("B")),
         deny(2, "user:ann", Some("viewer"), costs),
     ]);
     let ann = d.compile("ann", &NoModels);
@@ -347,7 +347,7 @@ fn the_line_and_the_network_as_wholes() {
     let mut kinds = Scope::line("A");
     kinds.kind = Some("structure".into());
     let d = data(vec![
-        grant(1, "user:ann", "line_admin", Scope::line("A")),
+        grant(1, "user:ann", "route_admin", Scope::line("A")),
         grant(2, "user:bob", "designer", kinds),
         grant(3, "user:cid", "network_admin", Scope::network()),
     ]);
@@ -373,11 +373,11 @@ fn the_line_and_the_network_as_wholes() {
     assert!(cid.manages(&Scope::line("B")));
     // A deny of managing a part of A takes managing A whole.
     let d = data(vec![
-        grant(1, "user:ann", "line_admin", Scope::line("A")),
+        grant(1, "user:ann", "route_admin", Scope::line("A")),
         deny(
             2,
             "user:ann",
-            Some("line_admin"),
+            Some("route_admin"),
             Scope {
                 line: Some("A".into()),
                 kind: Some("section".into()),
@@ -547,7 +547,7 @@ fn property_random_assignments() {
         "designer",
         "checker",
         "library_maintainer",
-        "line_admin",
+        "route_admin",
         "odd",
     ];
     let world = world();
@@ -848,4 +848,221 @@ fn a_region_whose_edges_cross_is_refused() {
     };
     assert!(region(l_shape).check().is_ok());
     assert!(region(bow).check().is_err());
+}
+
+fn on_routes<'a>(kind: Kind, id: &'a str, routes: &'a [String]) -> Target<'a> {
+    Target::Object {
+        line: "A",
+        kind,
+        id,
+        at: Placement {
+            bounds: Some(Bounds::new([5.0, 5.0], [6.0, 6.0])),
+            routes,
+        },
+    }
+}
+
+fn route_scope(r: &str) -> Scope {
+    Scope {
+        line: Some("A".into()),
+        route: Some(r.into()),
+        ..Scope::default()
+    }
+}
+
+/// C2 (the one country-wide model's item 5): a section, jumper or spacer
+/// on several routes is edited, made or removed only with the permission
+/// on each of its routes; seen with any one. A structure on several routes
+/// keeps phase 8's rule (any of its routes); an object on one route as
+/// before.
+#[test]
+fn a_section_on_several_routes_needs_edit_on_each() {
+    let both: Vec<String> = vec!["R1".into(), "R2".into()];
+    let one: Vec<String> = vec!["R1".into()];
+    // ann: designer on R1 only; bob: designer on R1 and on R2; cid:
+    // designer on R1, viewer on R2.
+    let d = data(vec![
+        grant(1, "user:ann", "designer", route_scope("R1")),
+        grant(2, "user:bob", "designer", route_scope("R1")),
+        grant(3, "user:bob", "designer", route_scope("R2")),
+        grant(4, "user:cid", "designer", route_scope("R1")),
+        grant(5, "user:cid", "viewer", route_scope("R2")),
+    ]);
+    let (ann, bob, cid) = (
+        d.compile("ann", &NoModels),
+        d.compile("bob", &NoModels),
+        d.compile("cid", &NoModels),
+    );
+    for kind in ON_EACH_ROUTE {
+        let shared = on_routes(kind, "S1", &both);
+        let alone = on_routes(kind, "S2", &one);
+        for p in [Permission::Edit, Permission::Create, Permission::Delete] {
+            assert!(!ann.allows(p, &shared), "{kind:?} {p:?}");
+            assert!(bob.allows(p, &shared), "{kind:?} {p:?}");
+            assert!(!cid.allows(p, &shared), "{kind:?} {p:?}");
+            assert!(ann.allows(p, &alone) && cid.allows(p, &alone));
+        }
+        // Seen with any one of its routes.
+        for u in [&ann, &bob, &cid] {
+            assert!(u.allows(Permission::See, &shared));
+        }
+    }
+    // A tower on both routes: any of them (phase 8's rules decide the
+    // rest).
+    let tower = on_routes(Kind::Structure, "T1", &both);
+    assert!(ann.allows(Permission::Edit, &tower));
+    // A grant naming no route (the line, the network, a region holding
+    // it, a kind) covers every route at once.
+    let d = data(vec![
+        grant(1, "user:ann", "designer", Scope::line("A")),
+        grant(
+            2,
+            "user:bob",
+            "designer",
+            Scope {
+                region: Some(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]),
+                ..Scope::default()
+            },
+        ),
+        grant(
+            3,
+            "user:cid",
+            "designer",
+            Scope {
+                line: Some("A".into()),
+                kind: Some("section".into()),
+                ..Scope::default()
+            },
+        ),
+    ]);
+    let shared = on_routes(Kind::Section, "S1", &both);
+    for u in ["ann", "bob", "cid"] {
+        assert!(
+            d.compile(u, &NoModels).allows(Permission::Edit, &shared),
+            "{u}"
+        );
+    }
+    // A part of R1 holding the section and a grant on R2: both needed —
+    // the part alone does not cover the section on R2.
+    let part = || Scope {
+        line: Some("A".into()),
+        route: Some("R1".into()),
+        from_structure: Some("T1".into()),
+        to_structure: Some("T9".into()),
+        ..Scope::default()
+    };
+    let d = data(vec![grant(1, "user:ann", "designer", part())]);
+    let resolve = Parts(vec![(Kind::Section, "S1".into())], BTreeSet::new());
+    let ann = d.compile("ann", &resolve);
+    assert!(!ann.allows(Permission::Edit, &shared));
+    assert!(ann.allows(Permission::See, &shared));
+    let d = data(vec![
+        grant(1, "user:ann", "designer", part()),
+        grant(2, "user:ann", "designer", route_scope("R2")),
+    ]);
+    assert!(d.compile("ann", &resolve).allows(Permission::Edit, &shared));
+    // A deny on one of its routes denies it, whatever is granted.
+    let d = data(vec![
+        grant(1, "user:ann", "designer", Scope::line("A")),
+        deny(2, "user:ann", Some("designer"), route_scope("R2")),
+    ]);
+    let ann = d.compile("ann", &NoModels);
+    assert!(!ann.allows(Permission::Edit, &shared));
+    assert!(ann.allows(Permission::Edit, &on_routes(Kind::Section, "S2", &one)));
+}
+
+/// C2: a route as a whole — granted by a scope of the route whole, its
+/// line or the network; not by a part of it, a region, a kind or an
+/// object on it; denied by any deny that may touch it. The shipped
+/// route admin (line_admin before C2, its old name taken for one release)
+/// manages rights on its route.
+#[test]
+fn a_route_whole_and_its_admin() {
+    let d = data(vec![
+        grant(1, "user:ann", "route_admin", route_scope("R1")),
+        grant(2, "user:bob", "route_admin", Scope::line("A")),
+        grant(
+            3,
+            "user:cid",
+            "route_admin",
+            Scope {
+                line: Some("A".into()),
+                route: Some("R1".into()),
+                kind: Some("structure".into()),
+                ..Scope::default()
+            },
+        ),
+    ]);
+    let r1 = Target::Route {
+        line: "A",
+        route: "R1",
+    };
+    let r2 = Target::Route {
+        line: "A",
+        route: "R2",
+    };
+    let other = Target::Route {
+        line: "B",
+        route: "R9",
+    };
+    let (ann, bob, cid) = (
+        d.compile("ann", &NoModels),
+        d.compile("bob", &NoModels),
+        d.compile("cid", &NoModels),
+    );
+    for p in [Permission::ManageRights, Permission::Lock, Permission::Edit] {
+        assert!(ann.allows(p, &r1) && !ann.allows(p, &r2) && !ann.allows(p, &other));
+        assert!(bob.allows(p, &r1) && bob.allows(p, &r2) && !bob.allows(p, &other));
+        assert!(
+            !cid.allows(p, &r1),
+            "a kind on a route is not the route whole"
+        );
+    }
+    assert!(ann.manages(&route_scope("R1")) && !ann.manages(&route_scope("R2")));
+    // A deny that may touch the route: a region on its line, the route.
+    let d = data(vec![
+        grant(1, "user:ann", "route_admin", route_scope("R1")),
+        deny(
+            2,
+            "user:ann",
+            Some("viewer"),
+            Scope {
+                region: Some(vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]),
+                ..Scope::default()
+            },
+        ),
+    ]);
+    assert!(!d.compile("ann", &NoModels).allows(Permission::See, &r1));
+    // The shipped roles: line_admin is route_admin, the old name an alias.
+    assert_eq!(role_alias("line_admin"), "route_admin");
+    assert_eq!(role_alias("designer"), "designer");
+    assert!(!RightsData::shipped().roles.contains_key("line_admin"));
+}
+
+/// C2: the routes that are built or protected, by model.
+#[test]
+fn guarded_routes_of_a_model() {
+    let mut d = data(vec![]);
+    for (id, line, built, protected) in [
+        ("R1", "A", true, false),
+        ("R2", "A", false, true),
+        ("R3", "A", false, false),
+        ("R4", "B", true, true),
+    ] {
+        d.routes.insert(
+            id.into(),
+            RouteSettings {
+                line: line.into(),
+                owner_group: None,
+                built,
+                protected,
+                by: "test".into(),
+            },
+        );
+    }
+    let a: Vec<&str> = d.guarded_routes("A").into_keys().collect();
+    assert_eq!(a, ["R1", "R2"]);
+    assert_eq!(d.routes["R1"].guard_word(), "built");
+    assert_eq!(d.routes["R4"].guard_word(), "built and protected");
+    assert_eq!(d.routes["R3"].guard_word(), "");
 }

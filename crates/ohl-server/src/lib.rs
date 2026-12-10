@@ -2120,6 +2120,8 @@ mod points_tests;
 #[cfg(all(test, feature = "network"))]
 mod rights_tests;
 #[cfg(all(test, feature = "network"))]
+mod routes_tests;
+#[cfg(all(test, feature = "network"))]
 mod scoped_tests;
 #[cfg(test)]
 mod security_tests;
