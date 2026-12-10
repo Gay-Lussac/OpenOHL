@@ -723,7 +723,11 @@ pub(crate) fn clearance_states(r: &Ready) -> Vec<ohl_clearance::zone::WindState>
 }
 
 pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
-    r.clearances.set_defaults(&r.model.line.defaults);
+    // Parameters per route (C3's question 14): the finest of the sets
+    // of the sections checked.
+    r.clearances.set_defaults(
+        &crate::route_parameters::window_defaults(&r.model.line, &r.clearances.check).0,
+    );
     // The check needs its ground; every position is solved on its thread.
     r.model.ensure_check_ground();
     let states = clearance_states(r);
@@ -1086,7 +1090,11 @@ fn clearances_why_not(ctx: &egui::Context, r: &Ready) -> Option<String> {
 /// The Clearances window's Setup tab, or its first steps without a rule
 /// file: true to run the check.
 pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
-    r.clearances.set_defaults(&r.model.line.defaults);
+    // Parameters per route (C3's question 14): the finest of the sets
+    // of the sections checked.
+    r.clearances.set_defaults(
+        &crate::route_parameters::window_defaults(&r.model.line, &r.clearances.check).0,
+    );
     if r.clearances.files.is_empty() {
         ui.label(egui::RichText::new("No clearance rule file in the project yet.").strong());
         ui.label(

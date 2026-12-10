@@ -230,6 +230,194 @@ pub fn compute(i: &Inputs) -> (Outcome, Vec<CaseUsage>) {
     (r.loads, r.usage)
 }
 
+/// The loads and their usage ([`run_one`]); on a line whose sections take
+/// several parameter sets (O17, C3's question 10: the envelope, the safe
+/// side), each structure where a section of several sets hangs computed
+/// again under each other set of its sections ([`ohl_line::Line::preferring`]:
+/// every section whose own routes carry that set under it, the others
+/// under their own), and at each the **larger usage kept and named** per
+/// load case (with its loads); a case computed under one set but not the
+/// other is listed as not computed under it. A line of one set: [`run_one`]
+/// alone, as before.
+///
+/// Expected cost: [`run_one`] once, plus once per other set its line
+/// solves (each set on its part of the line) and the structures it holds.
+pub fn run(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
+    let mut base = run_one(i, stages, threads)?;
+    for (words, variant, at) in crate::route_parameters::load_variants(&i.line) {
+        let plan = i.plan.as_ref().map(|p| restricted(p, &at));
+        if plan.as_ref().is_some_and(|p| p.order.is_empty()) {
+            continue;
+        }
+        let again = Inputs {
+            line: variant,
+            library: i.library.clone(),
+            types: i.types.clone(),
+            weather: i.weather.clone(),
+            sections: i.sections.clone(),
+            cases: i.cases.clone(),
+            known: i.known.clone(),
+            local: i.local,
+            level: i.level,
+            plan,
+        };
+        let other = run_one(&again, stages, threads)?;
+        kept_larger(&mut base, other, &at, &words);
+    }
+    Some(base)
+}
+
+/// `plan` for the structures `at` only (and the cases they take).
+fn restricted(
+    plan: &crate::loads_plan::Plan,
+    at: &std::collections::BTreeSet<String>,
+) -> crate::loads_plan::Plan {
+    let mut p = plan.clone();
+    p.cases.retain(|s, _| at.contains(s));
+    p.order.retain(|s| at.contains(s));
+    p.solve
+        .retain(|c| p.cases.values().any(|cs| cs.iter().any(|x| x == c)));
+    p
+}
+
+/// Into `base`, from `other` (the structures `at` computed again under
+/// `words`): per load case and structure, the larger usage kept with its
+/// loads, named; a case `other` did not compute listed as not computed
+/// under `words`.
+fn kept_larger(base: &mut Run, other: Run, at: &std::collections::BTreeSet<String>, words: &str) {
+    use ohl_structures_fe::check::usage_order;
+    let usage = |s: &ohl_loads::capacity::StructureUsage| s.governing().map(|c| c.usage);
+    let larger = |a: Option<f64>, b: Option<f64>| match (a, b) {
+        (Some(a), Some(b)) => usage_order(a, b) == std::cmp::Ordering::Greater,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    // (case, structure) taken from `other`.
+    let mut taken: std::collections::BTreeSet<(String, String)> = Default::default();
+    for case in other.usage {
+        let Some(mine) = base.usage.iter_mut().find(|c| c.case == case.case) else {
+            continue;
+        };
+        for s in case.structures {
+            if !at.contains(&s.structure) {
+                continue;
+            }
+            let Some(k) = mine
+                .structures
+                .iter()
+                .position(|b| b.structure == s.structure)
+            else {
+                continue;
+            };
+            let (theirs, ours) = (usage(&s), usage(&mine.structures[k]));
+            let show = |u: Option<f64>| u.map_or("none".to_owned(), |u| format!("{u:.2}"));
+            if larger(theirs, ours) {
+                let mut s = s;
+                s.notes.push(format!(
+                    "Parameters per route: under {words} — the larger usage, kept (under its \
+                     sections' own sets: {}; the safe side)",
+                    show(ours)
+                ));
+                taken.insert((case.case.clone(), s.structure.clone()));
+                mine.structures[k] = s;
+            } else {
+                mine.structures[k].notes.push(format!(
+                    "Parameters per route: also computed under {words} — usage {}, not larger",
+                    show(theirs)
+                ));
+            }
+        }
+    }
+    // The loads of a structure whose usage was taken from `other`.
+    if let (Ok(mine), Ok(theirs)) = (&mut base.loads, &other.loads) {
+        for c in mine.iter_mut() {
+            let Some(t) = theirs.iter().find(|t| t.case.name == c.case.name) else {
+                continue;
+            };
+            let from: std::collections::BTreeSet<&str> = taken
+                .iter()
+                .filter(|(case, _)| *case == c.case.name)
+                .map(|(_, s)| s.as_str())
+                .collect();
+            if from.is_empty() {
+                continue;
+            }
+            swap_loads(&mut c.loads, &t.loads, &from);
+            c.missing.retain(|m| !from.contains(m.structure.as_str()));
+            c.missing.extend(
+                t.missing
+                    .iter()
+                    .filter(|m| from.contains(m.structure.as_str()))
+                    .cloned(),
+            );
+            for b in &mut c.broken_each {
+                if let Some(tb) = t.broken_each.iter().find(|x| x.span == b.span) {
+                    swap_loads(&mut b.loads, &tb.loads, &from);
+                }
+            }
+            if let (Some(l), Some(tl)) = (c.level.as_mut(), t.level.as_ref()) {
+                swap_loads(&mut l.rigid, &tl.rigid, &from);
+                swap_loads(&mut l.flexible, &tl.flexible, &from);
+            }
+            let mut names: Vec<&str> = from.into_iter().collect();
+            names.sort_unstable();
+            c.notes.push(format!(
+                "Parameters per route: the loads of {} structure(s) under {words}, where their \
+                 usage is larger (the safe side): {}",
+                names.len(),
+                names.join(", ")
+            ));
+        }
+    }
+    // Cases not computed under `words`: never silently.
+    for f in other.failed {
+        let structures: Vec<String> = f
+            .structures
+            .into_iter()
+            .filter(|s| at.contains(s))
+            .collect();
+        if structures.is_empty() {
+            continue;
+        }
+        base.failed.push(NotComputed {
+            case: f.case,
+            why: format!("under {words}: {}", f.why),
+            structures,
+        });
+    }
+}
+
+/// `mine` with the loads at structures `from` taken from `theirs` (in
+/// place of the first of each structure's).
+fn swap_loads(
+    mine: &mut Vec<ohl_loads::AttachmentLoad>,
+    theirs: &[ohl_loads::AttachmentLoad],
+    from: &std::collections::BTreeSet<&str>,
+) {
+    let mut out = Vec::with_capacity(mine.len());
+    let mut done: std::collections::BTreeSet<&str> = Default::default();
+    for l in mine.drain(..) {
+        let s = l.structure.as_str();
+        if !from.contains(s) {
+            out.push(l);
+            continue;
+        }
+        if let Some(&s) = from.get(s)
+            && done.insert(s)
+        {
+            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
+        }
+    }
+    for &s in from {
+        if !done.contains(s) {
+            out.extend(theirs.iter().filter(|t| t.structure == s).cloned());
+        }
+    }
+    *mine = out;
+}
+
+/// The loads and their usage for one parameter set's way of taking the
+/// sections (the line as given).
 /// The loads and their usage in two stages, `stages` telling where it is (none:
 /// cancelled): **1** the line solved in each load case needed (the cases
 /// in parallel, `threads` at once; 0: as many as the cores) — a case that
@@ -238,7 +426,7 @@ pub fn compute(i: &Inputs) -> (Outcome, Vec<CaseUsage>) {
 /// (its member checks once per case, on the solved forces). The answer is
 /// the same with one thread or many (each case and each structure is
 /// computed on its own).
-pub fn run(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
+pub(crate) fn run_one(i: &Inputs, stages: &Stages, threads: usize) -> Option<Run> {
     use std::sync::atomic::Ordering::Relaxed;
     let started = Instant::now();
     let ms = || started.elapsed().as_millis() as u64;
@@ -1171,8 +1359,7 @@ impl LoadsPage {
             _ => (None, None),
         };
         // Parameters per route (O17, C3): said with the results.
-        let parameters_note =
-            crate::route_parameters::several_note(&model.line, "the structure loads");
+        let parameters_note = crate::route_parameters::loads_note(&model.line);
         self.worked_note = match (worked_note, parameters_note) {
             (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
             (a, b) => a.or(b),

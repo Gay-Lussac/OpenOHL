@@ -44,9 +44,43 @@ solved exactly as before, bit for bit**, and a line whose routes all
 carry one set solves as the line with that set (tested on random
 assignments of routes and sets).
 
-**Cost:** one solve of the whole line per set governing a section (the
-sections of the other sets are solved too and their results set aside),
-and a copy of the line per set at each edit. A line of one set costs
+## Each set solved on its part of the line
+
+Each set is solved only on **its part of the line** (C3's question 11,
+decided 2026-12-10; `ohl_line::parameters::SetPart`), not the whole line:
+
+1. **The exact sections**: those the set governs; the sections at the ends
+   of the jumpers whose result is taken from the set (a jumper takes the
+   set of the section at its first end); and, closed over, every section
+   solved together with one of them under the set's calculation options
+   — sharing an assembly, joined by a spacer, joined by a jumper whose
+   own pull is put on its clamps (the jumper pull option, a tapped jumper
+   with the full loop, a jumper with a cut length, which may be taut).
+   Where a jumper with a cut length is anywhere in the line, the jumpers'
+   passes and their relaxation are the line's, not a jumper's: once the
+   exact sections reach a pulling jumper, every section such jumpers join
+   is exact too.
+2. **The part**: the exact sections and what solving them reads — their
+   structures, every section and jumper at those structures, their
+   spacers and the sections those join, the alignments within 500 m with
+   their points and routes (`ohl_line::part::part_of`, the country
+   server's sub-line for a section solved alone).
+3. **The whole line instead** where the part would not be exact: the exact
+   sections are every section, or a section of the part has no alignment
+   of the part holding a span of it (its direction would then be the
+   nearest segment of every alignment, which the part need not hold).
+
+Each exact section's result in its part is the whole line's under the set,
+**bit for bit** — tested on the synthetic country over random
+assignments of sets (the strings' stiffness, the jumpers' own pull, a
+jumper with a cut length), in the one-shot solve, cases of their own, a
+broken wire and the live solve after a move, and at 12 000 pylons. The
+live solve keeps each set's part solved and brings it up to date; a
+section newly exact in a set's part is solved there again.
+
+**Cost:** about one solve of the whole line, plus the sections at the
+sets' borders once per set that reads them, and per solve the line's
+index and its sets (a pass over the line). A line of one set costs
 nothing more than a test of its routes.
 
 ## Sections on routes of different parameters: the worst kept
@@ -86,20 +120,42 @@ modelled for), the envelope may miss the mixed state.
   other sets, the line's other wires within the rules' reach read as
   targets, solved under the same set; every finding under each set is
   listed (named "under route B's parameters"), the worst governs.
-- **Structure loads, electric and magnetic fields:** taken under each
-  section's governing set only, said in the results with the sections
-  named — **NOT ON THE SAFE SIDE** (*left out:* the results under the
-  other sets; *why it can be unsafe:* another route's set may give larger
-  sags, tensions or loads there; *what makes it safe:* the same parameters
-  on those routes, or the wire clearances, which check them under each
-  set). The fields take the **line's electrical settings** for every span,
-  said NOT ON THE SAFE SIDE when a route's differ.
-- **Every other result** (the drawn wires, the tables, the profile, the
-  other checks) takes each section's governing set's solve; the check
-  windows' own settings from the default values (the clearances' wind
-  step, vertical band and search margin, the zones' widths) are the
-  line's.
+- **Structure loads** (C3's question 10, decided 2026-12-10): for each set
+  a section may be under but is not drawn with, the line **preferring**
+  that set (`Line::preferring`: every section whose own routes carry it
+  under it, every other section under its own routes' set) is computed
+  again at the structures where a section so taken otherwise hangs; per
+  load case and structure the **larger usage is kept** with its loads,
+  and named in the structure's notes (the other's usage said too). A
+  load case one set computes and another does not is listed as not
+  computed under that set. **Conservative assumption:** in the
+  preferring line, a section on no route is taken under the preferred set
+  as well (only where the usage is larger is it kept).
 
-The envelope in the structure loads and the fields, the electrical
-settings per span, and the windows' own settings per route are open
-(roadmap O17, C3).
+  > **NOT ON THE SAFE SIDE** (said only where it happens) — *what is left
+  > out:* where several sections on routes of different parameters hang
+  > at one structure, one of them under one route's parameters and
+  > another under another's at the same time (each set is taken for all
+  > of them at once); *why it can be unsafe:* their wires may each pull
+  > hardest under a different route's parameters, and their loads on the
+  > structure add up; *what makes it safe:* the same parameters on the
+  > routes sharing those structures.
+
+- **Electric and magnetic fields:** taken under each section's governing
+  set only, said in the results with the sections named — **NOT ON THE
+  SAFE SIDE** (*left out:* the results under the other sets; *why it can
+  be unsafe:* another route's set may give larger sags there; *what makes
+  it safe:* the same parameters on those routes, or the wire clearances,
+  which check them under each set). The fields take the **line's
+  electrical settings** for every span, said NOT ON THE SAFE SIDE when a
+  route's differ (the envelope per span is C3's question 18, decided, not built yet).
+- **The check windows' own settings** (C3's question 14, decided
+  2026-12-10): the Clearances and Clearance zones windows take the
+  default values' wind step, vertical band and search margin, and the
+  zones' width and depth, as the **finest of the sets of the sections
+  they check** — the smallest wind step and zone depth, the largest band,
+  margin and zone width (**conservative**: more wind positions, more
+  points and a wider zone checked) — said in their notes with the set
+  giving each.
+- **Every other result** (the drawn wires, the tables, the profile, the
+  other checks) takes each section's governing set's solve.
