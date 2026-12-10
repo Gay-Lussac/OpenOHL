@@ -1884,9 +1884,61 @@ OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
   section's set, bit for bit (the test's oracle).
 - A line whose routes carry no set of their own is solved as before
   (one test of its routes).
-- Open (C3's question 11, part 2): each set solved only on the part of
-  the line it governs, so that a country of many sets costs about what
-  one set costs.
+- Each set solved only on the part of the line it governs (C3's
+  question 11): built in
+  [part 2b](#parameters-per-route-each-set-on-its-part-c3-part-2b-2026-12-10).
+
+## Parameters per route, each set on its part, C3 part 2b (2026-12-10)
+
+Question 11 of C3 (roadmap O17;
+[theory](../theory/route-parameters.md#each-set-solved-on-its-part-of-the-line),
+[decision log](decisions.md#2026-12-10-built-c3-part-2b-the-envelope-each-set-on-its-part-the-check-windows-settings-o17)):
+each set is solved only on its part of the line (the sections it governs,
+those solved together with them, what solving them reads), no longer on
+the whole line. Measured on the same synthetic country as
+[part 1](#parameters-per-route-c3-part-1-2026-12-10) (every other route
+the strings' stiffness a quarter of the line's; each step from scratch;
+`bench-fast`); above 12 000 pylons the country's extent grows with the
+square root of the pylons, so its density stays that of 12 000, and the
+whole solve per set (the oracle) is left out (`OHL_BENCH_ORACLE=0`):
+
+```bash
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+  route_parameters_on_a_country -- --nocapture
+OHL_BENCH_PYLONS=50000 OHL_BENCH_ORACLE=0 cargo test --profile bench-fast \
+  -p ohl-synth route_parameters_on_a_country -- --nocapture
+```
+
+| Pylons (routes, sections) | Under several sets | The sets found | The parts (sections) | Whole solve, one set | One set on every route | Two sets | A tower moved, one set | Two sets |
+|---|---|---|---|---|---|---|---|---|
+| 12 000 (147, 50 936) | 8 909 | 331 ms | 1.8 s (33 170 + 20 632) | 434 s | 302 s | 261 s | 4.6 s | 6.9 s |
+| 50 000 (587, 210 654) | 33 877 | 4.3 s | 28.8 s (128 591 + 92 803) | 1 523 s | — | 1 743 s | 18.1 s | 28.1 s |
+
+The machine was shared with other builds and tests (load 6–26 during the
+12 000-pylon run, 12–31 during the 50 000-pylon run), so the times of
+the whole solves vary by half from one step to the next (the same work,
+one set on every route, 302 s against 434 s): the load-independent measure
+is the sections solved.
+
+- **Two sets** now solve 53 802 sections at 12 000 pylons, 1.06 times the
+  line's 50 936 (part 1: two whole solves, 101 872), and 221 394 at
+  50 000 pylons, 1.05 times the line's 210 654; their time is about one
+  set's (at 50 000 pylons 1 743 s against 1 523 s, the parts' time
+  included). Every result equals the whole line under each section's set,
+  bit for bit (the oracle at 12 000 pylons, and the random assignments of
+  `route_parameter_parts_solve_as_the_whole_line`: the strings' stiffness,
+  the jumpers' pull, a jumper with a cut length; one case, cases of their
+  own, a broken wire, the live solve after a move).
+- **The parts** are found once per solve and again at each edit in the
+  live solve, as are the sets: 1.8 s and 0.33 s at 12 000 pylons, 28.8 s
+  and 4.3 s at 50 000, growing faster than the line (16 and 13 times for
+  4 times the pylons). A move with two sets costs what it cost in part 1
+  at 12 000 pylons (6.9 s against 4.6 s with one set), 28.1 s against
+  18.1 s at 50 000: the parts' time takes what the smaller solves save.
+  Open: keeping the sets and the parts between edits where no route, set
+  or coupling changed, and finding what grows faster than the line.
+- **One set on every route**, and a line whose routes carry no set, are
+  solved as before (the sets found: one; no part).
 
 ## Phase W's question 27: the lists and views looked up once per line version (2026-12-10)
 
