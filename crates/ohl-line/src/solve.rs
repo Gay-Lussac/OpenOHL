@@ -4608,9 +4608,20 @@ struct SideOf {
 /// a route's points works out again only the sections whose nearest
 /// segment may change — those whose middle is as near to a segment that
 /// changed as to their nearest one — and those whose ends moved.
+///
+/// The route views ([`Line::alignment_views`]) and the alignments holding
+/// each structure are kept with them (O17, C1's question 1, decided
+/// 2026-12-10): an edit makes again only the views it can reach
+/// ([`Sides::update`]).
 #[derive(Debug, Clone)]
 pub struct Sides {
     grid: SegmentGrid,
+    /// The route views of the line as it is now.
+    views: std::sync::Arc<Vec<crate::route::AlignmentView>>,
+    /// The views holding each structure ([`holding_of`] the views).
+    holding: std::sync::Arc<Holding>,
+    /// The structures' places, for the views made again one by one.
+    places: crate::route::StructurePlaces,
     of: std::collections::HashMap<String, SideOf>,
     /// The sections' middles in the grid's cells.
     mids: std::collections::HashMap<(i64, i64), std::collections::BTreeSet<String>>,
@@ -4633,6 +4644,9 @@ impl Sides {
         let holding = line.holding_in(&views);
         let mut sides = Self {
             grid: SegmentGrid::of(line),
+            views: views.clone(),
+            holding: holding.clone(),
+            places: crate::route::StructurePlaces::of(line),
             of: Default::default(),
             mids: Default::default(),
             reach: 0.0,
@@ -4732,47 +4746,162 @@ impl Sides {
         Some(side)
     }
 
+    /// Each section's middle of its ends and the alignment it is measured
+    /// on, as text (by id): the tests' check that what is kept equals what
+    /// is worked out from scratch.
+    #[doc(hidden)]
+    pub fn debug_state(&self) -> std::collections::BTreeMap<String, String> {
+        self.of
+            .iter()
+            .map(|(k, v)| (k.clone(), format!("{:?} {:?}", v.mid, v.on)))
+            .collect()
+    }
+
+    /// The route views kept ([`Line::alignment_views`] of the line as it
+    /// is now).
+    pub fn views(&self) -> &std::sync::Arc<Vec<crate::route::AlignmentView>> {
+        &self.views
+    }
+
+    /// Whether the route views kept, and the alignments holding each
+    /// structure, are those of `line` made whole
+    /// ([`Line::alignment_views`]): the tests' and the session's check of
+    /// what is kept.
+    #[doc(hidden)]
+    pub fn check_views(&self, line: &Line) -> Result<(), String> {
+        let whole = line.alignment_views_searched();
+        if *self.views != whole {
+            let k = (0..whole.len().max(self.views.len()))
+                .find(|&k| self.views.get(k) != whole.get(k))
+                .unwrap_or(0);
+            return Err(format!(
+                "the route views kept differ from those made whole (alignment {k}: kept {:?}, whole {:?})",
+                self.views.get(k).map(|v| (&v.id, &v.structures, &v.away)),
+                whole.get(k).map(|v| (&v.id, &v.structures, &v.away)),
+            ));
+        }
+        if *self.holding != holding_of(&whole) {
+            return Err("the alignments holding the structures kept differ".into());
+        }
+        Ok(())
+    }
+
     /// Brings the sides up to date with `line` (indexed by `index`) after
-    /// an edit that changed only the sections `moved` (changed, added,
-    /// deleted or through a structure changed) and, when `routes`, routes,
-    /// alignments or alignment points; `places`: whether the edit may
-    /// change which structures the alignments hold ([`views_may_change`]).
-    /// Gives the sections of `line` whose side differs from before (or
-    /// that are new).
+    /// an edit: `before` gives each object the edit changed as it was —
+    /// its kind, id, the object and its place in its list (none: added) —
+    /// as for [`views_may_change`]; `moved`: the sections changed, added,
+    /// deleted or through a structure changed. Gives the sections of
+    /// `line` whose side differs from before (or that are new).
     ///
     /// The alignment a section's spans are measured on
     /// can change for sections far from the edit (a structure moved off an
     /// alignment takes off the run of towers reached through it: roadmap
-    /// O35): after such an edit (`routes` or `places`) the route views are
-    /// made again and every section whose alignment differs is worked out
-    /// again. After any other edit (a tension, a wire type, a structure's
-    /// type: decided 2026-12-06, roadmap O35) every section keeps the
-    /// alignment it is measured on and only the sections `moved` are
-    /// worked out again — the views are not made (0.22 s on a synthetic
-    /// country of 12 000 pylons).
-    pub fn update(
+    /// O35). After an edit that may change which structures the alignments
+    /// hold ([`views_may_change`]) only the route views it can reach are
+    /// made again (O17, C1's question 1, decided 2026-12-10: those of the
+    /// alignments a structure changed was or may now be on, the
+    /// alignments holding a structure of a section changed, an alignment
+    /// changed and those of its route, the alignments through a point
+    /// changed and those of their routes), each on its own
+    /// ([`Line::alignment_views_at`]: the same views as the whole line's,
+    /// bit for bit), and only the sections through a structure whose
+    /// alignments changed are worked out again. An alignment added,
+    /// deleted or put in another place, or an edit reaching more than
+    /// half of them, makes every view again. After any other edit (a
+    /// tension, a wire type, a structure's type: decided 2026-12-06,
+    /// roadmap O35) every section keeps the alignment it is measured on
+    /// and only the sections `moved` are worked out again.
+    pub fn update<'a>(
         &mut self,
         line: &Line,
         index: &crate::index::LineIndex,
         moved: &std::collections::BTreeSet<String>,
-        routes: bool,
-        places: bool,
+        before: impl IntoIterator<
+            Item = (
+                crate::index::Of,
+                &'a str,
+                Option<(&'a crate::index::Item, usize)>,
+            ),
+        >,
     ) -> std::collections::BTreeSet<String> {
+        use crate::index::Of;
         type Key = ((usize, usize), [u64; 2], [u64; 2]);
         let key = |s: &Segment| -> Key { (s.0, s.1.map(f64::to_bits), s.2.map(f64::to_bits)) };
-        let mut todo = moved.clone();
-        let mut holding: Option<std::sync::Arc<Holding>> = None;
-        let views_changed = routes || places;
-        if views_changed {
-            let h = holding.insert(line.holding_in(&line.views()));
-            for s in &line.sections {
-                let on = measured_on(s, h);
-                if self.of.get(&s.id).is_none_or(|x| x.on != on) {
-                    todo.insert(s.id.clone());
+        let before: Vec<Changed<'_>> = before.into_iter().collect();
+        let routes = before
+            .iter()
+            .any(|(of, ..)| matches!(of, Of::Route | Of::Alignment | Of::AlignmentPoint));
+        let grid = routes.then(|| SegmentGrid::of(line));
+        for (of, id, _) in &before {
+            if *of == Of::Structure {
+                match index.structure(line, id) {
+                    Some(s) => self.places.put(id, s.position),
+                    None => self.places.remove(id),
                 }
             }
         }
-        if routes {
+        let mut todo = moved.clone();
+        match self.reach(line, index, &before, grid.as_ref().unwrap_or(&self.grid)) {
+            Reach::Nothing => {}
+            Reach::Whole => {
+                let views = std::sync::Arc::new(line.alignment_views_searched());
+                self.holding = std::sync::Arc::new(holding_of(&views));
+                self.views = views;
+                for s in &line.sections {
+                    let on = measured_on(s, &self.holding);
+                    if self.of.get(&s.id).is_none_or(|x| x.on != on) {
+                        todo.insert(s.id.clone());
+                    }
+                }
+            }
+            Reach::These(ks) => {
+                let ks: Vec<usize> = ks.into_iter().collect();
+                let made = line.alignment_views_at(&ks, index, &self.places);
+                let views = std::sync::Arc::make_mut(&mut self.views);
+                let holding = std::sync::Arc::make_mut(&mut self.holding);
+                // The alignments of each structure touched, as they were.
+                let mut was: std::collections::HashMap<String, Vec<usize>> = Default::default();
+                for (&k, view) in ks.iter().zip(made) {
+                    let old = std::mem::replace(&mut views[k], view);
+                    for id in &old.structures {
+                        was.entry(id.clone())
+                            .or_insert_with(|| holding.get(id).cloned().unwrap_or_default());
+                        if let Some(v) = holding.get_mut(id) {
+                            v.retain(|x| *x != k);
+                            if v.is_empty() {
+                                holding.remove(id);
+                            }
+                        }
+                    }
+                    for id in &views[k].structures {
+                        was.entry(id.clone())
+                            .or_insert_with(|| holding.get(id).cloned().unwrap_or_default());
+                        let v = holding.entry(id.clone()).or_default();
+                        if let Err(at) = v.binary_search(&k) {
+                            v.insert(at, k);
+                        }
+                    }
+                }
+                // The sections through a structure whose alignments
+                // changed: their alignment worked out again.
+                for (id, old) in was {
+                    if holding.get(&id).map_or(&[][..], Vec::as_slice) == old.as_slice() {
+                        continue;
+                    }
+                    for sid in index.referrers_of(Of::Structure, &id, Of::Section) {
+                        if let Some(s) = index.section(line, sid)
+                            && self
+                                .of
+                                .get(sid)
+                                .is_none_or(|x| x.on != measured_on(s, holding))
+                        {
+                            todo.insert(sid.clone());
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(grid) = grid {
             // Those whose alignment had no segment: it may have now.
             todo.extend(
                 self.of
@@ -4780,7 +4909,6 @@ impl Sides {
                     .filter(|(_, x)| x.on.is_some() && !x.from_on)
                     .map(|(id, _)| id.clone()),
             );
-            let grid = SegmentGrid::of(line);
             let old: std::collections::HashSet<Key> = self.grid.segments.iter().map(key).collect();
             let new: std::collections::HashSet<Key> = grid.segments.iter().map(key).collect();
             let changed: Vec<([f64; 2], [f64; 2], f64)> = self
@@ -4828,14 +4956,7 @@ impl Sides {
                     index.wire_point(line, s.points.last()?)?.position,
                 ))
             })();
-            // (The views the same: the alignment it is measured on too.)
-            let on = match &old {
-                Some(o) if !views_changed => o.on,
-                _ => measured_on(
-                    s,
-                    holding.get_or_insert_with(|| line.holding_in(&line.views())),
-                ),
-            };
+            let on = measured_on(s, &self.holding);
             let side = self.side_of(ends, on);
             if old.map(|o| o.against) != Some(side.against) {
                 out.insert(id.clone());
@@ -4843,6 +4964,188 @@ impl Sides {
             self.put(&id, side);
         }
         out
+    }
+}
+
+/// An object an edit changed as it was: its kind, id, the object and its
+/// place in its list (none: added).
+type Changed<'a> = (
+    crate::index::Of,
+    &'a str,
+    Option<(&'a crate::index::Item, usize)>,
+);
+
+/// Which route views an edit can change ([`Sides::reach`]).
+#[derive(Debug, Clone, PartialEq)]
+enum Reach {
+    /// None.
+    Nothing,
+    /// Those of these alignments (indices in the line's list).
+    These(std::collections::BTreeSet<usize>),
+    /// Any (every view made again).
+    Whole,
+}
+
+impl Sides {
+    /// The route views an edit can change (O17, C1's question 1, decided
+    /// 2026-12-10), the kept views and holding being those of the line
+    /// before it: `before` as for [`Sides::update`], `line` (indexed by
+    /// `index`) after it, `grid` its routes' segments.
+    ///
+    /// A view is made of its alignment and points, the structures on it
+    /// and their spans. A structure is on an alignment tied to one of its
+    /// points, as the nearest alignment of a route it gives, within
+    /// [`crate::route::NEAR_ALIGNMENT`] of a free point, or reached along
+    /// it by a span from a structure on it; what stands on no alignment
+    /// changes no view. So the views an edit changes are among: for a
+    /// structure moved, added, deleted, put in another place of the list
+    /// or given other routes, those holding it before and those it may be
+    /// on now (tied to one of their points, of a route it gives, within
+    /// reach of its place when it gives none); for a section through
+    /// other structures (or added, deleted, put in another place), those
+    /// holding any of its structures before (a run of towers reached
+    /// through a span starts at a structure on the alignment before the
+    /// edit); for an alignment changed in its place, it and the
+    /// alignments of its route before and after (the nearest alignment of
+    /// a route); for a point, the alignments through it and those of
+    /// their routes; for a route, its alignments.
+    fn reach(
+        &self,
+        line: &Line,
+        index: &crate::index::LineIndex,
+        before: &[Changed<'_>],
+        grid: &SegmentGrid,
+    ) -> Reach {
+        use crate::index::{Item, Of};
+        let n = line.alignments.len();
+        if self.views.len() != n {
+            return Reach::Whole;
+        }
+        let finite = |p: crate::Point| p.iter().all(|v| v.is_finite());
+        let mut ks = std::collections::BTreeSet::new();
+        let of_route = |r: &str, ks: &mut std::collections::BTreeSet<usize>| {
+            ks.extend(
+                index
+                    .referrers_of(Of::Route, r, Of::Alignment)
+                    .filter_map(|id| index.position(Of::Alignment, id)),
+            );
+        };
+        let held = |id: &str, ks: &mut std::collections::BTreeSet<usize>| {
+            ks.extend(self.holding.get(id).into_iter().flatten().copied());
+        };
+        let mut any = false;
+        for &(of, id, was) in before {
+            match of {
+                Of::Jumper | Of::Spacer => {}
+                Of::Route => {
+                    any = true;
+                    of_route(id, &mut ks);
+                }
+                Of::Alignment => {
+                    any = true;
+                    let (Some((Item::Alignment(old), k0)), Some(k1)) =
+                        (was, index.position(Of::Alignment, id))
+                    else {
+                        return Reach::Whole;
+                    };
+                    if k0 != k1 {
+                        return Reach::Whole;
+                    }
+                    ks.insert(k1);
+                    of_route(&old.route, &mut ks);
+                    of_route(&line.alignments[k1].route, &mut ks);
+                }
+                Of::AlignmentPoint => {
+                    any = true;
+                    for a in index.referrers_of(Of::AlignmentPoint, id, Of::Alignment) {
+                        if let Some(k) = index.position(Of::Alignment, a) {
+                            ks.insert(k);
+                            of_route(&line.alignments[k].route, &mut ks);
+                        }
+                    }
+                }
+                Of::Structure => {
+                    let old = match was {
+                        Some((Item::Structure(s), k0)) => Some((s, k0)),
+                        Some(_) => return Reach::Whole,
+                        None => None,
+                    };
+                    let now = index
+                        .position(Of::Structure, id)
+                        .map(|k| (&line.structures[k], k));
+                    if let (Some((a, k0)), Some((b, k1))) = (old, now)
+                        && k0 == k1
+                        && a.position == b.position
+                        && a.routes == b.routes
+                    {
+                        continue;
+                    }
+                    any = true;
+                    if let Some((a, _)) = old {
+                        if !finite(a.position) {
+                            return Reach::Whole;
+                        }
+                        held(id, &mut ks);
+                    }
+                    if let Some((s, _)) = now {
+                        if !finite(s.position) {
+                            return Reach::Whole;
+                        }
+                        for p in index.referrers_of(Of::Structure, id, Of::AlignmentPoint) {
+                            ks.extend(
+                                index
+                                    .referrers_of(Of::AlignmentPoint, p, Of::Alignment)
+                                    .filter_map(|a| index.position(Of::Alignment, a)),
+                            );
+                        }
+                        if s.routes.is_empty() {
+                            ks.extend(
+                                grid.alignments_near(
+                                    s.position,
+                                    crate::route::NEAR_ALIGNMENT + 1.0,
+                                ),
+                            );
+                        } else {
+                            for r in &s.routes {
+                                of_route(r, &mut ks);
+                            }
+                        }
+                    }
+                }
+                Of::Section => {
+                    let old = match was {
+                        Some((Item::Section(s), k0)) => Some((&**s, k0)),
+                        Some(_) => return Reach::Whole,
+                        None => None,
+                    };
+                    let now = index
+                        .position(Of::Section, id)
+                        .map(|k| (&line.sections[k], k));
+                    if let (Some((a, k0)), Some((b, k1))) = (old, now)
+                        && k0 == k1
+                        && a.points
+                            .iter()
+                            .map(|p| &p.structure)
+                            .eq(b.points.iter().map(|p| &p.structure))
+                    {
+                        continue;
+                    }
+                    any = true;
+                    for (s, _) in old.into_iter().chain(now) {
+                        for p in &s.points {
+                            held(&p.structure, &mut ks);
+                        }
+                    }
+                }
+            }
+        }
+        if !any {
+            Reach::Nothing
+        } else if ks.len() > 64 && 2 * ks.len() > n {
+            Reach::Whole
+        } else {
+            Reach::These(ks)
+        }
     }
 }
 
@@ -4905,6 +5208,9 @@ type Segment = ((usize, usize), [f64; 2], [f64; 2], f64, f64);
 struct SegmentGrid {
     /// (alignment, segment) order, start, delta, length², length.
     segments: Vec<Segment>,
+    /// The alignments without a segment or with a point not a finite
+    /// number ([`SegmentGrid::alignments_near`] gives them always).
+    bare: Vec<usize>,
     cell: f64,
     cells: std::collections::HashMap<(i64, i64), Vec<u32>>,
     /// The cells' range.
@@ -4926,6 +5232,7 @@ impl SegmentGrid {
         let at = |x: f64| (x / cell).floor() as i64;
         let mut grid = Self {
             segments: Vec::new(),
+            bare: Vec::new(),
             cell,
             cells: Default::default(),
             min: (i64::MAX, i64::MAX),
@@ -4937,6 +5244,7 @@ impl SegmentGrid {
                 .iter()
                 .filter_map(|id| points.get(id.as_str()).map(|p| p.position))
                 .collect();
+            let first = grid.segments.len();
             for (j, w) in pts.windows(2).enumerate() {
                 let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
                 let len2 = dx * dx + dy * dy;
@@ -4956,8 +5264,29 @@ impl SegmentGrid {
                     }
                 }
             }
+            if grid.segments.len() == first
+                || pts.iter().any(|p| !(p[0].is_finite() && p[1].is_finite()))
+            {
+                grid.bare.push(k);
+            }
         }
         grid
+    }
+
+    /// The alignments with a segment in the cells within `reach` of `at`
+    /// (some farther), and those without a segment or with a point not a
+    /// finite number: every alignment within `reach` of `at` among them.
+    fn alignments_near(&self, at: [f64; 3], reach: f64) -> std::collections::BTreeSet<usize> {
+        let mut out: std::collections::BTreeSet<usize> = self.bare.iter().copied().collect();
+        let c = |x: f64| (x / self.cell).floor() as i64;
+        for x in c(at[0] - reach)..=c(at[0] + reach) {
+            for y in c(at[1] - reach)..=c(at[1] + reach) {
+                for &n in self.cells.get(&(x, y)).into_iter().flatten() {
+                    out.insert(self.segments[n as usize].0.0);
+                }
+            }
+        }
+        out
     }
 
     /// The distance to the nearest segment to `at` and its direction (the
