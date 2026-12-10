@@ -42,7 +42,7 @@ struct Args {
 #[derive(Subcommand)]
 enum Command {
     /// Lays the joints of a structure file out and writes the file.
-    Run(RunArgs),
+    Run(Box<RunArgs>),
     /// Lists the joints a laid-out file's layout record keeps as left for
     /// a hand detail, each with its reason classes, and counts them.
     Left(LeftArgs),
