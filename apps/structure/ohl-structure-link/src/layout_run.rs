@@ -1075,6 +1075,9 @@ fn lay_out_loads_with(
     // (L34 step 1) Honest counts: a joint written with a plate that nothing
     // holds or with a clash left is not whole — looked at last, as written.
     run = crate::not_whole::after_run(run, ask)?;
+    // (L34, question 77) The crossing bolts where two runs cross, where
+    // asked: written, said, the joints not counted whole.
+    run = crate::crossing_bolt::after_run(run, ask)?;
     // (L34, decision 16) What an earlier layout left at the joints this
     // run leaves: listed; taken out where asked, said.
     run = crate::earlier_layout::after_run(run, ask)?;

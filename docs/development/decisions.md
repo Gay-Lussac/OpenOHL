@@ -24,7 +24,15 @@ L34) as recommended:
   stay off; open question 79 asks to trace why the setting and the
   checks read the same plate differently.
 - **77.** A crossing bolt in the structure file and the layout's crossing
-  bolt, off by default, measured (below, when built).
+  bolt, off by default, measured. Built the same day
+  ([theory](../theory/joint-layout.md#a-crossing-bolt-where-two-runs-cross-question-77)):
+  `[[crossing]]` at structure file version 39 (37 and 38 had been taken),
+  the layout's `crossing_bolt` off by default; measured on eight private
+  towers, none of the 74 crossings of two runs got a bolt (no legs back
+  to back), all else the same: open question 80.
+- The note of a plate held by the other face's holding bolts written
+  without the source's runs of spaces (the same words; only the joint
+  records' notes change).
 
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
