@@ -11661,6 +11661,15 @@ back away over the heel): it does not reach them, and with question
 the first form refused (the welded plate), so why the plate bent by
 their few degrees is not taken is not known yet (open question 81).
 Nothing built.
+
+**Question 75 traced (2026-12-10).** Of the 45 joints whose ends lie at
+most 10° off with their outstanding leg towards the flange and no form's
+words, 18 are whole with question 69's form on (built, off by default,
+held off by question 71's rule until question 79 is settled), and of the
+39 refused by decision 46's 2° another 15; the other 27 of the 45 name
+only the welded plate refused (22) or a bent plate whose flat runs into
+a part (10 words). The trace points to question 69's form; nothing new
+built (open question 82).
 ### The second plate's room and the joint's bolt size (O49 stage 1c)
 
 Built 2026-11-27, in active development, not approved yet (the decisions of that day to O49 stage 1b's question 4, and *"for the bolts
