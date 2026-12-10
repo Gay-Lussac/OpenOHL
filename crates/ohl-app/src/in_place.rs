@@ -71,7 +71,15 @@ fn of_kind(kind: Kind) -> Option<Of> {
         Kind::Section => Of::Section,
         Kind::Jumper => Of::Jumper,
         Kind::Spacer => Of::Spacer,
-        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud | Kind::Annotation => {
+        Kind::Meta
+        | Kind::Report
+        | Kind::Library
+        | Kind::PointCloud
+        | Kind::Annotation
+        | Kind::System
+        | Kind::Circuit
+        | Kind::StructureGroup
+        | Kind::CircuitStart => {
             return None;
         }
     })
@@ -80,7 +88,14 @@ fn of_kind(kind: Kind) -> Option<Of> {
 /// Why `applied` cannot be taken in place (none: it can): a change of
 /// the line's settings or libraries, or the session's whole way.
 pub fn whole_reason(applied: &Applied) -> Option<&'static str> {
-    if applied.objects.iter().any(|(k, _)| *k == Kind::Meta) {
+    // (The systems and the structure groups kept as objects, session
+    // schema 7, read as widely as the settings rows; a circuit or a
+    // circuit start is taken in place, with the session's line's.)
+    if applied
+        .objects
+        .iter()
+        .any(|(k, _)| matches!(k, Kind::Meta | Kind::System | Kind::StructureGroup))
+    {
         return Some("the line's settings changed");
     }
     if applied.objects.iter().any(|(k, _)| *k == Kind::Library) {

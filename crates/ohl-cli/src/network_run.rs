@@ -318,6 +318,21 @@ pub enum NetworkCommand {
         #[arg(long)]
         user: String,
     },
+    /// O17, C3's question 12 (decided 2026-12-10): make a new network on
+    /// an empty database — its schema, and the library kinds a computation
+    /// reads locked (cables, structures, insulators, point and spread
+    /// loads, weather cases, load cases, clearance rules, galloping,
+    /// ambient, poles, structure models, cross-sections, bolts, typed
+    /// loads: additions by request). Refused where a network is already
+    /// there (its kinds are never locked silently).
+    Init {
+        /// Database (default: OHL_DATABASE_URL).
+        #[arg(long)]
+        database: Option<String>,
+        /// Who makes it (in the audit).
+        #[arg(long)]
+        user: String,
+    },
     /// Phase 13: bring the network's schema forward to this program's
     /// (refused without a backup newer than the network's
     /// backup_max_age_hours, default 24, unless --i-have-a-backup; in the
@@ -1190,6 +1205,15 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                 "backup of {} restored in {:.1} s (pg_restore {:.1} s, the drill {:.1} s): {} \
                  lines and the network's tables the same as backed up",
                 r.manifest.time, r.seconds, r.restore_seconds, r.verify_seconds, r.models
+            );
+            Ok(())
+        }
+        NetworkCommand::Init { database: db, user } => {
+            let (_, locked) = Network::init(&database(db)?, &user).map_err(|e| e.to_string())?;
+            println!(
+                "network made (schema {}); library kinds locked: {}",
+                ohl_store_pg::schema::SCHEMA,
+                locked.join(", ")
             );
             Ok(())
         }

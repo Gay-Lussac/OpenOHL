@@ -330,7 +330,7 @@ fn xy(p: &[f64; 3]) -> [f64; 2] {
 
 /// The kinds a replica keeps whole (not part of the line).
 fn kept_whole(kind: Kind) -> bool {
-    matches!(kind, Kind::Meta | Kind::Library)
+    matches!(kind, Kind::Meta | Kind::Library) || crate::setting_objects::is_setting(kind)
 }
 
 impl Session {
@@ -659,7 +659,14 @@ impl Session {
             .map(|(of, id)| (kind_of(*of), id.clone()))
             .collect();
         wanted.retain(|k| keep.contains(k));
-        for kind in [Kind::Meta, Kind::Library] {
+        for kind in [
+            Kind::Meta,
+            Kind::Library,
+            Kind::System,
+            Kind::Circuit,
+            Kind::StructureGroup,
+            Kind::CircuitStart,
+        ] {
             keep.extend(
                 self.objects
                     .range((kind, String::new())..)

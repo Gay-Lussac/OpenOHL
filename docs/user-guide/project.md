@@ -392,6 +392,8 @@ tables](../development/data-model.md#project-file-tables-cratesohl-session).
 - **Newer files are refused.** A program refuses a project file of a
   newer session schema than it knows, before changing anything in it.
   Opening an older one upgrades it in place (session schema 6 since
-  2026-10-23); from then on older programs refuse it.
+  2026-10-23, 7 since 2026-12-10: the systems, circuits, structure groups
+  and circuit starts kept one object each); from then on older programs
+  refuse it.
 - **Change it only through the programs.** A row changed by hand
   bypasses the checks, the log and undo.

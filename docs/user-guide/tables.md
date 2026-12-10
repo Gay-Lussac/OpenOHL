@@ -457,7 +457,11 @@ Line › Sections › **Circuits table**: one row per [circuit](line-file.md#cir
 — the conductor paths that form one circuit, e.g. the three phases of
 *North*. Every Apply is one command. Files written before circuits were
 objects are read into one circuit per name on their sections, results
-unchanged.
+unchanged. In a project (session schema 7, 2026-12-10) each circuit —
+and each electrical system, structure group and circuit start — is an
+object of its own: an Apply changing one circuit changes that object
+only, so it is applied without reading the whole line again, and two
+users changing different circuits keep both.
 
 ![The Circuits table of the example line: id, name, system, members, phases, sections and notes of its circuits](../images/tables/circuit_list.png)
 

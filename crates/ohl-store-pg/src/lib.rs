@@ -505,6 +505,81 @@ impl Network {
         Ok(PgStore::new(self.shared(), code))
     }
 
+    /// `ohl network init` (O17, C3's question 12, decided 2026-12-10): a
+    /// new network made on an empty database — its schema, and the library
+    /// kinds a computation reads locked
+    /// ([`ohl_session::country::ENFORCED_KINDS`]: changed by requests
+    /// granted and releases), in the audit. Refused on a database that
+    /// holds a network already: an existing network's unlocked kinds are
+    /// never locked silently ([`Network::unenforced_kinds`] lists them).
+    /// Returns the kinds locked.
+    pub fn init(url: &str, user: &str) -> Result<(Self, Vec<String>), NetError> {
+        let mut net = Self::connect_as_is(url)?;
+        let have = net.schema_as_is()?;
+        if have > 0 {
+            return Err(NetError::Refused(format!(
+                "a network is there already (schema {have}): its library kinds are left as they                  are — lock them one by one (ohl network library lock KIND),                  ohl network library status lists those a computation reads and left unlocked"
+            )));
+        }
+        net.migrate(Guard::Override(user.to_owned()))?;
+        let mut locked = Vec::new();
+        {
+            let mut c = lock(&net.conn);
+            let mut tx = c.client.transaction()?;
+            for kind in ohl_session::country::ENFORCED_KINDS {
+                let n = tx.execute(
+                    "INSERT INTO lib_kind (kind, locked, by_user, note) VALUES ($1, true, $2, $3)
+                     ON CONFLICT (kind) DO NOTHING",
+                    &[
+                        &kind,
+                        &user,
+                        &"locked on a new network: a computation reads it (question 12)",
+                    ],
+                )?;
+                if n > 0 {
+                    locked.push(kind.to_owned());
+                }
+            }
+            tx.execute(
+                "INSERT INTO audit (user_name, action, target, detail) VALUES ($1, $2, $3, $4)",
+                &[
+                    &user,
+                    &"init",
+                    &"network",
+                    &format!(
+                        "network made (schema {}); library kinds locked: {}",
+                        schema::SCHEMA,
+                        locked.join(", ")
+                    ),
+                ],
+            )?;
+            tx.execute(
+                "INSERT INTO net_meta (key, value) VALUES ('library_rev', '1')
+                 ON CONFLICT (key) DO UPDATE SET value = (net_meta.value::bigint + 1)::text",
+                &[],
+            )?;
+            tx.commit()?;
+        }
+        Ok((net, locked))
+    }
+
+    /// The library kinds a computation reads
+    /// ([`ohl_session::country::ENFORCED_KINDS`]) this network leaves
+    /// unlocked (question 12: listed, never locked silently; C8's migration
+    /// lists them too).
+    pub fn unenforced_kinds(&self) -> Result<Vec<String>, NetError> {
+        let locked: Vec<String> = lock(&self.conn)
+            .query("SELECT kind FROM lib_kind WHERE locked", &[])?
+            .into_iter()
+            .map(|r| r.get(0))
+            .collect();
+        Ok(ohl_session::country::ENFORCED_KINDS
+            .iter()
+            .filter(|k| !locked.iter().any(|l| l == *k))
+            .map(|k| (*k).to_owned())
+            .collect())
+    }
+
     /// Appends a row to the audit (who, what, on what, details).
     pub fn audit(
         &self,

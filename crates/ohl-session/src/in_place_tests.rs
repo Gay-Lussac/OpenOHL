@@ -466,10 +466,237 @@ fn rows(path: &Path) -> Vec<String> {
     out
 }
 
+/// A random change of the settings kept as objects (session schema 7,
+/// O17's C3): as a settings row (older clients, an undo of an older
+/// command) or as objects, valid or not.
+pub(crate) fn settings_command(s: &Session, rng: &mut Rng) -> Command {
+    use ohl_line::circuits::Circuit;
+    let line = s.line();
+    let row = |id: &str, list: Value| Command::Put {
+        kind: Kind::Meta,
+        id: id.into(),
+        value: serde_json::json!({ id: list }),
+        ord: None,
+    };
+    let point = |rng: &mut Rng| {
+        let with: Vec<_> = line
+            .sections
+            .iter()
+            .filter(|s| !s.points.is_empty())
+            .collect();
+        let sec = with[rng.below(with.len())];
+        sec.points[rng.below(sec.points.len())].clone()
+    };
+    let pointless = line.sections.iter().all(|s| s.points.is_empty());
+    match rng.below(10) {
+        6 | 7 if pointless => Command::Batch { commands: vec![] },
+        0 => {
+            // The circuits' row: a description changed, the order
+            // changed, a circuit added (its name maybe taken) or dropped.
+            let mut c = line.circuits.clone();
+            if !c.is_empty() {
+                let k = rng.below(c.len());
+                c[k].description = format!("d{}", rng.below(100));
+            }
+            match rng.below(4) {
+                0 if c.len() > 1 => c.swap(0, 1),
+                1 => c.push(Circuit::new(
+                    format!("C{}", rng.below(4)),
+                    format!("N{}", rng.below(4)),
+                )),
+                2 if !c.is_empty() => {
+                    c.remove(rng.below(c.len()));
+                }
+                _ => {}
+            }
+            row("circuits", crate::json(&c))
+        }
+        1 => {
+            // A circuit as an object: changed, new (its system maybe
+            // unknown) or deleted.
+            let mut c = Circuit::new(format!("C{}", rng.below(4)), format!("N{}", rng.below(6)));
+            if rng.below(3) == 0 {
+                c.system = Some(if rng.below(2) == 0 { "ex220" } else { "nope" }.into());
+            }
+            if let Some(old) = line.circuits.get(rng.below(line.circuits.len() + 2)) {
+                c = old.clone();
+                c.description = format!("e{}", rng.below(100));
+                if rng.below(3) == 0 {
+                    return Command::Delete {
+                        kind: Kind::Circuit,
+                        id: c.id,
+                        confirm: false,
+                    };
+                }
+            }
+            Command::Put {
+                kind: Kind::Circuit,
+                id: c.id.clone(),
+                value: crate::json(&c),
+                ord: None,
+            }
+        }
+        2 => {
+            // The systems' row: a description changed, a system added
+            // (its id maybe taken) or the first dropped (refused while
+            // sections use it).
+            let mut v = line.systems.clone();
+            match rng.below(3) {
+                0 if !v.is_empty() => v[0].description = format!("s{}", rng.below(100)),
+                1 if !v.is_empty() => {
+                    let mut x = v[0].clone();
+                    x.id = format!("x{}", rng.below(2));
+                    if rng.below(4) == 0 {
+                        x.id = v[0].id.clone();
+                    }
+                    v.push(x);
+                }
+                _ if !v.is_empty() => {
+                    v.remove(0);
+                }
+                _ => {}
+            }
+            row("systems", crate::json(&v))
+        }
+        3 => {
+            // A system as an object: changed, a copy, deleted.
+            let Some(first) = line.systems.first() else {
+                return Command::Batch { commands: vec![] };
+            };
+            let mut x = first.clone();
+            match rng.below(3) {
+                0 => x.description = format!("t{}", rng.below(100)),
+                1 => x.id = format!("x{}", rng.below(2)),
+                _ => {
+                    let id = line.systems[rng.below(line.systems.len())].id.clone();
+                    return Command::Delete {
+                        kind: Kind::System,
+                        id,
+                        confirm: false,
+                    };
+                }
+            }
+            Command::Put {
+                kind: Kind::System,
+                id: x.id.clone(),
+                value: crate::json(&x),
+                ord: None,
+            }
+        }
+        4 => {
+            // The structure groups' row: a group added (its name maybe
+            // taken or empty) or the first dropped.
+            let mut g = line.structure_groups.clone();
+            if rng.below(3) == 0 && !g.is_empty() {
+                g.remove(0);
+            } else {
+                let st = &line.structures[rng.below(line.structures.len())];
+                g.push(ohl_line::StructureGroup {
+                    name: ["", "G1", "G2", "G3"][rng.below(4)].into(),
+                    structures: vec![st.id.clone()],
+                    ..Default::default()
+                });
+            }
+            row("structure_groups", crate::json(&g))
+        }
+        5 => {
+            // A structure group as an object: put or deleted.
+            let name = format!("G{}", rng.below(3));
+            if rng.below(3) == 0 {
+                return Command::Delete {
+                    kind: Kind::StructureGroup,
+                    id: format!("group/{name}"),
+                    confirm: false,
+                };
+            }
+            let st = &line.structures[rng.below(line.structures.len())];
+            let g = ohl_line::StructureGroup {
+                name: name.clone(),
+                description: format!("g{}", rng.below(100)),
+                structures: vec![st.id.clone()],
+                ..Default::default()
+            };
+            Command::Put {
+                kind: Kind::StructureGroup,
+                id: format!("group/{name}"),
+                value: crate::json(&g),
+                ord: None,
+            }
+        }
+        6 => {
+            // The circuit starts' row: one added (maybe twice) or dropped.
+            let mut v = line.circuit_starts.clone();
+            if rng.below(3) == 0 && !v.is_empty() {
+                v.remove(0);
+            } else {
+                v.push(point(rng));
+            }
+            row("circuit_starts", crate::json(&v))
+        }
+        7 => {
+            // A circuit start as an object: at a section's point, at a
+            // point of none (not read), deleted; or its id not its own.
+            let mut p = point(rng);
+            if rng.below(4) == 0 {
+                p.set = 99;
+            }
+            let id = format!("{}@{}", p.set, p.structure);
+            match rng.below(5) {
+                0 => Command::Delete {
+                    kind: Kind::CircuitStart,
+                    id,
+                    confirm: false,
+                },
+                1 => Command::Put {
+                    kind: Kind::CircuitStart,
+                    id: "1@nowhere".into(),
+                    value: crate::json(&p),
+                    ord: None,
+                },
+                _ => Command::Put {
+                    kind: Kind::CircuitStart,
+                    id,
+                    value: crate::json(&p),
+                    ord: None,
+                },
+            }
+        }
+        8 => {
+            // A circuit renamed with its sections (Line › Circuits).
+            let mut after = line.clone();
+            let Some(k) = (!after.circuits.is_empty()).then(|| rng.below(after.circuits.len()))
+            else {
+                return Command::Batch { commands: vec![] };
+            };
+            let old = after.circuits[k].name.clone();
+            let new = format!("R{}", rng.below(3));
+            after.circuits[k].name = new.clone();
+            for sec in &mut after.sections {
+                if sec.circuit_name == old {
+                    sec.circuit_name = new.clone();
+                }
+            }
+            crate::line_circuits_change(line, &after).unwrap_or(Command::Batch { commands: vec![] })
+        }
+        _ => {
+            // Settings with a random command.
+            Command::Batch {
+                commands: vec![settings_command(s, rng), command(s, rng)],
+            }
+        }
+    }
+}
+
 /// One random step on both sessions.
 fn step(a: &mut Session, b: &mut Session, rng: &mut Rng, at: &str) {
     let user = if rng.below(4) == 0 { "ben" } else { "ana" };
-    match rng.below(17) {
+    match rng.below(20) {
+        // The settings kept as objects (session schema 7).
+        17..=19 => {
+            let c = settings_command(a, rng);
+            let (x, y) = (a.apply(user, c.clone()), b.apply(user, c.clone()));
+            assert_eq!(answer(&x), answer(&y), "{at}: settings {c:?}");
+        }
         // Commands the whole way (O17, C1's question 7): the wind sides
         // kept through them when they change none of what the sides are
         // made of, made again in them otherwise ([`Session::check_kept`]
@@ -560,9 +787,23 @@ fn step(a: &mut Session, b: &mut Session, rng: &mut Rng, at: &str) {
 }
 
 fn run(line: &Line, name: &str, seeds: std::ops::RangeInclusive<u64>, steps: usize) {
+    run_as(line, name, seeds, steps, false);
+}
+
+/// [`run`]; `rows`: the projects made with the settings in rows (as
+/// before session schema 7), turned into objects by the commands.
+fn run_as(
+    line: &Line,
+    name: &str,
+    seeds: std::ops::RangeInclusive<u64>,
+    steps: usize,
+    in_rows: bool,
+) {
     for seed in seeds {
+        crate::setting_objects::AS_ROWS.with(|c| c.set(in_rows));
         let (pa, mut a) = open(&format!("{name}-a{seed}"), line);
         let (pb, mut b) = open(&format!("{name}-b{seed}"), line);
+        crate::setting_objects::AS_ROWS.with(|c| c.set(false));
         b.set_whole_only(true);
         let mut rng = Rng(0x5DEE_CE66_D1CE_4E5B ^ seed.wrapping_mul(0x9E37_79B9));
         for k in 0..steps {
@@ -591,4 +832,76 @@ fn in_place_equals_the_whole_way_on_random_commands() {
         "rich: wind sides kept through {kept}, made again in {remade} commands the whole way"
     );
     assert!(kept > 5 && remade > 5, "kept {kept}, made again {remade}");
+}
+
+/// The settings in rows (projects before session schema 7) turned into
+/// objects by random commands: the same answers, objects, lines and files
+/// in place and the whole way.
+#[test]
+fn settings_rows_turned_into_objects_on_random_commands() {
+    run_as(&rich(), "rows", 1..=6, 150, true);
+}
+
+/// A project with its settings in rows reads the same line as one with
+/// them as objects; the first change of a list turns its row into
+/// objects (one command, the whole way), the next goes in place.
+#[test]
+fn settings_rows_read_as_objects() {
+    let mut line = rich();
+    line.circuits = vec![
+        ohl_line::circuits::Circuit::new("Example 1", "Example 1"),
+        ohl_line::circuits::Circuit::new("Branch", "Branch"),
+    ];
+    crate::setting_objects::AS_ROWS.with(|c| c.set(true));
+    let (_, mut rows) = open("rows-read", &line);
+    crate::setting_objects::AS_ROWS.with(|c| c.set(false));
+    let (_, mut objects) = open("objects-read", &line);
+    assert_eq!(rows.line(), objects.line());
+    assert!(rows.objects.contains_key(&(Kind::Meta, "circuits".into())));
+    assert!(
+        !objects
+            .objects
+            .contains_key(&(Kind::Meta, "circuits".into()))
+    );
+    assert!(
+        objects
+            .objects
+            .contains_key(&(Kind::Circuit, "Branch".into()))
+    );
+    let mut after = rows.line().clone();
+    after.circuits[1].description = "the branch".into();
+    let first = rows
+        .apply("ana", crate::line_settings_change(rows.line(), &after))
+        .unwrap();
+    assert!(first.whole, "the row turned into objects");
+    assert!(!rows.objects.contains_key(&(Kind::Meta, "circuits".into())));
+    assert_eq!(rows.line(), &after);
+    after.circuits[0].description = "the first".into();
+    let next = rows
+        .apply("ana", crate::line_settings_change(rows.line(), &after))
+        .unwrap();
+    assert!(!next.whole, "a circuit changed in place");
+    assert_eq!(next.objects, vec![(Kind::Circuit, "Example 1".to_owned())]);
+    assert!(next.sections.is_empty());
+    assert_eq!(rows.line(), &after);
+    rows.check_kept().unwrap();
+    // Undone: the description back, in place; the turn into objects undone
+    // the whole way, the row back.
+    assert!(!rows.undo("ana").unwrap().whole);
+    assert!(rows.undo("ana").unwrap().whole);
+    assert!(rows.objects.contains_key(&(Kind::Meta, "circuits".into())));
+    assert_eq!(rows.line(), objects.line());
+    rows.check_kept().unwrap();
+    // A row put as the objects are: a change of nothing, logged (as a
+    // row put the same before), never refused as empty.
+    let same = Command::Put {
+        kind: Kind::Meta,
+        id: "circuits".into(),
+        value: serde_json::json!({ "circuits": objects.line().circuits }),
+        ord: None,
+    };
+    let applied = objects.apply("ana", same).unwrap();
+    assert!(!applied.whole && applied.sections.is_empty());
+    assert_eq!(objects.line(), rows.line());
+    objects.check_kept().unwrap();
 }
