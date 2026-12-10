@@ -1643,6 +1643,42 @@ The first export after a start now costs what any other does (its first
 one still plans the working set's extent anew); the start stays far
 below its target of 60 s.
 
+## C2: routes in place of lines (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C2 of the one country-wide model built (roadmap O17;
+[decision log](decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)).
+What it costs, measured in pairs within one sitting each size: the build
+of C1's question 6 (before) against C2's (after, the databases brought to
+network schema 9 first: 1.0 s at either size), the same generated country
+imported four times, order before, after, after, before; the machine
+shared, load 6–18:
+
+```bash
+ohl network migrate --user synth --i-have-a-backup
+ohl network bench-model --line CH --user synth --rounds 3 --routes
+```
+
+| | 12 000 pylons (147 routes) | 50 000 pylons (587 routes) |
+|---|---|---|
+| Sections on several routes (the section rule decides them) | 12 294 of 50 936 | 48 141 of 210 654 |
+| A move held p50, network admin: before / after | 264–265 / 268–282 ms | 1 111–1 125 / 1 122–1 130 ms |
+| A wind factor held p50, network admin: before / after | 4.4–4.6 / 4.2–4.3 ms | 8.6–12.1 / 10.3–13.4 ms |
+| A move held p50, a designer of every route (one assignment each) | 262–264 ms | 1 116–1 121 ms |
+| A wind factor held p50, the same designer | 4.1–4.9 ms | 11.1–12.8 ms |
+| Every route protected: a move / a wind factor held p50 by its route admin | 265–266 / 4.5 ms | 1 118–1 144 / 11.4–14.1 ms |
+| The designer's move on a protected route | refused | refused |
+| The route assignments made / every route protected (rights commands) | 0.18–0.19 / 0.15–0.17 s | 0.76–0.85 / 0.92–1.02 s |
+| The server's start: before / after | 5.1–5.2 / 5.1–5.2 s | 24.5–28.3 / 23.9–24.2 s |
+
+C2 costs nothing measurable: the section rule (each route of a section on
+several decided) and the guard of built and protected routes (the routes
+of what a command changed, before and after it) stay within the
+machine's spread. A move still holds the authority 0.26 s and 1.1 s: the
+route views made again whole (C1's question 1, an engine change, still
+asked). The start is that of a model with the offline bench's branches
+(as in C1's follow-up).
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

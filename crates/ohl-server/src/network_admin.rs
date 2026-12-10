@@ -705,7 +705,11 @@ impl NetHost {
         let mut w = crate::admin::what_changes(&self.rights, command);
         let admins_only = !matches!(
             command,
-            RightsCommand::Assign { .. } | RightsCommand::Unassign { .. }
+            RightsCommand::Assign { .. }
+                | RightsCommand::Unassign { .. }
+                // C2: a route's settings by its route admin (decided by
+                // the store when saved).
+                | RightsCommand::SetRoute { .. }
         );
         if !network_admin {
             if admins_only {

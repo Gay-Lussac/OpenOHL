@@ -18,7 +18,12 @@
 //!   be removed; the last network admin cannot be taken away (nor
 //!   disabled);
 //! - the first network admin by [`RightsCommand::Bootstrap`], only while
-//!   the network has none.
+//!   the network has none;
+//! - a route's own settings ([`RightsCommand::SetRoute`], C2 of the one
+//!   country-wide model, schema 9): its owner group by its route admin
+//!   (manage rights on the route whole), built and protected by whoever
+//!   may lock the route whole; the shipped role `line_admin` given under
+//!   its new name `route_admin` ([`ohl_session::rights::role_alias`]).
 //!
 //! Each change is one transaction (serialised by an advisory lock, so two
 //! admins at once do not both pass a check the other's change breaks)
@@ -33,7 +38,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use ohl_session::Kind;
 use ohl_session::rights::{
-    Assignment, NoModels, Permission, Perms, Resolve, RightsData, Scope, Subject, Target,
+    Assignment, NoModels, Permission, Perms, Resolve, RightsData, RouteSettings, Scope, Subject,
+    Target, role_alias,
 };
 
 use crate::{NetError, Network, WRITER_LOCK, lock};
@@ -128,6 +134,31 @@ pub(crate) fn read(c: &mut crate::Conn) -> Result<RightsData, postgres::Error> {
             by: r.get(15),
             note: r.get(16),
         });
+    }
+    // Schema 9 (C2); a database of before (a backup taken before its
+    // migration reads the rights) has no route settings.
+    let has_routes: bool = c
+        .query_one("SELECT to_regclass('route_setting') IS NOT NULL", &[])?
+        .get(0);
+    let rows = if has_routes {
+        c.query(
+            "SELECT line_id, route, owner_group, built, protected, by_user FROM route_setting",
+            &[],
+        )?
+    } else {
+        Vec::new()
+    };
+    for r in rows {
+        d.routes.insert(
+            r.get(1),
+            RouteSettings {
+                line: r.get(0),
+                owner_group: r.get(2),
+                built: r.get(3),
+                protected: r.get(4),
+                by: r.get(5),
+            },
+        );
     }
     d.rev = rev_of(c)?;
     Ok(d)
@@ -450,6 +481,13 @@ impl Network {
                 } => {
                     admin_only("define roles")?;
                     check_name("role", name)?;
+                    if role_alias(name) != name {
+                        return Err(refused(format!(
+                            "{name} is the shipped role {}'s old name: define a role of another \
+                             name",
+                            role_alias(name)
+                        )));
+                    }
                     if data.roles.get(name).is_some_and(|(_, shipped)| *shipped) {
                         return Err(refused(format!(
                             "{name} is a shipped role: define a role of another name"
@@ -517,6 +555,8 @@ impl Network {
                     scope,
                     note,
                 } => {
+                    // C2: the shipped line_admin is route_admin.
+                    let role = &role.as_deref().map(|r| role_alias(r).to_owned());
                     check_name(subject.kind(), subject.name())?;
                     match subject {
                         Subject::User(u) if !data.users.contains_key(u) => {
@@ -633,6 +673,96 @@ impl Network {
                         format!("assignment:{id}"),
                         json(&serde_json::to_value(a).expect("serialises")),
                         None,
+                    )
+                }
+                RightsCommand::SetRoute {
+                    route,
+                    owner_group,
+                    built,
+                    protected,
+                } => {
+                    let line: String = c
+                        .query_opt(
+                            "SELECT line_id FROM object
+                             WHERE branch = 'main' AND gone = 0 AND kind = 'route' AND id = $1
+                             LIMIT 1",
+                            &[route],
+                        )?
+                        .map(|r| r.get(0))
+                        .ok_or_else(|| refused(format!("no route {route} in the network")))?;
+                    let whole = Target::Route { line: &line, route };
+                    if owner_group.is_some() && !me.allows(Permission::ManageRights, &whole) {
+                        return Err(refused(format!(
+                            "{actor} may not set route {route}'s owner group (manage rights on \
+                             the route whole: its route admin)"
+                        )));
+                    }
+                    if (built.is_some() || protected.is_some())
+                        && !me.allows(Permission::Lock, &whole)
+                    {
+                        return Err(refused(format!(
+                            "{actor} may not mark route {route} built or protected (lock on the \
+                             route whole)"
+                        )));
+                    }
+                    let group = owner_group.as_deref().map(str::trim);
+                    if let Some(g) = group.filter(|g| !g.is_empty())
+                        && !data.groups.contains_key(g)
+                    {
+                        return Err(refused(format!("no group {g}: add the group first")));
+                    }
+                    if owner_group.is_none() && built.is_none() && protected.is_none() {
+                        return Err(refused(
+                            "a route's settings: an owner group, built or protected",
+                        ));
+                    }
+                    let was = data.routes.get(route).cloned().unwrap_or(RouteSettings {
+                        line: line.clone(),
+                        ..RouteSettings::default()
+                    });
+                    let now = RouteSettings {
+                        line: line.clone(),
+                        owner_group: match group {
+                            Some("") => None,
+                            Some(g) => Some(g.to_owned()),
+                            None => was.owner_group.clone(),
+                        },
+                        built: built.unwrap_or(was.built),
+                        protected: protected.unwrap_or(was.protected),
+                        by: actor.to_owned(),
+                    };
+                    c.execute(
+                        "INSERT INTO route_setting (line_id, route, owner_group, built, \
+                             protected, by_user)
+                         VALUES ($1, $2, $3, $4, $5, $6)
+                         ON CONFLICT (line_id, route) DO UPDATE SET owner_group = \
+                             excluded.owner_group, built = excluded.built, protected = \
+                             excluded.protected, by_user = excluded.by_user, time = \
+                             clock_timestamp()",
+                        &[
+                            &line,
+                            route,
+                            &now.owner_group,
+                            &now.built,
+                            &now.protected,
+                            &actor,
+                        ],
+                    )?;
+                    let words = |r: &RouteSettings| {
+                        format!(
+                            "{}, owner group {}",
+                            match r.guard_word() {
+                                "" => "in design, not protected",
+                                w => w,
+                            },
+                            r.owner_group.as_deref().unwrap_or("none")
+                        )
+                    };
+                    (
+                        format!("route {route} of line {line}: {}", words(&now)),
+                        format!("route:{route}"),
+                        json(&serde_json::to_value(&was).expect("serialises")),
+                        json(&serde_json::to_value(&now).expect("serialises")),
                     )
                 }
                 RightsCommand::ReissueInvitation { name } => {
@@ -1116,6 +1246,23 @@ pub fn describe(d: &RightsData) -> String {
     out.push_str("assignments:\n");
     for a in &d.assignments {
         out.push_str(&format!("  {}\n", a.describe()));
+    }
+    if !d.routes.is_empty() {
+        out.push_str("routes:\n");
+        for (id, r) in &d.routes {
+            out.push_str(&format!(
+                "  {id} (line {}): {}{}\n",
+                r.line,
+                match r.guard_word() {
+                    "" => "in design, not protected",
+                    w => w,
+                },
+                r.owner_group
+                    .as_deref()
+                    .map(|g| format!(", owner group {g}"))
+                    .unwrap_or_default()
+            ));
+        }
     }
     out
 }

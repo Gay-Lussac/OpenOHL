@@ -278,9 +278,11 @@ fn schema_7_with_branch_rows(cluster: &Cluster, db: &str) -> String {
     }
     c.batch_execute(
         "INSERT INTO line (id, name) VALUES ('A', 'a'), ('B', 'b');
-         INSERT INTO net_user (name, display) VALUES ('ana', 'ana');
+         INSERT INTO net_user (name, display) VALUES ('ana', 'ana'), ('lena', 'lena');
          INSERT INTO assignment (subject_kind, subject, role, scope_kind, by_user)
              VALUES ('user', 'ana', 'network_admin', 'network', 'ana');
+         INSERT INTO assignment (subject_kind, subject, role, scope_kind, line, by_user)
+             VALUES ('user', 'lena', 'line_admin', 'line', 'A', 'ana');
          INSERT INTO spatial (line_id, branch, kind, id, level, tx, ty, x0, y0, x1, y1, geom)
          SELECT l, b, 'structure', 'T' || n, 0, n, 0, n * 100, 0, n * 100 + 1, 1,
                 ST_MakeEnvelope(n * 100, 0, n * 100 + 1, 1)
@@ -334,7 +336,7 @@ fn old_branch_rows_of_the_spatial_index_cleaned_up_after_a_backup() {
     let r = backup::backup(&url, "ana", &dir).unwrap();
     assert_eq!(r.manifest.schema, 7);
     let net = Network::connect(&url).unwrap();
-    assert_eq!(net.schema().unwrap(), 8);
+    assert_eq!(net.schema().unwrap(), 9);
     assert_eq!(spatial_branches(&url), vec![("main".to_owned(), 100)]);
     let migrated = net
         .audit_rows()
@@ -342,7 +344,20 @@ fn old_branch_rows_of_the_spatial_index_cleaned_up_after_a_backup() {
         .into_iter()
         .find(|a| a[2] == "migrate")
         .unwrap();
-    assert!(migrated[4].contains("7 brought to 8"), "{migrated:?}");
+    assert!(migrated[4].contains("7 brought to 9"), "{migrated:?}");
+    // Schema 9 (C2): the shipped line_admin is route_admin, its
+    // assignments following; no route has settings yet.
+    let rights = net.rights().unwrap();
+    assert!(!rights.roles.contains_key("line_admin"));
+    assert_eq!(
+        rights.roles["route_admin"],
+        (ohl_session::rights::Perms::ALL, true)
+    );
+    assert!(rights.assignments.iter().any(|a| {
+        a.role.as_deref() == Some("route_admin")
+            && a.subject == ohl_session::rights::Subject::User("lena".into())
+    }));
+    assert!(rights.routes.is_empty());
     // The main lines' index still answers.
     assert_eq!(
         net.objects_in_area([0.0, 0.0, 10_000.0, 10.0]).unwrap(),
@@ -355,7 +370,7 @@ fn old_branch_rows_of_the_spatial_index_cleaned_up_after_a_backup() {
         .unwrap()
         .migrate_now("ana", true)
         .unwrap();
-    assert_eq!((from, to), (7, 8));
+    assert_eq!((from, to), (7, 9));
     assert_eq!(spatial_branches(&url), vec![("main".to_owned(), 100)]);
 }
 
@@ -364,7 +379,7 @@ fn migrations_wait_for_a_recent_backup() {
     let Some(cluster) = Cluster::start("migrate") else {
         return;
     };
-    assert_eq!(ohl_store_pg::schema::SCHEMA, 8);
+    assert_eq!(ohl_store_pg::schema::SCHEMA, 9);
     // No backup: refused (the server and every program connecting), the
     // database unchanged.
     let url = schema_6(&cluster, "old");
@@ -405,14 +420,14 @@ fn migrations_wait_for_a_recent_backup() {
     c.batch_execute("INSERT INTO net_meta (key, value) VALUES ('backup_max_age_hours', '48')")
         .unwrap();
     let net = Network::connect(&url).unwrap();
-    assert_eq!(net.schema().unwrap(), 8);
+    assert_eq!(net.schema().unwrap(), 9);
     let migrated = net
         .audit_rows()
         .unwrap()
         .into_iter()
         .find(|a| a[2] == "migrate")
         .unwrap();
-    assert!(migrated[4].contains("6 brought to 8") && migrated[4].contains("yesterday"));
+    assert!(migrated[4].contains("6 brought to 9") && migrated[4].contains("yesterday"));
 
     // A real backup made by this program on the old schema lets it go.
     let url = schema_6(&cluster, "old2");
@@ -420,9 +435,9 @@ fn migrations_wait_for_a_recent_backup() {
     let r = backup::backup(&url, "ana", &dir).unwrap();
     assert_eq!(r.manifest.schema, 6);
     let net = Network::connect_writer(&url).unwrap();
-    assert_eq!(net.schema().unwrap(), 8);
+    assert_eq!(net.schema().unwrap(), 9);
     drop(net);
-    // A backup of schema 6 is not restored by this program (schema 8).
+    // A backup of schema 6 is not restored by this program (schema 9).
     cluster.create_db("restore6");
     let e = backup::restore(&cluster.url("restore6"), "ana", &dir)
         .unwrap_err()
@@ -435,7 +450,7 @@ fn migrations_wait_for_a_recent_backup() {
         .unwrap()
         .migrate_now("ana", true)
         .unwrap();
-    assert_eq!((from, to), (6, 8));
+    assert_eq!((from, to), (6, 9));
     let net = Network::connect(&url).unwrap();
     let a = net
         .audit_rows()
@@ -452,7 +467,7 @@ fn migrations_wait_for_a_recent_backup() {
             .unwrap()
             .schema()
             .unwrap(),
-        8
+        ohl_store_pg::schema::SCHEMA
     );
 
     // The setting: network admins only, checked, in the audit.
