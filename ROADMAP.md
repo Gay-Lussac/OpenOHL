@@ -8690,6 +8690,29 @@ only where it helps):
       question 71's rule if met. Expected: the 275 rows within 6 % no
       longer short, a few joints may lose a plate that no longer fits;
       40 joints whole more with question 69's form; time: a part.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended, first: the plate's outline
+      > round each holding bolt with the checks' own distances plus
+      > 0.2 mm, on by default if no whole joint is lost and within the
+      > speed rule; then question 69's form measured again, on the new
+      > defaults, by question 71's rule.
+
+      **Built 2026-12-10, off by default** (`LayoutSettings::hold_plate_distances`,
+      `ohl-structure-layout run --hold-plate-distances`): the run writes
+      the outline of a plate whose drawn outline comes nearer a holding
+      bolt than the larger of the member's and the plate's edge and end
+      distances (at the holding bolts' diameter), round a circle of that
+      radius plus 0.2 mm at each, grown by 0.2 mm; a plate another plate
+      is welded or bent onto keeps its outline; the plan places the bolts
+      as before. Measured (one sitting, against the defaults): a plan
+      keeping the bolts that far in lost 22 whole joints on one tower
+      (plates held by nothing), dropped; the written outline at the
+      member's bolt diameter 4 188 → 4 192 whole (13 gained, 9 lost at
+      bent plates' flats by their buckling row), 0.4 % less processor
+      time, rows 277 → 275 (the rule took the host's bolt diameter);
+      with question 69's form on 4 232 whole, 5.4 % more time, 283 rows.
+      Both causes fixed in the program as built, not measured yet:
+      open question 78.
   74. **The joints with nothing for the layout** (asked 2026-12-10). Of
       the joints not whole with the defaults, 228 have no cause but that
       nothing there is for the layout (no end it may lay out, nothing
@@ -8715,6 +8738,50 @@ only where it helps):
       expected 119 fewer joints not whole, no time; (c) the 24 ends
       onto nothing stay for a hand detail, said as now (the model's
       question).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: (a) a crossing bolt, off by
+      > default, measured; (b) the nodes inside one part counted apart,
+      > not as "not whole" (said in the theory and the user guide); (c)
+      > the ends onto nothing stay for a hand detail.
+
+      **(b) Built 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-share-of-joints-whole-decision-28);
+      `left_reasons::NothingKinds`; a count only, nothing written). The
+      share of joints whole already counted these joints apart (decision
+      28) — the traces counted every joint not whole, these among them. A
+      run now says what is at the joints it counts apart: on the eight
+      private towers with the defaults, 338 — 119 nodes inside one part,
+      85 crossings with no bolt in the file, 24 with an end onto nothing,
+      110 with only members the layout does not lay out; 4 188 whole of
+      the 6 514 joints the layout can lay out (64.3 %). (c) as before.
+      **(a) not built in this part**: the crossing bolt needs a place in
+      the structure file (no field holds a bolt between two members that
+      both run on through a joint) — open question 77.
+  77. **Where the crossing bolt lives in the file** (asked 2026-12-10).
+      Question 74 (a)'s crossing bolt joins two members' runs that each
+      run on through the joint as one part (`kind = "continuous"` on both
+      pieces); no field of the file holds a bolt between them, so the
+      bolt needs a format change (a new structure file version), read by
+      the core, drawn by the joint details, tested by the clash check,
+      checked (bolt shear and bearing on both legs under the force the
+      analysis passes between the runs at the node, the packing's
+      thickness in its grip) and counted. **Open — Recommended:** a new
+      table `[[crossing]]` (`joint`, `members` = the two runs' pieces on
+      one side, `bolts` = one bolt of the members' design data, `packing`
+      thickness where the legs do not touch, the legs bolted by their
+      faces facing each other), version 37; older programs refuse the
+      file as for every new table; then the layout's crossing bolt built
+      off by default and measured (up to 74 joints whole, 85 with three
+      runs). Expected: two parts (format, drawing and checks; the layout
+      and its measurement).
+  78. **Question 73's fixed form measured** (asked 2026-12-10). The
+      setting as built (holding bolts' own diameter; plates with a plate
+      welded or bent onto them left as drawn) was not measured in part
+      43. **Open — Recommended:** measure it against the defaults in one
+      sitting with the structure checks on the written files: on by
+      default if no whole joint is lost, within the speed rule and the
+      holding-bolt rows no longer short; then question 69's form again on
+      the new defaults by question 71's rule. Expected: half a part.
   75. **Ends off the flange with the outstanding leg towards it**
       (asked 2026-12-10). 214 joints have no other cause:
       by the largest angle off among their ends left 61 within 5°, 43
@@ -8729,6 +8796,18 @@ only where it helps):
       points to off by default, measured; expected: some tens of joints
       (question 69's trace gave 40 of 45); the 39 stay with decision 46;
       beyond 10° nothing now.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the 45 ends traced as question
+      > 69's were; what the trace points to built off by default,
+      > measured.
+
+      *Not started in part 43 (2026-12-10): questions 73 and 74 took the
+      part; next after question 76.* A first look at the words: of the 50
+      ends at the 45 joints, every one says only that a welded plate in
+      its own plane does not fit (its outstanding leg towards the flange,
+      it would stand on the plate); of the 125 ends left at the 104
+      joints within 10°, 122 lie on a flange's outer face, none on a
+      built-up member.
   76. **Ends off the flange that a plate in their own plane would need
       welded** (asked 2026-12-10). 204 joints have no other cause: 76
       within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
@@ -8745,6 +8824,12 @@ only where it helps):
       joints whole;
       the 18 and 13 after it; beyond 10° nothing now (no welds in the
       practice).
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the turned flat tried for the
+      > 67 ends, off by default, measured.
+
+      *Not started in part 43 (2026-12-10): questions 73 and 74 took the
+      part; next.*
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
