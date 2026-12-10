@@ -71,7 +71,15 @@ fn of_kind(kind: Kind) -> Option<Of> {
         Kind::Section => Of::Section,
         Kind::Jumper => Of::Jumper,
         Kind::Spacer => Of::Spacer,
-        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud | Kind::Annotation => {
+        Kind::Meta
+        | Kind::Report
+        | Kind::Library
+        | Kind::PointCloud
+        | Kind::Annotation
+        | Kind::System
+        | Kind::Circuit
+        | Kind::StructureGroup
+        | Kind::CircuitStart => {
             return None;
         }
     })

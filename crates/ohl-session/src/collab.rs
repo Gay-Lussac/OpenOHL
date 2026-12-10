@@ -369,7 +369,13 @@ impl Session {
                 .flatten()
                 .map(|e| e.bounds)
                 .collect();
-            if !grants.iter().any(|g| g.allows(key.0, &key.1, &bounds)) {
+            // The settings kept as objects (session schema 7): by the
+            // grant of their settings row, as before.
+            let (kind, id) = match crate::setting_objects::row_of(key.0) {
+                Some(row) => (Kind::Meta, row.to_owned()),
+                None => (key.0, key.1.clone()),
+            };
+            if !grants.iter().any(|g| g.allows(kind, &id, &bounds)) {
                 let may: Vec<String> = grants.iter().map(Grant::describe).collect();
                 return Err(refused(format!(
                     "{user} may edit only {}: {} {} is outside",

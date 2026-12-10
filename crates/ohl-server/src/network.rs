@@ -2788,8 +2788,27 @@ impl NetHost {
         // routes that are its user's, as a branch over a working set is
         // against its routes — the same code path.
         let routes = cmd_routes;
+        // O17, C3's question 13 (decided 2026-12-10): a network admin's
+        // change of a parameter locked for the network updates, in the same
+        // command, the routes whose own set carries it.
+        let followed;
+        let op = match &op {
+            Op::Do { command }
+                if !data.locked_parameters.is_empty()
+                    && rights.allows(Permission::ManageRights, &Target::Network) =>
+            {
+                let c = session
+                    .with_line(line, |s| {
+                        Ok(s.with_locked_followed(command.clone(), &data.locked_parameters))
+                    })
+                    .unwrap_or_else(|_| command.clone());
+                followed = Op::Do { command: c };
+                &followed
+            }
+            other => other,
+        };
         let executed = session.with_command_routes(routes, |session| {
-            crate::execute_checked(session, user, line, &op, |s, a| {
+            crate::execute_checked(session, user, line, op, |s, a| {
                 let t = Instant::now();
                 let check = nr::LibCheck {
                     state: &lib,
@@ -2845,7 +2864,7 @@ impl NetHost {
         };
         check_us += objects_us;
         keep(&mut self.stats.rights_check_us, check_us);
-        let written = self.written(user, code, line, &op, applied.as_ref(), before);
+        let written = self.written(user, code, line, op, applied.as_ref(), before);
         let (change, touch) = match written.and_then(|w| {
             self.net.commit_unit().map_err(|e| e.to_string())?;
             Ok(w)

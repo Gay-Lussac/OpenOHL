@@ -480,5 +480,99 @@ fn a_locked_parameter_keeps_routes_to_the_models() {
         "{e}"
     );
     // A network admin's change passes.
-    ask(&admin_j, put(q)).unwrap();
+    ask(&admin_j, put(q.clone())).unwrap();
+    // Question 13 (decided 2026-12-10): the model's locked parameter
+    // changed by a network admin — the routes whose own set carries
+    // another value follow in the same command (r2: the model's solver
+    // before), those already at it stay (r1).
+    let r2 = line.routes[1].clone();
+    let mut own2 = line.parameters();
+    own2.defaults.insulator_stiffness *= 0.25;
+    let mut route2 = r2.clone();
+    route2.parameters = Some(own2.clone());
+    ask(
+        &admin_j,
+        Op::Do {
+            command: Command::Put {
+                kind: Kind::Route,
+                id: r2.id.clone(),
+                value: serde_json::to_value(&route2).unwrap(),
+                ord: None,
+            },
+        },
+    )
+    .unwrap();
+    ask(
+        &admin_j,
+        Op::Do {
+            command: Command::Put {
+                kind: Kind::Meta,
+                id: "solver".into(),
+                value: serde_json::json!({ "solver": q.solver }),
+                ord: None,
+            },
+        },
+    )
+    .unwrap();
+    drop((rita, admin_j));
+    server.stop();
+    let net = Network::connect(&url).unwrap();
+    let s = Session::open_on(Box::new(net.store(&code).unwrap()), &code).unwrap();
+    let after = s.line();
+    assert_eq!(after.solver, q.solver);
+    let own = |id: &str| {
+        after
+            .routes
+            .iter()
+            .find(|r| r.id == id)
+            .and_then(|r| r.parameters.clone())
+            .unwrap()
+    };
+    assert_eq!(own(&r2.id).solver, q.solver, "r2 followed the model");
+    assert_eq!(
+        own(&r2.id).defaults,
+        own2.defaults,
+        "its other parameters kept"
+    );
+    assert_eq!(own(&r1.id), q, "r1 already at it");
+    // One entry: the settings row and the route together.
+    let log = s.log().unwrap();
+    let last = log.last().unwrap();
+    assert!(
+        last.objects.contains(&(Kind::Route, r2.id.clone()))
+            && last.objects.contains(&(Kind::Meta, "solver".to_owned())),
+        "{last:?}"
+    );
+}
+
+/// Question 12 (decided 2026-12-10): `ohl network init` locks the library
+/// kinds a computation reads on a new network; an existing network is
+/// refused (its kinds never locked silently) and its unlocked ones listed.
+#[test]
+fn a_new_network_locks_the_computations_kinds() {
+    let Some((cluster, url)) = one_model("init", 400) else {
+        return;
+    };
+    // An existing network: refused, nothing locked, every kind listed.
+    let e = Network::init(&url, "admin").err().unwrap().to_string();
+    assert!(e.contains("already"), "{e}");
+    let net = Network::connect(&url).unwrap();
+    assert_eq!(
+        net.unenforced_kinds().unwrap().len(),
+        ohl_session::country::ENFORCED_KINDS.len()
+    );
+    // A new network on an empty database: every such kind locked.
+    cluster.create_db("fresh");
+    let empty = cluster.url("fresh");
+    let (net, locked) = Network::init(&empty, "admin").unwrap();
+    assert_eq!(locked.len(), ohl_session::country::ENFORCED_KINDS.len());
+    assert!(net.unenforced_kinds().unwrap().is_empty());
+    let state = net.library_state().unwrap();
+    assert!(state.locked("cables", "any.ohlw") && !state.locked("costs", "any.ohlcost"));
+    assert!(
+        net.audit_rows()
+            .unwrap()
+            .iter()
+            .any(|r| r[2] == "init" && r[4].contains("cables"))
+    );
 }
