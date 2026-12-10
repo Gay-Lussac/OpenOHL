@@ -11545,7 +11545,8 @@ or three, L four or more. The phases, in order:
           and 124 → 5.2 s.
         - **3.** Recorded under C3 and C10.
         - **5.** Waits for question 1 (100 000 pylons once questions 1
-          and 2 are built).
+          and 2 are built; since 2026-12-10 also for a quiet machine, and
+          after C2 — see question 6's decision below).
         - **1.** How it would be built and tested is written down: one
           alignment's view made alone, the views within reach of an edit
           made again, the sections whose holding changed measured again;
@@ -11559,10 +11560,75 @@ or three, L four or more. The phases, in order:
            +1–5 s, still < 60 s), instead of on the authority's first
            command? → yes: no command then holds the authority for it;
            the start stays far below its target.
-      - [ ] C2 Routes in place of lines (M): the route scope, route
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — question 6 as recommended. **Built 2026-12-10**
+        (in active development; [performance](docs/development/performance.md#c1s-question-6-the-split-trees-index-made-when-a-model-is-opened-2026-12-10)):
+        the index made when a server opens (or reads again) a model, on up
+        to 8 threads; the first export's decision after a start held
+        1.31 → 0.30 s at 12 000 pylons, 5.30–5.64 s → 0.70–0.72 s at 50 000; the
+        start 2.4 → 3.1–3.4 s and 10.5–11.7 s → 13.9–15.4 s.
+        **Order changed (2026-12-10):** question 5 (100 000 pylons) waits
+        for question 1 (the engine change, still asked) and a quiet
+        machine; C2 does not depend on it.
+      - [x] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
-        message holds a hidden object) extended.
+        message holds a hidden object) extended. **Built 2026-12-10** (in
+        active development, not approved yet; [ADR-0013](docs/adr/0013-country-server.md#rights-and-roles-on-almost-every-element-and-library),
+        [decision log](docs/development/decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)):
+        network schema 9 (`route_setting`; `line_admin` renamed
+        `route_admin` with its assignments; C4's schema step becomes 10);
+        `Target::Route` (a route whole: its settings, its admin); a
+        section, jumper or spacer on several routes edited, made or
+        removed only with the permission on each (`UserRights::allows`);
+        `ohl network rights route ROUTE [--owner-group G] [--built B]
+        [--protected B]` (owner group by its route admin, built and
+        protected by who may lock the route whole; audited, the rights'
+        revision moved on) and `explain --route`; on the server a command
+        on main changing a built or protected route's objects (before or
+        after it, or the route itself), or the model's settings or
+        library files, refused unless its user is the admin of each such
+        route — otherwise through an approved review's merge; a built
+        route's pins by who may review it; its owner group told when its
+        results go out of date. Tested on the server (a designer of one
+        route, a section on two, a protected and a built route, their
+        settings, the audit) and phase 7's property test with several
+        routes, route admins and protected and built routes. Measured
+        ([performance](docs/development/performance.md#c2-routes-in-place-of-lines-2026-12-10)):
+        nothing measurable at 12 000 and 50 000 pylons (a move held 264–282 ms and 1.11–1.13 s, a wind factor 4–5 ms and 9–13 ms, before and after alike, for a network admin, a designer of every route and a route admin of protected routes; 147 and 587 route assignments made in 0.2 and 0.8 s); about a quarter of the synthetic country's sections are on several routes (12 294 of 50 936; 48 141 of 210 654).
+
+        **Open questions of C2** (asked 2026-12-10; the recommendation
+        after the arrow; the small and reversible ones taken under the
+        standing direction, marked *taken*):
+        1. Where a route's own settings live: a network table kept with
+           the rights now (`route_setting`); in C3 the owner group and
+           *built* become the route's parameters (objects, versioned) and
+           *protected* the route's own ref (R1), the table read by that
+           step? → yes (*taken*: the table is one step, read by C3/R1).
+        2. Several routes in one assignment: none — several routes are
+           several assignments, one each (as the migration will give a
+           line's) → yes (*taken*).
+        3. The model's settings and library files (every route's results)
+           changed on main while a route of it is built or protected:
+           refused unless the user is that route's admin — on the safe
+           side until C3 makes settings a route's? → yes (*taken*,
+           built).
+        4. An approved review's merge passes every built or protected
+           route of the model (a review is still of the whole model);
+           approval per route is the versions' R4 → leave it to R4.
+        5. A line scope stays valid (it covers every route of its model)
+           until the migration (C8) turns each into one per route; the
+           name `line_admin` is taken as `route_admin` for one release,
+           a new role of that name refused → yes (*taken*).
+        6. The Roles page's picture in the user guide still shows
+           `line_admin` until the apps' pictures are made again → in C9,
+           with the other pages' (*taken*).
+        7. Update library pins on a protected (not built) route: allowed
+           to whoever may edit the model's library pins today (as on a
+           protected main line); a built route's pins only by whoever may
+           review it whole → yes (*taken*); per-route pins are C3's.
+
       - [ ] C3 Parameters per route (L; new questions 6–8 first): each
         route's parameters and pins, library sets, the network-enforced
         kinds and locks, structure groups, systems, circuits and circuit
@@ -11584,8 +11650,8 @@ or three, L four or more. The phases, in order:
         perimeter and full section of item 6, each route on its own
         parameters, the routes met as read-only neighbours, the standalone
         export recorded, the file imported as new branches (one per
-        project line) compared with main; network schema 9; protocol
-        additive.
+        project line) compared with main; network schema 10 (9 is C2's);
+        protocol additive.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
       - [ ] C6 History and versions in one model (M): the log's routes,

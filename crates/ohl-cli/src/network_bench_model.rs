@@ -24,8 +24,17 @@
 //!    (an edit that moves nothing), each answered to a client, with the
 //!    time the authority held for each.
 //!
+//! 3. With `--routes` (C2, 2026-12-10): what routes in place of lines
+//!    cost — a user given *designer* on every route of the model, one
+//!    route-scoped assignment each (as the migration makes a line's), moving
+//!    the same structures and setting the same wind factors (a section on
+//!    several routes needs edit on each); then every route protected, the
+//!    network admin (the route admin of every route) doing the same, and
+//!    the designer's move refused; the protection taken off at the end.
+//!
 //! Edits the network (log entries; the circuit and the structures as they
-//! were at the end). Every wait is bounded.
+//! were at the end; with `--routes`, a user `bench-routes` and its
+//! assignments). Every wait is bounded.
 
 use std::time::{Duration, Instant};
 
@@ -48,6 +57,8 @@ pub struct ModelBench {
     pub rounds: usize,
     /// Edits added to the log before the history is read again.
     pub log_edits: usize,
+    /// C2: route-scoped rights and protected routes measured too.
+    pub routes: bool,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -91,6 +102,15 @@ fn request(j: &mut Joined, id: u64, code: &str, command: Command) -> Result<f64,
     match got.last() {
         Some(ServerMsg::Response { result: Err(e), .. }) => Err(format!("refused: {e}")),
         _ => Ok(ms(t)),
+    }
+}
+
+/// The answer to `command` as `id`: refused or not, and its time, ms.
+fn refusal(j: &mut Joined, id: u64, code: &str, command: Command) -> Result<(bool, f64), String> {
+    match request(j, id, code, command) {
+        Ok(t) => Ok((false, t)),
+        Err(e) if e.starts_with("refused") => Ok((true, f64::NAN)),
+        Err(e) => Err(e),
     }
 }
 
@@ -153,6 +173,17 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         .map(|x| (x.id.clone(), x.position))
         .collect();
     let sections: Vec<String> = s.line().sections.iter().map(|x| x.id.clone()).collect();
+    let routes: Vec<String> = s.line().routes.iter().map(|x| x.id.clone()).collect();
+    // Sections on several routes (C2: edited only with edit on each).
+    let keys: Vec<(Kind, String)> = sections
+        .iter()
+        .map(|id| (Kind::Section, id.clone()))
+        .collect();
+    let on_several = s
+        .object_routes(&keys)
+        .iter()
+        .filter(|r| r.len() > 1)
+        .count();
     if structures.is_empty() || sections.is_empty() {
         return Err(format!("model {code} has no structure or section"));
     }
@@ -273,6 +304,21 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         wind_ms.push(request(&mut j, id, &code, wind(&sections, k))?);
         wind_held_ms.push(last_applied(&server)?);
     }
+    let route_rules = if b.routes {
+        Some(route_rules(
+            &server,
+            &mut j,
+            &mut id,
+            b,
+            &code,
+            &routes,
+            &structures,
+            &sections,
+            rounds,
+        )?)
+    } else {
+        None
+    };
     drop(j);
     server.stop();
     let secs = |v: &[f64]| summary(&v.iter().map(|x| x * 1e3).collect::<Vec<_>>());
@@ -299,5 +345,149 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         "move_held_ms": summary(&move_held_ms),
         "wind_factor_answered_ms": summary(&wind_ms),
         "wind_factor_held_ms": summary(&wind_held_ms),
+        "routes": routes.len(),
+        "sections_on_several_routes": on_several,
+        "route_rules": route_rules,
+    }))
+}
+
+/// C2: route-scoped rights and protected routes ([`ModelBench::routes`]).
+#[allow(clippy::too_many_arguments)]
+fn route_rules(
+    server: &ohl_server::server::Server,
+    admin: &mut Joined,
+    id: &mut u64,
+    b: &ModelBench,
+    code: &str,
+    routes: &[String],
+    structures: &[(String, [f64; 3])],
+    sections: &[String],
+    rounds: usize,
+) -> Result<Value, String> {
+    use ohl_session::rights::{Scope, Subject};
+    use ohl_store_pg::rights::RightsCommand as R;
+    const WHO: &str = "bench-routes";
+    let net = Network::connect(&b.database).map_err(err)?;
+    let t = Instant::now();
+    if !net.rights().map_err(err)?.users.contains_key(WHO) {
+        net.rights_command(
+            &b.user,
+            &R::AddUser {
+                name: WHO.into(),
+                display: None,
+            },
+        )
+        .map_err(err)?;
+    }
+    for r in routes {
+        net.rights_command(
+            &b.user,
+            &R::Assign {
+                subject: Subject::User(WHO.into()),
+                role: Some("designer".into()),
+                deny: false,
+                scope: Scope {
+                    route: Some(r.clone()),
+                    ..Scope::default()
+                },
+                note: "bench-model --routes".into(),
+            },
+        )
+        .map_err(err)?;
+    }
+    let assign_s = t.elapsed().as_secs_f64();
+    eprintln!("bench-model: {} route-scoped assignments", routes.len());
+    let mut j = join_network(
+        &server.invitation_for(WHO),
+        WHO,
+        &NetJoin::default(),
+        &mut |_| {},
+    )?;
+    pump(&mut j, Duration::from_secs(120), |m| {
+        matches!(m, ServerMsg::Network(_))
+    })?;
+    let moves = |j: &mut Joined, id: &mut u64| -> Result<(Vec<f64>, Vec<f64>), String> {
+        let (mut answered, mut held) = (Vec::new(), Vec::new());
+        for k in 0..2 * rounds.max(10) {
+            let (sid, p) = &structures[(k / 2 * 37 + 5) % structures.len()];
+            let dx = if k.is_multiple_of(2) { 1.0 } else { 0.0 };
+            *id += 1;
+            answered.push(request(
+                j,
+                *id,
+                code,
+                Command::MoveStructure {
+                    id: sid.clone(),
+                    position: [p[0] + dx, p[1], p[2]],
+                },
+            )?);
+            held.push(last_applied(server)?);
+        }
+        Ok((answered, held))
+    };
+    let winds = |j: &mut Joined, id: &mut u64| -> Result<(Vec<f64>, Vec<f64>), String> {
+        let (mut answered, mut held) = (Vec::new(), Vec::new());
+        for k in 0..2 * rounds.max(10) {
+            *id += 1;
+            answered.push(request(j, *id, code, wind(sections, k))?);
+            held.push(last_applied(server)?);
+        }
+        Ok((answered, held))
+    };
+    let (designer_move, designer_move_held) = moves(&mut j, id)?;
+    let (designer_wind, designer_wind_held) = winds(&mut j, id)?;
+    eprintln!("bench-model: every route protected");
+    let t = Instant::now();
+    let protect = |on: bool| -> Result<(), String> {
+        for r in routes {
+            net.rights_command(
+                &b.user,
+                &R::SetRoute {
+                    route: r.clone(),
+                    owner_group: None,
+                    built: None,
+                    protected: Some(on),
+                },
+            )
+            .map_err(err)?;
+        }
+        Ok(())
+    };
+    protect(true)?;
+    let protect_s = t.elapsed().as_secs_f64();
+    // The server takes the rights before its next job: a first command
+    // not measured.
+    *id += 1;
+    request(admin, *id, code, wind(sections, 0))?;
+    *id += 1;
+    request(admin, *id, code, wind(sections, 1))?;
+    let (admin_move, admin_move_held) = moves(admin, id)?;
+    let (admin_wind, admin_wind_held) = winds(admin, id)?;
+    let (sid, p) = &structures[5 % structures.len()];
+    *id += 1;
+    let (refused, _) = refusal(
+        &mut j,
+        *id,
+        code,
+        Command::MoveStructure {
+            id: sid.clone(),
+            position: [p[0] + 1.0, p[1], p[2]],
+        },
+    )?;
+    protect(false)?;
+    drop(j);
+    Ok(json!({
+        "assignments": routes.len(),
+        "assign_s": (assign_s * 1000.0).round() / 1000.0,
+        "protect_every_route_s": (protect_s * 1000.0).round() / 1000.0,
+        "designer_move_answered_ms": summary(&designer_move),
+        "designer_move_held_ms": summary(&designer_move_held),
+        "designer_wind_factor_answered_ms": summary(&designer_wind),
+        "designer_wind_factor_held_ms": summary(&designer_wind_held),
+        "protected_admin_move_answered_ms": summary(&admin_move),
+        "protected_admin_move_held_ms": summary(&admin_move_held),
+        "protected_admin_wind_factor_answered_ms": summary(&admin_wind),
+        "protected_admin_wind_factor_held_ms": summary(&admin_wind_held),
+        "protected_designer_move_refused": refused,
     }))
 }

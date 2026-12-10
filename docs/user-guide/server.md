@@ -432,8 +432,9 @@ A **role** is a named set of permissions — *see*, *edit*, *create*,
 *delete*, *review*, *export*, *lock*, *request*, *manage rights*. Six are
 shipped: **viewer** (see), **designer** (see, edit, create, delete,
 export, request), **checker** (see, review, export), **library
-maintainer** (see, edit, create, delete, review, lock), **line admin** and
-**network admin** (everything, on their scope). An admin may define
+maintainer** (see, edit, create, delete, review, lock), **route admin**
+(called line admin before network schema 9) and **network admin**
+(everything, on their scope). An admin may define
 others.
 
 An **assignment** gives a user or a group a role on a **scope**: the whole
@@ -481,7 +482,7 @@ decide whether they may.
     ohl network rights see-as --as ben --user ana    # what ben may see of each line
     ohl network rights audit --user ana              # network admins: changes and refusals
 
-- A **line admin** gives rights within their line (never a deny, never
+- A **route admin** gives rights within their routes (never a deny, never
   more than they hold); users, groups, memberships and roles are the
   network admins'. The last network admin cannot be taken away.
 - A running server takes a change before its next request (at the latest
@@ -780,7 +781,7 @@ meanwhile).
 ## Roles
 
 *A project file's server.* On a network's server the roles are the
-network's (viewer, designer, checker, library maintainer, line admin,
+network's (viewer, designer, checker, library maintainer, route admin,
 network admin, and roles of an admin's own), given by assignments on a
 scope — [above](#rights-on-a-network-phase-7-in-active-development); the
 edit grants a line's project file brought with it are still checked beside

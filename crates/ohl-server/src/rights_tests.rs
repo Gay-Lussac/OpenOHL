@@ -188,6 +188,7 @@ pub(crate) fn hidden_for(t: &TestNet, user: &str) -> Hidden {
         );
         let keys: Vec<(Kind, String)> = objects.iter().map(|(k, id, _)| (*k, id.clone())).collect();
         let routes = s.object_routes(&keys);
+        let mut seen_some = false;
         for ((k, id, pos), r) in objects.into_iter().zip(routes) {
             let r: Vec<String> = r.into_iter().collect();
             let t = Target::object(
@@ -212,7 +213,14 @@ pub(crate) fn hidden_for(t: &TestNet, user: &str) -> Hidden {
                 ids.insert(id);
             } else if let Some(p) = mm {
                 seen_places.insert(p);
+                seen_some = true;
             }
+        }
+        // A model the user sees structures of is named by its code with
+        // them (the test network's route ids are its models' codes: a
+        // route hidden there is not named by it).
+        if seen_some {
+            ids.remove(code);
         }
     }
     places.retain(|p| !seen_places.contains(p));
@@ -950,9 +958,12 @@ impl Rng {
 
 /// The property (ADR-0013 phase 7): over random assignments (a line, a
 /// route, a part of one, a region, a kind on a line, with a deny now and
-/// then), random edits by others and the user's own, tiles, catch-ups,
-/// route details and picks — no message to the user holds the id or the
-/// place of an object the user may not see. Phase 13: she signs in with
+/// then; since C2 also several routes — one assignment each — and a
+/// route's admin, the round's route protected or built every other round),
+/// random edits by others and the user's own, tiles, catch-ups, route
+/// details and picks — no message to the user holds the id or the place
+/// of an object the user may not see (her refusals by a protected route
+/// included). Phase 13: she signs in with
 /// an OIDC token every other round, and her refused checks (a field
 /// distance too far, rules reaching farther than 10 km, two at once) say
 /// nothing hidden either.
@@ -1006,16 +1017,65 @@ fn property_no_message_holds_a_hidden_id_or_place() {
     // not).
     let mut exported = 0;
     let mut not_exported: Vec<String> = Vec::new();
+    let mut guarded: Option<String> = None;
     for round in 0..6 {
         // Pat's rights this round.
         for id in ids.drain(..) {
             admin(&t, R::Unassign { id }).unwrap();
         }
+        if let Some(g) = guarded.take() {
+            admin(
+                &t,
+                R::SetRoute {
+                    route: g,
+                    owner_group: None,
+                    built: Some(false),
+                    protected: Some(false),
+                },
+            )
+            .unwrap();
+        }
         let code = t.codes[r.below(t.codes.len())].clone();
         let (route, from, to) = route_of(&t, &code);
         let (sx, px) = structure_of(&t, &code, r.below(40));
-        let roles = ["viewer", "designer", "checker"];
+        let roles = ["viewer", "designer", "checker", "route_admin"];
         let role = roles[r.below(roles.len())];
+        // C2: several routes, one assignment each (as the migration gives
+        // a line's), the second the model's last route.
+        let last = Network::connect(&t.url)
+            .unwrap()
+            .route_list()
+            .unwrap()
+            .into_iter()
+            .rfind(|(l, _)| *l == code)
+            .map(|(_, r)| r)
+            .unwrap();
+        if r.below(3) == 0 && last != route {
+            ids.push(assign(
+                &t,
+                "user:pat",
+                Some(role),
+                false,
+                Scope {
+                    route: Some(last.clone()),
+                    ..Scope::default()
+                },
+            ));
+        }
+        // C2: the round's route protected or built every other round.
+        if round % 2 == 0 {
+            admin(
+                &t,
+                R::SetRoute {
+                    route: route.clone(),
+                    owner_group: None,
+                    built: Some(round % 4 == 0),
+                    protected: Some(round % 4 != 0),
+                },
+            )
+            .unwrap();
+            guarded = Some(route.clone());
+        }
         let scope = match r.below(5) {
             0 => Scope::line(&code),
             1 => Scope {

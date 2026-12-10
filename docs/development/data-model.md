@@ -4843,9 +4843,9 @@ See [OHL-Structure](../user-guide/structure-app.md#libraries).
 
 ### Server database (PostgreSQL)
 
-**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8** ([ADR-0013](../adr/0013-country-server.md),
+**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9** ([ADR-0013](../adr/0013-country-server.md),
 in active development, not approved yet): the crate `ohl-store-pg`,
-network schema 8 (schema 1: phase 4's tables; schema 2: what the server
+network schema 9 (schema 1: phase 4's tables; schema 2: what the server
 on the network keeps for its clients' interest — `object.routes`,
 `oplog.lines`, `oplog.tiles`, `stream`; schema 3, phase 6: saved working
 sets — `working_set.line_id`, `working_set.picks`; schema 4, phase 7:
@@ -4859,7 +4859,10 @@ offline working sets — `offline_export`; schema 7, phase 13: security
 and operations — `net_user.invitation`, `net_identity`, `net_backup`,
 `net_meta` `backup_max_age_hours` and `last_backup`; schema 8,
 2026-11-21: no new column — the branches' rows of `spatial`, which
-nothing reads since 2026-11-20, deleted). A schema migration
+nothing reads since 2026-11-20, deleted; schema 9, 2026-12-10, C2 of the
+one country-wide model: routes in place of lines — `route_setting`, the
+shipped role `line_admin` renamed `route_admin` with its assignments,
+the rights' revision moved on). A schema migration
 needs a backup newer than `backup_max_age_hours` recorded (`last_backup`,
 which every schema's `net_meta` holds), or an admin's
 `--i-have-a-backup` (in the audit). A country server keeps every model and model element of
@@ -4923,7 +4926,9 @@ net_member     (grp text REFERENCES net_group, member text REFERENCES net_user,
 -- Rights and roles (ADR-0013, "Rights and roles"; evaluated since phase 7,
 -- `ohl_session::rights`, changed by `ohl_store_pg::rights`)
 role           (name text PRIMARY KEY, shipped boolean NOT NULL, note text NOT NULL DEFAULT '')
-               -- shipped: viewer, designer, checker, library_maintainer, line_admin, network_admin
+               -- shipped: viewer, designer, checker, library_maintainer, route_admin
+               -- (line_admin before schema 9; the old name taken as an alias
+               -- for one release), network_admin
 role_permission(role text REFERENCES role, permission text NOT NULL,
                 PRIMARY KEY (role, permission))
                -- permission: see | edit | create | delete | review | export | lock
@@ -4952,7 +4957,26 @@ assignment     (id bigserial PRIMARY KEY,
                -- scope_kind names the narrowest constraint; subject <> ''
                -- (schema 4); INDEX net_member (member) (schema 4)
                -- an import gives each user of the file one, on the model:
-               -- viewer → viewer, designer → designer, admin → line_admin
+               -- viewer → viewer, designer → designer, admin → route_admin
+route_setting  (line_id text REFERENCES line ON DELETE CASCADE, -- schema 9 (C2): the model
+                route text NOT NULL,                         -- the route (unique in the network:
+                                                             -- UNIQUE INDEX route_setting_route)
+                owner_group text REFERENCES net_group ON DELETE SET NULL,
+                built boolean NOT NULL DEFAULT false,
+                protected boolean NOT NULL DEFAULT false,
+                by_user text NOT NULL, time timestamptz NOT NULL,
+                PRIMARY KEY (line_id, route))
+               -- a route's own settings, kept with the rights (read with them,
+               -- `RightsData::routes`; changed by `ohl network rights route`,
+               -- the audit's `rights.set_route`, the rights' revision moved
+               -- on): a built or protected route's objects (on it before or
+               -- after a command, the route itself) and the model's settings
+               -- and library files change on main only by its route admin
+               -- (edit and manage_rights on the route whole) or through an
+               -- approved review's merge; a built route's pins move only by
+               -- whoever may review it whole; the owner group's members who
+               -- see the route are told when its results go out of date. No
+               -- row: in design, not protected, no owner group.
 
 -- The models
 line           (id text PRIMARY KEY,                         -- the code: 1–32 letters, digits, _ . -

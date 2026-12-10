@@ -403,7 +403,8 @@ Both are in the audit (as `ohl network rights map-identity` /
 The permission matrix: rows the roles, columns the permissions (see,
 edit, create, delete, review, export, lock, request, manage rights). The
 **shipped** roles (viewer, designer, checker, library_maintainer,
-line_admin, network_admin) are read-only; the network's own roles are
+route_admin — called line_admin before network schema 9 —, network_admin)
+are read-only; the network's own roles are
 edited by network admins: tick, then **Save…** (what changes first).
 **Add role…** makes a role that may see; **Delete…** removes an own
 role (refused while an assignment names it).
