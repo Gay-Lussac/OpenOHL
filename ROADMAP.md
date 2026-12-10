@@ -6799,8 +6799,12 @@ only where it helps):
     kept off until open question 70's fix. Measured again with that fix
     (2026-12-09): 40 gained, none lost, 5.1 % more time, no edge or end
     distance failing anew — still off (33 rows failing anew asked by the
-    forces or at ends left for a hand detail; open question 71). No file
-    format, check, core, interface or plugin rule changed.
+    forces or at ends left for a hand detail; open question 71). By
+    question 71's rule (2026-12-10): 40 gained, none lost, 5.5 % more
+    time, but 8 rows the geometry decides fail anew (a plate's end
+    distance at a holding bolt, 20.9 mm against 21 mm) — still off; open
+    question 73. No file format, check, core, interface or plugin rule
+    changed.
   - [x] (2026-12-09) **The turned flat's plate keeps the checks'
     distances (question 70)** — in active development, not approved yet
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
@@ -6812,6 +6816,17 @@ only where it helps):
     end distances failing anew in turned flats' plates 78 → 0, the
     members' rows unchanged. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-09) **The checks' rows at ends left for a hand detail
+    (question 72)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+    `ohl_structure_link::hand_rows`). A joint check's row at a member end
+    the layout left for a hand detail (its default drawing read) says
+    "left for a hand detail", keeps its result and is counted apart in
+    the results, Joint details, the report and `ohl-structure-report`.
+    On the eight private towers: 4 724 of 29 523 plate rows at such ends, 1
+    984 of the 4 263 failing (1 744 of them not fitting as assumed); the rows
+    otherwise the same byte for byte. No file format, layout, core or plugin
+    rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8601,6 +8616,24 @@ only where it helps):
       asked by the forces nor rows at ends left for a hand detail — and
       turn it on (the rule then met). Expected: 40 joints whole more;
       time: a commit.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: a form is turned on by
+      > default only if no row the layout's geometry decides (distances,
+      > fits, clashes) fails anew at the ends it lays out; rows asked by
+      > the forces and rows at ends left for a hand detail do not count
+      > and stay reported.
+
+      **Rule written 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71));
+      nothing in the program. Measured by it, one sitting against the
+      defaults (the checks run on the written files, every joint
+      counted): `back_over_heel` gives joints whole 4 188 → 4 228 (40
+      gained, none lost), processor time 2 740 → 2 892 s (5.5 % more);
+      57 plate rows fail anew — 40 asked by the forces, 9 at ends left
+      for a hand detail, and **8 the geometry decides**: a plate's end
+      distance at a provisional holding bolt along the bolt's force, 20.9
+      mm against 21 mm, at two joint designs (four faces each). The rule
+      not met, it **stays off**; open question 73.
   72. **The checks' rows at ends left for a hand detail** (asked
       2026-12-09). Of the rows failing anew with the turned flat, every
       "end laid onto another end" (6) and "bolt not within the flange"
@@ -8612,6 +8645,106 @@ only where it helps):
       not-detailed joints are (a change to the checks' words in the
       structure app, no plugin rule); nothing built before. Expected: the
       rows said for what they are; time: a part.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the plate checks say a
+      > row is at an end left for a hand detail and count such rows apart,
+      > the way the joints not detailed are counted; the row keeps its
+      > result (never hidden), its status says "left for a hand detail";
+      > the results, the joint checks, the report and the command line's
+      > summary show the count.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+      `ohl_structure_link::hand_rows`, `PlateUsage::hand`; no file format,
+      layout, plugin or core change). A row is at such an end where its
+      own member is one, the ends laid onto its member's end name one,
+      every misfit it names lies at one, or its governing bolt carries
+      one; its usage, misfit and colour unchanged, its *Part* ending
+      "— left for a hand detail (P1)"; counted apart in the results (the
+      case's summary, a row under the joints' usage per check), Joint
+      details' joint checks, the structure report and
+      `ohl-structure-report`'s summary.
+      Measured on the eight private towers as laid out with the defaults (one
+      case each, the checks run on the written files): of 29 523 plate rows 4
+      724 are at ends left for a hand detail (at 1 501 joints); of the 4 263
+      rows failing 1 984 are (at 1 107 joints) — 1 744 of them the rows that
+      do not fit as assumed, every one of those, the rest 180 its bearing and
+      end bolts mostly — so 2 279 rows fail at ends laid out. Every usage,
+      misfit and word of the rows the same as before, byte for byte.
+  73. **A plate's end distance at its holding bolts, along the bolt's
+      force** (asked 2026-12-10). With the defaults 277 plate rows fail
+      by the plate's end distance at a provisional holding bolt (the
+      bolts holding a plate on a member), read along the bolt's force:
+      84 less than 2 % short (a few tenths of a millimetre), 191 by
+      2–6 % (about a millimetre), 2 more. The layout grows the plate
+      round its holding bolts with the member's distances along the
+      member, not the checks' end distance in the plate along the
+      force. Question 69's form adds 8 such rows (20.9 mm against 21 mm),
+      the only rows the geometry decides that keep it off by question
+      71's rule. **Open — Recommended:** as question 70 for the turned
+      flat: the plate's outline round each holding bolt with the larger
+      of the plate's and the member's edge and end distances in every
+      direction (the weakest steel at the joint), grown by 0.2 mm against
+      rounding; on by default if no whole joint is lost and within the
+      speed rule; then question 69's form measured again and turned on by
+      question 71's rule if met. Expected: the 275 rows within 6 % no
+      longer short, a few joints may lose a plate that no longer fits;
+      40 joints whole more with question 69's form; time: a part.
+  74. **The joints with nothing for the layout** (asked 2026-12-10). Of
+      the joints not whole with the defaults, 228 have no cause but that
+      nothing there is for the layout (no end it may lay out, nothing
+      left by it; none written) — the largest class whose only cause it
+      is. Traced on the eight private towers: **85 crossings** — two
+      members' runs (74) or three (11) crossing, each one part through
+      the joint, nothing bolted there in the file; 74 of them two single
+      angles of one section crossing at 45° or more with rolls that turn
+      their legs towards each other. The analysis joins them at the node,
+      but no bolt there is drawn, counted or checked. **119 joints** where
+      only the pieces of one part run on into each other (55 with no
+      member to host anything, 48 on a chord of an arm or the top, 16 on
+      a built-up member): a node of the model inside one part, nothing to
+      join. **24 ends** that end there bolting onto nothing (16 on a
+      chord, 8 a leg's end). **Open — Recommended:** (a) a crossing bolt —
+      one bolt of the members' design data through the two legs that
+      face each other, a packing where they do not touch, within each
+      flange's distances and clear of the joint's parts — built off by
+      default and measured, on by question 63's rule; expected: up to 74
+      joints whole (85 with three runs), little time (one bolt a joint);
+      (b) the 119 joints within one part counted as nothing to lay out
+      (said so, not "not whole"), a count only, nothing written —
+      expected 119 fewer joints not whole, no time; (c) the 24 ends
+      onto nothing stay for a hand detail, said as now (the model's
+      question).
+  75. **Ends off the flange with the outstanding leg towards it**
+      (asked 2026-12-10). 214 joints have no other cause:
+      by the largest angle off among their ends left 61 within 5°, 43
+      within 10°, 110 more. Within 10° (104): 39 refused only because
+      their line would be pulled into the face by more than the 2° of
+      decision 46, 20 because another end bolts onto them, **45 with no
+      form's words** (no bent plate or turned flat said tried — as the
+      50 ends of question 69 were). Beyond 10° (110) the turned flat's
+      bound (10°) and the practice's no welds leave them. **Open —
+      Recommended:** trace the 45 first (which forms each is tried with,
+      why each is refused), as question 69 did, and build what the trace
+      points to off by default, measured; expected: some tens of joints
+      (question 69's trace gave 40 of 45); the 39 stay with decision 46;
+      beyond 10° nothing now.
+  76. **Ends off the flange that a plate in their own plane would need
+      welded** (asked 2026-12-10). 204 joints have no other cause: 76
+      within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
+      because their line would be pulled into the face beyond decision
+      46's 2°, 18 because the bent plate would run up onto another part,
+      13 out of the bent plate's reach, 10 on a built-up member.
+      **Open — Recommended:** trace the 67 against the turned flat (which
+      takes an end a few degrees off without pulling its line in, but is
+      tried now only for an end on a flange's inner face running towards
+      the angle's other leg — or, with question 69's form, its back away
+      over the heel — at most 10° off, its leg holding the direction of
+      the member it bolts onto within 1°): if the flat fits them, let it
+      be tried for them too, off by default, measured; expected: up to 67
+      joints whole;
+      the 18 and 13 after it; beyond 10° nothing now (no welds in the
+      practice).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

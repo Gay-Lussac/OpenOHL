@@ -59,9 +59,14 @@ NOT ON THE SAFE SIDE: ice density 1 kg/m³, …*; [A low ice
 density](structure-loads.md#a-low-ice-density)).
 
 **Usage per check.** Over the cases the panel lists each check —
-*members (FE)* and *pole* — with its **usage** (the largest), the
-**governing case** and **what governs**; cases that did not solve are
-listed under it. Each case's line shows its usage over its checks.
+*members (FE)*, *joints (plates, bolts)* and *pole* — with its **usage**
+(the largest), the **governing case** and **what governs**; cases that
+did not solve are listed under it. Under the joints, a row **at ends left
+for a hand detail** counts apart the joint checks' rows at member ends
+the joint layout left as they were (their largest usage, its case, the
+rows and joints, those failing; question 72, 2026-12-09); their results
+stay in the joints' usage above it. Each case's line shows its usage over
+its checks.
 
 For the case shown:
 
@@ -69,6 +74,7 @@ For the case shown:
 |---|---|---|
 | **governing** | % | the most used member, its usage and what governs (`member m2 — 51 % (compression 9.4 kN of 18.3 kN (KL/r 130) …)`) |
 | **joints that do not fit** | count | *as given* (red) and *as assumed — not detailed* (orange): failing, without a usage ([A joint that does not fit](../theory/joint-groups.md#a-joint-that-does-not-fit)) |
+| **rows at ends left for a hand detail** | count | the joint checks' rows at member ends the joint layout left as they were (read in their default drawing), in blue: the rows, their joints, those failing, the largest usage; counted apart, their results kept ([A row at an end left for a hand detail](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)) |
 | **largest displacement** | mm | and its joint |
 | **Σ loads (x; y; z up)** | kN | the table's loads and the self-weight, structure axes |
 | **Σ reactions** | kN | their sum |
@@ -209,7 +215,14 @@ ohl-structure-report tower.ohls --sections libraries/sections \
 a load table CSV (default: the file's own recipes without line values),
 `--extension`, `--case` (default: every case), `--date` (default: no
 date, so that reports of the same file are identical). It prints the
-usage per check and writes `<name>.members.csv` beside the page.
+usage per check and writes `<name>.members.csv` beside the page. Where
+joint checks' rows lie at member ends the joint layout left for a hand
+detail, a line of their own counts them apart (`plates at ends left for
+a hand detail (counted apart): 9 row(s) at 6 joint(s), 9 failing at 6
+joint(s); largest usage 103 % in case … (joint …, …)`); the page says
+the same under the usage per check and below its joints table, and a
+joint's part governing there ends with *— left for a hand detail (P1)*
+(question 72, 2026-12-09).
 
 ### From `ohl`
 
