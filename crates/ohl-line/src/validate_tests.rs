@@ -486,7 +486,23 @@ fn whole_and_local_validation_equal_the_reference() {
                         "seed {seed} step {step}: the alignments the sections are measured on"
                     );
                 }
-                let turned = sides.update(&after, &ia, &moved, routes, places);
+                let turned = sides.update(
+                    &after,
+                    &ia,
+                    &moved,
+                    was.iter()
+                        .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+                );
+                // The route views kept: only those the edit can reach made
+                // again, equal to the whole line's (O17, C1's question 1).
+                sides
+                    .check_views(&after)
+                    .unwrap_or_else(|e| panic!("seed {seed} step {step}: {e}"));
+                assert_eq!(
+                    **sides.views(),
+                    after.alignment_views_reference(),
+                    "seed {seed} step {step}: views, reference"
+                );
                 let again = crate::solve::Sides::of(&after);
                 assert_eq!(
                     sides.against(),
@@ -600,7 +616,12 @@ fn kept_sides_work_the_alignments_out_again_after_a_place_edit_only() {
         crate::solve::views_may_change(&tension, &index, [(Of::Section, "S1", Some((&was, k)))]);
     assert!(!places);
     let moved: std::collections::BTreeSet<String> = ["S1".to_owned()].into();
-    sides.update(&tension, &index, &moved, false, places);
+    sides.update(
+        &tension,
+        &index,
+        &moved,
+        [(Of::Section, "S1", Some((&was, k)))],
+    );
     assert_eq!(sides.against(), crate::solve::Sides::of(&tension).against());
     // T6 given the main route only: the branch's section S3 is measured
     // on another alignment (or none) and worked out again.
@@ -616,6 +637,312 @@ fn kept_sides_work_the_alignments_out_again_after_a_place_edit_only() {
         .referrers_of(Of::Structure, "T6", Of::Section)
         .cloned()
         .collect();
-    sides.update(&place, &index, &moved, false, places);
+    let after = LineIndex::of(&place);
+    sides.update(
+        &place,
+        &after,
+        &moved,
+        [(Of::Structure, "T6", Some((&was, ks)))],
+    );
+    sides.check_views(&place).unwrap();
     assert_eq!(sides.against(), crate::solve::Sides::of(&place).against());
+}
+
+/// One random edit of `line` touching what the route views are made of
+/// (ids kept unique; the line may become invalid): structures moved
+/// beside, onto and off alignments (near another alignment's point, a few
+/// metres off a straight, far away), given routes and taken them, added
+/// beside an alignment, deleted and put in another place of the list;
+/// sections through other structures, added and deleted; alignment points
+/// moved, tied and untied; an alignment put on another route, given
+/// another point, added and deleted; a route added.
+fn views_edit(line: &mut Line, rng: &mut Rng, fresh: &mut usize, placed: &mut Vec<(Of, String)>) {
+    *fresh += 1;
+    let n = line.structures.len();
+    let near_point = |line: &Line, rng: &mut Rng| -> Option<Point> {
+        let p = line
+            .alignment_points
+            .get(rng.below(line.alignment_points.len()))?;
+        let r = [2.0, 4.9, 5.0, 5.1, 6.5][rng.below(5)];
+        let a = rng.f() * std::f64::consts::TAU;
+        Some([
+            p.position[0] + r * a.cos(),
+            p.position[1] + r * a.sin(),
+            p.position[2],
+        ])
+    };
+    // Between two structures of a span (on the straight, or a few metres
+    // off it).
+    let in_span = |line: &Line, rng: &mut Rng| -> Option<Point> {
+        let sec = line.sections.get(rng.below(line.sections.len()))?;
+        let w = rng.below(sec.points.len().max(2) - 1);
+        let a = line.structure(&sec.points.get(w)?.structure)?.position;
+        let b = line.structure(&sec.points.get(w + 1)?.structure)?.position;
+        let t = rng.f();
+        let off = rng.f() * 10.0 - 5.0;
+        Some([
+            a[0] + t * (b[0] - a[0]) + off,
+            a[1] + t * (b[1] - a[1]) - off,
+            a[2],
+        ])
+    };
+    match rng.below(16) {
+        0..=2 if n > 0 => {
+            let k = rng.below(n);
+            let s = &line.structures[k];
+            let at = match rng.below(4) {
+                0 => near_point(line, rng),
+                1 => Some([
+                    s.position[0] + rng.f() * 12.0 - 6.0,
+                    s.position[1] + rng.f() * 12.0 - 6.0,
+                    s.position[2],
+                ]),
+                2 => in_span(line, rng),
+                _ => Some([s.position[0] + 400.0, s.position[1] - 300.0, s.position[2]]),
+            };
+            if let Some(at) = at {
+                let s = &mut line.structures[k];
+                *s = s.moved_to(at);
+            }
+        }
+        3 if n > 0 => {
+            let k = rng.below(n);
+            let routes: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+            line.structures[k].routes = match rng.below(4) {
+                0 => Vec::new(),
+                1 => routes,
+                _ => routes
+                    .get(rng.below(routes.len()))
+                    .into_iter()
+                    .cloned()
+                    .collect(),
+            };
+        }
+        4 if n > 0 => {
+            let mut c = line.structures[rng.below(n)].clone();
+            c.id = format!("N{fresh}");
+            let at = match rng.below(3) {
+                0 => near_point(line, rng),
+                1 => in_span(line, rng),
+                _ => None,
+            };
+            if let Some(at) = at {
+                c = c.moved_to(at);
+            }
+            if rng.below(3) > 0 {
+                c.routes.clear();
+            }
+            line.structures.insert(rng.below(n + 1), c);
+        }
+        5 if n > 1 => {
+            line.structures.remove(rng.below(n));
+        }
+        6 if n > 1 => {
+            let s = line.structures.remove(rng.below(n));
+            placed.push((Of::Structure, s.id.clone()));
+            line.structures.insert(rng.below(n), s);
+        }
+        7 if !line.sections.is_empty() && n > 0 => {
+            let k = rng.below(line.sections.len());
+            let w = rng.below(line.sections[k].points.len());
+            line.sections[k].points[w].structure = line.structures[rng.below(n)].id.clone();
+        }
+        8 if n > 1 && !line.sections.is_empty() => {
+            let mut s = line.sections[rng.below(line.sections.len())].clone();
+            s.id = format!("NS{fresh}");
+            s.span_points.clear();
+            s.wind_factors.clear();
+            let a = line.structures[rng.below(n)].id.clone();
+            let b = line.structures[rng.below(n)].id.clone();
+            s.points = vec![SectionPoint::new(&a, 1), SectionPoint::new(&b, 1)];
+            let at = rng.below(line.sections.len() + 1);
+            line.sections.insert(at, s);
+        }
+        9 if line.sections.len() > 1 => {
+            line.sections.remove(rng.below(line.sections.len()));
+        }
+        10 if !line.alignment_points.is_empty() => {
+            let k = rng.below(line.alignment_points.len());
+            let p = &mut line.alignment_points[k];
+            p.position[0] += rng.f() * 16.0 - 8.0;
+            p.position[1] += rng.f() * 16.0 - 8.0;
+        }
+        11 if !line.alignment_points.is_empty() && n > 0 => {
+            let k = rng.below(line.alignment_points.len());
+            line.alignment_points[k].structure = match rng.below(2) {
+                0 => None,
+                _ => Some(line.structures[rng.below(n)].id.clone()),
+            };
+        }
+        12 if !line.alignments.is_empty() => {
+            let k = rng.below(line.alignments.len());
+            match rng.below(3) {
+                0 if !line.routes.is_empty() => {
+                    line.alignments[k].route = line.routes[rng.below(line.routes.len())].id.clone();
+                }
+                1 if !line.alignment_points.is_empty() => {
+                    let p = line.alignment_points[rng.below(line.alignment_points.len())]
+                        .id
+                        .clone();
+                    if !line.alignments[k].points.contains(&p) {
+                        let at = rng.below(line.alignments[k].points.len() + 1);
+                        line.alignments[k].points.insert(at, p);
+                    }
+                }
+                _ => {
+                    if line.alignments[k].points.len() > 2 {
+                        let at = rng.below(line.alignments[k].points.len());
+                        line.alignments[k].points.remove(at);
+                    }
+                }
+            }
+        }
+        13 if !line.alignment_points.is_empty() && !line.routes.is_empty() => {
+            // Another alignment of a route, through a few points (a new
+            // point beside one of them first, at times).
+            let mut points: Vec<String> = Vec::new();
+            for _ in 0..2 + rng.below(2) {
+                let p = &line.alignment_points[rng.below(line.alignment_points.len())];
+                if !points.contains(&p.id) {
+                    points.push(p.id.clone());
+                }
+            }
+            if rng.below(2) == 0
+                && let Some(at) = near_point(line, rng)
+            {
+                let id = format!("NP{fresh}");
+                line.alignment_points.push(AlignmentPoint::free(&id, at));
+                points.push(id);
+            }
+            let route = line.routes[rng.below(line.routes.len())].id.clone();
+            let at = rng.below(line.alignments.len() + 1);
+            line.alignments
+                .insert(at, Alignment::new(&format!("NA{fresh}"), &route, points));
+        }
+        14 if line.alignments.len() > 1 => {
+            line.alignments.remove(rng.below(line.alignments.len()));
+        }
+        _ => {
+            line.routes
+                .push(Route::new(&format!("NR{fresh}"), "another"));
+        }
+    }
+}
+
+/// The route views kept with the wind sides (O17, C1's question 1): after
+/// random edits of the example lines (two routes sharing a point and a
+/// tower, a line crossing), each followed by `Sides::update` — which makes
+/// again only the views the edit can reach — the views kept equal those
+/// made whole (`Line::alignment_views_searched`, and the reference: every
+/// structure and span tried against every alignment), bit for bit; the
+/// alignments holding each structure equal those of the whole views; and
+/// the wind sides equal those worked out from scratch. One to four edits
+/// at a time, valid lines or not (ids unique, as the session's lines).
+#[test]
+fn kept_route_views_equal_the_whole_remake_on_random_edits() {
+    let ex = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+    let mut lines = vec![rich()];
+    for name in [
+        "synthetic-line.ohl.json",
+        "synthetic-line-typed.ohl.json",
+        "crossing-line.ohl.json",
+    ] {
+        lines.push(Line::load(&ex.join(name)).unwrap());
+    }
+    let mut local = 0;
+    for (n, base) in lines.into_iter().enumerate() {
+        for seed in 1..=6u64 {
+            let mut rng = Rng(0x2545_F491_4F6C_DD1D ^ seed.wrapping_mul(977) ^ n as u64);
+            let mut line = base.clone();
+            let mut sides = crate::solve::Sides::of(&line);
+            let mut fresh = 0;
+            for step in 0..300 {
+                let mut after = line.clone();
+                let mut placed = Vec::new();
+                for _ in 0..=rng.below(4) {
+                    views_edit(&mut after, &mut rng, &mut fresh, &mut placed);
+                }
+                let at = format!("line {n} seed {seed} step {step}");
+                // (Those put in another place of their list: said by the
+                // edit, as a command says them.)
+                let mut changed = changed(&line, &after);
+                for x in placed {
+                    if !changed.contains(&x) {
+                        changed.push(x);
+                    }
+                }
+                let ib = LineIndex::of(&line);
+                let ia = LineIndex::of(&after);
+                let was: Vec<Before> = changed
+                    .iter()
+                    .map(|(of, id)| {
+                        (
+                            *of,
+                            id.clone(),
+                            ib.position(*of, id)
+                                .and_then(|k| Some((ib.get(&line, *of, id)?, k))),
+                        )
+                    })
+                    .collect();
+                let mut moved = std::collections::BTreeSet::new();
+                for (of, id) in &changed {
+                    match of {
+                        Of::Section => {
+                            moved.insert(id.clone());
+                        }
+                        Of::Structure => {
+                            for i in [&ib, &ia] {
+                                moved.extend(
+                                    i.referrers_of(Of::Structure, id, Of::Section).cloned(),
+                                );
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let whole = after.alignment_views_searched();
+                if line.alignments.len() == after.alignments.len()
+                    && whole != line.alignment_views_searched()
+                {
+                    local += 1;
+                }
+                let turned = sides.update(
+                    &after,
+                    &ia,
+                    &moved,
+                    was.iter()
+                        .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+                );
+                sides
+                    .check_views(&after)
+                    .unwrap_or_else(|e| panic!("{at}: {e}"));
+                assert_eq!(
+                    whole,
+                    after.alignment_views_reference(),
+                    "{at}: whole views, reference"
+                );
+                let again = crate::solve::Sides::of(&after);
+                assert_eq!(
+                    sides.debug_state(),
+                    again.debug_state(),
+                    "{at}: the sections' middles and alignments kept"
+                );
+                assert_eq!(sides.against(), again.against(), "{at}: sides kept");
+                let (a, b) = (
+                    crate::solve::sections_against_the_line(&line),
+                    crate::solve::sections_against_the_line(&after),
+                );
+                let differ: std::collections::BTreeSet<String> = b
+                    .iter()
+                    .filter(|(id, side)| a.get(*id) != Some(side))
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                assert_eq!(turned, differ, "{at}: sides turned");
+                line = after;
+            }
+        }
+    }
+    // (Views changed by edits that keep the alignments: the per-alignment
+    // way was taken, not only the whole one.)
+    assert!(local > 300, "{local} edits changed views in place");
 }

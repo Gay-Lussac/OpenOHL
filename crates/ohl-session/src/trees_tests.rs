@@ -519,3 +519,37 @@ fn a_line_made_ready_elsewhere_is_the_line_made_here() {
         assert!(s.offered.is_none());
     }
 }
+
+/// C1's question 6 (2026-12-10): the index made when a model is opened, on
+/// several threads, is the index the first commit would make — the same
+/// tree, nothing found uncommitted, and the next commit the same revision;
+/// a store keeping flat trees indexes nothing.
+#[test]
+fn the_index_made_at_opening_is_the_first_commits() {
+    let mut s = project("indexed", true, 1500);
+    shift(&mut s, "T2", 1.5).unwrap();
+    s.commit("ana", "second").unwrap();
+    // As after opening: no index yet.
+    s.trees_lock().clear();
+    let (whole, _) = {
+        let mut t = trees::TreeIndex::default();
+        t.update(&s.objects);
+        t.root()
+    };
+    let n = s.index_trees(4);
+    let objects = s.objects.keys().filter(|k| k.0 != Kind::Library).count();
+    assert_eq!(n, objects);
+    assert!(n > trees::PARALLEL_FROM, "{n} objects: hashed on threads");
+    let (h, _) = s.line_tree(crate::versions::MAIN).unwrap();
+    assert_eq!(h, trees::hex(&whole));
+    assert!(!s.has_uncommitted(crate::versions::MAIN).unwrap());
+    // On one thread and on four: the same next revision.
+    shift(&mut s, "T3", 2.0).unwrap();
+    let on_four = s.line_tree(crate::versions::MAIN).unwrap();
+    s.trees_lock().clear();
+    s.index_trees(1);
+    assert_eq!(s.line_tree(crate::versions::MAIN).unwrap(), on_four);
+    let flat = project("indexed-flat", false, 10);
+    assert_eq!(flat.index_trees(4), 0);
+    assert!(flat.trees_lock().is_empty());
+}

@@ -128,6 +128,13 @@ pub struct PlateUsage {
     /// still failing, never a usage, counted apart from those that do not
     /// fit as given.
     pub misfit_assumed: bool,
+    /// The row is at an end left for a hand detail (O44 L34, question 72;
+    /// [`crate::hand_rows`]): the members the joint layout left as they
+    /// were at this joint whose default drawing decides the row, in order
+    /// (empty: none). The row keeps its result and still fails where it
+    /// fails; its status reads "left for a hand detail" and it is counted
+    /// apart.
+    pub hand: Vec<String>,
 }
 
 impl PlateUsage {
@@ -1323,6 +1330,7 @@ pub fn plate_usage(
                 notes: x.notes.iter().chain(&checked.notes).cloned().collect(),
                 does_not_fit: None,
                 misfit_assumed: false,
+                hand: Vec::new(),
             }
         })
         .collect();
@@ -1562,6 +1570,7 @@ pub fn plate_usage_cases_with(
                         notes: x.notes.clone(),
                         does_not_fit: None,
                         misfit_assumed: false,
+                        hand: Vec::new(),
                     };
                     if matches!(x.plan, Plan::NoSeam { .. } | Plan::Unplaced { .. }) {
                         // Nothing to send: not checked, as the core says it.

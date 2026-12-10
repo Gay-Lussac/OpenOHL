@@ -197,8 +197,9 @@ impl Session {
 
     /// Checks what the session keeps in memory against what the whole way
     /// makes of its objects: the line (made again from every object and
-    /// validated whole), the spatial index, the reference index. For tests
-    /// and measurements (cost: a whole reading of the line).
+    /// validated whole), the spatial index, the reference index, the wind
+    /// sides and the route views kept with them (made whole again). For
+    /// tests and measurements (cost: a whole reading of the line).
     #[doc(hidden)]
     pub fn check_kept(&self) -> Result<(), String> {
         if self.objects.is_empty() {
@@ -216,10 +217,11 @@ impl Session {
         {
             return Err("the reference index kept differs from the one made again".into());
         }
-        if let Some(sides) = &self.sides
-            && sides.against() != ohl_line::solve::sections_against_the_line(&self.line)
-        {
-            return Err("the wind sides kept differ from those worked out again".into());
+        if let Some(sides) = &self.sides {
+            if sides.against() != ohl_line::solve::sections_against_the_line(&self.line) {
+                return Err("the wind sides kept differ from those worked out again".into());
+            }
+            sides.check_views(&self.line)?;
         }
         Ok(())
     }
@@ -635,13 +637,45 @@ impl Session {
                 return Ok(None);
             }
         }
-        let sections_change = new
-            .keys()
-            .chain(gone.iter())
-            .any(|(of, _)| *of == Of::Section);
-        if sections_change {
-            // A line with circuits given when it was read keeps them only
-            // while the names are on its sections.
+        // A line with circuits given when it was read (one per name on its
+        // sections, in the order the names first come: files of before
+        // circuits were objects) keeps them only while the names are on
+        // its sections: a section added, deleted, put in another place or
+        // given another circuit name goes the whole way. One whose name
+        // and place stay (a wind factor, a tension, its ends) leaves them
+        // as they were — before 2026-12-10 every section's edit on such a
+        // line went the whole way (C1's question 2: 1.8 s at 12 000
+        // pylons).
+        let index = self.index.as_ref().expect("made above");
+        let renamed = |id: &str, now: Option<&Item>| -> bool {
+            let was = index.get(&self.line, Of::Section, id);
+            let name = |x: Option<&Item>| match x {
+                Some(Item::Section(s)) => Some(s.circuit_name.clone()),
+                _ => None,
+            };
+            let (a, b) = (name(was.as_ref()), name(now));
+            // (Not in the journal: its object unchanged, made again for a
+            // spacer's clamp.)
+            let placed_again = match j
+                .objects
+                .iter()
+                .find(|(k, _)| k.0 == Kind::Section && k.1 == id)
+            {
+                None => false,
+                Some((_, None)) => true,
+                Some((_, Some(o))) => self
+                    .objects
+                    .get(&(Kind::Section, id.to_owned()))
+                    .is_none_or(|n| n.ord != o.ord),
+            };
+            a.is_none() || b.is_none() || a != b || placed_again
+        };
+        let sections_named_again = new
+            .iter()
+            .filter(|((of, _), _)| *of == Of::Section)
+            .any(|((_, id), item)| renamed(id, Some(item)))
+            || gone.iter().any(|(of, _)| *of == Of::Section);
+        if sections_named_again {
             let stored = crate::meta_of(&self.objects).map_err(refused)?;
             let adopted = stored.is_some_and(|m| m.circuits.len() != self.line.circuits.len());
             if adopted {
@@ -823,16 +857,16 @@ impl Session {
         if let Some(kept) = &mut self.sides {
             j.sides = true;
             let index = self.index.as_ref().expect("put back above");
-            // (The alignments worked out again only when an edit may
-            // change the structures they hold: roadmap O35.)
-            let places = ohl_line::solve::views_may_change(
+            // (The route views made again only where the edit can change
+            // the structures they hold: roadmap O35; O17, C1's question 1.)
+            let turned = kept.update(
                 &self.line,
                 index,
+                &moved,
                 before
                     .iter()
                     .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
             );
-            let turned = kept.update(&self.line, index, &moved, routes, places);
             sides = Some(turned);
         }
         Ok(Some(LineChange {

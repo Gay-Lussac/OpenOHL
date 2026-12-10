@@ -25,11 +25,13 @@
 //! - **Error messages** ([`sanitise`]): a refusal naming an object the
 //!   user may not see becomes [`HIDDEN_REFUSAL`] (no id, no place).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, RwLock};
 
 use ohl_core::grid::Bounds;
-use ohl_session::rights::{HIDDEN_REFUSAL, Permission, Placement, Target, UserRights, words};
+use ohl_session::rights::{
+    HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights, words,
+};
 use ohl_session::{Kind, Role, RoleSource, Session};
 use ohl_store_pg::library::LibraryState;
 
@@ -486,6 +488,105 @@ pub(crate) fn check_member(
         scope.by,
         if team_too { " and its team's" } else { "" }
     ))
+}
+
+/// C2 of the one country-wide model (2026-12-10): a command on the main
+/// line changing objects of a **built or protected route** (`guarded`, the
+/// model's) — an object on it before or after the command, the route
+/// itself, or the model's settings and library files (every route's
+/// results may change) — is refused unless its user is that route's admin
+/// (edit and manage rights on the route whole); its changes otherwise come
+/// through an approved review (as a protected main line's). Decided in the
+/// command's unit of work, after its objects. A route the user may not
+/// see is not named.
+pub(crate) fn check_guarded_routes(
+    rights: &UserRights,
+    line: &str,
+    s: &mut Session,
+    before: &Places,
+    changed: &[(Kind, String)],
+    guarded: &BTreeMap<&str, &RouteSettings>,
+) -> Result<(), String> {
+    if guarded.is_empty() || changed.is_empty() {
+        return Ok(());
+    }
+    let mut touched: BTreeSet<&str> = BTreeSet::new();
+    if changed
+        .iter()
+        .any(|(k, _)| matches!(k, Kind::Meta | Kind::Library))
+    {
+        touched.extend(guarded.keys().copied());
+    } else {
+        let mut after = Places::default();
+        after.update(s, changed);
+        for (k, id) in changed {
+            if *k == Kind::Route
+                && let Some((r, _)) = guarded.get_key_value(id.as_str())
+            {
+                touched.insert(r);
+            }
+            for p in [before.get(*k, id), after.get(*k, id)]
+                .into_iter()
+                .flatten()
+            {
+                for r in p.routes.iter() {
+                    if let Some((r, _)) = guarded.get_key_value(r.as_str()) {
+                        touched.insert(r);
+                    }
+                }
+            }
+        }
+    }
+    guard(rights, line, touched, before, guarded)
+}
+
+/// C2: a change of model `line`'s settings (not objects: every route's
+/// results may change) on main while a route of it is built or protected
+/// — refused unless its user is the admin of each such route.
+pub(crate) fn check_guarded_settings(
+    rights: &UserRights,
+    line: &str,
+    places: &Places,
+    guarded: &BTreeMap<&str, &RouteSettings>,
+) -> Result<(), String> {
+    guard(
+        rights,
+        line,
+        guarded.keys().copied().collect(),
+        places,
+        guarded,
+    )
+}
+
+/// Each route of `touched` passed by its route admin only.
+fn guard(
+    rights: &UserRights,
+    line: &str,
+    touched: BTreeSet<&str>,
+    before: &Places,
+    guarded: &BTreeMap<&str, &RouteSettings>,
+) -> Result<(), String> {
+    for r in touched {
+        let whole = Target::Route { line, route: r };
+        if rights.allows(Permission::Edit, &whole)
+            && rights.allows(Permission::ManageRights, &whole)
+        {
+            continue;
+        }
+        return Err(
+            if sees(rights, line, Kind::Route, r, before.get(Kind::Route, r)) {
+                format!(
+                    "route {r} is {}: its changes come through an approved review, or from its \
+                     route admin (make the change on a branch of your own and submit it for \
+                     review)",
+                    guarded[r].guard_word()
+                )
+            } else {
+                HIDDEN_REFUSAL.to_owned()
+            },
+        );
+    }
+    Ok(())
 }
 
 /// Phase 11: the objects a commit on project line `branch` records — its

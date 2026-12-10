@@ -54,9 +54,6 @@ pub enum NetworkCommand {
         /// plan (and of the same type), m.
         #[arg(long, default_value_t = TWIN_TOLERANCE)]
         tolerance: f64,
-        /// No revision "imported from FILE" (faster; the log entry only).
-        #[arg(long)]
-        no_revision: bool,
         /// Folder for the reports (CODE-import.html and CODE-import.json
         /// per line).
         #[arg(long)]
@@ -284,6 +281,12 @@ pub enum NetworkCommand {
         /// before the history is read again.
         #[arg(long, default_value_t = 0)]
         log_edits: usize,
+        /// C2: also route-scoped rights (a user `bench-routes`, designer on
+        /// every route of the model, one assignment each) and every route
+        /// protected (the admin's edits, the designer's refused; the
+        /// protection taken off at the end).
+        #[arg(long)]
+        routes: bool,
     },
     /// Phase 13: back the network up into a new folder (network admins;
     /// runs beside the server): PostgreSQL's dump (custom format) in one
@@ -816,6 +819,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             line,
             rounds,
             log_edits,
+            routes,
         } => {
             let report =
                 crate::network_bench_model::bench(&crate::network_bench_model::ModelBench {
@@ -824,6 +828,7 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     line,
                     rounds,
                     log_edits,
+                    routes,
                 })?;
             println!(
                 "{}",
@@ -1058,7 +1063,6 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             database: db,
             user,
             tolerance,
-            no_revision,
             report,
         } => {
             if files.len() > 1 && (line.is_some() || name.is_some()) {
@@ -1090,7 +1094,6 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                 let mut options = ImportOptions::new(&code, &user);
                 options.name = name.clone();
                 options.tolerance = tolerance;
-                options.revision = !no_revision;
                 let r =
                     import(&net, file, &options).map_err(|e| format!("{}: {e}", file.display()))?;
                 print!("{}", r.text());

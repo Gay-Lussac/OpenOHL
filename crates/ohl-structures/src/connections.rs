@@ -183,6 +183,21 @@
 //! read, the joint's plates of that kind taken as one welded assembly
 //! (one alone: a plate), said by [`StructureType::connection_notes`].
 //!
+//! A **crossing bolt** (`[[crossing]]`, 2026-12-10, structure file
+//! version 39, the automatic joint layout's L34 question 77,
+//! [`TypeCrossing`]) joins two members' runs where they cross, each
+//! running on through the joint as one part (`kind = "continuous"`):
+//! one bolt through the two legs whose faces face each other, a
+//! packing between them where they do not touch.
+//!
+//! ```toml
+//! [[crossing]]
+//! joint = "N9"
+//! members = ["X1", "X2"]  # one piece of each run (meeting at the joint)
+//! bolts = { count = 1, diameter = "16 mm", grade = "8.8" }
+//! packing = "4 mm"        # none: the legs touch
+//! ```
+//!
 //! What a connection does not give is taken from the member's
 //! `[member.design]` (the same at both ends) by the structure
 //! application, which shows each value as given, worked out or assumed.
@@ -404,6 +419,37 @@ impl TypeSplice {
         (self.covers_on(leg).len() as u32).max(1)
     }
 }
+
+/// A bolt where two members' runs cross at a joint (`[[crossing]]`,
+/// 2026-12-10, structure file version 39, [`CROSSING_VERSION`]; the
+/// automatic joint layout's L34, decided 2026-12-10 with question 77):
+/// each of the two members runs on through the joint as one part
+/// (`kind = "continuous"` with its other piece there); the bolts pass
+/// through the two legs whose faces face each other, and through the
+/// packing between them where they do not touch. Which legs is worked out
+/// (the faces facing each other); the bolt lies where the two legs'
+/// first gauge lines cross.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypeCrossing {
+    /// The joint it is at.
+    pub joint: String,
+    /// The two members crossing: one piece of each run, both meeting at
+    /// the joint.
+    pub members: Vec<String>,
+    /// The bolts (one, of the members' design data, as the automatic
+    /// layout gives it).
+    pub bolts: ConnectionBolts,
+    /// The packing between the two legs, its thickness (none: the legs
+    /// touch).
+    #[serde(default)]
+    pub packing: Option<Length>,
+}
+
+/// The structure file version of a crossing bolt (`[[crossing]]`,
+/// 2026-12-10, the automatic joint layout's L34 question 77): a file is
+/// written at 39 only when it has one.
+pub const CROSSING_VERSION: u32 = 39;
 
 /// The most two members may turn from in line and still be one
 /// continuous part, degrees (decided 2026-11-05).
@@ -1492,6 +1538,33 @@ impl StructureType {
                 out.push(format!("splice {}: no covers", s.id));
             }
         }
+        // (Version 39) A crossing bolt: both members meeting at its joint,
+        // each running on through it, not one run.
+        for c in &self.crossings {
+            let at = format!("crossing at {} ({})", c.joint, c.members.join(", "));
+            if ix.node(&c.joint).is_none() {
+                out.push(format!("{at}: no joint {} (kept, not used)", c.joint));
+                continue;
+            }
+            for m in &c.members {
+                if !ix.meets(m, &c.joint) {
+                    out.push(format!(
+                        "{at}: {m} does not meet at joint {} (kept, not used)",
+                        c.joint
+                    ));
+                } else if ix.continuous_with(m, &c.joint).is_none() {
+                    out.push(format!(
+                        "{at}: {m} does not run on through joint {} as one part (kept, not used)",
+                        c.joint
+                    ));
+                }
+            }
+            if let [a, b] = c.members.as_slice()
+                && ix.continuous_with(a, &c.joint) == Some(b.as_str())
+            {
+                out.push(format!("{at}: {a} and {b} are one run (kept, not used)"));
+            }
+        }
         for p in &self.plates {
             if ix.node(&p.joint).is_none() {
                 out.push(format!(
@@ -1855,6 +1928,33 @@ impl StructureType {
                         c.face.as_str()
                     ));
                 }
+            }
+        }
+        // (Version 39) Crossing bolts: two members, one bolt or more, a
+        // packing above 0, one per pair of members at a joint.
+        for (k, c) in self.crossings.iter().enumerate() {
+            let at = format!("crossing at {} ({})", c.joint, c.members.join(", "));
+            if c.members.len() != 2 || c.members[0] == c.members[1] {
+                return Err(format!("{at}: two members, not the same"));
+            }
+            if c.bolts.count == 0 {
+                return Err(format!("{at}: bolts' count above 0"));
+            }
+            if c.packing.is_some_and(|t| t.si() <= 0.0) {
+                return Err(format!(
+                    "{at}: the packing's thickness above 0 (none: the legs touch)"
+                ));
+            }
+            let pair = |x: &TypeCrossing| {
+                let mut m = x.members.clone();
+                m.sort();
+                m
+            };
+            if self.crossings[..k]
+                .iter()
+                .any(|x| x.joint == c.joint && pair(x) == pair(c))
+            {
+                return Err(format!("{at}: given twice"));
             }
         }
         // A weld given on both plates.

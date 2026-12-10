@@ -1033,11 +1033,18 @@ impl ElectricFieldWindow {
         // network's working set's neighbours not pulled in (2026-11-23):
         // said first with the results.
         let neighbours = crate::offline_neighbours::ElectricNeighbours::of(model);
-        let neighbour_notes = if neighbours.is_some() {
+        let mut neighbour_notes = if neighbours.is_some() {
             Vec::new()
         } else {
             crate::offline_neighbours::field_notes(model, false)
         };
+        // Working on chosen routes: said first.
+        neighbour_notes.extend(crate::model::worked_note(
+            model,
+            "the field computed at their spans only; every wire of the line within the \
+                 distance modelled (4 Model) taken, the other routes' too (read-only): a \
+                 circuit's field over its whole length (O17 phase W)",
+        ));
         let given = settings.voltages.clone();
         self.common.job.start_at(ctx, model.revision(), move || {
             progress.plan_steps(field_common::steps_planned(

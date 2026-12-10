@@ -125,6 +125,17 @@ pub const DOES_NOT_FIT_COLOUR: [u8; 4] = [235, 70, 60, 255];
 /// count it apart from a joint that does not fit as given.
 pub const DOES_NOT_FIT_ASSUMED_COLOUR: [u8; 4] = [240, 150, 40, 255];
 
+/// The colour of the status of a joint check's row at an end left for a
+/// hand detail (O44 L34, question 72): its usage keeps its own colour.
+pub const HAND_COLOUR: [u8; 4] = [110, 170, 235, 255];
+
+/// What a row at an end left for a hand detail means (O44 L34, question
+/// 72), the hover of its status and of its count.
+pub const HAND_HELP: &str = "At an end the joint layout left for a hand detail: the end is left \
+     as it was and the checks read its default drawing, which nobody made. The row keeps its \
+     result (a row failing still fails, the joint's usage includes it) and is counted apart. \
+     Detail the end (by hand or Design › Lay out joints…) and run again.";
+
 fn rgb(c: [u8; 4]) -> egui::Color32 {
     egui::Color32::from_rgb(c[0], c[1], c[2])
 }
@@ -832,10 +843,10 @@ impl StructureApp {
                 }
                 ui.end_row();
                 for s in run.checks() {
-                    ui.label(if s.check == "members" {
-                        "members (FE)"
-                    } else {
-                        "pole"
+                    ui.label(match s.check {
+                        "members" => "members (FE)",
+                        "plates" => "joints (plates, bolts)",
+                        _ => "pole",
                     });
                     ui.colored_label(rgb(usage_colour(s.usage, &s.governs)), pct(s.usage));
                     ui.label(&s.case);
@@ -852,6 +863,18 @@ impl StructureApp {
                                 .join(", "),
                         );
                         ui.label("");
+                        ui.end_row();
+                    }
+                    // (O44 L34, question 72) The joints' rows at ends left
+                    // for a hand detail, counted apart; their results are
+                    // in the rows (the usage above included).
+                    if s.hand.rows > 0 {
+                        ui.label("  at ends left for a hand detail");
+                        let u = s.hand.largest.as_ref().map(|l| l.0);
+                        ui.colored_label(rgb(HAND_COLOUR), pct(u));
+                        ui.label(s.hand.largest.as_ref().map_or("", |l| l.1.as_str()));
+                        ui.colored_label(rgb(HAND_COLOUR), s.hand.words())
+                            .on_hover_text(HAND_HELP);
                         ui.end_row();
                     }
                 }
@@ -1130,6 +1153,15 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                      where the placements were assumed (not given, not laid out by the joint \
                      layout).",
                 );
+                ui.end_row();
+            }
+            // (O44 L34, question 72) The rows at ends left for a hand
+            // detail, counted apart.
+            let hand = ohl_structure_link::hand_rows::hand_count([("", r.plates.as_slice())]);
+            if hand.rows > 0 {
+                ui.strong("rows at ends left for a hand detail");
+                ui.colored_label(rgb(HAND_COLOUR), hand.words())
+                    .on_hover_text(HAND_HELP);
                 ui.end_row();
             }
             ui.strong("largest displacement");

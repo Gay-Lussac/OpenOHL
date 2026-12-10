@@ -2025,6 +2025,124 @@ fn a_plate_on_a_leg_running_on_gets_bolts_of_its_own_holding_it() {
     );
 }
 
+/// O44 L34, question 73 (decided 2026-12-10,
+/// [`LayoutSettings::hold_plate_distances`]): a plate's own holding bolts
+/// keep from its outline as written the larger of the member's edge and
+/// end distances every way (the checks read the end distance along the
+/// bolt's force, any way in the plate) — the joint details draw the plate
+/// round them with the end distance along the member only and the edge
+/// distance across. Off: as before, nearer across. A run again changes
+/// nothing.
+#[test]
+fn a_plate_keeps_its_end_distance_every_way_round_its_holding_bolts() {
+    use ohl_core::geometry::cross;
+    use ohl_core::geometry::vec3::{dot, sub};
+    let text = format!(
+        "{}\n[[connection]]\nmember = \"L1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"L2\"\n",
+        k_brace().replace(
+            "design = { class = \"bracing\" }",
+            "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 4 } }",
+        )
+    );
+    // The least distance from a holding bolt to the plate's edges (in its
+    // plane), mm, and what the drawing keeps round it (its words: the
+    // larger of the end and edge distance, mm).
+    let least = |t: &str| -> (f64, f64) {
+        let dd = joint_details(t, &library(), &Default::default()).unwrap();
+        let j = dd.joint("N2").unwrap();
+        let pd = j
+            .plates
+            .iter()
+            .find(|q| q.leg_bolts.is_some())
+            .expect("held");
+        let lb = pd.leg_bolts.as_ref().unwrap();
+        let o = &pd.outline;
+        let n = crate::welds::polygon_normal(o).unwrap();
+        let mut d = f64::INFINITY;
+        for q in &lb.bolt_points {
+            for i in 0..o.len() {
+                let (a, b) = (o[i], o[(i + 1) % o.len()]);
+                let e = cross(n, sub(b, a));
+                let l = dot(e, e).sqrt();
+                d = d.min((dot(sub(*q, a), e) / l).abs());
+            }
+        }
+        let words = pd
+            .edges
+            .iter()
+            .find(|w| w.starts_with(&format!("{}:", lb.member)))
+            .expect("the drawing's distances");
+        // ("end ≥ 21 mm, edge ≥ 18 mm" by a code's rules; "end 24 mm (…),
+        // edge 24 mm (…)" where it gives none.)
+        let mm = |k: &str| -> f64 {
+            let at = words
+                .find(&format!("{k} ≥ "))
+                .map(|i| i + k.len() + " ≥ ".len())
+                .or_else(|| words.find(&format!("{k} ")).map(|i| i + k.len() + 1))
+                .unwrap();
+            words[at..]
+                .split(' ')
+                .next()
+                .unwrap()
+                .parse::<f64>()
+                .unwrap()
+        };
+        (d * 1000.0, mm("end").max(mm("edge")))
+    };
+    let on = LayoutSettings {
+        hold_plate_distances: true,
+        ..settings()
+    };
+    let r = run(&text, &on, Some(&["N2"]), false);
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(n2.written && n2.hand.is_empty(), "{:?}", n2.hand);
+    let (d, keep) = least(&r.text);
+    // At least the larger distance (its words to the millimetre).
+    assert!(d >= keep - 0.5, "{d} mm, {keep} mm kept");
+    // With no code's rules the drawing keeps the same distance every way
+    // already: the outline left to the drawing, the file as with it off.
+    let off = run(&text, &settings(), Some(&["N2"]), false);
+    assert_eq!(off.text, r.text);
+    // A code's end distance larger than its edge distance and than what
+    // the drawing keeps (30 and 18 mm; the drawing keeps 24 mm, its own
+    // minimums): the outline grown round each holding bolt keeps 30 mm
+    // every way, and 0.2 mm more for writing.
+    let dd = joint_details(&r.text, &library(), &Default::default()).unwrap();
+    let pd = dd
+        .joint("N2")
+        .unwrap()
+        .plates
+        .iter()
+        .find(|q| q.leg_bolts.is_some())
+        .unwrap()
+        .clone();
+    let rule = |_: &crate::Arrival, _: f64, _: Option<f64>| Some((0.018, 0.030));
+    let grown = crate::layout_run::round_holds(&pd.outline, &pd, &rule).expect("grown");
+    let lb = pd.leg_bolts.as_ref().unwrap();
+    let n = crate::welds::polygon_normal(&grown).unwrap();
+    for q in &lb.bolt_points {
+        for i in 0..grown.len() {
+            let (a, b) = (grown[i], grown[(i + 1) % grown.len()]);
+            let e = cross(n, sub(b, a));
+            let near = (dot(sub(*q, a), e) / dot(e, e).sqrt()).abs();
+            assert!(near >= 0.0302 - 1e-9, "{near}");
+        }
+    }
+    // Every point of the drawn outline inside the grown one.
+    for p in &pd.outline {
+        for i in 0..grown.len() {
+            let (a, b) = (grown[i], grown[(i + 1) % grown.len()]);
+            let e = cross(n, sub(b, a));
+            let side = dot(sub(*p, a), e) / dot(e, e).sqrt();
+            let inside = dot(sub(grown[(i + 2) % grown.len()], a), e) / dot(e, e).sqrt();
+            assert!(side * inside.signum() >= -1e-9, "{side}");
+        }
+    }
+    // A run again: the same file.
+    let again = run(&r.text, &on, Some(&["N2"]), false);
+    assert_eq!(again.text, r.text);
+}
+
 /// J6 (2026-11-20): the K-brace on a leg of four angles in a cross (its
 /// angles known), the diagonals' bolts too many for the facing angle's
 /// flange: onto a plate on that angle (the member it lies on written,

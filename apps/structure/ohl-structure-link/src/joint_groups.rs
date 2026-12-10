@@ -3380,6 +3380,7 @@ pub(crate) fn group_rows(
                 notes: Vec::new(),
                 does_not_fit: None,
                 misfit_assumed: false,
+                hand: Vec::new(),
             })
             .collect();
         // (L14's question 2) A member's own steel at its end bolts with the
@@ -3420,6 +3421,7 @@ pub(crate) fn group_rows(
             notes: g.notes.clone(),
             does_not_fit: misfit,
             misfit_assumed: assumed,
+            hand: Vec::new(),
         }
     };
     let Some(p) = plugin else {
@@ -3738,6 +3740,7 @@ fn end_steel_row(e: &EndSteel, c: &PlateCase) -> PlateUsage {
         )],
         does_not_fit: None,
         misfit_assumed: false,
+        hand: Vec::new(),
     }
 }
 

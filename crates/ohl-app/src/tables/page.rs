@@ -266,6 +266,9 @@ pub struct TablePage {
     /// The rows shown and what they were built from
     /// ([`TablePage::cached_rows`]; 2026-10-27: built every frame before).
     rows: Option<(RowsKey, Arc<Vec<Row>>)>,
+    /// The rows the routes worked on leave out of `rows` (View › Working
+    /// on; O17 phase W).
+    left_out: usize,
 }
 
 /// What a table's rows are built from: the table and weather case, the
@@ -286,8 +289,9 @@ struct RowsKey {
     /// structure types, insulators.
     files: (PathBuf, [Option<PathBuf>; 3]),
     plugin_columns: Vec<PluginColumn>,
-    /// The route worked on (2026-11-01: its rows only).
-    route: Option<String>,
+    /// The routes worked on (2026-11-01: one route's rows only; several
+    /// since 2026-12-10).
+    route: std::collections::BTreeSet<String>,
 }
 
 /// The ground's revision and surface (its address).
@@ -318,7 +322,7 @@ impl RowsKey {
                 ],
             ),
             plugin_columns: model.plugin_columns.clone(),
-            route: model.work_route.clone(),
+            route: model.work_routes.clone(),
         }
     }
 
@@ -337,7 +341,7 @@ impl RowsKey {
                 .zip(&model.cases)
                 .all(|(s, c)| *s == c.serial)
             && self.cases_shown == model.cases_shown
-            && self.route == model.work_route
+            && self.route == model.work_routes
             && self.files.0 == model.sources.file
             && self.files.1[0] == model.sources.weather
             && self.files.1[1] == model.sources.structures
@@ -587,8 +591,10 @@ impl TablePage {
         {
             return Arc::clone(rows);
         }
-        let rows = Arc::new(kind.rows(model, case));
+        let (rows, left_out) = kind.rows_counted(model, case);
+        let rows = Arc::new(rows);
         self.rows = Some((RowsKey::of(kind, model, case), Arc::clone(&rows)));
+        self.left_out = left_out;
         rows
     }
 
@@ -664,7 +670,7 @@ impl TablePage {
             buttons,
         };
         let mut asks = Asks::default();
-        route_note(ui, kind, model);
+        route_note(ui, kind, model, self.left_out);
         stale_note(ui, kind, model);
         self.toolbar_ui(ui, &cx, &mut asks, &rows);
         self.confirm_ui(ui, &mut asks);
@@ -1554,9 +1560,10 @@ fn stale_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
     }
 }
 
-/// The route worked on: its rows only (decided 2026-11-01), said.
-fn route_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
-    if let Some(route) = &model.work_route
+/// The routes worked on: their rows only (decided 2026-11-01), said with
+/// how many rows that leaves out (O17 phase W, 2026-12-10).
+fn route_note(ui: &mut egui::Ui, kind: TableKind, model: &Model, left_out: usize) {
+    if let Some(routes) = model.work_routes_words()
         && !matches!(
             kind,
             TableKind::Insulators
@@ -1568,8 +1575,14 @@ fn route_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
     {
         ui.label(
             egui::RichText::new(format!(
-                "Route {route} worked on: its rows only (View › Work on route › All routes \
-                     shows every row)"
+                "Working on {routes}: {} — {left_out} row{} of other routes left out (View › \
+                 Working on › All shows every row)",
+                if model.work_routes.len() == 1 {
+                    "its rows only"
+                } else {
+                    "their rows only"
+                },
+                if left_out == 1 { "" } else { "s" }
             ))
             .small()
             .color(ui.visuals().warn_fg_color),

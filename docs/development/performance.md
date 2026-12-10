@@ -1454,7 +1454,7 @@ synthetic country **as one model**, at 12 000 pylons (the default) and at
 ```bash
 ohl synth country --pylons 50000 --extent-scale 2.04 --lidar-density 0 --out DIR
 ohl synth measure DIR/country.ohl --edits 50
-ohl network import DIR/country.ohl --line CH --no-revision --user synth
+ohl network import DIR/country.ohl --line CH --no-revision --user synth   # (option gone 2026-12-10)
 ohl network bench-model --line CH --user synth --log-edits 50   # new (C1)
 ohl network bench --line CH --user synth --viewers 4 --moves 100 --areas 50 --work W
 ohl network bench-library --user synth
@@ -1508,12 +1508,16 @@ What it says:
   line again (`Line::views`, `holding_in`: 0.24 s at 12 000 pylons, 1.0 s
   at 50 000). Phase 5 measured a move p95 of 9.8 ms on the same country
   before it. The other edits keep the views (a tension, a wire type).
+  Since 2026-12-10 only the views within reach of an edit are made
+  again ([C1's question 1](#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10)).
 - **An edit of a section goes the whole way** on this model (the line made
   again from every object and validated whole: 1.8 s at 12 000 pylons),
   also with the circuits stored as a row (`bench-model` stores them first:
   the synthetic country gives them only by the names on its sections,
-  which sends every section's edit the whole way). Why the in-place path
-  refuses it here is not traced yet.
+  which sends every section's edit the whole way). Traced and fixed
+  2026-12-10 ([below](#c1s-follow-up-a-sections-edit-in-place-the-first-revision-in-the-import-2026-12-10)):
+  the bench's row was a bare list, never read, and the in-place path sent
+  every section's edit on a line of circuits given by names the whole way.
 - **The commands the whole way** (a settings row, Update library pins, a
   model read again after a failure) hold the authority 1.1–2.5 s at
   12 000 pylons and more than linearly beyond: a settings row 13.5 s at
@@ -1533,6 +1537,319 @@ the shared machine had no quiet hour for it. From the two sizes (linear
 where they were): memory idle about 9 GB, start about 25 s, a move held
 about 2.7 s; a settings row, if it keeps growing as from 12 000 to
 50 000, about a minute.
+
+## C1's follow-up: a section's edit in place, the first revision in the import (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C1's questions 2–5 as recommended (roadmap O17, *One
+country-wide model*, C1). Measured in pairs within one sitting each size
+(C1's build against this one, the same generated country, a throwaway
+PostgreSQL 17 cluster as in C1; the machine shared, load 6–45):
+
+```bash
+ohl synth country --pylons 50000 --extent-scale 2.04 --lidar-density 0 --out DIR
+ohl network import DIR/country.ohl --line CH --user synth          # its revision in the import
+ohl network bench-offline --line CH --user synth --rounds 3 --work W   # the first export after it
+ohl network bench-model --line CH --user synth --rounds 3 --log-edits 10
+```
+
+**Question 2 — a section's edit went the whole way.** Two causes, both
+plain bugs:
+
+- The in-place path (`ohl_session::in_place`) sent **every** command
+  touching a section the whole way on a line whose circuits are given by
+  the names on its sections (files of before circuits were objects, and
+  the synthetic country): reading such a line adopts one circuit per name,
+  so a name added or dropped changes the line's circuits. Now only a
+  section added, deleted, put in another place or given another circuit
+  name goes the whole way; an edit keeping its name and place (a wind
+  factor, a tension, its points) leaves the adopted circuits as they are
+  and goes in place — the same line, tested against the whole way
+  (`a_section_edit_goes_in_place_on_circuits_by_name`, and the random
+  commands of `in_place_equals_the_whole_way_on_a_small_country`).
+- `bench-model` stored the circuits row as a bare list; a settings row is
+  read only as `{"circuits": […]}`, so the row was kept and never read, and
+  the line still had its circuits by names. The bench writes the row's
+  form now, and a settings row of another form is refused.
+
+| A section's wind factor set (held by the authority) | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Before (C1's build) p50 / p95 | 1 809 / 2 409 ms | 8 191 / 8 474 ms |
+| After, the circuits as a row p50 / p95 | **5.4 / 5.8 ms** | **9.8 / 10.7 ms** |
+| After, the circuits by names only (the model as it came) p50 | 2.9 ms | 10.3 ms |
+| As the writer, through the store, p50 (the first edit: the wind sides made, 0.4 s / 1.8 s) | 2.7 ms (before 1 976 ms) | 6.7 ms (before 8 030 ms) |
+
+Unchanged by this (the same model, either build): open 2.0 s / 8.6–8.8
+s, start 2.3–3.4 s / 10.8–11.0 s, a move held p50 256–312 ms / 1.12–1.13 s
+(question 1, not built), a circuit's description changed 1.1–1.8 s /
+5.7–6.4 s, the model read again 2.6–4.0 s / 12.2–13.8 s (the spread is
+the machine's load; question 3 leaves these to C3 and C10). A model with
+the offline bench's branches opens in 4.8–6.0 s / 22.6 s (C1: "opened with
+branches").
+
+**Question 4 — the first revision in the import's transaction.** `ohl
+network import` makes the revision "imported from FILE" before its
+transaction is committed (the model comes in with its revision or not at
+all) and always (`--no-revision` is gone): no model of a network is
+without a revision, so an export or a commit never records every object
+on the authority. The revision's blobs are asked for and written 2 000
+at a time (`Store::missing_blobs`, `Store::put_blobs`: two statements a
+batch on PostgreSQL instead of three per blob; the same rows, the same
+revision id, the same database size).
+
+| | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Import without a revision (C1's `--no-revision`) | 13.9 s, 281 MB | 88 s, 1 096 MB |
+| Import with its revision, before (after the transaction, a blob at a time): its revision | 47.9 s: 32.6 s, peak 1.9 GB | 234 s: 144 s, peak 7.0 GB |
+| Import with its revision, **after** (in the transaction, in batches): its revision | **21.0 s: 6.8 s**, peak 1.9 GB | **125 s: 34.7 s**, peak 6.2 GB |
+| Database with its revision | 357 MB | 1 438 MB |
+| The authority's first command after: an offline working set's export, its decision held — before (imported without a revision: the revision made on the authority) | 26.0 s | 123.8 s |
+| — after (imported with its revision) | **1.33 s** (then 0.22–0.23 s) | **5.2 s** (then 0.26 s) |
+
+What remains of the first export's decision after the import (1.3 s, 5.2
+s) is not a revision: it is the first time a server's session hashes
+every object of the model in memory, to know whether main has changes to
+record (`has_uncommitted` → the split tree's index, made once per start).
+At 50 000 pylons it still holds the authority more than 2 s — a new
+question (C1's question 6, in the roadmap).
+
+**Question 5 — 100 000 pylons** waits: it is measured once questions 1
+and 2 are built (question 1 is not approved yet).
+
+## C1's question 6: the split tree's index made when a model is opened (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C1's question 6 as recommended (roadmap O17, *One
+country-wide model*, C1): a server makes the split tree's index of each
+model's main line when it opens the model (and when it reads it again),
+hashing the objects on the start's own threads (`Session::index_trees`,
+up to 8 threads; in chunks once a line has 1 024 objects or more; the
+same index as made one object after the other, tested), so no command
+holds the authority for it. The desktop is unchanged (its project files
+are not split).
+
+Measured in pairs within one sitting each size (the build before against
+this one, the same generated country imported four times, order before,
+after, after, before; `bench-offline` as in C1's follow-up, the machine
+shared, load 9–27):
+
+| | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| The first export's decision after a start (held by the authority), before | 1.31–1.32 s | 5.30–5.64 s |
+| — after (the index made at opening) | **0.30 s** (then 0.21–0.22 s, as before) | **0.70–0.72 s** |
+| The server's start (open, index, ready), before | 2.37–2.40 s | 10.5–11.7 s |
+| — after | 3.12–3.37 s | 13.9–15.4 s |
+| Peak memory of the bench (server and client in one process), before / after | 2.28–2.31 / 2.31 GB | 7.4–8.9 / 8.0–8.6 GB (the spread is the machine's) |
+
+The first export after a start now costs what any other does (its first
+one still plans the working set's extent anew); the start stays far
+below its target of 60 s.
+
+## C2: routes in place of lines (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C2 of the one country-wide model built (roadmap O17;
+[decision log](decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)).
+What it costs, measured in pairs within one sitting each size: the build
+of C1's question 6 (before) against C2's (after, the databases brought to
+network schema 9 first: 1.0 s at either size), the same generated country
+imported four times, order before, after, after, before; the machine
+shared, load 6–18:
+
+```bash
+ohl network migrate --user synth --i-have-a-backup
+ohl network bench-model --line CH --user synth --rounds 3 --routes
+```
+
+| | 12 000 pylons (147 routes) | 50 000 pylons (587 routes) |
+|---|---|---|
+| Sections on several routes (the section rule decides them) | 12 294 of 50 936 | 48 141 of 210 654 |
+| A move held p50, network admin: before / after | 264–265 / 268–282 ms | 1 111–1 125 / 1 122–1 130 ms |
+| A wind factor held p50, network admin: before / after | 4.4–4.6 / 4.2–4.3 ms | 8.6–12.1 / 10.3–13.4 ms |
+| A move held p50, a designer of every route (one assignment each) | 262–264 ms | 1 116–1 121 ms |
+| A wind factor held p50, the same designer | 4.1–4.9 ms | 11.1–12.8 ms |
+| Every route protected: a move / a wind factor held p50 by its route admin | 265–266 / 4.5 ms | 1 118–1 144 / 11.4–14.1 ms |
+| The designer's move on a protected route | refused | refused |
+| The route assignments made / every route protected (rights commands) | 0.18–0.19 / 0.15–0.17 s | 0.76–0.85 / 0.92–1.02 s |
+| The server's start: before / after | 5.1–5.2 / 5.1–5.2 s | 24.5–28.3 / 23.9–24.2 s |
+
+C2 costs nothing measurable: the section rule (each route of a section on
+several decided) and the guard of built and protected routes (the routes
+of what a command changed, before and after it) stay within the
+machine's spread. A move still holds the authority 0.26 s and 1.1 s: the
+route views made again whole (C1's question 1, an engine change, still
+asked). The start is that of a model with the offline bench's branches
+(as in C1's follow-up). Built since: [C1's question 1](#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10).
+
+## C1's question 1: the route views made again only within reach of an edit (2026-12-10)
+
+**Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
+on hold after that to focus on the line design for a bit" — C1's question
+1 as recommended (roadmap O17, *One country-wide model*, C1; an engine
+change). After an edit, `ohl_line::solve::Sides::update` makes again only
+the views of the alignments the edit can change, each alignment's view
+made on its own (`Line::alignment_views_at`), instead of the whole line's
+(`Line::views`); the sections through structures whose alignments changed
+are measured again. The desktop and the server share it. Which alignments
+an edit can reach:
+
+- a structure moved, added or deleted: the alignments that held it
+  before, those of the points tied to it, every alignment of its routes
+  if it gives them, else those with a segment within 5 m of it (a grid of
+  1 km cells); then, through its spans, those a span reaches along;
+- a section through other structures: the alignments that held its
+  structures before and after;
+- an alignment point: the alignments through it and every alignment of
+  their routes; an alignment given another route: those of both routes;
+- an alignment added, deleted or put in another place, or more than half
+  of the alignments within reach (and more than 64): the whole line's, as
+  before.
+
+The views are the same as the whole remake, bit for bit: random edits
+(moves, inserts, deletes, sections through other structures, alignment
+points moved and tied, alignments given another route, on the examples,
+a line with branches and shared towers, and the synthetic country of 400
+pylons) compare the views and the alignment each section is measured on
+with those made from scratch after every step
+(`kept_route_views_equal_the_whole_remake_on_random_edits`,
+`kept_route_views_equal_the_whole_remake_on_a_country`); a session's own
+checks compare them after every edit in the tests. Every existing test
+and validation case is unchanged. Two parts of the views got faster on
+the way for the whole line too (the same views): the structures near an
+alignment looked for along its segments in steps of 50 m, and the spans
+over a structure read through the spans at each structure.
+
+```bash
+# the engine alone: a move's update of the wind sides, the views it made again
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth kept_views_benchmark -- --ignored --nocapture
+# the desktop's file session, and the server, as in C1
+ohl synth measure DIR/country.ohl --edits 50
+ohl network bench-model --line CH --user synth --rounds 3
+```
+
+The engine alone (`kept_views_benchmark`, bench-fast, 400 moves of 1 m
+and back over the country; the machine shared, load 16–38):
+
+| | 12 000 pylons (147 alignments) | 50 000 pylons (587 alignments) |
+|---|---|---|
+| The whole line's views (before, on every move) | 0.50–0.55 s → 0.36 s | 1.9–2.4 s → 1.23 s |
+| A move's wind sides brought up to date, p50 / p95 / max | **2.4 / 10.1 / 39 ms** | **2.4 / 8.3 / 47 ms** |
+
+The slowest moves make again one to ten views of long alignments (up to
+160 structures on one): a view is made whole, not in part.
+
+Measured in pairs within one sitting each (the build of C2 against this
+one, the same generated country, order before, after, after, before; a
+throwaway PostgreSQL 17 cluster as in C1). The machine was shared with
+other builds and runs (load 7–76): each cell gives the range of the
+sittings, the loaded ones apart. The first sitting of each size ran the
+change before its views got faster (the same views); the others the
+build as committed.
+
+| A move (1 m and back) | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Desktop file session, p50 / p95, before | 290–296 / 360–363 ms (loaded: 324–672 / 611–885) | 1 096–1 227 / 1 108–1 543 ms (loaded: 1 145–2 557 / 1 530–3 041) |
+| — after | **4–6 / 9–12 ms** | **11–13 / 21–22 ms** (loaded: p95 54–84) |
+| An undo / a redo p50, before → after | 254–321 → 3–4 ms / 256–417 → 3 ms | 1.1–2.4 s → 3–4 ms / 1.2–4.9 s → 3–4 ms |
+| Held by the server's authority, p50 / p95, before | 263–272 / 279–567 ms (loaded: 329–360 / 440–759) | 1 136–1 350 / 1 262–2 488 ms |
+| — after | **12–25 / 30–53 ms** (loaded: p95 145) | **16 / 42–43 ms** (the first sitting, loaded: 23–34 / 57–216) |
+
+Unchanged by it, within the machine's spread (before → after, the
+quietest sittings): a wind factor held 4.2–5.1 → 4.0–4.7 ms at 12 000
+pylons, 12.0–12.8 → 9.4–10.7 ms at 50 000; a circuit's description (the
+whole way) 1.17–1.27 → 1.15–1.20 s, 5.8–7.7 → 5.8–5.9 s; the server's
+open 1.9–2.1 s either way, 8.7–9.8 → 8.9–10.3 s; its start 3.0–3.3 →
+3.1–3.2 s (a loaded run 4.5 s), 14.5–17.7 → 15.2–17.1 s (loaded runs
+up to 30 and 21 s); the model read again 3.3–3.7 → 3.3–3.5 s,
+19.5–25.6 → 16.6–27.2 s (loaded). The desktop's open
+2.2–2.3 → 2.0–2.2 s at 12 000 pylons; at 50 000, three pairs in a row,
+8.95–9.29 → 9.36–9.99 s, its whole validation (which this change does
+not touch) 2.0–2.1 → 2.0–2.9 s in the same runs: what it adds at the open
+is the structures' places (one entry a structure), the views being those
+the open makes anyway. The first move after a command the whole way
+still holds the authority 0.28–0.38 s at 12 000 pylons (1.2–1.8 s at
+50 000): the wind sides are made whole again after such a command (C1's
+question 7, in the roadmap). The server's p95 is that of 20 moves (the
+second slowest); the server holds 6–12 ms beyond the engine's update
+(the log, the store, the broadcast). At 50 000 pylons the desktop's
+move is still mostly the views of long alignments made again (a
+profile: about 60 % of the line's upkeep).
+
+**Question 5 — 100 000 pylons** is not measured yet: the machine was
+not quiet enough (other runs of 2.7–4.9 GB beside, load 10–76 through
+the afternoon; the project file alone would peak near 20 GB); it waits
+for a quiet hour.
+
+## Working on chosen routes, phase W (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — *Versions per route* item 14 built (roadmap O17;
+[decision log](decisions.md#2026-12-10-built-working-on-chosen-routes-phase-w-o17);
+[Working on chosen routes](../user-guide/working-on.md)). Measured in
+OHL-Design's own code (release build), the synthetic country opened as
+one model, one route of median size with a section shared with another
+route chosen against every route, in pairs within one sitting (order
+every, one, one, every); the machine shared, load 10–20:
+
+```bash
+OHL_BENCH_FILE=DIR/country.ohl OHL_BENCH_PYLONS=12000 [OHL_BENCH_CALC=0|one] \
+  [OHL_BENCH_VIEWS=0] [OHL_BENCH_REPS=n] cargo test --release -p ohl-app \
+  working_on_benchmark -- --ignored --nocapture
+```
+
+(the country written there first when the file is missing, at the
+density of 12 000 pylons; each figure the median of `REPS` runs).
+
+**300 pylons** (1 378 sections, 4 routes; route of 97 structures, 470
+sections, 405 jumpers; every calculation on both sides, 5 runs each):
+
+| | every route | one route |
+|---|---|---|
+| tables' rows (structures, sections, strings, jumpers) | 4.0–4.1, 10.4–10.9, 27.6–28.6, 8.3–8.7 ms | the same (rows of 97, 470, 1 530, 405; 203, 908, 2 633, 780 left out) |
+| 3D view made again: structures / wires | 1.6–2.0 ms / 1.94 s | 1.7 ms (faded), 1.2–1.3 ms hidden / 1.92 s |
+| wire clearances (one rule, phase to phase 3 m, the first weather case) | 3.3–3.6 s, 112 findings | 1.2–1.4 s, 57 findings, 20 sections of another route read as targets |
+| structure loads (one load case, level 2) | 0.45 s (300 structures) | 0.19–0.20 s on a part of 103 structures and 480 sections, made in 13–14 ms |
+
+The route's 57 findings and 1 080 load rows equal the whole line's for its
+objects, to the bit (the benchmark's own test).
+
+**12 000 pylons** (50 936 sections, 147 routes; route of 92 structures,
+604 sections, 474 jumpers; one run each; the calculations on the one
+route only — on the whole line they ran more than an hour and were
+stopped):
+
+| | every route | one route |
+|---|---|---|
+| opening the model (it solves the line in the first case) | 417–476 s | — |
+| which objects are on the routes (`Model::scope`) | — | 1.7–5.0 ms |
+| tables' rows: structures | 0.28–0.43 s (12 000) | 0.22–0.55 s (92; 11 908 left out) |
+| sections | 13.3–25.0 s (50 936) | 8.5–14.6 s (604) |
+| strings | 125–146 s (153 046) | 7.9–16.4 s (1 677) |
+| jumpers | 21.5–21.8 s (43 041) | 0.35–0.55 s (474) |
+| wire clearances | not measured (more than an hour) | 20–33 s, 72 findings, 176 sections of 10 other routes read as targets |
+| structure loads (level 2) | not measured | 0.42–0.50 s on a part of 105 structures and 661 sections, made in 0.25–0.32 s |
+
+What it shows:
+
+- **The calculations** gain most: a route's wire clearances and loads in
+  seconds where the whole country takes more than an hour, the targets
+  read from the other routes included.
+- **The tables** of other routes' structures, strings, sections and
+  jumpers are no longer made at all (the rows left out counted from their
+  objects): the jumpers 40–60 times quicker. The sections and strings
+  stay at 8–16 s on one route: each row looks things up over the whole
+  line (a section its solved shapes, a string whether it is a dead end) —
+  as before phase W, now on fewer rows; open question 27.
+- **The 3D view's wires** are made again in about 2 s at 300 pylons
+  whatever is chosen: the wires' styles (each section's direction along
+  its route) are worked out over the whole line each time; hiding the
+  other routes saves their primitives (7 940 → 3 010), not that. At
+  12 000 pylons the views were left out of the measurement (minutes
+  each); open question 27.
+- Opening a country as one desktop model solves the whole line once (the
+  jumpers' rod solve dominates): 7–8 minutes at 12 000 pylons, the same
+  with any choice — the network's working sets are the way to work on a
+  country (phase 12); noted for C10.
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
