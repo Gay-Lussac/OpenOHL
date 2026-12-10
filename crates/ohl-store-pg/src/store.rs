@@ -927,6 +927,56 @@ impl Store for PgStore {
         Ok(())
     }
 
+    fn missing_blobs(&self, hashes: &[&str]) -> Result<Vec<String>, SessionError> {
+        // One statement for a batch (C1's question 4, 2026-12-10: a
+        // model's first revision asked one blob after the other).
+        let mut seen = std::collections::HashSet::new();
+        let asked: Vec<&str> = hashes.iter().copied().filter(|h| seen.insert(*h)).collect();
+        let have: std::collections::HashSet<String> = self
+            .rows(
+                "SELECT hash FROM vc_blob_use WHERE line_id = $1 AND hash = ANY($2)",
+                &[&self.line, &asked],
+            )?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        Ok(asked
+            .into_iter()
+            .filter(|h| !have.contains(*h))
+            .map(str::to_owned)
+            .collect())
+    }
+
+    fn put_blobs(&self, blobs: &[(String, Vec<u8>)]) -> Result<(), SessionError> {
+        if blobs.is_empty() {
+            return Ok(());
+        }
+        // The same rows as `put_blob` each, in two statements (a blob put
+        // twice by one model refused by the key, as there).
+        let hashes: Vec<&str> = blobs.iter().map(|(h, _)| h.as_str()).collect();
+        let data: Vec<&[u8]> = blobs.iter().map(|(_, d)| d.as_slice()).collect();
+        self.exec(
+            "INSERT INTO vc_blob (hash, data) SELECT * FROM unnest($1::text[], $2::bytea[])
+             ON CONFLICT DO NOTHING",
+            &[&hashes, &data],
+        )?;
+        self.exec(
+            "INSERT INTO vc_blob_use (line_id, hash) SELECT $1, unnest($2::text[])",
+            &[&self.line, &hashes],
+        )?;
+        // The statistics read again as `put_blob` does (phase 14).
+        use std::sync::atomic::Ordering::Relaxed;
+        let n = self.blobs_put.fetch_add(blobs.len(), Relaxed) + blobs.len();
+        if n >= self.analyse_at.load(Relaxed) {
+            self.analyse_at.store(n.saturating_mul(2), Relaxed);
+            self.c()
+                .client
+                .batch_execute("ANALYZE vc_blob, vc_blob_use")
+                .map_err(err)?;
+        }
+        Ok(())
+    }
+
     fn blob(&self, hash: &str) -> Result<Option<Vec<u8>>, SessionError> {
         Ok(self
             .row(

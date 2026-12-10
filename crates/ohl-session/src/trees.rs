@@ -941,6 +941,16 @@ impl crate::Session {
             .unwrap_or_default();
         let libraries = index.library_hashes();
         drop(trees);
+        // (Written in batches: a first revision writes every object.)
+        let mut batch: Vec<(String, String)> = Vec::new();
+        let add = |batch: &mut Vec<(String, String)>, h: String, text: String| {
+            batch.push((h, text));
+            if batch.len() >= crate::versions::BLOB_BATCH {
+                Self::write_blobs(tx, batch)?;
+                batch.clear();
+            }
+            Ok::<(), SessionError>(())
+        };
         for (key, (was, now)) in &changed {
             let Some((_, h)) = now else {
                 continue;
@@ -951,7 +961,7 @@ impl crate::Session {
             let o = objects
                 .get(key)
                 .ok_or_else(|| bad("an object of the tree went while written"))?;
-            Self::write_blob(tx, &hex(h), &canonical(&o.value))?;
+            add(&mut batch, hex(h), canonical(&o.value))?;
         }
         for ((kind, file), h) in &libraries {
             if parent_libs.get(&(kind.clone(), file.clone())) == Some(h) {
@@ -962,13 +972,14 @@ impl crate::Session {
                 .and_then(|o| crate::library_entry(&o.value))
                 .map(|(_, _, t)| t)
                 .ok_or_else(|| bad("a library file of the tree went while written"))?;
-            Self::write_blob(tx, &hex(h), &text)?;
+            add(&mut batch, hex(h), text)?;
         }
-        for (h, text) in &nodes {
-            Self::write_blob(tx, &hex(h), text)?;
+        for (h, text) in nodes {
+            add(&mut batch, hex(&h), text)?;
         }
         let root_hex = hex(&root_h);
-        Self::write_blob(tx, &root_hex, &root)?;
+        batch.push((root_hex.clone(), root));
+        Self::write_blobs(tx, &batch)?;
         Ok(root_hex)
     }
 

@@ -450,6 +450,28 @@ pub trait Store: Send {
     fn has_blob(&self, hash: &str) -> Result<bool, SessionError>;
     /// Stores blob `hash` (its data compressed by the caller).
     fn put_blob(&self, hash: &str, data: &[u8]) -> Result<(), SessionError>;
+    /// Of the blobs `hashes`, those not stored (in their order; a hash
+    /// given twice, once). By default one [`Store::has_blob`] each; a
+    /// store over a network asks once (C1's question 4, 2026-12-10).
+    fn missing_blobs(&self, hashes: &[&str]) -> Result<Vec<String>, SessionError> {
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for h in hashes {
+            if seen.insert(*h) && !self.has_blob(h)? {
+                out.push((*h).to_owned());
+            }
+        }
+        Ok(out)
+    }
+    /// Stores the blobs `blobs` (hash, data compressed by the caller; none
+    /// stored yet, none given twice). By default one [`Store::put_blob`]
+    /// each; a store over a network writes them in a few statements.
+    fn put_blobs(&self, blobs: &[(String, Vec<u8>)]) -> Result<(), SessionError> {
+        for (h, data) in blobs {
+            self.put_blob(h, data)?;
+        }
+        Ok(())
+    }
     /// Blob `hash`'s data.
     fn blob(&self, hash: &str) -> Result<Option<Vec<u8>>, SessionError>;
     /// Revision `id`.

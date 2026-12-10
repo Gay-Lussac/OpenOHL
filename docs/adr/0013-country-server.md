@@ -523,7 +523,10 @@ in as **one** log entry per line, the file kept as an archive; libraries
 mapped to the country libraries (same content mapped, conflicts to a
 maintainer, never silently replaced); a report lists every decision.
 Built 2026-11-19 (`ohl network import`, in active development): as one
-transaction with one log entry and a revision "imported from FILE";
+transaction with one log entry and a revision "imported from FILE"
+(the revision in the same transaction since 2026-12-10, C1's question 4:
+no model of a network is without one, so that no export or commit hashes
+a whole model on the authority);
 the twin towers within 0.5 m in plan and of the same type (an estimate
 still to be decided); the file's history, other project lines, tags,
 point clouds and backgrounds left in the file and listed; library mapping

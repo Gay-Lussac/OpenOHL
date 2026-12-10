@@ -66,6 +66,9 @@ pub const MAIN: &str = "main";
 /// zstd level of the blobs.
 const LEVEL: i32 = 3;
 
+/// Blobs asked for and written together ([`Session::write_blobs`]).
+pub(crate) const BLOB_BATCH: usize = 2000;
+
 /// A state of the project under version control.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct State {
@@ -1513,6 +1516,38 @@ impl Session {
         Ok(())
     }
 
+    /// Writes the blobs `blobs` (hash, text) not stored yet: asked and
+    /// written per [`BLOB_BATCH`] ([`Store::missing_blobs`],
+    /// [`Store::put_blobs`]) — the same rows as [`Session::write_blob`]
+    /// each, in a few statements on a network (a model's first revision:
+    /// C1's question 4, 2026-12-10).
+    pub(crate) fn write_blobs(
+        conn: &dyn Store,
+        blobs: &[(String, String)],
+    ) -> Result<(), SessionError> {
+        for chunk in blobs.chunks(BLOB_BATCH) {
+            let hashes: Vec<&str> = chunk.iter().map(|(h, _)| h.as_str()).collect();
+            let missing = conn.missing_blobs(&hashes)?;
+            if missing.is_empty() {
+                continue;
+            }
+            let text: std::collections::HashMap<&str, &str> = chunk
+                .iter()
+                .map(|(h, t)| (h.as_str(), t.as_str()))
+                .collect();
+            let data = missing
+                .iter()
+                .map(|h| {
+                    zstd::encode_all(text[h.as_str()].as_bytes(), LEVEL)
+                        .map(|d| (h.clone(), d))
+                        .map_err(store)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            conn.put_blobs(&data)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn read_blob(&self, h: &str) -> Result<String, SessionError> {
         let data: Option<Vec<u8>> = self.conn.blob(h)?;
         let data = data.ok_or_else(|| store(format!("version store: blob {h} missing")))?;
@@ -1965,10 +2000,10 @@ impl Session {
         let tx = crate::Step::begin(&*self.conn)?;
         match &flat {
             Some((text, blobs)) => {
-                for (h, t) in blobs {
-                    Self::write_blob(&*tx, h, t)?;
-                }
-                Self::write_blob(&*tx, &tree_hash, text)?;
+                let mut all: Vec<(String, String)> =
+                    blobs.iter().map(|(h, t)| (h.clone(), t.clone())).collect();
+                all.push((tree_hash.clone(), text.clone()));
+                Self::write_blobs(&*tx, &all)?;
             }
             None => {
                 let written = self.write_line_tree(
