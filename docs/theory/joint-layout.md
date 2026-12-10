@@ -10206,6 +10206,32 @@ Measured with it: [question
 69's form](#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69)
 (it stays off: 8 rows the geometry decides fail anew).
 
+### The joints not whole by one cause, traced (questions 74–76)
+
+*Traced 2026-12-10; nothing built.* Of the joints the defaults leave not
+whole on the eight private towers, the three largest classes whose only
+cause is one reason were traced, joint by joint, to the reason behind
+the reason; each is an open question in the roadmap (O44, L34), with a
+recommendation and what it may bring:
+
+- **Nothing there for the layout** (228 joints): 85 crossings of two or
+  three members' runs, each one part through the joint, with no bolt in
+  the file (the analysis joins them at the node; no bolt there is drawn,
+  counted or checked — question 74 recommends a crossing bolt, off by
+  default and measured); 119 nodes of the model inside one part (nothing
+  to join: to be counted apart, not as "not whole"); 24 ends bolting onto
+  nothing (left for a hand detail, as now).
+- **An end off the flange, its outstanding leg towards it** (214
+  joints): within 10° 104 — 39 kept by decision 46's 2° pull-in, 20
+  because another end bolts onto them, 45 with no form said tried
+  (question 75: traced as question 69 was, then built off by default and
+  measured); beyond 10° the turned flat's bound and the practice's no
+  welds leave them.
+- **An end off the flange a plate in its own plane would need welded**
+  (204 joints): within 10° 108 — 67 kept by decision 46's 2° pull-in, 18
+  whose bent plate would run onto another part, 13 out of its reach, 10
+  on a built-up member (question 76: the turned flat tried for the 67).
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development

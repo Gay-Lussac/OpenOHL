@@ -8690,6 +8690,61 @@ only where it helps):
       question 71's rule if met. Expected: the 275 rows within 6 % no
       longer short, a few joints may lose a plate that no longer fits;
       40 joints whole more with question 69's form; time: a part.
+  74. **The joints with nothing for the layout** (asked 2026-12-10). Of
+      the joints not whole with the defaults, 228 have no cause but that
+      nothing there is for the layout (no end it may lay out, nothing
+      left by it; none written) — the largest class whose only cause it
+      is. Traced on the eight private towers: **85 crossings** — two
+      members' runs (74) or three (11) crossing, each one part through
+      the joint, nothing bolted there in the file; 74 of them two single
+      angles of one section crossing at 45° or more with rolls that turn
+      their legs towards each other. The analysis joins them at the node,
+      but no bolt there is drawn, counted or checked. **119 joints** where
+      only the pieces of one part run on into each other (55 with no
+      member to host anything, 48 on a chord of an arm or the top, 16 on
+      a built-up member): a node of the model inside one part, nothing to
+      join. **24 ends** that end there bolting onto nothing (16 on a
+      chord, 8 a leg's end). **Open — Recommended:** (a) a crossing bolt —
+      one bolt of the members' design data through the two legs that
+      face each other, a packing where they do not touch, within each
+      flange's distances and clear of the joint's parts — built off by
+      default and measured, on by question 63's rule; expected: up to 74
+      joints whole (85 with three runs), little time (one bolt a joint);
+      (b) the 119 joints within one part counted as nothing to lay out
+      (said so, not "not whole"), a count only, nothing written —
+      expected 119 fewer joints not whole, no time; (c) the 24 ends
+      onto nothing stay for a hand detail, said as now (the model's
+      question).
+  75. **Ends off the flange with the outstanding leg towards it**
+      (asked 2026-12-10). 214 joints have no other cause:
+      by the largest angle off among their ends left 61 within 5°, 43
+      within 10°, 110 more. Within 10° (104): 39 refused only because
+      their line would be pulled into the face by more than the 2° of
+      decision 46, 20 because another end bolts onto them, **45 with no
+      form's words** (no bent plate or turned flat said tried — as the
+      50 ends of question 69 were). Beyond 10° (110) the turned flat's
+      bound (10°) and the practice's no welds leave them. **Open —
+      Recommended:** trace the 45 first (which forms each is tried with,
+      why each is refused), as question 69 did, and build what the trace
+      points to off by default, measured; expected: some tens of joints
+      (question 69's trace gave 40 of 45); the 39 stay with decision 46;
+      beyond 10° nothing now.
+  76. **Ends off the flange that a plate in their own plane would need
+      welded** (asked 2026-12-10). 204 joints have no other cause: 76
+      within 5°, 32 within 10°, 96 more. Within 10° (108): 67 refused
+      because their line would be pulled into the face beyond decision
+      46's 2°, 18 because the bent plate would run up onto another part,
+      13 out of the bent plate's reach, 10 on a built-up member.
+      **Open — Recommended:** trace the 67 against the turned flat (which
+      takes an end a few degrees off without pulling its line in, but is
+      tried now only for an end on a flange's inner face running towards
+      the angle's other leg — or, with question 69's form, its back away
+      over the heel — at most 10° off, its leg holding the direction of
+      the member it bolts onto within 1°): if the flat fits them, let it
+      be tried for them too, off by default, measured; expected: up to 67
+      joints whole;
+      the 18 and 13 after it; beyond 10° nothing now (no welds in the
+      practice).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
