@@ -9395,6 +9395,26 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      *Recommended: yes, with the time measured and shown before the run
      (settings explain their effect).*
 
+  **Questions 26 and 27, open** (part E, 2026-12-10; the structure work
+  on hold after it):
+  26. **Floors judged at once**: the decided rule (a floor kept only where
+     its joints laid out better in the next layout) loses 17 to 21 % of
+     the joints whole the rule before gave (753 → 624 from the outlines,
+     881 → 694 from the real sections) for 29 to 32 % less member steel;
+     most floors raised do not pay at once, and a joint may need two
+     family steps or a neighbour's floor. Judge a floor over two layouts
+     (dropped only when its joints did not lay out better within two
+     rounds)? *Recommended: yes, measured against both rules; on by
+     default as now meanwhile.*
+  27. **Orient angles on by default in the loop**: about twice the joints
+     whole on every tower (624 → 1 338 from the outlines, 694 → 1 425
+     from the real sections) at 2.3 to 2.6 times the processor time —
+     about the same time per joint whole; off by the decision's rule (no
+     more than a tenth more time). Turn it on by default in the level 2
+     to 4 run (its estimate already counts the time)? *Recommended: yes;
+     the time is the layout's honest work on joints that can become
+     whole, shown before the run.*
+
   **Questions 21 to 25, answered** — Decision (2026-12-09): "Unless it's
   very critical go ahead with recommendations" (the standing direction):
   each as recommended, built in part E (question 25 above; the others
@@ -9418,8 +9438,10 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      both), 624 → 1 338 joints whole (every tower gained, none lost),
      149.8 → 161.6 t of member steel, processor time 14 571 → 33 944 s
      (+133 %: the layout plans many more ends in depth; the turning
-     itself 1 to 2 s a round) — above the tenth more time the decision
-     allows, so off by default. Open question 27.
+     itself 1 to 2 s a round); from the real sections 694 → 1 425, 149.4 →
+     152.0 t, 10 499 → 27 114 s (+158 %), every tower gained — above the
+     tenth more time the decision allows, so off by default. Open question
+     27.
   22. **Floors only where wider legs can help**: every joint left asks
      its host wider legs, whatever its reason; the joints gained cost
      +63 % member steel from the real sections (+325 joints whole) and
