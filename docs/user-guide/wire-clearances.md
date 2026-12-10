@@ -175,7 +175,15 @@ A rule file with rules to the ground names the ground under it, with the
 NOT ON THE SAFE SIDE note of a ground built from LiDAR
 ([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
 Below it, the notes (folded): each rule's lowest clearance, what was
-skipped and why, what is not on the safe side. Then one row per rule,
+skipped and why, what is not on the safe side. With routes picked in
+**View › Working on** (since 2026-12-10), a line first says which routes
+were checked and which other routes' sections were read as targets
+within the rules' reach ("Working on route main: 2 section(s) and 0
+jumper(s) checked; read as targets, read-only, within the rules' reach
+(*r* m): 1 section(s) of route branch …"), or that none was within reach
+([Working on chosen routes](working-on.md#the-calculations)): a pair
+between a checked wire and another route's is found and listed, a pair
+of two of the other routes' wires is not. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
 ![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions)", Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
@@ -241,7 +249,7 @@ clearance windows. **user guide ↗** opens this page.
 | Setting | Default | What changes in the result | Time |
 |---|---|---|---|
 | **Circuits** | all ticked (also those added later) | only the wires of the circuits ticked are checked; none ticked: Run is greyed | fewer sections solved |
-| **Routes** and their **alignments** | none: the whole line | only the sections with a structure on one ticked; *View › Work on route* narrows it further | fewer sections solved |
+| **Routes** and their **alignments** | none: the whole line | only the sections with a structure on one ticked; *View › Working on* narrows it further — the other routes' sections within the rules' reach then read as targets only ([Working on chosen routes](working-on.md#the-calculations)) | fewer sections solved |
 | **Weather cases** | every case of the rules | a case ticked out is not run; none of the rules' cases left: Run is greyed | one solve per case and wind position fewer |
 
 The line under the scope says what Run checks: *Run checks 3 weather

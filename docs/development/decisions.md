@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (built: working on chosen routes, phase W; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — *Versions per route* item 14's questions 17–19 as
+recommended (checks needing what is near read the routes not chosen
+within their reach, read-only, and say which; a tower shared with a route
+not chosen carries that route's sections' loads; phase W after C2, before
+R1). Built the same day, in active development (ROADMAP O17;
+[Working on chosen routes](../user-guide/working-on.md),
+[theory](../theory/scoped-checks.md#working-on-chosen-routes-on-the-desktop),
+[performance](performance.md#working-on-chosen-routes-phase-w-2026-12-10)):
+
+- **View › Working on** (OHL-Design) picks routes, one or several, in a
+  tick list (until now View › Work on route, one route or all, since
+  2026-11-01); the choice is a view setting kept on each computer (`work_routes`,
+  `hide_other_routes`), the file format unchanged.
+- **Lists:** the tables and the check windows' scope menus keep to the
+  routes' objects; each table counts the rows it leaves out. **Views:**
+  the other routes faded, or hidden (**Hide the other routes**; hidden
+  objects are not clicked).
+- **Calculations:** each result names its routes. Wire clearances read
+  the other routes' sections within the rules' reach as targets (picked
+  by the span bounds of the network's checks; a solved wire outside its
+  bound said NOT ON THE SAFE SIDE); structure loads at level 2 solve the
+  part of the line the routes' structures read, every route's sections on
+  them included, at levels 3 and 4 the whole line; the fields read every
+  wire within their distance. Results equal the whole line's for the
+  routes' objects, to the bit (tested).
+- On a network, a working set of routes and the server's scoped checks
+  (phases 10, 12) are this already; tested on one model of the synthetic
+  country. A branch's covered routes as the default come with R2. Open
+  questions 24–27 asked. Measured: a route's wire clearances and loads in
+  seconds where the whole country of 12 000 pylons takes more than an
+  hour; the tables of other routes' objects no longer made.
+
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with
@@ -156,6 +191,7 @@ tower carries the other routes' loads; phase W after C2, before R1).
   Its usage, misfit and colour unchanged; counted apart in the results
   (the case's summary, the usage per check), Joint details' joint
   checks, the structure report and `ohl-structure-report`'s summary.
+
 ## 2026-12-09 (decided: the plan for versions per route approved; O17)
 
 **Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes
@@ -4381,6 +4417,7 @@ same day, in active development, not approved yet
 - Not done: the joints in detail still made from the file's text after
   every round; the weighing still laying the whole tower out per candidate
   set of turns (both listed in the performance page).
+
 ## 2026-11-28 (OHL-Server, the admin app: stages C to F built)
 
 Started the same day (**Decision (2026-11-28):** "go with the admin
@@ -4610,6 +4647,7 @@ needed"* — the searches that step a millimetre at a time over the
 pull-back or shift range may search to 5 mm (the only place computed
 precision is coarsened, by this decision), always taking a place that
 was checked and fits; measured as O44 L32 item D.
+
 ## 2026-11-27 (the bolts in the member sizer, shear planes from the geometry, two plates on one end: O49 stage 1b, O44 L33)
 
 The request (2026-11-27): *"Are the bolt capacities checked too? And if it's a one sided bolt or 2 (if you have two plates, one on each side it's to sided and if only one it's just one. This changes capacity in most codes"*. **Decision (2026-11-27)** on the plan: *"Yes please. Also make sure
@@ -4924,6 +4962,7 @@ stricter than 2°, the bundled codes giving no practice.
    what it writes at the end too (`layout_run::unplace`); tested on an
    invented tower (fails without the fix). Without a table after the
    plates the file written is the same as before.
+
 ## 2026-11-26 (joint layout: the turns the far-out welded plates change, L28)
 
 **Each turn the far-out welded plates change is decided with and without
@@ -5793,6 +5832,7 @@ and L22's questions approved (roadmap O44). Decisions the same day:
   truth with the joint details, the safety checks staying in the core,
   and the layout still changing every step. Step 1's open design
   questions are in the roadmap with recommendations.
+
 ## 2026-11-24 (clearance reports: the rigid-structures note by the line's calculation level)
 
 **Decision (2026-11-24)** on the clearance reports' note
@@ -10397,6 +10437,7 @@ built, in active development, not approved yet;
 - **Kept within the agreed limits**: `ohl-structures` gained the one key,
   `ohl-structure-link` the counting and the switch (run.rs, lib.rs), no
   change in `ohl-structures-fe`.
+
 ## 2026-11-19 (country server, phase 5)
 
 **The server on the network's database: every model in memory, each
@@ -10652,6 +10693,7 @@ active development, not approved yet;
   mapping at import (phase 9); point clouds, backgrounds and terrain tiles
   in the database; a backup check before migrating, TLS to a database on
   another host (phase 13); the merge of twin towers (an admin's command).
+
 ## 2026-11-19 (the joints' own checks: bolt groups and the leg's bearing)
 
 **The bolt groups under the members' forces together and the bearing of

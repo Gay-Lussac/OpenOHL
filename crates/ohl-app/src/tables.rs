@@ -580,15 +580,34 @@ impl TableKind {
     }
 
     pub fn rows(self, model: &Model, case: usize) -> Vec<Row> {
-        let mut rows = self.own_rows(model, case);
-        // The route worked on (decided 2026-11-01): its rows only; a
-        // structure on two routes listed in both.
-        if let Some(scope) = model.scope() {
-            rows.retain(|r| self.on_route(model, &scope, r));
+        self.rows_counted(model, case).0
+    }
+
+    /// The rows, and how many the routes worked on left out (View ›
+    /// Working on; O17 phase W).
+    pub fn rows_counted(self, model: &Model, case: usize) -> (Vec<Row>, usize) {
+        // The routes worked on (decided 2026-11-01): their rows only; a
+        // structure on two routes listed in both. The largest tables'
+        // rows of other routes are not made at all (O17 phase W), the
+        // rows left out counted from their objects.
+        let scope = model.scope();
+        let mut rows = self.own_rows(model, case, scope.as_ref());
+        let line = &model.line;
+        let all = match (self, &scope) {
+            (_, None) => rows.len(),
+            (TableKind::Structures, _) => line.structures.len(),
+            (TableKind::Strings, _) => line.structures.iter().map(|s| s.strings.len()).sum(),
+            (TableKind::Sections, _) => line.sections.len(),
+            (TableKind::Jumpers, _) => line.jumpers.len(),
+            _ => rows.len(),
+        };
+        if let Some(scope) = &scope {
+            rows.retain(|r| self.on_route(model, scope, r));
         }
+        let left_out = all - rows.len();
         let columns = self.plugin_columns(model);
         if columns.is_empty() {
-            return rows;
+            return (rows, left_out);
         }
         let n = self.columns().len();
         let line = &model.line;
@@ -616,10 +635,10 @@ impl TableKind {
                 r.defaulted.push(default);
             }
         }
-        rows
+        (rows, left_out)
     }
 
-    /// Whether `row` belongs to the route worked on (`scope`): what it
+    /// Whether `row` belongs to the routes worked on (`scope`): what it
     /// selects, else (systems, circuits, conductor paths, alignments) the
     /// sections and alignments it stands for. The project's libraries,
     /// routes and weather cases are whole.
@@ -660,7 +679,7 @@ impl TableKind {
                     .alignments
                     .iter()
                     .find(|a| a.id == row.key)
-                    .is_some_and(|a| Some(&a.route) == model.work_route.as_ref());
+                    .is_some_and(|a| model.work_routes.contains(&a.route));
             }
             _ => {}
         }
@@ -680,9 +699,10 @@ impl TableKind {
                 .iter()
                 .find(|x| &x.id == id)
                 .is_some_and(|x| section(&x.a.section) || section(&x.b.section)),
-            Selection::AlignmentPoint { id } => line.alignments.iter().any(|a| {
-                Some(&a.route) == model.work_route.as_ref() && a.points.iter().any(|p| p == id)
-            }),
+            Selection::AlignmentPoint { id } => line
+                .alignments
+                .iter()
+                .any(|a| model.work_routes.contains(&a.route) && a.points.iter().any(|p| p == id)),
             Selection::None | Selection::LidarPoint(_) | Selection::SurveyPoint(_) => true,
         }
     }

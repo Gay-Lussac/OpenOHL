@@ -194,7 +194,7 @@ pub(crate) struct SpanPick {
     /// The spans with isolines from above.
     pub above: BTreeSet<SpanIds>,
     /// The groups, by line version and route worked on.
-    cache: Option<(u64, Option<String>, Arc<Vec<Group>>)>,
+    cache: Option<(u64, std::collections::BTreeSet<String>, Arc<Vec<Group>>)>,
     /// A press on a tick dragged across rows: its column and the state it
     /// gives every row it passes (decision: "you drag the mouse across while
     /// holding the click to flip the choices").
@@ -214,7 +214,7 @@ impl SpanPick {
     pub fn groups(&mut self, model: &crate::model::Model, spans: &Spans) -> Arc<Vec<Group>> {
         if let Some((v, r, g)) = &self.cache
             && *v == model.line_version
-            && *r == model.work_route
+            && *r == model.work_routes
         {
             return g.clone();
         }
@@ -228,7 +228,7 @@ impl SpanPick {
             all.retain(|g| !g.spans.is_empty());
         }
         let g = Arc::new(all);
-        self.cache = Some((model.line_version, model.work_route.clone(), g.clone()));
+        self.cache = Some((model.line_version, model.work_routes.clone(), g.clone()));
         g
     }
 

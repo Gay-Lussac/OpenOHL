@@ -4834,6 +4834,17 @@ on the model's ground (`Model::ground`: the active surface, else the
 ground built from the LiDAR ground classes of the corridor, else the
 alignment's heights; `ground_lines::Ground`), never stored.
 
+Since 2026-12-10 (O17 phase W, View › Working on,
+[Working on chosen routes](../user-guide/working-on.md)) the view prefs
+keep `work_routes` (the route ids worked on, a list; empty or absent:
+every route) and `hide_other_routes` (the other routes not drawn; absent:
+false); `work_route` (one route, View › Work on route since 2026-11-01)
+is read into `work_routes` and no longer written. The model holds them as
+`Model::work_routes` (a set: never every route of the line — ticking them
+all empties it) and `Model::hide_other_routes`; `Model::scope` is what
+they hold (a structure, section or jumper with one of its routes worked
+on). Nothing of it is in the project or sent to a server.
+
 The structure application reads a structure's libraries beside its file
 (`Sections/`, `Insulators/`, poles `.ohlp`, models `.ohlfe`, recipes
 `.ohlslc`, `StructureTemplates/`) or from the folders the line application

@@ -94,9 +94,16 @@ pub struct ViewPrefs {
     /// aspect ratio): drawn this many times larger; none: fitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_ratio: Option<f64>,
-    /// The route worked on (View › Work on route); none: all.
+    /// The route worked on as an older build kept it (View › Work on
+    /// route, one route); read into `work_routes`, no longer written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_route: Option<String>,
+    /// The routes worked on (View › Working on, O17 phase W); empty: all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub work_routes: Vec<String>,
+    /// The routes not worked on hidden in the views (else drawn faded).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_other_routes: bool,
     /// The colours of the vegetation layers: grow-in points, danger trees.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vegetation_colors: Option<[[u8; 3]; 2]>,
@@ -676,9 +683,15 @@ pub struct Model {
     /// Another user changed the drawing settings of the project line
     /// worked on (server mode): read them again.
     pub drawings_setting_changed: bool,
-    /// The route worked on (View › Work on route): the profile, the
-    /// checks and the loads keep to it, the rest is dimmed; none: all.
-    pub work_route: Option<String>,
+    /// The routes worked on (View › Working on; O17 phase W, 2026-12-10;
+    /// one route since 2026-11-01): the lists, the profile, the checks and
+    /// the loads keep to them, the rest is drawn faded or hidden; empty:
+    /// every route. Never every route of a line: ticking them all empties
+    /// it.
+    pub work_routes: std::collections::BTreeSet<String>,
+    /// The routes not worked on hidden in the views, not faded (View ›
+    /// Working on › Hide the other routes; this user's).
+    pub hide_other_routes: bool,
     /// LiDAR points shown (thinned to the budget).
     pub points: Vec<LidarPoint>,
     /// Origin of the points (and of the views), project coordinates.
@@ -1372,7 +1385,7 @@ fn project_libraries(
     Ok(work)
 }
 
-/// What the route worked on holds (View › Work on route).
+/// What the routes worked on hold (View › Working on).
 #[derive(Debug, Clone, Default)]
 pub struct Scope {
     /// Structures on it.
@@ -1381,6 +1394,70 @@ pub struct Scope {
     pub sections: std::collections::BTreeSet<String>,
     /// Jumpers on it.
     pub jumpers: std::collections::BTreeSet<String>,
+}
+
+/// What the routes worked on leave out, in words (View › Working on):
+/// "Routes A, B: 12 of 120 structures, 30 of 300 sections and 2 of 9
+/// jumpers worked on — the rest left out of the lists and calculations";
+/// every route: nothing left out.
+pub fn left_out_words(model: &Model) -> String {
+    let (Some(words), Some(scope)) = (model.work_routes_words(), model.scope()) else {
+        return "Every route worked on: nothing left out".into();
+    };
+    let line = &model.line;
+    let mut words = words;
+    if let Some(first) = words.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    format!(
+        "{words}: {} of {} structures, {} of {} sections and {} of {} jumpers worked on — the \
+         rest left out of the lists and calculations",
+        scope.structures.len(),
+        line.structures.len(),
+        scope.sections.len(),
+        line.sections.len(),
+        scope.jumpers.len(),
+        line.jumpers.len()
+    )
+}
+
+impl Scope {
+    /// Whether `sel` is on the routes worked on: a structure's and its
+    /// points' by the structure, a span's by its section, a jumper's, a
+    /// spacer's by either of its sections; anything else (an alignment
+    /// point, a LiDAR or survey point) is.
+    pub fn holds(&self, line: &ohl_line::Line, sel: &crate::selection::Selection) -> bool {
+        use crate::selection::Selection as S;
+        match sel {
+            S::Structure(id)
+            | S::Attachment { structure: id, .. }
+            | S::String { structure: id, .. }
+            | S::Point { structure: id, .. } => self.structures.contains(id),
+            S::Span { section: id, .. }
+            | S::SpanPoint { section: id, .. }
+            | S::Spread { section: id, .. } => self.sections.contains(id),
+            S::Jumper(id) | S::JumperPoint { jumper: id, .. } => self.jumpers.contains(id),
+            S::Spacer(id) => line.spacers.iter().find(|x| &x.id == id).is_some_and(|x| {
+                self.sections.contains(&x.a.section) || self.sections.contains(&x.b.section)
+            }),
+            S::None | S::AlignmentPoint { .. } | S::LidarPoint(_) | S::SurveyPoint(_) => true,
+        }
+    }
+}
+
+/// What a result run with routes worked on says of them first (O17 phase
+/// W: "a result says the routes it covers"): "Working on route A: 12 of 120
+/// sections — WHAT"; none: every route worked on.
+pub fn worked_note(model: &Model, what: &str) -> Option<String> {
+    let words = model.work_routes_words()?;
+    let scope = model.scope()?;
+    Some(format!(
+        "Working on {words}: {} of {} sections and {} of {} structures — {what}",
+        scope.sections.len(),
+        model.line.sections.len(),
+        scope.structures.len(),
+        model.line.structures.len()
+    ))
 }
 
 /// The routes each structure, section and jumper of the line is on
@@ -1631,10 +1708,52 @@ impl Model {
         })
     }
 
-    /// What the route worked on holds; none: all the line is worked on.
+    /// The routes worked on (View › Working on); none: every route.
+    pub fn working_on(&self) -> Option<&std::collections::BTreeSet<String>> {
+        (!self.work_routes.is_empty()).then_some(&self.work_routes)
+    }
+
+    /// The one route worked on, when exactly one is (the profile's, a new
+    /// alignment's).
+    pub fn one_work_route(&self) -> Option<&str> {
+        match self.work_routes.len() {
+            1 => self.work_routes.first().map(String::as_str),
+            _ => None,
+        }
+    }
+
+    /// The routes worked on in words: "route A", "routes A, B"; none:
+    /// every route.
+    pub fn work_routes_words(&self) -> Option<String> {
+        let rs = self.working_on()?;
+        let list = rs.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
+        Some(if rs.len() == 1 {
+            format!("route {list}")
+        } else {
+            format!("routes {list}")
+        })
+    }
+
+    /// Sets the routes worked on (those of `routes` the line has; every
+    /// route of the line, or none: every route).
+    pub fn set_work_routes(&mut self, routes: std::collections::BTreeSet<String>) {
+        let known: std::collections::BTreeSet<String> = routes
+            .into_iter()
+            .filter(|r| self.line.routes.iter().any(|x| &x.id == r))
+            .collect();
+        self.work_routes = if known.len() >= self.line.routes.len() {
+            Default::default()
+        } else {
+            known
+        };
+    }
+
+    /// What the routes worked on hold; none: all the line is worked on.
+    /// An object on several routes is in it when one of its routes is
+    /// worked on (a junction tower in both).
     pub fn scope(&self) -> Option<Scope> {
-        let r = self.work_route.as_ref()?;
-        let on = |rs: &Vec<String>| rs.contains(r);
+        let worked = self.working_on()?;
+        let on = |rs: &Vec<String>| rs.iter().any(|r| worked.contains(r));
         let routes = self.routes_of();
         Some(Scope {
             structures: routes
@@ -1874,7 +1993,9 @@ impl Model {
             cases_shown: self.cases_shown,
             hidden_backgrounds: self.hidden_backgrounds.clone(),
             profile_ratio: self.profile_ratio,
-            work_route: self.work_route.clone(),
+            work_route: None,
+            work_routes: self.work_routes.iter().cloned().collect(),
+            hide_other_routes: self.hide_other_routes,
             vegetation_colors: Some(self.vegetation_colors),
             ground_lines: self.ground_lines.clone(),
             line: self.session().map(|s| s.current_line().to_owned()),
@@ -3322,11 +3443,26 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .as_ref()
         .map(|v| v.ground_lines.clone())
         .unwrap_or_default();
-    let work_route = sources
+    // The routes worked on (an older build's one route read too); every
+    // route of the line: none.
+    let work_routes: std::collections::BTreeSet<String> = sources
         .view
         .as_ref()
-        .and_then(|v| v.work_route.clone())
-        .filter(|r| line.routes.iter().any(|x| &x.id == r));
+        .map(|v| {
+            v.work_routes
+                .iter()
+                .chain(v.work_route.iter())
+                .filter(|r| line.routes.iter().any(|x| &x.id == *r))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
+    let work_routes = if work_routes.len() >= line.routes.len() {
+        Default::default()
+    } else {
+        work_routes
+    };
+    let hide_other_routes = sources.view.as_ref().is_some_and(|v| v.hide_other_routes);
     let shown_lines = sources
         .view
         .as_ref()
@@ -3364,7 +3500,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         vegetation_colors,
         ground_lines,
         drawings_setting_changed: false,
-        work_route,
+        work_routes,
+        hide_other_routes,
         points,
         origin,
         scheme,
