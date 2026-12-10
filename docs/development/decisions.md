@@ -28,6 +28,55 @@ of Parts A, B and C).
   before (a test), so solves the same. After this part the structure work
   is on hold.
 
+## 2026-12-10 (built: C3 part 2b, the envelope, each set on its part, the check windows' settings; O17)
+
+C3's decisions 10, 11 and 14 (taken as recommended the same day; see the
+part 1 entry below) built, in active development (ROADMAP O17, C3;
+[theory](../theory/route-parameters.md),
+[user guide](../user-guide/route-parameters.md)):
+
+- **11. Each set on its part of the line.** A line whose sections take
+  several parameter sets solves each set only on its part
+  (`ohl_line::parameters::SetPart`): the sections it governs, the sections
+  at the ends of the jumpers it gives, every section solved together with
+  them under its calculation options (a shared assembly, a spacer, a
+  pulling jumper; where a jumper with a cut length is anywhere, every
+  section the jumpers' passes join), and what solving those reads (the
+  country server's sub-line, now `ohl_line::part`); the whole line where
+  the part would not be exact. Each governed section's result is the whole
+  line's under its set, bit for bit — tested over random assignments on
+  the synthetic country (the strings' stiffness, the jumpers' pull, a
+  jumper with a cut length; one case, cases of their own, a broken wire,
+  the live solve after a move) and at 12 000 pylons. No change to the
+  solve itself, its results, the plugin interface or the structures'
+  frame analysis. Measured:
+  at 12 000 pylons two sets solve 1.06 times the line's sections (part
+  1: twice), at 50 000 pylons 1.05 times (1 743 s against 1 523 s for
+  one set); the parts found again at each edit (1.8 s at 12 000 pylons,
+  28.8 s at 50 000) keep a move with two sets where it was (6.9 s
+  against 4.6 s)
+  ([performance](performance.md#parameters-per-route-each-set-on-its-part-c3-part-2b-2026-12-10)).
+  Open question 17: the sets and the parts kept between edits (they are
+  found again at each edit, growing faster than the line).
+- **10. The structure loads' envelope.** Each structure where a section of
+  several sets hangs is computed again under each other set of its
+  sections (the line preferring that set: every section whose own routes
+  carry it under it); per load case the larger usage is kept with its
+  loads and named in the structure's notes; a case not computed under a
+  set is listed. The part 1 note goes where this covers it; NOT ON THE
+  SAFE SIDE stays, said, only where several sections on routes of
+  different parameters hang at one structure (each set taken for all of
+  them at once). **The fields' envelope per span** is not built: it
+  needs the fields to take electrical settings per span (a core change)
+  — open question 16 with a recommendation; the fields keep their NOT ON
+  THE SAFE SIDE notes.
+- **14. The check windows' own settings.** The Clearances and Clearance
+  zones windows take the wind step, vertical band and search margin and
+  the zones' width and depth as the finest of the sets of the sections
+  checked (the smallest step and depth, the largest band, margin and
+  width; conservative), said in their notes. A line of one set takes its
+  own, as before.
+
 ## 2026-12-10 (decided and built: C3, parameters per route, part 1; O17)
 
 **Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
