@@ -9467,6 +9467,22 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      (58 joints whole lost in all); two saved processor time on one run
      only at three rounds (−26 % there). *Recommended: keep two (built,
      on by default); with more rounds the saving grows.*
+  **Equal legs in the frame analysis** (a core change, asked in part C:
+  the frame analysis took an angle's legs as alike only where iy = iz and
+  wy = wz exactly, so a library's equal angle whose values differ in their
+  last digits was refused for a mirrored orientation, ending a sizing that
+  tried it) — Decision (2026-12-10): "Yes go ahead but we'll put the
+  structure part on hold after that to focus on the line design for a
+  bit". **Built 2026-12-10**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/structures-fe.md#model-and-axes);
+  `Section::legs_alike`, `model::LEGS_ALIKE` = 1e-6 of the larger; no
+  format change): in the example library five sections are taken alike
+  now and not before (four of equal angles — single, double, cross, one
+  invented — and a regular polygonal pole), none other; every model of
+  the examples and of the structure analysis benchmarks (33) reads to the
+  same model as before; the level 2 to 4 tests no longer need their
+  horizontals turned the other way round. After this part the structure
+  work is on hold (the decision's second half).
 - [ ] Later (the decision's "for now" and "later" items): a gauge per leg
   width (a gauge table) as a detailing-practice value, used by Lay out
   joints and the sizer alike (question 1; the mid-leg gauge kept for

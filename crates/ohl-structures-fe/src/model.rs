@@ -452,7 +452,41 @@ pub struct Section {
     pub profile: Option<ohl_sections::Section>,
 }
 
+/// (Decision (2026-12-10)) The relative difference under which a
+/// section's second moments iy, iz (and its elastic moduli wy, wz) are
+/// taken alike — an angle whose two legs are alike, its mirrored
+/// orientation taken with the legs swapped ([`orientation_reference`]).
+/// A library's equal angle has iy and iz worked out from its outline,
+/// which may differ in their last digits (about 1e-15 relative); a real
+/// unequal angle differs by percents. Swapping legs alike within it
+/// changes a member's stiffness by at most this share.
+pub const LEGS_ALIKE: f64 = 1e-6;
+
+// The legs taken alike by the rule before 2026-12-10 (exact equality),
+// for the test that today's models solve the same.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static EXACT_LEGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 impl Section {
+    /// Whether the section's two legs are alike: iy and iz, and wy and wz
+    /// where given, equal within [`LEGS_ALIKE`] of the larger (an equal
+    /// angle; until 2026-12-10 exactly equal).
+    pub fn legs_alike(&self) -> bool {
+        #[cfg(test)]
+        if EXACT_LEGS.with(std::cell::Cell::get) {
+            return self.iy == self.iz && self.wy == self.wz;
+        }
+        let close = |a: f64, b: f64| (a - b).abs() <= LEGS_ALIKE * a.abs().max(b.abs());
+        close(self.iy, self.iz)
+            && match (self.wy, self.wz) {
+                (Some(a), Some(b)) => close(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
+
     /// A section from its stiffness only (no capacity, no weight).
     pub fn elastic(id: &str, e: f64, area: f64, i: f64) -> Self {
         Self {
@@ -655,7 +689,8 @@ impl Member {
 /// taken normal to the member). The axes are right-handed (z = x × y):
 /// when the two directions are the mirror image of that about the
 /// member, the legs are swapped (y towards the second) for a section
-/// whose two legs are alike (`symmetric`: iy = iz and wy = wz), and
+/// whose two legs are alike (`symmetric`: iy = iz and wy = wz within
+/// [`LEGS_ALIKE`], [`Section::legs_alike`]), and
 /// refused for one whose legs differ.
 pub fn orientation_reference(
     orientation: &str,
@@ -1298,7 +1333,7 @@ impl Model {
                         return Err(format!("{what}: zero length"));
                     }
                     let s = &sections[section];
-                    let symmetric = s.iy == s.iz && s.wy == s.wz;
+                    let symmetric = s.legs_alike();
                     Some(
                         orientation_reference(o, d.map(|c| c / l), symmetric)
                             .map_err(|e| format!("{what}: {e}"))?,
