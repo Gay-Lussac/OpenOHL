@@ -394,28 +394,8 @@ fn view_menu(
     crate::help::guide_button(ui, "Views", crate::plan::VIEWS_HELP);
     ui.separator();
     // Ticks keep it open.
-    crate::menu::options_menu(ui, "Work on route", |ui| {
-        ui.label(
-            egui::RichText::new(
-                "The profile, the checks and the structure loads keep to it; the rest is \
-                     drawn faded (yours only)",
-            )
-            .small()
-            .weak(),
-        );
-        let mut chosen = r.model.work_route.clone();
-        ui.radio_value(&mut chosen, None, "All routes");
-        for route in &r.model.line.routes {
-            ui.radio_value(&mut chosen, Some(route.id.clone()), &route.id);
-        }
-        if chosen != r.model.work_route {
-            r.model.work_route = chosen.clone();
-            if let Some(id) = chosen {
-                r.profile.show = Some(crate::profile::Show::Route(id));
-            }
-            r.clearances.stale = true;
-            r.refresh_views();
-        }
+    crate::menu::options_menu(ui, "Working on", |ui| {
+        working_on_menu(ui, r);
     });
     // Towers shared by several routes (phase 8): the routes this user
     // edits, and the routes made out of date. Ticks keep it open.
@@ -1434,6 +1414,91 @@ pub(super) fn drawing_checks(r: &Ready) -> (Vec<ohl_clearance::Rule>, Vec<([f64;
         _ => Vec::new(),
     };
     (rules, markers)
+}
+
+/// The help of View › Working on (its (?)).
+pub(crate) const WORKING_ON_HELP: &str = "The routes you work on (yours only, remembered on \
+     this computer). The tables, the check windows' lists and the profile keep to their objects \
+     (a structure on two routes, a junction, is in both), and each list says how many it leaves \
+     out. The calculations run on their objects only, and each result names the routes it \
+     covers; a check that needs what is near reads the other routes within its reach, read-only, \
+     and says which; a tower shared with another route carries that route's wires too; the \
+     fields take every wire within their distance. Everything else is drawn faded in the 3D \
+     view and the plan, or hidden. Every route ticked (All): the whole line, as before.";
+
+/// View › Working on (O17 phase W, 2026-12-10; one route since
+/// 2026-11-01): the routes worked on, ticked in a searchable list (none
+/// or every one: all), the other routes faded or hidden, and what the
+/// choice leaves out.
+pub(crate) fn working_on_menu(ui: &mut egui::Ui, r: &mut Ready) {
+    ui.horizontal(|ui| {
+        ui.label(
+            egui::RichText::new(
+                "The lists and calculations keep to the routes ticked; the rest is drawn \
+                 faded (yours only)",
+            )
+            .small()
+            .weak(),
+        );
+        crate::check_help::question(ui, WORKING_ON_HELP);
+    });
+    let items: Vec<crate::tick_list::Item> = r
+        .model
+        .line
+        .routes
+        .iter()
+        .map(|x| {
+            let label = if x.name.is_empty() || x.name == x.id {
+                x.id.clone()
+            } else {
+                format!("{} ({})", x.name, x.id)
+            };
+            crate::tick_list::Item::new(x.id.clone(), label)
+        })
+        .collect();
+    // None ticked (after None, before a tick) is the whole line too, shown
+    // unticked until the next tick (kept while the menu is open).
+    let none_id = egui::Id::new("working-on-none-ticked");
+    let none_ticked = ui
+        .ctx()
+        .data(|d| d.get_temp::<bool>(none_id))
+        .unwrap_or(false);
+    let mut chosen: Option<Vec<String>> = match r.model.working_on() {
+        Some(s) => Some(s.iter().cloned().collect()),
+        None if none_ticked => Some(Vec::new()),
+        None => None,
+    };
+    if crate::tick_list::tick_list(ui, "working-on", &items, &mut chosen, 220.0) {
+        let none = chosen.as_ref().is_some_and(Vec::is_empty);
+        ui.ctx().data_mut(|d| d.insert_temp(none_id, none));
+        let before = r.model.work_routes.clone();
+        r.model
+            .set_work_routes(chosen.unwrap_or_default().into_iter().collect());
+        if r.model.work_routes != before {
+            if let Some(id) = r.model.work_routes.first() {
+                r.profile.show = Some(crate::profile::Show::Route(id.clone()));
+            }
+            r.clearances.stale = true;
+            r.refresh_views();
+        }
+    }
+    let mut hide = r.model.hide_other_routes;
+    if ui
+        .checkbox(&mut hide, "Hide the other routes")
+        .on_hover_text(
+            "The routes not ticked are not drawn in the 3D view and the plan (else faded); \
+             their wires are still read by the checks that need what is near",
+        )
+        .changed()
+    {
+        r.model.hide_other_routes = hide;
+        r.refresh_views();
+    }
+    ui.label(
+        egui::RichText::new(crate::model::left_out_words(&r.model))
+            .small()
+            .weak(),
+    );
 }
 
 /// View › Editable routes: the routes this user edits (a working set:

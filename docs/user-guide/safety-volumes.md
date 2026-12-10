@@ -124,8 +124,9 @@ and of the mesh outside the volume).
   tick a weather case*). The case shown in the views is ticked when the
   window first opens. More cases: more solves, a longer run, larger
   volumes where the cases differ.
-- **Route**: with View › Work on route, only the systems, circuits and
-  spans of that route are offered; what was ticked outside it is kept.
+- **Route**: with View › Working on, only the systems, circuits and
+  spans of the routes worked on are offered; what was ticked outside them
+  is kept ([Working on chosen routes](working-on.md)).
 
 #### What is included
 

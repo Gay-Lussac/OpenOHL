@@ -138,8 +138,20 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
 }
 
 impl TableKind {
-    pub(super) fn own_rows(self, model: &Model, case: usize) -> Vec<Row> {
+    /// The table's rows; with `scope` (the routes worked on), the
+    /// structures, strings, sections and jumpers of other routes are not
+    /// made (the rest are kept by [`TableKind::rows_counted`]): on a line
+    /// of 12 000 pylons a whole table's rows take 15–90 s.
+    pub(super) fn own_rows(
+        self,
+        model: &Model,
+        case: usize,
+        scope: Option<&crate::model::Scope>,
+    ) -> Vec<Row> {
         let line = &model.line;
+        let structure_on = |id: &str| scope.is_none_or(|s| s.structures.contains(id));
+        let section_on = |id: &str| scope.is_none_or(|s| s.sections.contains(id));
+        let jumper_on = |id: &str| scope.is_none_or(|s| s.jumpers.contains(id));
         let mut through: std::collections::HashMap<(&str, u32), usize> =
             std::collections::HashMap::new();
         let mut at_structure: std::collections::HashMap<&str, usize> =
@@ -167,6 +179,7 @@ impl TableKind {
             TableKind::Structures => line
                 .structures
                 .iter()
+                .filter(|s| structure_on(&s.id))
                 .map(|s| Row {
                     // Routes from the alignments: dimmed.
                     defaulted: if s.routes.is_empty() {
@@ -262,6 +275,7 @@ impl TableKind {
             TableKind::Sections => line
                 .sections
                 .iter()
+                .filter(|s| section_on(&s.id))
                 .map(|s| {
                     let (condition, value) = match &s.stringing {
                         Stringing::Tension {
@@ -358,6 +372,7 @@ impl TableKind {
             TableKind::Strings => line
                 .structures
                 .iter()
+                .filter(|s| structure_on(&s.id))
                 .flat_map(|s| {
                     let through = &through;
                     // The structure as stored, found once (not for each
@@ -447,6 +462,7 @@ impl TableKind {
             TableKind::Jumpers => line
                 .jumpers
                 .iter()
+                .filter(|j| jumper_on(&j.id))
                 .map(|j| Row {
                     defaulted: Vec::new(),
                     key: j.id.clone(),
@@ -652,10 +668,10 @@ impl TableKind {
                         .push(ohl_line::Alignment::new(&r[0], "", Vec::new()));
                 }
                 cells[0] = crate::editors::free_alignment_id(&taken);
-                // The route worked on, else the only one.
+                // The one route worked on, else the only one.
                 cells[2] = model
-                    .work_route
-                    .clone()
+                    .one_work_route()
+                    .map(str::to_owned)
                     .filter(|w| line.routes.iter().any(|r| &r.id == w))
                     .or_else(|| match &line.routes[..] {
                         [only] => Some(only.id.clone()),
