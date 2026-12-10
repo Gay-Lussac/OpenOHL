@@ -81,6 +81,14 @@ pub const SIZE_S_PER_MEMBER: f64 = 0.04;
 /// estimate is the most a run takes.
 pub const LAYOUT_S_PER_JOINT: f64 = 0.55;
 
+/// (Question 21) The layout's rate with Orient angles before each layout,
+/// times [`LAYOUT_S_PER_JOINT`]: with the ends on their faces the layout
+/// plans many more of them in depth. Measured on the eight towers from
+/// their outlines (2026-12-10): the runs with it took up to 2.3 times the
+/// estimate without it, a layout factor of up to 2.6 (0.4 to 2.6 per
+/// tower); 3 so that the estimate stays the most a run takes.
+pub const ORIENT_LAYOUT_FACTOR: f64 = 3.0;
+
 /// (Question 20) Rounds in a row gaining no joint whole that end the loop,
 /// by default. Measured on eight real towers from their real sections and
 /// from their outlines (2026-12-09): after one such round the next rounds
@@ -235,9 +243,10 @@ pub struct LevelFour {
 
 /// The estimated processor time of a run on `t` (s): the first sizing and
 /// `rounds + 1` layouts and `rounds` sizings, at the rates measured
-/// ([`CREATE_S_PER_MEMBER`], [`SIZE_S_PER_MEMBER`], [`LAYOUT_S_PER_JOINT`]).
+/// ([`CREATE_S_PER_MEMBER`], [`SIZE_S_PER_MEMBER`], [`LAYOUT_S_PER_JOINT`],
+/// times [`ORIENT_LAYOUT_FACTOR`] with Orient angles before each layout).
 /// The most a run takes when every round runs; the loop often ends sooner.
-pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
+pub fn estimate(t: &StructureType, rounds: usize, orient: bool) -> f64 {
     let members = t.members.len() as f64;
     let joints = t.nodes.len() as f64;
     let bare = t.members.iter().any(|m| m.section.is_none());
@@ -249,7 +258,10 @@ pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
         };
     first
         + rounds as f64 * members * SIZE_S_PER_MEMBER
-        + (rounds + 1) as f64 * joints * LAYOUT_S_PER_JOINT
+        + (rounds + 1) as f64
+            * joints
+            * LAYOUT_S_PER_JOINT
+            * if orient { ORIENT_LAYOUT_FACTOR } else { 1.0 }
 }
 
 /// A processor time `s` (seconds) in words: under a minute in seconds

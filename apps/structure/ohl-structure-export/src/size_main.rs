@@ -322,7 +322,11 @@ fn run(args: &Args) -> Result<bool, String> {
         eprintln!(
             "… estimated: at most about {} of processor time with every round",
             ohl_structure_link::level_four::duration_words(
-                ohl_structure_link::level_four::estimate(&structure, args.loop_rounds)
+                ohl_structure_link::level_four::estimate(
+                    &structure,
+                    args.loop_rounds,
+                    args.orient_angles
+                )
             )
         );
         let r = ohl_structure_link::level_four::run(
