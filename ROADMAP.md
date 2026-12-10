@@ -11571,6 +11571,40 @@ or three, L four or more. The phases, in order:
         **Order changed (2026-12-10):** question 5 (100 000 pylons) waits
         for question 1 (the engine change, still asked) and a quiet
         machine; C2 does not depend on it.
+
+        **Decision (2026-12-10):** "Yes go ahead but we'll put the
+        structure part on hold after that to focus on the line design for
+        a bit" — question 1 as recommended. **Built 2026-12-10** (in
+        active development, not approved yet;
+        [performance](docs/development/performance.md#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10),
+        [decision log](docs/development/decisions.md#2026-12-10-decided-and-built-c1s-question-1-o17)):
+        - **1.** After an edit only the views of the alignments it can
+          change are made again (`Sides::update`, each alignment's view
+          made on its own; the whole line's still when an alignment is
+          added, deleted or put elsewhere), the same views bit for bit
+          (random edits compared with the whole remake). A move on the
+          desktop p50 / p95 290–296 / 343–363 → 4–6 / 9–12 ms at 12 000
+          pylons, 1.1–1.2 / 1.1–1.5 s → 11–13 / 21–22 ms at 50 000; held
+          by the server's authority p50 263–272 → 12–25 ms and 1.14–1.35
+          s → 16 ms (p95 30–53 ms and 42–43 ms, of 20 moves; the loaded
+          sittings apart). The engine's update alone p50 2.4 ms, p95
+          8–10 ms at either size. Nothing else measurably slower (the
+          desktop's open at 50 000 pylons within the machine's spread).
+        - **5.** Not measured: the machine was not quiet enough (other
+          runs, load 10–76); waits for a quiet hour.
+
+        **New question of C1** (asked 2026-12-10):
+        7. The first move after a command the whole way (a settings row,
+           Update library pins, the model read again) holds the authority
+           0.28–0.38 s at 12 000 pylons and 1.2–1.8 s at 50 000: such a
+           command drops the wind sides and the next edit makes them whole
+           (`Sides::of`). Keep them through a command the whole way when
+           it changed no structure, section, alignment or route (the
+           settings rows), and make them again on the same thread as the
+           command otherwise (so its own time includes them, not the next
+           edit's)? → yes: a session change outside the engine (the
+           views stay those of `Sides::of`, tested the same); the
+           settings rows become a route's in C3 anyway.
       - [x] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no

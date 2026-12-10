@@ -177,6 +177,15 @@ C11) is not needed for these sizes; the questions are in the roadmap (O17,
 C1) and the numbers in
 [performance](../development/performance.md#synthetic-country-one-model-at-12-000-and-50-000-pylons-c1-2026-12-09).
 
+**The route views within reach of an edit (C1's question 1,
+2026-12-10).** After an edit the engine makes again only the views of
+the alignments the edit can change (`ohl_line::solve::Sides::update`;
+each alignment's view made on its own), on the desktop and the server
+alike, with the same views as the whole remake, bit for bit (tested on
+random edits); a move costs about what it did before 2026-12-06 again,
+at every size
+([performance](../development/performance.md#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10)).
+
 ### Local validation
 
 A command is validated on what it touches and on what refers to it (a

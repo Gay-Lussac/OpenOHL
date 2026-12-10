@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and built: C1's question 1; O17)
+
+**Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
+on hold after that to focus on the line design for a bit" — the one
+country-wide model's C1 question 1 as recommended: after an edit the
+route views are made again only where the edit can change them (the
+alignments within its reach), instead of the whole line's; an engine
+change in `ohl_line::solve::Sides::update` and the views
+(`Line::alignment_views_at`, each alignment's view made on its own), the
+desktop and the server alike. Built the same day, in active development
+(ROADMAP O17, C1;
+[performance](performance.md#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10);
+[wind sides](../theory/wind.md)):
+
+- **The same results.** The views, and the alignment each section is
+  measured on, equal the whole remake bit for bit: random edits (moves,
+  inserts, deletes, sections through other structures, alignment points,
+  alignments given another route; lines with branches, shared towers and
+  several routes, and a synthetic country) compare them after every step.
+  No solve's result, file or stored format changes.
+- **The whole line's views still** when an alignment is added, deleted
+  or put elsewhere, or when the edit reaches more than half of the
+  alignments.
+- **Measured:** a move on the desktop 0.29 s → 4–6 ms at 12 000 pylons
+  and 1.1 s → 11–13 ms at 50 000 (p50); held by the server's authority
+  0.26–0.27 s → 12–25 ms and 1.1–1.4 s → 16 ms. The structure part is on
+  hold after this (the line design first).
+- **Question 5** (100 000 pylons) not measured: the machine was not quiet
+  enough. New question 7 (the wind sides after a command the whole way)
+  in the roadmap.
+
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with
