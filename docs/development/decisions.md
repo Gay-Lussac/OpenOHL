@@ -8,6 +8,91 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and built: C3, parameters per route, part 1; O17)
+
+**Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
+on hold after that to focus on the line design for a bit" — the one
+country-wide model's new question 7 as recommended: the solvers and the
+check windows read a section's parameters from its route (the line's when
+the route has none), the line file's version raised once, additively;
+every file of today reads and solves as now. **Decision (2026-12-10):**
+"Unless it's very critical go ahead with recommendations" — new questions
+6 and 8 as recommended:
+
+- **6.** Enforced for the network by default: which weather cases exist,
+  load cases, clearance rules, every library kind feeding a computation
+  (locked, additions by request) and the plugin set; not by default:
+  costs, field plans, sheet templates; route parameters lockable one by
+  one by a network admin, none locked by default.
+- **8.** A new route is offered a copy of a chosen route's parameters, on
+  the server and on the desktop; none is copied silently.
+
+Built the same day, part 1, in active development (ROADMAP O17, C3;
+[theory](../theory/route-parameters.md),
+[user guide](../user-guide/route-parameters.md),
+[data model](data-model.md#route-alignment-and-alignmentpoint-routers)):
+
+- **The format.** A route's own `parameters` (Creep-Stretch, the
+  bimetallic conductor model, the calculation options, the default
+  values, the electrical settings) — part of the route's object, so its
+  history keeps them; line file version 28, written only by a line with a
+  route carrying them. Every file of today reads and writes as before.
+- **The solvers.** A section takes the set of the routes all its
+  structures share (else of every route of its structures); the line is
+  solved once per set governing a section and each section takes its
+  set's result — in every line solve and in the live solve. A line whose
+  routes carry no set of their own solves as before, bit for bit; a line
+  whose routes all carry one set solves as the line with that set (tested
+  on random assignments). Measured on the synthetic country of 12 000
+  pylons: two sets 442 s against 223 s for one, a tower moved 6.9 s
+  against 4.6 s, from scratch ([performance](performance.md#parameters-per-route-c3-part-1-2026-12-10)).
+- **The safe side.** A section on routes of different sets, or solved
+  together with a section of another set, is solved under each; the wire
+  clearances check it under each and list the findings of each, the
+  worst governing; the structure loads and the fields say NOT ON THE SAFE
+  SIDE where they take its own routes' set only, and the fields where a route's
+  electrical settings are not taken. The exact mixed solve of two coupled
+  sections of different sets is not made: NOT ON THE SAFE SIDE in the
+  theory, with what makes it safe.
+- **The desktop.** Line › Criteria › Parameters per route… (a copy of the
+  line's or of a chosen route's set; question 8); the Criteria windows
+  edit the set of the one route worked on when it carries its own.
+- **The network.** `ohl network rights lock-parameter NAME [--unlock]`
+  (question 6's locks; no schema step: `net_meta`); a command leaving a
+  route's own set differing from the model's on a locked parameter is
+  refused unless by a network admin.
+- **Open** (part 2, roadmap O17 C3's questions 9–15): the library kinds
+  enforced by default, the settings rows as objects with C1's question 3
+  measured, pins and library sets per route, the envelope in the loads and
+  fields, the solve per set on the part of the line it governs.
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C3's questions 9–15, asked the same day, as
+recommended (roadmap O17, C3):
+
+- **9.** The structures' reference case stays the line's (the network's)
+  for every route until a route needs its own.
+- **10.** The structure loads and the fields take the envelope: each
+  structure where a section of several sets hangs computed again under
+  each other set, the largest usage kept and named; the fields per span
+  with the electrical settings of the span's routes.
+- **11.** Each set solved only on the part of the line it governs, its
+  equality to the whole solve tested and measured at 12 000 and 50 000
+  pylons.
+- **12.** Question 6's library kinds locked on a new network and listed at
+  C8's migration; an existing network's unlocked kind never locked
+  silently.
+- **13.** A locked parameter changed on the model by a network admin
+  updates the routes whose own set carries it in the same command.
+- **14.** The check windows' own settings among the default values: the
+  finest of the sets of the sections checked (conservative).
+- **15.** Part 2's order: the settings rows as objects with C1's question
+  3 measured first, then question 6's library kinds, pins and library
+  sets per route, then 10, 11, 13 and 14.
+
+Part 2 builds 10–14; until then the structure loads and the fields keep
+their NOT ON THE SAFE SIDE notes.
+
 ## 2026-12-10 (built: working on chosen routes, phase W; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with

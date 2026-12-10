@@ -83,6 +83,7 @@
   - [Structures in the wire solve (calculation level)](user-guide/calculation-level.md)
   - [Default values](user-guide/default-values.md)
   - [Creep-Stretch and the bimetallic conductor model](user-guide/creep-and-bimetallic.md)
+  - [Parameters per route](user-guide/route-parameters.md)
 - [Design codes](user-guide/design-codes.md)
 
 # Reference: OHL-Design — structures and loads (Line › Structures)
@@ -212,6 +213,7 @@
 - [Distance between conductors](theory/distance-between-conductors.md)
 - [Wire tensions](theory/wire-tensions.md)
 - [Checks on a working set: what is pulled in](theory/scoped-checks.md)
+- [Parameters per route](theory/route-parameters.md)
 
 # Validation
 
