@@ -692,6 +692,12 @@ pub(crate) struct NetHost {
 /// not see, exactly (none: the whole package, shared by most).
 type Class = Arc<[Placed]>;
 
+/// Threads hashing a model's objects when it is opened
+/// ([`Session::index_trees`]): the machine's, at most eight.
+fn index_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
+}
+
 /// The class of those who see everything of a tile.
 fn whole() -> Class {
     Arc::from(Vec::new())
@@ -877,6 +883,10 @@ impl NetHost {
             let store = self.net.store(&row_id).map_err(e)?;
             let mut session = Session::open_on(Box::new(store), &row_id)
                 .map_err(|x| format!("line {row_id}: {x}"))?;
+            // C1's question 6 (2026-12-10): the split tree's index made
+            // now, on the start's own threads, not on the authority's
+            // first export or commit.
+            session.index_trees(index_threads());
             // Imported before the server kept them (schema 2): counted once.
             if self.net.interest_missing(&row_id).map_err(e)? {
                 let interest = interest_of_line(&mut session);
@@ -3443,6 +3453,7 @@ impl NetHost {
             .and_then(|s| Session::open_on(Box::new(s), code).map_err(|e| e.to_string()));
         match read {
             Ok(session) => {
+                session.index_trees(index_threads());
                 let before = self.model_tiles(code);
                 if let Some(m) = self.models.get_mut(code) {
                     m.session = session;

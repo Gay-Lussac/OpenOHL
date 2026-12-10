@@ -11545,7 +11545,8 @@ or three, L four or more. The phases, in order:
           and 124 → 5.2 s.
         - **3.** Recorded under C3 and C10.
         - **5.** Waits for question 1 (100 000 pylons once questions 1
-          and 2 are built).
+          and 2 are built; since 2026-12-10 also for a quiet machine, and
+          after C2 — see question 6's decision below).
         - **1.** How it would be built and tested is written down: one
           alignment's view made alone, the views within reach of an edit
           made again, the sections whose holding changed measured again;
@@ -11559,6 +11560,17 @@ or three, L four or more. The phases, in order:
            +1–5 s, still < 60 s), instead of on the authority's first
            command? → yes: no command then holds the authority for it;
            the start stays far below its target.
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — question 6 as recommended. **Built 2026-12-10**
+        (in active development; [performance](docs/development/performance.md#c1s-question-6-the-split-trees-index-made-when-a-model-is-opened-2026-12-10)):
+        the index made when a server opens (or reads again) a model, on up
+        to 8 threads; the first export's decision after a start held
+        1.31 → 0.30 s at 12 000 pylons, 5.30–5.64 s → 0.70–0.72 s at 50 000; the
+        start 2.4 → 3.1–3.4 s and 10.5–11.7 s → 13.9–15.4 s.
+        **Order changed (2026-12-10):** question 5 (100 000 pylons) waits
+        for question 1 (the engine change, still asked) and a quiet
+        machine; C2 does not depend on it.
       - [ ] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no

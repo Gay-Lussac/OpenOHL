@@ -1614,6 +1614,35 @@ question (C1's question 6, in the roadmap).
 **Question 5 — 100 000 pylons** waits: it is measured once questions 1
 and 2 are built (question 1 is not approved yet).
 
+## C1's question 6: the split tree's index made when a model is opened (2026-12-10)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C1's question 6 as recommended (roadmap O17, *One
+country-wide model*, C1): a server makes the split tree's index of each
+model's main line when it opens the model (and when it reads it again),
+hashing the objects on the start's own threads (`Session::index_trees`,
+up to 8 threads; in chunks once a line has 1 024 objects or more; the
+same index as made one object after the other, tested), so no command
+holds the authority for it. The desktop is unchanged (its project files
+are not split).
+
+Measured in pairs within one sitting each size (the build before against
+this one, the same generated country imported four times, order before,
+after, after, before; `bench-offline` as in C1's follow-up, the machine
+shared, load 9–27):
+
+| | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| The first export's decision after a start (held by the authority), before | 1.31–1.32 s | 5.30–5.64 s |
+| — after (the index made at opening) | **0.30 s** (then 0.21–0.22 s, as before) | **0.70–0.72 s** |
+| The server's start (open, index, ready), before | 2.37–2.40 s | 10.5–11.7 s |
+| — after | 3.12–3.37 s | 13.9–15.4 s |
+| Peak memory of the bench (server and client in one process), before / after | 2.28–2.31 / 2.31 GB | 7.4–8.9 / 8.0–8.6 GB (the spread is the machine's) |
+
+The first export after a start now costs what any other does (its first
+one still plans the working set's extent anew); the start stays far
+below its target of 60 s.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

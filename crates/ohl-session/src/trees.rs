@@ -69,6 +69,9 @@ pub const DEPTH: usize = 16;
 /// The tree version of split trees (a flat tree has no version field).
 pub const VERSION: u64 = 2;
 
+/// Fewest objects to hash on several threads ([`TreeIndex::update_on_threads`]).
+pub(crate) const PARALLEL_FROM: usize = 1024;
+
 /// An object as a tree lists it: kind, id, place among its kind, value
 /// hash.
 pub(crate) type Entry = (Kind, String, i64, H);
@@ -518,6 +521,52 @@ impl TreeIndex {
         self.libraries = libraries;
     }
 
+    /// Brings the index to `objects` as [`TreeIndex::update`] does, the
+    /// objects not hashed yet hashed first on up to `threads` threads (a
+    /// line's first index: every object once). The same index as
+    /// [`TreeIndex::update`] makes.
+    pub(crate) fn update_on_threads(
+        &mut self,
+        objects: &BTreeMap<(Kind, String), Object>,
+        threads: usize,
+    ) {
+        let todo: Vec<(&(Kind, String), &Object)> = objects
+            .iter()
+            .filter(|(k, o)| {
+                k.0 != Kind::Library
+                    && !matches!(self.memo.get(*k), Some((v, _, _, _)) if Arc::ptr_eq(v, &o.value))
+            })
+            .collect();
+        if threads > 1 && todo.len() >= PARALLEL_FROM {
+            let chunk = todo.len().div_ceil(threads);
+            let hashed: Vec<(H, H)> = std::thread::scope(|s| {
+                let parts: Vec<_> = todo
+                    .chunks(chunk)
+                    .map(|part| {
+                        s.spawn(move || {
+                            part.iter()
+                                .map(|(k, o)| (sha(&canonical(&o.value)), key_hash(k.0, &k.1)))
+                                .collect::<Vec<(H, H)>>()
+                        })
+                    })
+                    .collect();
+                parts
+                    .into_iter()
+                    .flat_map(|p| p.join().expect("hashing objects does not panic"))
+                    .collect()
+            });
+            for ((key, o), (value_hash, kh)) in todo.into_iter().zip(hashed) {
+                self.forget(&kh);
+                self.entries
+                    .insert((kh, key.0, key.1.clone()), (o.ord, value_hash));
+                self.memo
+                    .insert(key.clone(), (Arc::clone(&o.value), o.ord, value_hash, kh));
+            }
+        }
+        // Places, removals and library files (no object hashed again).
+        self.update(objects);
+    }
+
     /// The nodes on the path of key hash `kh` forgotten.
     fn forget(&mut self, kh: &H) {
         let mut p = Prefix::ROOT;
@@ -726,6 +775,24 @@ impl crate::Session {
         self.trees
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The split tree's index of the line worked on made now: every
+    /// object hashed once, on up to `threads` threads, and the trie's
+    /// nodes (a store keeping flat trees: nothing). A network's server
+    /// calls it when it opens a model (C1's question 6, 2026-12-10), so
+    /// that the first commit, export or [`crate::Session::has_uncommitted`]
+    /// after opening costs what changed instead of holding the authority
+    /// while every object is hashed. Returns the objects indexed.
+    pub fn index_trees(&self, threads: usize) -> usize {
+        if !self.split {
+            return 0;
+        }
+        let mut trees = self.trees_lock();
+        let index = trees.entry(self.current.clone()).or_default();
+        index.update_on_threads(&self.objects, threads.max(1));
+        index.root();
+        index.memo.len()
     }
 
     /// Project line `name`'s split tree as it is now: its hash and text.
