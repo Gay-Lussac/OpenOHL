@@ -11391,6 +11391,41 @@ or three, L four or more. The phases, in order:
            9 GB idle, a start of about 25 s; memory is not what misses —
            C11, a model bigger than memory, is not needed at these
            sizes).
+
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — questions 2, 3, 4 and 5 as recommended;
+        question 1 asked (an engine change: not built until approved).
+        **Built 2026-12-10** (in active development; [performance](docs/development/performance.md#c1s-follow-up-a-sections-edit-in-place-the-first-revision-in-the-import-2026-12-10)):
+        - **2.** Traced: two plain bugs — the in-place path sent every
+          command touching a section the whole way on a line whose
+          circuits are given by the names on its sections (now only a
+          section added, deleted, put elsewhere or given another circuit
+          name), and `bench-model` stored its circuits row as a bare
+          list, never read (a settings row of another form is refused
+          now). A section's wind factor held 1 809 → 5.4 ms at 12 000
+          pylons, 8 191 → 9.8 ms at 50 000.
+        - **4.** The revision "imported from FILE" made in the import's
+          transaction, always (`--no-revision` gone), its blobs written
+          in batches: the revision 32.6 → 6.8 s at 12 000 pylons (the
+          import 47.9 → 21.0 s), 144 → 34.7 s at 50 000 (234 → 125 s);
+          the first export's decision after an import held 26.0 → 1.3 s
+          and 124 → 5.2 s.
+        - **3.** Recorded under C3 and C10.
+        - **5.** Waits for question 1 (100 000 pylons once questions 1
+          and 2 are built).
+        - **1.** How it would be built and tested is written down: one
+          alignment's view made alone, the views within reach of an edit
+          made again, the sections whose holding changed measured again;
+          the oracle the whole remake on random edits.
+
+        **New question of C1** (asked 2026-12-10):
+        6. The first export or commit after a server's start hashes every
+           object of the model once in memory (the split tree's index:
+           1.3 s held at 12 000 pylons, 5.2 s at 50 000): make that index
+           when the model is opened, on the start's own threads (start
+           +1–5 s, still < 60 s), instead of on the authority's first
+           command? → yes: no command then holds the authority for it;
+           the start stays far below its target.
       - [ ] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
@@ -11404,7 +11439,13 @@ or three, L four or more. The phases, in order:
         checks) with its routes' parameters, a section on routes of
         different parameters solved under each, the worst kept (item 3);
         tested: every section solves to the bit as in its old model, and
-        every file of today reads and writes as before.
+        every file of today reads and writes as before. Also (C1's
+        question 3, decided 2026-12-10): the commands that go the whole
+        way by nature — a circuit's settings row (1.1 s held at 12 000
+        pylons, 13.5 s at 50 000), Update library pins (2.2 s; 10 s), the
+        model read again after a command not kept (2.4 s; 15–19 s) —
+        become a route's here (its settings and pins, their rows
+        objects); no step of their own before.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
@@ -11426,7 +11467,10 @@ or three, L four or more. The phases, in order:
         branches); the `ohl network` options; *project lines* renamed
         *branches*; user guide, help pages, data model.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
-        network's migration measured locally only.
+        network's migration measured locally only. Measured again here
+        (C1's question 3, decided 2026-12-10): the commands C3 made a
+        route's against the target of no command holding the authority
+        more than 2 s; C11 only if one still misses it.
       - [ ] C11 Bigger than memory (L or more) — only if C1 or C10 miss a
         target (decided: "Measure first"): its own plan first.
 
