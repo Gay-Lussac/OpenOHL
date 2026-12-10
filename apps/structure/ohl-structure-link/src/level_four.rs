@@ -46,7 +46,7 @@
 //! runs to its end; the limit is looked at between steps, and a sizing past
 //! the limit is stopped (its round not counted), said.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use ohl_core::budget::{Budget, CancelToken};
@@ -104,6 +104,14 @@ pub struct Settings {
     /// before each); [`STOP_WITHOUT_GAIN`] by default; 0: never (the rule
     /// until 2026-12-09, on to the most rounds).
     pub stop_without_gain: usize,
+    /// (Question 22) A floor asked only by a joint left for a reason wider
+    /// legs can help ([`widening_helps`]: a bolt or an edge distance that
+    /// does not fit, a clash, no room), and kept into the next round only
+    /// where its joints laid out better with it (fewer ends left); a floor
+    /// that did not pay is dropped and its member not asked again in the
+    /// run. Off: every joint left asks, every floor kept (the rule until
+    /// 2026-12-10).
+    pub floors_where_helps: bool,
 }
 
 impl Default for Settings {
@@ -113,8 +121,40 @@ impl Default for Settings {
             rounds: DEFAULT_ROUNDS,
             time_limit: DEFAULT_TIME_LIMIT,
             stop_without_gain: STOP_WITHOUT_GAIN,
+            floors_where_helps: FLOORS_WHERE_HELPS,
         }
     }
+}
+
+/// (Question 22) Floors only where wider legs can help, by default
+/// ([`Settings::floors_where_helps`]).
+pub const FLOORS_WHERE_HELPS: bool = true;
+
+/// (Question 22) Whether wider legs of the member an end bolts onto can
+/// help an end left for `reason`: a bolt or an edge distance that does not
+/// fit ([`LeftReason::NotFitAfter`], [`LeftReason::BoltsOffFlange`]), a
+/// clash ([`LeftReason::Clash`], [`LeftReason::ClashLeft`],
+/// [`LeftReason::PlateRunsInto`]), no room ([`LeftReason::PullBack`]). The
+/// others are the end's own roll, plane or length, a form, or a value
+/// given by hand: a wider host does not change them.
+///
+/// [`LeftReason::NotFitAfter`]: crate::left_reasons::LeftReason::NotFitAfter
+/// [`LeftReason::BoltsOffFlange`]: crate::left_reasons::LeftReason::BoltsOffFlange
+/// [`LeftReason::Clash`]: crate::left_reasons::LeftReason::Clash
+/// [`LeftReason::ClashLeft`]: crate::left_reasons::LeftReason::ClashLeft
+/// [`LeftReason::PlateRunsInto`]: crate::left_reasons::LeftReason::PlateRunsInto
+/// [`LeftReason::PullBack`]: crate::left_reasons::LeftReason::PullBack
+pub fn widening_helps(reason: crate::left_reasons::LeftReason) -> bool {
+    use crate::left_reasons::LeftReason as R;
+    matches!(
+        reason,
+        R::NotFitAfter
+            | R::BoltsOffFlange
+            | R::Clash
+            | R::ClashLeft
+            | R::PlateRunsInto
+            | R::PullBack
+    )
 }
 
 /// What the run works on.
@@ -336,6 +376,11 @@ pub fn run(
     let mut rounds: Vec<Round> = Vec::new();
     let mut runs: Vec<(String, String, Vec<String>)> = Vec::new();
     let mut no_gain = 0;
+    // (Question 22) The floors raised in the step before, judged after this
+    // round's layout: per member its joints asking, the ends left there
+    // then, its floor before; the members whose floor did not pay.
+    let mut pending: BTreeMap<String, (Vec<String>, usize, Option<f64>)> = BTreeMap::new();
+    let mut refused: BTreeSet<String> = BTreeSet::new();
     let ended;
     let loads = crate::two_plates::Loads {
         table: input.table,
@@ -344,8 +389,8 @@ pub fn run(
     loop {
         // 2. Level 4: the joints laid out.
         let k = rounds.len();
-        progress(&format!("round {}: Lay out joints", k + 1));
         let t1 = Instant::now();
+        progress(&format!("round {}: Lay out joints", k + 1));
         let ask = crate::RunAsk {
             library: input.sections,
             bolts: input.bolts,
@@ -356,7 +401,13 @@ pub fn run(
         };
         let laid = crate::lay_out_loads(&level3, &ask, Some(&loads))?;
         let share = crate::left_reasons::WholeShare::of_run(&laid);
-        let left: Vec<String> = crate::left_reasons::joints_left_of_run(&laid)
+        let left_joints = crate::left_reasons::joints_left_of_run(&laid);
+        // The ends left per joint left (one where none is named).
+        let ends_left: BTreeMap<String, usize> = left_joints
+            .iter()
+            .map(|j| (j.joint.clone(), j.ends.len().max(1)))
+            .collect();
+        let left: Vec<String> = left_joints
             .iter()
             .map(|j| {
                 format!(
@@ -391,7 +442,45 @@ pub fn run(
             took_size.as_secs_f64(),
             t1.elapsed().as_secs_f64()
         ));
-        let hosts = crate::bigger_members::hosts(&laid, &parse(&laid.text)?, input.sections);
+        // (Question 22) The floors raised before: kept where their joints
+        // laid out better (fewer ends left), else dropped, not asked again.
+        if !pending.is_empty() {
+            let (mut kept, mut dropped) = (0, 0);
+            for (h, (joints, then, before)) in std::mem::take(&mut pending) {
+                let now: usize = joints
+                    .iter()
+                    .map(|j| ends_left.get(j).copied().unwrap_or(0))
+                    .sum();
+                if now < then {
+                    kept += 1;
+                } else {
+                    match before {
+                        Some(b) => floors.insert(h.clone(), b),
+                        None => floors.remove(&h),
+                    };
+                    refused.insert(h);
+                    dropped += 1;
+                }
+            }
+            notes.push(format!(
+                "round {}: {kept} floor(s) raised for it kept (their joints laid out better), \
+                 {dropped} dropped (their joints not better: those members not asked again)",
+                k + 1
+            ));
+        }
+        let ask_all = |_: &crate::left_reasons::LeftJoint| true;
+        let ask_helps =
+            |j: &crate::left_reasons::LeftJoint| j.ends.iter().any(|e| widening_helps(e.reason));
+        let hosts = crate::bigger_members::hosts_asking(
+            &laid,
+            &parse(&laid.text)?,
+            input.sections,
+            if settings.floors_where_helps {
+                &ask_helps
+            } else {
+                &ask_all
+            },
+        );
         runs.push((level3.clone(), laid.text, left));
         if share.left == 0 {
             ended = "every joint the layout can lay out is whole".to_owned();
@@ -437,7 +526,12 @@ pub fn run(
         // 3. The floors: each host one millimetre wider than its legs now.
         let t3 = parse(&level3)?;
         let mut added = 0;
-        for id in hosts.keys() {
+        let mut not_again = 0;
+        for (id, joints) in &hosts {
+            if settings.floors_where_helps && refused.contains(id) {
+                not_again += 1;
+                continue;
+            }
             let Some(leg) = t3
                 .members
                 .iter()
@@ -448,14 +542,32 @@ pub fn run(
             else {
                 continue;
             };
-            let e = floors.entry(id.clone()).or_insert(0.0);
-            if leg + 1e-3 > *e + 1e-9 {
-                *e = leg + 1e-3;
+            let before = floors.get(id).copied();
+            if leg + 1e-3 > before.unwrap_or(0.0) + 1e-9 {
+                if settings.floors_where_helps {
+                    let then = joints
+                        .iter()
+                        .map(|j| ends_left.get(j).copied().unwrap_or(0))
+                        .sum();
+                    pending.insert(id.clone(), (joints.clone(), then, before));
+                }
+                floors.insert(id.clone(), leg + 1e-3);
                 added += 1;
             }
         }
         if added == 0 {
-            ended = "no joint left asks a new floor (each host is at its floor already)".to_owned();
+            ended = if hosts.is_empty() && settings.floors_where_helps {
+                "no joint left asks a floor (none is left for a reason wider legs can help: \
+                 a bolt or an edge distance that does not fit, a clash, no room)"
+                    .to_owned()
+            } else if not_again > 0 {
+                format!(
+                    "no joint left asks a new floor (each host is at its floor already, or its \
+                     floor did not pay before: {not_again} member(s) not asked again)"
+                )
+            } else {
+                "no joint left asks a new floor (each host is at its floor already)".to_owned()
+            };
             break;
         }
         progress(&format!(

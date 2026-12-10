@@ -117,6 +117,69 @@ fn the_loop_stops_after_rounds_that_gain_no_joint() {
     }
 }
 
+/// (Question 22) Wider legs help only an end left for a fit, a clash or no
+/// room; with the floors only there, a floor that did not pay is dropped
+/// (said) and the run still ends with its best round; with them off the
+/// rounds are the rule before's, the same each time.
+#[test]
+fn floors_only_where_wider_legs_help() {
+    use crate::left_reasons::LeftReason as R;
+    for r in [
+        R::NotFitAfter,
+        R::BoltsOffFlange,
+        R::Clash,
+        R::ClashLeft,
+        R::PlateRunsInto,
+        R::PullBack,
+    ] {
+        assert!(widening_helps(r), "{r:?}");
+    }
+    for r in [
+        R::LegOffFlange,
+        R::AxisOutOfFace,
+        R::LegIntoFlange,
+        R::InnerFace,
+        R::TooShort,
+        R::PartnerLeft,
+        R::BoltsJoinNothing,
+        R::GivenByHand,
+        R::Form,
+        R::PlateNotHeld,
+        R::Other,
+    ] {
+        assert!(!widening_helps(r), "{r:?}");
+    }
+    let before = Settings {
+        floors_where_helps: false,
+        ..Settings::default()
+    };
+    let a = go(&before).unwrap();
+    let b = go(&before).unwrap();
+    assert_eq!(a.text, b.text);
+    let helps = go(&Settings {
+        floors_where_helps: true,
+        ..before
+    })
+    .unwrap();
+    assert!(helps.rounds.len() <= a.rounds.len() + 1, "{helps:?}");
+    assert!(
+        helps
+            .rounds
+            .iter()
+            .all(|x| x.whole <= helps.rounds[helps.best].whole)
+    );
+    if helps.rounds.len() > 2 {
+        assert!(
+            helps
+                .notes
+                .iter()
+                .any(|n| n.contains("floor(s) raised for it kept")),
+            "{:?}",
+            helps.notes
+        );
+    }
+}
+
 /// The estimate in words: under a minute in seconds, else minutes and
 /// seconds.
 #[test]

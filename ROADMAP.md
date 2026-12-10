@@ -9418,7 +9418,17 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      wider legs can help (a bolt or an edge distance that does not fit, a
      clash, no room), and keep a floor into the next round only where its
      joint laid out better? *Recommended: yes, measured (joints whole and
-     steel against the rule now).*
+     steel against the rule now).* **Built 2026-12-10**, on by default
+     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#floors-only-where-wider-legs-help-question-22);
+     `--floors-where-helps false` and the window's tick give the rule
+     before): a floor raised is judged after the next layout, kept where
+     the ends left at its joints are fewer, else dropped and its member
+     not asked again in the run, each round's counts said. Measured on the
+     eight towers from their outlines: 753 → 624 joints whole, 210.5 →
+     149.8 t of member steel (−29 %), processor time −5 %; one tower
+     gained (30 → 39), one the same, six lost 5 to 32 each (most floors
+     raised do not pay at once: 13 to 45 kept, 16 to 210 dropped per
+     tower in round 2). Open question 26.
   23. **A round's sizing that does not solve**: on two towers (from their
      outlines) the sizing with the floors ended with a choice that did
      not solve at its final run (a buckling mode at joints held in one
