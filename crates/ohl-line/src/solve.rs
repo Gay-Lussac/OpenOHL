@@ -4622,6 +4622,8 @@ pub struct Sides {
     holding: std::sync::Arc<Holding>,
     /// The structures' places, for the views made again one by one.
     places: crate::route::StructurePlaces,
+    /// The views the last update made again (every one: made whole).
+    remade: Vec<usize>,
     of: std::collections::HashMap<String, SideOf>,
     /// The sections' middles in the grid's cells.
     mids: std::collections::HashMap<(i64, i64), std::collections::BTreeSet<String>>,
@@ -4647,6 +4649,7 @@ impl Sides {
             views: views.clone(),
             holding: holding.clone(),
             places: crate::route::StructurePlaces::of(line),
+            remade: Vec::new(),
             of: Default::default(),
             mids: Default::default(),
             reach: 0.0,
@@ -4757,6 +4760,13 @@ impl Sides {
             .collect()
     }
 
+    /// The views (indices) the last [`Sides::update`] made again: for the
+    /// measurements.
+    #[doc(hidden)]
+    pub fn remade(&self) -> &[usize] {
+        &self.remade
+    }
+
     /// The route views kept ([`Line::alignment_views`] of the line as it
     /// is now).
     pub fn views(&self) -> &std::sync::Arc<Vec<crate::route::AlignmentView>> {
@@ -4803,7 +4813,7 @@ impl Sides {
     /// alignments holding a structure of a section changed, an alignment
     /// changed and those of its route, the alignments through a point
     /// changed and those of their routes), each on its own
-    /// ([`Line::alignment_views_at`]: the same views as the whole line's,
+    /// (`Line::alignment_views_at`: the same views as the whole line's,
     /// bit for bit), and only the sections through a structure whose
     /// alignments changed are worked out again. An alignment added,
     /// deleted or put in another place, or an edit reaching more than
@@ -4841,9 +4851,11 @@ impl Sides {
             }
         }
         let mut todo = moved.clone();
+        self.remade.clear();
         match self.reach(line, index, &before, grid.as_ref().unwrap_or(&self.grid)) {
             Reach::Nothing => {}
             Reach::Whole => {
+                self.remade.extend(0..line.alignments.len());
                 let views = std::sync::Arc::new(line.alignment_views_searched());
                 self.holding = std::sync::Arc::new(holding_of(&views));
                 self.views = views;
@@ -4857,6 +4869,7 @@ impl Sides {
             Reach::These(ks) => {
                 let ks: Vec<usize> = ks.into_iter().collect();
                 let made = line.alignment_views_at(&ks, index, &self.places);
+                self.remade.clone_from(&ks);
                 let views = std::sync::Arc::make_mut(&mut self.views);
                 let holding = std::sync::Arc::make_mut(&mut self.holding);
                 // The alignments of each structure touched, as they were.
