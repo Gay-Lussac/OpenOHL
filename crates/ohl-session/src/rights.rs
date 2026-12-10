@@ -718,6 +718,12 @@ pub struct RightsData {
     pub assignments: Vec<Assignment>,
     /// The routes' own settings, by route id (unique in the network; C2).
     pub routes: BTreeMap<String, RouteSettings>,
+    /// C3 (decided 2026-12-10, question 6): the route parameters locked
+    /// for the whole network by a network admin, by name
+    /// ([`ohl_line::parameters::PARAMETER_NAMES`]): a route's own set may
+    /// not differ from its model's on them, unless changed by a network
+    /// admin. None by default.
+    pub locked_parameters: BTreeSet<String>,
     /// The rights' revision (each change of them adds one).
     pub rev: i64,
 }
@@ -1555,6 +1561,16 @@ pub enum RightsCommand {
         /// Protected (true) or not (false).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         protected: Option<bool>,
+    },
+    /// C3 (decided 2026-12-10, question 6): route parameter `name` locked
+    /// (or unlocked) for the whole network (network admins): a route's
+    /// own set may then not differ from its model's on it, unless changed
+    /// by a network admin.
+    LockParameter {
+        /// The parameter ([`ohl_line::parameters::PARAMETER_NAMES`]).
+        name: String,
+        /// Locked (true) or not (false).
+        locked: bool,
     },
     /// Phase 13: a user's personal invitation made again (network admins):
     /// every older one of that user refused from now on, the user let go

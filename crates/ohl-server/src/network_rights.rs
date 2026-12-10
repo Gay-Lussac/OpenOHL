@@ -540,6 +540,54 @@ pub(crate) fn check_guarded_routes(
     guard(rights, line, touched, before, guarded)
 }
 
+/// C3 of the one country-wide model (decided 2026-12-10, question 6): a
+/// command leaving a route's own parameters differing from its model's on
+/// a parameter locked for the network (`locked`) is refused unless its
+/// user is a network admin. A route taking the model's parameters, or
+/// differing on unlocked ones only, passes.
+pub(crate) fn check_locked_parameters(
+    rights: &UserRights,
+    s: &Session,
+    changed: &[(Kind, String)],
+    locked: &BTreeSet<String>,
+) -> Result<(), String> {
+    if locked.is_empty()
+        || !changed.iter().any(|(k, _)| *k == Kind::Route)
+        || rights.allows(Permission::ManageRights, &Target::Network)
+    {
+        return Ok(());
+    }
+    let line = s.line();
+    let own = line.parameters();
+    for (k, id) in changed {
+        if *k != Kind::Route {
+            continue;
+        }
+        let Some(p) = line
+            .routes
+            .iter()
+            .find(|r| &r.id == id)
+            .and_then(|r| r.parameters.as_ref())
+        else {
+            continue;
+        };
+        let differ: Vec<&str> = p
+            .differing(&own)
+            .into_iter()
+            .filter(|n| locked.contains(*n))
+            .map(ohl_line::parameters::Parameters::words)
+            .collect();
+        if !differ.is_empty() {
+            return Err(format!(
+                "route {id}: {} locked for the network — a route's own may not differ from the \
+                 model's (a network admin changes it)",
+                differ.join(", ")
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// C2: a change of model `line`'s settings (not objects: every route's
 /// results may change) on main while a route of it is built or protected
 /// — refused unless its user is the admin of each such route.
