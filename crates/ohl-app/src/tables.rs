@@ -44,6 +44,8 @@ pub(crate) use columns::*;
 pub(crate) use library_tables::*;
 pub(crate) use page::*;
 use points_circuits::*;
+#[cfg(test)]
+pub(crate) use rows::{dead_end_sets, is_dead_end};
 use span_objects::*;
 
 /// A table's own pages of the manual ([`TableKind::guide`]).
@@ -376,6 +378,60 @@ pub fn targets_reached(model: &mut Model, targets: &[TargetTyped]) -> Vec<String
     out
 }
 
+/// What a table's rows are looked up in to know whether they belong to
+/// the routes worked on ([`TableKind::rows_counted`]): made once for all
+/// the rows, not searched through the whole line for each (O17 phase W's
+/// question 27). Each map keeps the first object of an id, as a search
+/// finds it.
+struct OnRoute<'a> {
+    /// Conductor paths by key: whether one of their sections is on the
+    /// routes.
+    paths: std::collections::HashMap<String, bool>,
+    /// Spacers by id.
+    spacers: std::collections::HashMap<&'a str, &'a ohl_line::Spacer>,
+    /// The alignment points of the alignments of the routes worked on.
+    points: std::collections::HashSet<&'a str>,
+    /// The circuits (conductor paths), for the rows searched as before
+    /// ([`crate::kept::searched`]).
+    circuits: &'a [ohl_line::electrical::Circuit],
+}
+
+impl<'a> OnRoute<'a> {
+    fn of(
+        kind: TableKind,
+        model: &'a Model,
+        scope: &crate::model::Scope,
+        circuits: Option<&'a [ohl_line::electrical::Circuit]>,
+    ) -> Self {
+        let line = &model.line;
+        let mut on = Self {
+            paths: Default::default(),
+            spacers: Default::default(),
+            points: Default::default(),
+            circuits: circuits.unwrap_or_default(),
+        };
+        for c in circuits.unwrap_or_default() {
+            on.paths
+                .entry(circuit_key(c))
+                .or_insert_with(|| c.sections.iter().any(|s| scope.sections.contains(s)));
+        }
+        if kind == TableKind::Spacers {
+            for x in &line.spacers {
+                on.spacers.entry(x.id.as_str()).or_insert(x);
+            }
+        }
+        if kind == TableKind::AlignmentPoints {
+            on.points = line
+                .alignments
+                .iter()
+                .filter(|a| model.work_routes.contains(&a.route))
+                .flat_map(|a| a.points.iter().map(String::as_str))
+                .collect();
+        }
+        on
+    }
+}
+
 impl TableKind {
     /// Every table (the Tables menu).
     pub const ALL: [TableKind; 16] = [
@@ -585,7 +641,24 @@ impl TableKind {
 
     /// The rows, and how many the routes worked on left out (View ›
     /// Working on; O17 phase W).
+    ///
+    /// Made with the line's lookups open (O17 phase W's question 27,
+    /// decided 2026-12-10: [`ohl_line::lookups::indexed`], the line as
+    /// stored too): an object found by its id, the section at a wire
+    /// point or a jumper's section is looked up, not searched through the
+    /// whole line for each row — the same objects, the first of an id as
+    /// a search finds it, so the same rows in the same order.
     pub fn rows_counted(self, model: &Model, case: usize) -> (Vec<Row>, usize) {
+        ohl_line::lookups::indexed(&model.line, None, || match model.stored_line() {
+            Some(stored) => {
+                ohl_line::lookups::indexed(stored, None, || self.rows_counted_in(model, case))
+            }
+            None => self.rows_counted_in(model, case),
+        })
+    }
+
+    /// [`TableKind::rows_counted`] within the lookups.
+    fn rows_counted_in(self, model: &Model, case: usize) -> (Vec<Row>, usize) {
         // The routes worked on (decided 2026-11-01): their rows only; a
         // structure on two routes listed in both. The largest tables'
         // rows of other routes are not made at all (O17 phase W), the
@@ -601,8 +674,12 @@ impl TableKind {
             (TableKind::Jumpers, _) => line.jumpers.len(),
             _ => rows.len(),
         };
+        // The circuits (conductor paths) worked out once, not per row.
+        let circuits =
+            (self == TableKind::ConductorPaths).then(|| ohl_line::electrical::circuits(line));
         if let Some(scope) = &scope {
-            rows.retain(|r| self.on_route(model, scope, r));
+            let on = OnRoute::of(self, model, scope, circuits.as_deref());
+            rows.retain(|r| self.on_route(model, scope, &on, r));
         }
         let left_out = all - rows.len();
         let columns = self.plugin_columns(model);
@@ -611,8 +688,6 @@ impl TableKind {
         }
         let n = self.columns().len();
         let line = &model.line;
-        let circuits =
-            (self == TableKind::ConductorPaths).then(|| ohl_line::electrical::circuits(line));
         for r in &mut rows {
             let objects = self.fields_of(line, circuits.as_deref(), &r.key);
             r.defaulted.resize(n, false);
@@ -641,8 +716,9 @@ impl TableKind {
     /// Whether `row` belongs to the routes worked on (`scope`): what it
     /// selects, else (systems, circuits, conductor paths, alignments) the
     /// sections and alignments it stands for. The project's libraries,
-    /// routes and weather cases are whole.
-    fn on_route(self, model: &Model, scope: &crate::model::Scope, row: &Row) -> bool {
+    /// routes and weather cases are whole. `on`: what the table's rows are
+    /// looked up in, made once for all its rows ([`OnRoute::of`]).
+    fn on_route(self, model: &Model, scope: &crate::model::Scope, on: &OnRoute, row: &Row) -> bool {
         let line = &model.line;
         let section = |id: &str| scope.sections.contains(id);
         match self {
@@ -668,11 +744,18 @@ impl TableKind {
                             .any(|m| m.sections.iter().any(|s| section(s)))
                     });
             }
-            TableKind::ConductorPaths => {
-                return ohl_line::electrical::circuits(line)
+            // (Searched as before, row by row, through the circuits worked
+            // out once: per row they took minutes on a country of 300
+            // pylons.)
+            TableKind::ConductorPaths if crate::kept::searched() => {
+                return on
+                    .circuits
                     .iter()
                     .find(|c| points_circuits::circuit_key(c) == row.key)
                     .is_some_and(|c| c.sections.iter().any(|s| section(s)));
+            }
+            TableKind::ConductorPaths => {
+                return on.paths.get(row.key.as_str()).copied().unwrap_or(false);
             }
             TableKind::Alignments => {
                 return line
@@ -694,15 +777,20 @@ impl TableKind {
             Selection::Jumper(id) | Selection::JumperPoint { jumper: id, .. } => {
                 scope.jumpers.contains(id)
             }
-            Selection::Spacer(id) => line
+            Selection::Spacer(id) if crate::kept::searched() => line
                 .spacers
                 .iter()
                 .find(|x| &x.id == id)
                 .is_some_and(|x| section(&x.a.section) || section(&x.b.section)),
-            Selection::AlignmentPoint { id } => line
+            Selection::Spacer(id) => on
+                .spacers
+                .get(id.as_str())
+                .is_some_and(|x| section(&x.a.section) || section(&x.b.section)),
+            Selection::AlignmentPoint { id } if crate::kept::searched() => line
                 .alignments
                 .iter()
                 .any(|a| model.work_routes.contains(&a.route) && a.points.iter().any(|p| p == id)),
+            Selection::AlignmentPoint { id } => on.points.contains(id.as_str()),
             Selection::None | Selection::LidarPoint(_) | Selection::SurveyPoint(_) => true,
         }
     }
@@ -781,13 +869,9 @@ impl TableKind {
     ) -> Vec<&'a ohl_line::Fields> {
         let one = match self {
             TableKind::Structures => line.structure(key).map(|s| &s.fields),
-            TableKind::Sections => line
-                .sections
-                .iter()
-                .find(|s| s.id == key)
-                .map(|s| &s.fields),
+            TableKind::Sections => line.section_by_id(key).map(|s| &s.fields),
             TableKind::Systems => line.systems.iter().find(|s| s.id == key).map(|s| &s.fields),
-            TableKind::Jumpers => line.jumpers.iter().find(|j| j.id == key).map(|j| &j.fields),
+            TableKind::Jumpers => line.jumper_by_id(key).map(|j| &j.fields),
             TableKind::Alignments => line
                 .alignments
                 .iter()
@@ -805,7 +889,7 @@ impl TableKind {
                 return c
                     .sections
                     .iter()
-                    .filter_map(|id| line.sections.iter().find(|s| &s.id == id))
+                    .filter_map(|id| line.section_by_id(id))
                     .map(|s| &s.fields)
                     .collect();
             }

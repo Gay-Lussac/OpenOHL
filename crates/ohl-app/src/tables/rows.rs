@@ -27,15 +27,12 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
             let mut system: std::collections::HashMap<&str, String> =
                 std::collections::HashMap::new();
             for path in ohl_line::electrical::conductor_paths(line) {
-                let given = path.iter().find_map(|id| {
-                    line.sections
-                        .iter()
-                        .find(|s| &s.id == id)
-                        .and_then(|s| s.system.clone())
-                });
+                let given = path
+                    .iter()
+                    .find_map(|id| line.section_by_id(id).and_then(|s| s.system.clone()));
                 if let Some(g) = given {
                     for id in &path {
-                        if let Some(s) = line.sections.iter().find(|s| &s.id == id) {
+                        if let Some(s) = line.section_by_id(id) {
                             system.insert(s.id.as_str(), g.clone());
                         }
                     }
@@ -77,7 +74,7 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
                 std::collections::HashMap::new();
             if let Some(solved) = model.cases.get(case) {
                 for shape in &solved.shapes {
-                    let Some(sec) = line.sections.iter().find(|s| s.id == shape.section) else {
+                    let Some(sec) = line.section_by_id(&shape.section) else {
                         continue;
                     };
                     for ((p, w), strings) in sec
@@ -103,7 +100,7 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
         }
         TableKind::Jumpers => {
             for row in rows.iter_mut() {
-                let Some(j) = line.jumpers.iter().find(|j| j.id == row.key) else {
+                let Some(j) = line.jumper_by_id(&row.key) else {
                     continue;
                 };
                 let b = line.jumper_bundle(j);
@@ -152,22 +149,42 @@ impl TableKind {
         let structure_on = |id: &str| scope.is_none_or(|s| s.structures.contains(id));
         let section_on = |id: &str| scope.is_none_or(|s| s.sections.contains(id));
         let jumper_on = |id: &str| scope.is_none_or(|s| s.jumpers.contains(id));
+        // The sections through each wire point and each structure, the
+        // structures' routes and the sections' ends: made once for the
+        // tables that show them (O17 phase W's question 27: not for every
+        // table, nor searched for each row).
         let mut through: std::collections::HashMap<(&str, u32), usize> =
             std::collections::HashMap::new();
         let mut at_structure: std::collections::HashMap<&str, usize> =
             std::collections::HashMap::new();
-        for s in &line.sections {
-            for p in &s.points {
-                *through.entry((p.structure.as_str(), p.set)).or_default() += 1;
-            }
-            let mut ids: Vec<&str> = s.points.iter().map(|p| p.structure.as_str()).collect();
-            ids.sort_unstable();
-            ids.dedup();
-            for id in ids {
-                *at_structure.entry(id).or_default() += 1;
+        if matches!(self, TableKind::Structures | TableKind::Strings) {
+            for s in &line.sections {
+                for p in &s.points {
+                    *through.entry((p.structure.as_str(), p.set)).or_default() += 1;
+                }
+                let mut ids: Vec<&str> = s.points.iter().map(|p| p.structure.as_str()).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                for id in ids {
+                    *at_structure.entry(id).or_default() += 1;
+                }
             }
         }
-        let on_routes = line.structure_routes();
+        // (The line's structure routes as [`Model::routes_of`] keeps them
+        // for the line's version.)
+        let routes_of =
+            matches!(self, TableKind::Structures | TableKind::Routes).then(|| model.routes_of());
+        let searched_routes = crate::kept::searched().then(|| line.structure_routes());
+        let no_routes = std::collections::BTreeMap::new();
+        let on_routes = searched_routes
+            .as_ref()
+            .or(routes_of.as_ref().map(|r| &r.structures))
+            .unwrap_or(&no_routes);
+        let ends = if self == TableKind::Strings {
+            dead_end_sets(line)
+        } else {
+            Default::default()
+        };
         // The load case library's names: a group ticking a case not there
         // is said in the load cases column (2026-11-14).
         let known = (self == TableKind::Structures)
@@ -175,6 +192,8 @@ impl TableKind {
             .flatten();
         // Every structure's groups and cases, resolved once (2026-11-15).
         let sets = (self == TableKind::Structures).then(|| line.case_sets());
+        // Each case's solved shapes by section, made when first asked.
+        let shapes_of = ShapesOf::new(model);
         let mut rows: Vec<Row> = match self {
             TableKind::Structures => line
                 .structures
@@ -277,6 +296,7 @@ impl TableKind {
                 .iter()
                 .filter(|s| section_on(&s.id))
                 .map(|s| {
+                    let shapes_of = &shapes_of;
                     let (condition, value) = match &s.stringing {
                         Stringing::Tension {
                             horizontal_tension, ..
@@ -306,7 +326,7 @@ impl TableKind {
                     let shapes: Vec<&ohl_line::solve::SectionShape> = model
                         .section_cases(&s.id, case)
                         .into_iter()
-                        .filter_map(|k| model.solved(k)?.shapes.iter().find(|x| x.section == s.id))
+                        .filter_map(|k| shapes_of.shape(k, &s.id))
                         .collect();
                     Row {
                         defaulted: Vec::new(),
@@ -374,7 +394,7 @@ impl TableKind {
                 .iter()
                 .filter(|s| structure_on(&s.id))
                 .flat_map(|s| {
-                    let through = &through;
+                    let (through, ends) = (&through, &ends);
                     // The structure as stored, found once (not for each
                     // of its strings).
                     let stored = model.stored_line().and_then(|l| l.structure(&s.id));
@@ -385,7 +405,11 @@ impl TableKind {
                             .iter()
                             .filter_map(|&i| s.wires[i].set)
                             .collect();
-                        let dead_end = line.is_dead_end(s, &x.wire);
+                        let dead_end = if crate::kept::searched() {
+                            line.is_dead_end(s, &x.wire)
+                        } else {
+                            is_dead_end(ends, s, &x.wire)
+                        };
                         // Limits its insulator gives (not its own): dimmed.
                         let own = stored.and_then(|o| o.string(&x.label)).map(|o| o.limits());
                         let (l, given) = (x.limits(), own.unwrap_or(x.limits()));
@@ -785,6 +809,74 @@ pub(super) fn weather_cells(w: &ohl_weather::WeatherCase, order: usize, q: f64) 
             }
         });
     c
+}
+
+/// The wire points where a section ends: (structure, set) of every
+/// section's first and last point — what [`ohl_line::Line::is_dead_end`]
+/// searches the sections for, once for all the strings of a table (O17
+/// phase W's question 27).
+pub(crate) fn dead_end_sets(line: &ohl_line::Line) -> std::collections::HashSet<(&str, u32)> {
+    line.sections
+        .iter()
+        .flat_map(|s| [s.points.first(), s.points.last()])
+        .flatten()
+        .map(|p| (p.structure.as_str(), p.set))
+        .collect()
+}
+
+/// [`ohl_line::Line::is_dead_end`] with the sections' ends looked up in
+/// `ends` ([`dead_end_sets`] of the same line): a section ends at the wire
+/// point's set, or a string to it is flagged `strain`.
+pub(crate) fn is_dead_end(
+    ends: &std::collections::HashSet<(&str, u32)>,
+    structure: &ohl_line::Structure,
+    wire: &str,
+) -> bool {
+    let at_end = structure
+        .wire(wire)
+        .and_then(|w| w.set)
+        .is_some_and(|set| ends.contains(&(structure.id.as_str(), set)));
+    at_end || structure.strings_to(wire).any(|x| x.strain)
+}
+
+/// Each drawn case's solved shapes by section ([`Model::solved`]), each
+/// case's made when first asked: the first shape of a section, as a
+/// search through the case's shapes finds it.
+pub(crate) struct ShapesOf<'a> {
+    model: &'a Model,
+    by_case: std::cell::RefCell<
+        std::collections::HashMap<usize, std::rc::Rc<std::collections::HashMap<&'a str, usize>>>,
+    >,
+}
+
+impl<'a> ShapesOf<'a> {
+    pub(crate) fn new(model: &'a Model) -> Self {
+        Self {
+            model,
+            by_case: Default::default(),
+        }
+    }
+
+    /// Section `id`'s shape in the case drawn under `k`.
+    pub(crate) fn shape(&self, k: usize, id: &str) -> Option<&'a ohl_line::solve::SectionShape> {
+        let solved = self.model.solved(k)?;
+        if crate::kept::searched() {
+            return solved.shapes.iter().find(|x| x.section == id);
+        }
+        let at = self
+            .by_case
+            .borrow_mut()
+            .entry(k)
+            .or_insert_with(|| {
+                let mut m = std::collections::HashMap::with_capacity(solved.shapes.len());
+                for (n, x) in solved.shapes.iter().enumerate() {
+                    m.entry(x.section.as_str()).or_insert(n);
+                }
+                std::rc::Rc::new(m)
+            })
+            .clone();
+        at.get(id).map(|&n| &solved.shapes[n])
+    }
 }
 
 #[cfg(test)]
