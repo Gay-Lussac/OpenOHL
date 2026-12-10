@@ -800,7 +800,7 @@ fn whole_way_then_a_move_benchmark() {
     move_one(&mut s);
     for round in 0..reps {
         let mut d = s.line().defaults.clone();
-        d.jumper_stiffness_factor = 1.0 + 0.01 * (round + 1) as f64;
+        d.jumper_stiffness_factor = 1.0 - 0.01 * (round + 1) as f64;
         let settings = s.defaults_command(d);
         let t = std::time::Instant::now();
         s.apply("ana", settings).unwrap();
