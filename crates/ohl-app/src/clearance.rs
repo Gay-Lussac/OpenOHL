@@ -918,6 +918,12 @@ fn other_wires(
 /// default"), said in the notes.
 pub fn run(input: &Input) -> Result<Report, String> {
     let mut report = run_one(input)?;
+    // The window's own settings (C3's question 14): said.
+    let on: Option<BTreeSet<String>> =
+        (!input.sections.is_empty()).then(|| input.sections.iter().cloned().collect());
+    if let Some(n) = crate::route_parameters::check_defaults(&input.line, on.as_ref()).1 {
+        report.notes.insert(0, n);
+    }
     if input.solved.is_some() || !input.line.has_route_parameters() {
         return Ok(report);
     }
