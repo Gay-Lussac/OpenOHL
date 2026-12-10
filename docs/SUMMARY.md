@@ -36,6 +36,7 @@
 - [OHL-Design, the line application (ohl-design)](user-guide/desktop-app.md)
   - [Start page, new projects and the window's pages](user-guide/project-windows.md)
   - [The 3D, plan and profile views](user-guide/views.md)
+  - [Working on chosen routes](user-guide/working-on.md)
   - [Cross-section](user-guide/cross-section.md)
   - [Lines on the ground beside the line](user-guide/lines-on-the-ground.md)
   - [Tables](user-guide/tables.md)

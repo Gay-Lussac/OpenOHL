@@ -410,7 +410,7 @@ pub struct LineChoices {
     /// What the lists were made from: the line's version and the route
     /// worked on (none: never made). The cases' names are compared
     /// themselves.
-    made_for: Option<(u64, Option<String>)>,
+    made_for: Option<(u64, BTreeSet<String>)>,
     /// The weather cases' names, in the model's order.
     pub cases: Vec<String>,
     /// The weather case groups.
@@ -443,7 +443,7 @@ impl LineChoices {
         let same = self
             .made_for
             .as_ref()
-            .is_some_and(|(v, r)| *v == model.line_version && *r == model.work_route)
+            .is_some_and(|(v, r)| *v == model.line_version && *r == model.work_routes)
             && self
                 .cases
                 .iter()
@@ -499,7 +499,7 @@ impl LineChoices {
             .collect();
         route_systems.sort();
         Self {
-            made_for: Some((model.line_version, model.work_route.clone())),
+            made_for: Some((model.line_version, model.work_routes.clone())),
             cases: model.cases.iter().map(|c| c.case.name.clone()).collect(),
             groups: Default::default(),
             voltages: kv(false),
@@ -547,27 +547,27 @@ pub struct ScopePicker<'a> {
     on: Option<RouteOn>,
 }
 
-/// The route worked on as the scope menus offer it (decided 2026-11-01:
-/// "filter … the available circuits and systems … to the one being
-/// worked on"): the circuits with a section on it, the route itself, its
-/// sections. What is ticked outside it is kept, not run (the checks keep
-/// to the route).
+/// The routes worked on as the scope menus offer them (decided
+/// 2026-11-01: "filter … the available circuits and systems … to the one
+/// being worked on"; several routes since 2026-12-10): the circuits with a
+/// section on them, the routes themselves, their sections. What is ticked
+/// outside them is kept, not run (the checks keep to the routes).
 #[derive(Debug, Clone, Default)]
 pub struct RouteOn {
-    /// The route's id.
-    pub route: String,
-    /// The circuits (names) with a section on it.
+    /// The routes' ids.
+    pub routes: BTreeSet<String>,
+    /// The circuits (names) with a section on them.
     pub circuits: BTreeSet<String>,
-    /// Its sections.
+    /// Their sections.
     pub sections: BTreeSet<String>,
 }
 
 impl RouteOn {
-    /// The route `model` works on (none: all routes).
+    /// The routes `model` works on (none: all routes).
     pub fn of(model: &crate::model::Model) -> Option<Self> {
         let scope = model.scope()?;
         Some(Self {
-            route: model.work_route.clone()?,
+            routes: model.working_on()?.clone(),
             circuits: model
                 .line
                 .sections
@@ -661,9 +661,15 @@ impl<'a> ScopePicker<'a> {
             }
         });
         if let Some(on) = &on {
+            let routes: Vec<&str> = on.routes.iter().map(String::as_str).collect();
             summary.push(format!(
-                "kept to route {} (View › Work on route; what is ticked outside it is kept, not run)",
-                on.route
+                "kept to {} {} (View › Working on: {} of {} sections; what is ticked outside \
+                 {} is kept, not run)",
+                if routes.len() == 1 { "route" } else { "routes" },
+                routes.join(", "),
+                on.sections.len(),
+                line.sections.len(),
+                if routes.len() == 1 { "it" } else { "them" },
             ));
         }
         if !summary.is_empty() {
@@ -832,7 +838,7 @@ fn routes_menu(
     if line.routes.is_empty() && line.alignments.is_empty() {
         return false;
     }
-    let shown = |route: &str| on.is_none_or(|o| o.route == route);
+    let shown = |route: &str| on.is_none_or(|o| o.routes.contains(route));
     let name = |id: &str, name: &str| {
         if name.is_empty() || name == id {
             id.to_owned()
@@ -2631,7 +2637,7 @@ mod tests {
         assert_eq!(choices.of(&model).cases[0], "renamed");
         assert_eq!(made(), before + 3);
         // A route worked on: made again; the same again: kept.
-        model.work_route = Some("a route of the test".into());
+        model.work_routes = ["a route of the test".to_owned()].into();
         assert!(choices.of(&model).route_types.is_empty());
         assert!(!choices.of(&model).types.is_empty());
         assert_eq!(made(), before + 4);
