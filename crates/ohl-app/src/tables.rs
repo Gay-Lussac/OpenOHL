@@ -44,9 +44,9 @@ pub(crate) use columns::*;
 pub(crate) use library_tables::*;
 pub(crate) use page::*;
 use points_circuits::*;
-use span_objects::*;
 #[cfg(test)]
 pub(crate) use rows::{dead_end_sets, is_dead_end};
+use span_objects::*;
 
 /// A table's own pages of the manual ([`TableKind::guide`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -718,13 +718,7 @@ impl TableKind {
     /// sections and alignments it stands for. The project's libraries,
     /// routes and weather cases are whole. `on`: what the table's rows are
     /// looked up in, made once for all its rows ([`OnRoute::of`]).
-    fn on_route(
-        self,
-        model: &Model,
-        scope: &crate::model::Scope,
-        on: &OnRoute,
-        row: &Row,
-    ) -> bool {
+    fn on_route(self, model: &Model, scope: &crate::model::Scope, on: &OnRoute, row: &Row) -> bool {
         let line = &model.line;
         let section = |id: &str| scope.sections.contains(id);
         match self {

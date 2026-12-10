@@ -799,7 +799,7 @@ fn whole_way_then_a_move_benchmark() {
     // A move first: the wind sides made.
     move_one(&mut s);
     for round in 0..reps {
-        let mut d = s.line().defaults.clone();
+        let mut d = s.line().defaults;
         d.jumper_stiffness_factor = 1.0 - 0.01 * (round + 1) as f64;
         let settings = s.defaults_command(d);
         let t = std::time::Instant::now();
@@ -807,7 +807,7 @@ fn whole_way_then_a_move_benchmark() {
         let settings_ms = t.elapsed().as_secs_f64() * 1e3;
         let after_settings_ms = move_one(&mut s);
         // A settings row and a structure moved, the whole way.
-        let mut d = s.line().defaults.clone();
+        let mut d = s.line().defaults;
         d.jumper_exit_angle_deg = 10.0 + (round + 1) as f64;
         let id = &ids[(round * 7 + 3) % ids.len()];
         let p = s.line().structure(id).unwrap().position;

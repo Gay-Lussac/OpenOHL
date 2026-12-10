@@ -6,7 +6,7 @@
 //! phase W's question 27, decided 2026-12-10: an object found by its id,
 //! the sections' ends, the solved shapes by section, the wires' styles
 //! kept per version of the line) are those made by searching the line as
-//! before ([`crate::kept::with_searches`]), bit for bit — every table's
+//! before (`crate::kept::with_searches`), bit for bit — every table's
 //! rows, their order and what they select, the rows left out, the wires
 //! drawn and their styles — on the example line and on a generated
 //! country, with every route and with routes chosen.
@@ -35,7 +35,10 @@ fn same_rows(m: &model::Model, cases: usize, at: &str) -> usize {
             let (a, left_a) = kind.rows_counted(m, case);
             let fast = t.elapsed();
             let (b, left_b) = crate::kept::with_searches(|| kind.rows_counted(m, case));
-            eprintln!("{at}: {kind:?} case {case}: {fast:.1?}, searched {:.1?}", t.elapsed() - fast);
+            eprintln!(
+                "{at}: {kind:?} case {case}: {fast:.1?}, searched {:.1?}",
+                t.elapsed() - fast
+            );
             assert_eq!(left_a, left_b, "{at}: {kind:?} case {case}: left out");
             assert_eq!(text(&a), text(&b), "{at}: {kind:?} case {case}");
             n += a.len();
@@ -77,10 +80,20 @@ fn same_wires(m: &mut model::Model, cases: usize, at: &str) {
         let kept = m.wire_styles(&m.line, coloring);
         let made = crate::wire_style::Styles::new(&m.line, coloring);
         for s in &m.line.sections {
-            assert_eq!(kept.section(&s.id), made.section(&s.id), "{at}: {coloring:?} {}", s.id);
+            assert_eq!(
+                kept.section(&s.id),
+                made.section(&s.id),
+                "{at}: {coloring:?} {}",
+                s.id
+            );
         }
         for j in &m.line.jumpers {
-            assert_eq!(kept.jumper(&j.id), made.jumper(&j.id), "{at}: {coloring:?} {}", j.id);
+            assert_eq!(
+                kept.jumper(&j.id),
+                made.jumper(&j.id),
+                "{at}: {coloring:?} {}",
+                j.id
+            );
         }
         assert_eq!(
             format!("{:?}", kept.directions),
@@ -138,11 +151,15 @@ fn lists_and_wires_equal_the_searched_on_the_example_line() {
     m.cases_shown = model::CasesShown::AllSections;
     // The line changed: the styles kept follow it.
     let id = m.line.sections[0].id.clone();
-    let before = m.wire_styles(&m.line, m.section_display.coloring).section(&id);
+    let before = m
+        .wire_styles(&m.line, m.section_display.coloring)
+        .section(&id);
     let s = m.line.sections[0].clone();
     m.line.sections[0].color = Some("#123456".into());
     m.line_version += 1;
-    let after = m.wire_styles(&m.line, m.section_display.coloring).section(&id);
+    let after = m
+        .wire_styles(&m.line, m.section_display.coloring)
+        .section(&id);
     assert_ne!(before, after);
     assert_eq!(after.color, [0x12, 0x34, 0x56]);
     same_wires(&mut m, usize::MAX, "example, a colour changed");
@@ -179,7 +196,11 @@ fn lists_and_wires_equal_the_searched_on_a_country() {
     assert!(m.line.routes.len() >= 2, "{} routes", m.line.routes.len());
     same_dead_ends(&m.line, "country");
     let ids: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
-    for chosen in [vec![], vec![ids[0].clone()], vec![ids[0].clone(), ids[1].clone()]] {
+    for chosen in [
+        vec![],
+        vec![ids[0].clone()],
+        vec![ids[0].clone(), ids[1].clone()],
+    ] {
         m.set_work_routes(chosen.iter().cloned().collect());
         let at = format!("country, routes {chosen:?}");
         let rows = same_rows(&m, 1, &at);

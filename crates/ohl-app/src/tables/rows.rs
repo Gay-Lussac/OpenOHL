@@ -172,8 +172,8 @@ impl TableKind {
         }
         // (The line's structure routes as [`Model::routes_of`] keeps them
         // for the line's version.)
-        let routes_of = matches!(self, TableKind::Structures | TableKind::Routes)
-            .then(|| model.routes_of());
+        let routes_of =
+            matches!(self, TableKind::Structures | TableKind::Routes).then(|| model.routes_of());
         let searched_routes = crate::kept::searched().then(|| line.structure_routes());
         let no_routes = std::collections::BTreeMap::new();
         let on_routes = searched_routes
