@@ -1045,7 +1045,7 @@ impl Line {
         // The spans at the structures given, each once, in the line's
         // order (as `Spans::at` gives them).
         let spans_at = |ids: &[&str]| -> Vec<(&str, &str)> {
-            let mut at: std::collections::BTreeSet<(usize, usize)> = Default::default();
+            let mut at: Vec<(usize, usize)> = Vec::new();
             for &id in ids {
                 for sid in index.referrers_of(Of::Structure, id, Of::Section) {
                     let Some(n) = index.position(Of::Section, sid) else {
@@ -1053,11 +1053,13 @@ impl Line {
                     };
                     for (w, pair) in self.sections[n].points.windows(2).enumerate() {
                         if pair[0].structure == id || pair[1].structure == id {
-                            at.insert((n, w));
+                            at.push((n, w));
                         }
                     }
                 }
             }
+            at.sort_unstable();
+            at.dedup();
             at.into_iter()
                 .map(|(n, w)| {
                     let p = &self.sections[n].points;
@@ -1236,16 +1238,20 @@ impl Line {
         let runs_along: Vec<std::cell::OnceCell<bool>> =
             vec![std::cell::OnceCell::new(); spans.len()];
         let along_of = |k: usize| *runs_along[k].get_or_init(|| along(spans[k].0, spans[k].1));
+        // The spans at each structure (the same answers as looking through
+        // every span; the stations compared before the ids: the same).
+        let mut own: std::collections::HashMap<&str, Vec<usize>> = Default::default();
+        for (k, &(a, b, ..)) in spans.iter().enumerate() {
+            own.entry(a).or_default().push(k);
+            own.entry(b).or_default().push(k);
+        }
         candidates
             .into_iter()
             .filter(|&(st, x)| {
                 let over = spans.iter().enumerate().any(|(k, &(a, b, lo, hi))| {
-                    a != x && b != x && lo < st && st < hi && along_of(k)
+                    lo < st && st < hi && a != x && b != x && along_of(k)
                 });
-                over && !spans
-                    .iter()
-                    .enumerate()
-                    .any(|(k, &(a, b, ..))| (a == x || b == x) && along_of(k))
+                over && !own.get(x).is_some_and(|ks| ks.iter().any(|&k| along_of(k)))
             })
             .map(|(_, x)| x.to_owned())
             .collect()
@@ -2299,9 +2305,21 @@ impl StructurePlaces {
         out
     }
 
+    /// Spacing of the places looked around along a segment
+    /// ([`Self::near_line`]), m.
+    const STEP: f64 = 50.0;
+
     /// The structures within `reach` of the line through `points` (plan;
-    /// one point: of it) or near it, each once; none (every structure to
-    /// be looked at) when a point is not a finite number.
+    /// one point: of it) and some near it, each once; none (every
+    /// structure to be looked at) when a point is not a finite number.
+    ///
+    /// Each segment is followed in steps of at most [`Self::STEP`], the
+    /// cells looked at within `reach` and half a step (and a metre) of
+    /// each place: a place within `reach` of the segment is within `reach`
+    /// of its nearest point on it, and that point within half a step of
+    /// one of the places. A segment's bounding box (as the whole line's
+    /// search looks) would hold thousands of cells for a long diagonal
+    /// segment of a country's route.
     fn near_line(&self, points: &[Point], reach: f64) -> Option<Vec<&str>> {
         if points
             .iter()
@@ -2313,10 +2331,17 @@ impl StructurePlaces {
         if let [p] = points {
             out = self.within([p[0] - reach, p[1] - reach], [p[0] + reach, p[1] + reach]);
         } else {
+            let half = reach + 0.5 * Self::STEP + 1.0;
             for w in points.windows(2) {
-                let lo = [w[0][0].min(w[1][0]) - reach, w[0][1].min(w[1][1]) - reach];
-                let hi = [w[0][0].max(w[1][0]) + reach, w[0][1].max(w[1][1]) + reach];
-                out.extend(self.within(lo, hi));
+                let (d0, d1) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
+                let n = (d0.hypot(d1) / Self::STEP).ceil().max(1.0) as usize;
+                for k in 0..=n {
+                    let t = k as f64 / n as f64;
+                    let at = [w[0][0] + t * d0, w[0][1] + t * d1];
+                    out.extend(
+                        self.within([at[0] - half, at[1] - half], [at[0] + half, at[1] + half]),
+                    );
+                }
             }
         }
         out.sort_unstable();

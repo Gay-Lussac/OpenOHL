@@ -505,3 +505,88 @@ fn kept_route_views_equal_the_whole_remake_on_a_country() {
         );
     }
 }
+
+/// The wind sides' update after a move (O17, C1's question 1), on the
+/// synthetic country (`OHL_BENCH_PYLONS`, default 12 000;
+/// `OHL_BENCH_SCALE`, its extent scale, default 1): structures spread
+/// over the country moved by 1 m and back, each update timed with the
+/// views it made again (and the most structures one of them holds), and
+/// the whole line's views made once to compare. Ignored by default.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=50000 OHL_BENCH_SCALE=2.04 cargo test --profile bench-fast -p ohl-synth kept_views_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture"]
+fn kept_views_benchmark() {
+    use ohl_line::index::{Item, LineIndex, Of};
+    let pylons = ohl_core::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(12_000);
+    let extent_scale = ohl_core::env::var("OHL_BENCH_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1.0);
+    let mut line = country(&Settings {
+        pylons,
+        extent_scale,
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let t = Instant::now();
+    let whole = line.alignment_views();
+    let whole_ms = t.elapsed().as_secs_f64() * 1e3;
+    let t = Instant::now();
+    let mut sides = ohl_line::solve::Sides::of(&line);
+    let of_ms = t.elapsed().as_secs_f64() * 1e3;
+    let mut index = LineIndex::of(&line);
+    let held: Vec<usize> = whole.iter().map(|v| v.structures.len()).collect();
+    let mut rows: Vec<(f64, usize, usize, String)> = Vec::new();
+    let n = line.structures.len();
+    for k in 0..200 {
+        let at = (k * 7919 + 13) % n;
+        for dx in [1.0, -1.0] {
+            let id = line.structures[at].id.clone();
+            let was = index.get(&line, Of::Structure, &id).unwrap();
+            let moved: std::collections::BTreeSet<String> = index
+                .referrers_of(Of::Structure, &id, Of::Section)
+                .cloned()
+                .collect();
+            let s = &line.structures[at];
+            let p = [s.position[0] + dx, s.position[1], s.position[2]];
+            let s = s.moved_to(p);
+            index.replace(&mut line, Item::Structure(Box::new(s)));
+            let t = Instant::now();
+            sides.update(
+                &line,
+                &index,
+                &moved,
+                [(Of::Structure, id.as_str(), Some((&was, at)))],
+            );
+            let ms = t.elapsed().as_secs_f64() * 1e3;
+            let most = sides.remade().iter().map(|&k| held[k]).max().unwrap_or(0);
+            rows.push((ms, sides.remade().len(), most, id));
+        }
+    }
+    let mut ms: Vec<f64> = rows.iter().map(|r| r.0).collect();
+    ms.sort_by(f64::total_cmp);
+    let q = |f: f64| ms[((ms.len() - 1) as f64 * f) as usize];
+    eprintln!(
+        "kept_views_benchmark: {pylons} pylons, {} alignments (most structures on one {}): whole views {whole_ms:.1} ms, Sides::of {of_ms:.1} ms; a move's update p50 {:.2} p95 {:.2} max {:.2} ms",
+        whole.len(),
+        held.iter().max().unwrap_or(&0),
+        q(0.5),
+        q(0.95),
+        q(1.0)
+    );
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for r in rows.iter().take(8) {
+        eprintln!(
+            "  {:.2} ms: {} views made again, the most structures on one {} ({})",
+            r.0, r.1, r.2, r.3
+        );
+    }
+    sides.check_views(&line).unwrap();
+}
