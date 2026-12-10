@@ -6091,6 +6091,28 @@ no reason in the record. A count only. On the eight private towers:
 3 420 whole of 6 365 (53.7 %), 487 apart, of
 6 852 asked.
 
+**What is at them (question 74 (b), 2026-12-10).** *Decision
+(2026-12-10): "Unless it's very critical go ahead with recommendations"
+— as recommended: the nodes inside one part counted apart, not as "not
+whole".* They already were in the share (above); a run now also says
+what is at the joints it counts apart, from the layout's words for their
+members (`left_reasons::NothingKinds`; a count only, nothing written):
+**nodes inside one part** — every member there runs on into another as
+one part, all one run: a node of the model with nothing to join;
+**crossings** — two or more runs, each one part through the joint, with
+no bolt between them in the file (the analysis joins them at the node,
+but no bolt there is drawn, counted or checked: question 74 (a)'s
+crossing bolt); **an end bolting onto nothing** there, the others running
+on (the model's question; by hand); and **the rest** — only members the
+layout does not lay out (a built-up member's end, an end given by hand).
+A file read later (`ohl-structure-layout left`) gives the count without
+the kinds: the record keeps no words for joints it never laid out. On
+the eight private towers with the defaults (2026-12-10): 4 188 whole of
+the 6 514 joints the layout can lay out (64.3 %); 338 counted apart —
+119 nodes inside one part, 85 crossings, 24 with an end onto nothing,
+110 the rest. The traces of questions 74–76 counted every joint not
+whole, these 338 among them; the share never did.
+
 ### A plate's thickness from the stock list, by the bound of its free length
 
 (Built and measured on the eight private towers 2026-11-29; in active
@@ -10205,6 +10227,61 @@ in the results, the joint checks, the report and the command line.
 Measured with it: [question
 69's form](#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69)
 (it stays off: 8 rows the geometry decides fail anew).
+
+### A plate keeps the checks' end distance round its holding bolts (question 73)
+
+*Decision (2026-12-10): "Unless it's very critical go ahead with
+recommendations" — question 73 as recommended. Built 2026-12-10, in
+active development (not approved yet); `LayoutSettings::hold_plate_distances`,
+**off by default** for now (`ohl-structure-layout run
+--hold-plate-distances` turns it on).*
+
+The joint checks read a plate's end distance at its own holding bolts
+(the bolts through the member it is held to, `[plate.leg_bolts]` and
+`[plate.also_bolts]`) **along the bolt's force** — the resultant of the
+other members' forces on the plate, any way in its plane — with the
+plate's own minimums. The joint details draw a plate with no written
+outline round those bolts with the end distance of the member they pass
+through along that member and its edge distance across it. Where the
+force runs across the member, the drawn plate keeps only the edge
+distance that way, and the row fails by a few millimetres: with the
+defaults on eight private towers 277 such rows (84 under 2 % short, 191
+by 2–6 %), every one on a plate with no written outline.
+
+With the setting on, the run writes the outline of each such plate whose
+drawn outline comes nearer a holding bolt than the larger of the
+member's and the plate's edge and end distances, at the holding bolts'
+own diameter: round a circle of that radius plus 0.2 mm at each holding
+bolt, the whole outline grown by 0.2 mm for what writing takes off
+(*on the safe side*: the written plate keeps the distance asked
+whichever way the force runs). The plate's minimums are the code's rules
+at the plate's thickness, as a plate of no member's class, of the
+weakest steel at the joint — the checks take the weakest steel of the
+members onto that plate, never weaker. A plate another plate is welded
+or bent onto keeps its outline (growing it moved the flats of bent
+plates and lost joints, below). The plan places the bolts as before.
+
+**Measured** (2026-12-10, one sitting, eight private towers, against the
+defaults; the structure checks run on the written files):
+
+| Variant | Joints whole | Processor time | Holding-bolt end-distance rows failing |
+|---|---|---|---|
+| Defaults | 4 188 | 2 792 s | 277 |
+| A plan keeping the bolts that far in (one tower) | −22 on that tower | — | 64 → 0 on that tower |
+| Outline written, the member's bolt diameter | 4 192 (13 gained, 9 lost) | 2 780 s | 275 |
+| The same with question 69's form on | 4 232 | 2 931 s | 283 |
+
+The plan-side variant was dropped: plates kept that far in were held by
+nothing at 22 joints. The written outline lost 9 joints where a bent
+plate's flat grew into its plate buckling row; and it took the edge
+rule at the host member's bolt diameter, not the holding bolts', so the
+rows barely moved. Both are fixed in the program as built (the holding
+bolts' diameter; plates with a plate welded or bent onto them left as
+they were), **not yet measured** — so the setting stays off. Recommended
+(question 78): measure the fixed form against the defaults in one
+sitting, on by default if it loses no whole joint and stays within the
+speed rule; then question 69's form again by [question 71's
+rule](#which-new-failing-rows-count-for-a-form-on-by-default-question-71).
 
 ### The joints not whole by one cause, traced (questions 74–76)
 

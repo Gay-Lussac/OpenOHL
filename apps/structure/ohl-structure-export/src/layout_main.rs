@@ -319,6 +319,12 @@ struct RunArgs {
     /// distances.
     #[arg(long)]
     no_turned_plate_distances: bool,
+    /// O44 L34 (question 73, off by default): each plate's own holding
+    /// bolts kept the larger of the member's and the plate's edge and end
+    /// distances from its outline every way (plus 0.2 mm for writing), the
+    /// outline written round them where the drawing comes nearer.
+    #[arg(long)]
+    hold_plate_distances: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -507,6 +513,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         turned_whole_first: !a.turned_turns_by_ends,
         back_over_heel: a.back_over_heel,
         turned_plate_distances: !a.no_turned_plate_distances,
+        hold_plate_distances: a.hold_plate_distances,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
@@ -667,6 +674,7 @@ fn left(a: &LeftArgs) -> Result<(), String> {
         whole: whole.len(),
         left: left.len(),
         nothing: others,
+        kinds: None,
     };
     println!(
         "\n{} joints: {} (not in the layout record: nothing for the layout there, or never \
