@@ -383,7 +383,6 @@ pub fn targets_reached(model: &mut Model, targets: &[TargetTyped]) -> Vec<String
 /// the rows, not searched through the whole line for each (O17 phase W's
 /// question 27). Each map keeps the first object of an id, as a search
 /// finds it.
-#[derive(Default)]
 struct OnRoute<'a> {
     /// Conductor paths by key: whether one of their sections is on the
     /// routes.
@@ -392,6 +391,9 @@ struct OnRoute<'a> {
     spacers: std::collections::HashMap<&'a str, &'a ohl_line::Spacer>,
     /// The alignment points of the alignments of the routes worked on.
     points: std::collections::HashSet<&'a str>,
+    /// The circuits (conductor paths), for the rows searched as before
+    /// ([`crate::kept::searched`]).
+    circuits: &'a [ohl_line::electrical::Circuit],
 }
 
 impl<'a> OnRoute<'a> {
@@ -399,10 +401,15 @@ impl<'a> OnRoute<'a> {
         kind: TableKind,
         model: &'a Model,
         scope: &crate::model::Scope,
-        circuits: Option<&[ohl_line::electrical::Circuit]>,
+        circuits: Option<&'a [ohl_line::electrical::Circuit]>,
     ) -> Self {
         let line = &model.line;
-        let mut on = Self::default();
+        let mut on = Self {
+            paths: Default::default(),
+            spacers: Default::default(),
+            points: Default::default(),
+            circuits: circuits.unwrap_or_default(),
+        };
         for c in circuits.unwrap_or_default() {
             on.paths
                 .entry(circuit_key(c))
@@ -743,8 +750,12 @@ impl TableKind {
                             .any(|m| m.sections.iter().any(|s| section(s)))
                     });
             }
+            // (Searched as before, row by row, through the circuits worked
+            // out once: per row they took minutes on a country of 300
+            // pylons.)
             TableKind::ConductorPaths if crate::kept::searched() => {
-                return ohl_line::electrical::circuits(line)
+                return on
+                    .circuits
                     .iter()
                     .find(|c| points_circuits::circuit_key(c) == row.key)
                     .is_some_and(|c| c.sections.iter().any(|s| section(s)));

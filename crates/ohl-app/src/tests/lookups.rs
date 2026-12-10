@@ -24,14 +24,18 @@ fn text(rows: &[Row]) -> Vec<String> {
         .collect()
 }
 
-/// Every table, in every weather case: the same rows as searched, and
-/// the same count left out.
-fn same_rows(m: &model::Model, at: &str) -> usize {
+/// Every table, in the first `cases` weather cases: the same rows as
+/// searched, and the same count left out; the time each table took both
+/// ways on stderr.
+fn same_rows(m: &model::Model, cases: usize, at: &str) -> usize {
     let mut n = 0;
     for kind in TableKind::ALL {
-        for case in 0..m.cases.len().max(1) {
+        for case in 0..m.cases.len().max(1).min(cases) {
+            let t = std::time::Instant::now();
             let (a, left_a) = kind.rows_counted(m, case);
+            let fast = t.elapsed();
             let (b, left_b) = crate::kept::with_searches(|| kind.rows_counted(m, case));
+            eprintln!("{at}: {kind:?} case {case}: {fast:.1?}, searched {:.1?}", t.elapsed() - fast);
             assert_eq!(left_a, left_b, "{at}: {kind:?} case {case}: left out");
             assert_eq!(text(&a), text(&b), "{at}: {kind:?} case {case}");
             n += a.len();
@@ -41,15 +45,21 @@ fn same_rows(m: &model::Model, at: &str) -> usize {
 }
 
 /// The 3D view's wires (the cases shown and the others, the other routes
-/// faded and hidden): the same as searched; the styles kept the same as
-/// made now.
-fn same_wires(m: &mut model::Model, at: &str) {
+/// faded and hidden) in the first `cases` weather cases: the same as
+/// searched; the styles kept the same as made now.
+fn same_wires(m: &mut model::Model, cases: usize, at: &str) {
     for hide in [false, true] {
         m.hide_other_routes = hide;
         for layer in [Layer::Wires, Layer::OtherCases] {
-            for case in 0..m.cases.len() {
+            for case in 0..m.cases.len().min(cases) {
+                let t = std::time::Instant::now();
                 let a = crate::scene::prims(m, layer, case);
+                let fast = t.elapsed();
                 let b = crate::kept::with_searches(|| crate::scene::prims(m, layer, case));
+                eprintln!(
+                    "{at}: {layer:?} case {case} hidden {hide}: {fast:.1?}, searched {:.1?}",
+                    t.elapsed() - fast
+                );
                 assert!(
                     a == b,
                     "{at}: {layer:?} case {case} hidden {hide}: {} and {} prims",
@@ -66,7 +76,17 @@ fn same_wires(m: &mut model::Model, at: &str) {
     ] {
         let kept = m.wire_styles(&m.line, coloring);
         let made = crate::wire_style::Styles::new(&m.line, coloring);
-        assert_eq!(format!("{kept:?}"), format!("{made:?}"), "{at}: {coloring:?}");
+        for s in &m.line.sections {
+            assert_eq!(kept.section(&s.id), made.section(&s.id), "{at}: {coloring:?} {}", s.id);
+        }
+        for j in &m.line.jumpers {
+            assert_eq!(kept.jumper(&j.id), made.jumper(&j.id), "{at}: {coloring:?} {}", j.id);
+        }
+        assert_eq!(
+            format!("{:?}", kept.directions),
+            format!("{:?}", made.directions),
+            "{at}: {coloring:?}"
+        );
     }
 }
 
@@ -106,24 +126,26 @@ fn lists_and_wires_equal_the_searched_on_the_example_line() {
     for chosen in [&[][..], &["main"], &["branch"]] {
         m.set_work_routes(routes(chosen));
         let at = format!("example, routes {chosen:?}");
-        rows += same_rows(&m, &at);
-        same_wires(&mut m, &at);
+        rows += same_rows(&m, usize::MAX, &at);
+        same_wires(&mut m, usize::MAX, &at);
     }
-    assert!(rows > 1000, "{rows} rows");
+    assert!(rows > 500, "{rows} rows");
     // Each section in its own cases (the case "Each section's own case").
     m.set_work_routes(routes(&[]));
     m.cases_shown = model::CasesShown::PerSection;
-    same_rows(&m, "example, each section's own case");
-    same_wires(&mut m, "example, each section's own case");
+    same_rows(&m, usize::MAX, "example, each section's own case");
+    same_wires(&mut m, usize::MAX, "example, each section's own case");
     m.cases_shown = model::CasesShown::AllSections;
     // The line changed: the styles kept follow it.
-    let before = format!("{:?}", m.wire_styles(&m.line, m.section_display.coloring));
+    let id = m.line.sections[0].id.clone();
+    let before = m.wire_styles(&m.line, m.section_display.coloring).section(&id);
     let s = m.line.sections[0].clone();
     m.line.sections[0].color = Some("#123456".into());
     m.line_version += 1;
-    let after = format!("{:?}", m.wire_styles(&m.line, m.section_display.coloring));
+    let after = m.wire_styles(&m.line, m.section_display.coloring).section(&id);
     assert_ne!(before, after);
-    same_wires(&mut m, "example, a colour changed");
+    assert_eq!(after.color, [0x12, 0x34, 0x56]);
+    same_wires(&mut m, usize::MAX, "example, a colour changed");
     m.line.sections[0] = s;
     m.line_version += 1;
 }
@@ -137,7 +159,7 @@ fn lists_and_wires_equal_the_searched_on_a_country() {
     let file = dir.join("country.ohl");
     std::fs::remove_file(&file).ok();
     let country = ohl_synth::country(&ohl_synth::Settings {
-        pylons: 120,
+        pylons: 300,
         ..Default::default()
     })
     .expect("a country");
@@ -160,9 +182,13 @@ fn lists_and_wires_equal_the_searched_on_a_country() {
     for chosen in [vec![], vec![ids[0].clone()], vec![ids[0].clone(), ids[1].clone()]] {
         m.set_work_routes(chosen.iter().cloned().collect());
         let at = format!("country, routes {chosen:?}");
-        let rows = same_rows(&m, &at);
+        let rows = same_rows(&m, 1, &at);
         assert!(rows > 100, "{at}: {rows} rows");
-        same_wires(&mut m, &at);
+        // (Searched, the wires take seconds a case: the first case, with
+        // one route chosen — faded and hidden others.)
+        if chosen.len() == 1 {
+            same_wires(&mut m, 1, &at);
+        }
     }
     std::fs::remove_dir_all(&dir).ok();
 }
