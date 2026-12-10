@@ -401,7 +401,7 @@ impl StructureApp {
         let estimate = self
             .file
             .as_ref()
-            .map(|f| level_four::estimate(f.structure(), w.rounds));
+            .map(|f| level_four::estimate(f.structure(), w.rounds, w.orient));
         let busy = w.job.is_some() || w.job4.is_some();
         let mut open = true;
         let mut run = false;
@@ -645,8 +645,9 @@ const FLOORS_HELP: &str = "On: a joint left asks its host member wider legs only
      hand) — and a floor is kept into the next round only where its joints laid out better \
      (fewer ends left); a floor that did not pay is dropped and its member not asked again in \
      the run (said). Off: every joint left asks, every floor is kept. Measured on eight real \
-     towers from their outlines: 624 instead of 753 joints whole, 149.8 instead of 210.5 t of \
-     member steel, about the same time (−5 %).";
+     towers: from their outlines 624 instead of 753 joints whole, 149.8 instead of 210.5 t of \
+     member steel (−5 % time); from their real sections 694 instead of 881, 149.4 instead of \
+     221.3 t (−20 % time).";
 
 /// (O49 stage 4) Section 5: lay out the joints too — the tick, the rounds,
 /// the time limit, the estimate before the run and the last run's time.
@@ -703,12 +704,20 @@ fn level4_setup(
                         egui::RichText::new(format!(
                             "Estimated: at most about {} of processor time with every round (the \
                      rates measured on eight real towers from level 2 to 4: per member {:.2} s \
-                     creating, {:.2} s sizing, per joint {:.2} s laying out); the loop often \
+                     creating, {:.2} s sizing, per joint {:.2} s laying out{}); the loop often \
                      ends sooner (it stops after two rounds in a row that gain no joint whole).",
                             level_four::duration_words(e),
                             level_four::CREATE_S_PER_MEMBER,
                             level_four::SIZE_S_PER_MEMBER,
-                            level_four::LAYOUT_S_PER_JOINT
+                            level_four::LAYOUT_S_PER_JOINT,
+                            if *orient {
+                                format!(
+                                    ", {:.0} times that with Orient angles first",
+                                    level_four::ORIENT_LAYOUT_FACTOR
+                                )
+                            } else {
+                                String::new()
+                            }
                         ))
                         .small(),
                     );

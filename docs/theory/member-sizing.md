@@ -740,20 +740,25 @@ proposed, the graded library, their load tables and bolts, the layout's
 defaults of that day, three rounds after the first layout; against
 every joint asking, the loop of question 23's fix):
 
-| Floors | Joints whole (best rounds) | Member steel | Processor time |
-|---|---|---|---|
-| every joint left asks, every floor kept | 753 | 210.5 t | 15 332 s |
-| only where wider legs help, kept where they paid | 624 (−129) | 149.8 t (−29 %) | 14 571 s (−5 %) |
+| Start | Floors | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|---|
+| outlines | every joint left asks, every floor kept | 753 | 210.5 t | 15 332 s |
+| outlines | only where wider legs help, kept where they paid | 624 (−129) | 149.8 t (−29 %) | 14 571 s (−5 %) |
+| real sections | every joint left asks, every floor kept | 881 | 221.3 t | 13 185 s |
+| real sections | only where wider legs help, kept where they paid | 694 (−187) | 149.4 t (−32 %) | 10 499 s (−20 %) |
 
+(From the real sections every tower lost: 1 to 40 joints whole each.)
 Most floors raised do not pay: in round 2, 13 to 45 per tower were kept
 and 16 to 210 dropped (most ends left at a joint asking are left by an
 end's own roll or plane too, which no floor changes). One tower gained (30 → 39
 joints whole, 53.4 → 33.3 t), one is the same, six lost 5 to 32 joints
 whole each — a floor kept only where it paid at once misses the joints
 that need two family steps, or whose host's wider legs pay only with a
-neighbour's. Against the run by hand (510 joints whole, 132.4 t) the
-loop gains 114 joints whole for 17.4 t more steel with it (6.6 joints
-per tonne), 243 for 78.1 t without (3.1 per tonne). On by default as
+neighbour's. Against the run by hand (510 joints whole, 132.4 t from the outlines;
+556, 135.8 t from the real sections) the loop gains 114 joints whole for
+17.4 t more steel with it (6.6 joints per tonne), 243 for 78.1 t without
+(3.1 per tonne); from the real sections 138 for 13.6 t (10.1 per tonne)
+against 325 for 85.5 t (3.8 per tonne). On by default as
 decided; the counts both ways are said here (open question 26).
 
 ### Orient angles before each layout (question 21)
@@ -785,7 +790,35 @@ ends on their faces it plans and checks about four times as many ends
 in depth (layout 4 533 → 18 497 s of the runs' clock in all), about the
 same time per joint whole (23 → 25 s). The decision kept it on only at
 no more than a tenth more time: **off by default**, said (open question
-27).
+27). The estimate shown before a run counts the layout
+`ORIENT_LAYOUT_FACTOR` (3) times as long with the tick on (the runs
+above took up to 2.3 times the estimate without it).
+
+### Every default, the four starts (part E)
+
+**Measured** (2026-12-10, the eight towers, the graded library, their
+load tables and bolts, the layout's defaults of that day; floors only
+where wider legs help, Orient angles off, three rounds after the first
+layout, the stop after two rounds without gain; against the same tools
+run by hand — the sizer, then Lay out joints on its file; from the
+outlines a = their groups kept, b = groups proposed, c = no groups):
+
+| Start | By hand: joints whole, steel, time | Level 2 to 4: joints whole, steel, time | Rounds laid out |
+|---|---|---|---|
+| real sections | 556 of 6 551 (8.5 %), 135.8 t, 3 140 s | 694 (10.6 %), 149.4 t, 10 499 s | 32 |
+| outlines a (7 towers) | 332 of 5 717 (5.8 %), 114.1 t, 3 360 s | 432 (7.6 %), 129.1 t, 12 108 s | 28 |
+| outlines b | 510 of 6 691 (7.6 %), 132.4 t, 4 158 s | 624 (9.3 %), 149.8 t, 14 571 s | 31 |
+| outlines c | 514 of 6 691 (7.7 %), 138.0 t, 4 176 s | 586 (8.8 %), 157.4 t, 14 472 s | 30 |
+
+The loop's first round is the run by hand on every tower (the same
+joints whole, the same steel). It gains joints whole from every start
+(+14 % to +30 %) for 10 % to 14 % more member steel at about 3.3 to 3.6
+times the processor time; no member is above the target in any round.
+The eighth tower from its outline with its groups kept (a) is refused
+by both — its first choice's buckling mode returns to a joint held in
+one plane (question 25, the joint and its members named). Every run
+stayed under the estimate shown before it (at most 97 % of it), so the
+estimate's rates are kept.
 
 ## Later stages (ROADMAP O49)
 

@@ -20,7 +20,6 @@ fn table() -> ohl_structure_loads::LoadTable {
     .unwrap()
 }
 
-
 fn go(settings: &Settings) -> Result<LevelFour, String> {
     let lib = library();
     let bolts = Default::default();
@@ -239,6 +238,7 @@ fn the_time_limit_and_the_estimate() {
     .unwrap_err();
     assert!(e.contains("time limit"), "{e}");
     let t = StructureType::parse(std::path::Path::new("over.ohls"), OVER).unwrap();
-    assert!(estimate(&t, 3) > estimate(&t, 0));
-    assert!(estimate(&t, 0) > 0.0);
+    assert!(estimate(&t, 3, false) > estimate(&t, 0, false));
+    assert!(estimate(&t, 0, false) > 0.0);
+    assert!(estimate(&t, 3, true) > estimate(&t, 3, false));
 }

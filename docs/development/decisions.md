@@ -49,7 +49,8 @@ of Parts A, B and C).
     judged after the next layout, kept where its joints' ends left are
     fewer, else dropped and its member not asked again in the run. On the
     eight towers from their outlines: 753 → 624 joints whole, 210.5 →
-    149.8 t of member steel, processor time −5 % (open question 26).
+    149.8 t of member steel, processor time −5 %; from their real
+    sections 881 → 694 and 221.3 → 149.4 t, −20 % (open question 26).
   - **Question 23:** a round's sizing whose final run does not solve is
     traced in the sizer and fixed if a fault; until then the rounds so
     far are kept, said. **Built 2026-12-10** (`--no-final-solved` gives

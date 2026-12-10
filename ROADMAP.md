@@ -9437,7 +9437,9 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      149.8 t of member steel (−29 %), processor time −5 %; one tower
      gained (30 → 39), one the same, six lost 5 to 32 each (most floors
      raised do not pay at once: 13 to 45 kept, 16 to 210 dropped per
-     tower in round 2). Open question 26.
+     tower in round 2); from the real sections 881 → 694 joints whole,
+     221.3 → 149.4 t (−32 %), processor time −20 % (every tower lost, 1
+     to 40 each). Open question 26.
   23. **A round's sizing that does not solve**: on two towers (from their
      outlines) the sizing with the floors ended with a choice that did
      not solve at its final run (a buckling mode at joints held in one
