@@ -1508,6 +1508,8 @@ What it says:
   line again (`Line::views`, `holding_in`: 0.24 s at 12 000 pylons, 1.0 s
   at 50 000). Phase 5 measured a move p95 of 9.8 ms on the same country
   before it. The other edits keep the views (a tension, a wire type).
+  Since 2026-12-10 only the views within reach of an edit are made
+  again ([C1's question 1](#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10)).
 - **An edit of a section goes the whole way** on this model (the line made
   again from every object and validated whole: 1.8 s at 12 000 pylons),
   also with the circuits stored as a row (`bench-model` stores them first:
@@ -1677,7 +1679,106 @@ of what a command changed, before and after it) stay within the
 machine's spread. A move still holds the authority 0.26 s and 1.1 s: the
 route views made again whole (C1's question 1, an engine change, still
 asked). The start is that of a model with the offline bench's branches
-(as in C1's follow-up).
+(as in C1's follow-up). Built since: [C1's question 1](#c1s-question-1-the-route-views-made-again-only-within-reach-of-an-edit-2026-12-10).
+
+## C1's question 1: the route views made again only within reach of an edit (2026-12-10)
+
+**Decision (2026-12-10):** "Yes go ahead but we'll put the structure part
+on hold after that to focus on the line design for a bit" — C1's question
+1 as recommended (roadmap O17, *One country-wide model*, C1; an engine
+change). After an edit, `ohl_line::solve::Sides::update` makes again only
+the views of the alignments the edit can change, each alignment's view
+made on its own (`Line::alignment_views_at`), instead of the whole line's
+(`Line::views`); the sections through structures whose alignments changed
+are measured again. The desktop and the server share it. Which alignments
+an edit can reach:
+
+- a structure moved, added or deleted: the alignments that held it
+  before, those of the points tied to it, every alignment of its routes
+  if it gives them, else those with a segment within 5 m of it (a grid of
+  1 km cells); then, through its spans, those a span reaches along;
+- a section through other structures: the alignments that held its
+  structures before and after;
+- an alignment point: the alignments through it and every alignment of
+  their routes; an alignment given another route: those of both routes;
+- an alignment added, deleted or put in another place, or more than half
+  of the alignments within reach (and more than 64): the whole line's, as
+  before.
+
+The views are the same as the whole remake, bit for bit: random edits
+(moves, inserts, deletes, sections through other structures, alignment
+points moved and tied, alignments given another route, on the examples,
+a line with branches and shared towers, and the synthetic country of 400
+pylons) compare the views and the alignment each section is measured on
+with those made from scratch after every step
+(`kept_route_views_equal_the_whole_remake_on_random_edits`,
+`kept_route_views_equal_the_whole_remake_on_a_country`); a session's own
+checks compare them after every edit in the tests. Every existing test
+and validation case is unchanged. Two parts of the views got faster on
+the way for the whole line too (the same views): the structures near an
+alignment looked for along its segments in steps of 50 m, and the spans
+over a structure read through the spans at each structure.
+
+```bash
+# the engine alone: a move's update of the wind sides, the views it made again
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth kept_views_benchmark -- --ignored --nocapture
+# the desktop's file session, and the server, as in C1
+ohl synth measure DIR/country.ohl --edits 50
+ohl network bench-model --line CH --user synth --rounds 3
+```
+
+The engine alone (`kept_views_benchmark`, bench-fast, 400 moves of 1 m
+and back over the country; the machine shared, load 16–38):
+
+| | 12 000 pylons (147 alignments) | 50 000 pylons (587 alignments) |
+|---|---|---|
+| The whole line's views (before, on every move) | 0.50–0.55 s → 0.36 s | 1.9–2.4 s → 1.23 s |
+| A move's wind sides brought up to date, p50 / p95 / max | **2.4 / 10.1 / 39 ms** | **2.4 / 8.3 / 47 ms** |
+
+The slowest moves make again one to ten views of long alignments (up to
+160 structures on one): a view is made whole, not in part.
+
+Measured in pairs within one sitting each (the build of C2 against this
+one, the same generated country, order before, after, after, before; a
+throwaway PostgreSQL 17 cluster as in C1). The machine was shared with
+other builds and runs (load 7–76): each cell gives the range of the
+sittings, the loaded ones apart. The first sitting of each size ran the
+change before its views got faster (the same views); the others the
+build as committed.
+
+| A move (1 m and back) | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| Desktop file session, p50 / p95, before | 290–296 / 360–363 ms (loaded: 324–672 / 611–885) | 1 096–1 227 / 1 108–1 543 ms (loaded: 1 145–2 557 / 1 530–3 041) |
+| — after | **4–6 / 9–12 ms** | **11–13 / 21–22 ms** (loaded: p95 54–84) |
+| An undo / a redo p50, before → after | 254–321 → 3–4 ms / 256–417 → 3 ms | 1.1–2.4 s → 3–4 ms / 1.2–4.9 s → 3–4 ms |
+| Held by the server's authority, p50 / p95, before | 263–272 / 279–567 ms (loaded: 329–360 / 440–759) | 1 136–1 350 / 1 262–2 488 ms |
+| — after | **12–25 / 30–53 ms** (loaded: p95 145) | **16 / 42–43 ms** (the first sitting, loaded: 23–34 / 57–216) |
+
+Unchanged by it, within the machine's spread (before → after, the
+quietest sittings): a wind factor held 4.2–5.1 → 4.0–4.7 ms at 12 000
+pylons, 12.0–12.8 → 9.4–10.7 ms at 50 000; a circuit's description (the
+whole way) 1.17–1.27 → 1.15–1.20 s, 5.8–7.7 → 5.8–5.9 s; the server's
+open 1.9–2.1 s either way, 8.7–9.8 → 8.9–10.3 s; its start 3.0–3.3 →
+3.1–3.2 s (a loaded run 4.5 s), 14.5–17.7 → 15.2–17.1 s (loaded runs
+up to 30 and 21 s); the model read again 3.3–3.7 → 3.3–3.5 s,
+19.5–25.6 → 16.6–27.2 s (loaded). The desktop's open
+2.2–2.3 → 2.0–2.2 s at 12 000 pylons; at 50 000, three pairs in a row,
+8.95–9.29 → 9.36–9.99 s, its whole validation (which this change does
+not touch) 2.0–2.1 → 2.0–2.9 s in the same runs: what it adds at the open
+is the structures' places (one entry a structure), the views being those
+the open makes anyway. The first move after a command the whole way
+still holds the authority 0.28–0.38 s at 12 000 pylons (1.2–1.8 s at
+50 000): the wind sides are made whole again after such a command (C1's
+question 7, in the roadmap). The server's p95 is that of 20 moves (the
+second slowest); the server holds 6–12 ms beyond the engine's update
+(the log, the store, the broadcast). At 50 000 pylons the desktop's
+move is still mostly the views of long alignments made again (a
+profile: about 60 % of the line's upkeep).
+
+**Question 5 — 100 000 pylons** is not measured yet: the machine was
+not quiet enough (other runs of 2.7–4.9 GB beside, load 10–76 through
+the afternoon; the project file alone would peak near 20 GB); it waits
+for a quiet hour.
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
