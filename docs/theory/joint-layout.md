@@ -10283,6 +10283,31 @@ sitting, on by default if it loses no whole joint and stays within the
 speed rule; then question 69's form again by [question 71's
 rule](#which-new-failing-rows-count-for-a-form-on-by-default-question-71).
 
+**The fixed form measured (question 78, 2026-12-10).** *Decision
+(2026-12-10): "Unless it's very critical go ahead with recommendations" —
+question 78 as recommended.* One sitting, eight private towers, the
+structure checks run on the written files:
+
+| Variant | Joints whole | Processor time | Holding-bolt end-distance rows failing | Rows the geometry decides failing anew |
+|---|---|---|---|---|
+| Defaults (the same files as before, byte for byte) | 4 188 | 2 913 s | 277 | — |
+| `hold_plate_distances` on | 4 180 (8 lost, 39 joints worse) | 2 929 s (+0.6 %) | 275 | 10 |
+| The same with question 69's form on | 4 220 (+40 against the row above, none lost) | 3 099 s (+6.0 % against the defaults) | 283 | 8 more |
+
+None of the three conditions is met, so **the setting stays off**, and
+with it question 69's form (the same 8 rows as before: a holding bolt's
+end distance 20.9 mm against 21 mm at two joint designs, four faces
+each). What the numbers show: every one of the 277 rows is on a plate
+whose outline the run already writes (cut at the flange's heel, or
+reaching or cut short), and with the setting on those outlines grow only
+by the 0.2 mm of rounding — the setting reads its holding bolts as far
+enough inside the outline, while the checks read 20–20.5 mm along the
+bolt's force against 21 mm. The two read the same plate differently, and
+that is not traced yet. The 8 joints lost are plates grown into their
+plate buckling row (no listed thickness makes it pass), as before.
+Open question 79 asks to trace one plate both ways before anything more
+is measured.
+
 ### The joints not whole by one cause, traced (questions 74–76)
 
 *Traced 2026-12-10; nothing built.* Of the joints the defaults leave not

@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and measured: the joint layout's questions 77 and 78; L34)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — questions 77 and 78 of the joint layout (ROADMAP O44,
+L34) as recommended:
+
+- **78.** Question 73's fixed form measured against the defaults in one
+  sitting, the checks on the written files, then question 69's form
+  again. Measured the same day
+  ([theory](../theory/joint-layout.md#a-plate-keeps-the-checks-end-distance-round-its-holding-bolts-question-73)):
+  4 188 → 4 180 joints whole (8 lost), the holding-bolt rows 277 → 275,
+  10 rows the geometry decides failing anew; question 69's form on top
+  +40 whole, the same 8 geometry rows as before. No condition met: both
+  stay off; open question 79 asks to trace why the setting and the
+  checks read the same plate differently.
+- **77.** A crossing bolt in the structure file and the layout's crossing
+  bolt, off by default, measured (below, when built).
+
 ## 2026-12-10 (decided and built: C1's question 6; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with

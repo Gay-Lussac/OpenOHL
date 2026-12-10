@@ -8782,6 +8782,35 @@ only where it helps):
       default if no whole joint is lost, within the speed rule and the
       holding-bolt rows no longer short; then question 69's form again on
       the new defaults by question 71's rule. Expected: half a part.
+      > **Decision (2026-12-10):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended.
+
+      **Measured 2026-12-10**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-keeps-the-checks-end-distance-round-its-holding-bolts-question-73)),
+      one sitting, eight private towers, the checks on the written files:
+      the defaults as before byte for byte (4 188 whole, 2 913 s, 277
+      holding-bolt rows); `hold_plate_distances` on 4 180 whole (8 lost
+      by their plate buckling row, 39 joints worse), 2 929 s (+0.6 %), 275
+      rows, 10 rows the geometry decides failing anew; with question 69's
+      form on too 4 220 whole (+40, none lost against the row before),
+      +6.0 % time, the same 8 geometry rows as before. No condition met:
+      **both stay off.** Every one of the 277 rows is on a plate whose
+      outline the run writes already; the setting grows those outlines by
+      the rounding only (it reads the holding bolts far enough inside),
+      while the checks read 20–20.5 mm along the force against 21 mm —
+      open question 79.
+  79. **Question 73's plates read two ways** (asked 2026-12-10). The
+      setting reads each failing plate's holding bolts as far enough
+      inside its outline; the checks read 20–20.5 mm along the bolt's
+      force against 21 mm on the same written plate. Either the two
+      place the holding bolt differently, or the outline is cut after it
+      is grown (the cut at the flange's heel, a reach, a cut short), or
+      the distance asked differs. **Open — Recommended:** trace one such
+      plate both ways (the bolt's place, the distance asked, each edge of
+      the outline as written) and fix what differs, then measure again by
+      question 78's conditions; until then the setting stays off and the
+      rows stay reported. Expected: half a part; the 8 joints lost by
+      their plate buckling row looked at in the same trace.
   75. **Ends off the flange with the outstanding leg towards it**
       (asked 2026-12-10). 214 joints have no other cause:
       by the largest angle off among their ends left 61 within 5°, 43
