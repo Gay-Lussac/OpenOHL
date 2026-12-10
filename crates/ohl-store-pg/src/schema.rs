@@ -15,7 +15,7 @@
 //! (`YYYY-MM-DDTHH:MM:SS.sssZ`, [`TIME`]).
 
 /// The newest schema this build knows.
-pub const SCHEMA: i32 = 8;
+pub const SCHEMA: i32 = 9;
 
 /// A time column as the project file writes it.
 pub const TIME: &str = "ohl_time";
@@ -443,6 +443,38 @@ INSERT INTO net_meta (key, value) VALUES ('backup_max_age_hours', '24')
 -- deleted (each went with its branch only; PostgreSQL's autovacuum gives
 -- their space back).
 DELETE FROM spatial WHERE branch <> 'main';
+"#,
+    ),
+    (
+        9,
+        "routes in place of lines (C2 of the one country-wide model, 2026-12-10)",
+        r#"
+-- A route's own settings (C2): its owning group, built and protected —
+-- a built or protected route's objects change on main only through an
+-- approved review or by its route admin. Kept with the rights (changed by
+-- `ohl network rights route`, the rights' revision moved on); a route
+-- without a row has none. Its line: the model it is on (route ids are
+-- unique in the network).
+CREATE TABLE route_setting (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  route text NOT NULL,
+  owner_group text REFERENCES net_group ON DELETE SET NULL,
+  built boolean NOT NULL DEFAULT false,
+  protected boolean NOT NULL DEFAULT false,
+  by_user text NOT NULL, time timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (line_id, route));
+CREATE UNIQUE INDEX route_setting_route ON route_setting (route);
+-- The shipped role line_admin is route_admin (its permissions unchanged);
+-- its assignments follow.
+INSERT INTO role (name, shipped, note) SELECT 'route_admin', shipped, note FROM role
+  WHERE name = 'line_admin' ON CONFLICT (name) DO NOTHING;
+INSERT INTO role_permission (role, permission)
+  SELECT 'route_admin', permission FROM role_permission WHERE role = 'line_admin'
+  ON CONFLICT DO NOTHING;
+UPDATE assignment SET role = 'route_admin' WHERE role = 'line_admin';
+DELETE FROM role WHERE name = 'line_admin';
+INSERT INTO net_meta (key, value) VALUES ('rights_rev', '1')
+  ON CONFLICT (key) DO UPDATE SET value = (net_meta.value::bigint + 1)::text;
 "#,
     ),
 ];

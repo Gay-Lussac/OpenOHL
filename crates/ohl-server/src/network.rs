@@ -2581,7 +2581,31 @@ impl NetHost {
             release,
         )
         .map_err(|e| e.to_string())?;
-        if let Err(why) = ohl_store_pg::library::check_pin_rights(rights, &plan) {
+        // C2: a built route's pins move only by whoever may review it
+        // whole (the pins are still the line's until C3).
+        let built_route = self
+            .rights
+            .guarded_routes(code)
+            .into_iter()
+            .find(|(r, st)| {
+                st.built
+                    && !rights.allows(
+                        Permission::Review,
+                        &Target::Route {
+                            line: code,
+                            route: r,
+                        },
+                    )
+            })
+            .map(|(r, _)| {
+                format!(
+                    "route {r} is built: its pins move only by whoever may review the route whole"
+                )
+            });
+        if let Some(why) = ohl_store_pg::library::check_pin_rights(rights, &plan)
+            .err()
+            .or(built_route)
+        {
             self.audit_refused(rights.user(), &format!("{code}: library pins"), &why);
             return Err(format!("refused: {why}"));
         }
@@ -2740,6 +2764,23 @@ impl NetHost {
             data.compile(user, &r)
         };
         let into_branch = need == nr::Need::IntoBranch;
+        // C2: a built or protected route's objects change on main only by
+        // its route admin or through an approved review (its merge), and
+        // Update library pins is decided by its own rule.
+        let guarded = if line == ohl_session::versions::MAIN
+            && !matches!(op, Op::MergeReview { .. } | Op::LibraryPins { .. })
+        {
+            data.guarded_routes(code)
+        } else {
+            BTreeMap::new()
+        };
+        if matches!(op, Op::SetSetting { .. })
+            && let Err(why) = nr::check_guarded_settings(&rights, code, places, &guarded)
+        {
+            let _ = self.net.roll_back_unit();
+            self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
+            return Err(format!("refused: {why}"));
+        }
         let mut refusal: Option<String> = None;
         let mut objects_us = 0.0;
         // Phase 12's first item: a command made directly on the main line
@@ -2778,7 +2819,10 @@ impl NetHost {
                     &objects,
                     Some(&check),
                     (!parts.is_empty()).then_some(&again as &dyn Fn(&mut Session) -> _),
-                );
+                )
+                .and_then(|()| {
+                    nr::check_guarded_routes(&rights, code, s, places, &objects, &guarded)
+                });
                 objects_us = t.elapsed().as_secs_f64() * 1e6;
                 decided.map_err(|why| {
                     refusal = Some(why.clone());
@@ -2916,11 +2960,19 @@ impl NetHost {
                 continue;
             };
             for (route, what) in &marked {
+                // C2: a member of the route's owner group who sees it is
+                // an owner too.
+                let in_group = self
+                    .rights
+                    .routes
+                    .get(route)
+                    .and_then(|r| r.owner_group.as_ref())
+                    .and_then(|g| self.rights.groups.get(g))
+                    .is_some_and(|m| m.contains(rights.user()));
                 let owner = self.models.get(code).is_some_and(|m| {
-                    rights.allows(
-                        Permission::Edit,
-                        &nr::target(code, Kind::Route, route, m.places.get(Kind::Route, route)),
-                    )
+                    let t = nr::target(code, Kind::Route, route, m.places.get(Kind::Route, route));
+                    rights.allows(Permission::Edit, &t)
+                        || (in_group && rights.allows(Permission::See, &t))
                 });
                 if !owner {
                     continue;

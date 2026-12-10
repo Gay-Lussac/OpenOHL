@@ -23,6 +23,34 @@ pylons, 5.30–5.64 s → 0.70–0.72 s at 50 000; the start 2.4 → 3.1–3.4 s
 for question 1 (the engine change, still asked) and a quiet machine; C2
 goes first, as it does not depend on it.
 
+## 2026-12-10 (C2: routes in place of lines; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — C2 of the one country-wide model built as the plan
+describes it, the small and reversible points it left open taken as
+recommended and listed as C2's open questions in the roadmap (O17). Built
+the same day, in active development (network schema 9;
+[ADR-0013](../adr/0013-country-server.md#rights-and-roles-on-almost-every-element-and-library)):
+
+- **The route is where a user works.** Its scope (a route, a part of one,
+  several routes one assignment each) and a **route as a whole** as a
+  target (`Target::Route`: its settings, its admin); a line scope covers
+  every route of its model until the migration (C8).
+- **The route admin.** The shipped `line_admin` renamed `route_admin`
+  (the same permissions; the migration renames its assignments; the old
+  name taken for one release).
+- **The section rule (item 5).** A section, jumper or spacer on several
+  routes is edited, made or removed only with the permission on each of
+  its routes; seen with any one.
+- **A route's owner group, built, protected** kept with the rights
+  (`route_setting`; `ohl network rights route`, audited): the owner group
+  set by the route's admin, built and protected by who may lock it whole.
+  A built or protected route's objects, and the model's settings and
+  library files, change on the main line only by its route admin or
+  through an approved review's merge — decided by the server, never by a
+  client alone; every refusal names only what its user may see.
+- Measured: nothing measurable at 12 000 and 50 000 pylons (a move held 264–282 ms and 1.11–1.13 s, a wind factor 4–5 ms and 9–13 ms, before and after alike, for a network admin, a designer of every route and a route admin of protected routes; 147 and 587 route assignments made in 0.2 and 0.8 s); about a quarter of the synthetic country's sections are on several routes (12 294 of 50 936; 48 141 of 210 654).
+
 ## 2026-12-10 (decided and built: C1's questions 2–5; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with

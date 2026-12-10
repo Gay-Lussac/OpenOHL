@@ -341,7 +341,8 @@ element and library".
   defaults: *viewer* (see), *designer* (see, edit, create, delete, export,
   request), *checker* (see, review, export), *library maintainer* (see,
   edit, create, delete, review on library scopes; lock), *line admin*
-  (everything on its lines, including manage_rights for them), *network
+  (everything on its lines, including manage_rights for them; the
+  *route admin* since C2, on its routes), *network
   admin* (everything everywhere).
 - **Assignments** are (user or group, role, scope). A **scope** is one of:
   the network; a region (a polygon); a line; a route or part of a route
@@ -396,6 +397,35 @@ audited, taken by the running server before its next job; a client
 whose rights changed is let go. "See as user" is the intersection of
 both users' rights. A project's edit grants imported with it are still
 checked by the session beside the assignments.
+
+**Routes in place of lines** (C2 of the one country-wide model, built
+2026-12-10, in active development; network schema 9; the
+[decision log](../development/decisions.md#2026-12-10-c2-routes-in-place-of-lines-o17)):
+the scope that names where a user works is the **route** (a route, a
+part of one, or several routes — one assignment each, as the migration
+will give a line's); the shipped *line admin* is the **route admin**
+(`route_admin`, the same permissions). The one function gains **a route
+as a whole** (`Target::Route`: granted by a scope of that route whole,
+its line or the network; denied by any deny that may touch it) — what a
+route's own settings and its admin are decided on; `Target::Line` stays
+the model as a whole (tags, branches of the whole model, rollbacks,
+reviews' merges, the model's export) until C4 and the versions per route
+give routes their tags and exports. **A section, jumper or spacer on
+several routes** is edited, made or removed only with the permission on
+**each** of its routes (seen with any one); a structure keeps phase 8's
+rules. **A route's own settings** — its owner group, built, protected —
+are kept with the rights (`route_setting`, changed by `ohl network
+rights route`, audited, the rights' revision moved on): its owner group
+by its route admin, built and protected by whoever may lock it whole. On
+the server, a command on the main line changing an object of a **built
+or protected route** (on it before or after the command, or the route
+itself), or the model's settings or library files (every route's results
+may change), is refused unless its user is the route admin of each such
+route; otherwise the change comes through an approved review's merge, as
+a protected main line's. A built route's library pins move only by
+whoever may review it whole; the owner group's members who see the route
+are told when its results go out of date. Every refusal names only what
+its user may see (phase 7's property, its test extended to routes).
 
 ### Country libraries
 
@@ -653,7 +683,7 @@ checked by the rights' one function; every change and refusal audited.
 No schema change; the desktop `.ohl` format unchanged. Reviewed:
 [the security review](../development/server-security-review.md#the-admin-messages-of-stages-c-to-f-2026-11-28).
 
-### One country-wide model (plan of 2026-12-09, approved, not built yet)
+### One country-wide model (plan of 2026-12-09, approved, being built)
 
 **Decision (2026-12-09):** "yes write the plan for one country-wide
 model". The models of this record are one per line (decided 2026-11-25:
@@ -679,7 +709,8 @@ C1's measurements first) and its new questions; the
 [decision log](../development/decisions.md#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17)
 records it. **It replaces one model per line** (the desktop keeps *Join
 routes from another project…*); this record is amended as its phases
-are built.
+are built: C1 measured (*Server memory*), C2 — routes in place of lines
+in the rights — built 2026-12-10 (*Rights and roles*).
 
 ### Versions per route (plan of 2026-12-09, proposed)
 

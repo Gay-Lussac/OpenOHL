@@ -177,6 +177,7 @@ pub fn command_words(c: &RightsCommand) -> String {
         RightsCommand::ReissueInvitation { name } => format!("reissue {name}'s invitation"),
         RightsCommand::MapIdentity { user, .. } => format!("map an identity to {user}"),
         RightsCommand::UnmapIdentity { .. } => "unmap an identity".into(),
+        RightsCommand::SetRoute { route, .. } => format!("change route {route}'s settings"),
     }
 }
 
