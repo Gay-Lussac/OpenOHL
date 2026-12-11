@@ -20,17 +20,8 @@ use ohl_structures::structures::to_local;
 
 use crate::app::App;
 use crate::selection::Selection;
-use crate::tests::{press, typed_project};
+use crate::tests::{gpu, press, typed_project};
 use crate::tools::Tool;
-
-fn gpu() -> bool {
-    let gpu = ohl_render::headless_device().is_ok();
-    assert!(
-        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
-        "no GPU"
-    );
-    gpu
-}
 
 fn harness(model: crate::model::Model, gpu: bool) -> Harness<'static, App> {
     let mut b = Harness::builder().with_size(egui::vec2(1500.0, 950.0));

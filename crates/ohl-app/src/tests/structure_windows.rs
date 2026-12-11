@@ -15,33 +15,10 @@
 
 use super::*;
 
-use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 use crate::library::LibraryKind;
 use crate::tools::Tool;
-
-/// The anchors of the headings of the manual's page `page` (mdBook's:
-/// lower case, spaces as `-`, punctuation dropped).
-fn anchors_of(page: &str) -> Vec<String> {
-    std::fs::read_to_string(root().join(format!("docs/{page}.md")))
-        .unwrap()
-        .lines()
-        .filter_map(|l| l.strip_prefix('#'))
-        .map(|h| {
-            h.trim_start_matches('#')
-                .trim()
-                .to_lowercase()
-                .chars()
-                .filter_map(|c| match c {
-                    ' ' => Some('-'),
-                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
-                    _ => None,
-                })
-                .collect()
-        })
-        .collect()
-}
 
 /// Clicks **`title`: user guide ↗** in `h`: it opens page `guide.0` at
 /// section `guide.1`, a heading of that page.
@@ -444,38 +421,6 @@ const SHOTS: &[Shot] = &[
         open: |h| h.state_mut().ready().unwrap().open_string_library(),
     },
 ];
-
-/// The roles of the controls a user works.
-const CONTROLS: [Role; 9] = [
-    Role::Button,
-    Role::CheckBox,
-    Role::RadioButton,
-    Role::ComboBox,
-    Role::TextInput,
-    Role::SpinButton,
-    Role::Slider,
-    Role::Tab,
-    Role::Link,
-];
-
-/// The controls inside `rect`, top to bottom, as `role: label` lines.
-fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
-    let mut found: Vec<(f32, f32, String)> = Vec::new();
-    for role in CONTROLS {
-        for n in h.query_all_by_role(role) {
-            let r = n.rect();
-            if !rect.expand(2.0).contains_rect(r) {
-                continue;
-            }
-            let a = n.accesskit_node();
-            let label = a.label().unwrap_or_default();
-            let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
-            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
-        }
-    }
-    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
-    found.into_iter().map(|f| f.2 + "\n").collect()
-}
 
 /// Every window of the batch as a PNG and its controls in
 /// `OHL_RENDER_PNG` (made as `USER=tester`).

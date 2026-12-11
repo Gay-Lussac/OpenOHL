@@ -7,12 +7,10 @@
 //! synthetic example line (invented values) with its circuit *Example 1*
 //! renamed *North*, id `c-north`.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 #[test]
 fn circuits_are_chosen_by_id_or_name() {

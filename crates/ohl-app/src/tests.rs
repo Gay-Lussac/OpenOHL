@@ -5,8 +5,9 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 
 use crate::app::App;
 use crate::model::{self, Sources};
@@ -104,6 +105,87 @@ pub(crate) fn line_menu(h: &mut Harness<'_, App>, sub: &str) {
 
 pub(crate) fn root() -> PathBuf {
     PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+/// The anchors of the headings of the manual's page `page` (mdBook's:
+/// lower case, spaces as `-`, punctuation dropped).
+pub(crate) fn anchors_of(page: &str) -> Vec<String> {
+    std::fs::read_to_string(root().join(format!("docs/{page}.md")))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.strip_prefix('#'))
+        .map(|h| {
+            h.trim_start_matches('#')
+                .trim()
+                .to_lowercase()
+                .chars()
+                .filter_map(|c| match c {
+                    ' ' => Some('-'),
+                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// What **`title`: user guide ↗** opened (`ctx`'s record of the click): page
+/// `guide.0` at section `guide.1`, a heading of that page.
+pub(crate) fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
+    let said = crate::help::guide_outcome(ctx, title)
+        .expect("clicked")
+        .unwrap_or_else(|e| panic!("{title}: {e}"));
+    let name = guide.0.rsplit('/').next().unwrap();
+    assert!(said.contains(name), "{title}: {said}");
+    assert!(said.contains(guide.1), "{title}: {said}");
+    let anchors = anchors_of(guide.0);
+    assert!(
+        anchors.iter().any(|a| a == guide.1),
+        "{title}: #{} not a heading of {}: {anchors:?}",
+        guide.1,
+        guide.0
+    );
+}
+
+/// The roles of the controls a user works.
+pub(crate) const CONTROLS: [Role; 9] = [
+    Role::Button,
+    Role::CheckBox,
+    Role::RadioButton,
+    Role::ComboBox,
+    Role::TextInput,
+    Role::SpinButton,
+    Role::Slider,
+    Role::Tab,
+    Role::Link,
+];
+
+/// The controls inside `rect`, top to bottom, as `role: label` lines.
+pub(crate) fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
+    let mut found: Vec<(f32, f32, String)> = Vec::new();
+    for role in CONTROLS {
+        for n in h.query_all_by_role(role) {
+            let r = n.rect();
+            if !rect.expand(2.0).contains_rect(r) {
+                continue;
+            }
+            let a = n.accesskit_node();
+            let label = a.label().unwrap_or_default();
+            let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
+            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
+        }
+    }
+    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
+    found.into_iter().map(|f| f.2 + "\n").collect()
+}
+
+pub(crate) fn gpu() -> bool {
+    let gpu = ohl_render::headless_device().is_ok();
+    assert!(
+        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+        "no GPU"
+    );
+    gpu
 }
 
 /// Every weather case solved (the application solves the others when

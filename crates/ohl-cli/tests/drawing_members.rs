@@ -6,14 +6,10 @@
 //! 3, 178 members) are drawn with their members on the layer
 //! `OHL_MEMBERS` in the DXF and SVG; the others with their symbol.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
+mod common;
+use common::example;
 
 #[test]
 fn level_3_structures_are_drawn_with_their_members() {

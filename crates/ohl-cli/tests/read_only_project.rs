@@ -8,26 +8,10 @@
 //! still writes.
 
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
-
-fn ohl(args: &[&OsStr]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).into_owned(),
-        String::from_utf8_lossy(&out.stderr).into_owned(),
-    )
-}
+mod common;
+use common::{example, ohl_status as ohl};
 
 fn sidecars(path: &Path) -> Vec<&'static str> {
     ["-wal", "-shm", "-journal"]

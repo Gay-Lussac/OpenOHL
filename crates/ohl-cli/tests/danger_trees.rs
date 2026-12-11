@@ -7,19 +7,13 @@
 //! survey on a 2 m grid along S1's first span, a tree under its middle and
 //! a tall tree beside it.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ohl_core::budget::Budget;
 use ohl_weather::WeatherCases;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn example(name: &str) -> PathBuf {
-    root().join("examples/synthetic-line").join(name)
-}
+mod common;
+use common::{example, root};
 
 #[test]
 fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {

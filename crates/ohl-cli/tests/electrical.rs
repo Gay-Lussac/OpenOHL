@@ -7,12 +7,11 @@
 //! the assumed soil resistivity said, the CSV written; the settings from
 //! the command line; an unknown section refused.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 fn run(extra: &[&str]) -> std::process::Output {
     let ex = root().join("examples/electrical");

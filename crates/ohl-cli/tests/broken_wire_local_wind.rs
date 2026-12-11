@@ -8,32 +8,16 @@
 //! `ohl project apply` (`set_wind_factor`), exported in the line file and
 //! taken by `ohl line` in a wind case.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
+mod common;
+use common::{example, ohl_status as ohl};
 
 fn dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("ohl-cli-{name}-{}", std::process::id()));
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     d
-}
-
-fn ohl(args: &[&std::ffi::OsStr]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).into_owned(),
-        String::from_utf8_lossy(&out.stderr).into_owned(),
-    )
 }
 
 #[test]
