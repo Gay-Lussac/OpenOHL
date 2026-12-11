@@ -13358,7 +13358,7 @@ or three, L four or more. The phases, in order:
         approvals and merges by random users (no object changes outside its
         user's rights, main and branch), the older messages' form. The
         session's own messages say *branch* for project lines (R6a's
-        question 1). Measured at 12 000 pylons: R5MEASURED.
+        question 1). Measured at 12 000 pylons through the server (bench-fast, load 3–6, the synthetic country as one model, three rounds, p50): a commit of one route 36 ms; a branch over a route made 0.33 s; 20 structures moved on it merged 0.69 s; its overlay 0.10 s; the branches listed 0.3 ms (about 65 ms more per open branch where a route is built or protected: its approvals read); a replica of the route catching up after three merges 0.15 s (its first join 0.13 s). No before: these operations were refused on a server; the commit and the catch-up were not measured on the base build ([performance](docs/development/performance.md#versions-per-route-r5-on-the-server-2026-12-11)).
         **Open questions (R5, 2026-12-11)**, each with a recommendation:
         38. A checker reviews a branch's part only with a grant on the
             branch (R4's one function: branch-less grants count on a branch

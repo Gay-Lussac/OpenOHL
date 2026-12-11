@@ -337,9 +337,7 @@ fn an_admin_rolls_a_line_back() {
         "{messages:?}"
     );
     assert!(
-        messages
-            .iter()
-            .any(|m| m.starts_with("Start of project line")),
+        messages.iter().any(|m| m.starts_with("Start of branch")),
         "{messages:?}"
     );
     // The phase keeps what it had.

@@ -553,7 +553,7 @@ impl Session {
         let refs = self.refs()?;
         for (name, user, note, json) in saved {
             let line: Line = serde_json::from_str(&json)
-                .map_err(|e| SessionError::Store(format!("project line {name}: {e}")))?;
+                .map_err(|e| SessionError::Store(format!("branch {name}: {e}")))?;
             let mut new = name.trim().to_owned();
             let taken = |n: &str| refs.iter().any(|r| r.name == n) || by_line.contains_key(n);
             if taken(&new) || self.check_ref_name(&new).is_err() {
@@ -742,7 +742,7 @@ impl Session {
         self.others
             .get(name)
             .map(|s| &s.line)
-            .ok_or_else(|| refused(format!("no project line \"{name}\"")))
+            .ok_or_else(|| refused(format!("no branch \"{name}\"")))
     }
 
     /// The library files kept with project line `name` of one kind (as
@@ -759,7 +759,7 @@ impl Session {
         let state = self
             .others
             .get(name)
-            .ok_or_else(|| refused(format!("no project line \"{name}\"")))?;
+            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
         let mut out: Vec<(String, String)> = state
             .objects
             .iter()
@@ -781,7 +781,7 @@ impl Session {
         let next = self
             .others
             .get(name)
-            .ok_or_else(|| refused(format!("no project line \"{name}\"")))?;
+            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
         // The commands keep the file's index of the line worked on.
         if !next.indexed {
             self.write_index(name, &next.spatial)?;
@@ -834,14 +834,14 @@ impl Session {
         let r = self
             .find_ref(name)?
             .filter(|r| r.kind == RefKind::Branch && self.is_line(name))
-            .ok_or_else(|| refused(format!("no project line \"{name}\"")))?;
+            .ok_or_else(|| refused(format!("no branch \"{name}\"")))?;
         if self.role(user)? == Some(Role::Admin) {
             return Ok(());
         }
         self.require(user, Role::Designer)?;
         if r.protected {
             return Err(refused(format!(
-                "project line \"{name}\" is protected: only an admin deletes, renames or describes it"
+                "branch \"{name}\" is protected: only an admin deletes, renames or describes it"
             )));
         }
         if name == MAIN {
@@ -851,7 +851,7 @@ impl Session {
         }
         if r.user != user {
             return Err(refused(format!(
-                "project line \"{name}\" is {}'s: only they or an admin delete, rename or describe it",
+                "branch \"{name}\" is {}'s: only they or an admin delete, rename or describe it",
                 if r.user.is_empty() {
                     "the project"
                 } else {
@@ -897,9 +897,7 @@ impl Session {
             // The state it starts from, recorded on its source: their
             // common ancestor when changes are brought in later.
             if !clean {
-                self.with_line(from, |s| {
-                    s.record(user, &format!("Start of project line {name}"))
-                })?;
+                self.with_line(from, |s| s.record(user, &format!("Start of branch {name}")))?;
             }
             // As the line is (its JSON shared), versions starting again
             // at 1.
@@ -1097,7 +1095,7 @@ impl Session {
         // through an approved review), not as a side effect for anyone.
         self.check_line_write(user).map_err(|_| {
             refused(format!(
-                "project line \"{}\" is protected and has changes not committed: an admin commits them first",
+                "branch \"{}\" is protected and has changes not committed: an admin commits them first",
                 self.current
             ))
         })?;
@@ -1123,7 +1121,7 @@ impl Session {
         let theirs_objects = &self
             .others
             .get(from)
-            .ok_or_else(|| refused(format!("no project line \"{from}\"")))?
+            .ok_or_else(|| refused(format!("no branch \"{from}\"")))?
             .objects;
         let ours = self.working_state()?;
         let base = match (
@@ -1247,7 +1245,7 @@ impl Session {
             &self
                 .others
                 .get(name)
-                .ok_or_else(|| refused(format!("no project line \"{name}\"")))?
+                .ok_or_else(|| refused(format!("no branch \"{name}\"")))?
                 .objects
         };
         let Some(rev) = self.branch_revision(name)? else {
@@ -1288,7 +1286,7 @@ impl Session {
         self.require(admin, Role::Admin)?;
         let rev = self.resolve_revision(revision)?;
         if !self.is_line(line) {
-            return Err(refused(format!("no project line \"{line}\"")));
+            return Err(refused(format!("no branch \"{line}\"")));
         }
         self.with_line(line, |s| {
             s.record(admin, &format!("Before rolling back to {}", short(&rev)))?;

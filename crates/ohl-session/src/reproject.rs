@@ -47,7 +47,7 @@ impl Session {
             }
             lines.push((
                 info.name.clone(),
-                moved(line, &format!("project line {}", info.name))?,
+                moved(line, &format!("branch {}", info.name))?,
             ));
         }
         let mut surfaces = Vec::new();
