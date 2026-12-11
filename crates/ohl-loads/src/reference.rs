@@ -1210,7 +1210,11 @@ pub fn solve_reference_each_section(
     let drawing_time = drawing.elapsed();
     state.seconds = (setup_time + solve_time).as_secs_f64();
     // The jumpers between the sections as solved, each in its own end's
-    // section's case (the coupled solve's), side by side.
+    // section's case (the coupled solve's), side by side; the line's
+    // lookups opened once, each thread taking them (O17, item 14's
+    // question 31, 2026-12-11: a jumper's sections and its cut's key found
+    // through them, not searched through the whole line; the same
+    // results).
     let jumpers_started = Instant::now();
     let shapes: Vec<ohl_line::solve::SectionShape> = flexible
         .sections
@@ -1220,31 +1224,39 @@ pub fn solve_reference_each_section(
     let jumpers: Vec<(
         String,
         Result<ohl_line::jumper::JumperShape, ohl_line::LineError>,
-    )> = std::thread::scope(|scope| {
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let chunk = line.jumpers.len().div_ceil(threads.max(1)).max(1);
-        let handles: Vec<_> = line
-            .jumpers
-            .chunks(chunk)
-            .map(|js| {
-                let (shapes, line_cases) = (&shapes, &line_cases);
-                scope.spawn(move || {
-                    js.iter()
-                        .map(|j| {
-                            let case = line_cases.jumper(line, j);
-                            (
-                                j.id.clone(),
-                                ohl_line::jumper::solve_one_jumper(line, library, case, shapes, j),
-                            )
+    )> = ohl_line::lookups::indexed(line, Some(library), || {
+        let carried = ohl_line::lookups::carried();
+        std::thread::scope(|scope| {
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+            let chunk = line.jumpers.len().div_ceil(threads.max(1)).max(1);
+            let handles: Vec<_> = line
+                .jumpers
+                .chunks(chunk)
+                .map(|js| {
+                    let (shapes, line_cases) = (&shapes, &line_cases);
+                    let carried = carried.clone();
+                    scope.spawn(move || {
+                        ohl_line::lookups::carry(carried, || {
+                            js.iter()
+                                .map(|j| {
+                                    let case = line_cases.jumper(line, j);
+                                    (
+                                        j.id.clone(),
+                                        ohl_line::jumper::solve_one_jumper(
+                                            line, library, case, shapes, j,
+                                        ),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
                         })
-                        .collect::<Vec<_>>()
+                    })
                 })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().unwrap_or_default())
-            .collect()
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|h| h.join().unwrap_or_default())
+                .collect()
+        })
     });
     let jumpers_time = jumpers_started.elapsed();
     Ok(ReferenceSolve {

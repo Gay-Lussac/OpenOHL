@@ -13630,6 +13630,29 @@ or three, L four or more. The phases, in order:
           limit at least twice the line's jumpers, the keys' memory
           measured at 12 000 and 50 000 pylons and said; a digest of the
           key (128 bits) only if that memory is too much.
+          **Decision (2026-12-11):** "okay but still keep a limit on the
+          list that can be set to avoid overflows" — built the same day, in
+          active development, not approved yet: the memo keeps about twice
+          the jumpers of the largest line solved (at least 20 000, the
+          limit before) under an upper limit set in *Calculation options*
+          (Memory, for every project on this computer) or with
+          `--jumper-cuts-kept` on the command line (1 000 000 by default),
+          and drops the least recently used eighth when full instead of
+          forgetting all; the setting shows what is kept and its memory and
+          says it changes only the time. The keys are kept as 128-bit
+          fingerprints of their text, measured at 2 000 and 12 000 pylons:
+          a key's text is 71–73 kB, so the 20 000 cuts kept before took
+          about 1.5 GB, the 12 000-pylon country's 43 041 cuts by their
+          text would take 3.1 GB; the memo takes 42–50 bytes per cut
+          (2.2 MB for those 43 041). The text written into a buffer and
+          hashed at once: fed to the hashes piece by piece, a case took
+          5 % longer. The same results at every limit, down to one
+          (tested on a branching country, two cases). At 12 000 pylons
+          the second weather case takes 31 s with the cuts kept (139 s
+          before, as long as from scratch: 141–144 s); at 2 000 pylons
+          4.4 s as before (its 6 471 cuts were within the 20 000), and
+          every case from scratch as long as before
+          ([performance](docs/development/performance.md#o17s-questions-30-and-31-the-cuts-kept-and-the-jumpers-solved-on-their-own-2026-12-11)).
       31. The jumpers solved outside a solve's lookups — in `ohl-loads`
           (`reference.rs` per jumper in threads, `lib.rs` for the support
           clamps) and `ohl_line::post` (the clamp moments) — call
@@ -13644,6 +13667,24 @@ or three, L four or more. The phases, in order:
           `post.rs`)? → yes: nothing changes on a scoped line; on a whole
           country it is the difference between minutes and hours for a
           structure's loads by the reference method.
+          **Decision (2026-12-11):** "yes go ahead for 31 too" — built the
+          same day, in active development, not approved yet: the loads'
+          reference solve opens the line's lookups once around its jumpers
+          and each of its threads takes them (`ohl_line::lookups::carried`
+          and `carry`, new), the structure loads open them for each solved
+          line's loads (the support clamps' jumpers, the jumper ends where
+          no section ends, the hinged posts) and the posts' loads
+          (`ohl_line::post::post_loads`) around their jumpers. The same
+          results bit for bit as with every lookup searched as before
+          (tested: the reference state's jumpers and sections, the support
+          clamps' loads by a jumper's length and by its sag, a post's loads
+          and clamp moment, and every jumper of a branching country). At
+          2 000 pylons the reference's 6 471 jumpers, side by side, took
+          46 s (7.2 ms per jumper) against 333 s searched as before
+          (51 ms), the same digest; the country's structure loads in one
+          case 1.9–2.1 s against 2.3 s (its jumpers all between sections: none
+          solved there), the same digest
+          ([performance](docs/development/performance.md#o17s-questions-30-and-31-the-cuts-kept-and-the-jumpers-solved-on-their-own-2026-12-11)).
   15. **A branch from an area of work** (asked 2026-12-09: "Also on the
       server I would like to be able to define an area of work to create a
       new branch an it would stop at the nearest tension pylons outside of

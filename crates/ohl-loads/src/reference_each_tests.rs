@@ -71,6 +71,35 @@ fn own() -> BTreeMap<String, String> {
     .collect()
 }
 
+/// The reference state's jumpers, solved side by side with the line's
+/// lookups opened once and taken by each thread (O17, item 14's question
+/// 31, 2026-12-11), are those solved with every lookup searched as before,
+/// bit for bit (and so are its sections): the example line, its sections
+/// in their own cases.
+#[test]
+fn the_reference_jumpers_as_searched() {
+    let (line, library, types, sections, weather) = example();
+    let budget = ohl_wirefe::default_fe_budget();
+    let solve = || {
+        let r = solve_reference_each_section(
+            &line,
+            &library,
+            &types,
+            &sections,
+            &weather,
+            &own(),
+            &budget,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!(!r.jumpers.is_empty());
+        format!("{:?}\n{:?}", r.jumpers, r.sections)
+    };
+    let looked = solve();
+    assert!(looked == ohl_line::lookups::searched(solve));
+}
+
 #[test]
 fn a_line_solved_in_its_sections_cases() {
     let (line, library, _, _, weather) = example();
