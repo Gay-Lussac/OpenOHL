@@ -269,3 +269,98 @@ fn a_route_merge_goes_into_the_mains_from_any_line() {
         BranchState::Merged
     );
 }
+
+/// R4 on the page's work: two more users, a grant on *works on branch*
+/// for one, main protected, the branch submitted for review naming the
+/// other, who approves its route.
+pub(super) fn route_rights(r: &mut crate::app::Ready) {
+    route_work(r);
+    for name in ["contractor", "checker"] {
+        op(
+            r,
+            "user",
+            Op::SetUser {
+                name: name.into(),
+                role: ohl_session::Role::Designer,
+            },
+        );
+    }
+    op(
+        r,
+        "grant",
+        Op::Grant {
+            grant: ohl_session::collab::Grant {
+                subject: "contractor".into(),
+                kinds: vec!["structure".into()],
+                branch: Some("works on branch".into()),
+                ..Default::default()
+            },
+        },
+    );
+    op(
+        r,
+        "protected",
+        Op::ProtectBranch {
+            name: MAIN.into(),
+            protected: true,
+        },
+    );
+    op(
+        r,
+        "submitted",
+        Op::SubmitRouteBranch {
+            name: "works on branch".into(),
+            reviewers: vec!["checker".into()],
+            note: String::new(),
+        },
+    );
+    let s = &mut r.model.editing.as_mut().unwrap().session;
+    s.decide_route_approval("checker", "works on branch", None, true, "clearances fine")
+        .unwrap();
+}
+
+#[test]
+fn members_and_approvals_through_the_routes_page() {
+    let mut h = harness("routes-rights");
+    let r = h.state_mut().ready().unwrap();
+    route_rights(r);
+    {
+        let s = r.model.session().unwrap();
+        let g = s.branch_grants(Some("works on branch")).unwrap();
+        assert_eq!(g.len(), 1);
+        assert_eq!(g[0].grant.routes, vec!["branch".to_owned()]);
+        let a = s.route_approvals("works on branch").unwrap();
+        assert!(
+            a.iter().all(|x| x.needed && x.approved == ["checker"]),
+            "{a:?}"
+        );
+    }
+    r.versions.show_page(Page::Routes);
+    r.versions.routes.show_rights("works on branch");
+    h.run_steps(8);
+    h.get_by_label("Members (1)");
+    h.get_by_label("approved");
+    // Taken back through the page's operation.
+    let r = h.state_mut().ready().unwrap();
+    op(
+        r,
+        "taken back",
+        Op::RevokeOnBranch {
+            name: "works on branch".into(),
+            id: 1,
+        },
+    );
+    let s = r.model.session().unwrap();
+    assert!(s.branch_grants(Some("works on branch")).unwrap().is_empty());
+    let acts: Vec<String> = s
+        .route_branch_audit(Some("works on branch"))
+        .unwrap()
+        .into_iter()
+        .map(|a| a.act)
+        .collect();
+    assert_eq!(
+        acts,
+        ["made", "granted", "submitted", "approved", "revoked"],
+        "{acts:?}"
+    );
+}

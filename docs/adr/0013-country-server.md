@@ -889,6 +889,41 @@ question 27) is kept, on the safe side: a library file or a line setting
 reaches every route that uses it, and the page now names the entries the
 changed objects use. Measured: [performance](../development/performance.md#versions-per-route-r3-what-this-branch-changes-2026-12-11).
 
+**R4 built 2026-12-11** (*Rights on branches*; in active development, not
+approved yet; [decision log](../development/decisions.md#2026-12-11-built-r4-of-the-versions-per-route-rights-on-branches-o17)).
+**The network's one function** (`ohl_session::rights`, phase 7's model
+kept): a scope may name a **branch** (and then a route: grants on a
+branch are given route by route, so widening it extends none); a target
+is asked on main, **on a branch** (`Target::OnBranch`) or is a branch's
+own acts (`Target::Branch`: see, work, give rights). On a branch a user
+holds (a) their grants on that branch, each **capped by the rights of
+who gave it**, compiled with it (a giver's rights changed: the cap with
+them at the next compilation, which every change of the rights makes; a
+cycle of givers or more than four gives nothing), (b) the maker's own
+grants, (c) the grants of route and network admins (`manage_rights`) on
+what they cover; a grant on a branch never covers a target on main or on
+another branch; denies of no branch apply on every branch. Who gives
+(`may_give_on_branch`): the maker or who manages rights on the route
+named; who approves a route (`may_approve`): `review` on it on the
+branch, never the maker; the routes needing approval: the built or
+protected ones changed. Property-tested over random roles, givers and
+assignments. The network's store refuses a scope on a branch until R5
+(no column yet), and the operations on branches over routes stay
+refused on a network's server (R2's question 28). **A project file**
+(`ohl_session::branch_rights`): its three roles and edit grants kept; a
+grant may name a branch and its routes; the maker, admins and members
+work on a branch, nobody else; a member's command decided by their
+grants on the branch (kinds, objects, area as it runs; its objects'
+routes before and after it from a trial taken back), capped by the
+giver's rights read at each use; widening extends no grant (asked, then
+extended one by one); **approvals per route** into a protected main
+(per branch, route and the branch head's route tree: a later commit
+lapses only the routes whose part changed; never the maker nor the one
+merging; an admin merges alone); every act audited. Property-tested over
+random grants, roles, widenings, commands, commits and merges. The
+security review's section:
+[server security review](../development/server-security-review.md#rights-on-branches-over-routes-o17-r4-2026-12-11).
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems

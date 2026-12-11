@@ -266,6 +266,7 @@ fn point_changes_follow_the_area_granted_and_admin_rollback() {
                 [X0 - 100.0, 1_201_000.0],
             ]),
             note: String::new(),
+            ..Default::default()
         },
     )
     .unwrap();
