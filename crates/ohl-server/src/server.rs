@@ -358,6 +358,15 @@ pub(crate) enum NetAsk {
         model: String,
         route: String,
     },
+    /// O17, R5: the branches over routes of a model.
+    RouteBranches {
+        model: String,
+    },
+    /// O17, R5: a branch's changes for a map.
+    BranchOverlay {
+        model: String,
+        branch: String,
+    },
     /// Phase 10: a check on a working set, its neighbours pulled in.
     Check {
         id: u64,
@@ -2418,6 +2427,8 @@ pub(crate) async fn dispatch(
         | ClientMsg::WorkingSets
         | ClientMsg::MyRights
         | ClientMsg::RouteDetail { .. }
+        | ClientMsg::RouteBranches { .. }
+        | ClientMsg::BranchOverlay { .. }
         | ClientMsg::Check { .. }
         | ClientMsg::ExportWorkingSet { .. }
         | ClientMsg::ImportBundle { .. }
@@ -2446,6 +2457,12 @@ pub(crate) async fn dispatch(
         ClientMsg::MyRights => net_ask(jobs, client, user, NetAsk::MyRights).await?,
         ClientMsg::RouteDetail { model, route } => {
             net_ask(jobs, client, user, NetAsk::RouteDetail { model, route }).await?
+        }
+        ClientMsg::RouteBranches { model } => {
+            net_ask(jobs, client, user, NetAsk::RouteBranches { model }).await?
+        }
+        ClientMsg::BranchOverlay { model, branch } => {
+            net_ask(jobs, client, user, NetAsk::BranchOverlay { model, branch }).await?
         }
         ClientMsg::Check {
             id,

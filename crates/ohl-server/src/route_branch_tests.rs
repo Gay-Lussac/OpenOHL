@@ -151,7 +151,7 @@ fn rows(url: &str, line: &str) -> BTreeMap<(String, String), String> {
 
 #[test]
 fn branches_over_routes_on_the_server() {
-    let Some((_cluster, url)) = one_model("rbranch", 400) else {
+    let Some((cluster, url)) = one_model("rbranch", 400) else {
         return;
     };
     let m = model(&url, "CH");
@@ -172,6 +172,8 @@ fn branches_over_routes_on_the_server() {
     add_user(&net, "dan", "designer", route_scope(&r1));
     add_user(&net, "cleo", "viewer", route_scope(&r2));
     add_user(&net, "rita", "checker", route_scope(&r1));
+    add_user(&net, "vic", "viewer", route_scope(&r1));
+    add_user(&net, "zed", "viewer", route_scope(&r2));
     drop(net);
     let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
     let mut n = 0u64;
@@ -312,7 +314,91 @@ fn branches_over_routes_on_the_server() {
     drop(rita);
     let rita = join(&server, "rita");
     ask(&rita, &mut n, MAIN, decide("work", true)).unwrap();
+    // The branches and their refs per route, and the map's overlay, to
+    // who sees them (R5's protocol, additive); not to zed (route 2 only).
+    let branches = |j: &Joined| {
+        j.link
+            .send(ClientMsg::RouteBranches { model: "CH".into() })
+            .unwrap();
+        match pump(j, &mut Vec::new(), |m| {
+            matches!(m, ServerMsg::RouteBranches { .. })
+        })
+        .pop()
+        {
+            Some(ServerMsg::RouteBranches { result, .. }) => result.unwrap(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let overlay = |j: &Joined| {
+        j.link
+            .send(ClientMsg::BranchOverlay {
+                model: "CH".into(),
+                branch: "work".into(),
+            })
+            .unwrap();
+        match pump(j, &mut Vec::new(), |m| {
+            matches!(m, ServerMsg::BranchOverlay { .. })
+        })
+        .pop()
+        {
+            Some(ServerMsg::BranchOverlay { result, .. }) => result,
+            other => panic!("{other:?}"),
+        }
+    };
+    let rows_b = branches(&ben);
+    let work = rows_b.iter().find(|b| b.name == "work").unwrap();
+    assert_eq!((work.maker.as_str(), work.state.as_str()), ("ben", "open"));
+    assert_eq!(work.routes.len(), 1);
+    assert_eq!(work.routes[0].route, r1);
+    assert!(work.routes[0].base.is_some() && !work.routes[0].merged);
+    assert!(work.waiting.is_empty(), "{:?}", work.waiting);
+    let o = overlay(&ben).unwrap();
+    let t1 = o
+        .objects
+        .iter()
+        .find(|x| x.kind == "structure" && x.id == s1)
+        .expect("the structure moved on the branch");
+    assert_eq!(t1.how, "changed");
+    let b = t1.bounds.unwrap();
+    assert!(
+        b[0] <= p1[0] + 0.6 + 1e-6 && b[2] >= p1[0] + 0.6 - 1e-6,
+        "{b:?}"
+    );
+    let zed = join(&server, "zed");
+    assert!(branches(&zed).iter().all(|b| b.name != "work"));
+    let e = overlay(&zed).unwrap_err();
+    assert_eq!(e, ohl_session::rights::HIDDEN_REFUSAL);
+    // A replica of route 1 (vic's working set) told the merge's rows.
+    let file = cluster.scratch().join("vic.ohl");
+    let vic = join_network(
+        &server.invitation_for("vic"),
+        "vic",
+        &NetJoin {
+            working_set: Some(ohl_session::working_set::WorkingSetSpec {
+                name: String::new(),
+                model: "CH".into(),
+                picks: vec![ohl_session::working_set::Pick::Route { route: r1.clone() }],
+            }),
+            file: Some(file),
+            ..NetJoin::default()
+        },
+        &mut |_| {},
+    )
+    .unwrap();
     ask(&ben, &mut n, "work", merge("work")).unwrap();
+    let got = pump(
+        &vic,
+        &mut Vec::new(),
+        |m| matches!(m, ServerMsg::Rows(r) if r.user.as_deref() == Some("ben")),
+    );
+    let Some(ServerMsg::Rows(r)) = got.last() else {
+        panic!("{got:?}")
+    };
+    assert!(
+        r.what.as_deref().is_some_and(|w| w.contains("work")),
+        "{:?}",
+        r.what
+    );
     let main = rows(&url, MAIN);
     let t: serde_json::Value =
         serde_json::from_str(&main[&("structure".to_owned(), s1.clone())]).unwrap();
@@ -633,4 +719,25 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
         accepted > 10 && refused > 5,
         "{accepted} accepted, {refused} refused"
     );
+}
+
+/// R5's protocol is additive (protocol 4 kept): the messages an older
+/// client sends and reads keep their form, and the new ones are only
+/// answers to its own questions (a client that never asks never gets
+/// one; the scenario above runs on the older messages alone besides).
+#[test]
+fn older_clients_messages_keep_their_form() {
+    for old in [
+        r#"{"type":"route_detail","model":"CH","route":"L001"}"#,
+        r#"{"type":"request_on","id":3,"model":"CH","op":{"op":"merge_route_branch","name":"work","routes":null,"message":null,"choices":{}},"line":"main"}"#,
+        r#"{"type":"working_sets"}"#,
+    ] {
+        let m: ClientMsg = serde_json::from_str(old).unwrap();
+        assert_eq!(serde_json::to_string(&m).unwrap(), old);
+    }
+    let old = r#"{"type":"route_detail","model":"CH","result":{"Err":"no"}}"#;
+    let m: ServerMsg = serde_json::from_str(old).unwrap();
+    assert_eq!(serde_json::to_string(&m).unwrap(), old);
+    let new = serde_json::to_string(&ClientMsg::RouteBranches { model: "CH".into() }).unwrap();
+    assert_eq!(new, r#"{"type":"route_branches","model":"CH"}"#);
 }
