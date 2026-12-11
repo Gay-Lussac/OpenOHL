@@ -1070,7 +1070,7 @@ impl ProfileView {
                     dot(q, 1.2, egui::Color32::from_rgb(120, 150, 110));
                 }
             }
-            // The LiDAR points (classes hidden in Line › Terrain › LiDAR classes
+            // The LiDAR points (classes hidden in Project › Terrain › LiDAR classes
             // shown left out), one per pixel and class colour.
             let lidar = &built.lidar;
             let from = lidar.partition_point(|p| p.0[0] < s0);
@@ -1353,7 +1353,7 @@ impl ProfileView {
         let Frame { rect, s0, s1, .. } = *fr;
         let to_screen = fr.to_screen();
         let d = &self.drawing.as_ref().expect("built").1.drawing;
-        // Coloured and coded as Line › Sections › Display options say (made
+        // Coloured and coded as Project › Sections › Display options say (made
         // again when the view, the selection or the styles change).
         let display = &model.section_display;
         let arrows = display.direction[crate::annotations::View::Profile as usize];
@@ -1412,7 +1412,7 @@ impl ProfileView {
         if let Some((_, shapes)) = &self.wires {
             painter.extend(shapes.iter().cloned());
         }
-        // Section labels and sags (Line › Sections › Display options), on this
+        // Section labels and sags (Project › Sections › Display options), on this
         // route's traces of the spans.
         paint_span_notes(painter, rect, model, case, &d.wires, to_screen);
     }
@@ -2167,7 +2167,7 @@ pub fn ratio_menu(ui: &mut egui::Ui, ratio: &mut Option<f64>) -> bool {
 /// that shows.
 const NOTE_MARGIN_PX: f32 = 2000.0;
 
-/// The section labels and sags (Line › Sections › Display options) on
+/// The section labels and sags (Project › Sections › Display options) on
 /// the route's traces of the spans, `wires`: a note at each trace's point
 /// at mid-station, overlapping ones left out ([`span_notes`]).
 fn paint_span_notes(

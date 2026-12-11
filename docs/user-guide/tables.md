@@ -13,10 +13,10 @@ calculation behind its values.
 
 | Table | Menu | Section |
 |---|---|---|
-| Structures, Strings, Insulator assemblies, String shapes | Line › Structures | [Structures](#the-structures-table), [Strings](#the-strings-table), [Insulator assemblies](#the-insulator-assemblies-table), [String shapes](#the-string-shapes-table) |
-| Sections, Jumpers, Span points and loads, Point and spread load types, Spacers, Electrical systems, Conductor paths, Circuits | Line › Sections | [Sections](#the-sections-table), [Jumpers](#the-jumpers-table), [Span points and loads](#the-span-points-and-loads-table), [Point and spread load types](#the-point-and-spread-load-types-table), [Spacers](#the-spacers-table), [Electrical systems](#the-electrical-systems-table), [Conductor paths](#the-conductor-paths-table), [Circuits](#the-circuits-table) |
-| Routes, Alignments, Alignment points | Line › Terrain | [Routes](#the-routes-table), [Alignments](#the-alignments-table), [Alignment points](#the-alignment-points-table) |
-| Weather cases | Line › Criteria › Weather cases | [The Weather cases table](#the-weather-cases-table) |
+| Structures, Strings, Insulator assemblies, String shapes | Project › Structures | [Structures](#the-structures-table), [Strings](#the-strings-table), [Insulator assemblies](#the-insulator-assemblies-table), [String shapes](#the-string-shapes-table) |
+| Sections, Jumpers, Span points and loads, Point and spread load types, Spacers, Electrical systems, Conductor paths, Circuits | Project › Sections | [Sections](#the-sections-table), [Jumpers](#the-jumpers-table), [Span points and loads](#the-span-points-and-loads-table), [Point and spread load types](#the-point-and-spread-load-types-table), [Spacers](#the-spacers-table), [Electrical systems](#the-electrical-systems-table), [Conductor paths](#the-conductor-paths-table), [Circuits](#the-circuits-table) |
+| Routes, Alignments, Alignment points | Project › Terrain | [Routes](#the-routes-table), [Alignments](#the-alignments-table), [Alignment points](#the-alignment-points-table) |
+| Weather cases | Project › Criteria › Weather cases | [The Weather cases table](#the-weather-cases-table) |
 
 The menus' entries are named *Structures table*, *Sections table* and so
 on; each can be put on the quick bar.
@@ -77,7 +77,7 @@ Every table works the same way. Its controls, top to bottom:
 
 ## The Structures table
 
-Line › Structures › **Structures table**: one row per structure — where
+Project › Structures › **Structures table**: one row per structure — where
 it stands, what it is, the soil and earthing measured at it, its local
 conditions and the load cases it takes. The same values are in its
 [Add structure / Placement…](tools-structures.md#add-structure) window
@@ -119,7 +119,7 @@ check's wind and ice on the spans next to the structure only.
 
 ## The Strings table
 
-Line › Structures › **Strings table**: one row per string (the
+Project › Structures › **Strings table**: one row per string (the
 attachments of the structures and what hangs on them). The same values
 as [Edit on a string](tools-general.md#edit-on-a-string).
 
@@ -156,7 +156,7 @@ string](tools-general.md#edit-on-a-string)).
 
 ## The Insulator assemblies table
 
-Line › Structures › **Insulator assemblies table**: the insulator assemblies
+Project › Structures › **Insulator assemblies table**: the insulator assemblies
 strings are labelled with, and how many strings use each. An entry
 changed changes **every string with its label** (a new length moves their
 wire points); a used entry deleted is confirmed first, and its strings
@@ -198,7 +198,7 @@ The same assemblies file by file, with their volumes, are edited in the
 
 ## The String shapes table
 
-Line › Structures › **String shapes table**: one row per shape on an
+Project › Structures › **String shapes table**: one row per shape on an
 insulator assembly — the clamp, yoke, horns and grading rings the
 internal clearances measure to. Every string with the assembly's label
 carries them; each Apply writes the assemblies changed (one undo).
@@ -233,7 +233,7 @@ whose strings carry the assembly.
 
 ## The Sections table
 
-Line › Sections › **Sections table**: one row per section — its wire,
+Project › Sections › **Sections table**: one row per section — its wire,
 circuit and system, its bundle, how it is strung, where it is drawn and
 the results in its display cases. The same values as [Edit on a
 section](tools-general.md#edit-on-a-section-a-span).
@@ -263,7 +263,7 @@ section](tools-general.md#edit-on-a-section-a-span).
 | **Display [°C]** | °C | its first display case's temperature | any | Its conductor temperature for display (e.g. at the time of a scan), in its own conditions; still air without ice when the case has none ([theory](../theory/structure-flexibility.md#each-section-in-its-own-case)). |
 | **H [kN]** | kN | — | above 0 (a target) | Horizontal tension of its first span in each display case (`12.31 / 9.87`; *above RTS* where a span exceeds the wire's rated strength at its most tensioned support). One number typed is a **target** in the first display case: the condition giving it is found for the section alone; where the line's solve (shared strings or spacers, flexible structures) gives another value beyond the rounding, the message after Apply says the value reached ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)). |
 | **Max sag [m]** | m | — | above 0 (a target) | The largest sag of its spans in each display case; one number typed: a target, as H. |
-| **Calculation** | — | Initial, FE | Initial, Creep, Load, Max Sag; RS or FE (`Creep RS`) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method)); Creep and Load use Line › Criteria › Creep-Stretch. |
+| **Calculation** | — | Initial, FE | Initial, Creep, Load, Max Sag; RS or FE (`Creep RS`) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method)); Creep and Load use Project › Criteria › Creep-Stretch. |
 | **Colour** | — | its phase's (dimmed) | `#rrggbb` | Display colour; every section of its conductor path takes it. |
 | **Description** | — | none | free text | |
 | **Local winds** | — | the case's wind everywhere | spans and factors: `2–4: 1.2; 6: 0.7` | Spans whose wind is the case's times a factor, in every case with wind ([Local winds per span](weather.md#local-winds-per-span), [theory](../theory/wirefe.md#local-winds-per-span)). |
@@ -275,7 +275,7 @@ spans the factors name are those of the points as they are.
 
 ## The Jumpers table
 
-Line › Sections › **Jumpers table**: one row per jumper. The same values
+Project › Sections › **Jumpers table**: one row per jumper. The same values
 as [Edit on a jumper](tools-general.md#edit-on-a-jumper), whose window
 also holds its suspension strings.
 
@@ -304,7 +304,7 @@ also holds its suspension strings.
 
 ## The Span points and loads table
 
-Line › Sections › **Span points and loads table**: one row per point on
+Project › Sections › **Span points and loads table**: one row per point on
 the sections' spans and on the jumpers, and one per spread load. Points
 and spreads are added with the [Add on span](tools-wires.md#add-on-span)
 tool (+ Add row is greyed); their values are typed here. Deleting a
@@ -340,7 +340,7 @@ window's.
 
 ## The Point and spread load types table
 
-Line › Sections › **Point and spread load types table**: the templates
+Project › Sections › **Point and spread load types table**: the templates
 shipped with OpenOHL and the project's own types, which the Add on span
 tool offers. A template changed (or a type added) is kept as the
 project's own, in the project's library file; the project's copy deleted
@@ -369,7 +369,7 @@ spans keep their values (their row in Span points and loads).
 
 ## The Spacers table
 
-Line › Sections › **Spacers table**: one row per interphase spacer (added
+Project › Sections › **Spacers table**: one row per interphase spacer (added
 with Add string between two span points; + Add row is greyed), with its
 force and state in the weather case shown. The same values as [Edit on a
 spacer](tools-general.md#edit-on-a-spacer).
@@ -400,7 +400,7 @@ the clearance checks take the spacers in their own cases.
 
 ## The Electrical systems table
 
-Line › Sections › **Electrical systems table**: one row per electrical
+Project › Sections › **Electrical systems table**: one row per electrical
 system — the voltage, frequency, phases and currents the sections of a
 conductor path carry.
 
@@ -416,7 +416,7 @@ conductor path carry.
 | **Insulation** | — | high (dimmed) | high, low | Read by Internal clearances only: a rule with the condition *insulation low* (or *high*) applies to the conductors of the systems of that level ([rules](internal-clearances.md#every-field-of-a-rule)); no values of a standard are attached to it. |
 | **Hz** | Hz | none (DC) | a number | Frequency (AC). |
 | **Phases** | — | refused | at least one label, separated by spaces (`L1 L2 L3`) | The phase labels; their angles are kept by position. |
-| **Line codes** | — | by place | per phase: `-` solid, else dots and dashes (`- .- .--`) | How each phase is drawn when wires are coloured by system (Line › Sections › Display options); fewer: the rest by place. Display only. |
+| **Line codes** | — | by place | per phase: `-` solid, else dots and dashes (`- .- .--`) | How each phase is drawn when wires are coloured by system (Project › Sections › Display options); fewer: the rest by place. Display only. |
 | **Colour** | — | by its place (dimmed) | `#rrggbb` | Display colour when wires are coloured by system. |
 | **Sections** | — | — | derived | Sections given this system. |
 | **Description** | — | none | free text | |
@@ -426,7 +426,7 @@ conductor path carry.
 
 ## The Conductor paths table
 
-Line › Sections › **Conductor paths table**: one row per conductor path,
+Project › Sections › **Conductor paths table**: one row per conductor path,
 made from the connections — sections joined by jumpers or a shared
 attachment. Rows are neither added nor deleted here: they follow the
 line. A value typed in a row goes on **all the path's sections** (listed
@@ -453,7 +453,7 @@ back, its jumpers turn to point along it.
 
 ## The Circuits table
 
-Line › Sections › **Circuits table**: one row per [circuit](line-file.md#circuits)
+Project › Sections › **Circuits table**: one row per [circuit](line-file.md#circuits)
 — the conductor paths that form one circuit, e.g. the three phases of
 *North*. Every Apply is one command. Files written before circuits were
 objects are read into one circuit per name on their sections, results
@@ -480,7 +480,7 @@ A circuit deleted leaves its paths in no circuit (confirmed).
 
 ## The Routes table
 
-Line › Terrain › **Routes table**: one row per route, a path of the line
+Project › Terrain › **Routes table**: one row per route, a path of the line
 made of alignments. See [Routes and
 alignments](desktop-app.md#routes-and-alignments). A route whose results
 are out of date (a tower it shares changed by a user working without
@@ -499,7 +499,7 @@ it) is said above the table.
 
 ## The Alignments table
 
-Line › Terrain › **Alignments table**: one row per alignment, each on
+Project › Terrain › **Alignments table**: one row per alignment, each on
 one route, in their order. Above the table: **+ New route…** and
 **Create the route** (an alignment needs a route; with none, the table
 says so). Right-click ⤴: **Reverse this alignment** (its points in the
@@ -528,7 +528,7 @@ staking table, the profile's axis); no calculation result changes.
 
 ## The Alignment points table
 
-Line › Terrain › **Alignment points table**: one row per point and
+Project › Terrain › **Alignment points table**: one row per point and
 alignment it is on (its place there), and one for a point on no
 alignment. Above the table: **Alignment** chooses the rows shown (*all*,
 one alignment, *(on no alignment)*). The profile view follows these
@@ -552,7 +552,7 @@ point](tools-general.md#edit-on-an-alignment-point).
 
 ## The Weather cases table
 
-Line › Criteria › **Weather cases**: every weather case of the project,
+Project › Criteria › **Weather cases**: every weather case of the project,
 one row each, with **Add the default cases…** above it. It has its own
 page, opened by its **Weather cases table: user guide ↗**: [The Weather
 cases window](weather-cases-window.md) — every column (**#**, **Name**,

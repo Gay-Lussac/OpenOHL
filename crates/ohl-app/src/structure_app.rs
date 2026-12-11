@@ -198,9 +198,9 @@ pub fn arguments(
 /// Why a line without load cases sends no values. It begins with
 /// [`ohl_structure_loads::NO_LOAD_CASE_FILE`]: OHL-Structure then says
 /// plainly that the project has no load cases.
-pub const NO_CASES: &str = "no load case file: add load cases in Line › Structures › Load \
-    cases… (or from a design-code plugin: Line › Criteria › Design code…); each structure takes \
-    those of its groups (Line › Structures › Load cases per group…)";
+pub const NO_CASES: &str = "no load case file: add load cases in Project › Structures › Load \
+    cases… (or from a design-code plugin: Project › Criteria › Design code…); each structure takes \
+    those of its groups (Project › Structures › Load cases per group…)";
 
 /// What the line's structure loads are computed from: a copy of the
 /// line, its cables, weather and load cases (taken on the main thread,
@@ -242,7 +242,7 @@ pub fn line_load_cases(model: &Model) -> Vec<ohl_loads::LoadCase> {
 }
 
 impl LineInputs {
-    /// The model as it is now, at the line's calculation level (Line ›
+    /// The model as it is now, at the line's calculation level (Project ›
     /// Criteria › Calculation options). (Tests; the app passes the
     /// Structure loads window's choices, [`LineInputs::of_with`].)
     #[cfg(test)]

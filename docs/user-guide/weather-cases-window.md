@@ -3,7 +3,7 @@
 *Built, in active development, not approved yet* (decided 2026-11-15: "make
 it as for the checks with an explanation page of what's done where").
 
-**Line › Criteria › Weather cases** opens every weather case of the
+**Project › Criteria › Weather cases** opens every weather case of the
 project in one table: a wire temperature, ice and wind per row. This page
 says what each column holds and **where each value is used** in the
 program. The file itself (`.ohlwc`, its fields and units) is described in
@@ -60,7 +60,7 @@ and solves the model again; ⌘Z puts the file back. A project without a
 case file (the default 15 °C case) takes new cases here: **+ Add row**,
 then **Apply** writes its first case file (the 15 °C case and those
 added) and keeps it in the project. A line file opened without a
-project: make a file in the Weather cases library editor (Line ›
+project: make a file in the Weather cases library editor (Project ›
 Criteria) and choose **Use for the model**.
 
 ## Where each value is used
@@ -123,9 +123,9 @@ cases with wind).
 
 | Menu | What |
 |---|---|
-| Line › Criteria › Weather cases | this table |
-| Line › Criteria › Merge duplicate weather cases… | cases with the same weather under other names merged into one, everything naming them following; cases the wind's direction alone keeps apart (e.g. a wind from 90° and from 270°, or a case without a direction and one with its own) are not offered — listed under the groups with their directions |
-| Line › Criteria › Weather case groups… | named groups of cases, picked as one in the checks' case lists ([Groups of cases](weather.md#groups-of-cases)) |
+| Project › Criteria › Weather cases | this table |
+| Project › Criteria › Merge duplicate weather cases… | cases with the same weather under other names merged into one, everything naming them following; cases the wind's direction alone keeps apart (e.g. a wind from 90° and from 270°, or a case without a direction and one with its own) are not offered — listed under the groups with their directions |
+| Project › Criteria › Weather case groups… | named groups of cases, picked as one in the checks' case lists ([Groups of cases](weather.md#groups-of-cases)) |
 | View › Display weather cases | the cases shown, each named with its wind (e.g. *high wind — from the right (90°)*); every case with wind drawn from both sides (2026-11-16): as it is (without a direction from the right, 90°; with its own direction as given) and its mirror about the line (across: the other side; at an angle θ: 360° − θ) — once when the mirror is the same wind (0°, 180°) or another case shown is the mirror |
 
 ## On the safe side

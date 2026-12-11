@@ -23,7 +23,7 @@ ground.
    ![The first steps window: Create the route or
    Later](../images/tutorial/tutorial-first-steps.png)
 
-5. Choose **Line › Terrain › Terrain surfaces (TIN)…**.
+5. Choose **Project › Terrain › Terrain surfaces (TIN)…**.
 6. Click **Import…** and choose `starter-survey.csv` (in your project's
    folder).
 
@@ -49,7 +49,7 @@ between about 494 and 512 m.
 The project file keeps the line and copies of the starter's libraries;
 the survey and the structure templates are copied beside it. This
 tutorial uses the starter's five weather cases; the default cases are
-for checking design codes (**Add the default cases…** in Line › Criteria
+for checking design codes (**Add the default cases…** in Project › Criteria
 › Weather cases adds them later). The survey points became a terrain
 surface, and that surface is **the ground**: every drawing and check
 measures from it. It comes first so that the alignment points take

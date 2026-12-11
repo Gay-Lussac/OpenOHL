@@ -641,7 +641,7 @@ pub fn ui(
                                 "The default weather cases of those names are added to the \
                                  project's weather case file at once (its own change, one undo \
                                  step; a weather case of the same name is never replaced); \
-                                 unticked, add them yourself in Line › Criteria › Weather cases \
+                                 unticked, add them yourself in Project › Criteria › Weather cases \
                                  › Add the default cases…",
                             )
                             .changed()
@@ -854,7 +854,7 @@ fn case_ui(
             .response
             .labelled_by(l.id)
             .on_hover_text(
-                "Only the project's weather cases (Line › Criteria › Weather cases): a load \
+                "Only the project's weather cases (Project › Criteria › Weather cases): a load \
                  case naming another is refused when the loads are computed",
             );
     });
@@ -1114,7 +1114,7 @@ pub const APPLIES_HELP: (&str, &str) = (
      the case picks it in the case's own list: it takes the case on top of its groups' cases. \
      Unticking one picked here takes it out; unticking one that gets the case through a group's \
      rule, a group it is picked in, or by being in no group excludes it here: exactly this case \
-     leaves it, nothing else changes — or change the rule in Line › Structures › Load cases per \
+     leaves it, nothing else changes — or change the rule in Project › Structures › Load cases per \
      group. An exclusion is shown here, in the groups window (the own list) and in the \
      Structures table. Press and drag across rows to give them all one state, shift-click for a \
      range; All, None and Invert act on the rows shown (the search filters them). Each change is \
@@ -1340,7 +1340,7 @@ fn applies_to_ui(
         let excluded = sets.excluded(k);
         ui.label(
             egui::RichText::new(format!(
-                "Its own list: {} picked here{}{} — also in Line › Structures › Load cases per \
+                "Its own list: {} picked here{}{} — also in Project › Structures › Load cases per \
                  group as \"{name} (own list)\".",
                 picked.len(),
                 if picked.is_empty() {

@@ -45,7 +45,7 @@ field.
 ### 2. The voltages and the charges
 
 Each circuit is at a voltage between phases (kV, rms): by default its
-system's **highest operating voltage** (Line › Sections › Electrical
+system's **highest operating voltage** (Project › Sections › Electrical
 systems, column **max kV**, your value), else its nominal voltage —
 lower, so **not on the safe side**, and said. From the voltages, the
 charge per metre of every wire follows at each cross-section along the
@@ -268,7 +268,7 @@ circuit (*assign the systems*), every circuit is voltage-free, the page
 has nothing to compute (*no span ticked*, *no cut asked: + station…*,
 *no span with Volume ticked*), and **when the page's floor would need
 more memory than one calculation may take**: the memory is a setting of
-the application, Line › Calculation options… › *Memory one calculation
+the application, Project › Calculation options… › *Memory one calculation
 may take* (2 GB by default, offered up to three quarters of this
 computer's memory).
 

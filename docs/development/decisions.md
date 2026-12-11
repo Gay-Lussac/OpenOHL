@@ -8,6 +8,53 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R6a of the versions per route, what users see in OHL-Design; O17)
+
+**Decision (2026-12-11):** "yes bring it forward right after R4 and also
+the Line tab should be removed and called Project as it might have
+multiple routes or only part of them based on the exports made or the
+project" — R6's OHL-Design part (item 7 of the plan) is built right after
+R4, before R5; the menu **Line** is named **Project**: a project may hold
+several routes, or parts of them, as the exports made give it. Asked
+again the same day: "i mean not removed from the app but renamed" —
+nothing in the menu is removed or moved; only its name and its words
+change.
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R4's questions 34 to 37 as recommended:
+
+- **34.** The model's own history (library files, the line's settings)
+  stays in every merge group. Revisited after library sets per route (C3's
+  question 16, built the same day): a route's own library entries are kept
+  as library objects naming the routes that read them, and library objects
+  are counted in the model's own history, so a change to one still joins
+  every group — on the safe side, a reviewer of `model` sees it once.
+  Counting such entries on the routes they name (a narrower group) is a
+  change of the route histories, left for R5 with the server's refs per
+  route.
+- **35.** A member's command run twice in a project file (21 ms against
+  6.4 ms for its maker at 12 000 pylons) is accepted; the server (R5) reads
+  the routes after a command from its index.
+- **36.** No protection per route in a project file: its main is protected
+  as a whole and every route a branch changed needs its approval; on a
+  network the built routes are guarded (R5).
+- **37.** No session schema step for the rights on branches: a project
+  file's rights are as strong as the file (ADR-0005), and the builds
+  before R4 are pre-releases; said in the data model.
+
+**Decision (2026-12-11):** "also the go to tool should have a search
+option where we can enter a pylon number in addition to the current list
+in case projects get too big" — the Go to structure window gains a search
+field above its list (built with R6a, below).
+
+Built, in active development, not approved yet (ROADMAP O17, R6a):
+
+- **Project, not Line**: the OHL-Design menu of the project's data
+  (Terrain, Structures, Sections, Criteria) is named **Project**; its
+  entries and every menu path of the user guide, the help and the messages
+  follow (*Project › Criteria › Calculation options*…). Words of
+  engineering (line angle, along the line, transmission line) stay.
+
 ## 2026-12-11 (built: R4 of the versions per route, rights on branches; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

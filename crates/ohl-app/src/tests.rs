@@ -80,7 +80,7 @@ pub(crate) use types_drawings::*;
 use window::*;
 
 /// Opens `menu` of the menu bar, then its submenu `sub` (hovered): the
-/// menus by task (OHL-Design UI review, 2026-10-26), e.g. Line ›
+/// menus by task (OHL-Design UI review, 2026-10-26), e.g. Project ›
 /// Terrain, Edit › Tools, File › Plugins.
 pub(crate) fn submenu(h: &mut Harness<'_, App>, menu: &str, sub: &str) {
     h.get_by_label(menu).click();
@@ -96,9 +96,9 @@ pub(crate) fn open_model(h: &mut Harness<'_, App>) {
     h.run_steps(3);
 }
 
-/// Opens Line › `sub` (Terrain, Structures, Sections, Criteria).
+/// Opens Project › `sub` (Terrain, Structures, Sections, Criteria).
 pub(crate) fn line_menu(h: &mut Harness<'_, App>, sub: &str) {
-    submenu(h, "Line", sub);
+    submenu(h, "Project", sub);
 }
 
 pub(crate) fn root() -> PathBuf {

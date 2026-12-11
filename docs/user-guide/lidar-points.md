@@ -13,8 +13,8 @@ development (not approved yet).
 |---|---|
 | [Import LAS/LAZ](#import-laslaz) | File › Import › LiDAR points (LAS/LAZ)… |
 | [Export LAS/LAZ](#export-laslaz) | File › Export › LiDAR points (LAS/LAZ)… |
-| [Survey data display options](#survey-data-display-options) | Line › Terrain › Survey data › Survey data display options… |
-| [Class colours](#class-colours) | Line › Terrain › Survey data › Class colours… |
+| [Survey data display options](#survey-data-display-options) | Project › Terrain › Survey data › Survey data display options… |
+| [Class colours](#class-colours) | Project › Terrain › Survey data › Class colours… |
 | [LiDAR point(s)](#editing-lidar-points) | the Edit tool on a LiDAR point, or a box or lasso round many |
 
 ## Import LAS/LAZ
@@ -57,7 +57,7 @@ Each file's horizontal and vertical systems are read from its header —
 the WKT record of LAS 1.4, else the GeoTIFF keys of older files (the
 projected system, else the geographic one, and the vertical one) — and
 compared with the project's: its line's coordinate system and height
-datum ([Line › Terrain › Coordinate system › Define…](coordinates.md#coordinate-system-define);
+datum ([Project › Terrain › Coordinate system › Define…](coordinates.md#coordinate-system-define);
 a compound `EPSG:2056+5728` gives both).
 
 | The file names | What happens |

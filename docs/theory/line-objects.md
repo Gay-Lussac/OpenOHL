@@ -39,7 +39,7 @@ moments and the conductor's torsional stiffness.
 | **Holds** | The end of a **jumper** that starts from the wire. | One end of an **interphase spacer**. |
 | **Mounted on** | A **span point** of a section's span, or a **point of another jumper** (a jumper on a jumper). | A **span point** of a section's span **only**: a spacer joins span points of two conductors of the same span. |
 | **Not on** | A jumper's support clamp: that clamp is held up by strings (it holds the jumper up, it does not start one). | A **jumper point**: refused, a spacer has nothing there to end on. |
-| **Force it passes** | The jumper's force at its end: its own pull solved in passes (*the full loop*, the default), or its weight, ice and wind up to its first support (*one calculation*), Line › Criteria › Calculation options ([Jumpers on taps](jumpers.md#jumpers-on-taps)). | The spacer's axial force: tension, or compression up to its compression limit (flagged beyond it); half the spacer's weight and wind at each end. |
+| **Force it passes** | The jumper's force at its end: its own pull solved in passes (*the full loop*, the default), or its weight, ice and wind up to its first support (*one calculation*), Project › Criteria › Calculation options ([Jumpers on taps](jumpers.md#jumpers-on-taps)). | The spacer's axial force: tension, or compression up to its compression limit (flagged beyond it); half the spacer's weight and wind at each end. |
 | **Solved** | The section by finite elements (a span with a tap is not solved by the ruling span); the tap jumper given by its length, or rigid. The jumpers hanging on a jumper are solved after it. | The two sections by finite elements, solved together with their spacers. |
 | **Made with** | Add on span (object: a tap clamp), then Add jumper from it. | Add string between two span points; a bare end point gets the project library's spacer clamp. |
 
@@ -82,7 +82,7 @@ the whole bundle and its values are the whole bundle's (as before
 
 - The tap clamp and spacer clamp templates are ticked; the bodies (a
   marker ball sits on one subconductor) are not. Each type's tick is
-  changed in the library (Line › Sections › Point and spread load types,
+  changed in the library (Project › Sections › Point and spread load types,
   *load on*), each object's in its window or the Span points and loads
   table.
 - **Conservative:** each subconductor's clamp takes the **full wind

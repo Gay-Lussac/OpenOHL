@@ -42,7 +42,7 @@ pub struct ModelArgs {
     #[arg(long)]
     pub insulators: Option<PathBuf>,
     /// The structures in the wire solve for this run, over the line's
-    /// setting (Line › Criteria › Calculation options): rigid
+    /// setting (Project › Criteria › Calculation options): rigid
     /// (calculation level 2) or linear (level 3: each structure with a
     /// model a linear stiffness at its attachment points; the checks
     /// that take it keep the worse of rigid and level 3) or full (level
@@ -51,7 +51,7 @@ pub struct ModelArgs {
     /// stay rigid.
     #[arg(long, value_parser = parse_structures_as)]
     pub structures_as: Option<ohl_line::StructuresInSolve>,
-    /// The line's reference state of the structures (Line › Criteria ›
+    /// The line's reference state of the structures (Project › Criteria ›
     /// Calculation options; in active development): use (default) — when
     /// it is current against the libraries and the weather cases, every
     /// level-2 solve takes the structures as deflected in the reference

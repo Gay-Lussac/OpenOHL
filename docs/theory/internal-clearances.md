@@ -107,7 +107,7 @@ counted unless they are given as volumes.
 size of the fittings at the string's live end (clamps, horns, yokes).
 Why it can be unsafe: they stand out from the conductor towards the body,
 so the live part's real distance is smaller. What makes it safe: shapes
-for the insulator assembly (Line › Structures › String shapes, or the
+for the insulator assembly (Project › Structures › String shapes, or the
 String builder). **Said where it applies** (2026-11-08): per structure,
 *NOT ON THE SAFE SIDE: T3: 4 string(s) without volumes — their fittings'
 size (clamps, horns, yokes) not counted, the conductor measured from its

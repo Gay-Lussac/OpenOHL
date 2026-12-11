@@ -50,7 +50,7 @@ P6, straight east for 600 m, then turning left by about 27° at P4.
 ![The Plan page with the six alignment points](../images/tutorial/tutorial-alignment-plan.png)
 
 > **If a point is wrong:** **Backspace** takes the last point back,
-> **Escape** gives the alignment up. Later, correct E and N in **Line ›
+> **Escape** gives the alignment up. Later, correct E and N in **Project ›
 > Terrain › Alignment points table**.
 >
 > **If no window opens at a click:** the click took an existing point.

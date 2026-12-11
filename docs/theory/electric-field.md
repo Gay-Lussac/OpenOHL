@@ -181,7 +181,7 @@ at the nominal voltage is **NOT ON THE SAFE SIDE** wherever the line runs
 above it — left out is the margin between the nominal and the highest
 operating voltage; it can be unsafe because the field grows in
 proportion to the voltage; what makes it safe is the highest operating
-voltage, given with the system (Line › Sections › Electrical systems, *max kV*) or
+voltage, given with the system (Project › Sections › Electrical systems, *max kV*) or
 typed for the run. The result says "NOT ON THE SAFE SIDE: nominal voltage
 used for … ; the highest operating voltage gives a higher field (give it
 with the system, or a voltage for this run)", naming the circuits, and
@@ -196,7 +196,7 @@ out (said). Test: `the_highest_operating_voltage_is_used_where_given`
 ### The phase arrangement and a circuit voltage-free
 
 Which phase hangs where is the line's (its sections' phases and its
-systems' phase angles, Line › Sections › Electrical systems); the window computes
+systems' phase angles, Project › Sections › Electrical systems); the window computes
 the arrangement as modelled and has no setting of its own for it. On a
 line of two or more circuits of one frequency the circuits' fields add or
 partly cancel by their arrangement (BAFU 2007, 8.4.1, p. 64). Computed in
@@ -373,7 +373,7 @@ tiles:
   side as 1 GB holds (at most 2). A floor over **2 GB** (some 11 000
   tiles) is refused, said, rather than slowing the computer by swapping.
   Since 2026-11-12 the 2 GB is the default of a setting of the
-  application (Line › Calculation options…, up to three quarters of the
+  application (Project › Calculation options…, up to three quarters of the
   computer's memory), and a run needing more is refused before it starts.
   A volume's floor grows with its run: 2 850 tiles for one 300 m span,
   5 360 for three (0.45 GB); the window says the longest run's before
@@ -435,7 +435,7 @@ tiles:
 
 ### Where the ground comes from
 
-*Ground from* (2 Scope): the **surface of the checks** (Line › Terrain;
+*Ground from* (2 Scope): the **surface of the checks** (Project › Terrain;
 the default), any **terrain surface** (TIN layer) of the project, or the
 **survey's ground points** — the point cloud's classes with the role
 *ground* within a distance of the spans (250 m by default, 20–2 000 m),

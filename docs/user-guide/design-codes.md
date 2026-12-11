@@ -96,7 +96,7 @@ names unique).
 
 In the desktop application the **Preset** (a dropdown) of every check window's rule
 table (2026-10-28) lists the rule presets of the design-code plugins turned on,
-read with the parameter file chosen in Line › Criteria › Design code (none
+read with the parameter file chosen in Project › Criteria › Design code (none
 chosen: an empty one), shows one with its distances at the project's
 voltages, and **merges** it into the rule file chosen (a rule of the same
 name replaced, the others added) or **replaces** its rules — one command,
@@ -214,7 +214,7 @@ notes (and that the code gives no wind factors, when it gives none).
 ## In the desktop application
 
 Install a code plugin or add its folder in File › Plugins › Plugin manager
-(e.g. `plugins/codes`). Then **Line › Criteria › Design code…**:
+(e.g. `plugins/codes`). Then **Project › Criteria › Design code…**:
 
 1. choose the code;
 2. **Save the plugin's template…** to start a parameter file, fill it in;
@@ -244,7 +244,7 @@ says when the code gives none.
 
 ## The Design code window
 
-*Built, in active development (not approved yet).* **Line › Criteria ›
+*Built, in active development (not approved yet).* **Project › Criteria ›
 Design code…** in OHL-Design: the steps above, in one window.
 
 ![The Design code window with the test plugin code-presets chosen: its Design code: user guide button, the grey sentence that OpenOHL ships no code tables, the plugin list showing code-presets with its version and description, Parameter file… with my-parameters.toml, Save the plugin's template…, Files code-presets with where the files go, and Generate](../images/settings/design-code-1.png)

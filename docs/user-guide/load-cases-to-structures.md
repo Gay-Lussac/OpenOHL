@@ -18,7 +18,7 @@ OHL-Structure, not a setting of the line.
 have them attributed in groups of pylons"): the load cases are made once,
 in the library; **groups of structures** say which structure takes which
 ([Load cases per group](load-cases-per-group.md)); OHL-Structure gets a
-structure's **library cases only**. The old Line › Criteria › *Loads for
+structure's **library cases only**. The old Project › Criteria › *Loads for
 structures* menu (weather cases sent unfactored, broken-wire cases sent),
 the per-structure sets and the per-type sets are gone; older lines are
 read into groups.
@@ -69,9 +69,9 @@ Each word means one thing, everywhere in OpenOHL.
 
 | Window | What you do there |
 |---|---|
-| Line › Criteria › **Weather cases** | The weather. No factors here. |
-| Line › Structures › **Load cases…** | The load cases: weather case, wires, factors, broken and removed wires, wind, ice and snow on the structures, *use local conditions* ([the form](loads.md#the-load-cases-library-a-form)); and in its **9 Applies to**, which structures take each case — a list of every structure with how it gets the case, ticked on or off per structure ([Applies to](loads.md#applies-to-which-structures-take-the-case)). |
-| Line › Structures › **Load cases per group…** | The groups of structures and the cases each takes ([its page](load-cases-per-group.md)). The Structures table's **load cases** column and a structure's **Properties › Load cases** show its groups and cases. |
+| Project › Criteria › **Weather cases** | The weather. No factors here. |
+| Project › Structures › **Load cases…** | The load cases: weather case, wires, factors, broken and removed wires, wind, ice and snow on the structures, *use local conditions* ([the form](loads.md#the-load-cases-library-a-form)); and in its **9 Applies to**, which structures take each case — a list of every structure with how it gets the case, ticked on or off per structure ([Applies to](loads.md#applies-to-which-structures-take-the-case)). |
+| Project › Structures › **Load cases per group…** | The groups of structures and the cases each takes ([its page](load-cases-per-group.md)). The Structures table's **load cases** column and a structure's **Properties › Load cases** show its groups and cases. |
 | Checks › **Structure loads** | The line's check of every structure, in the cases ticked there. **Use local conditions** applies the structures' local factors to every case. |
 | **Open in OHL-Structure…** (a placed structure) | Starts OHL-Structure with this place's loads. |
 | OHL-Structure: **Load cases** panel | The library cases first (*From the line's load case library*, read-only), then your extra cases. |

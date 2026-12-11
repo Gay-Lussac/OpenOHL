@@ -381,7 +381,7 @@ core staying independent of them.
   circuit (given, from the load flow, or the thermal rating's ampacity),
   phase sequence and transposition along the line.
   *Built in part (2026-11-04; in active development, not approved yet):*
-  the operating current per system (`current_a`, line file 13, Line ›
+  the operating current per system (`current_a`, line file 13, Project ›
   Electrical systems column A), the default of the Thermal rating's
   current pages and of the Magnetic field. Not yet: the highest voltage,
   the current from the load flow, phase sequence and transposition.
@@ -1107,7 +1107,7 @@ already.)
 > names, off by default.
 
 ### O38. Load cases by structure groups
-Built 2026-11-15 (in active development, not approved yet): Line ›
+Built 2026-11-15 (in active development, not approved yet): Project ›
 Structures › Load cases per group — groups picked or by rules (types,
 line angle, station on an alignment, dead end), a structure taking the
 union of its groups' cases (in none: every case); the per-structure and
@@ -1409,7 +1409,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   weights and for each number of Spot structures; the time at high
   temperature in the Creep-Stretch window; the load case form's *9
   Applies to*; the electric field's header naming the ground used; the
-  menu path *Line › Sections › Electrical systems*; the jumpers' and
+  menu path *Project › Sections › Electrical systems*; the jumpers' and
   the component load factors' NOT ON THE SAFE SIDE marks in full.
   *Done 2026-12-07 (the tables' questions 18–23 of the help review and
   the drawings' labels, decided 2026-12-07 as recommended; built, in
@@ -2589,7 +2589,7 @@ converge. Order and timing to decide.
 level 4 on the same loop). Built, in active development: phases 0–5 —
 the structures condensed at their attachment points, the interface loop,
 calculation level 3 in the structure loads (never below rigid), and the
-line's setting (Line › Criteria › Calculation options, line file version
+line's setting (Project › Criteria › Calculation options, line file version
 21, `--structures-as`) taken by the structure loads, the wire tensions,
 the string checks and the loads sent to OHL-Structure; phase 5b (decided
 2026-11-16) — a **reference state of the structures**: a weather case
@@ -10089,7 +10089,7 @@ and placed in the line by a position, an angle and a height adjustment.*
 - [x] **Level 2** — FE of the wires on rigid structures (`ohl-wirefe`, what OpenOHL has today); the conductors' forces put on the structures, every structure checked once *(today's structure loads and usage)*
 - [ ] **Level 3** — FE of the wires with a linear stiffness matrix at each structure's suspension points, derived from the structure (level 3 structures only) *(built, in active development, 2026-11-16: the structure loads, wire tensions, string checks and the loads sent to OHL-Structure; the clearances still rigid, said)*
 - [ ] **Level 4** — the full solve: structures and line iterated until both converge (displacements and forces between passes below tolerances; exit clauses, damping, reports of what did not converge) *(built, in active development, 2026-11-16: the same checks as level 3; a structure failing at level 4 taken linear and reported failing; the clearances still rigid, said)*
-- [ ] The level chosen per line (Line › Criteria › Calculation options) and per run (`--structures-as`), shown with every result that takes it; a structure below level 3 is rigid at levels 3 and 4, and the result says so *(2026-11-16; per check and per structure group later)*
+- [ ] The level chosen per line (Project › Criteria › Calculation options) and per run (`--structures-as`), shown with every result that takes it; a structure below level 3 is rigid at levels 3 and 4, and the result says so *(2026-11-16; per check and per structure group later)*
 
 ---
 
@@ -10141,7 +10141,7 @@ All built, in active development (not approved yet):
   load to their base with its moment, their ratings checked, a jumper at
   their top at a fixed exit angle; a jumper's load on a clamp fixed to the
   structure no longer dropped.
-- **Staking table** (2026-11-14): Line › Structures › Staking table… and
+- **Staking table** (2026-11-14): Project › Structures › Staking table… and
   `ohl staking` — stations, offsets, line angles, spans, coordinates,
   ground, bearings, and the feet of the typed structures.
 - In Part A: O22–O26 in part, the plans (O14). In Part B: level 4 and the
@@ -11399,7 +11399,7 @@ or three, L four or more. The phases, in order:
        `working-set.md`, `offline-working-set.md`), the data model's
        server database. → Rewritten with the phases that change them.
      - **The desktop's own "line" wording** (decided as recommended,
-       2026-12-09): the menu **Line** (Line › Structures, Sections,
+       2026-12-09): the menu **Line** (Project › Structures, Sections,
        Terrain, Criteria…), **project lines** (the project's branches:
        Versions › Project lines…), the **line settings** (Criteria), the
        type `ohl_line::Line` and the JSON format `ohl-line` inside the
@@ -11981,7 +11981,7 @@ or three, L four or more. The phases, in order:
           each, the worst governing; the structure loads and the fields
           say NOT ON THE SAFE SIDE where they take the own routes' set only
           (the envelope there is decision 10, part 2).
-        - **Line › Criteria › Parameters per route…**: a route given a
+        - **Project › Criteria › Parameters per route…**: a route given a
           copy of the line's or of a chosen route's set (question 8; none
           copied silently), or taking the line's again; the Criteria
           windows edit the set of the one route worked on (View › Working
@@ -12004,7 +12004,7 @@ or three, L four or more. The phases, in order:
             no network schema step, C4 keeps 10; the line file unchanged,
             no format step); each list read as its row's items (projects
             of before) followed by its objects — the line the same; a
-            user's row put (Line › Circuits, the systems and groups
+            user's row put (Project › Circuits, the systems and groups
             tables, older clients) turned into the puts and deletes of the
             objects that differ, a list's first change turning its row into
             objects once (the whole way); then a change of one circuit,
@@ -12538,7 +12538,7 @@ or three, L four or more. The phases, in order:
       recommended. Part 1 built under C3 above; question 6's library kinds
       enforced by default are part 2 (C3's question 12).
 - [ ] **Versions per route (plan 2026-12-09)** — a plan, approved
-  2026-12-09 (decision at item 13); R1 to R4 built 2026-12-11, in active
+  2026-12-09 (decision at item 13); R1 to R4 and R6a built 2026-12-11, in active
   development, not approved yet (item 11). Asked (2026-12-09): "i was just thinking
   that the versionning for models should be reworked. it should be per
   Route and then each route might have multipple branches for the work
@@ -12837,7 +12837,12 @@ or three, L four or more. The phases, in order:
        (all at once, or route by route where the groups allow, each with
        the page before); *Members and rights…*; *History…* (by route, by
        change, by branch); *Tags…* per route; the offline copy as now.
-       The status bar says the branch and its routes.
+       The status bar says the branch and its routes. **Decision
+       (2026-12-11):** brought forward right after R4 (R6a, see R6 in item
+       11), and the menu **Line** named **Project** ("as it might have
+       multiple routes or only part of them based on the exports made or
+       the project"; renamed, nothing removed). **Built 2026-12-11** (R6a,
+       in active development, not approved yet).
      - **OHL-Server**: the Routes page gains each route's history, tags,
        protected and built; a **Branches** page (every branch, its routes,
        maker, state, approvals waiting per route, overlaps; its page; its
@@ -12889,8 +12894,10 @@ or three, L four or more. The phases, in order:
      reviews per built route all in them). **C8**: the derivation and the
      branches' migration added (R7). **C9**: the Versions menu and
      OHL-Server's pages as item 7 (R6). **C10**: R8's measures added.
-     The order: C1 → C2 → C3 → **R1 → R2 → R3 → R4 → R5** → C4 → C5 → C7
-     → C8 with R7 → C9 with R6 → C10 with R8 → C11 if needed.
+     The order: C1 → C2 → C3 → **R1 → R2 → R3 → R4 → R6a → R5** → C4 →
+     C5 → C7 → C8 with R7 → C9 with R6b → C10 with R8 → C11 if needed
+     (R6a, OHL-Design's part of item 7, brought forward before R5:
+     decided 2026-12-11, see R6 in item 11).
   10. **The real project's cases** (read-only, locally; the counts
       private), each placed: two Y connections where a route's tower
       carries a branch route's wires (item 3: the tower on both routes;
@@ -13190,42 +13197,49 @@ or three, L four or more. The phases, in order:
         leave their work to the next commit, 32 the model's own history in
         every merge group kept until R4 (revisited with R4: question 34),
         33 *result not read* until the next plugin-interface change.
-        **Open questions (R4, 2026-12-11)**, each with a recommendation:
+        **R4's questions 34–37** (asked 2026-12-11). **Decision
+        (2026-12-11):** "Unless it's very critical go ahead with
+        recommendations" — all four as recommended:
         34. The model's own history (library files, the line's settings)
-            in every merge group (R3's question 32): with rights on
-            branches, a library or setting change now needs a grant naming
-            `library` or `meta` and an approval of its own (route `model`)
-            into a protected main. Narrow the group to the routes whose
-            objects use a changed library entry? — **Recommended:** keep it
-            in every group (on the safe side): a line setting reaches every
-            route, and the approval of `model` already makes a reviewer
-            look at it once; narrowing waits for library sets per route
-            (C3's question 16).
+            stays in every merge group (R3's question 32; with the rights, a
+            library or setting change needs a grant naming `library` or
+            `meta` and an approval of route `model` of its own). Revisited
+            after library sets per route (C3's question 16, built
+            2026-12-11): a route's own library entries are library objects
+            naming the routes that read them, and library objects count in
+            the model's own history, so a change to one still joins every
+            group (on the safe side: a reviewer of `model` sees it once).
+            Counting them on the routes they name (a narrower group) is a
+            change of the route histories, left for R5.
         35. A member's command runs twice in a project file (a trial taken
-            back to read its objects' routes after it, then the command):
-            21 ms p50 against 6.4 ms for its maker at 12 000 pylons.
-            Accept, or read the routes after from the command's
-            own result (an engine change of the session's apply)? —
-            **Recommended:** accept; only members pay it, and the server
+            back, then the command): 21 ms p50 against 6.4 ms for its maker
+            at 12 000 pylons, accepted; only members pay it, and the server
             (R5) reads routes from its index after the command.
-        36. Protection per route in a project file: today the main line is
-            protected as a whole and every route a branch changed needs its
-            approval. Protect routes one by one (a built route guarded, a
-            planned one not), as the network's built routes are? —
-            **Recommended:** not in a project file; on a network it comes
-            with R5 (the guarded routes are the built ones,
-            `approvals_needed`).
-        37. An older build opening a project file ignores the rights on
-            branches (three notes): any designer there works on any branch
-            again. Mark the file so that older builds open it read-only (a
-            session schema step)? — **Recommended:** no step: a project
+        36. No protection per route in a project file (its main protected
+            as a whole, every route a branch changed needing its approval);
+            on a network it comes with R5 (the guarded routes are the built
+            ones, `approvals_needed`).
+        37. No session schema step for the rights on branches: a project
             file's rights are as strong as the file (ADR-0005), and the
             builds before R4 are pre-releases; said in the data model.
       - [ ] R5 On the server (M): the network schema step, protocol
         messages additive, the authority's refs per route, replicas, the
         map overlay; then C4 on route revisions.
       - [ ] R6 The apps (M, with C9): item 7, the user guide, help pages,
-        the data model.
+        the data model. **Decision (2026-12-11):** "yes bring it forward
+        right after R4 and also the Line tab should be removed and called
+        Project as it might have multiple routes or only part of them based
+        on the exports made or the project" — its OHL-Design part (**R6a**)
+        comes right after R4, before R5; the menu **Line** is named
+        **Project** (asked again the same day: "i mean not removed from the
+        app but renamed": nothing in it removed or moved). OHL-Server's
+        pages stay with R5 and C9 (**R6b**).
+        - [x] R6a OHL-Design: the menu Project; the Versions menu as
+          branches over routes (item 7). **Built 2026-12-11** (in active
+          development, not approved yet;
+          [decision log](docs/development/decisions.md#2026-12-11-built-r6a-of-the-versions-per-route-what-users-see-in-ohl-design-o17)):
+          R6A_BUILT
+        - [ ] R6b OHL-Server's pages of item 7 (with R5 and C9).
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).
       **Reused unchanged**: the content store (blobs by hash), the trie

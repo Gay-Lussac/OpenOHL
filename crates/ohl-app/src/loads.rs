@@ -4,7 +4,7 @@
 
 //! Checks › Structure loads: the loads the wires and strings put on the
 //! structures in each load case (the load case file used: the project's,
-//! Line › Structures › Load cases…), computed on demand in the background — the
+//! Project › Structures › Load cases…), computed on demand in the background — the
 //! model is not changed. One load case shown at a time; factored or not;
 //! a click goes to the structure; CSV export. **Usage**: how much of its
 //! capacity each structure uses (its type's allowable spans and loads,
@@ -1148,7 +1148,7 @@ impl LoadsPage {
     }
 
     /// The calculation level the runs take on `line`: the line's setting
-    /// (Line › Criteria › Calculation options), unless the window says
+    /// (Project › Criteria › Calculation options), unless the window says
     /// otherwise — **Structures flexible** unticked: rigid (level 2);
     /// ticked: level 3, or 4 when the line's setting is full structures.
     pub fn level_for(&self, line: &ohl_line::Line) -> ohl_line::solve::flexible::CalculationLevel {
@@ -1314,7 +1314,7 @@ impl LoadsPage {
         };
         let Some(path) = model.sources.load_cases.clone() else {
             self.results = Some(Err(
-                "no load case file: Line › Structures › Load cases… (the project's own, or a \
+                "no load case file: Project › Structures › Load cases… (the project's own, or a \
                  .ohllc file next to a line file)"
                     .into(),
             ));
@@ -1556,7 +1556,7 @@ impl LoadsPage {
         };
         let why = if model.sources.load_cases.is_none() {
             Some(
-                "no load case file: add one in the Load cases library (Line › Structures › Load \
+                "no load case file: add one in the Load cases library (Project › Structures › Load \
                  cases…)"
                     .to_owned(),
             )
@@ -1630,7 +1630,7 @@ impl LoadsPage {
                 let mut on = level3.unwrap_or(follows);
                 let own = match level3 {
                     None => format!(
-                        "As the line's setting ({}; Line › Criteria › Calculation options).",
+                        "As the line's setting ({}; Project › Criteria › Calculation options).",
                         line_level.describe()
                     ),
                     Some(_) => format!(
@@ -1719,10 +1719,10 @@ impl LoadsPage {
             Some(anchors::CASES),
             Some((
                 "The load case library's cases, each with its state.",
-                "The cases of the project's load case library (Line › Structures › Load cases…), \
+                "The cases of the project's load case library (Project › Structures › Load cases…), \
                  read again whenever the library is saved. A case whose weather case the \
                  project lacks cannot be computed: it is said here and in the results, never \
-                 left out silently (add the weather case in Line › Criteria › Weather cases, or \
+                 left out silently (add the weather case in Project › Criteria › Weather cases, or \
                  with the library's Add the default cases…). Which structures take which case \
                  is set by the structure groups (3) and, for the structures in no group, here \
                  (4).",
@@ -1733,7 +1733,7 @@ impl LoadsPage {
             ui.label("No load case file yet: the structure loads are computed for its cases.");
             ui.label(
                 egui::RichText::new(
-                    "Add one in the Load cases library (Line › Structures › Load cases…): \
+                    "Add one in the Load cases library (Project › Structures › Load cases…): \
                      Browse… for a .ohllc file, New file… from a template, or Add the default \
                      cases….",
                 )
@@ -1851,7 +1851,7 @@ impl LoadsPage {
             Some(anchors::GROUPS),
             Some((
                 "Each group run or not: its structures computed in the cases it gives.",
-                "The groups of Line › Structures › Load cases per group: a structure takes the \
+                "The groups of Project › Structures › Load cases per group: a structure takes the \
                  load cases of every group it is in (both groups' when in two); a load case's \
                  own list adds its case to the structures it picks (or whose ground its rule \
                  holds for) and takes it from those it excludes. Untick a group: its \
@@ -1865,7 +1865,7 @@ impl LoadsPage {
             ui.label(
                 egui::RichText::new(
                     "The line has no structure groups: every structure takes every case (4). \
-                     Groups are made in Line › Structures › Load cases per group….",
+                     Groups are made in Project › Structures › Load cases per group….",
                 )
                 .small()
                 .weak(),
@@ -2442,7 +2442,7 @@ impl LoadsPage {
                 .weak(),
             )
             .on_hover_text(
-                "Each structure takes the load cases of its structure groups (Line › Structures \
+                "Each structure takes the load cases of its structure groups (Project › Structures \
                  › Load cases per group; both groups' when it is in two; in no group, every \
                  case). A structure not taking this case has no loads in it; one whose groups \
                  tick no case has no loads in any and is not checked — listed as such, never as \

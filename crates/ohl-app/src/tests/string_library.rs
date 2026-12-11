@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: Line › Structures › Put the project's strings in a library…
+//! Tests: Project › Structures › Put the project's strings in a library…
 //! (decided 2026-11-18): the preview, Escape, Apply as one command, the
 //! results unchanged.
 

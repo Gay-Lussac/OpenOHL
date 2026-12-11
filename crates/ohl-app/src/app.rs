@@ -343,11 +343,11 @@ pub struct Ready {
     pub thermal: crate::thermal::ThermalWindow,
     /// Plans & sheets › Bill of materials › Cables.
     pub bom: crate::bom::BomWindow,
-    /// Line › Structures › Staking table… (2026-11-14).
+    /// Project › Structures › Staking table… (2026-11-14).
     pub staking: crate::staking::StakingWindow,
-    /// Line › Structures › Spot structures.
+    /// Project › Structures › Spot structures.
     pub spot: crate::spot::SpotWindow,
-    /// Line › Structures › String builder (2026-10-31).
+    /// Project › Structures › String builder (2026-10-31).
     pub string_builder: crate::string_builder::StringBuilder,
     /// Edit › Tools › New pylon from a template…, when open.
     pub pylon_builder: Option<crate::pylon_builder::PylonBuilder>,
@@ -374,7 +374,7 @@ pub struct Ready {
     /// Plans & sheets › Route plan, Situation plans, Phase plan, Plan set:
     /// each its own window.
     pub plans: crate::plans_window::PlanWindows,
-    /// Line › Criteria › Weather case groups….
+    /// Project › Criteria › Weather case groups….
     pub case_groups: crate::case_groups::GroupsWindow,
     /// The measuring tools: picks, the point under the cursor, the
     /// measurements made (Edit › Tools › Measure).
@@ -424,23 +424,23 @@ pub struct Ready {
     pub vertical_clearances: crate::clearance_zones::ZoneWindow,
     /// Checks › Ground clearances › Radial clearances.
     pub radial_clearances: crate::clearance_zones::ZoneWindow,
-    /// Line › Terrain › Terrain surfaces (TIN).
+    /// Project › Terrain › Terrain surfaces (TIN).
     pub surfaces: crate::surfaces::SurfacesWindow,
-    /// Line › Terrain › Survey data › Class colours, when open.
+    /// Project › Terrain › Survey data › Class colours, when open.
     pub class_window: Option<crate::class_colors::ClassWindow>,
     /// Help › Controls: the window of a view's controls, when open.
     pub controls_window: Option<ControlsPage>,
-    /// Line › Criteria › Creep-Stretch, when open: the weather cases chosen.
+    /// Project › Criteria › Creep-Stretch, when open: the weather cases chosen.
     pub creep_stretch_window: Option<ohl_line::condition::CreepStretch>,
-    /// Line › Structures › Load cases per group… (2026-11-15).
+    /// Project › Structures › Load cases per group… (2026-11-15).
     pub structure_groups: crate::structure_groups::GroupsWindow,
-    /// Line › Criteria › Merge duplicate weather cases….
+    /// Project › Criteria › Merge duplicate weather cases….
     pub merge_cases: crate::merge_cases::MergeCasesWindow,
-    /// Line › Criteria › Bimetallic conductor model, when open: the choice.
+    /// Project › Criteria › Bimetallic conductor model, when open: the choice.
     pub bimetallic_window: Option<ohl_cables::BimetallicModel>,
-    /// Line › Criteria › Parameters per route (O17, C3).
+    /// Project › Criteria › Parameters per route (O17, C3).
     pub route_parameters: crate::route_parameters::Window,
-    /// Line › Criteria › Calculation options (a draft while open).
+    /// Project › Criteria › Calculation options (a draft while open).
     pub solver_window: Option<ohl_line::SolverOptions>,
     /// The line's reference state of the structures: its solve, its
     /// deflected bodies ([`crate::structure_reference`]).
@@ -448,16 +448,16 @@ pub struct Ready {
     /// A jumper joining two different circuits, waiting for the user
     /// ([`crate::circuit_join`]).
     pub circuit_join: Option<crate::circuit_join::CircuitJoin>,
-    /// Line › Criteria › Default values: the values being changed, and what the
+    /// Project › Criteria › Default values: the values being changed, and what the
     /// last export or import said (an error: true).
     pub defaults_window: Option<(ohl_line::Defaults, Option<(String, bool)>)>,
-    /// Line › Terrain › Coordinate system: its windows and the reprojection.
+    /// Project › Terrain › Coordinate system: its windows and the reprojection.
     pub crs: crate::crs::Windows,
-    /// Line › Terrain › Backgrounds: its windows and the import running.
+    /// Project › Terrain › Backgrounds: its windows and the import running.
     pub backgrounds: crate::backgrounds::Windows,
     /// A project to open next (a reprojected copy).
     pub open_project: Option<std::path::PathBuf>,
-    /// Line › Criteria › Design code.
+    /// Project › Criteria › Design code.
     pub design_code: crate::codes::DesignCodeWindow,
     /// The Clearances window's rule editor and its rule presets.
     pub rule_editor: crate::rule_editor::RuleEditor,
@@ -467,7 +467,7 @@ pub struct Ready {
     pub import_into: crate::import_into::ImportInto,
     /// File › Join routes from another project.
     pub join_routes: crate::join_routes::JoinWindow,
-    /// Line › Sections › Wire colours from a plugin.
+    /// Project › Sections › Wire colours from a plugin.
     pub wire_colours: crate::wire_colours::WireColours,
     /// Add jumper: the first string clicked.
     pub jumper_from: Option<ohl_line::SectionPoint>,

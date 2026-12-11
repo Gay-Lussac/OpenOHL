@@ -55,7 +55,7 @@ checked and handed to the structure loads from the left; a check asking
 for one side never turns it (only a case **without** a direction is
 turned to the side a check asks for). Both are drawn from both sides
 (2026-11-16); shown together, each is drawn once, being the other's
-mirror. Line › Criteria › Merge duplicate weather cases never offers the
+mirror. Project › Criteria › Merge duplicate weather cases never offers the
 two (it lists them as not offered, with their directions).
 
 | Case | In the desktop application |
@@ -129,7 +129,7 @@ For lighter ice give its density.
   nothing](desktop-app.md#starting-from-nothing)). The default load cases
   come with them ([Load cases: the default load
   cases](loads.md#the-default-load-cases)).
-- **An existing project**: Line › Criteria › Weather cases › **Add the
+- **An existing project**: Project › Criteria › Weather cases › **Add the
   default cases…** puts those the project lacks — by name: a case of the
   same name is never replaced — into the table as new rows; **Apply** keeps
   them (one change, one undo; [The Weather cases
@@ -163,7 +163,7 @@ description = "The cases the clearance checks take"
 cases = ["max temperature", "glaze ice"]
 ```
 
-In the app they are made in **Line › Criteria › Weather case groups…** (a name,
+In the app they are made in **Project › Criteria › Weather case groups…** (a name,
 a description, the cases ticked; **Save** writes them into the file, one
 change) and **picked as one** — a group's button adds its cases — in
 the checks' case lists
@@ -243,7 +243,7 @@ and **snow h0 m** (the snow on the ground, given or from the reference
 altitude), **wind study Pa** (a wind study's pressure for the internal
 clearances, above); in the line file a structure's `local`
 ([Line file](line-file.md)). A span takes the **worst** of its two
-structures' factors, or their **mean** (Line › Criteria › Calculation
+structures' factors, or their **mean** (Project › Criteria › Calculation
 options; a structure without one counts 1); a span's own local winds and
 local ice (Sections table) are kept.
 
@@ -330,6 +330,6 @@ Each case is solved and checked against the clearance rules in turn; the ground 
 
 Without `--weather`, one case comes from `--temperature`, `--wind-pressure` (with `--wind-from left|right`) and `--ice-thickness` or `--ice-load` (with `--ice-density`).
 
-The finite elements carry the ice and wind per metre of the **stretched** wire (exact, the default) or, with the line's calculation option (Line › Criteria › Calculation options, the line file's `solver.loads_per`, `ohl line --loads-per unstretched`), per metre of the **unstretched** wire, as other programs appear to do it: about 0.1 % less ice and wind, slightly less sag and swing — a simplification on the unsafe side, for comparison ([Finite-element wire systems](../theory/wirefe.md#elastic-catenary-element)).
+The finite elements carry the ice and wind per metre of the **stretched** wire (exact, the default) or, with the line's calculation option (Project › Criteria › Calculation options, the line file's `solver.loads_per`, `ohl line --loads-per unstretched`), per metre of the **unstretched** wire, as other programs appear to do it: about 0.1 % less ice and wind, slightly less sag and swing — a simplification on the unsafe side, for comparison ([Finite-element wire systems](../theory/wirefe.md#elastic-catenary-element)).
 
 `ohl sagtension` jobs use the same case fields in their `[[case]]` lists.

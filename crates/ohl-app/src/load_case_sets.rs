@@ -7,7 +7,7 @@
 //! have them attributed in groups of pylons") the cases of its structure
 //! groups ([`ohl_line::Line::case_sets`]: the union of its groups'; in no
 //! group, every case of the library; in groups ticking none only, none),
-//! made in Line › Structures › Load cases per group…
+//! made in Project › Structures › Load cases per group…
 //! ([`crate::structure_groups`]).
 //!
 //! - the Structures table's **load cases** column ([`cell`]): its groups
@@ -58,7 +58,7 @@ pub fn names_in(path: &Path) -> Result<Vec<String>, String> {
 pub fn library_names(model: &Model) -> Result<Vec<String>, String> {
     match &model.sources.load_cases {
         Some(p) => names_in(p),
-        None => Err("no load case library (Line › Structures › Load cases…)".into()),
+        None => Err("no load case library (Project › Structures › Load cases…)".into()),
     }
 }
 
@@ -320,7 +320,7 @@ pub const NO_CASE_HOVER: &str = "A structure whose groups tick no load case take
 
 /// A structure's **Load cases** in its Properties (2026-11-15: shown
 /// only): its groups and the cases they give it, and a button opening
-/// Line › Structures › Load cases per group…, where they are changed.
+/// Project › Structures › Load cases per group…, where they are changed.
 pub fn structure_ui(ui: &mut egui::Ui, model: &Model, id: &str) -> Option<crate::edit::Action> {
     let line = &model.line;
     line.structure(id)?;
@@ -330,7 +330,7 @@ pub fn structure_ui(ui: &mut egui::Ui, model: &Model, id: &str) -> Option<crate:
             "The load cases of the library this structure takes (Checks › Structure loads, \
              and OHL-Structure for it): those of its structure groups (both groups' when it is \
              in two); in no group, every case — or none when its groups tick none. Changed in \
-             Line › Structures › Load cases per group….",
+             Project › Structures › Load cases per group….",
         );
     let sets = line.case_sets();
     let groups = sets.groups_of(id);
@@ -405,7 +405,7 @@ pub fn structure_ui(ui: &mut egui::Ui, model: &Model, id: &str) -> Option<crate:
     }
     if ui
         .small_button("Change its groups…")
-        .on_hover_text("Line › Structures › Load cases per group: the groups and their cases")
+        .on_hover_text("Project › Structures › Load cases per group: the groups and their cases")
         .clicked()
     {
         crate::structure_groups::request_open(ui.ctx(), Some(id));

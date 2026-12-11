@@ -10,7 +10,7 @@ points moved and its stiffness at those points
 `ohl_line::solve::Coupling::moved`, `SupportStiffness`); **the interface
 loop with calculation level 3** (`ohl_line::solve::flexible`); the
 structure loads and usage at level 3 (phase 4); and **the line's setting**
-(phase 5, 2026-11-16): Line › Criteria › Calculation options' *Structures
+(phase 5, 2026-11-16): Project › Criteria › Calculation options' *Structures
 in the wire solve* — rigid (default), linear stiffness (level 3), full
 structures (level 4) — line file `solver.structures`, the command line's
 `--structures-as`, taken by the wire tensions, the string checks, the
@@ -714,7 +714,7 @@ while it is current, every level-2 solve takes the structures as
 deflected in R.
 
 **Solved** at level 3, or at **level 4 when the line's calculation level
-is full structures** (Line › Criteria › Calculation options, or the
+is full structures** (Project › Criteria › Calculation options, or the
 command line's `--structures-as full`; `reference_level` is the one place
 the choice is made, 2026-11-16): the structures set up as for any check
 at that level (condensed at the stringing state, their own wind and ice

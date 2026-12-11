@@ -1,6 +1,6 @@
 # Angles around structures
 
-*Built, in active development (not approved yet).* **Line › Structures ›
+*Built, in active development (not approved yet).* **Project › Structures ›
 Angles around structures…** in OHL-Design sets which angle means **ahead
 along the line** for the angles shown and typed around a structure: a
 string's direction in plan (the Strings table of the [structure

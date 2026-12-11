@@ -2044,7 +2044,7 @@ const CORE_CURVES: &str = "{ stress_unit = \"MPa\", strain = \"percent\", basis 
 pub const BIMETALLIC_BEHAVIORS: [(&str, &str); 4] = [
     (
         "",
-        "The line's choice (Line › Criteria › Bimetallic conductor model)",
+        "The line's choice (Project › Criteria › Bimetallic conductor model)",
     ),
     (
         "bird_cage",

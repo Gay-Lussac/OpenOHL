@@ -1337,7 +1337,7 @@ impl MagneticFieldWindow {
         if circuits.is_empty() {
             ui.label(
                 egui::RichText::new(
-                    "No section carries a system's phase: assign the systems (Line › Electrical \
+                    "No section carries a system's phase: assign the systems (Project › Electrical \
                      systems) to get circuits.",
                 )
                 .color(ui.visuals().warn_fg_color),
@@ -1489,7 +1489,7 @@ impl MagneticFieldWindow {
                         ui.end_row();
                         continue;
                     }
-                    // Its system's operating current (Line › Electrical
+                    // Its system's operating current (Project › Electrical
                     // systems, 2026-11-04) is the default; a value given
                     // here overrides it (kept only once changed).
                     let line_amps = model.line.system_current(&c.system);
@@ -1509,7 +1509,7 @@ impl MagneticFieldWindow {
                             "rms, each phase; balanced phases at the system's phase angles \
                              (L1 0°, L2 −120°, L3 +120° unless the system gives others). The \
                              field grows in proportion. By default the system's operating \
-                             current (Line › Sections › Electrical systems, column A); a value typed here \
+                             current (Project › Sections › Electrical systems, column A); a value typed here \
                              overrides it for this window",
                         );
                         match (given, line_amps) {
@@ -1517,7 +1517,7 @@ impl MagneticFieldWindow {
                                 ui.label(egui::RichText::new("the line's").small().weak())
                                     .on_hover_text(
                                         "The system's operating current from the line \
-                                         (Line › Sections › Electrical systems, column A)",
+                                         (Project › Sections › Electrical systems, column A)",
                                     );
                             }
                             (Some(g), Some(i)) if g.0 != i => {

@@ -758,7 +758,7 @@ impl WireFitWindow {
         help::explain(
             ui,
             "Structures: the model compared with the structures as deflected in the line's \
-             reference case (Line › Criteria › Calculation options), else as drawn.",
+             reference case (Project › Criteria › Calculation options), else as drawn.",
             "Ticked (the default): while the line's reference state is current, the model's \
              attachment points are those of the structures solved in the reference case — the \
              survey day's weather makes the model match the scan; unticked, or no current \

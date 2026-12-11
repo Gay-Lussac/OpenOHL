@@ -475,7 +475,7 @@ pub fn check<'a>(files: &'a [(PathBuf, FileCrs)], project: &ProjectCrs) -> Resul
             },
             (Some(v), None) => note(
                 format!(
-                    "heights in {}; the project names no height datum (Line › Terrain \
+                    "heights in {}; the project names no height datum (Project › Terrain \
                      › Coordinate system › Define…) — not compared",
                     words(v)
                 ),

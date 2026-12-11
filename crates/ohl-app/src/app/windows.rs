@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Keys and small windows: Cross-section, Go to, the edit keys, First
-//! steps, the tool windows, the Line › Terrain menu, Help › Controls.
+//! steps, the tool windows, the Project › Terrain menu, Help › Controls.
 
 use super::*;
 
@@ -931,7 +931,7 @@ pub(super) fn tool_windows(
     }
 }
 
-/// The Line › Terrain menu: the ground surface (TIN) and the LiDAR points, with
+/// The Project › Terrain menu: the ground surface (TIN) and the LiDAR points, with
 /// the classes drawn.
 pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate::menu::Command>) {
     ui.label(egui::RichText::new("Routes and alignments").small().weak());
@@ -1311,7 +1311,7 @@ pub(super) fn controls_grid(ui: &mut egui::Ui, id: &str, rows: &[(String, String
     });
 }
 
-/// Line › Structures › String builder ([`crate::string_builder`]): its
+/// Project › Structures › String builder ([`crate::string_builder`]): its
 /// save written into the string library as the String shapes table's
 /// (one undoable change); Internal clearances… opens that window.
 fn string_builder_window(ctx: &egui::Context, r: &mut Ready) {

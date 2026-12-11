@@ -44,7 +44,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Defaults, Line, SolverOptions, condition, electrical};
 
-/// The criteria a route may carry of its own (Line › Criteria): what the
+/// The criteria a route may carry of its own (Project › Criteria): what the
 /// line carries at its top level, the same fields.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

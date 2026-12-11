@@ -1,7 +1,7 @@
 # Creep-Stretch and the bimetallic conductor model
 
 *Built, in active development (not approved yet).* Two windows of
-**Line › Criteria** in OHL-Design that say how the line's wires get
+**Project › Criteria** in OHL-Design that say how the line's wires get
 longer over their life and when hot: **Creep-Stretch…** (the weather
 cases of the final states after creep and after load) and **Bimetallic
 conductor model…** (what the outer strands of a bimetallic wire do

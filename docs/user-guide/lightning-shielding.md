@@ -194,7 +194,7 @@ shielding wires and its weather cases. The **(?)** says how many spans
 and rule × case pairs a run takes. Without a terrain for the checks, a
 warning stays written: the ground is taken straight between the
 structures' feet and level across — *NOT ON THE SAFE SIDE* where the real
-ground falls away across the line (Line › Terrain loads one).
+ground falls away across the line (Project › Terrain loads one).
 
 ### 3 Rules
 
@@ -353,7 +353,7 @@ Not on the safe side, and said in the results each time it applies:
 - **No terrain loaded**: the ground straight between the structures'
   feet and level across — where the real ground falls away across the
   line the sphere comes in lower: *NOT ON THE SAFE SIDE: no terrain for
-  the checks …*. Load the terrain (Line › Terrain).
+  the checks …*. Load the terrain (Project › Terrain).
 - **The fixed angle** ignores the ground and the line's height: for
   tall structures it is known to cover less than it appears to (the
   reason the rolling sphere is offered beside it).

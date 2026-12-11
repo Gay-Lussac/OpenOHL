@@ -94,7 +94,7 @@ impl ResultCase {
         }
     }
 
-    /// Takes its colour from its object as `line` draws it (Line ›
+    /// Takes its colour from its object as `line` draws it (Project ›
     /// Sections › Display options, `coloring`): the jumper's, else the
     /// first section's.
     pub fn colour_from(&mut self, line: &ohl_line::Line, coloring: crate::wire_style::Coloring) {

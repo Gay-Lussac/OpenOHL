@@ -400,7 +400,7 @@ impl StructureApp {
                     egui::RichText::new(
                         "The load cases of the line this structure takes (its groups'), with \
                          their factors, wind, ice and snow on the structure: changed in OHL-Design \
-                         (Line › Structures › Load cases… and Load cases per group…). \
+                         (Project › Structures › Load cases… and Load cases per group…). \
                          The cases below are this structure's own, extra loads.",
                     )
                     .small()

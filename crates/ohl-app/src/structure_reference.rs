@@ -5,7 +5,7 @@
 //! The line's reference state of the structures in OHL-Design (plan of
 //! 2026-11-15, phase 5b; decided 2026-11-16; in active development):
 //!
-//! - **Chosen** in Line › Criteria › Calculation options under the
+//! - **Chosen** in Project › Criteria › Calculation options under the
 //!   calculation level ([`ui`]): first **each section's own case** (the
 //!   Sections table's display cases, the first of each section; decided
 //!   2026-11-29: "i would like to be able to choose the line's own as the

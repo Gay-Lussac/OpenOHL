@@ -1359,7 +1359,7 @@ impl LoadCasesTab {
             let text = if why.starts_with(ohl_structure_loads::NO_LOAD_CASE_FILE) {
                 format!(
                     "The line gives no values for {id}: the project has no load cases. Add \
-                     them in OHL-Design (Line › Structures › Load cases…, or a design-code \
+                     them in OHL-Design (Project › Structures › Load cases…, or a design-code \
                      plugin); the values come here when the line is solved again."
                 )
             } else if !why.is_empty() {

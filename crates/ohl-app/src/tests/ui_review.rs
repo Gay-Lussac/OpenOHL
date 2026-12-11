@@ -281,8 +281,8 @@ fn the_vertical_clearances_rules_are_one_table_and_the_result_a_banner() {
 }
 
 /// The menus by task (OHL-Design UI review, 2026-10-26): File,
-/// Edit, View, Line, Checks, Plans & sheets, Versions, Help; every moved
-/// action reachable at its new path; the quick bar's commands icon
+/// Edit, View, Project (Line until 2026-12-11), Checks, Plans & sheets,
+/// Versions, Help; every moved action reachable at its new path; the quick bar's commands icon
 /// buttons named for screen readers.
 #[test]
 fn the_menus_are_grouped_by_task() {
@@ -292,7 +292,7 @@ fn the_menus_are_grouped_by_task() {
         "File",
         "Edit",
         "View",
-        "Line",
+        "Project",
         "Checks",
         "Plans & sheets",
         "Versions",
@@ -319,15 +319,15 @@ fn the_menus_are_grouped_by_task() {
         h.run();
     };
     let reach: [(&str, &str, &[&str]); 7] = [
-        ("Line", "Terrain", &["Backgrounds ⏵", "Coordinate system ⏵"]),
+        ("Project", "Terrain", &["Backgrounds ⏵", "Coordinate system ⏵"]),
         (
-            "Line",
+            "Project",
             "Structures",
             &["Spot structures…", "Structures table"],
         ),
-        ("Line", "Sections", &["Sections table", "Jumpers table"]),
+        ("Project", "Sections", &["Sections table", "Jumpers table"]),
         (
-            "Line",
+            "Project",
             "Criteria",
             &["Weather cases", "Calculation options…"],
         ),

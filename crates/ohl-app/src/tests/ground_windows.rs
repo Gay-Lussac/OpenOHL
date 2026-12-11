@@ -229,7 +229,7 @@ fn each_ground_window_opens_its_own_page() {
     assert_eq!(form.guide(), (guide.0.to_owned(), guide.1.to_owned()));
     assert!(anchors_of(guide.0).iter().any(|a| a == guide.1));
     h.run();
-    // Line › Terrain › Backgrounds (a menu that stays open).
+    // Project › Terrain › Backgrounds (a menu that stays open).
     let mut h = harness(super::backgrounds_lines::project_with_backgrounds(
         "help-d5a-backgrounds",
     ));
