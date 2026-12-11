@@ -603,6 +603,8 @@ struct Stats {
     start_s: f64,
     /// Phase 7: a command's rights decided (its rule and its objects), µs.
     rights_check_us: Vec<f64>,
+    /// O17, R5: a branch over routes' overlay made, ms.
+    overlay_ms: Vec<f64>,
     /// Phase 7: a tile's rights class worked out for a client, µs.
     rights_class_us: Vec<f64>,
     /// Phase 7: a package filtered for a rights class, µs.
@@ -2271,6 +2273,32 @@ impl NetHost {
                 });
                 let result = result.map_err(|e| self.sanitise(&rights, &e));
                 ServerMsg::RouteDetail { model, result }
+            }
+            NetAsk::RouteBranches { model } => {
+                let result = match self.models.get(&model) {
+                    Some(m) => nr::route_branch_rows(&rights, &model, &m.session),
+                    None => Err(format!("the network has no line {model}")),
+                };
+                ServerMsg::RouteBranches { model, result }
+            }
+            NetAsk::BranchOverlay { model, branch } => {
+                let started = Instant::now();
+                let result = match self.models.get_mut(&model) {
+                    Some(m) => {
+                        nr::branch_overlay(&rights, &model, &mut m.session, &m.places, &branch)
+                    }
+                    None => Err(format!("the network has no line {model}")),
+                };
+                keep(
+                    &mut self.stats.overlay_ms,
+                    started.elapsed().as_secs_f64() * 1e3,
+                );
+                let result = result.map_err(|e| self.sanitise(&rights, &e));
+                ServerMsg::BranchOverlay {
+                    model,
+                    branch,
+                    result,
+                }
             }
             NetAsk::Set { spec } => {
                 let started = Instant::now();

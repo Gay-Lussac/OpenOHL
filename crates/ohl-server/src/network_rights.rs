@@ -590,6 +590,133 @@ pub(crate) fn approved_routes(
     Ok(out)
 }
 
+/// O17, R5: the branches over routes of model `line` that `rights` may
+/// see, with their refs per route and the routes waiting for an approval.
+pub(crate) fn route_branch_rows(
+    rights: &UserRights,
+    line: &str,
+    s: &Session,
+) -> Result<Vec<crate::RouteBranchRow>, String> {
+    let mut out = Vec::new();
+    for (name, b) in s.route_branches().map_err(|e| e.to_string())? {
+        let routes: Vec<String> = b
+            .covered
+            .iter()
+            .filter(|r| !b.merged.contains(*r))
+            .cloned()
+            .collect();
+        let br = BranchRef {
+            line,
+            name: &name,
+            maker: &b.by,
+            routes: &routes,
+        };
+        if !rights.allows(Permission::See, &Target::Branch(br)) {
+            continue;
+        }
+        let waiting = s
+            .route_approvals(&name)
+            .map(|v| {
+                v.into_iter()
+                    .filter(|a| a.needed && (a.approved.is_empty() || !a.rejected.is_empty()))
+                    .map(|a| a.route)
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(crate::RouteBranchRow {
+            maker: b.by.clone(),
+            state: match b.state {
+                ohl_session::route_branches::BranchState::Open => "open",
+                ohl_session::route_branches::BranchState::Stage => "stage",
+                ohl_session::route_branches::BranchState::Merged => "merged",
+                ohl_session::route_branches::BranchState::Dropped => "dropped",
+            }
+            .to_owned(),
+            parent: b.parent.clone(),
+            description: b.description.clone(),
+            routes: b
+                .covered
+                .iter()
+                .map(|r| crate::RouteRef {
+                    route: r.clone(),
+                    base: b.bases.get(r).cloned(),
+                    merged: b.merged.contains(r),
+                })
+                .collect(),
+            waiting,
+            name,
+        });
+    }
+    Ok(out)
+}
+
+/// O17, R5: what branch over routes `name` of model `line` changes, for a
+/// map's overlay — from its page (kept per command, R3), each object
+/// placed on the branch (one deleted: where main has it); objects
+/// `rights` may not see counted, never named.
+pub(crate) fn branch_overlay(
+    rights: &UserRights,
+    line: &str,
+    s: &mut Session,
+    places: &Places,
+    name: &str,
+) -> Result<crate::BranchOverlay, String> {
+    let Some((maker, routes)) = branch_record(s, name) else {
+        return Err(format!("no branch over routes \"{name}\" on line {line}"));
+    };
+    let br = BranchRef {
+        line,
+        name,
+        maker: &maker,
+        routes: &routes,
+    };
+    if !rights.allows(Permission::See, &Target::Branch(br)) {
+        return Err(HIDDEN_REFUSAL.to_owned());
+    }
+    // Seen on the branch: as on main, or by the grants on it.
+    let shown = |k: Kind, id: &str| {
+        let t = target(line, k, id, places.get(k, id));
+        rights.allows(Permission::See, &t) || allows_on(rights, Permission::See, &t, Some(&br))
+    };
+    let page = s.branch_page_for(name, &shown).map_err(|e| e.to_string())?;
+    let keys: Vec<(Kind, String)> = page
+        .objects
+        .iter()
+        .filter_map(|o| Some((Kind::parse(&o.kind).ok()?, o.id.clone())))
+        .collect();
+    let here = s
+        .with_line(name, |s| {
+            let mut p = Places::default();
+            p.update(s, &keys);
+            Ok(p)
+        })
+        .map_err(|e| e.to_string())?;
+    let objects = page
+        .objects
+        .iter()
+        .map(|o| {
+            let place = Kind::parse(&o.kind)
+                .ok()
+                .and_then(|k| here.get(k, &o.id).or_else(|| places.get(k, &o.id)));
+            crate::OverlayObject {
+                kind: o.kind.clone(),
+                id: o.id.clone(),
+                how: o.how.as_str().to_owned(),
+                bounds: place
+                    .and_then(|p| p.bounds)
+                    .map(|b| [b.min[0], b.min[1], b.max[0], b.max[1]]),
+                routes: o.routes.clone(),
+            }
+        })
+        .collect();
+    Ok(crate::BranchOverlay {
+        covered: page.covered.clone(),
+        reached: page.reached.clone(),
+        objects,
+        hidden: page.hidden,
+    })
+}
+
 /// O17, R5: the rights' target of `t` on branch `on` (none: as asked, on
 /// main).
 fn allows_on(rights: &UserRights, p: Permission, t: &Target, on: Option<&BranchRef>) -> bool {
