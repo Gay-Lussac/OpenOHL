@@ -77,6 +77,15 @@ pub fn escape(text: &str) -> String {
     out
 }
 
+/// `text` with `&`, `<`, `>` and `"` escaped, the rest as it is (the
+/// KML writers'; [`escape`] escapes more).
+pub(crate) fn text(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 /// Writes ` name="value"` (escaped) to `out`.
 pub fn attribute(out: &mut String, name: &str, value: &str) {
     let _ = write!(out, " {name}=\"{}\"", escape(value));

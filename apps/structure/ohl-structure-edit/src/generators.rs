@@ -16,6 +16,8 @@ use ohl_structures::StructureType;
 use crate::body::{
     ArmShape, Bracing, CopyFace, Crossarm, Generator, Kind, Panels, Peak, Plan, Redundants,
 };
+use crate::edits::round3;
+use ohl_core::geometry::vec3::dist;
 
 /// Distance under which two positions are one, m.
 pub const SAME: f64 = 1e-3;
@@ -141,16 +143,8 @@ impl Build {
     }
 }
 
-fn round3(v: f64) -> f64 {
-    ohl_core::round::round_dp(v, 3)
-}
-
 fn mid(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|k| 0.5 * (a[k] + b[k]))
-}
-
-fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt()
 }
 
 /// What generator `g` builds on `t` (or why it cannot).

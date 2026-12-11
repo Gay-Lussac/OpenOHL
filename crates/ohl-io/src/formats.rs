@@ -30,6 +30,7 @@ use ohl_line::{Line, Structure};
 
 use crate::neutral::{Neutral, NeutralPoint};
 
+use crate::xml::text as xml;
 use crate::{ExportModel, Exporter, Importer, Options, Registry};
 
 /// Adds the built-in formats to a registry.
@@ -278,13 +279,6 @@ impl Exporter for WiresCsv {
 /// `all`.
 pub struct Kml {
     zipped: bool,
-}
-
-fn xml(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// `#rrggbb` → KML `ffbbggrr`.
