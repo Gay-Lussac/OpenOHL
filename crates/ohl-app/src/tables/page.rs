@@ -271,6 +271,30 @@ pub struct TablePage {
     left_out: usize,
     /// **Paste…** open: the text pasted into its box.
     pub paste: Option<String>,
+    /// The columns' widths dragged by hand (column key → px), read from
+    /// the app's memory on the first frame ([`ColumnWidths`]).
+    widths: Option<ColumnWidths>,
+}
+
+/// The columns' widths dragged by hand in a table (column key → px;
+/// decided 2026-12-11: "it's just a visual thing"): kept in the app's
+/// memory for every table of that kind, saved with the app's settings.
+/// Nothing but the drawing reads them.
+pub(crate) type ColumnWidths = BTreeMap<String, f32>;
+
+/// The narrowest a column is dragged to, px.
+pub(crate) const MIN_COLUMN_WIDTH: f32 = 24.0;
+
+/// Where a table kind's [`ColumnWidths`] are kept in the app's memory.
+fn widths_id(kind: TableKind) -> egui::Id {
+    egui::Id::new(("table-column-widths", kind.title()))
+}
+
+/// The widths dragged by hand in the tables of `kind` (none: each
+/// column's own).
+pub(crate) fn column_widths(ctx: &egui::Context, kind: TableKind) -> ColumnWidths {
+    ctx.data_mut(|d| d.get_persisted::<ColumnWidths>(widths_id(kind)))
+        .unwrap_or_default()
 }
 
 /// What a table's rows are built from: the table and weather case, the
@@ -637,7 +661,16 @@ impl TablePage {
         // Its own columns, then the plugins'.
         let own = kind.columns().len();
         let plugin_columns = kind.plugin_columns(model);
-        let columns = columns_of(kind, &plugin_columns);
+        let mut columns = columns_of(kind, &plugin_columns);
+        // The widths dragged by hand.
+        let widths = self
+            .widths
+            .get_or_insert_with(|| column_widths(ui.ctx(), kind));
+        for c in &mut columns {
+            if let Some(w) = widths.get(c.0.as_ref()) {
+                c.1 = *w;
+            }
+        }
         let choices_of = |c: usize, cells: &[String]| {
             if c < own {
                 return choices(kind, c, model, cells);
@@ -1220,9 +1253,11 @@ impl TablePage {
         order
     }
 
-    /// The header: a column's name sorts by it.
+    /// The header: a column's name sorts by it; the border at its right
+    /// is dragged to change its width (double-click: back to its own).
     fn header_ui(&mut self, ui: &mut egui::Ui, cx: &Table<'_>) -> egui::InnerResponse<()> {
         let Table {
+            kind,
             columns,
             row_height,
             ..
@@ -1233,6 +1268,7 @@ impl TablePage {
         } else {
             row_height
         };
+        let mut borders = Vec::with_capacity(columns.len());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             // Where the rows have their two buttons.
@@ -1249,19 +1285,65 @@ impl TablePage {
                 // key stays as it is).
                 let shown = crate::style::column_header(&col.0, &col.3);
                 let text = egui::RichText::new(format!("{shown}{arrow}")).strong();
-                if ui
+                let head = ui
                     .add_sized([col.1, header_height], egui::Button::new(text).frame(false))
-                    .on_hover_text(format!("{} — click to sort", col.3))
-                    .clicked()
-                {
+                    .on_hover_text(format!(
+                        "{} — click to sort; drag its right border to widen it",
+                        col.3
+                    ));
+                if head.clicked() {
                     self.sort = match self.sort {
                         Some((s, true)) if s == c => Some((c, false)),
                         Some((s, false)) if s == c => None,
                         _ => Some((c, true)),
                     };
                 }
+                borders.push(head.rect.right());
+            }
+            // The borders after the headers: over the next header's edge.
+            for (c, x) in borders.into_iter().enumerate() {
+                self.border_ui(ui, kind, &columns[c], x, header_height);
             }
         })
+    }
+
+    /// The border at the right of a column's header (`right`: its
+    /// edge): the cursor a resize arrow on it; dragged, the column as
+    /// wide as dragged (at least [`MIN_COLUMN_WIDTH`]); double-clicked,
+    /// its own width again.
+    fn border_ui(
+        &mut self,
+        ui: &egui::Ui,
+        kind: TableKind,
+        col: &PageColumn,
+        right: f32,
+        height: f32,
+    ) {
+        let top = ui.min_rect().top();
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(right - 3.0, top),
+            egui::pos2(right + 4.0, top + height),
+        );
+        let id = ui.id().with(("column-border", col.0.as_ref()));
+        let r = ui.interact(rect, id, egui::Sense::click_and_drag());
+        if r.hovered() || r.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
+        }
+        let widths = self.widths.get_or_insert_with(ColumnWidths::new);
+        let key = col.0.to_string();
+        let changed = if r.double_clicked() {
+            widths.remove(&key).is_some()
+        } else if r.dragged() && r.drag_delta().x != 0.0 {
+            let w = (col.1 + r.drag_delta().x).max(MIN_COLUMN_WIDTH);
+            widths.insert(key, w);
+            true
+        } else {
+            false
+        };
+        if changed {
+            let kept = widths.clone();
+            ui.data_mut(|d| d.insert_persisted(widths_id(kind), kept));
+        }
     }
 
     /// New row `k`: its remove button and its cells.
@@ -1564,16 +1646,22 @@ impl TablePage {
         } else if default {
             edit = edit.text_color(dim);
         }
-        let hover = if default {
-            format!("default (not set on it; type to set it) — {}", col.3)
-        } else {
-            col.3.to_string()
-        };
-        if ui
-            .add_sized([col.1, row_height], edit)
-            .on_hover_text(hover)
-            .changed()
-        {
+        let r = ui.add_sized([col.1, row_height], edit);
+        // The whole text on hover (a narrow column shows its start).
+        let r = r.on_hover_ui(|ui| {
+            if !text.is_empty() {
+                ui.label(text.as_str());
+            }
+            if default {
+                ui.label(format!(
+                    "default (not set on it; type to set it) — {}",
+                    col.3
+                ));
+            } else {
+                ui.label(col.3.as_ref());
+            }
+        });
+        if r.changed() {
             self.set(&row.key, c, &text, original);
         }
     }

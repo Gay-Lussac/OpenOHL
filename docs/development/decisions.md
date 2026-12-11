@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the tables' columns widened by hand)
+
+**Decision (2026-12-11):** "also in all the tables i would like to be
+able to change the width of the columns as you would be able to do in
+excel", then "it's just a visual thing".
+*Built (2026-12-11):* in every table of the Project menus, the border at
+the right of a column's header is dragged to change the column's width
+(a resize cursor on it; 24 px at the least); double-clicked, the column
+has its own width again. The widths are kept per table in the
+application's memory (`ohl_app::tables::column_widths`), saved with its
+settings; the project, the rows and every result are untouched, and a
+frame costs the same (the widths are read once per page). A typed
+cell's hover now gives its whole text before what the column holds; a
+read-only cell already showed its start cut with … and the whole text on
+hover. The check windows' result lists size their columns to their
+contents and are left as they are.
+
 ## 2026-12-11 (built: a conductor path's row selects the whole path)
 
 **Decision (2026-12-11):** "in the conductor paths table there is a
