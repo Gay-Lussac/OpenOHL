@@ -12848,7 +12848,7 @@ or three, L four or more. The phases, in order:
         (the same rows as live, tested); every revision rebuilt to the bit
         (`ohl project check-routes`). CLI `route-history`, `route-tag`,
         `snapshot`, `check-routes`. The desktop app's windows for route
-        histories come with R2. Measured
+        histories were left for R2 (still open: question 25). Measured
         ([performance](docs/development/performance.md#versions-per-route-r1-route-histories-2026-12-11)):
         at 12 000 pylons the route histories add 80–87 ms (p50) to the
         commit of one route (145 structures, route revisions on 16
@@ -12857,32 +12857,103 @@ or three, L four or more. The phases, in order:
         quieter machine, 272–322 ms under load (0.10 s not met, question
         19); 50 268 extra tree entries for 109 088 objects; 1 000
         revisions of a 1 000-pylon project derived in 9.1 s (< 30 s met).
-        **Open questions (R1, 2026-12-11)**, each with a recommendation:
-        17. R1 took network schema 10 (migrations go in order and R1 comes
-            before C4 by question 15); C4's step becomes 11? —
-            **Recommended:** yes (C4's plan text already says 11).
-        18. A tag of the whole line deleted: its routes' tags and its
-            snapshot kept (they are records of a moment; deleting a
-            route's tag or a snapshot comes with R2's windows)? —
-            **Recommended:** keep them.
-        19. The commit of one route at 12 000 pylons is over the planned
-            0.10 s (153 ms quiet, of it 77 ms the route histories): the
-            route histories' part made faster next (a node's text made
-            once for its hash and its blob, and written without building
-            JSON values first — also for the line's own tree), measured on
-            a quiet machine, the target read as the route histories' part
-            meanwhile? — **Recommended:** yes, in R2's first part.
-        20. The first commit after a model is opened makes every route's
-            trie (1.4–1.5 s at 12 000 pylons): made when the model is
-            opened, in the background, instead? — **Recommended:** yes,
-            with R2 (whose pages read the route trees anyway).
-      - [ ] R2 Branches over routes (L): covered and reached, bases per
+        **R1's questions 17–20** (asked 2026-12-11). **Decision
+        (2026-12-11):** "Unless it's very critical go ahead with
+        recommendations" — all four as recommended:
+        17. R1 took network schema 10 (migrations go in order, R1 before
+            C4): C4's step becomes 11.
+        18. A tag of the whole line deleted keeps its routes' tags and its
+            snapshot (records of a moment).
+        19. The commit of one route at 12 000 pylons was over the planned
+            0.10 s (153 ms quiet): the route histories' part made faster.
+            **Built 2026-12-11** (with R2): the split trees' node texts
+            written directly (the same bytes as before, tested) and each
+            made once for its hash and its blob, the line's own tree too;
+            the whole commit of one route 78–80 ms (p50, quiet machine;
+            127–130 ms before), its route histories 25 ms (59–62 ms) — the
+            target met.
+        20. The first commit after a model is opened made every route's
+            trie: made when the model is opened instead. **Built
+            2026-12-11**: `Session::index_route_trees`, called by a
+            network's server when it opens or reads a model again (0.64–0.66
+            s at 12 000 pylons); the slowest commit of ten 96 ms (1.09 s
+            before).
+      - [x] R2 Branches over routes (L): covered and reached, bases per
         route, others read live, widen and narrow, commit, bring in, merge
         all at once and by group, stages and stages kept, alternatives
         compared, the overlap index. Tested: on random edits, a merge over
         routes gives the state today's whole-model merge gives (the
         oracle); nothing stored but rows. Measured: a merge of 100 changes
         over three routes ≤ 0.5 s.
+        **Built 2026-12-11** on the desktop (in active development, not
+        approved yet;
+        [ADR-0013](docs/adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed),
+        [decision log](docs/development/decisions.md#2026-12-11-built-r2-of-the-versions-per-route-branches-over-routes-o17),
+        [user guide](docs/user-guide/versions.md#branches-over-routes),
+        [data model](docs/development/data-model.md#branches-over-routes-no-format-step-2026-12-11)):
+        `ohl_session::route_branches`; a branch over routes is a project
+        line (rows over the revision it starts from) with a record in the
+        project's settings (no format step: routes covered, a base per
+        route, parent, state); its line a branch over the covered routes'
+        working set (the shared towers' rules decide its edits); what it
+        changed, the routes it reaches and its merge groups read from the
+        route histories; merged three-way per route into the mains — all
+        at once (two parents) or by merge group (one; the group's routes
+        leave the branch) — as one change whose route revisions have the
+        branch's route revision as second parent; bring in (the bases
+        moved on), stages (into the mains after their parent), stages kept
+        and closed with a tag, alternatives compared by route, overlaps
+        (the same object, a deleted object named, structures added within
+        1 m) worked out when asked. CLI `ohl project route-branch`
+        (list, new, status, widen, narrow, merge, bring-in, compare, stage,
+        open, drop, close) and `bench-route-merge`. Tested: the oracle on
+        1 000 random seeds with flat and split trees (590 merged, 102 of
+        them group by group, 396 with the same conflicts, 8 refused as the
+        whole line's merge is); the branch's line keeps rows only.
+        Measured ([performance](docs/development/performance.md#versions-per-route-r2-branches-over-routes-and-r1s-questions-1920-2026-12-11)):
+        100 structures over three routes merged in 218 ms (p50, split
+        trees as a network's model; ≤ 0.5 s met), 3.1 s with a project
+        file's flat trees (question 22). Not yet: others read live in the
+        branch's working state (question 21), the overlap index kept per
+        command (question 24), the desktop app's windows (question 25).
+        **Open questions (R2, 2026-12-11)**, each with a recommendation:
+        21. A branch reads the routes it does not cover as at its start
+            until it brings in (its merge reads the mains as they are now,
+            so nothing merged goes stale): the other routes refreshed in
+            the branch's working state when it is worked on — the routes it
+            did not change taken from the mains, no revision — as item 4
+            says? — **Recommended:** yes, with R3 (whose page says what the
+            branch reads).
+        22. A project file keeps flat trees: there a merge of 100 changes
+            at 12 000 pylons takes 3.1 s, most of it hashing the whole
+            state to find changes not committed. That check made through
+            the line's split tree index even where revisions are written
+            flat (no format change)? — **Recommended:** yes, next.
+        23. A new project line's first commit hashes every object (1.5 s
+            at 12 000 pylons; the branch made in 1.0 s): its tree index
+            started from that of the line it comes from (the JSON is
+            shared)? — **Recommended:** yes, measured with question 22.
+        24. The overlaps worked out when asked (each open branch's route
+            diffs) rather than kept in an index updated with each command
+            (item 5's < 5 ms a command)? — **Recommended:** the index with
+            R3, whose page keeps its counts current from each command.
+        25. The desktop app's windows for route histories and branches
+            over routes (R1 left them for R2) not built yet: a **Routes**
+            page in the Versions window (each route's main, history and
+            tags; the branches with their routes covered and reached,
+            groups and overlaps; New, Widen, Narrow, Merge, Bring in) with
+            its guide page and screenshots? — **Recommended:** yes, the
+            next part, before R3.
+        26. A merge by group writes a revision of the whole line with one
+            parent and route revisions with two; route histories derived
+            again from the whole line's history (an older program, a
+            bundle) would give those route revisions one parent? —
+            **Recommended:** accept (the live rows are kept; R5's bundles
+            carry the changes themselves).
+        27. The model's own history (library files, the line's settings)
+            joins every merge group: a branch that changed it is merged
+            all at once (on the safe side)? — **Recommended:** keep until
+            R3 can tell which routes use a changed library entry.
       - [ ] R3 What this branch changes (M): the page from the rows, its
         updates, impact and checks on demand, HTML and JSON; the targets of
         item 5.

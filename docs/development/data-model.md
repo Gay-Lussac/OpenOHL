@@ -4171,6 +4171,7 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
 | `part_users` | a part only (phase 8): the objects of the whole line using its structures that it does not hold, JSON `{structure: [User, …]}` ([below](#towers-shared-by-several-routes-2026-11-18)) |
 | `working_sets` | only while a user has one (phase 8): the routes each user edits, JSON `{user: [route, …]}` ([below](#towers-shared-by-several-routes-2026-11-18)) |
 | `stale_routes` | only while a route's results are out of date (phase 8): JSON `{route: Stale}` ([below](#towers-shared-by-several-routes-2026-11-18)) |
+| `route_branches` | only while a branch over routes exists (O17, R2, 2026-12-11): JSON `{name: RouteBranch}` — routes covered, bases per route, parent, state ([above](#branches-over-routes-no-format-step-2026-12-11)) |
 | `branch_scopes` | only while a project line is a branch over a working set (phase 11, 2026-11-20; made on a network's server, kept by an exported model): JSON `{line: {"by": user, "routes": [route, …], "team": [user or group, …]}}` — the rules of shared towers apply to its commands with these routes, its stale marks are written when its changes reach another line |
 | `network.name`, `network.line`, `network.position`, `network.working_set` | a working set's replica only (phase 6, 2026-11-19): the network's name, the model, the stream's position it holds (JSON `{seq, step}`, moved by each rows taken), its picks (JSON `WorkingSetSpec`) ([below](#a-working-sets-replica-phase-6-2026-11-19)); an offline working set has them too (phase 12) |
 | `network.offline` | an offline working set only (phase 12, 2026-11-20): JSON `OfflineMeta` — `network`, `model`, `user` (its exporter: the bundle comes back from them), `time`, `base` (the server's revision of the model's main line it was taken from), `export` (the file's first revision: a bundle's base), `spec` (its picks), `routes`, `reach_m` (the checks' reach its neighbours were taken within), `area` (`[x0, y0, x1, y1]`: what its neighbours cover — the working set's bounds grown by the reach and three times the network's largest span margin; a check asking for more says NOT ALL CHECKED), `max_margin` (the network's largest span margin, m), `library_pins` (kind → release), `left_out` (`other_lines`, `this_line`: what its user may not see, counted), `neighbour_lines`, `neighbour_sections` ([below](#an-offline-working-set-phase-12-2026-11-20)) |
@@ -4301,7 +4302,59 @@ own beside the history of the whole line:
   entries are those after its first parent's `seq` up to its own that
   changed an object on the route before or after (`Session::route_log`).
 - The history of the whole line, its branches (project lines), merges and
-  reviews stay as they are; branches over routes are R2.
+  reviews stay as they are; branches over routes are R2 (below).
+- **Made when a model opens** (R1's question 20, 2026-12-11): a network's
+  server makes the route tries of the line (`Session::index_route_trees`,
+  beside `index_trees`) when it opens or reads a model again, so that the
+  first commit after costs what changed. Nothing stored.
+- **Node texts** (R1's question 19, 2026-12-11): the split trees' node
+  texts (leaf `{"e":[[kind,id,ord,hash],…]}`, inner `{"c":[[digit,hash],…]}`,
+  root `{"libraries":[…],"objects":hash|null,"v":2}`) are written
+  directly, byte for byte the canonical JSON they were before (tested
+  against it, escapes included), and each made once for its hash and its
+  blob. The same trees, revisions and ids as before.
+
+#### Branches over routes (no format step, 2026-12-11)
+
+O17's *Versions per route*, R2 (`ohl_session::route_branches`; built, in
+active development, not approved yet). A **branch over routes** is a
+project line ([lines kept as differences](#project-lines-kept-as-differences-schema-6):
+its rows over the revision it starts from, nothing else) with a record in
+`ols_meta` key `route_branches` (JSON, by name):
+
+```text
+{NAME: {"by": user, "description": text (optional),
+        "covered": [route, …],         -- the routes it covers
+        "from": revision,              -- the whole line's revision its bases are taken at
+        "bases": {route: route revision, …},   -- each route's head at `from`
+        "parent": branch (optional),   -- a stage: the branch it was made from
+        "state": "open" | "stage" | "merged" | "dropped",
+        "merged": [route, …] (optional)}}      -- routes merged by group already
+```
+
+- Its line is also a branch over a working set (`branch_scopes`, its
+  covered routes), so that the rules of shared towers decide its edits.
+- **What it changed**, per route: the route trees of its head (the route
+  heads at its head revision) against its bases' trees — read from the
+  route histories alone. Routes changed but not covered: the routes it
+  **reaches**; routes sharing a changed object: one **merge group** (the
+  model's own history, `''`, joins every group). Changes not committed
+  are not counted.
+- **Merged into the mains** (from the main line): per route of the group,
+  what differs between the base and each side (route trees); those
+  objects' base entries from the base trees (else from `from`'s tree),
+  ours from the main line, theirs from the branch's line, merged by the
+  merge engine of whole states, laid over the main line and validated
+  whole. One revision of the whole line: two parents (main, the branch's
+  head) when every route it changed is merged, else one; each route
+  revision the merge makes has the branch's route revision as its second
+  parent either way (`Whole::routes_from`). A group merged leaves
+  `covered` and joins `merged`.
+- **Bring in**: the whole line's merge from main (a stage's: from its
+  parent while open) into the branch; `from` and `bases` moved to the
+  heads brought in, `merged` emptied.
+- A file with this key opens in older builds as before (the key is
+  ignored; the line is an ordinary project line).
 
 #### What the session keeps in memory, and how a command changes it (2026-11-18, country server phase 3)
 

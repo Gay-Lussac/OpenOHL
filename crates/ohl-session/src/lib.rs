@@ -1167,6 +1167,10 @@ pub struct Session {
     /// the rules of shared towers (`Some(None)`: none — changes made and
     /// checked elsewhere; `None`: the line's or the user's as usual).
     merge_routes: Option<Option<BTreeSet<String>>>,
+    /// While a branch over routes is merged by group: per route, the
+    /// branch's route revision, a second parent of the route's revision
+    /// ([`route_branches`]).
+    route_parents: Option<BTreeMap<String, String>>,
     /// While a network's server applies a command of a user directly on
     /// the main line (phase 12's first item): the routes that are that
     /// user's — the rules of shared towers check the command against them
@@ -2032,6 +2036,7 @@ impl Session {
             role_source: None,
             branch_scopes: BTreeMap::new(),
             merge_routes: None,
+            route_parents: None,
             command_routes: None,
             approved_merge: false,
             split: false,
@@ -4726,6 +4731,9 @@ pub mod reproject;
 pub mod rights;
 #[cfg(test)]
 mod rights_tests;
+pub mod route_branches;
+#[cfg(test)]
+mod route_branches_tests;
 pub mod route_histories;
 #[cfg(test)]
 mod route_histories_tests;
