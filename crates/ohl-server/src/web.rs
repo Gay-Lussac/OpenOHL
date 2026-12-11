@@ -128,6 +128,16 @@ pub fn changes_scene(op: &Op, line: &str) -> bool {
         // Into its target, whichever line it was asked from; lines
         // deleted or renamed (the main one among them).
         Op::MergeReview { .. } | Op::DeleteLine { .. } | Op::RenameLine { .. } => true,
+        // Into the mains, whichever line it was asked from.
+        Op::MergeRouteBranch { .. } => true,
+        Op::TagRoute { .. }
+        | Op::TakeSnapshot { .. }
+        | Op::CreateRouteBranch { .. }
+        | Op::WidenRouteBranch { .. }
+        | Op::NarrowRouteBranch { .. }
+        | Op::SetRouteBranchState { .. }
+        | Op::CloseStage { .. }
+        | Op::BringInRouteBranch { .. } => false,
         Op::SetUser { .. }
         | Op::CreateLine { .. }
         | Op::CreateWorkingSetBranch { .. }

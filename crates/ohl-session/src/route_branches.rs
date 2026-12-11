@@ -230,6 +230,11 @@ pub struct RouteMergeOutcome {
     pub routes: BTreeSet<String>,
     /// Whether the branch is merged whole now.
     pub all: bool,
+    /// The main line's working state's change (a logged command), if
+    /// any.
+    pub applied: Option<crate::Applied>,
+    /// Library files changed in the main line's working state.
+    pub libraries_changed: bool,
 }
 
 /// How two open branches overlap.
@@ -914,11 +919,11 @@ impl Session {
         let kept_routes = self.merge_routes.replace(Some(covered));
         self.route_parents = Some(plan.route_parents.clone());
         let out = self.unit(|s| {
-            if plan.libraries {
-                s.set_working(user, &plan.merged, &note)?;
+            let (applied, libraries_changed) = if plan.libraries {
+                s.set_working(user, &plan.merged, &note)?
             } else {
-                s.set_working_on(user, &plan.merged, &plan.keys, &note)?;
-            }
+                s.set_working_on(user, &plan.merged, &plan.keys, &note)?
+            };
             let revision = s.write_revision(user, parents, &message, Some(MAIN))?;
             record.merged.extend(plan.routes.iter().cloned());
             if plan.all {
@@ -934,14 +939,17 @@ impl Session {
                 }
             }
             s.put_route_branch(name, record)?;
-            Ok(revision)
+            Ok((revision, applied, libraries_changed))
         });
         self.route_parents = None;
         self.merge_routes = kept_routes;
+        let (revision, applied, libraries_changed) = out?;
         Ok(RouteMergeOutcome {
-            revision: out?,
+            revision,
             routes: plan.routes,
             all: plan.all,
+            applied,
+            libraries_changed,
         })
     }
 
