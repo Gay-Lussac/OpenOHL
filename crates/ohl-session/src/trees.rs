@@ -439,8 +439,8 @@ impl<'a> Stored<'a> {
 
     /// Node `h` of text `text` known (just written).
     pub(crate) fn remember(&mut self, h: H, text: &str) -> Result<(), SessionError> {
-        if !self.cache.contains_key(&h) {
-            self.cache.insert(h, parse_node(text)?);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.cache.entry(h) {
+            e.insert(parse_node(text)?);
         }
         Ok(())
     }
