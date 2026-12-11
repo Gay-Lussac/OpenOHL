@@ -1105,7 +1105,7 @@ impl InternalClearancesWindow {
                             changed |= ui
                                 .checkbox(&mut r.shapes, "shapes")
                                 .on_hover_text(
-                                    "The volumes on the strings (Line › Structures › String \
+                                    "The volumes on the strings (Project › Structures › String \
                                      shapes): the electrified ones checked, every part against \
                                      the grounded ones",
                                 )
@@ -1375,7 +1375,7 @@ pub const INSULATION_HIGH: &str = "high insulation only";
 
 /// What the condition does to the results, on hover.
 pub const INSULATION_HELP: &str = "Which conductors the rule applies to, by their system's \
-     insulation level (Line › Sections › Electrical systems, column insulation; a system that \
+     insulation level (Project › Sections › Electrical systems, column insulation; a system that \
      gives none is high). Any (the default): every conductor, as before. Low / high only: the \
      rule checks the conductors, jumpers, string ends and shapes of the systems of that \
      level and no others — give a second rule for the other level (e.g. a code's table with \

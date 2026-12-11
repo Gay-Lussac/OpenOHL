@@ -39,9 +39,9 @@ pub enum Layer {
     Draft,
     /// The selection, highlighted.
     Selection,
-    /// Orthophotos (Line › Terrain › Backgrounds), under the plan view.
+    /// Orthophotos (Project › Terrain › Backgrounds), under the plan view.
     Orthophotos,
-    /// DXF drawings (Line › Terrain › Backgrounds), in the plan and 3D views.
+    /// DXF drawings (Project › Terrain › Backgrounds), in the plan and 3D views.
     Drawings,
     /// Vegetation growing into the wires (Checks › Vegetation): a cyan dot
     /// joined to the wire.
@@ -116,7 +116,7 @@ impl Layer {
             Layer::Structures => "Structures",
             Layer::Wires => "Wires (selected case)",
             Layer::OtherCases => "Wires (other cases)",
-            Layer::OtherLines => "Other project lines",
+            Layer::OtherLines => "Other branches",
             Layer::Context => "Context (network, a drawing)",
             Layer::Clearances => "Clearance violations",
             Layer::Draft => "Wire being strung",
@@ -395,7 +395,7 @@ pub fn rgb(hex: &str) -> [u8; 3] {
 }
 
 /// Display colour of a LiDAR class, by its roles (noise magenta: shown
-/// unless hidden in Line › Terrain › LiDAR classes shown).
+/// unless hidden in Project › Terrain › LiDAR classes shown).
 pub fn class_color(scheme: &ohl_lidar::ClassScheme, code: u8) -> Option<[u8; 3]> {
     // The scheme's own colour, else one from the roles.
     if let Some(c) = scheme
@@ -765,7 +765,7 @@ fn wires_in(
         (true, Some(_)) => 230,
         (true, None) => 255,
     };
-    // Colours and line codes (Line › Sections › Display options), the
+    // Colours and line codes (Project › Sections › Display options), the
     // directions as arrows in the case shown.
     let display = &model.section_display;
     let styles = model.wire_styles(line, display.coloring);

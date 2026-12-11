@@ -64,7 +64,7 @@ Options:
 
 ### LandXML
 
-`landxml` writes each route as an `Alignment` — `CoordGeom` straight lines between its alignment points (or its structures, for a route without an alignment), stationing from 0, and a `Profile` with the heights of those points — and every structure as a `CgPoint` named by its id (`code`: its type). Points are northing, easting, elevation, in metres; a coordinate system `EPSG:<code>` is written as `CoordinateSystem`. Terrain surfaces are written and read apart (Line › Terrain › Terrain surfaces).
+`landxml` writes each route as an `Alignment` — `CoordGeom` straight lines between its alignment points (or its structures, for a route without an alignment), stationing from 0, and a `Profile` with the heights of those points — and every structure as a `CgPoint` named by its id (`code`: its type). Points are northing, easting, elevation, in metres; a coordinate system `EPSG:<code>` is written as `CoordinateSystem`. Terrain surfaces are written and read apart (Project › Terrain › Terrain surfaces).
 
 ### IFC
 
@@ -250,7 +250,7 @@ The controls, top to bottom (steps 3 to 7 appear once the file is read):
 | **Clip the sections in at their stringing condition** | | off | | *Clip in*, as above: each span keeps its length. |
 | **Add library files…** | | none | the library extensions above | Library files the export lacks, read with it (read the file again after a change). |
 | **Read the file** | | | | Reads it in the background (nothing changes yet) and says how many structures, sections, jumpers, routes and library files it has. |
-| **3. Into which project line?** | | the line you work on | the line you work on, or a new project line made from it (its name typed) | Where the import goes: one undoable change, or a [project line](project-lines.md) of its own to look at first. |
+| **3. Into which branch?** | | the line you work on | the line you work on, or a new branch made from it (its name typed) | Where the import goes: one undoable change, or a [project line](project-lines.md) of its own to look at first. |
 | **4. Its routes**: *route* **is** … | | the project's route of the same id, else (Replace) the route its alignment points meet, else a new route | the project's routes, **a new route** | Which route each imported route joins. |
 | **Alignment points and structures nearer than … m in plan are the same place** | m | 1.0 | 0.01–50 | The **tolerance**: closer in plan, an alignment point or a structure of the import is taken to be the project's own (figure below); farther, another one. |
 | **5. What the import removes** (Replace only) | | remove | remove, keep | Each of the project's structures, sections and jumpers the stretch removes, with why; *removed with it* when it goes with a removed structure. |
@@ -272,7 +272,7 @@ The steps, in more words:
    import's own — cables by id into the project's wire file); **Read the
    file** (in the background; nothing changes yet; files added after
    reading need **Read the file** again).
-3. **Into which project line?** The line you work on (one change,
+3. **Into which branch?** The line you work on (one change,
    undoable), or **a new project line made from it** (named; you then work
    on it — to look at the import apart and bring it into another line
    later with Versions › Bring in changes).
@@ -452,4 +452,4 @@ choice, sets and keys, what appears in both with its key, the ids given,
 the library files written, the notes — then writes it (not with
 `--dry-run`) and says whether the project's wire library loads.
 
-Terrain (TIN) and point clouds are imported apart, also from File: **Import › Terrain surface (TIN)…** (Line › Terrain › Terrain surfaces) and **Import › LiDAR points (LAS/LAZ)…**.
+Terrain (TIN) and point clouds are imported apart, also from File: **Import › Terrain surface (TIN)…** (Project › Terrain › Terrain surfaces) and **Import › LiDAR points (LAS/LAZ)…**.

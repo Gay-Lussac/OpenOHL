@@ -44,7 +44,7 @@ at their load's temperature, the earth wires at the air's.
 ### 2. The currents
 
 Each circuit carries a current (A, rms, each phase), by default its
-system's **operating current** from Line › Sections › Electrical
+system's **operating current** from Project › Sections › Electrical
 systems. The three phases are balanced at their system's phase angles
 (L1 0°, L2 −120°, L3 +120°), unless you give each phase its own current
 and angle.

@@ -936,14 +936,12 @@ pub fn versions_ui(
         .collect();
     if free.is_empty() {
         if choice.versions.is_empty() {
-            ui.label(
-                egui::RichText::new("No other project line (Versions › Project lines)").weak(),
-            );
+            ui.label(egui::RichText::new("No other branch (Versions › Branches)").weak());
         }
         return;
     }
     egui::ComboBox::from_id_salt("drawings-version-add")
-        .selected_text("Add a project line…")
+        .selected_text("Add a branch…")
         .show_ui(ui, |ui| {
             for l in free {
                 if ui.selectable_label(false, l).clicked() {

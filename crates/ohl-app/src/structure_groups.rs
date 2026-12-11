@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Structures › **Load cases per group…** (decided 2026-11-15: "most
+//! Project › Structures › **Load cases per group…** (decided 2026-11-15: "most
 //! of the features here are doubled with simply defining load cases and
 //! then have them attributed in groups of pylons … make them simpler and
 //! more understandable"): the structure groups of the line
@@ -70,7 +70,7 @@ pub const TITLE: &str = "Load cases per group";
 /// *1 How it works*: the short line, the longer text behind the (?).
 const HOW_HELP: (&str, &str) = (
     "A structure takes the load cases of every group it is in.",
-    "Make the load cases once (Line › Structures › Load cases…), then say here which \
+    "Make the load cases once (Project › Structures › Load cases…), then say here which \
      structures take which: a group holds structures — picked by hand, or by rules (types, line \
      angle, station, dead end) that follow the line as it is edited — and ticks the load cases \
      its structures take. A structure in two groups takes the cases of both (more cases: the \
@@ -885,7 +885,7 @@ impl GroupsWindow {
         ui.heading(format!("Load case \"{case}\": its own list"));
         ui.label(
             egui::RichText::new(format!(
-                "Made where the case is defined: Line › Structures › Load cases… › {case} › 8 \
+                "Made where the case is defined: Project › Structures › Load cases… › {case} › 8 \
                  Applies to (ticks there change this list). Its picked structures take {case} on \
                  top of their groups' cases (a structure in no group takes every case already); \
                  its excluded structures do not take {case}, whatever their groups give. With \

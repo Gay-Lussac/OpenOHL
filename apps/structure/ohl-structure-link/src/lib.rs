@@ -519,7 +519,7 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
 /// ([`placed_values_with`]), their unfactored values per quantity and
 /// their factors. An extra load case in OHL-Structure takes the
 /// unfactored line forces of any of them, broken-wire ones included. The
-/// weather cases once sent unfactored on their own (Line › Criteria ›
+/// weather cases once sent unfactored on their own (Project › Criteria ›
 /// Loads for structures, 2026-10-25 to 2026-11-15) are no longer sent.
 #[derive(Debug, Clone, Default)]
 pub struct StructureCases {

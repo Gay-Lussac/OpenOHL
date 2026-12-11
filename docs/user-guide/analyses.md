@@ -434,7 +434,7 @@ validation: [Magnetic field](../theory/magnetic-field.md).
 
 ![The 3D view of the example line's first span with the magnetic field's 1 µT surface around its wires, as the Magnetic field window draws it](../images/user-guide/magnetic-field-3d.png)
 
-**What it needs:** the sections' systems and phases (Line › Electrical
+**What it needs:** the sections' systems and phases (Project › Electrical
 systems; the circuits are the phases of a system in one named circuit;
 sections of no system are earth wires), and **a current per circuit**
 (by default its system's operating current). For the earth wire currents
@@ -726,7 +726,7 @@ Methods, assumptions (each marked conservative or not) and validation:
 
 ![The Electric field window on the example line: the profiles across each span with their largest field, and the plot of one against a limit of 5 kV/m](../images/user-guide/electric-field-window.png)
 
-**What it needs:** the sections' systems and phases (Line › Electrical
+**What it needs:** the sections' systems and phases (Project › Electrical
 systems; the circuits are the phases of a system in one named circuit;
 sections of no system are earth wires, at earth potential) and the
 wires' diameters. **No limit is built in**: an ordinance's values (which

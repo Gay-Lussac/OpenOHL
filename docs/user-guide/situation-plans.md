@@ -67,7 +67,7 @@ the other settings stay for the session.
 | **Route** | every route | *every route*, or one route: each route its own plans and files. | — |
 | **Paper** | A3 (A0 to A4, landscape) | The paper of every sheet. A larger paper: more ground per sheet, fewer sheets. | — |
 | **Scale** 1: | 1000 (500 to 2000, steps of 50) | The map's scale. A larger number: more ground per sheet, fewer sheets, smaller texts. The range is the situation plans' of the plan submission rules. | [Scales](../theory/drawings.md#scales-and-what-a-submission-asks), [Sheets](../theory/drawings.md#route-plan-and-situation-plans-the-sheets-along-the-route) |
-| **Under it**: **the project's drawings** | on | The project's DXF drawings (the cadastral survey: Line › Terrain › Backgrounds) under the map, in the legend by name. Off: none. | — |
+| **Under it**: **the project's drawings** | on | The project's DXF drawings (the cadastral survey: Project › Terrain › Backgrounds) under the map, in the legend by name. Off: none. | — |
 | **Under it**: **orthophotos** | on | The orthophotos under a white veil (SVG, PDF, PNG; DXF holds no images). Off: none. | — |
 | **Under it**: **the corridor** | on | The corridor's edges, at the Profile sheets window's **corridor ±** when ticked, else the template's width, else its **Line width**. Off: none, unless a corridor width is given (then drawn anyway). | — |
 | **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**. At least one, else *tick a format*. The PNG resolution is the Profile sheets window's **PNG** dpi. | [The files](#the-files) |

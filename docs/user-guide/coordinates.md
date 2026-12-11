@@ -28,7 +28,9 @@ not one, so it cannot be transformed.
   (a span of 82.206 m in LV95 is 82.183 m in UTM 32N): check spans and
   stringing after moving a line.
 
-## In the desktop application: Line › Terrain › Coordinate system
+<a id="in-the-desktop-application-line--terrain--coordinate-system"></a>
+
+## In the desktop application: Project › Terrain › Coordinate system
 
 The menu says the project's system (*Now: …*) and its height datum, and
 opens three windows, each with its *Title: user guide ↗* to its section

@@ -420,7 +420,7 @@ impl ElectricFieldWindow {
     /// one line under the table): the cuts' width, step and reach, the
     /// volumes' step, each with how long it takes.
     /// Why a run would be refused for its memory: a tiled floor of the
-    /// run needing more than one calculation may take (Line › Calculation
+    /// run needing more than one calculation may take (Project › Calculation
     /// options; decided 2026-11-12: such an error blocks the start). The
     /// same estimates as the window shows, the volumes' and cuts' only
     /// where there are any.
@@ -472,7 +472,7 @@ impl ElectricFieldWindow {
             .map(|(what, t)| {
                 format!(
                     "{what} would need {:.1} GB, more than the {:.1} GB one calculation may take \
-                     (Line › Calculation options): coarser tiles, a smaller width or reach, or \
+                     (Project › Calculation options): coarser tiles, a smaller width or reach, or \
                      the plane under each point",
                     electric::floor_bytes(t) / 1e9,
                     limit / 1e9
@@ -696,7 +696,7 @@ impl ElectricFieldWindow {
                                     &text,
                                     &format!(
                                     "A volume's floor runs along its whole run of spans and the margin \
-                                     beyond (Ground) while it fits in {:.1} GB (Line › Calculation \
+                                     beyond (Ground) while it fits in {:.1} GB (Project › Calculation \
                                      options): its memory grows with the \
                                      run's length squared, its time faster still. A longer run is \
                                      floored in parts as long as the margin, each part's floor over \

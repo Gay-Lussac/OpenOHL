@@ -141,7 +141,7 @@ pub enum Command {
     /// Structures group. A window building a structure type, not a tool
     /// held (no click in a view).
     NewPylon,
-    /// Open the String builder (Line › Structures; 2026-10-31): an
+    /// Open the String builder (Project › Structures; 2026-10-31): an
     /// assembly's volumes on the strings built from basic shapes.
     StringBuilder,
 }

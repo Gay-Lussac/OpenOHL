@@ -97,7 +97,7 @@ pub fn snow_on_ground(h0: f64) -> f64 {
     ((1.0 + (h0 / 350.0).powi(2)) * 400.0).max(900.0)
 }
 
-/// How a span takes the local factors of its two structures (Line ›
+/// How a span takes the local factors of its two structures (Project ›
 /// Criteria › Calculation options; decided 2026-11-03).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

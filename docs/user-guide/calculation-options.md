@@ -1,6 +1,6 @@
 # Calculation options
 
-*Built, in active development (not approved yet).* **Line › Criteria ›
+*Built, in active development (not approved yet).* **Project › Criteria ›
 Calculation options…** in OHL-Design: how the line's wires are solved —
 what jumpers put on their clamps, per what metre the ice and wind act,
 how a section in the blocks shares its wire, how spans take local

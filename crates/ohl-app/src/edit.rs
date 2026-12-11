@@ -328,7 +328,7 @@ impl Model {
                 crate::in_place::first_difference(&self.line, &again)
             );
         }
-        // Other creep-stretch weather cases (Line › Criteria › Creep-Stretch, or
+        // Other creep-stretch weather cases (Project › Criteria › Creep-Stretch, or
         // its undo): every section after creep or load changes.
         // The bimetallic conductor model too; and the reference state in
         // use (another one, or none any more): every section.

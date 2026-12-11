@@ -16,7 +16,7 @@ load case library ──► groups of structures ──► each structure: its g
 ## Steps in OHL-Design
 
 1. Click **T2** (Select held) to select it.
-2. Choose **Line › Structures › Load cases per group…**.
+2. Choose **Project › Structures › Load cases per group…**.
 3. Click **New group**. In **3 Name and description** type the name
    **suspension** and press **Enter**.
 4. In **5 Rules** tick **type starter-suspension**: every suspension
@@ -51,7 +51,7 @@ load case library ──► groups of structures ──► each structure: its g
 <details>
 <summary>Why it works this way</summary>
 
-The load cases live in one place, the library (Line › Structures › Load
+The load cases live in one place, the library (Project › Structures › Load
 cases…; the starter has *everyday*, *wind* and *ice*). The groups say
 who takes them and follow the line as it changes. The factors of your
 own cases live in the structure's load cases, and each case says in

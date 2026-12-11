@@ -324,7 +324,7 @@ impl Model {
                     && r.link.line != now
                 {
                     others.push(format!(
-                        "{user}: {} — you work on project line {now} now",
+                        "{user}: {} — you work on branch {now} now",
                         op.describe()
                     ));
                     r.link.line = now;
@@ -1587,13 +1587,13 @@ fn plugins_ui(ui: &mut egui::Ui, model: &mut Model) {
 /// (not the one worked on): why, and what to do.
 pub fn reverse_other_line_hover(line: &str) -> String {
     format!(
-        "An entry of project line \"{line}\": Reverse undoes an entry of the line you work on \
-         only (Versions › Project lines: work on \"{line}\" to reverse it)"
+        "An entry of branch \"{line}\": Reverse undoes an entry of the branch you work on \
+         only (Versions › Branches: work on \"{line}\" to reverse it)"
     )
 }
 
 /// Versions › History: the operation log, newest first, each entry's
-/// project line in its own column; admins roll back (Reverse greyed out
+/// branch in its own column; admins roll back (Reverse greyed out
 /// on another line's entries, saying why: help review 2026-12-06, D7-2).
 /// Returns an edit to make (rollback of one entry, or back to one).
 pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
@@ -1617,7 +1617,7 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
     ui.label(
         egui::RichText::new(format!(
             "{} entries. Admins: \"Reverse\" undoes one entry (anyone's); \"Back to here\" \
-             returns the line to its state just after an entry (one entry, undoable).",
+             returns the branch to its state just after an entry (one entry, undoable).",
             log.len()
         ))
         .small()
@@ -1628,7 +1628,7 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
             .striped(true)
             .spacing(crate::check_help::GRID_SPACING)
             .show(ui, |ui| {
-                for h in ["#", "time (UTC)", "user", "line", "", "what", ""] {
+                for h in ["#", "time (UTC)", "user", "branch", "", "what", ""] {
                     ui.strong(h);
                 }
                 ui.end_row();
@@ -1676,7 +1676,7 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
                             }
                             if ui
                                 .small_button("Back to here")
-                                .on_hover_text("The line as it was just after this entry")
+                                .on_hover_text("The branch as it was just after this entry")
                                 .clicked()
                             {
                                 out = Some((

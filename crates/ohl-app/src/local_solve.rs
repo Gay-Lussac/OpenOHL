@@ -362,7 +362,7 @@ pub fn hover(check: &str, purpose: Purpose, what_for: &str, line: &Line) -> Stri
     } else {
         format!(
             "On this line {n} structure(s) give local conditions; the spans take the {} of their \
-             two structures' (Line › Criteria › Calculation options).",
+             two structures' (Project › Criteria › Calculation options).",
             line.solver.local_spans.as_str()
         )
     };

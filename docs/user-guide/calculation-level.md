@@ -1,6 +1,6 @@
 # Structures in the wire solve (calculation level)
 
-*Built, in active development (not approved yet).* **Line › Criteria ›
+*Built, in active development (not approved yet).* **Project › Criteria ›
 Calculation options… › Structures in the wire solve** in OHL-Design. How
 the structures hold the wires in the checks that take the line's
 **calculation level**. The method, its sources and what it leaves out:
@@ -146,7 +146,7 @@ lidar scans."* The reference state is solved at **level 3**, or at
 *Full structures* there first, then **Solve and keep**. A state solved
 at the other level is out of date (said) until solved again.
 
-**Where:** Line › Criteria › Calculation options, under *Structures in the
+**Where:** Project › Criteria › Calculation options, under *Structures in the
 wire solve*: **Reference case** (a weather case of the project, or none),
 **Solve and keep**, **Remove**. Typical: the survey day's temperature and
 wind.

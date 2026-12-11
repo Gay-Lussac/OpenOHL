@@ -1724,9 +1724,7 @@ impl SafetyVolumeWindow {
             };
             if ui
                 .button(label)
-                .on_hover_text(
-                    "Kept with the project line; reopened from Checks › Performed checks",
-                )
+                .on_hover_text("Kept with the branch; reopened from Checks › Performed checks")
                 .clicked()
             {
                 let name = self.save_name.trim().to_owned();

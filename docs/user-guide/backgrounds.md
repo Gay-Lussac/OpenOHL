@@ -3,7 +3,7 @@
 Orthophotos, maps and DXF drawings (e.g. the cadastre) are kept in the
 project file and drawn under the line. They are imported from **File ›
 Import › Orthophotos or maps…** and **File › Import › DXF drawing…**;
-**Line › Terrain › Backgrounds** shows or hides them and removes them.
+**Project › Terrain › Backgrounds** shows or hides them and removes them.
 Like point clouds and surfaces they belong to the project, not to the
 line: they are not logged and not undone. They are pictures only:
 nothing is measured on them and no check reads them. Each window's
@@ -94,7 +94,7 @@ if a drawing of that name was hidden). [Theory](../theory/terrain.md#dxf-drawing
 
 ![The Remove backgrounds window: an orthophoto layer and a drawing, each with Remove…; the first asked, with Remove: sure and Keep](../images/terrain/remove-backgrounds.png)
 
-**Line › Terrain › Backgrounds › Remove backgrounds…** lists each
+**Project › Terrain › Backgrounds › Remove backgrounds…** lists each
 orthophoto layer (*Orthophotos name (n images)*) and each drawing
 (*Drawing name (n items)*), each with **Remove…**; a second click,
 **Remove: sure**, removes it from the project (it cannot be undone:
@@ -104,9 +104,9 @@ removed.*
 
 ## The Backgrounds menu
 
-![The Line › Terrain › Backgrounds menu: Remove backgrounds, the orthophoto layers with their kind and the drawings, each ticked, and Backgrounds: user guide](../images/terrain/backgrounds-menu.png)
+![The Project › Terrain › Backgrounds menu: Remove backgrounds, the orthophoto layers with their kind and the drawings, each ticked, and Backgrounds: user guide](../images/terrain/backgrounds-menu.png)
 
-**Line › Terrain › Backgrounds** (a menu of ticks: it stays open while
+**Project › Terrain › Backgrounds** (a menu of ticks: it stays open while
 you tick):
 
 | Entry | What it does |
@@ -129,7 +129,7 @@ choices); both kinds are shown when a project opens.
   height 0. Texts are not drawn in 3D. Their levels of detail:
   [Level of detail](desktop-app.md#level-of-detail).
 
-**Reproject project** (Line › Terrain › Coordinate system) moves the
+**Reproject project** (Project › Terrain › Coordinate system) moves the
 drawings with the project; orthophotos would need resampling, so they are
 left out of the new project: import them again in the new system
 ([Reproject project](coordinates.md#reproject-project)).

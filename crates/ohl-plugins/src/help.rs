@@ -45,7 +45,7 @@ pub struct HelpPages {
     #[serde(default)]
     pub overview: Option<PathBuf>,
     /// A design code's weather and load cases from its parameter file
-    /// (Line › Criteria › Design code).
+    /// (Project › Criteria › Design code).
     #[serde(default)]
     pub design_code: Option<PathBuf>,
     /// Per check id (a check plugin's checks).

@@ -757,7 +757,7 @@ impl GroundLines {
                                 o.weather.name
                             ),
                             Some(name) => format!(
-                                "project line {name}, weather case {}: the wind from the other \
+                                "branch {name}, weather case {}: the wind from the other \
                                  side is being solved",
                                 o.weather.name
                             ),
@@ -1139,7 +1139,7 @@ pub fn solutions<'a>(
                     c.case.name
                 ),
                 Some(name) => format!(
-                    "project line {name}, weather case {}: not solved yet (taken when it is)",
+                    "branch {name}, weather case {}: not solved yet (taken when it is)",
                     c.case.name
                 ),
             });
@@ -1317,7 +1317,7 @@ pub fn compute_on(
             if out.offer_build.is_none() {
                 out.notes.push(
                     "no terrain surface and no LiDAR point cloud: import a surface in \
-                     Line › Terrain › Terrain surfaces (TIN)"
+                     Project › Terrain › Terrain surfaces (TIN)"
                         .into(),
                 );
             }
@@ -2925,7 +2925,7 @@ pub fn menu(
     ui.label(
         egui::RichText::new(
             "A line each side of the line, on the ground, round the weather cases and the \
-             project lines displayed (yours only; display only)",
+             branches displayed (yours only; display only)",
         )
         .small()
         .weak(),
@@ -2952,7 +2952,7 @@ pub fn menu(
     .on_hover_text(
         "In plan, every point of every wire and jumper in the weather cases displayed — swung \
          out by the wind from either side when a case has wind — on each side its own \
-         outermost conductor: the envelope over all of them, and over the project lines \
+         outermost conductor: the envelope over all of them, and over the branches \
          displayed",
     );
     ui.radio_value(
@@ -2975,16 +2975,16 @@ pub fn menu(
     }
     ui.label(
         egui::RichText::new(if projects.is_empty() {
-            "Project lines: none displayed (Versions menu, layer Other project lines)".to_owned()
+            "Branches: none displayed (Versions menu, layer Other branches)".to_owned()
         } else {
-            format!("Project lines: as displayed ({})", projects.join(", "))
+            format!("Branches: as displayed ({})", projects.join(", "))
         })
         .small()
         .weak(),
     )
     .on_hover_text(
-        "The project lines shown next to the line (Versions menu) count while the layer \
-         \"Other project lines\" is shown, each as it is drawn",
+        "The branches shown next to the line (Versions menu) count while the layer \
+         \"Other branches\" is shown, each as it is drawn",
     );
     if !routes.is_empty() {
         ui.label(
@@ -3017,20 +3017,20 @@ pub fn menu(
         ui.radio_value(
             &mut settings.route_lines,
             RouteLines::Envelope,
-            "One envelope for all routes and project lines",
+            "One envelope for all routes and branches",
         )
         .on_hover_text(
-            "Where routes or project lines run side by side or cross, each side line is the \
-             outer edge of all the routes ticked and the project lines displayed: the lines \
+            "Where routes or branches run side by side or cross, each side line is the \
+             outer edge of all the routes ticked and the branches displayed: the lines \
              never run inside another's band",
         );
         ui.radio_value(
             &mut settings.route_lines,
             RouteLines::Each,
-            "Each route and project line its own lines",
+            "Each route and branch its own lines",
         )
         .on_hover_text(
-            "Each route ticked and each project line displayed has its own closed lines, \
+            "Each route ticked and each branch displayed has its own closed lines, \
              whatever lies beside it: where they run side by side or cross, their lines cross",
         );
     }
@@ -3099,7 +3099,7 @@ pub fn menu(
             if ui
                 .button("Build a terrain surface from the LiDAR…")
                 .on_hover_text(
-                    "Line › Terrain › Terrain surfaces (TIN), Build from LiDAR: tick the classes of \
+                    "Project › Terrain › Terrain surfaces (TIN), Build from LiDAR: tick the classes of \
                      the ground and build; the surface becomes the ground and the lines are \
                      draped on it",
                 )

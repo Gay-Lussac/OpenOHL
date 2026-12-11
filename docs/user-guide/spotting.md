@@ -61,7 +61,7 @@ The new line it writes: [The new line](#the-new-line).
 
 ## In the application
 
-*Built, in active development (not approved yet).* **Line › Structures ›
+*Built, in active development (not approved yet).* **Project › Structures ›
 Spot structures…** opens the **Spot structures** window: the least-cost
 structures along one route of the model, on the model's terrain surface,
 from its structure types and a cost file. It runs in the background and

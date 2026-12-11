@@ -112,9 +112,9 @@ ohl-structure Structures/type-02.ohls --structure T2 \
   T2 in the cases it sends to its structures
   ([How load cases reach a structure](load-cases-to-structures.md)):
   the cases of T2's **structure groups** of the line's load case library
-  (the union of its groups' cases; in no group, every case; Line ›
+  (the union of its groups' cases; in no group, every case; Project ›
   Structures › [Load cases per group](load-cases-per-group.md), the
-  library in Line › Structures › Load cases… or from a design-code
+  library in Project › Structures › Load cases… or from a design-code
   plugin), as its [library cases](structure-loads.md#the-lines-load-cases-the-library) —
   since 2026-11-15 nothing else (the weather cases once sent unfactored
   from Line › Criteria › Loads for structures are gone). They are
@@ -163,7 +163,7 @@ ohl-structure Structures/type-02.ohls --structure T2 \
   THE SAFE SIDE**, said); *The
   line's values for T2 are being computed…*; *The line gives no values
   for T7: the project has no load cases. Add them in OHL-Design
-  (Line › Structures › Load cases…, or a design-code plugin)…* (no load
+  (Project › Structures › Load cases…, or a design-code plugin)…* (no load
   case library); a case
   of the line without values (its sections not solved in it); a case
   **incomplete** — *Case ice incomplete: cross-section S12 not solved (why) —

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Structures › Staking table… (decided 2026-11-14): every structure's
+//! Project › Structures › Staking table… (decided 2026-11-14): every structure's
 //! station, offset, line angle, spans, coordinates, ground and bearing,
 //! and the feet of the typed structures ([`ohl_line::staking`]), from the
 //! line as it is and the project's ground; CSV export. The model is not

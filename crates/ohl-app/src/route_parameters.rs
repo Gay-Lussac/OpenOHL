@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Parameters per route (roadmap O17, the one country-wide model's C3):
-//! Line › Criteria › Parameters per route… gives a route a set of its own
+//! Project › Criteria › Parameters per route… gives a route a set of its own
 //! — a copy of the line's or of another route's, chosen (decided
 //! 2026-12-10: none copied silently) — or takes it back to the line's;
 //! the Criteria windows edit the set of the route worked on (View ›
@@ -73,7 +73,7 @@ pub fn for_words(model: &Model) -> String {
             } else {
                 format!(
                     "For the line: every route without parameters of its own ({own} route(s) \
-                     carry their own: Line › Criteria › Parameters per route…)."
+                     carry their own: Project › Criteria › Parameters per route…)."
                 )
             }
         }
@@ -222,7 +222,7 @@ fn parameters_loads_note(line: &ohl_line::Line) -> Option<String> {
              out: one of them under one route's parameters and another under another's at the \
              same time; why it can be unsafe: their wires may each pull hardest under a \
              different route's parameters, and their loads on the structure add up; what makes \
-             it safe: the same parameters on the routes sharing those structures (Line › \
+             it safe: the same parameters on the routes sharing those structures (Project › \
              Criteria › Parameters per route).",
             mixed.len(),
             list(&mixed)
@@ -373,7 +373,7 @@ pub struct Window {
     pub copy_from: std::collections::BTreeMap<String, Option<String>>,
 }
 
-/// Line › Criteria › Parameters per route…: each route, whether it takes
+/// Project › Criteria › Parameters per route…: each route, whether it takes
 /// the line's parameters or carries its own (and where they differ from
 /// the line's); a route given its own takes a copy of the line's or of a
 /// chosen route's; each change one undoable command, its sections solved
@@ -404,7 +404,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                      options, the default values and the electrical settings. A route without \
                      takes the line's. A section on routes of different parameters is solved \
                      under each, the worst kept. To edit a route's own: View › Working on that \
-                     route, then Line › Criteria.",
+                     route, then Project › Criteria.",
                 )
                 .small()
                 .weak(),

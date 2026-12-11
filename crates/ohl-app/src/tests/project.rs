@@ -841,11 +841,15 @@ fn project_lines_are_made_shown_worked_on_and_brought_up_to_date() {
         });
         assert_eq!(r.model.line.sections[0].bundle, 2, "{:?}", r.status);
     }
-    // Two phases from the main line, through the menu.
+    // Two phases from main, in the New branch window (covering every
+    // route; Versions › New branch… opens it in a project without route
+    // histories, the Routes page's form otherwise).
     for phase in ["phase 1", "phase 2"] {
-        harness.get_by_label("Versions").click();
-        harness.run();
-        harness.get_by_label("New line from main…").click();
+        harness.state_mut().ready().unwrap().lines_window = Some(LinesWindow::New {
+            name: String::new(),
+            from: "main".into(),
+            at: None,
+        });
         harness.run();
         {
             let r = harness.state_mut().ready().unwrap();
@@ -1018,7 +1022,8 @@ fn project_lines_are_made_shown_worked_on_and_brought_up_to_date() {
     assert_eq!(r.model.view_prefs().line.as_deref(), Some("phase 1"));
 }
 
-/// Lines › Project lines: the window lists every line; rights shown.
+/// Versions › Branches: the window lists every branch with its routes;
+/// rights shown.
 #[test]
 fn the_project_lines_window_lists_the_lines() {
     use crate::project_lines::LinesWindow;
@@ -1039,9 +1044,10 @@ fn the_project_lines_window_lists_the_lines() {
     }
     harness.get_by_label("Versions").click();
     harness.run();
-    harness.get_by_label("Project lines…").click();
+    harness.get_by_label("Branches…").click();
     harness.run();
-    assert!(harness.query_by_label("main line").is_some());
+    assert!(harness.query_by_label("Branches").is_some());
+    assert!(harness.query_all_by_label("every route").count() >= 2);
     assert!(harness.query_by_label("phase 1").is_some());
     // Rename phase 1, then delete it (back to the list in between).
     harness.state_mut().ready().unwrap().lines_window = Some(LinesWindow::Rename {

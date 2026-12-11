@@ -52,21 +52,25 @@ fn the_versions_menu_reads_in_order() {
     harness.run();
     harness.get_by_label("Versions").click();
     harness.run();
+    // As branches over routes (O17 R6a, item 7).
     let entries = [
-        "Working on: main · no uncommitted changes",
+        "Working on: branch main (every route) · no uncommitted changes",
         "Commit…",
         "Changes since the last commit…",
-        "Project lines…",
-        "New line from main…",
+        "Branches…",
+        "New branch…",
+        "Widen to route…",
+        "What this branch changes…",
         "Bring in changes…",
         "Submit for review…",
+        "Merge…",
+        "Members and rights…",
         "Description of main…",
-        "Working tree…",
-        "Revisions, tags and reviews…",
-        "Operation log…",
+        "History",
+        "Tags…",
         "Offline copy",
         "Shown next to it (in their colour):",
-        "whole lines (else only what differs)",
+        "whole branches (else only what differs)",
         "phase 1",
     ];
     let tops: Vec<f32> = entries
@@ -88,13 +92,27 @@ fn the_versions_menu_reads_in_order() {
     harness.run();
     assert!(harness.query_by_label("Export line as bundle…").is_some());
     assert!(harness.query_by_label("Import bundle…").is_some());
-    // Operation log and the revisions window open under their own names.
+    // History: by route, by change, by branch, the operation log; the
+    // operation log and the revisions window open under their own names.
+    // (The menu is still open: History hovered first, then reopened.)
+    let history = |h: &mut Harness<'_, App>, open: bool| {
+        if open {
+            h.get_by_label("Versions").click();
+            h.run();
+        }
+        h.get_by_label_contains("History").hover();
+        h.run();
+        h.run();
+    };
+    history(&mut harness, false);
+    for e in ["By route…", "By change…", "By branch…", "Operation log…"] {
+        assert!(harness.query_by_label(e).is_some(), "{e}");
+    }
     harness.get_by_label("Operation log…").click();
     harness.run();
     assert!(harness.state_mut().ready().unwrap().history_open);
-    harness.get_by_label("Versions").click();
-    harness.run();
-    harness.get_by_label("Revisions, tags and reviews…").click();
+    history(&mut harness, true);
+    harness.get_by_label("By change…").click();
     harness.run();
     harness.run();
     assert!(harness.state_mut().ready().unwrap().versions.open);
@@ -122,13 +140,17 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     {
         let r = harness.state_mut().ready().unwrap();
         assert_eq!(r.line_status.uncommitted(), 0);
-        assert_eq!(r.line_status.chip_text(), "line: main");
+        assert_eq!(r.line_status.chip_text(), "branch: main (every route)");
         assert_eq!(
             r.line_status.menu_text(),
-            "Working on: main · no uncommitted changes"
+            "Working on: branch main (every route) · no uncommitted changes"
         );
     }
-    assert!(harness.query_by_label("line: main").is_some());
+    assert!(
+        harness
+            .query_by_label("branch: main (every route)")
+            .is_some()
+    );
     // Counted once: frames without a change read nothing again.
     let before = harness.state_mut().ready().unwrap().line_status.clone();
     harness.run();
@@ -143,10 +165,10 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
         // counts them.)
         let n = r.line_status.uncommitted();
         assert!(n > 0, "{:?}", r.line_status);
-        assert_eq!(r.line_status.chip_text(), "line: main •");
+        assert_eq!(r.line_status.chip_text(), "branch: main (every route) •");
         assert_eq!(
             r.line_status.menu_text(),
-            format!("Working on: main · {n} uncommitted changes")
+            format!("Working on: branch main (every route) · {n} uncommitted changes")
         );
         assert!(
             r.line_status
@@ -177,7 +199,7 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     harness.run();
 
     // The chip opens Commit; committed, the line is clean again.
-    harness.get_by_label("line: main •").click();
+    harness.get_by_label("branch: main (every route) •").click();
     harness.run();
     harness.run();
     assert!(harness.state_mut().ready().unwrap().versions.open);
@@ -186,7 +208,88 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     harness.run();
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.line_status.uncommitted(), 0, "{:?}", r.line_status);
-    assert_eq!(r.line_status.chip_text(), "line: main");
+    assert_eq!(r.line_status.chip_text(), "branch: main (every route)");
+}
+
+/// On a branch over routes (O17 R6a, item 7): the menu and the status bar
+/// say the branch and its routes; each entry opens the one place that does
+/// it — the Routes page with the branch chosen — and on main those for a
+/// branch over routes only are greyed out.
+#[test]
+fn the_versions_menu_reads_as_branches_over_routes() {
+    use crate::versions::Page;
+    use crate::versions_routes::Part;
+    let model = synthetic_project("versions-menu-routes");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run_steps(6);
+    super::routes_page::route_work(harness.state_mut().ready().unwrap());
+    harness.run_steps(6);
+    // On main, nothing of a branch over routes opens.
+    harness.get_by_label("Versions").click();
+    harness.run_steps(6);
+    harness.get_by_label("What this branch changes…").click();
+    harness.run_steps(6);
+    assert!(!harness.state_mut().ready().unwrap().versions.open);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(6);
+    harness
+        .state_mut()
+        .ready()
+        .unwrap()
+        .switch_line("works on branch");
+    harness.run_steps(6);
+    harness.run_steps(6);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert_eq!(
+            r.line_status.menu_text(),
+            "Working on: branch works on branch (route branch) · no uncommitted changes"
+        );
+        assert_eq!(
+            r.line_status.chip_text(),
+            "branch: works on branch (route branch)"
+        );
+    }
+    let mut entry = |label: &str| {
+        harness.get_by_label("Versions").click();
+        harness.run_steps(6);
+        harness.get_by_label(label).click();
+        harness.run_steps(6);
+        harness.run_steps(6);
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.versions.open, "{label}");
+        let out = (
+            r.versions.page(),
+            r.versions.routes.part,
+            r.versions.routes.branch.clone(),
+        );
+        r.versions.open = false;
+        out
+    };
+    let chosen = Some("works on branch".to_owned());
+    for (label, part) in [
+        ("What this branch changes…", Part::Changes),
+        ("Members and rights…", Part::Rights),
+        ("Submit for review…", Part::Rights),
+        ("Merge…", Part::Branches),
+        ("Widen to route…", Part::Branches),
+        ("Bring in changes…", Part::Branches),
+    ] {
+        assert_eq!(
+            entry(label),
+            (Page::Routes, part, chosen.clone()),
+            "{label}"
+        );
+    }
+    // New branch…: the Routes page's form, from the mains.
+    let (page, part, _) = entry("New branch…");
+    assert_eq!((page, part), (Page::Routes, Part::Branches));
+    let r = harness.state_mut().ready().unwrap();
+    assert_eq!(r.versions.routes.new_form().1, "main");
+    // Bring in changes… showed what bringing in would do.
+    assert!(r.versions.routes.settle.is_some());
 }
 
 /// Offline copy: a line exported as a bundle (the file `ohl project
@@ -283,12 +386,11 @@ fn a_bundle_is_exported_and_imported_back() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// Revisions, tags and reviews: deleting a line says whether it has
-/// uncommitted changes; "New line from it…" asks for the name as the
-/// working tree does.
+/// Revisions, tags and reviews: deleting a branch says whether it has
+/// uncommitted changes; "New branch from it…" opens the Routes page's New
+/// branch made from that revision (as the working tree does).
 #[test]
 fn the_revisions_window_says_what_a_deletion_drops_and_asks_for_a_name() {
-    use crate::project_lines::LinesWindow;
     let model = synthetic_project("versions-menu-delete");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
@@ -330,19 +432,22 @@ fn the_revisions_window_says_what_a_deletion_drops_and_asks_for_a_name() {
     harness.get_by_label("Cancel").click();
     harness.run();
     // The first revision is not the one main is at... phase 1's is: a
-    // line from it is asked for by name.
-    harness.get_by_label("New line from it…").click();
+    // branch from it is asked for by name, on the Routes page.
+    harness.get_by_label("New branch from it…").click();
     harness.run();
     let r = harness.state_mut().ready().unwrap();
-    let Some(LinesWindow::New { from, at, .. }) = &r.lines_window else {
-        panic!("{:?}", r.lines_window);
-    };
-    assert_eq!(at.as_ref().map(|a| &a.0), Some(from));
+    assert!(r.lines_window.is_none(), "{:?}", r.lines_window);
+    assert_eq!(r.versions.page(), crate::versions::Page::Routes);
+    let from = r.versions.routes.new_form().1.to_owned();
+    assert!(
+        r.model.session().unwrap().resolve_revision(&from).is_ok(),
+        "{from}"
+    );
     assert!(
         !r.model
             .session()
             .unwrap()
             .is_line(&format!("from {}", &from[..8])),
-        "no line is made before its name is given"
+        "no branch is made before its name is given"
     );
 }

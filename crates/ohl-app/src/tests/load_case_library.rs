@@ -142,7 +142,7 @@ fn cases_cell(h: &mut Harness<'_, App>, id: &str) -> String {
     row.cells[crate::tables::TableKind::Structures.column("load cases")].clone()
 }
 
-/// Line › Structures › Load cases per group (decided 2026-11-15): New
+/// Project › Structures › Load cases per group (decided 2026-11-15): New
 /// group, renamed, the two structures selected added, a case ticked, a
 /// type rule and the dead-end rule set — each change one command (one
 /// undo each); the Structures table shows the groups and cases, a
@@ -329,8 +329,8 @@ fn the_groups_user_guide_button_opens_the_window_page() {
     );
 }
 
-/// The load cases are under Line › Structures (2026-11-15): Load cases…
-/// opens the library, Load cases per group… the window; Line › Criteria
+/// The load cases are under Project › Structures (2026-11-15): Load cases…
+/// opens the library, Load cases per group… the window; Project › Criteria
 /// has neither, nor the old Loads for structures menu.
 #[test]
 fn the_load_cases_are_in_the_structures_menu_and_loads_for_structures_is_gone() {

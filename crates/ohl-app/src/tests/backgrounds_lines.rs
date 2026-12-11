@@ -418,7 +418,7 @@ fn lines_images() {
         .unwrap()
         .save(format!("{dir}/lines-menu.png"))
         .unwrap();
-    harness.get_by_label("Project lines…").click();
+    harness.get_by_label("Branches…").click();
     harness.run();
     harness.run();
     harness
@@ -581,7 +581,10 @@ fn the_working_tree_shows_the_lines_through_time() {
     harness.run();
     harness.get_by_label("Versions").click();
     harness.run();
-    harness.get_by_label("Working tree…").click();
+    harness.get_by_label_contains("History").hover();
+    harness.run();
+    harness.run();
+    harness.get_by_label("By branch…").click();
     harness.run();
     assert!(harness.state_mut().ready().unwrap().working_tree.open);
     {
@@ -622,7 +625,7 @@ fn the_working_tree_shows_the_lines_through_time() {
     harness.run();
     assert!(
         harness
-            .query_by_label("Rolling a line back: admins only.")
+            .query_by_label("Rolling a branch back: admins only.")
             .is_some()
     );
 }
@@ -724,7 +727,6 @@ fn working_tree_image() {
 /// words (its line, when, its message), not by its id.
 #[test]
 fn a_new_lines_work_is_committed_from_the_tree() {
-    use crate::project_lines::LinesWindow;
     use ohl_server::Op;
     let mut m = synthetic_project("tree-work");
     m.project_op(
@@ -779,27 +781,18 @@ fn a_new_lines_work_is_committed_from_the_tree() {
                 .message,
             "T2 east"
         );
-        // New line from the first revision: shown in words.
+        // New branch from the first revision.
         r.working_tree.selected = Some(start.clone());
     }
     harness.run();
-    harness.get_by_label("New line from it…").click();
+    harness.get_by_label("New branch from it…").click();
     harness.run();
     harness.run();
     let r = harness.state_mut().ready().unwrap();
-    let Some(LinesWindow::New {
-        from,
-        at: Some((id, words)),
-        ..
-    }) = &r.lines_window
-    else {
-        panic!("{:?}", r.lines_window);
-    };
-    assert_eq!((from, id), (&start, &start));
-    assert!(
-        words.starts_with("main at ") && words.ends_with("as imported"),
-        "{words}"
-    );
+    // The Routes page's New branch, made from that revision.
+    assert!(r.lines_window.is_none(), "{:?}", r.lines_window);
+    assert!(r.versions.open);
+    assert_eq!(r.versions.routes.new_form().1, start);
     if let Ok(dir) = ohl_core::env::var("OHL_SHOTS") {
         harness
             .render()

@@ -55,7 +55,7 @@ pub fn export_to(model: &Model, line: &str, path: &Path) -> Result<String, Strin
     let text = serde_json::to_string(&bundle).map_err(|e| e.to_string())?;
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut out = format!(
-        "wrote {}: project line {line}, {} revision(s) up to {} in {:.0?}",
+        "wrote {}: branch {line}, {} revision(s) up to {} in {:.0?}",
         path.display(),
         bundle.revisions.len(),
         short(&bundle.head),
@@ -119,7 +119,7 @@ pub fn import(r: &mut Ready, bundle: &Bundle, as_line: &str) -> Result<String, S
     r.view3d.dirty.insert(crate::scene::Layer::OtherLines);
     r.refresh_views();
     Ok(format!(
-        "Project line {name} {} revision {} (the bundle of line {}).\n\
+        "Branch {name} {} revision {} (the bundle of line {}).\n\
          {new} new revision(s) added to the project, {} already in it; read in {:.0?}.\n\n\
          The line you work on ({}) is not changed. To take its changes: Versions › Bring in \
          changes…, from {name}.",
@@ -225,7 +225,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             crate::help::guide_button(ui, "Import bundle", IMPORT_GUIDE);
             ui.label(format!(
-                "{}: project line {} with {} revision(s), up to {}.",
+                "{}: branch {} with {} revision(s), up to {}.",
                 w.file.display(),
                 w.bundle.branch,
                 w.bundle.revisions.len(),
@@ -234,7 +234,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             match &w.report {
                 None => {
                     ui.horizontal(|ui| {
-                        ui.label("as project line").on_hover_text(
+                        ui.label("as branch").on_hover_text(
                             "The line the bundle's revisions end on here. A new name makes a \
                              new line; the name of a line of this project moves that line \
                              forward (refused when it has revisions the bundle lacks or \

@@ -2,8 +2,8 @@
 
 *Built, in active development (not approved yet).* Three windows of
 OHL-Design that work on the project's weather cases without changing
-their weather: **Line › Criteria › Weather case groups…** (named lists
-of cases, picked as one), **Line › Criteria › Merge duplicate weather
+their weather: **Project › Criteria › Weather case groups…** (named lists
+of cases, picked as one), **Project › Criteria › Merge duplicate weather
 cases…** (cases of the same weather made one) and **View › Display
 weather cases…** (the cases drawn in the views). The cases themselves are
 edited in the [Weather cases table](weather-cases-window.md); the file

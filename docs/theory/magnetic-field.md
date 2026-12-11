@@ -75,7 +75,7 @@ range and a drawing: [the user guide](../user-guide/magnetic-field.md#every-sett
 | Wires by, Per electrical system | each section's own calculation; as above | the calculation (e.g. *Max sag*) and a system's own case (e.g. the conductors at their load's temperature): where each wire hangs | a solve per case and calculation |
 | Ground from ([Where](#where)) | the surface of the checks | the ground under the profiles and points (their height) and under the cuts | the survey's points: some seconds to read |
 | Other lines' current (only on an offline working set's file) | empty: 0 A, said **NOT ON THE SAFE SIDE** | the current of the export's other lines whose circuits have none of their own ([What is left out](#what-is-left-out)) | none (the other lines themselves add time) |
-| current, per circuit: given for *the circuit* (`--current C=A`; [Currents](#currents)) | the system's operating current (Line › Sections › Electrical systems, column A), else 0 A | the field in proportion; rms, each phase, balanced at the system's phase angles | none |
+| current, per circuit: given for *the circuit* (`--current C=A`; [Currents](#currents)) | the system's operating current (Project › Sections › Electrical systems, column A), else 0 A | the field in proportion; rms, each phase, balanced at the system's phase angles | none |
 | … or *at its end points* (`--end C@S=A`) | in at the first end, *the rest* out at the last | each section's current by Kirchhoff's current law, branches included ([Currents](#currents)) | none |
 | … or the thermal rating (command line only, `--thermal`) | — | the least ampacity over the circuit's sections, at your conductor temperature and ambient case | none |
 | … or *per phase* (`--phase-current C:PHASE=A@DEG`, every phase) | — | each phase's own current and angle: an unbalanced circuit with its net current, which governs far from the line ([Balanced input and the net current](#balanced-input-and-the-net-current)) | none |
@@ -397,7 +397,7 @@ structure to its last) or against it — every phase's current turned by
 (the guide's 2.4.2); the program computes the one given.
 
 Which phase hangs where is the line's (its sections' phases and its
-systems' phase angles, Line › Sections › Electrical systems); the window computes
+systems' phase angles, Project › Sections › Electrical systems); the window computes
 the arrangement as modelled. On a line of two circuits the fields add or
 partly cancel by the arrangement and the load flows (BAFU 2007, 8.4.1,
 p. 64; 8.4.2, p. 65). Computed in 2D for an invented double circuit

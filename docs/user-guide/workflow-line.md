@@ -52,8 +52,8 @@ every result must be checked by a qualified engineer.
 
 ## 4. The libraries and the criteria
 
-1. **Wires**: Line › Sections › library: wires ([The wire library](library-editors.md#the-wire-library)).
-2. **Weather cases**: Line › Criteria › Weather cases ([The Weather cases window](weather-cases-window.md#the-weather-cases-window));
+1. **Wires**: Project › Sections › library: wires ([The wire library](library-editors.md#the-wire-library)).
+2. **Weather cases**: Project › Criteria › Weather cases ([The Weather cases window](weather-cases-window.md#the-weather-cases-window));
    from a design code's plugin: [The Design code window](design-codes.md#the-design-code-window).
 3. **How the wires are solved**: [Calculation options](calculation-options.md#calculation-options),
    [Default values](default-values.md#default-values),
@@ -109,7 +109,7 @@ its results; a run never changes the line.
 
 ## 8. The loads for the structures
 
-1. **Load cases**: Line › Structures › Load cases… ([The Load cases library](load-case-library.md#the-load-cases-library)).
+1. **Load cases**: Project › Structures › Load cases… ([The Load cases library](load-case-library.md#the-load-cases-library)).
 2. **Which structure takes which**: [Load cases per group](load-cases-per-group.md#load-cases-per-group).
 3. **The loads and the usage**: Checks › Compute structure loads
    ([The Structure loads window](structure-loads-window.md#the-structure-loads-window));
@@ -135,6 +135,6 @@ its results; a run never changes the line.
    point clouds ([Project files](project.md)).
 2. **Commits and reviews**: the Versions menu ([The Revisions, tags and
    reviews window](versions.md#the-revisions-tags-and-reviews-window)).
-3. **A stage or an alternative**: [project lines](project-lines.md#the-project-lines-window),
+3. **A stage or an alternative**: [branches](project-lines.md#the-branches-window),
    submitted for review when ready ([Submit for review](project-lines.md#the-submit-for-review-window)).
 4. **Several people on one project**: [Working on a network](workflow-network.md).

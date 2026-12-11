@@ -66,7 +66,7 @@ use crate::LoadCase;
 use crate::analysis::Analyses;
 
 /// The calculation level `line`'s reference state is solved at (phase 6,
-/// 2026-11-16): 4 when its setting (Line › Criteria › Calculation
+/// 2026-11-16): 4 when its setting (Project › Criteria › Calculation
 /// options, [`ohl_line::SolverOptions::structures`]) is full structures,
 /// else 3 — the user chooses it with that setting.
 pub fn reference_level(line: &Line) -> CalculationLevel {
@@ -548,7 +548,7 @@ fn check_case(
                 )),
                 _ if state.level != level => ReferenceStatus::Stale(format!(
                     "solved at calculation level {}, the reference solve is now at level {level} \
-                     (Line › Criteria › Calculation options)",
+                     (Project › Criteria › Calculation options)",
                     state.level
                 )),
                 None => ReferenceStatus::Stale(format!(
@@ -609,7 +609,7 @@ fn check_each(
     }
     if state.level != level {
         return ReferenceStatus::Stale(format!(
-            "solved at calculation level {}, the reference solve is now at level {level} (Line › \
+            "solved at calculation level {}, the reference solve is now at level {level} (Project › \
              Criteria › Calculation options)",
             state.level
         ));

@@ -366,7 +366,7 @@ impl ImportDialog {
                             import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), report).map(|done| match &unused {
                                 Some(e) => format!(
                                     "{done}\n⚠ class scheme not used ({e}): imported with the standard classes; \
-                                     choose a scheme in Line › Terrain"
+                                     choose a scheme in Project › Terrain"
                                 ),
                                 None => done,
                             })
