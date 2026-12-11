@@ -16,6 +16,18 @@ pub(crate) fn synthetic_project_with(
     name: &str,
     edit: impl FnOnce(&mut ohl_line::Line),
 ) -> model::Model {
+    project_of(name, edit, false)
+}
+
+/// [`synthetic_project`] on the synthetic survey (the ground under the
+/// wires known).
+pub(crate) fn synthetic_project_on_ground(name: &str) -> model::Model {
+    project_of(name, |_| {}, true)
+}
+
+/// The example as a project edited by "tester", its line changed first by
+/// `edit`, on the synthetic survey when `ground`.
+fn project_of(name: &str, edit: impl FnOnce(&mut ohl_line::Line), ground: bool) -> model::Model {
     let ex = root().join("examples/synthetic-line");
     let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -32,6 +44,7 @@ pub(crate) fn synthetic_project_with(
             Sources {
                 file: path,
                 library: Some(root().join("libraries/cables")),
+                terrain: ground.then(|| ex.join("synthetic-survey.csv")),
                 weather: Some(ex.join("weather-cases.ohlwc")),
                 load_cases: Some(ex.join("load-cases.ohllc")),
                 point_budget: 1000,

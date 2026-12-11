@@ -8,17 +8,112 @@
 use super::*;
 
 impl Ready {
-    /// The wire being strung, drawn.
+    /// The wire being strung, drawn (or the alignment being laid out, or
+    /// the jumper being laid out: [`Self::jumper_draft`]).
     pub fn update_draft(&mut self) {
-        self.view3d.draft = if self.new_alignment.is_empty() {
+        self.view3d.draft = if !self.new_alignment.is_empty() {
+            self.new_alignment.iter().map(|p| p.position).collect()
+        } else if !self.chain.is_empty() {
             self.chain
                 .iter()
                 .filter_map(|p| self.model.line.wire_point(p).map(|w| w.position))
                 .collect()
         } else {
-            self.new_alignment.iter().map(|p| p.position).collect()
+            self.jumper_draft()
         };
         self.view3d.dirty.insert(Layer::Draft);
+    }
+
+    /// Add jumper, drawn as String wire's points (decided 2026-12-11): what
+    /// was clicked in yellow — its first end (a string's wire point, or a
+    /// tap's clamp where it is solved), the suspension strings it passes
+    /// through (their wire points), in click order — with a straight line
+    /// from each to the next; while the window of a new jumper between two
+    /// ends is open, its two ends. Nothing while no jumper is laid out.
+    pub fn jumper_draft(&self) -> Vec<[f64; 3]> {
+        let line = &self.model.line;
+        let end = |e: &ohl_line::JumperEnd| match e {
+            ohl_line::JumperEnd::Wire(p) => line.wire_point(p).map(|w| w.position),
+            ohl_line::JumperEnd::Tap { tap } => tap_selection(tap).focus(&self.model, self.case),
+        };
+        if let Some(crate::editors::Form::Jumper(f)) = &self.editor
+            && f.new
+        {
+            return [&f.jumper.from, &f.jumper.to]
+                .into_iter()
+                .filter_map(end)
+                .collect();
+        }
+        let first = match (&self.jumper_from, &self.jumper_tap) {
+            (Some(p), _) => line.wire_point(p).map(|w| w.position),
+            (None, Some(t)) => tap_selection(t).focus(&self.model, self.case),
+            (None, None) => return Vec::new(),
+        };
+        first
+            .into_iter()
+            .chain(
+                self.jumper_via
+                    .iter()
+                    .filter_map(|(s, w)| Some(line.structure(s)?.wire(w)?.position)),
+            )
+            .collect()
+    }
+
+    /// The jumper being laid out drawn again when it changed (each frame:
+    /// a click, Backspace, Escape, its window opened or closed); whether it
+    /// changed. Only while no wire is strung and no alignment laid out
+    /// (theirs is drawn then).
+    pub(super) fn sync_jumper_draft(&mut self) -> bool {
+        if !self.chain.is_empty() || !self.new_alignment.is_empty() {
+            return false;
+        }
+        let want = self.jumper_draft();
+        let changed = want != self.view3d.draft;
+        if changed {
+            self.view3d.draft = want;
+            self.view3d.dirty.insert(Layer::Draft);
+        }
+        changed
+    }
+
+    /// What the On span window would add, drawn where it goes (each frame:
+    /// its place typed or dragged, its window opened or closed; decided
+    /// 2026-12-11) in the 3D view, the plan and the profile — on the wire
+    /// as solved in the case shown, nothing solved again.
+    /// Whether it changed.
+    pub(super) fn sync_on_span_ghost(&mut self) -> bool {
+        let ghost = match &self.editor {
+            Some(crate::editors::Form::Span(f)) => f.ghost(&self.model, self.case),
+            _ => crate::span_tool::Ghost::default(),
+        };
+        let changed = ghost != self.view3d.ghost;
+        if changed {
+            self.view3d.ghost.clone_from(&ghost);
+            self.view3d.dirty.insert(Layer::Draft);
+            self.plan.ghost.clone_from(&ghost);
+            self.profile.ghost = ghost;
+        }
+        changed
+    }
+
+    /// Add jumper, Backspace: the last suspension string clicked taken
+    /// back, else its first end (the jumper given up).
+    pub(super) fn jumper_back(&mut self) {
+        if let Some((s, w)) = self.jumper_via.pop() {
+            let from = self.jumper_from.as_ref().map_or(String::new(), |p| {
+                format!(" from {} set {}", p.structure, p.set)
+            });
+            self.status = Some((
+                format!(
+                    "Add jumper{from}: {s} {w} taken back — click the suspension strings it passes through, then the other end"
+                ),
+                false,
+            ));
+        } else {
+            self.jumper_from = None;
+            self.jumper_tap = None;
+            self.status = Some(("Add jumper: its first end taken back".into(), false));
+        }
     }
 
     /// New alignment: a point added (or taken back); the draft and the
@@ -376,5 +471,19 @@ impl Ready {
         {
             self.perform(crate::edit::Action::CancelPreview { id: d.id });
         }
+    }
+}
+
+/// A tap as the selection of its point (where it is drawn).
+fn tap_selection(tap: &ohl_line::Tap) -> Selection {
+    match tap {
+        ohl_line::Tap::Span(r) => Selection::SpanPoint {
+            section: r.section.clone(),
+            label: r.point.clone(),
+        },
+        ohl_line::Tap::Jumper { jumper, point } => Selection::JumperPoint {
+            jumper: jumper.clone(),
+            label: point.clone(),
+        },
     }
 }

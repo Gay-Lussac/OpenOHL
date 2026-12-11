@@ -76,6 +76,9 @@ pub struct ProfileView {
     /// end at the wire, the end at the target); a vertical one has the
     /// same x and y at both ends, so it is drawn vertical here too ...
     pub marks: Vec<([f64; 3], [f64; 3])>,
+    /// What the On span window would add, where (display only): at its
+    /// stations, one alignment shown.
+    pub ghost: crate::span_tool::Ghost,
     /// ... dimmed while out of date;
     pub marks_stale: bool,
     /// their ends' stations and offsets along the profile's centreline
@@ -1635,6 +1638,13 @@ impl ProfileView {
                 },
                 None,
             );
+        }
+        // What the On span window would add, at its stations.
+        if single && !self.ghost.is_empty() {
+            crate::plan::paint_ghost(&ui.painter_at(rect), &self.ghost, &|p| {
+                let (s, _) = ohl_line::route::project(&d.centreline, p);
+                Some(to_screen(s, p[2]))
+            });
         }
     }
 

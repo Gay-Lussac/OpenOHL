@@ -38,7 +38,8 @@ Every table works the same way. Its controls, top to bottom:
 | **Apply *n* changes** | Every change pending in the table as **one command** (one undo, ⌘Z), through the same checks as the editor windows. A cell that does not read is named, in red under the bar, and nothing is applied. Weather cases are written to their file instead ([its page](weather-cases-window.md)). |
 | **Revert** | Drops every change pending. |
 | ***n* rows** | The number of rows (before the filter). |
-| **Copy** | Copies the rows shown — filtered and sorted as on the page, the changes not applied yet included — with the column names on the first line, a tab between cells: paste them into a spreadsheet. A tab or a line break inside a cell becomes a space. |
+| **Columns** | A tick per column: untick one to hide it, tick it to show it again; **Show all** shows every column. The menu stays open while you tick (a click outside closes it). The first column (the row's name: id, label…) is always shown. Beside the menu, ***n* hidden** says how many are hidden. Kept for that table while OHL-Design runs, and with its settings for the next time (as the widths). Only the drawing and **Copy** change: a hidden column's values stay in the project, **Paste…** still fills it by its name, **Apply** applies it. |
+| **Copy** | Copies the rows shown — filtered and sorted as on the page, the changes not applied yet included — with the names of the columns shown on the first line (the hidden ones left out), a tab between cells: paste them into a spreadsheet. A tab or a line break inside a cell becomes a space. |
 | **Paste…** | Opens a box under the bar: paste rows copied from a spreadsheet there (⌘V / Ctrl+V), then **Put in the table** (**Cancel** closes it). See *Pasting rows* below. Greyed in a read-only project. |
 | **read-only** | The project cannot be edited (a read-only project, a working set without the right). |
 | ***Title* table: user guide ↗** | This page, at the table's section; why it did not open is shown under it. |
@@ -49,6 +50,10 @@ Every table works the same way. Its controls, top to bottom:
 | **🗑** (second button) | Marks the row for deletion (struck through; click again to keep it); a new row's 🗑 removes it. In Conductor paths: **⬌** reverses the path instead. |
 | a cell | Typed in; a cell with a known set of values is a **dropdown** (wire types, systems, assemblies, status, condition, kind…); some are **tick lists** (display cases, routes, starts: several at once). A structure's **type** cell is a button opening the [Structure picker](structure-picker.md). A **colour** cell is drawn in its colour; its striped button opens the [Colour tool](colour-tool.md), whose **OK** writes the colour in the cell. |
 | **This also changes …**, **Apply all that**, **Cancel** | Shown when the changes reach further than the rows changed: a deletion taking other objects with it (a structure's sections and jumpers…), a section's circuit, phase or system going on the other sections of its conductor path. **Apply all that** confirms, **Cancel** goes back. |
+
+![The Structures table with its Columns menu open: Show all, then a tick per column, Id greyed (always shown), Type unticked and its column gone from the table, 1 hidden beside the menu](../images/tables/structures-columns.png)
+
+*The Columns menu: Type hidden.*
 
 **Pasting rows**
 

@@ -1166,6 +1166,9 @@ fn jumpers_are_added_where_none_are() {
                 .unwrap()
                 .position,
         );
+        // Its two ends drawn while its window is open (yellow, a line
+        // between), as String wire's points.
+        assert_eq!(r.view3d.draft, vec![a, b]);
         let chord = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt();
         let l = f.jumper.length.expect("given by its length");
         assert!(l >= chord && l < chord + 0.011, "{l} for {chord}");
@@ -1182,6 +1185,7 @@ fn jumpers_are_added_where_none_are() {
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.model.line.jumpers.len(), n + 2, "{:?}", r.status);
     assert!(r.editor.is_none());
+    assert!(r.view3d.draft.is_empty(), "set: no longer drawn");
     assert!(matches!(r.selection, Selection::Jumper(_)));
 }
 

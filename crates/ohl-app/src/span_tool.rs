@@ -96,7 +96,140 @@ pub struct SpanForm {
     pub station_error: Option<String>,
 }
 
+/// What the On span window would add, drawn where it goes before it is
+/// added (decided 2026-12-11): on the wire as solved in the case shown,
+/// without it — display only, nothing solved again.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Ghost {
+    /// The places (the point, the regular ones, a spread's two ends).
+    pub points: Vec<[f64; 3]>,
+    /// From each place straight down to the ground under it (where the
+    /// ground is known).
+    pub drops: Vec<[[f64; 3]; 2]>,
+    /// A spread's stretch of the wire.
+    pub stretch: Vec<[f64; 3]>,
+}
+
+impl Ghost {
+    /// Nothing to draw.
+    pub fn is_empty(&self) -> bool {
+        self.points.is_empty() && self.stretch.is_empty()
+    }
+}
+
+/// At most so many regular places drawn (a thousand can be asked for;
+/// the first ones show where they go).
+const GHOST_PLACES: usize = 200;
+
+/// Where a place is, read off the wire as solved (the On span window's
+/// lines under the place).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaceInfo {
+    /// Along the wire from its back end and to its ahead end, m.
+    pub along: [f64; 2],
+    /// Horizontally from the back end and from the ahead end, m.
+    pub horizontal: [f64; 2],
+    /// Its station, as shown (km+m), on a span whose structures stand on
+    /// one alignment.
+    pub station: Option<String>,
+    /// The wire's height above the ground under it, m (no ground there:
+    /// none).
+    pub above_ground: Option<f64>,
+}
+
+/// The length of a polyline.
+fn length_of(points: &[[f64; 3]]) -> f64 {
+    points
+        .windows(2)
+        .map(|w| ohl_core::geometry::vec3::dist(w[0], w[1]))
+        .sum()
+}
+
 impl SpanForm {
+    /// The wire it is on as solved in `case` (a span's or a jumper's
+    /// points), if solved.
+    fn wire<'a>(&self, model: &'a Model, case: usize) -> Option<&'a [[f64; 3]]> {
+        match &self.jumper {
+            Some(j) => Some(&model.jumper_shape(j, case)?.points),
+            None => Some(
+                &model
+                    .shape(&self.section, case)?
+                    .spans
+                    .get(self.span)?
+                    .points,
+            ),
+        }
+    }
+
+    /// The fraction of the horizontal length at `d` m from the back end.
+    fn share(&self, d: f64) -> f64 {
+        if self.horizontal > 0.0 {
+            (d / self.horizontal).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// What it would add, where, on the wire as solved in `case` (without
+    /// it): display only.
+    pub fn ghost(&self, model: &Model, case: usize) -> Ghost {
+        let Some(points) = self.wire(model, case) else {
+            return Ghost::default();
+        };
+        let mut g = Ghost::default();
+        let places = if self.what == SpanWhat::Spread {
+            g.stretch = crate::scene::between(points, self.share(self.from), self.share(self.to));
+            vec![self.from, self.to]
+        } else {
+            self.distances()
+        };
+        for d in places.into_iter().take(GHOST_PLACES) {
+            let Some(p) = crate::scene::at_fraction(points, self.share(d)) else {
+                continue;
+            };
+            g.points.push(p);
+            if let Some(z) = model.ground_at(p[0], p[1]) {
+                g.drops.push([p, [p[0], p[1], z]]);
+            }
+        }
+        g
+    }
+
+    /// Where the place `d` m (horizontally) from the back end is on the
+    /// wire as solved in `case`, without what is added there.
+    pub fn place_info(&self, model: &Model, case: usize, d: f64) -> Option<PlaceInfo> {
+        let points = self.wire(model, case)?;
+        let share = self.share(d);
+        let p = crate::scene::at_fraction(points, share)?;
+        let along = length_of(&crate::scene::between(points, 0.0, share));
+        let whole = length_of(points);
+        Some(PlaceInfo {
+            along: [along, (whole - along).max(0.0)],
+            horizontal: [share * self.horizontal, (1.0 - share) * self.horizontal],
+            station: self
+                .stations
+                .filter(|_| self.jumper.is_none())
+                .map(|(a, b)| crate::stations::text(&self.stationing, a + share * (b - a))),
+            above_ground: model.ground_at(p[0], p[1]).map(|z| p[2] - z),
+        })
+    }
+
+    /// The names of the wire's two ends, as the place lines say them.
+    fn ends(&self, model: &Model) -> [String; 2] {
+        if self.jumper.is_some() {
+            return ["its first end".into(), "its other end".into()];
+        }
+        let line = &model.line;
+        line.sections
+            .iter()
+            .find(|s| s.id == self.section)
+            .and_then(|s| s.points.get(self.span..=self.span + 1))
+            .map_or_else(
+                || ["the back end".into(), "the ahead end".into()],
+                |w| [w[0].structure.clone(), w[1].structure.clone()],
+            )
+    }
+
     fn base(model: &Model, horizontal: f64, from: f64, taken: &[String]) -> Self {
         let library = model.object_library();
         // The first body template to start from.
@@ -876,7 +1009,7 @@ pub fn object_ui(
 }
 
 /// The span tool's window.
-pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
+pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm, model: &Model, case: usize) {
     match &f.jumper {
         Some(j) => ui.label(format!(
             "Jumper {j}: {:.1} m long, its ends {:.1} m apart horizontally",
@@ -1071,6 +1204,86 @@ pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
     if f.regular && f.what != SpanWhat::Spread {
         ui.label(format!("{} places", f.distances().len()));
     }
+    where_it_goes(ui, f, model, case);
+}
+
+/// The On span window's lines of where the place is (the first and the
+/// last of two), read off the wire as solved, and that this is display
+/// only (decided 2026-12-11).
+fn where_it_goes(ui: &mut egui::Ui, f: &SpanForm, model: &Model, case: usize) {
+    ui.separator();
+    crate::tool_ui::heading(
+        ui,
+        "Where it goes",
+        "Drawn in the 3D view, the plan and the profile (light blue, a line down to the ground) \
+         and read here off the wire as it is solved now, in the weather case shown, without \
+         what is added: along the wire from each end, horizontally from each end, the \
+         station (a span whose structures stand on one alignment) and the wire's height \
+         above the ground under it. Nothing is solved again while you choose: the wire's \
+         shape with the object's weight (its sag there, the clearance) is solved when it is \
+         added (Apply).",
+    );
+    let two = f.what == SpanWhat::Spread || f.regular;
+    let mut places = vec![(
+        match (f.what, two) {
+            (SpanWhat::Spread, _) => "start",
+            (_, true) => "first",
+            _ => "at",
+        },
+        f.from,
+    )];
+    if two {
+        places.push((
+            if f.what == SpanWhat::Spread {
+                "end"
+            } else {
+                "last"
+            },
+            f.distances().last().copied().unwrap_or(f.to),
+        ));
+    }
+    let [back, ahead] = f.ends(model);
+    let mut drawn = false;
+    egui::Grid::new("span-form-where")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for (name, d) in places {
+                let Some(i) = f.place_info(model, case, d) else {
+                    continue;
+                };
+                drawn = true;
+                ui.label(name);
+                ui.vertical(|ui| {
+                    ui.label(format!(
+                        "{:.2} m along the wire from {back}, {:.2} m from {ahead}",
+                        i.along[0], i.along[1]
+                    ));
+                    let mut more = vec![format!(
+                        "{:.2} m horizontally from {back}, {:.2} m from {ahead}",
+                        i.horizontal[0], i.horizontal[1]
+                    )];
+                    if let Some(st) = &i.station {
+                        more.push(format!("st. {st}"));
+                    }
+                    if let Some(h) = i.above_ground {
+                        more.push(format!("{h:.2} m above the ground"));
+                    }
+                    ui.label(more.join(" · "));
+                });
+                ui.end_row();
+            }
+        });
+    ui.label(match (drawn, f.editing.is_some()) {
+        (true, false) => {
+            "Display only: on the wire as solved now, without it; its weight's effect is solved when added."
+        }
+        (true, true) => {
+            "Display only: on the wire as solved now, the point where it was; its new place is solved on Apply."
+        }
+        (false, _) => {
+            "The wire is not solved in the case shown: not drawn; its place is solved on Apply."
+        }
+    });
 }
 
 /// The add-string tool's window between two span points: a new spacer.
