@@ -540,7 +540,8 @@ fn a_line_made_ready_elsewhere_is_the_line_made_here() {
 /// C1's question 6 (2026-12-10): the index made when a model is opened, on
 /// several threads, is the index the first commit would make — the same
 /// tree, nothing found uncommitted, and the next commit the same revision;
-/// a store keeping flat trees indexes nothing.
+/// a store keeping flat trees indexes nothing when opened (its index is
+/// made by its first status or commit, R2's question 22).
 #[test]
 fn the_index_made_at_opening_is_the_first_commits() {
     let mut s = project("indexed", true, 1500);
@@ -567,6 +568,7 @@ fn the_index_made_at_opening_is_the_first_commits() {
     s.index_trees(1);
     assert_eq!(s.line_tree(crate::versions::MAIN).unwrap(), on_four);
     let flat = project("indexed-flat", false, 10);
+    flat.trees_lock().clear();
     assert_eq!(flat.index_trees(4), 0);
     assert!(flat.trees_lock().is_empty());
 }
