@@ -539,7 +539,17 @@ library entries it uses.
   whose results change are marked out of date, as when a shared tower
   moves. It is refused for a kind when the line uses an entry the
   release lacks. It is not undone by Undo: update the pins again, to the
-  release before.
+  release before. On a running server, an update that **changes no
+  entry the line uses** goes **in place** (built 2026-12-11, in active
+  development, not approved yet): its files change only wires and
+  span-point objects that no section or jumper of the line takes (an
+  entry added, changed or taken away that nothing uses; what a file says
+  outside its entries unchanged where the line takes one of them). What
+  the line draws, its results and the exports being written are kept;
+  the libraries' files are read again when next needed. Any other update
+  — an entry in use changed, structure types, insulators, weather or
+  load cases — makes the line's drawings and results go out of date as
+  before.
 - **Withdrawn entries.** A maintainer withdraws an entry: lines using it
   keep it (it stays in later releases) and are shown it in their status;
   no object may start using it.

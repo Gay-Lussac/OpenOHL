@@ -8,6 +8,54 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: C3 part 2d, Update library pins in place; question 21 traced; O17)
+
+- **Decision (2026-12-11):** "Unless it's very critical go ahead with
+  recommendations" — C3's question 20 taken as recommended and built,
+  in active development, not approved yet (ROADMAP O17, C3, part 2d;
+  [user guide](../user-guide/server.md#country-libraries-phase-9-in-active-development)).
+- **20. Update library pins in place.** On the network's server, an
+  update whose files change no library entry in use goes in place: the
+  model's tiles, the whole-model results, the exports being written, the
+  working sets' rows and the restricted clients' views are kept, where
+  before every Update library pins changing a wire, structure or
+  insulator file made all of them stale. In place only where every file
+  it puts, replaces or removes is of the wires or the span-point objects
+  — the kinds only sections and jumpers name by id; a structure type
+  names insulators, steel sections and bolts that the use index does not
+  see, and weather and load cases are the line's as a whole — the kind
+  holds files before and after (none left, the engine would read the
+  shipped library), and in each file the entries in use (id and version)
+  and, where it holds one, what the file says outside its entries (its
+  format, its version: `ohl_session::country::outside_entries`) are the
+  same. The libraries' revision still moves on, unlike the
+  recommendation's words: the server keeps the libraries it parsed by
+  that revision, and kept, a later edit taking a wire the release added
+  would be solved without it; parsing them again costs nothing until a
+  library is next read. A pins update not kept (its commit failed) is
+  put back the same way. Tested against the model read again over 16
+  random releases (the spare wire changed, a wire added, the line's own
+  wire changed; a quarter made to fail at their commit, put back): in
+  place exactly when no entry in use changed, no tile made stale then,
+  every tile at large. Measured (`ohl network bench-model`, the
+  synthetic country as one model): in place the authority is held 70 ms
+  at 12 000 pylons and 0.29 s at 50 000 (the plan 53 ms and 0.23 s of
+  it), at large 0.31–0.34 s and 2.4 s (2.2 s and 10 s in C1); the model
+  compared the same as read again
+  ([performance](performance.md#c3-part-2d-update-library-pins-in-place-2026-12-11)).
+- **21. The live solve after a change of parameters, traced** (no change
+  of the solve, as decided): not the parameters nor the sets kept, but
+  two causes in the solve — the jumpers' pull starting from the last
+  pulls (both solves end within the passes' tolerance: up to
+  4.4·10⁻⁵ m with jumpers given by their sag, metres with taut jumpers,
+  U11), and a jumper's cut length kept between solves under a key
+  without the other jumpers on the sections at its ends (up to
+  1.8·10⁻⁵ m, in fresh solves too). Both ways, so at times on the unsafe
+  side; the checks solve in full and take only the second. The fix
+  (the cases solved afresh after a route's set or an option changed, no
+  cost measured; the cut length's key completed, a change of the solve)
+  is asked as question 21's recommendation (ROADMAP O17, C3).
+
 ## 2026-12-11 (built: C3 part 2c, a command not kept put back, the fields' envelope, the sets and parts kept; O17)
 
 C3's questions 17, 18 and 19 (taken as recommended on 2026-12-10, see
