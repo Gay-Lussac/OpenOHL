@@ -685,6 +685,24 @@ fn project_windows_rendered_for_review() {
             crate::versions::TITLE,
         );
     }
+    // The Routes page's Members and rights (R4): a member, the branch
+    // submitted and approved on its route.
+    if wanted("versions-routes-rights") {
+        let mut h = build("versions-routes-rights");
+        {
+            let r = h.state_mut().ready().unwrap();
+            super::routes_page::route_rights(r);
+            r.versions.show_page(crate::versions::Page::Routes);
+            r.versions.routes.show_rights("works on branch");
+        }
+        h.run_steps(8);
+        save(
+            &mut h,
+            &dir,
+            "versions-routes-rights",
+            crate::versions::TITLE,
+        );
+    }
     // The Plugin manager's two questions.
     for (name, title) in [
         ("remove-plugin", "Remove the plugin?"),

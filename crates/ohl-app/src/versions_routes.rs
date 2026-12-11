@@ -21,6 +21,10 @@
 //!   once or by merge group and bring in (their conflicts settled as the
 //!   Merge page settles them), kept as a stage, open again, dropped,
 //!   closed with a tag; two branches compared.
+//! - **Members and rights** of the branch chosen (R4): its maker and
+//!   members with what each may edit there (given, taken back, extended
+//!   to a route after a widening), submitted for review, its routes'
+//!   approvals (approved, rejected, lapsed) and what was done on it.
 //!
 //! Every change is a project operation (`ohl_server::Op`), applied in the
 //! project file; joined to a server the page only reads (the server's part
@@ -33,6 +37,8 @@ use eframe::egui;
 use ohl_server::Op;
 use ohl_session::LogEntry;
 use ohl_session::branch_page::{BranchPage, CheckRow, read_words};
+use ohl_session::branch_rights::{ApprovalState, AuditEntry, BranchGrantEntry, Membership};
+use ohl_session::collab::Grant;
 use ohl_session::route_branches::{BranchState, BranchWork, Overlap, Overlaps, RouteBranch};
 use ohl_session::route_histories::{
     MODEL, RouteChange, RouteCheck, RouteRef, RouteRevision, Snapshot,
@@ -88,6 +94,23 @@ pub(crate) enum Part {
     Branches,
     /// What the branch chosen changes (R3).
     Changes,
+    /// The branch chosen's members, approvals and audit (R4).
+    Rights,
+}
+
+/// A branch's rights as read (R4).
+struct RightsRead {
+    /// How the user stands to it.
+    me: Result<Membership, String>,
+    grants: Vec<BranchGrantEntry>,
+    /// Per route it covers, the grants not given there.
+    without: Vec<(String, Vec<BranchGrantEntry>)>,
+    approvals: Result<Vec<ApprovalState>, String>,
+    /// Its open review: id and reviewers.
+    review: Option<(i64, Vec<String>)>,
+    audit: Vec<AuditEntry>,
+    /// The project's users.
+    users: Vec<String>,
 }
 
 /// A branch over routes, as listed.
@@ -221,6 +244,14 @@ pub(crate) struct RoutesPage {
     page_impact: Option<Read<Option<ohl_session::impact::Impact>>>,
     /// Where the page was last saved as HTML.
     page_saved: Option<String>,
+    /// The branch chosen's rights (R4), read at the project's state.
+    rights: Option<Read<RightsRead>>,
+    give_subject: String,
+    /// What a grant given covers: every kind, or one kind.
+    give_kind: String,
+    give_routes: BTreeSet<String>,
+    reviewers: String,
+    approval_comment: String,
 }
 
 impl RoutesPage {
@@ -243,6 +274,13 @@ impl RoutesPage {
                 routes: None,
             })
         });
+    }
+
+    /// Branch `name`'s members and rights shown (tests).
+    #[cfg(test)]
+    pub(crate) fn show_rights(&mut self, name: &str) {
+        self.part = Part::Rights;
+        self.branch = Some(name.to_owned());
     }
 
     /// Branch `name`'s page *What this branch changes* shown (tests).
@@ -314,6 +352,12 @@ impl RoutesPage {
                          shared towers, circuits, overlaps, checks and impact",
                     )
                     .on_disabled_hover_text("Choose a branch under Branches over routes first");
+                ui.selectable_value(&mut self.part, Part::Rights, "Members and rights")
+                    .on_hover_text(
+                        "The chosen branch's maker and members, what each may edit on it, its \
+                         review and its routes' approvals, and what was done on it",
+                    )
+                    .on_disabled_hover_text("Choose a branch under Branches over routes first");
             });
         });
         ui.separator();
@@ -321,6 +365,7 @@ impl RoutesPage {
             Part::Histories => self.histories(ui, s, &data, key, can_edit, admin, ops),
             Part::Branches => self.branches(ui, r, s, &data, key, can_edit, ops, &mut asked),
             Part::Changes => self.changes(ui, r, s, key, &mut asked),
+            Part::Rights => self.rights_part(ui, r, s, &data, key, can_edit, ops),
         }
         self.data = Some(data);
         asked
@@ -1781,6 +1826,425 @@ fn route_combo<'a>(
                 ui.selectable_value(text, r.clone(), r.as_str());
             }
         });
+}
+
+impl RoutesPage {
+    // ---------------------------------------------------------------- //
+    // Members and rights (R4)
+    // ---------------------------------------------------------------- //
+
+    #[allow(clippy::too_many_arguments)]
+    fn rights_part(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        s: &ohl_session::Session,
+        data: &Data,
+        key: (u64, i64, u64),
+        can_edit: bool,
+        ops: &mut Vec<(String, Op)>,
+    ) {
+        let Some(name) = self.branch.clone() else {
+            weak(ui, "Choose a branch under Branches over routes first.");
+            return;
+        };
+        let Some(b) = data.branches.iter().find(|b| b.name == name) else {
+            self.branch = None;
+            return;
+        };
+        let me = r.model.user_name();
+        if self
+            .rights
+            .as_ref()
+            .is_none_or(|(k, n, _)| *k != key || *n != name)
+        {
+            self.rights = Some((key, name.clone(), Ok(read_rights(s, &name, &me, b))));
+        }
+        let Some((_, _, Ok(read))) = &self.rights else {
+            return;
+        };
+        let rec = &b.record;
+        ui.label(
+            egui::RichText::new(format!(
+                "Branch {name}: made by {} — covers {}",
+                rec.by,
+                list(&rec.covered)
+            ))
+            .strong(),
+        );
+        weak(
+            ui,
+            "Who works on it: its maker, the project's admins and its members (a grant on it, \
+             on the routes it names; capped by what its giver may edit, read at each use). A \
+             designer who is none of them does not edit it; a grant on it never counts on main or \
+             another branch.",
+        );
+        let (giver, member) = match &read.me {
+            Ok(Membership::Admin) => {
+                ui.label(format!(
+                    "You ({me}) are an admin: you work on it and give rights on it."
+                ));
+                (true, true)
+            }
+            Ok(Membership::Maker) => {
+                ui.label(format!(
+                    "You ({me}) made it: you work on it and give rights on it."
+                ));
+                (true, true)
+            }
+            Ok(Membership::Member(g)) => {
+                ui.label(format!(
+                    "You ({me}) are a member: {}",
+                    g.iter()
+                        .map(|g| g.grant.describe())
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                ));
+                (false, true)
+            }
+            Ok(Membership::Outside) => {
+                ui.label(format!(
+                    "You ({me}) are no member: you see it, but do not work on it (its maker or \
+                     an admin gives you a grant on it)."
+                ));
+                (false, false)
+            }
+            Err(e) => {
+                error(ui, e);
+                (false, false)
+            }
+        };
+        let open = matches!(rec.state, BranchState::Open | BranchState::Stage);
+        // Members.
+        ui.add_space(4.0);
+        ui.strong(format!("Members ({})", read.grants.len()));
+        if read.grants.is_empty() {
+            weak(ui, "None yet.");
+        } else {
+            egui::Grid::new("route-branch-members")
+                .striped(true)
+                .spacing(crate::check_help::GRID_SPACING)
+                .show(ui, |ui| {
+                    for h in ["#", "member", "may edit", "given by", ""] {
+                        ui.strong(h);
+                    }
+                    ui.end_row();
+                    for g in &read.grants {
+                        ui.label(g.id.to_string());
+                        ui.label(&g.grant.subject);
+                        ui.label(g.grant.describe());
+                        ui.label(format!("{} {}", g.by, when(&g.time)));
+                        if ui
+                            .add_enabled(
+                                can_edit && (giver || g.by == me),
+                                egui::Button::new("Take back"),
+                            )
+                            .on_hover_text("Its giver, the branch's maker or an admin")
+                            .on_disabled_hover_text("Its giver, the branch's maker or an admin")
+                            .clicked()
+                        {
+                            ops.push((
+                                format!("grant {} on branch {name} taken back", g.id),
+                                Op::RevokeOnBranch {
+                                    name: name.clone(),
+                                    id: g.id,
+                                },
+                            ));
+                        }
+                        ui.end_row();
+                    }
+                });
+        }
+        // After a widening: the grants not given on a route it covers.
+        for (route, list) in &read.without {
+            for g in list {
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "#{} {} is not given on {} (a widening extends no grant)",
+                        g.id,
+                        g.grant.subject,
+                        route_name(route)
+                    ));
+                    if ui
+                        .add_enabled(can_edit && giver && open, egui::Button::new("Extend"))
+                        .on_hover_text(
+                            "Gives the same grant on this route too (its maker or an admin)",
+                        )
+                        .clicked()
+                    {
+                        ops.push((
+                            format!("grant {} on branch {name} extended", g.id),
+                            Op::ExtendBranchGrant {
+                                name: name.clone(),
+                                id: g.id,
+                                route: route.clone(),
+                            },
+                        ));
+                    }
+                });
+            }
+        }
+        // Give a grant.
+        ui.add_enabled_ui(can_edit && giver && open, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Give");
+                egui::ComboBox::from_id_salt("route-branch-give-subject")
+                    .selected_text(if self.give_subject.is_empty() {
+                        "user".to_owned()
+                    } else {
+                        self.give_subject.clone()
+                    })
+                    .show_ui(ui, |ui| {
+                        for u in read.users.iter().filter(|u| **u != rec.by) {
+                            ui.selectable_value(&mut self.give_subject, u.clone(), u.as_str());
+                        }
+                    });
+                ui.label("edit of");
+                egui::ComboBox::from_id_salt("route-branch-give-kind")
+                    .selected_text(if self.give_kind.is_empty() {
+                        "every kind".to_owned()
+                    } else {
+                        format!("{}s", self.give_kind)
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.give_kind, String::new(), "every kind");
+                        for k in ["structure", "section", "jumper", "alignment_point"] {
+                            ui.selectable_value(
+                                &mut self.give_kind,
+                                k.to_owned(),
+                                format!("{}s", k.replace('_', " ")),
+                            );
+                        }
+                    });
+                ui.label("on");
+                for route in &rec.covered {
+                    let mut on = self.give_routes.contains(route);
+                    if ui.checkbox(&mut on, route_name(route)).changed() {
+                        if on {
+                            self.give_routes.insert(route.clone());
+                        } else {
+                            self.give_routes.remove(route);
+                        }
+                    }
+                }
+                if ui
+                    .add_enabled(!self.give_subject.is_empty(), egui::Button::new("Give"))
+                    .on_hover_text(
+                        "A grant on this branch only, on the routes ticked (none ticked: every \
+                         route it covers now); capped by what you may edit yourself",
+                    )
+                    .on_disabled_hover_text("Choose a user first")
+                    .clicked()
+                {
+                    let grant = Grant {
+                        subject: std::mem::take(&mut self.give_subject),
+                        kinds: if self.give_kind.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![self.give_kind.clone()]
+                        },
+                        branch: Some(name.clone()),
+                        routes: std::mem::take(&mut self.give_routes).into_iter().collect(),
+                        ..Grant::default()
+                    };
+                    ops.push((
+                        format!("{} may edit {}", grant.subject, grant.describe()),
+                        Op::Grant { grant },
+                    ));
+                }
+            });
+        });
+        // Review and approvals per route.
+        ui.add_space(6.0);
+        ui.strong("Review and approvals per route");
+        weak(
+            ui,
+            "Into a protected main, each route the branch changed needs an approval by a \
+             reviewer (never its maker nor the one merging); a later commit lapses only the \
+             approvals of the routes whose part changed. An admin merges alone.",
+        );
+        match &read.approvals {
+            Err(e) => error(ui, e),
+            Ok(list) if list.is_empty() => weak(ui, "It changed no route yet (commit first)."),
+            Ok(list) => {
+                egui::Grid::new("route-branch-approvals")
+                    .striped(true)
+                    .spacing(crate::check_help::GRID_SPACING)
+                    .show(ui, |ui| {
+                        for h in ["route", "state", "approved by", "rejected by", "lapsed", ""] {
+                            ui.strong(h);
+                        }
+                        ui.end_row();
+                        for a in list {
+                            ui.label(route_name(&a.route));
+                            ui.label(if !a.needed {
+                                "no approval needed"
+                            } else if !a.rejected.is_empty() {
+                                "rejected"
+                            } else if !a.approved.is_empty() {
+                                "approved"
+                            } else {
+                                "waiting"
+                            });
+                            ui.label(a.approved.join(", "));
+                            ui.label(a.rejected.join(", "));
+                            ui.label(a.lapsed.join(", "))
+                                .on_hover_text("Decided before the route's part changed");
+                            let may = can_edit && read.review.is_some() && me != rec.by;
+                            ui.horizontal(|ui| {
+                                for (word, approve) in [("Approve", true), ("Reject", false)] {
+                                    if ui
+                                        .add_enabled(may, egui::Button::new(word))
+                                        .on_disabled_hover_text(
+                                            "A named reviewer or an admin, once it is submitted; \
+                                             never its maker",
+                                        )
+                                        .clicked()
+                                    {
+                                        ops.push((
+                                            format!(
+                                                "branch {name} {} on {}",
+                                                if approve { "approved" } else { "rejected" },
+                                                route_name(&a.route)
+                                            ),
+                                            Op::DecideRouteApproval {
+                                                name: name.clone(),
+                                                route: Some(a.route.clone()),
+                                                approve,
+                                                comment: self.approval_comment.trim().to_owned(),
+                                            },
+                                        ));
+                                    }
+                                }
+                            });
+                            ui.end_row();
+                        }
+                    });
+            }
+        }
+        match &read.review {
+            Some((id, reviewers)) => {
+                ui.label(format!(
+                    "Submitted: review #{id}, reviewers {}",
+                    if reviewers.is_empty() {
+                        "none named (admins)".to_owned()
+                    } else {
+                        reviewers.join(", ")
+                    }
+                ));
+                ui.horizontal(|ui| {
+                    ui.label("Comment");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.approval_comment).desired_width(260.0),
+                    );
+                });
+            }
+            None => {
+                ui.add_enabled_ui(can_edit && member && rec.state == BranchState::Open, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Reviewers");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.reviewers)
+                                .hint_text("names, comma separated")
+                                .desired_width(200.0),
+                        );
+                        if ui
+                            .button("Submit for review")
+                            .on_hover_text(
+                                "Its maker, a member or an admin; its changes committed first",
+                            )
+                            .clicked()
+                        {
+                            let reviewers = self
+                                .reviewers
+                                .split(',')
+                                .map(str::trim)
+                                .filter(|x| !x.is_empty())
+                                .map(str::to_owned)
+                                .collect();
+                            ops.push((
+                                format!("branch {name} submitted for review"),
+                                Op::SubmitRouteBranch {
+                                    name: name.clone(),
+                                    reviewers,
+                                    note: String::new(),
+                                },
+                            ));
+                        }
+                    });
+                });
+            }
+        }
+        // What was done on it.
+        ui.add_space(6.0);
+        egui::CollapsingHeader::new(format!("What was done on it ({})", read.audit.len()))
+            .id_salt("route-branch-audit")
+            .default_open(true)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt("route-branch-audit-scroll")
+                    .max_height(180.0)
+                    .show(ui, |ui| {
+                        for a in read.audit.iter().rev() {
+                            ui.label(format!(
+                                "{} {} {}{}",
+                                when(&a.time),
+                                a.user,
+                                a.act,
+                                if a.detail.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(": {}", a.detail)
+                                }
+                            ));
+                        }
+                    });
+            });
+    }
+}
+
+/// Branch `name`'s rights as `me` sees them.
+fn read_rights(s: &ohl_session::Session, name: &str, me: &str, b: &Branch) -> RightsRead {
+    let without = b
+        .record
+        .covered
+        .iter()
+        .map(|r| {
+            (
+                r.clone(),
+                s.branch_grants_without(name, r).unwrap_or_default(),
+            )
+        })
+        .filter(|(_, l)| !l.is_empty())
+        .collect();
+    let review = s
+        .reviews()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|x| {
+            x.branch == name
+                && x.target == MAIN
+                && !matches!(
+                    x.state,
+                    ohl_session::collab::ReviewState::Merged
+                        | ohl_session::collab::ReviewState::Closed
+                )
+        })
+        .map(|x| (x.id, x.reviewers));
+    RightsRead {
+        me: s.membership(me, name).map_err(|e| e.to_string()),
+        grants: s.branch_grants(Some(name)).unwrap_or_default(),
+        without,
+        approvals: s.route_approvals(name).map_err(|e| e.to_string()),
+        review,
+        audit: s.route_branch_audit(Some(name)).unwrap_or_default(),
+        users: s
+            .users()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(u, _)| u)
+            .collect(),
+    }
 }
 
 /// An overlap in words.
