@@ -531,29 +531,6 @@ impl MagneticFieldWindow {
         })
     }
 
-    /// Ticks the spans of `sections` only (tests).
-    #[cfg(test)]
-    pub fn tick_sections(&mut self, model: &Model, sections: &[String]) {
-        let spans = self.common.spans(model);
-        let pairs: Vec<(String, String)> = model
-            .line
-            .sections
-            .iter()
-            .filter(|s| sections.contains(&s.id))
-            .flat_map(|s| {
-                s.points
-                    .windows(2)
-                    .map(|w| (w[0].structure.clone(), w[1].structure.clone()))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        self.common.span_pick.only_where(model, &spans, |ids| {
-            pairs
-                .iter()
-                .any(|(a, b)| (*a == ids.0 && *b == ids.1) || (*a == ids.1 && *b == ids.0))
-        });
-    }
-
     /// Ticks span `k` only (tests).
     #[cfg(test)]
     pub fn tick_only(&mut self, model: &Model, k: usize) {
