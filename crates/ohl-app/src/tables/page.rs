@@ -274,6 +274,27 @@ pub struct TablePage {
     /// The columns' widths dragged by hand (column key → px), read from
     /// the app's memory on the first frame ([`ColumnWidths`]).
     widths: Option<ColumnWidths>,
+    /// The columns hidden by hand (their keys), read from the app's
+    /// memory on the first frame ([`HiddenColumns`]).
+    hidden: Option<HiddenColumns>,
+}
+
+/// The columns hidden in a table (their keys; decided 2026-12-11, the
+/// tables' "copy, columns and paste"): ticked off in its **Columns** menu,
+/// kept in the app's memory for every table of that kind, saved with the
+/// app's settings as the widths. Only the drawing and **Copy** read them:
+/// a hidden column's values stay, are pasted into and applied as before.
+pub(crate) type HiddenColumns = std::collections::BTreeSet<String>;
+
+/// Where a table kind's [`HiddenColumns`] are kept in the app's memory.
+fn hidden_id(kind: TableKind) -> egui::Id {
+    egui::Id::new(("table-hidden-columns", kind.title()))
+}
+
+/// The columns hidden in the tables of `kind`.
+pub(crate) fn hidden_columns(ctx: &egui::Context, kind: TableKind) -> HiddenColumns {
+    ctx.data_mut(|d| d.get_persisted::<HiddenColumns>(hidden_id(kind)))
+        .unwrap_or_default()
 }
 
 /// The columns' widths dragged by hand in a table (column key → px;
@@ -671,6 +692,16 @@ impl TablePage {
                 c.1 = *w;
             }
         }
+        // The columns shown: all but those hidden by hand (the first, the
+        // row's name, always).
+        let hidden = self
+            .hidden
+            .get_or_insert_with(|| hidden_columns(ui.ctx(), kind));
+        let shown: Vec<bool> = columns
+            .iter()
+            .enumerate()
+            .map(|(c, col)| c == 0 || !hidden.contains(col.0.as_ref()))
+            .collect();
         let choices_of = |c: usize, cells: &[String]| {
             if c < own {
                 return choices(kind, c, model, cells);
@@ -698,6 +729,7 @@ impl TablePage {
             selection,
             editable,
             columns: &columns,
+            shown: &shown,
             choices_of: &choices_of,
             none_of: &none_of,
             type_column,
@@ -720,7 +752,12 @@ impl TablePage {
         // The grid: a line at every column edge and under every row, from
         // the columns' widths (each cell `width` wide, 2 apart, after the
         // two row buttons) — every row the same widths whatever its cells.
-        let widths: Vec<f32> = columns.iter().map(|c| c.1).collect();
+        let widths: Vec<f32> = columns
+            .iter()
+            .zip(&shown)
+            .filter(|(_, s)| **s)
+            .map(|(c, _)| c.1)
+            .collect();
         let grid = move |ui: &egui::Ui, row: egui::Rect| {
             let stroke =
                 egui::Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color);
@@ -791,6 +828,7 @@ impl TablePage {
             case,
             editable,
             columns,
+            shown,
             ..
         } = *cx;
         ui.horizontal(|ui| {
@@ -834,23 +872,26 @@ impl TablePage {
             );
             // Copy and paste with a spreadsheet ([`super::clip`]).
             ui.separator();
+            self.columns_menu(ui, cx);
             if ui
                 .button("Copy")
                 .on_hover_text(
                     "Copies the rows shown (filtered and sorted as here, the changes not \
-                     applied yet included) with the column names, a tab between cells: paste \
-                     them into a spreadsheet",
+                     applied yet included) with the names of the columns shown, a tab between \
+                     cells: paste them into a spreadsheet",
                 )
                 .clicked()
             {
                 let order = self.order(kind, rows);
-                let names: Vec<&str> = columns.iter().map(|c| c.0.as_ref()).collect();
+                let visible: Vec<usize> = (0..columns.len()).filter(|&c| shown[c]).collect();
+                let names: Vec<&str> = visible.iter().map(|&c| columns[c].0.as_ref()).collect();
                 let shown: Vec<Vec<String>> = order
                     .iter()
                     .map(|&i| {
                         let r = &rows[i];
-                        (0..columns.len())
-                            .map(|c| {
+                        visible
+                            .iter()
+                            .map(|&c| {
                                 self.edits
                                     .get(&r.key)
                                     .and_then(|e| e.get(&c))
@@ -1275,6 +1316,9 @@ impl TablePage {
             ui.add_sized([24.0, header_height], egui::Label::new(""));
             ui.add_sized([24.0, header_height], egui::Label::new(""));
             for (c, col) in columns.iter().enumerate() {
+                if !cx.shown[c] {
+                    continue;
+                }
                 let arrow = match self.sort {
                     Some((s, true)) if s == c => " ⏶",
                     Some((s, false)) if s == c => " ⏷",
@@ -1298,13 +1342,72 @@ impl TablePage {
                         _ => Some((c, true)),
                     };
                 }
-                borders.push(head.rect.right());
+                borders.push((c, head.rect.right()));
             }
             // The borders after the headers: over the next header's edge.
-            for (c, x) in borders.into_iter().enumerate() {
+            for (c, x) in borders {
                 self.border_ui(ui, kind, &columns[c], x, header_height);
             }
         })
+    }
+
+    /// The **Columns** menu: a tick per column, shown or hidden (the
+    /// first, the row's name, always shown); ticking keeps the menu open
+    /// ([`crate::menu::options_menu`]); kept for the tables of this kind.
+    fn columns_menu(&mut self, ui: &mut egui::Ui, cx: &Table<'_>) {
+        let Table {
+            kind,
+            columns,
+            shown,
+            ..
+        } = *cx;
+        let hidden = shown.iter().filter(|s| !**s).count();
+        let mut changed = None;
+        let mut all = false;
+        crate::menu::options_menu(ui, "Columns", |ui| {
+            if ui
+                .add_enabled(hidden > 0, egui::Button::new("Show all"))
+                .clicked()
+            {
+                all = true;
+            }
+            ui.separator();
+            for (c, col) in columns.iter().enumerate() {
+                let mut on = shown[c];
+                let name = crate::style::column_header(&col.0, &col.3).replace('\n', " ");
+                let r = ui
+                    .add_enabled(c > 0, egui::Checkbox::new(&mut on, name))
+                    .on_hover_text(col.3.as_ref())
+                    .on_disabled_hover_text("The row's name: always shown");
+                if r.changed() {
+                    changed = Some((col.0.to_string(), on));
+                }
+            }
+        });
+        if hidden > 0 {
+            ui.label(
+                egui::RichText::new(format!("{hidden} hidden"))
+                    .small()
+                    .weak(),
+            )
+            .on_hover_text("Columns hidden in the Columns menu: not drawn, not copied");
+        }
+        if changed.is_none() && !all {
+            return;
+        }
+        let set = self.hidden.get_or_insert_with(HiddenColumns::new);
+        if all {
+            set.clear();
+        }
+        if let Some((key, on)) = changed {
+            if on {
+                set.remove(&key);
+            } else {
+                set.insert(key);
+            }
+        }
+        let kept = set.clone();
+        ui.data_mut(|d| d.insert_persisted(hidden_id(kind), kept));
     }
 
     /// The border at the right of a column's header (`right`: its
@@ -1377,6 +1480,9 @@ impl TablePage {
                 return;
             }
             for (c, col) in columns.iter().enumerate() {
+                if !cx.shown[c] {
+                    continue;
+                }
                 if col.2 == Derived {
                     ui.add_sized(
                         [col.1, row_height],
@@ -1458,6 +1564,9 @@ impl TablePage {
             go_button(ui, cx, asks, row);
             self.row_button(ui, cx, row, deleted);
             for (c, col) in columns.iter().enumerate() {
+                if !cx.shown[c] {
+                    continue;
+                }
                 if deleted || col.2 != Yes || !editable {
                     fixed_cell(ui, cx, row, c, deleted);
                     continue;
@@ -1727,6 +1836,8 @@ struct Table<'a> {
     selection: &'a Selection,
     editable: bool,
     columns: &'a [PageColumn],
+    /// Each column shown (not hidden in the Columns menu).
+    shown: &'a [bool],
     choices_of: &'a dyn Fn(usize, &[String]) -> Choices,
     none_of: &'a dyn Fn(usize) -> Option<&'static str>,
     type_column: Option<usize>,
