@@ -56,6 +56,7 @@ pub(crate) struct Lookups {
     local_wind: OnceLock<bool>,
     end_loads: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     end_loads_on: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
+    jumper_reach: OnceLock<crate::jumper::JumperReach>,
 }
 
 /// Where the line's objects are, by id and by wire point (indices in the
@@ -167,6 +168,13 @@ impl Lookups {
             .clone()
     }
 
+    /// Which jumpers' estimated loads reach which sections
+    /// ([`crate::jumper::JumperReach`]: the cut lengths' key).
+    pub(crate) fn jumper_reach(&self, line: &Line) -> &crate::jumper::JumperReach {
+        self.jumper_reach
+            .get_or_init(|| crate::jumper::JumperReach::of(line))
+    }
+
     /// Whether a section of the line has local winds.
     pub(crate) fn local_wind(&self, line: &Line) -> bool {
         *self
@@ -261,6 +269,7 @@ pub fn indexed<R>(line: &Line, library: Option<&ohl_cables::Library>, f: impl Fn
         local_wind: OnceLock::new(),
         end_loads: Mutex::new(Vec::new()),
         end_loads_on: Mutex::new(Vec::new()),
+        jumper_reach: OnceLock::new(),
     });
     within(vec![Open::Line(look)], f)
 }

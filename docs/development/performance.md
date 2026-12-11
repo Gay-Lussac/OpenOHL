@@ -2337,6 +2337,72 @@ the rows derived are the ones the commits made, id for id (the bench
 asserts it). Load 13–19 during the runs counted whole and 18–19 during
 the others.
 
+## O17's questions 28 and 29: the jumpers' rod solve and the circuits' lookups (2026-12-11)
+
+Questions 28 and 29 of *Versions per route* item 14 and C3's question
+21, recommendation 2 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-o17s-questions-28-and-29-and-c3s-question-21-recommendation-2)):
+the rod's Newton steps solved by a band LU doing the dense one's
+operations and a Cholesky check before the eigenvalues (question 28),
+the circuits, directions and conductor paths found through indices
+(question 29), a jumper's kept cut keyed by the other jumpers on its end
+sections (question 21). Measured with the build before (the merge
+088d1ae0) and after, both `bench-fast`, one after the other: the opening
+solve with `opening_solve_benchmark` in `ohl-synth` (the example lines
+in each of their cases, then the synthetic country of 2 000 or 12 000
+pylons solved in its first case from scratch, again with the cuts kept,
+and from scratch again; the digest of every result's text), the wires'
+styles with the app's `working_on_benchmark` on the 12 000-pylon country
+(`OHL_BENCH_CALC=0`).
+
+```bash
+OHL_BENCH_PYLONS=2000 OHL_BENCH_ALONE=10 cargo test --profile bench-fast \
+  -p ohl-synth opening_solve_benchmark -- --ignored --nocapture
+OHL_BENCH_FILE=country12000.ohl OHL_BENCH_PYLONS=12000 OHL_BENCH_CALC=0 \
+  OHL_BENCH_REPS=1 cargo test --profile bench-fast -p ohl-app \
+  working_on_benchmark -- --ignored --nocapture
+```
+
+| Measure | Before | After | Load (1 min) |
+|---|---|---|---|
+| 2 000 pylons, first case from scratch | 62.1 s, again 67.1 s | 28.1 s, again 26.1 s | 6–38 |
+| 2 000 pylons, first case with the cuts kept | 10.6 s | 5.6 s | 6–38 |
+| 2 000 pylons, one jumper on its own inside the lookups (10 jumpers) | 32.5 ms | 12.4 ms | 6–38 |
+| 2 000 pylons, one jumper on its own outside them | 1 587 ms | 417 ms | 6–38 |
+| 12 000 pylons, first case from scratch | 400 s, again 348 s | 307 s (687 s again, load ~190) | 10–34 |
+| 12 000 pylons, first case with the cuts kept | 328 s | 381 s | 25–190 |
+| 12 000 pylons, the app's opening | 686 s (load 9 rising to ~270) | 235 s | 10–77 |
+| 12 000 pylons, the wires' styles (four rounds) | 98–173 s (load ~180) | 0.67–0.72 s | 10–77 |
+
+(The machine was shared with other builds; each run waited for a
+1-minute load below 15 before it started, the load during it is given.
+The 2 000-pylon rows and the styles are one after the other in the same
+sitting; the 12 000-pylon solves of the benchmark earlier the same day.)
+
+- **The same results.** Every digest is the same before and after: the
+  five example lines in each of their five cases, the country's first
+  case at 2 000 pylons (`0fe4a8e06b36b2bc`) and 12 000 pylons
+  (`1fbdf1a3712c8b6b`), the app's lists and views at 2 000 and 12 000
+  pylons (every route and one route, four rounds); the validation report
+  (`ohl validate benchmarks --report`) the same but for its timings. No
+  pinned digest or fingerprint of the tests changed.
+- **The rod solve** (question 28) takes the first case from scratch
+  from 62–67 s to 26–28 s at 2 000 pylons, about 2.4 times faster on a
+  quiet machine (1.3 times at 12 000 pylons, measured under more load).
+  "The stability check once on the length found" of the question was not
+  built: the Cholesky decomposition decides most checks at a fraction of
+  the eigenvalues' cost and every check is kept.
+- **The wires' styles** (question 29) are made in under a second at
+  12 000 pylons, once per version of the line: what is left is the app's
+  own share, the circuits and directions no longer searched.
+- **The cuts kept** at 12 000 pylons save nothing: 20 000 cuts are kept at
+  most, fewer than the country's 43 041 jumpers (new question 30). A
+  jumper solved outside a solve's lookups (the reference loads and the
+  posts' clamp moments) still costs about 35 times one inside (new
+  question 31); the key's index of the jumpers reaching its sections,
+  made each time outside the lookups, is in the 417 ms, which the faster
+  rod more than makes up.
+
 ## C3 part 2e: the cases solved afresh after a parameter change (2026-12-11)
 
 Question 21's recommendation 1 (roadmap O17, C3;

@@ -36,6 +36,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Line, LineError, SectionPoint};
 
+#[doc(hidden)]
+pub mod searched;
+
 /// AC or DC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -567,6 +570,12 @@ pub fn conductor_paths(line: &Line) -> Vec<Vec<String>> {
             union(w[0], w[1]);
         }
     }
+    // Each section's place by its id (the first of an id, as a search
+    // finds it; O17's question 29).
+    let mut place: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (k, s) in line.sections.iter().enumerate() {
+        place.entry(s.id.as_str()).or_insert(k);
+    }
     for j in &line.jumpers {
         // Each end's section: at its section point, or that a tap hangs on
         // (a tap joins the jumper to its wire).
@@ -576,7 +585,7 @@ pub fn conductor_paths(line: &Line) -> Vec<Vec<String>> {
                 .and_then(|v| v.first().copied()),
             crate::JumperEnd::Tap { tap } => line
                 .tap_section(tap, 0)
-                .and_then(|s| line.sections.iter().position(|x| x.id == s.id)),
+                .and_then(|s| place.get(s.id.as_str()).copied()),
         };
         if let (Some(a), Some(b)) = (end(&j.from), end(&j.to)) {
             union(a, b);
@@ -620,20 +629,44 @@ pub struct Circuit {
 /// The line's electrical circuits ([`Circuit`]), in the order of their
 /// first sections in the line.
 ///
-/// Expected cost: linear in the sections' points and the jumpers, plus a
-/// place along the line for each circuit end.
+/// Expected cost: linear in the sections' points and the jumpers (the
+/// sections found by their ids and the jumpers by their ends through
+/// indices made once: O17's question 29, 2026-12-11 — before, every
+/// section was searched for by its id and every jumper gone through for
+/// each conductor path, 25–31 s on a synthetic country of 12 000 pylons),
+/// plus a place along the line for each circuit end (through the line's
+/// lookups, [`crate::lookups::indexed`]).
 pub fn circuits(line: &Line) -> Vec<Circuit> {
-    use std::collections::{BTreeSet, VecDeque};
+    crate::lookups::indexed(line, None, || circuits_indexed(line))
+}
+
+/// [`circuits`] with the line's lookups open.
+fn circuits_indexed(line: &Line) -> Vec<Circuit> {
+    use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
     #[derive(Clone)]
     enum Edge {
         Section(String),
         Jumper(String),
     }
+    // The sections by id (the first of an id, as a search finds it), the
+    // jumpers joining two wire points by their `from` point (in the line's
+    // order), the chosen starts.
+    let mut by_id: HashMap<&str, &crate::Section> = HashMap::new();
+    for s in &line.sections {
+        by_id.entry(s.id.as_str()).or_insert(s);
+    }
+    let mut from_at: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
+    for (k, j) in line.jumpers.iter().enumerate() {
+        if let (Some(from), Some(_)) = (j.from.point(), j.to.point()) {
+            from_at.entry(from).or_default().push(k);
+        }
+    }
+    let chosen_starts: HashSet<&SectionPoint> = line.circuit_starts.iter().collect();
     let mut out = Vec::new();
     for path in conductor_paths(line) {
         let sections: Vec<&crate::Section> = path
             .iter()
-            .filter_map(|id| line.sections.iter().find(|s| &s.id == id))
+            .filter_map(|id| by_id.get(id.as_str()).copied())
             .collect();
         // Attachments and what joins them.
         let mut next: BTreeMap<SectionPoint, Vec<(SectionPoint, Edge)>> = BTreeMap::new();
@@ -651,8 +684,17 @@ pub fn circuits(line: &Line) -> Vec<Circuit> {
                     .push((w[0].clone(), e));
             }
         }
-        // (A jumper on a tap branches off: not a link of the path.)
-        for j in &line.jumpers {
+        // (A jumper on a tap branches off: not a link of the path.) Those
+        // from a wire point of the path, in the line's order.
+        let mut joining: Vec<usize> = next
+            .keys()
+            .filter_map(|p| from_at.get(p))
+            .flatten()
+            .copied()
+            .collect();
+        joining.sort_unstable();
+        joining.dedup();
+        for j in joining.into_iter().map(|k| &line.jumpers[k]) {
             let (Some(from), Some(to)) = (j.from.point(), j.to.point()) else {
                 continue;
             };
@@ -685,7 +727,7 @@ pub fn circuits(line: &Line) -> Vec<Circuit> {
         };
         let mut starts: Vec<SectionPoint> = ends
             .iter()
-            .filter(|p| line.circuit_starts.contains(p))
+            .filter(|p| chosen_starts.contains(p))
             .cloned()
             .collect();
         let chosen = !starts.is_empty();
@@ -745,12 +787,31 @@ pub struct Directions {
 }
 
 /// The directions of a line's sections and jumpers ([`Directions`]).
+///
+/// Expected cost: [`circuits`]'s, the sections and jumpers found by their
+/// ids and each attachment's place in its circuit through indices made
+/// once (O17's question 29, 2026-12-11).
 pub fn directions(line: &Line) -> Directions {
+    use std::collections::HashMap;
     let mut out = Directions::default();
+    // The first of an id, as a search finds it.
+    let mut sections: HashMap<&str, &crate::Section> = HashMap::new();
+    for s in &line.sections {
+        sections.entry(s.id.as_str()).or_insert(s);
+    }
+    let mut jumpers: HashMap<&str, &crate::Jumper> = HashMap::new();
+    for j in &line.jumpers {
+        jumpers.entry(j.id.as_str()).or_insert(j);
+    }
     for c in circuits(line) {
-        let place = |p: &SectionPoint| c.order.iter().position(|q| q == p);
+        // Each attachment's first place in the circuit's order.
+        let mut at: HashMap<&SectionPoint, usize> = HashMap::new();
+        for (k, p) in c.order.iter().enumerate() {
+            at.entry(p).or_insert(k);
+        }
+        let place = |p: &SectionPoint| at.get(p).copied();
         for id in &c.sections {
-            let Some(s) = line.sections.iter().find(|s| &s.id == id) else {
+            let Some(s) = sections.get(id.as_str()) else {
                 continue;
             };
             if let (Some(a), Some(b)) = (
@@ -761,7 +822,7 @@ pub fn directions(line: &Line) -> Directions {
             }
         }
         for id in &c.jumpers {
-            let Some(j) = line.jumpers.iter().find(|j| &j.id == id) else {
+            let Some(j) = jumpers.get(id.as_str()) else {
                 continue;
             };
             if let (Some(a), Some(b)) =
@@ -1049,6 +1110,63 @@ mod tests {
         // A start that is not one of its ends is not taken.
         line.circuit_starts = vec![line.sections[0].points[1].clone()];
         assert!(circuits(&line).iter().all(|c| !c.chosen));
+    }
+
+    /// O17's question 29: the circuits and directions found through
+    /// indices are those searched for as before ([`searched`]), on the
+    /// example lines: as they are, with chosen starts, with a jumper on a
+    /// tap, with a second jumper of the same ends and a section of the
+    /// same id as another (the first found both ways), and without
+    /// jumpers.
+    #[test]
+    fn circuits_and_directions_found_as_searched() {
+        let same = |line: &Line, what: &str| {
+            assert_eq!(
+                circuits(line),
+                searched::circuits_searched(line),
+                "circuits: {what}"
+            );
+            assert_eq!(
+                directions(line),
+                searched::directions_searched(line),
+                "directions: {what}"
+            );
+            assert_eq!(
+                conductor_paths(line),
+                searched::conductor_paths_searched(line),
+                "paths: {what}"
+            );
+        };
+        for mut line in [example(), crate::tests::example()] {
+            same(&line, "as it is");
+            assert!(!circuits(&line).is_empty());
+            let ends: Vec<SectionPoint> = circuits(&line)
+                .iter()
+                .flat_map(|c| c.ends.iter().cloned())
+                .collect();
+            line.circuit_starts = ends.iter().step_by(2).cloned().collect();
+            same(&line, "chosen starts");
+            if let Some(j) = line.jumpers.first().cloned() {
+                let mut twin = j.clone();
+                twin.id = "twin".into();
+                line.jumpers.push(twin);
+                same(&line, "a second jumper of the same ends");
+                let mut tap = j.clone();
+                tap.id = "tapped".into();
+                tap.from = crate::JumperEnd::tap(crate::Tap::Span(crate::SpanPointRef {
+                    section: line.sections[0].id.clone(),
+                    point: "P".into(),
+                }));
+                line.jumpers.push(tap);
+                same(&line, "a jumper on a tap");
+            }
+            let mut copy = line.sections[0].clone();
+            copy.points.reverse();
+            line.sections.push(copy);
+            same(&line, "a section of the same id");
+            line.jumpers.clear();
+            same(&line, "no jumpers");
+        }
     }
     use super::*;
 
