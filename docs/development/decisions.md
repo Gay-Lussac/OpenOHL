@@ -54,6 +54,36 @@ Built, in active development, not approved yet (ROADMAP O17, R6a):
   entries and every menu path of the user guide, the help and the messages
   follow (*Project › Criteria › Calculation options*…). Words of
   engineering (line angle, along the line, transmission line) stay.
+- **The Versions menu as branches over routes**
+  ([user guide](../user-guide/project-lines.md#the-versions-menu)): it
+  reads *Working on: branch X (routes A, B) · N uncommitted changes*, the
+  status bar *branch: X (routes A, B)*. One entry per action, each opening
+  the one place it is done: **Branches…** (the window that was *Project
+  lines*, with the routes each branch covers, its state, and **Details…**
+  for a branch over routes), **New branch…** (the Routes page's form, its
+  routes the working set's, from the mains, a tag or another branch),
+  **Widen to route…**, **What this branch changes…**, **Bring in
+  changes…**, **Submit for review…**, **Merge…**, **Members and rights…**
+  (the Routes page, the branch worked on chosen; on a branch covering
+  every route the windows of before), **History ›** by route, by change,
+  by branch, the operation log, and **Tags…** per route. The duplicate
+  ways in are gone (the History page's own *New line at the last commit*,
+  the Branches window's buttons); *New branch from it…* on a revision opens
+  the same form. A *project line* is called a **branch** in the app's
+  texts; the session's own messages keep their words until R5 (a core
+  text). Nothing stored changes: every project file opens as before
+  (tested on the examples and on a two-route synthetic project).
+- **A user review** of every control in the order met: main's *made by*
+  shown as —, the Branches window saying where a new branch is made, *the
+  main line* read as *main* on the Routes page, Merge… on a branch over
+  routes saying to work on main first, the operation log's column and
+  hovers saying *branch*.
+- **Go to structure: a search** ([user guide](../user-guide/tools-general.md#go-to-structure)):
+  a field above the list, the keyboard in it when the window opens;
+  typing keeps the structures whose number, type or (with several routes)
+  route contains it, case-insensitive, the exact number first and chosen;
+  Enter goes to it; no match is said and Enter goes nowhere. G opens it,
+  Escape closes it.
 
 ## 2026-12-11 (built: R4 of the versions per route, rights on branches; O17)
 

@@ -103,7 +103,7 @@ tick branches to show.
 An entry that does not apply to the branch you work on is greyed out, and
 its hover says why (*What this branch changes…* on main, for example).
 
-![The Versions menu on a branch over routes: Working on: branch works on route branch (route C) · no uncommitted changes; Commit…, Changes since the last commit…; Branches…, New branch…, Widen to route…, What this branch changes…, Bring in changes…, Submit for review…, Merge…, Members and rights…, Description of works on route branch…; History, Tags…; Offline copy; the branches shown next to it](../images/project/versions-menu-branches.png)
+![The Versions menu on a branch over routes: Working on: branch works on branch (route branch) · no uncommitted changes; Commit…, Changes since the last commit…; Branches…, New branch…, Widen to route…, What this branch changes…, Bring in changes…, Submit for review…, Merge…, Members and rights…, Description of works on branch…; History, Tags…; Offline copy; the branches shown next to it](../images/project/versions-menu-branches.png)
 
 The **status bar** at the bottom of the window says the same at all
 times: **branch: *name* (routes *A*, *B*)** (*branch: main (every route)*),
@@ -142,7 +142,7 @@ each); the window has none of its own.
   work on and the project's only branch cannot be deleted. Deleting is not
   undone with ⌘Z.
 
-![The Branches window: main and a branch over routes, work on, show, branch, routes, state, made by, objects, Description…, Details…, Rename…, Delete…](../images/project/project-lines.png)
+![The Branches window: main and two branches over routes (alternative, works on branch), work on, show, branch, routes, state, made by, objects, Description…, Details…, Rename…, Delete…](../images/project/project-lines.png)
 
 Every window of this page has **… : user guide ↗** at its top, opening
 its section here: **Branches** this one, the others below.

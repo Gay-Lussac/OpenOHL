@@ -365,7 +365,7 @@ Escape cancels every one of these windows.
 
 ## Go to structure
 
-![The Go to structure window: the search field (search: number, type or route), the list of the structures with their types and routes, Go and Cancel](../images/tools/tool-goto.png)
+![The Go to structure window: the search field (search: number, type or route), the list (here T3 chosen; each entry its number, type and, with several routes, routes), Go and Cancel](../images/tools/tool-goto.png)
 
 **What it is for.** Go to structure brings the views to a structure you
 find by its number, type or route, or choose from a list, and selects it.
