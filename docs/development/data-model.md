@@ -4087,7 +4087,20 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   ord, hash], …]}` (at most 64 objects, by the SHA-256 of `kind\nid`) or
   inner `{"c": [[digit, NODE], …]}` (up to 16 children by the next
   hexadecimal digit of that hash, 16 digits deep at most); every text
-  canonical JSON, kept as a blob like the others.
+  canonical JSON, kept as a blob like the others. **Flat trees made
+  from the line's tree index** (R2's question 22, 2026-12-11; nothing
+  stored changes): the session keeps per project line each object's
+  value hash with the JSON it was taken from, as for split trees, and
+  makes the flat tree from it — the objects whose JSON changed since
+  hashed again, the text written directly, byte for byte the canonical
+  JSON of before (tested, escapes included), its hash kept until an
+  object changes; a commit writes the blobs of the objects the first
+  parent's tree does not list (and the library files' texts). The same
+  trees, revisions and ids as before; whether a line has changes not
+  committed costs what changed. A line made from a revision the main
+  line (or the line worked on) is at, with no change not committed,
+  shares that line's JSON and starts from a copy of its index (R2's
+  question 23).
 - `vc_ref`: `kind` `branch` or `tag`; `revision` the branch's last
   revision or the tag's (null: nothing committed yet); `protected` 1:
   commits and merges by admins or approved reviews only; `user` who made
@@ -4355,6 +4368,22 @@ its rows over the revision it starts from, nothing else) with a record in
   heads brought in, `merged` emptied.
 - A file with this key opens in older builds as before (the key is
   ignored; the line is an ordinary project line).
+- **Project operations** (R2's question 25, 2026-12-11; additive,
+  protocol 4 kept; `ohl_server::Op`): `tag_route` (`route` — `''` the
+  model's own history —, `name`, `at`?: a route revision or
+  `ROUTE:TAG`, default the route's main, `note`?), `take_snapshot`
+  (`name`, `note`?; admins), `create_route_branch` (`name`, `routes`,
+  `from`: `main`, a tag or revision, or another branch over routes,
+  `description`?), `widen_route_branch` and `narrow_route_branch`
+  (`name`, `route`), `set_route_branch_state` (`name`, `state`: `open`,
+  `stage` or `dropped`), `close_stage` (`name`, `tag`),
+  `merge_route_branch` (`name`, `routes`?: a merge group — none: all at
+  once —, `message`?, `choices`?; carried out on the main line, whichever
+  line it is asked from) and `bring_in_route_branch` (`name`,
+  `choices`?; carried out on the branch). OHL-Design's Routes page sends
+  them on a project file (the page only reads when joined); a network's
+  server refuses them until rights on branches (R4) and its own part
+  (R5) are built.
 
 #### What the session keeps in memory, and how a command changes it (2026-11-18, country server phase 3)
 
