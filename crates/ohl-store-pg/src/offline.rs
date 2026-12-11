@@ -6,9 +6,11 @@
 //! export's record in `offline_export` — who, which model, the server's
 //! base revision, the export's own revision and its tree's text (each
 //! object of the export by the hash of its JSON: no object kept again),
-//! the working set's objects, routes and picks, the checks' reach. A
-//! bundle brought back names the export's revision as its base: one the
-//! network does not know is refused.
+//! the working set's objects, routes and picks, the checks' reach; from
+//! schema 12 (O17's C4) the route revisions of its routes at its base and
+//! the perimeter its context was taken within. A bundle or a file brought
+//! back names the export's revision as its base: one the network does not
+//! know is refused.
 
 use ohl_session::Kind;
 use ohl_session::working_set::WorkingSetSpec;
@@ -42,6 +44,13 @@ pub struct OfflineExport {
     pub reach: f64,
     /// The bundles brought back from it: their heads and the branches made.
     pub brought_back: Vec<(String, String)>,
+    /// The route revisions of its routes at `base`, by route (schema 12,
+    /// O17's C4: the bases of the branches its work comes back as; empty
+    /// for exports of before).
+    pub route_revisions: std::collections::BTreeMap<String, String>,
+    /// The perimeter its context was taken within, m (0: none, or left
+    /// out because its user may not see all of it; exports of before).
+    pub perimeter: f64,
 }
 
 impl Network {
@@ -59,13 +68,24 @@ impl Network {
         let wanted = serde_json::to_string(&e.wanted).expect("serialises");
         let routes = serde_json::to_string(&e.routes).expect("serialises");
         let spec = serde_json::to_string(&e.spec).expect("serialises");
+        let route_revisions = serde_json::to_string(&e.route_revisions).expect("serialises");
         lock(&self.conn).execute(
             "INSERT INTO offline_export (id, line_id, user_name, base, export, tree, wanted,
-                 routes, spec, reach)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                 routes, spec, reach, route_revisions, perimeter)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
             &[
-                &e.id, &e.model, &e.user, &e.base, &e.export, &e.tree, &wanted, &routes, &spec,
+                &e.id,
+                &e.model,
+                &e.user,
+                &e.base,
+                &e.export,
+                &e.tree,
+                &wanted,
+                &routes,
+                &spec,
                 &e.reach,
+                &route_revisions,
+                &e.perimeter,
             ],
         )?;
         Ok(())
@@ -76,7 +96,7 @@ impl Network {
     pub fn offline_export(&self, export: &str) -> Result<Option<OfflineExport>, NetError> {
         let row = lock(&self.conn).query_opt(
             "SELECT id, line_id, user_name, ohl_time(time), base, export, tree, wanted, routes,
-                 spec, reach, brought_back
+                 spec, reach, brought_back, route_revisions, perimeter
              FROM offline_export WHERE export = $1",
             &[&export],
         )?;
@@ -98,6 +118,8 @@ impl Network {
             spec: serde_json::from_str(r.get::<_, &str>(9)).map_err(bad)?,
             reach: r.get(10),
             brought_back: serde_json::from_str(r.get::<_, &str>(11)).map_err(bad)?,
+            route_revisions: serde_json::from_str(r.get::<_, &str>(12)).map_err(bad)?,
+            perimeter: r.get(13),
         }))
     }
 

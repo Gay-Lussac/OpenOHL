@@ -420,3 +420,21 @@ fn merges_over_routes_give_the_whole_lines_merge() {
     );
     assert!(merged > 0);
 }
+
+#[test]
+fn a_branch_deleted_goes_with_its_record_unless_a_stage_is_made_from_it() {
+    let mut s = open("delete");
+    s.create_route_branch("ana", "w", &routes(&["main"]), MAIN, "")
+        .unwrap();
+    s.create_route_branch("ana", "w2", &routes(&["main"]), "w", "a stage")
+        .unwrap();
+    let e = s.delete_line("ana", "w").unwrap_err().to_string();
+    assert!(e.contains("\"w2\" is made from \"w\""), "{e}");
+    s.delete_line("ana", "w2").unwrap();
+    s.delete_line("ana", "w").unwrap();
+    assert!(s.route_branches().unwrap().is_empty());
+    assert!(!s.is_line("w"));
+    // The name is free again.
+    s.create_route_branch("ana", "w", &routes(&["main"]), MAIN, "")
+        .unwrap();
+}

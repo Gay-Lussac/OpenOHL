@@ -362,6 +362,21 @@ impl Candidates<'_> {
         v
     }
 
+    /// The sections that may have a span within `grow` m of bounds `b`
+    /// (x0, y0, x1, y1): those through a structure in the bounds grown by
+    /// `grow` and the longest span (O17's C4: the perimeter of an export).
+    pub(crate) fn sections_near(&self, b: [f64; 4], grow: f64) -> BTreeSet<String> {
+        if self.scan {
+            return self.line.sections.iter().map(|s| s.id.clone()).collect();
+        }
+        self.places
+            .structures_near(b, grow + self.places.longest() + 1.0)
+            .into_iter()
+            .flat_map(|t| self.index.referrers_of(Of::Structure, t, Of::Section))
+            .cloned()
+            .collect()
+    }
+
     /// The sections and the structures that may touch area `polygon`:
     /// the structures in its bounds, the sections through a structure in
     /// its bounds grown by the longest span.

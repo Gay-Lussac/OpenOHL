@@ -128,6 +128,9 @@ pub(crate) struct ExportHead {
     spec: WorkingSetSpec,
     routes: Vec<String>,
     reach: f64,
+    route_revisions: BTreeMap<String, String>,
+    perimeter: f64,
+    perimeter_sections: usize,
     wanted: Vec<(Kind, String)>,
     left_out: LeftOut,
     recorded_first: bool,
@@ -467,6 +470,10 @@ impl NetHost {
                 "the checks' reach of an export: more than 0 m and at most {MAX_REACH} m"
             ));
         }
+        // O17's C4: the network's perimeter, a floor under the reach (the
+        // larger applies).
+        let perimeter = self.net.perimeter().map_err(s)?;
+        let reach = reach.max(perimeter);
         if path.exists() {
             return Err(format!("{}: exists already", path.display()));
         }
@@ -478,12 +485,27 @@ impl NetHost {
                 .models
                 .get_mut(&code)
                 .ok_or_else(|| format!("the network has no line {code}"))?;
-            m.session.pick_extent(&spec.picks).map_err(s)
+            m.session
+                .pick_extent_within(&spec.picks, perimeter)
+                .map_err(s)
         };
-        let extent = extent.map_err(|e| self.sanitise(rights, &e))?;
+        let mut extent = extent.map_err(|e| self.sanitise(rights, &e))?;
         if let Err(why) = self.check_extent(rights, &code, &extent) {
             self.audit_refused(user, &what, &why);
             return Err(why);
+        }
+        // What the perimeter alone takes in, when the user may not see all
+        // of it: left out whole, counted (the reach's neighbours below
+        // follow the same rule).
+        let hidden_near = self.hidden_near(rights, &code, &extent);
+        if hidden_near > 0 {
+            extent = self
+                .models
+                .get_mut(&code)
+                .expect("checked")
+                .session
+                .pick_extent_within(&spec.picks, 0.0)
+                .map_err(|e| self.sanitise(rights, &e.to_string()))?;
         }
         let routes = routes_of(&spec, &extent);
         // Its routes: seen, something of each editable (a branch over the
@@ -539,6 +561,16 @@ impl NetHost {
             .branch_revision(MAIN)
             .map_err(s)?
             .ok_or("the main line has no revision")?;
+        // O17's C4: its routes' revisions there (the network's ids: the
+        // bases of the branches its work comes back as).
+        let route_revisions: BTreeMap<String, String> = {
+            let all = self.models[&code].session.route_heads(&base).map_err(s)?;
+            routes
+                .iter()
+                .filter_map(|r| all.get(r).map(|h| (r.clone(), h.clone())))
+                .collect()
+        };
+        let perimeter = if hidden_near > 0 { 0.0 } else { perimeter };
         // The reach: the working set's bounds grown by the reach and three
         // times the network's largest span margin — every area a scoped
         // check on it asks for (its wires' bounds grown by the reach and
@@ -549,7 +581,10 @@ impl NetHost {
             .bounds
             .ok_or("the working set has no structure: nothing to export")?;
         let area = Bounds::new([b[0], b[1]], [b[2], b[3]]).grown(reach + 3.0 * max_margin + 1.0);
-        let mut left_out = LeftOut::default();
+        let mut left_out = LeftOut {
+            this_line: hidden_near,
+            ..LeftOut::default()
+        };
         // The line's own neighbours: the sections with a span within the
         // reach, and what solving each alone reads (read-only); left out
         // whole when one of them is hidden.
@@ -561,7 +596,7 @@ impl NetHost {
                 .get_mut(&code)
                 .expect("checked")
                 .session
-                .extent_of(&picks)
+                .extent_within(&picks, if hidden_near > 0 { 0.0 } else { perimeter })
         };
         let extra: Vec<(Kind, String)> = near.keep.difference(&extent.keep).cloned().collect();
         let hidden_here = !rights.sees_everything()
@@ -570,13 +605,14 @@ impl NetHost {
                 .any(|(k, id)| !self.visible(rights, &code, *k, id));
         let mut keep = extent.keep.clone();
         if hidden_here {
-            left_out.this_line = extra.len();
+            left_out.this_line += extra.len();
         } else {
             keep.extend(extra);
         }
         let combined = Extent {
             wanted: extent.wanted.clone(),
             keep,
+            near: BTreeSet::new(),
             summary: extent.summary.clone(),
         };
         // Other lines' neighbours: their sections in the tiles of the
@@ -675,6 +711,8 @@ impl NetHost {
             left_out: left_out.clone(),
             neighbour_lines: neighbours.len(),
             neighbour_sections,
+            route_revisions: route_revisions.clone(),
+            perimeter_m: perimeter,
         };
         let mut meta = vec![
             ("network.name".to_owned(), self.name.clone()),
@@ -720,6 +758,9 @@ impl NetHost {
                 spec,
                 routes,
                 reach,
+                route_revisions,
+                perimeter,
+                perimeter_sections: extent.summary.perimeter_sections,
                 wanted: extent.wanted.iter().cloned().collect(),
                 left_out,
                 recorded_first: !clean,
@@ -768,6 +809,8 @@ impl NetHost {
             spec: head.spec.clone(),
             reach: head.reach,
             brought_back: Vec::new(),
+            route_revisions: head.route_revisions.clone(),
+            perimeter: head.perimeter,
         };
         if let Err(e) = self.net.record_offline_export(&record) {
             remove_project(path);
@@ -819,6 +862,10 @@ impl NetHost {
             export: offline.export,
             recorded_first: head.recorded_first,
             seconds: head.started.elapsed().as_secs_f64(),
+            routes: head.routes,
+            route_revisions: head.route_revisions,
+            perimeter_m: head.perimeter,
+            perimeter_sections: head.perimeter_sections,
             changed_meanwhile: meanwhile.objects,
             stale: meanwhile.stale(),
         })

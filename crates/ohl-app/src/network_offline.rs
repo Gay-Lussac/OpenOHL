@@ -1276,6 +1276,10 @@ mod tests {
             seconds: 0.4,
             changed_meanwhile: if stale { 5 } else { 0 },
             stale,
+            routes: Vec::new(),
+            route_revisions: Default::default(),
+            perimeter_m: 0.0,
+            perimeter_sections: 0,
         }
     }
 
