@@ -2317,6 +2317,61 @@ the rows derived are the ones the commits made, id for id (the bench
 asserts it). Load 13–19 during the runs counted whole and 18–19 during
 the others.
 
+## C3 part 2e: the cases solved afresh after a parameter change (2026-12-11)
+
+Question 21's recommendation 1 (roadmap O17, C3;
+[decision log](decisions.md#2026-12-11-measured-c3-part-2e-the-cases-solved-afresh-after-a-parameter-change-not-kept-o17)):
+after a route's own set or a calculation option changes, each case kept
+up to date solved afresh instead of brought up to date. Built outside the
+solve (the session's live solve, OHL-Design's cases), measured, and **not
+kept**: afresh is clearly slower (question 23). Measured with
+`live_solve_afresh_times` in `ohl-synth` (build profile `bench-fast`):
+every other route a set of its own (the strings' stiffness a quarter of
+the line's); the route's set: the second route's stiffness changed again;
+the option: ice and wind per unstretched metre; the sections to solve
+again as the session finds them; the memos kept as the application keeps
+them, the two ways timed one after the other, in turn first.
+
+```bash
+OHL_BENCH_PULL=1 OHL_BENCH_ROUNDS=4 cargo test --profile bench-fast \
+  -p ohl-synth live_solve_afresh_times -- --ignored --nocapture
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+  live_solve_afresh_times -- --ignored --nocapture
+```
+
+| After | Small country, the pull taken (455 sections) | Small country, without | 12 000 pylons, without (50 936 sections) |
+|---|---|---|---|
+| A route's set: brought up to date | 0.76 s, then 0.31–0.32 s (140 solved) | 0.58 s, then 0.12 s | 6.6–6.8 s (443 solved) |
+| A route's set: afresh | 0.94–0.96 s (455) | 0.32–0.33 s | 221–264 s (53 866) |
+| The option: brought up to date | 1.83 s, then 0.74–0.75 s (455) | 1.31 s, then 0.25–0.26 s | 155–173 s (53 802) |
+| The option: afresh | 0.93–0.94 s (455) | 0.32–0.33 s | 221–277 s (53 802) |
+
+(The small country is that of the traces of questions 19 and 21; "then":
+the same step again, the memos filled by the first. The 12 000-pylon
+country solved whole in 227 s; the machine shared with other builds,
+load 12–28.)
+
+- **After a route's set** the session solves again only the sets whose
+  part changed — a set newly taken from its start, as a fresh solve does
+  — so afresh costs 3 times as much on the small country and 33 to 40
+  times at 12 000 pylons (a whole solve of every set: 221–264 s against
+  6.6–6.8 s).
+- **After an option** every section is solved again either way; afresh
+  also solves every jumper again and finds the sets and parts again:
+  1.2–1.3 times as much on the small country once the memos hold the
+  option (on its first change brought up to date took 1.83 s, afresh
+  0.93 s with the memos the first filled), 1.4 to 1.6 times at 12 000
+  pylons (221–277 s against 155–173 s).
+- **The gain** measured by `live_solve_after_a_parameter_change_with_the_sessions_sections`
+  (a trace in `ohl-synth`, the jumpers' pull taken, moves at structures
+  carrying jumpers between, the sections to solve again as the session
+  finds them — part 2d's trace took every section): brought up to date,
+  the live solve was bit for bit a solve from scratch after every route's
+  set, option and default-values change of the trace but one, after a
+  jumper's sag changed, where a fresh solve differed from scratch the same
+  way (a jumper's cut length kept under a key without the other jumpers on
+  its end sections, question 21's recommendation 2).
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole
