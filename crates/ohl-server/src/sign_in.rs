@@ -36,6 +36,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::base64::encode_url as b64url;
+use crate::web::fragment_escape as enc;
 use crate::{ClientMsg, Invitation, PROTOCOL, ServerMsg};
 
 /// How long a sign-in in the browser may take.
@@ -204,7 +206,7 @@ pub(crate) fn loopback_url(url: &str) -> bool {
             .is_ok_and(|ip| ip.is_loopback())
 }
 
-fn check_url(what: &str, url: &str) -> Result<(), String> {
+pub(crate) fn check_url(what: &str, url: &str) -> Result<(), String> {
     if url.starts_with("https://") || loopback_url(url) {
         Ok(())
     } else {
@@ -271,19 +273,6 @@ fn discover(issuer: &str) -> Result<Discovery, String> {
     Ok(d)
 }
 
-/// `text` percent-encoded (all but the unreserved signs).
-fn enc(text: &str) -> String {
-    let mut out = String::new();
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
 /// `text` percent-decoded (`+` a space, as a form's).
 fn dec(text: &str) -> String {
     let b = text.as_bytes();
@@ -306,14 +295,6 @@ fn dec(text: &str) -> String {
         k += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
-}
-
-/// Base64url without padding.
-fn b64url(data: &[u8]) -> String {
-    crate::base64::encode(data)
-        .trim_end_matches('=')
-        .replace('+', "-")
-        .replace('/', "_")
 }
 
 /// The claims of a JWT (not checked: the server checks the signature).

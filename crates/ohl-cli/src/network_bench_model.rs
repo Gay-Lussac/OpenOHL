@@ -57,6 +57,7 @@ use ohl_session::{Command, Kind, Session};
 use ohl_store_pg::Network;
 use serde_json::{Value, json};
 
+use crate::bench_util::ms;
 use crate::network_bench::{pump, summary};
 
 /// What to measure.
@@ -75,10 +76,6 @@ pub struct ModelBench {
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
-}
-
-fn ms(t: Instant) -> f64 {
-    t.elapsed().as_secs_f64() * 1e3
 }
 
 /// Every log entry of model `code` read (`rounds` times): seconds each and
