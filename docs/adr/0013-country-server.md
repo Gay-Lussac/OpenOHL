@@ -861,6 +861,34 @@ reads the routes it does not cover as at its start until brought in (the
 merge reads the mains now); the overlaps are worked out when asked, not
 kept in an index; the desktop app's windows come later.
 
+**R3 built 2026-12-11** (*What this branch changes*, on the desktop; in
+active development, not approved yet; [decision log](../development/decisions.md#2026-12-11-built-r3-of-the-versions-per-route-what-this-branch-changes-o17)):
+`ohl_session::branch_page`. One page per branch over routes — routes
+covered, reached and read live, alignments, merge groups; objects added,
+changed, deleted and replaced by kind; sections whose wire changes and
+structures whose loads change; library files (added, changed, removed,
+renamed) and the entries the changed objects name; shared towers with the
+routes they reach; circuits; overlaps; the performed checks of main
+against the branch's and the engineering impact on demand — as HTML and
+JSON (`ohl project branch-summary`) and as the third part of the desktop
+app's Routes page. Worked out from the branch's own changes: its head's
+route trees against its bases and, while work is not committed, its
+working state against its head; the values before read from the base
+route trees by hash. **Kept current per command**: each command applied
+marks the objects it changed and only those are read again; the page is
+made whole again only when the branch's record, head or log moved
+otherwise. **The overlap index** (R2's question 24) is kept the same way
+and equals the overlaps worked out when asked (tested on random edits).
+**The routes not covered read live** (R2's question 21): when the branch
+is worked on and before it brings in, each route it neither covers,
+changed nor merged whose main moved on is taken from its main into the
+branch's working state (one log entry of kind `live`, no revision) and its
+base moves on; a route whose changed objects lie on a route held at its
+base is held too. **The model's own history in every merge group** (R2's
+question 27) is kept, on the safe side: a library file or a line setting
+reaches every route that uses it, and the page now names the entries the
+changed objects use. Measured: [performance](../development/performance.md#versions-per-route-r3-what-this-branch-changes-2026-12-11).
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems

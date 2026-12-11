@@ -353,6 +353,76 @@ pub enum VersionCommand {
         #[arg(long)]
         flat: bool,
     },
+    /// What a branch over routes changes (O17, R3): routes covered,
+    /// reached and read live, objects added, changed, deleted and replaced
+    /// by kind, sections and structures whose results change, library
+    /// files, shared towers, circuits, overlaps; the checks and the
+    /// engineering impact on demand. As text, JSON or HTML.
+    BranchSummary {
+        /// Project file.
+        project: PathBuf,
+        /// The branch over routes.
+        name: String,
+        /// The page as JSON on standard output.
+        #[arg(long)]
+        json: bool,
+        /// The page as HTML into this file.
+        #[arg(long)]
+        html: Option<PathBuf>,
+        /// The performed checks of the main line against the branch's.
+        #[arg(long)]
+        checks: bool,
+        /// Solve the touched sections before and after.
+        #[arg(long)]
+        impact: bool,
+        /// Weather case file for --impact (default: still air at
+        /// --temperature).
+        #[arg(long)]
+        weather: Option<PathBuf>,
+        /// Case of the weather file (default: its first).
+        #[arg(long)]
+        case: Option<String>,
+        /// Wire temperature without a weather file, °C.
+        #[arg(long, default_value_t = 15.0)]
+        temperature: f64,
+        /// Wires for states without a wire library (default: the shipped
+        /// libraries/cables).
+        #[arg(long)]
+        library: Option<PathBuf>,
+        /// Terrain surface of the project for clearances (default: the
+        /// surface of the checks).
+        #[arg(long)]
+        surface: Option<String>,
+        /// Sections solved at most.
+        #[arg(long, default_value_t = 500)]
+        max_sections: usize,
+        /// Time limit, s.
+        #[arg(long, default_value_t = 60.0)]
+        time_limit: f64,
+    },
+    /// Measure the page of a branch over routes (R3) on a project file:
+    /// made whole, read again, brought up to date after one command, the
+    /// overlap index, the routes read live. Edits the project.
+    BenchBranchPage {
+        /// Project file.
+        project: PathBuf,
+        /// User name.
+        #[arg(long)]
+        user: String,
+        /// Structures moved on the branch.
+        #[arg(long, default_value_t = 1000)]
+        changes: usize,
+        /// Routes the branch covers.
+        #[arg(long, default_value_t = 3)]
+        routes: usize,
+        /// Rounds.
+        #[arg(long, default_value_t = 5)]
+        rounds: usize,
+        /// Flat trees, as a project file keeps them (default: split, as a
+        /// network's model).
+        #[arg(long)]
+        flat: bool,
+    },
     /// Check the route histories: every revision rebuilt from its route
     /// revisions equals it, to the bit.
     CheckRoutes {
@@ -559,6 +629,23 @@ fn route_branch(
                 }
             );
         }
+        "refresh" => {
+            let l = s
+                .refresh_route_branch(user_of("refresh")?, n)
+                .map_err(err)?;
+            if l.live.is_empty() {
+                println!("\"{n}\": no route to read live now");
+            } else {
+                println!(
+                    "\"{n}\": {} read live from their mains ({} objects)",
+                    list(&l.live),
+                    l.objects
+                );
+            }
+            for (r, why) in &l.held {
+                println!("  {} held at its base: {why}", route_name(r));
+            }
+        }
         "bring-in" => {
             s.select_line(n).map_err(err)?;
             s.bring_in_route_branch(user_of("bring-in")?, n, &Choices::new())
@@ -581,6 +668,151 @@ fn route_branch(
             println!("stage \"{n}\" closed with tag \"{t}\"");
         }
         _ => return Err(format!("unknown action {action}")),
+    }
+    Ok(())
+}
+
+/// `ohl project branch-summary`.
+fn branch_summary(
+    project: &Path,
+    name: &str,
+    json: bool,
+    html: Option<&Path>,
+    checks: bool,
+    impact: Option<ImpactArgs>,
+) -> Result<(), String> {
+    use ohl_session::branch_page::{read_words, route_words};
+    let s = crate::project::open_read_only(project)?;
+    let started = std::time::Instant::now();
+    let page = s.branch_page(name).map_err(err)?;
+    let page_ms = started.elapsed().as_secs_f64() * 1e3;
+    let checks = if checks {
+        Some(s.branch_checks(name).map_err(err)?)
+    } else {
+        None
+    };
+    let impact = match impact {
+        Some(args) => {
+            let (a, b, d) = s.branch_before_after(name).map_err(err)?;
+            Some(impact_text(&s, &a, &b, &d, args)?)
+        }
+        None => None,
+    };
+    if let Some(path) = html {
+        std::fs::write(path, page.to_html(checks.as_deref(), impact.as_deref()))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    if json {
+        let mut v = serde_json::to_value(&page).map_err(|e| e.to_string())?;
+        if let Some(c) = &checks {
+            v["checks"] = serde_json::to_value(c).map_err(|e| e.to_string())?;
+        }
+        if let Some(i) = &impact {
+            v["impact"] = serde_json::Value::String(i.clone());
+        }
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+        );
+        return Ok(());
+    }
+    let routes = |v: &[String]| -> String {
+        if v.is_empty() {
+            "none".to_owned()
+        } else {
+            v.iter()
+                .map(|r| route_words(r))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    };
+    println!(
+        "What branch {name} changes ({}, by {}; made in {page_ms:.1} ms)",
+        page.state, page.by
+    );
+    println!("  covers {}", routes(&page.covered));
+    println!("  reaches {}", routes(&page.reached));
+    for r in &page.reads {
+        println!("  {}: {}", route_words(&r.route), read_words(&r.read));
+    }
+    for g in &page.groups {
+        println!("  merge group: {}", routes(g));
+    }
+    if page.uncommitted {
+        println!("  work not committed counted");
+    }
+    for c in &page.counts {
+        println!(
+            "  {}: {} added, {} changed, {} deleted, {} replaced",
+            c.kind, c.added, c.changed, c.deleted, c.replaced
+        );
+    }
+    if page.hidden > 0 {
+        println!("  {} object(s) you have no access to", page.hidden);
+    }
+    for r in &page.replaced {
+        println!(
+            "  structure {} replaced by {} ({:.2} m; sections {})",
+            r.old,
+            r.new,
+            r.distance,
+            r.sections.join(", ")
+        );
+    }
+    println!(
+        "  {} section(s) whose wire changes, {} structure(s) whose loads change",
+        page.sections.len(),
+        page.structures.len()
+    );
+    for l in &page.libraries {
+        println!(
+            "  library {}/{}: {}{}",
+            l.kind,
+            l.name,
+            l.how,
+            l.was
+                .as_ref()
+                .map(|w| format!(" (was {w})"))
+                .unwrap_or_default()
+        );
+    }
+    for x in &page.shared {
+        println!(
+            "  shared tower {} on {}{}",
+            x.structure,
+            routes(&x.routes),
+            if x.review {
+                format!(": reaches {}, their review needed", routes(&x.reached))
+            } else {
+                String::new()
+            }
+        );
+    }
+    for c in &page.circuits {
+        println!(
+            "  circuit {} on {}: {} section(s) changed",
+            c.circuit,
+            routes(&c.routes),
+            c.sections.len()
+        );
+    }
+    for o in &page.overlaps {
+        println!("  overlaps with {}: {}", o.branch, o.objects.join("; "));
+    }
+    if let Some(c) = &checks {
+        for x in c {
+            println!(
+                "  check {} ({}): main {}, branch {} — {}",
+                x.report,
+                x.title,
+                x.main.as_deref().unwrap_or("—"),
+                x.branch.as_deref().unwrap_or("—"),
+                x.state
+            );
+        }
+    }
+    if let Some(i) = &impact {
+        print!("{i}");
     }
     Ok(())
 }
@@ -1289,6 +1521,50 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
             );
         }
+        VersionCommand::BranchSummary {
+            project,
+            name,
+            json,
+            html,
+            checks,
+            impact,
+            weather,
+            case,
+            temperature,
+            library,
+            surface,
+            max_sections,
+            time_limit,
+        } => branch_summary(
+            &project,
+            &name,
+            json,
+            html.as_deref(),
+            checks,
+            impact.then_some(ImpactArgs {
+                weather,
+                case,
+                temperature,
+                library,
+                surface,
+                max_sections,
+                time_limit,
+            }),
+        )?,
+        VersionCommand::BenchBranchPage {
+            project,
+            user,
+            changes,
+            routes,
+            rounds,
+            flat,
+        } => {
+            let v = crate::bench_branch_page::run(&project, &user, changes, routes, rounds, flat)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+            );
+        }
         VersionCommand::CheckRoutes { project } => {
             let s = crate::project::open_read_only(&project)?;
             let c = s.check_route_histories().map_err(err)?;
@@ -1373,13 +1649,15 @@ struct ImpactArgs {
     time_limit: f64,
 }
 
-fn print_impact(
+fn impact_text(
     s: &Session,
     a: &State,
     b: &State,
     d: &Diff,
     args: ImpactArgs,
-) -> Result<(), String> {
+) -> Result<String, String> {
+    use std::fmt::Write as _;
+    let mut out = String::new();
     let cases = match &args.weather {
         Some(p) => {
             let set = ohl_weather::WeatherCases::load(p)?;
@@ -1428,7 +1706,8 @@ fn print_impact(
             time_limit: Duration::from_secs_f64(args.time_limit.max(0.0)),
         },
     );
-    println!(
+    let _ = writeln!(
+        out,
         "engineering impact in \"{}\" ({} sections in {:.1?}{}):",
         cases.1.name,
         impact.sections.len(),
@@ -1438,7 +1717,8 @@ fn print_impact(
             .map(|n| format!(", ground: surface {n}"))
             .unwrap_or_else(|| ", no terrain surface".into())
     );
-    println!(
+    let _ = writeln!(
+        out,
         "  {:<12} {:>22} {:>26} {:>22}",
         "section", "max sag, m", "max tension, kN", "min clearance, m"
     );
@@ -1452,7 +1732,8 @@ fn print_impact(
     };
     for si in &impact.sections {
         let (x, y) = (si.before, si.after);
-        println!(
+        let _ = writeln!(
+            out,
             "  {:<12} {:>22} {:>26} {:>22}",
             si.section,
             pair(x.map(|f| f.max_sag), y.map(|f| f.max_sag), 1.0),
@@ -1464,11 +1745,26 @@ fn print_impact(
             ),
         );
         for e in &si.errors {
-            println!("      {e}");
+            let _ = writeln!(out, "      {e}");
         }
     }
     if let Some(why) = &impact.stopped {
-        println!("  stopped: {why}; {} sections not solved", impact.skipped);
+        let _ = writeln!(
+            out,
+            "  stopped: {why}; {} sections not solved",
+            impact.skipped
+        );
     }
+    Ok(out)
+}
+
+fn print_impact(
+    s: &Session,
+    a: &State,
+    b: &State,
+    d: &Diff,
+    args: ImpactArgs,
+) -> Result<(), String> {
+    print!("{}", impact_text(s, a, b, d, args)?);
     Ok(())
 }

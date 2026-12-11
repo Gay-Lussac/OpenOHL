@@ -1190,6 +1190,9 @@ pub struct Session {
     route_trees: std::sync::Mutex<std::collections::HashMap<String, route_histories::RouteTrees>>,
     /// The time spent recording route histories, ms (measurements).
     route_ms: std::sync::Mutex<f64>,
+    /// The pages of the branches over routes and the overlap index, kept
+    /// between commands ([`branch_page`], R3).
+    pages: std::sync::Mutex<branch_page::Pages>,
 }
 
 /// Where a session on a network takes its users' roles from (the
@@ -2043,6 +2046,7 @@ impl Session {
             trees: std::sync::Mutex::new(std::collections::HashMap::new()),
             route_trees: std::sync::Mutex::new(std::collections::HashMap::new()),
             route_ms: std::sync::Mutex::new(0.0),
+            pages: std::sync::Mutex::new(branch_page::Pages::default()),
         };
         session.split = session.conn.split_trees();
         session.load_lines(by_line, gone, placed, upgrade)?;
@@ -4024,6 +4028,21 @@ impl Session {
         import: bool,
         cascade: bool,
     ) -> Result<Applied, SessionError> {
+        let applied = self.apply_as_marked(user, command, entry_kind, undoes, import, cascade)?;
+        // The branch pages kept current (R3): the objects it changed marked.
+        self.note_applied(&applied);
+        Ok(applied)
+    }
+
+    fn apply_as_marked(
+        &mut self,
+        user: &str,
+        command: Command,
+        entry_kind: &str,
+        undoes: Option<i64>,
+        import: bool,
+        cascade: bool,
+    ) -> Result<Applied, SessionError> {
         let mut prims = Vec::new();
         let mut notes = Vec::new();
         self.primitives(command, &mut prims, &mut notes, cascade)?;
@@ -4700,6 +4719,9 @@ impl Session {
 }
 
 pub mod annotations;
+pub mod branch_page;
+#[cfg(test)]
+mod branch_page_tests;
 pub mod collab;
 pub mod country;
 pub mod impact;

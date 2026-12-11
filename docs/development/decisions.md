@@ -8,6 +8,64 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R3 of the versions per route, what this branch changes; O17)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R2's question 28 as recommended: the nine project
+operations of the Routes page stay refused on a network's server, and
+the page only reads when joined, until rights on branches (R4) and the
+server's own part (R5). Questions 21 and 24 built with R3 as
+recommended; question 27 answered: kept (on the safe side).
+
+Built, in active development, not approved yet (ROADMAP O17, R3):
+
+- **What this branch changes** ([user guide](../user-guide/versions.md#what-this-branch-changes)),
+  `ohl_session::branch_page`: one page per branch over routes, worked out
+  from the branch's own changes (its head's route trees against its
+  bases, its working state against its head while not committed; the
+  values before read from the base route trees). Routes covered, reached,
+  merged, the alignments touched, the merge groups and how each route not
+  covered is read; objects added, changed, deleted and replaced by kind (a
+  replacement: a new structure within 1 m of one deleted that the deleted
+  one's sections now name — a rule of the page, not of the file); the
+  sections whose wire changes and the structures whose loads change;
+  library files added, changed, removed, renamed and the entries the
+  changed objects use; shared towers with the routes they reach and
+  whether their review is needed; circuits; overlaps. On demand: the
+  checks of main against the branch's (*stale*, *passing*, *failing*,
+  *newly failing*, *result not read*, *not on the branch*; never *passing*
+  by default) and the engineering impact. Text, JSON and HTML (`ohl
+  project branch-summary`, no script in the HTML); the third part of the
+  desktop app's Routes page. Objects a user may not see are counted,
+  never named.
+- **Kept per command**: each command applied marks the objects it changed
+  and only those are read again; the page is made whole again only when
+  the branch's record, head or log moved otherwise. Tested against the
+  page made whole on random commands, undo and commits.
+- **Question 24**: the overlap index kept the same way (the same object,
+  an object deleted that another's changed objects name, structures added
+  within 1 m), equal to the overlaps worked out when asked (tested on
+  random edits).
+- **Question 21**: the routes a branch does not cover read live — when
+  the branch is worked on (checkout, the desktop app's line switch) and
+  before it brings in, each route it neither covers, changed nor merged
+  whose main moved on is taken from its main into the working state (one
+  log entry of kind `live`, not undone by Undo; no revision) and its base
+  moves on. A route whose changed objects also lie on a route held at its
+  base is held too. Tested against a branch made fresh.
+- **Question 27**: the model's own history (library files, the line's
+  settings) keeps joining every merge group: a library file or a line
+  setting reaches every route that uses it, and a narrower group would
+  need every object's library references read on each merge (on the safe
+  side). The page now names the entries the changed objects use.
+- What a branch changed is read object by object: an object only joining
+  or leaving a route (an alignment moved near it) is no change of it; the
+  route still counts as changed.
+- Measured at 12 000 pylons ([performance](performance.md#versions-per-route-r3-what-this-branch-changes-2026-12-11)):
+  the page kept 1.5 ms, made whole 105 ms (target 50 ms not met), brought
+  up to date after a command 1.5 ms (target 1 ms not met), the overlap
+  index 1.9 ms (target 5 ms met). Open questions 29–33 in the roadmap.
+
 ## 2026-12-11 (built: R2's second part, the Routes page and questions 22–23; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

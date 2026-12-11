@@ -2519,6 +2519,19 @@ impl Session {
         keys: &BTreeSet<(Kind, String)>,
         note: &str,
     ) -> Result<(Option<Applied>, bool), SessionError> {
+        self.set_working_on_as(user, target, keys, note, "do")
+    }
+
+    /// As [`Session::set_working_on`], the log entry of kind `kind` (`do`:
+    /// undoable; `live`: the routes a branch reads live, R3, not).
+    pub(crate) fn set_working_on_as(
+        &mut self,
+        user: &str,
+        target: &State,
+        keys: &BTreeSet<(Kind, String)>,
+        note: &str,
+        kind: &str,
+    ) -> Result<(Option<Applied>, bool), SessionError> {
         let mut prims = Vec::new();
         for key in keys {
             match (self.objects.get(key), target.objects.get(key)) {
@@ -2545,7 +2558,7 @@ impl Session {
             let a = s.apply_as(
                 user,
                 Command::Batch { commands: prims },
-                "do",
+                kind,
                 None,
                 false,
                 false,
@@ -2577,6 +2590,13 @@ impl Session {
         }
         self.select_line(target)?;
         self.conn.set_meta("vc_head", &format!("branch:{target}"))?;
+        // A branch over routes reads the routes it does not cover live
+        // when it is worked on (R2's question 21, R3): a designer's.
+        if self.route_branches()?.contains_key(target)
+            && matches!(self.role(user)?, Some(Role::Designer | Role::Admin))
+        {
+            self.refresh_route_branch(user, target)?;
+        }
         Ok((None, false))
     }
 

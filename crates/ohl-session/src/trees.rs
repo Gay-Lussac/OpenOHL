@@ -78,6 +78,9 @@ pub(crate) type Entry = (Kind, String, i64, H);
 
 /// Objects that differ between two trees: (as in the first, as in the
 /// second), each its place and value hash.
+/// Objects' entries (order, value hash) by key, as a tree keeps them.
+pub(crate) type Found = BTreeMap<(Kind, String), (i64, H)>;
+
 pub(crate) type Changed = BTreeMap<(Kind, String), (Option<(i64, H)>, Option<(i64, H)>)>;
 
 /// Hexadecimal ([`ohl_core::text::hex`], typed for a hash: it is passed
@@ -1211,7 +1214,7 @@ impl crate::Session {
         &self,
         tree: &str,
         keys: &std::collections::BTreeSet<(Kind, String)>,
-    ) -> Result<BTreeMap<(Kind, String), (i64, H)>, SessionError> {
+    ) -> Result<Found, SessionError> {
         let mut out = BTreeMap::new();
         match self.stored_tree(tree)? {
             TreeBlob::Flat { objects, .. } => {
@@ -1258,6 +1261,72 @@ impl crate::Session {
             }
         }
         Ok(out)
+    }
+
+    /// As [`Session::stored_entries`] for split trees (route trees), the
+    /// trees' tops and the nodes read kept in `tops` and `nodes` between
+    /// calls (R3's page: a lookup in many route trees costs the nodes not
+    /// read yet). A flat tree is read as there.
+    pub(crate) fn stored_entries_kept(
+        &self,
+        tree: &str,
+        keys: &std::collections::BTreeSet<(Kind, String)>,
+        tops: &mut HashMap<String, Option<Option<H>>>,
+        nodes: &mut HashMap<H, Node>,
+    ) -> Result<Found, SessionError> {
+        let top = match tops.get(tree) {
+            Some(t) => *t,
+            None => {
+                let t = match self.stored_tree(tree)? {
+                    TreeBlob::Split { objects, .. } => Some(objects),
+                    TreeBlob::Flat { .. } => None,
+                };
+                tops.insert(tree.to_owned(), t);
+                t
+            }
+        };
+        let Some(top) = top else {
+            return self.stored_entries(tree, keys);
+        };
+        let mut out = BTreeMap::new();
+        let Some(top) = top else {
+            return Ok(out);
+        };
+        let read = |h: &str| self.read_blob(h);
+        let mut stored = Stored::with_cache(&read, std::mem::take(nodes));
+        let mut walk = || -> Result<(), SessionError> {
+            for key in keys {
+                let kh = key_hash(key.0, &key.1);
+                let (mut p, mut h) = (Prefix::ROOT, top);
+                loop {
+                    match stored.node(p, &h)? {
+                        Node::Leaf(entries) => {
+                            if let Some((_, _, ord, vh)) = entries
+                                .into_iter()
+                                .find(|(k, id, _, _)| *k == key.0 && *id == key.1)
+                            {
+                                out.insert(key.clone(), (ord, vh));
+                            }
+                            break;
+                        }
+                        Node::Inner(children) => {
+                            let d = nibble(&kh, usize::from(p.len));
+                            match children[usize::from(d)] {
+                                Some(c) => {
+                                    p = p.child(d);
+                                    h = c;
+                                }
+                                None => break,
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(())
+        };
+        let r = walk();
+        *nodes = stored.into_cache();
+        r.map(|()| out)
     }
 
     /// Whether project line `name`'s working state is revision `rev`'s
