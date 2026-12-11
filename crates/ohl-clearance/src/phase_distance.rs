@@ -355,7 +355,7 @@ fn span_key(w: &Wire) -> Option<[String; 2]> {
 
 /// A conductor's polylines: the centre line, or each subconductor of a
 /// bundle (offsets across and up around it).
-pub(crate) fn subconductors(w: &Wire) -> Vec<Vec<P3>> {
+pub fn subconductors(w: &Wire) -> Vec<Vec<P3>> {
     let pts = &w.points;
     if w.bundle.len() <= 1 || pts.len() < 2 {
         return vec![pts.clone()];

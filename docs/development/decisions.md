@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: a distance between conductors drawn on the wires it was measured between)
+
+**Decision (2026-12-11):** "for [a plugin's check] the distance between
+phases, the displayed case might not be the same as the one used in the
+calculations. Can you make sure that when results are shown the
+displayed weather case is the one actually used for the computations
+this way the distances are showing on the lines in case of non respect
+of the norm", then "I'm not talking about unequal winds this one is fine
+but the distance between conductors it should work similarly as the
+unequal winds check".
+*Built (2026-12-11):* the distance in the span keeps, for each pair a
+saved report keeps (below z or within 1 m of it), the two wires it was
+measured between: the subconductor of each conductor its worst station
+is on, as the check solved the case (with *Wires by* and *Use local
+conditions* as set). A row clicked draws them labelled *circuit phase in
+case*, the line between them, as under unequal wind; the pair's sections
+are still drawn in the case beside them. A case no longer among the
+model's (a saved report, a case renamed since) is said. **Show all not
+met** (on by default, in both distance windows) draws every pair below z
+at once while the results are shown: thin wires, the red line, its label
+where it is long enough on the screen. Display only: no distance,
+required distance or verdict changes (a test compares the wires kept
+with the conductors solved again and the worst station's points on
+them). Cost: about 3.5 kB a pair kept (144 points) on the synthetic
+line; the tick builds its list in 0.5 ms for 1 000 pairs, 5 ms for
+10 000; a 3D frame with 1 000 pairs below z all in view takes 8 ms more,
+with 10 000 about 78 ms (pairs out of view are skipped; the measuring
+is in [performance](performance.md#show-all-not-met-2026-12-11)). `ohl_clearance::phase_distance::subconductors`
+is public for it (no change in what it computes).
+
 ## 2026-12-11 (built: the tables' columns widened by hand)
 
 **Decision (2026-12-11):** "also in all the tables i would like to be

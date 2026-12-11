@@ -2085,3 +2085,95 @@ fn line_upkeep_benchmark() {
         );
     }
 }
+
+/// **Show all not met** of the distance windows (2026-12-11): the time to
+/// give the views `OHL_BENCH_PAIRS` pairs below z (each pair's two wires
+/// cloned, as the tick does) and a 3D frame drawing them, the line fitted
+/// in the view (every pair in view: the worst case) and close by. The
+/// pairs are the synthetic line's neighbouring conductors in the case
+/// shown, repeated: the cost depends on the pairs, not on the line.
+#[test]
+#[ignore = "benchmark: run in release with --ignored --nocapture"]
+fn show_all_not_met_benchmark() {
+    use std::sync::Arc;
+    if !gpu() {
+        return;
+    }
+    let n: usize = ohl_core::env::var("OHL_BENCH_PAIRS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(10_000);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1600.0, 1000.0))
+        .with_max_steps(10_000)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(synthetic(), cc.wgpu_render_state.clone()));
+    h.step();
+    let pairs: Vec<crate::phase_distance::Drawn> = {
+        let r = h.state_mut().ready().unwrap();
+        let solved = &r.model.cases[r.case];
+        let cs = ohl_clearance::phase_distance::conductors(
+            &r.model.line,
+            &solved.shapes,
+            &r.model.library,
+        );
+        cs.windows(2)
+            .map(|w| {
+                let (a, b) = (&w[0].wire.points, &w[1].wire.points);
+                crate::phase_distance::Drawn {
+                    measure: (
+                        a[a.len() / 2],
+                        b[b.len() / 2],
+                        "d 1.00 m · z 2.00 m · case".into(),
+                    ),
+                    wires: vec![
+                        (a.clone(), "a in case".into()),
+                        (b.clone(), "b in case".into()),
+                    ],
+                }
+            })
+            .collect()
+    };
+    let points: usize = pairs.iter().flat_map(|d| &d.wires).map(|w| w.0.len()).sum();
+    println!(
+        "pairs: {n} ({} of the line repeated, {:.0} points a pair, {:.1} kB a pair)",
+        pairs.len(),
+        points as f64 / pairs.len() as f64,
+        points as f64 * 24.0 / pairs.len() as f64 / 1e3
+    );
+    let all: Vec<crate::phase_distance::Drawn> = pairs.iter().cycle().take(n).cloned().collect();
+    let frames = |h: &mut Harness<'_, App>| {
+        let mut v: Vec<f64> = (0..15)
+            .map(|k| {
+                nudge(h.state_mut(), Tab::View3d, k);
+                let t = Instant::now();
+                h.step();
+                t.elapsed().as_secs_f64() * 1e3
+            })
+            .collect();
+        median(&mut v)
+    };
+    for look in [Look::Whole3d, Look::Near3d(60.0)] {
+        let tab = set_look(h.state_mut(), look);
+        h.state_mut().show_tab(tab);
+        for _ in 0..20 {
+            h.step();
+        }
+        h.state_mut().ready().unwrap().view3d.measure_all[0] = Default::default();
+        let without = frames(&mut h);
+        let t = Instant::now();
+        let given = Arc::new(all.clone());
+        let toggle = t.elapsed().as_secs_f64() * 1e3;
+        // (Its window open: the pairs go with it.)
+        let r = h.state_mut().ready().unwrap();
+        r.phase_distance.open = true;
+        r.view3d.measure_all[0] = given;
+        let with = frames(&mut h);
+        let drawn = h.state_mut().ready().unwrap().view3d.images_drawn;
+        assert!(drawn > 0, "the 3D view drew nothing");
+        println!(
+            "{look:?}: the tick (the list made) {toggle:.1} ms; a frame {without:.1} ms without, \
+             {with:.1} ms with them"
+        );
+    }
+}

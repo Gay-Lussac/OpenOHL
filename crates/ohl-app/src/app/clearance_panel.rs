@@ -340,14 +340,21 @@ impl Ready {
             // 2026-10-27; the case shown for the line kept).
             if let (Some(name), Some(at)) = (&out.case, at) {
                 let k = self.model.cases.iter().position(|c| &c.case.name == name);
+                // A case of another name now (a report saved before a
+                // rename): said; the pair's wires drawn as computed.
+                let missing = if k.is_none() {
+                    " (not among the weather cases now: the pair as computed)"
+                } else {
+                    ""
+                };
                 let rc = crate::result_case::ResultCase::new(
                     crate::result_case::From::PhaseDistance(kind),
                     self.selection.clone(),
                     out.sections.clone(),
                     k,
                     match &out.wind {
-                        Some(w) => format!("found in {name}, {w}"),
-                        None => format!("found in {name}"),
+                        Some(w) => format!("found in {name}{missing}, {w}"),
+                        None => format!("found in {name}{missing}"),
                     },
                     at,
                 );
@@ -368,6 +375,9 @@ impl Ready {
         if let Some(w) = out.wires {
             self.view3d.measure_wires = w;
             self.view3d.measure_from = kind;
+        }
+        if let Some(all) = out.all {
+            self.view3d.measure_all[kind as usize] = all;
         }
     }
 
