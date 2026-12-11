@@ -601,3 +601,67 @@ fn field_windows_rendered_for_the_user_guide() {
         shot(&mut h, "results-plot");
     }
 }
+
+/// O17, C3's question 16: the wire library page with routes pinned to a
+/// release of their own (the user guide's *Library sets per route*):
+/// `library-route-sets.png` — the entry two routes' sets hold alike on one
+/// line naming both. With `OHL_SHOTS` naming a folder (made as
+/// `USER=tester`); without it (or a GPU), nothing.
+#[test]
+fn library_route_sets_rendered_for_the_user_guide() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_SHOTS").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let mut model = synthetic();
+    let routes: Vec<String> = model.line.routes.iter().map(|r| r.id.clone()).collect();
+    let cable = model.line.sections[0].cable.clone();
+    let entry = |q: &str| -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>> {
+        [(
+            "cables".to_owned(),
+            [(cable.clone(), format!("{cable}__{q}"))].into(),
+        )]
+        .into()
+    };
+    // Two sets (routes pinned to two releases) holding the same wire at
+    // one version: one line naming both routes.
+    let mut sets = vec![RouteLibrary {
+        routes: vec![routes[0].clone()],
+        entries: entry("3f2a9c1b2d4e"),
+        words: String::new(),
+    }];
+    if let Some(r) = routes.get(1) {
+        let mut second = entry("3f2a9c1b2d4e");
+        second
+            .get_mut("cables")
+            .unwrap()
+            .insert("spare-wire".into(), "spare-wire__81d0c4e5a7b2".into());
+        sets.push(RouteLibrary {
+            routes: vec![r.clone()],
+            entries: second,
+            words: String::new(),
+        });
+    }
+    model.line.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets,
+        ..RouteLibraries::default()
+    });
+    let size = egui::vec2(1300.0, 760.0);
+    let mut h = Harness::builder()
+        .with_size(size)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
+    h.run();
+    h.state_mut().ready().unwrap().open_page = Some((
+        crate::app::Tab::Library(crate::library::LibraryKind::Cables),
+        None,
+    ));
+    h.run_steps(6);
+    h.input_mut().events.push(egui::Event::PointerGone);
+    h.run_steps(2);
+    save(&mut h, &dir, "library-route-sets");
+}

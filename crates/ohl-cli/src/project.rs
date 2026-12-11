@@ -1064,7 +1064,11 @@ impl Libraries {
             let session = open_read_only(file)?;
             let mut held = Vec::new();
             for (kind, folder) in PROJECT_LIBRARY_KINDS {
-                let f = session.library_files(kind).map_err(|e| e.to_string())?;
+                // C3's question 16: the routes' own entries beside the
+                // model's files (read under their qualified ids).
+                let f = session
+                    .engine_library_files(kind)
+                    .map_err(|e| e.to_string())?;
                 if !f.is_empty() {
                     stored.push((kind, f.len()));
                     held.push((folder, f));

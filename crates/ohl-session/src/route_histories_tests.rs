@@ -410,8 +410,8 @@ fn random_edits_rebuild_and_derive_to_the_bit() {
         make_older(&path);
         let s = Session::open(&path).unwrap();
         assert_eq!(
-            s.store().meta("session_schema").unwrap().as_deref(),
-            Some("8")
+            s.store().meta("session_schema").unwrap(),
+            Some(crate::SCHEMA_VERSION.to_string())
         );
         let derived = rows(&s);
         assert_eq!(live.0, derived.0, "seed {seed}: changes");

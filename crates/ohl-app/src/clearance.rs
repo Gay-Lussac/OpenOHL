@@ -924,6 +924,8 @@ pub fn run(input: &Input) -> Result<Report, String> {
     if let Some(n) = crate::route_parameters::check_defaults(&input.line, on.as_ref()).1 {
         report.notes.insert(0, n);
     }
+    // C3's question 16: the routes' library sets' NOT ON THE SAFE SIDE notes.
+    report.notes.extend(input.line.route_library_notes());
     if input.solved.is_some() || !input.line.has_route_parameters() {
         return Ok(report);
     }

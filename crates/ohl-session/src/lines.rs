@@ -135,6 +135,7 @@ pub fn empty_line() -> Line {
         reference: None,
         feet_state: Default::default(),
         condition_cases: Default::default(),
+        route_libraries: Default::default(),
         spacers: vec![],
         defaults: Default::default(),
     }

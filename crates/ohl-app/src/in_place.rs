@@ -207,6 +207,7 @@ impl Settings {
             reference,
             feet_state,
             condition_cases,
+            route_libraries,
         } = line;
         Self(Line {
             format: format.clone(),
@@ -236,6 +237,7 @@ impl Settings {
             reference: reference.clone(),
             feet_state: feet_state.clone(),
             condition_cases: condition_cases.clone(),
+            route_libraries: route_libraries.clone(),
         })
     }
 

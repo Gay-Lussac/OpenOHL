@@ -442,7 +442,7 @@ impl Model {
                 for kind in crate::web::SCENE_LIBRARIES {
                     files.insert(
                         kind.to_owned(),
-                        self.session.library_files(kind).unwrap_or_default(),
+                        self.session.engine_library_files(kind).unwrap_or_default(),
                     );
                 }
                 let l = Arc::new(LibFiles { files });
@@ -2564,8 +2564,19 @@ impl NetHost {
                         .into(),
                 );
             }
-            Op::UpdateLibraryPins { kinds, release } => self
-                .plan_library_pins(&rights, &model, &line, &kinds, release.as_deref())
+            Op::UpdateLibraryPins {
+                kinds,
+                release,
+                route,
+            } => self
+                .plan_library_pins(
+                    &rights,
+                    &model,
+                    &line,
+                    &kinds,
+                    release.as_deref(),
+                    route.as_deref(),
+                )
                 .map_err(|e| self.sanitise(&rights, &e))?,
             op => op,
         };
@@ -2593,6 +2604,7 @@ impl NetHost {
         line: &str,
         kinds: &[String],
         release: Option<&str>,
+        route: Option<&str>,
     ) -> Result<Op, String> {
         if line != ohl_session::versions::MAIN {
             return Err("refused: library pins are of the main branch".into());
@@ -2602,20 +2614,21 @@ impl NetHost {
             .models
             .get_mut(code)
             .ok_or_else(|| format!("the network has no line {code}"))?;
-        let plan = ohl_store_pg::library::plan_pins(
-            &self.net,
-            &mut m.session,
-            code,
-            (!kinds.is_empty()).then_some(kinds),
-            release,
-        )
+        let kinds = (!kinds.is_empty()).then_some(kinds);
+        let plan = match route {
+            Some(r) => {
+                ohl_store_pg::library::plan_route_pins(&self.net, &mut m.session, code, r, kinds, release)
+            }
+            None => ohl_store_pg::library::plan_pins(&self.net, &mut m.session, code, kinds, release),
+        }
         .map_err(|e| e.to_string())?;
         // C2: a built route's pins move only by whoever may review it
-        // whole (the pins are still the line's until C3).
+        // whole (C3's question 16: a route's own pins, that route's).
         let built_route = self
             .rights
             .guarded_routes(code)
             .into_iter()
+            .filter(|(r, _)| route.is_none_or(|x| x == &r[..]))
             .find(|(r, st)| {
                 st.built
                     && !rights.allows(
@@ -2650,6 +2663,8 @@ impl NetHost {
             changes: plan.changes(),
             stale: plan.stale(),
             note: plan.note(),
+            route: plan.route.clone(),
+            entries: plan.entries.clone(),
         })
     }
 
@@ -2735,9 +2750,17 @@ impl NetHost {
         // tiles, its results, the exports being written and the restricted
         // clients' views kept (decided on the files as they are before).
         let pins_in_place = match &op {
-            Op::LibraryPins { changes, .. } if line == ohl_session::versions::MAIN => {
+            Op::LibraryPins {
+                changes, entries, ..
+            } if line == ohl_session::versions::MAIN => {
                 let m = &self.models[code];
-                nr::pins_change_nothing_in_use(&m.session, &m.uses, changes)
+                if entries.is_empty() {
+                    nr::pins_change_nothing_in_use(&m.session, &m.uses, changes)
+                } else {
+                    (changes.is_empty()
+                        || nr::pins_change_nothing_in_use(&m.session, &m.uses, changes))
+                        && nr::route_entries_change_nothing_in_use(&m.session, &m.uses, entries)
+                }
             }
             _ => false,
         };
@@ -3217,12 +3240,16 @@ impl NetHost {
         let scene_files = matches!(op,
             Op::PutLibrary { kind, .. } | Op::DeleteLibrary { kind, .. }
                 if crate::web::SCENE_LIBRARIES.contains(&kind.as_str()))
-            || matches!(op, Op::LibraryPins { changes, .. }
-                if changes.iter().any(|(k, _, _)| crate::web::SCENE_LIBRARIES.contains(&k.as_str())));
+            || matches!(op, Op::LibraryPins { changes, entries, .. }
+                if changes.iter().any(|(k, _, _)| crate::web::SCENE_LIBRARIES.contains(&k.as_str()))
+                    || !entries.is_empty());
         let library = scene_files && !pins_in_place;
         // Phase 9: the pins moved with the files, in the same unit.
-        if let Op::LibraryPins { pins, .. } = op {
-            self.net.set_pins(code, pins).map_err(e)?;
+        if let Op::LibraryPins { pins, route, .. } = op {
+            match route {
+                Some(r) => self.net.set_route_pins(code, r, pins).map_err(e)?,
+                None => self.net.set_pins(code, pins).map_err(e)?,
+            }
         }
         let whole = matches!(
             op,
