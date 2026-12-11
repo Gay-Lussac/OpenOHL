@@ -315,6 +315,21 @@ pub(crate) fn need(op: &Op) -> Need {
             "Update library pins is carried out by the network's server as it plans it",
         ),
         Op::LibraryPins { .. } => Need::Objects,
+        // O17: route tags, snapshots and branches over routes are a
+        // project file's until rights on branches (R4) and the server's
+        // part (R5) are built.
+        Op::TagRoute { .. }
+        | Op::TakeSnapshot { .. }
+        | Op::CreateRouteBranch { .. }
+        | Op::WidenRouteBranch { .. }
+        | Op::NarrowRouteBranch { .. }
+        | Op::SetRouteBranchState { .. }
+        | Op::CloseStage { .. }
+        | Op::MergeRouteBranch { .. }
+        | Op::BringInRouteBranch { .. } => Need::Refused(
+            "route tags, snapshots and branches over routes are worked on in a project file for \
+             now: on a network's server they come with rights on branches (O17, R4 and R5)",
+        ),
     }
 }
 

@@ -56,7 +56,6 @@ use serde_json::Value;
 
 use crate::versions::{
     Choices, Conflict, MAIN, MergeOutcome, RefKind, State, keep_both, merge_states_with, short,
-    state_hash,
 };
 use crate::{
     Applied, Kind, Object, Role, Session, SessionError, line_of, objects_of, refused, spatial,
@@ -872,7 +871,17 @@ impl Session {
         self.require(user, Role::Designer)?;
         let name = self.check_ref_name(name)?;
         let from = from.trim();
-        let (objects, base) = if self.is_line(from) {
+        // The project line it starts from: named, or (R2's question 23) a
+        // line whose working state is the revision named — the main line
+        // or the line worked on — whose JSON it then shares.
+        let source_line: Option<String> = if self.is_line(from) {
+            Some(from.to_owned())
+        } else if offered.is_none() {
+            self.clean_line_at(from)?
+        } else {
+            None
+        };
+        let (objects, base) = if let Some(from) = source_line.as_deref() {
             let source = |s: &Self| -> Objects {
                 if from == s.current {
                     s.objects.clone()
@@ -953,9 +962,17 @@ impl Session {
             None => write_objects(&*tx, &name, &objects)?,
         }
         tx.commit()?;
-        let state = if self.is_line(from) {
-            // The same objects: the same line (not read again).
+        let state = if let Some(from) = source_line.as_deref() {
+            // The same objects: the same line (not read again), and its
+            // tree index (only what the new line changes is hashed again).
             let line = self.line_named(from)?.clone();
+            let mut trees = self.trees_lock();
+            if !trees.contains_key(&name)
+                && let Some(index) = trees.get(from).map(crate::trees::TreeIndex::copy)
+            {
+                trees.insert(name.clone(), index);
+            }
+            drop(trees);
             LineState {
                 spatial: spatial::entries(&line, &self.grid),
                 objects,
@@ -976,6 +993,25 @@ impl Session {
         };
         self.others.insert(name, state);
         Ok(())
+    }
+
+    /// The project line whose working state is revision `from` (a
+    /// revision or tag; none when it names none): the main line, else the
+    /// line worked on, when its last revision is that one and it holds no
+    /// uncommitted change (R2's question 23).
+    fn clean_line_at(&self, from: &str) -> Result<Option<String>, SessionError> {
+        let Ok(rev) = self.resolve_revision(from) else {
+            return Ok(None);
+        };
+        for line in [MAIN, self.current.as_str()] {
+            if self.is_line(line)
+                && self.branch_revision(line)?.as_deref() == Some(rev.as_str())
+                && self.line_matches(line, &rev)?
+            {
+                return Ok(Some(line.to_owned()));
+            }
+        }
+        Ok(None)
     }
 
     /// Sets the description of project line `name` (its creator or an
@@ -1220,15 +1256,16 @@ impl Session {
     }
 
     /// Whether project line `name`'s working state is revision `rev`'s:
-    /// its tree hashed (flat: every object; split: what changed since its
-    /// last tree, [`crate::trees`]).
+    /// its tree made from the line's tree index, what changed since its
+    /// last tree hashed again (flat or split, [`crate::trees`]; flat
+    /// through the index since R2's question 22).
     pub(crate) fn line_matches(&self, name: &str, rev: &str) -> Result<bool, SessionError> {
         if self.split {
             return self.line_is_revision(name, rev);
         }
-        let objects = self.line_objects_named(name)?;
         let tree = self.revision(rev)?.tree;
-        if state_hash(&State::of_objects(objects)) == tree {
+        if self.line_flat_hash(name)? == tree {
+            self.mark_line_stored(name, &tree);
             return Ok(true);
         }
         // A split tree (a model exported from a network): object by object.
