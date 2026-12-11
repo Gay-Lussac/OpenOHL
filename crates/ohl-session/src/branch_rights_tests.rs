@@ -480,6 +480,10 @@ fn property_no_user_writes_outside_their_rights() {
                         "step {step}: {user} moved {id} on {line} outside their rights"
                     );
                 }
+                // A member's trial taken back leaves what is kept in
+                // memory (the wind sides among it) as the line is.
+                s.check_kept()
+                    .unwrap_or_else(|e| panic!("step {step}: {e}"));
             }
         }
     }
