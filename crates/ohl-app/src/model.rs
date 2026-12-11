@@ -2655,6 +2655,7 @@ impl Model {
         if from == name {
             return Ok(String::new());
         }
+        let user = self.editing.as_ref().ok().map(|e| e.user.clone());
         let session = match &mut self.editing {
             Ok(e) => &mut e.session,
             Err(why) => self.viewer_session.as_mut().ok_or_else(|| why.clone())?,
@@ -2669,6 +2670,24 @@ impl Model {
         };
         let before = files(session);
         session.select_line(name).map_err(|e| e.to_string())?;
+        // A branch over routes reads the routes it does not cover live
+        // when worked on (O17 R3): taken from their mains now.
+        let mut live = String::new();
+        if let Some(user) = &user
+            && self.remote.is_none()
+            && session.route_branches().is_ok_and(|b| b.contains_key(name))
+        {
+            match session.refresh_route_branch(user, name) {
+                Ok(l) if !l.live.is_empty() => {
+                    live = format!(
+                        "; routes {} read live from their mains",
+                        l.live.iter().cloned().collect::<Vec<_>>().join(", ")
+                    );
+                }
+                Ok(_) => {}
+                Err(e) => live = format!("; the other routes not read live: {e}"),
+            }
+        }
         let libraries_differ = files(session) != before;
         if let Some(r) = &mut self.remote {
             r.link.line = name.to_owned();
@@ -2681,7 +2700,7 @@ impl Model {
             self.reread_line()?;
         }
         Ok(format!(
-            "working on project line {name} now (read in {:.0?}; weather cases solving)",
+            "working on project line {name} now (read in {:.0?}; weather cases solving){live}",
             started.elapsed()
         ))
     }

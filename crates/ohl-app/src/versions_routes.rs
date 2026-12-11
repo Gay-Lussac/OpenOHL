@@ -32,6 +32,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use eframe::egui;
 use ohl_server::Op;
 use ohl_session::LogEntry;
+use ohl_session::branch_page::{BranchPage, CheckRow, read_words};
 use ohl_session::route_branches::{BranchState, BranchWork, Overlap, Overlaps, RouteBranch};
 use ohl_session::route_histories::{
     MODEL, RouteChange, RouteCheck, RouteRef, RouteRevision, Snapshot,
@@ -85,6 +86,8 @@ pub(crate) enum Part {
     Histories,
     /// The branches over routes.
     Branches,
+    /// What the branch chosen changes (R3).
+    Changes,
 }
 
 /// A branch over routes, as listed.
@@ -209,6 +212,15 @@ pub(crate) struct RoutesPage {
     /// A merge or bring in being settled.
     pub(crate) settle: Option<Settling>,
     merge_message: String,
+    /// The page *What this branch changes* of the branch chosen.
+    page: Option<Read<BranchPage>>,
+    /// Its checks and engineering impact, worked out on demand (kept by
+    /// the project's state they were worked out at: stale after the next
+    /// command).
+    page_checks: Option<Read<Vec<CheckRow>>>,
+    page_impact: Option<Read<Option<ohl_session::impact::Impact>>>,
+    /// Where the page was last saved as HTML.
+    page_saved: Option<String>,
 }
 
 impl RoutesPage {
@@ -231,6 +243,13 @@ impl RoutesPage {
                 routes: None,
             })
         });
+    }
+
+    /// Branch `name`'s page *What this branch changes* shown (tests).
+    #[cfg(test)]
+    pub(crate) fn show_changes(&mut self, name: &str) {
+        self.part = Part::Changes;
+        self.branch = Some(name.to_owned());
     }
 
     /// The page (`can_edit`: the project file edited here; `admin`: an
@@ -288,11 +307,20 @@ impl RoutesPage {
                     "The work on some routes: what each changed, merged back into the routes' \
                      mains",
                 );
+            ui.add_enabled_ui(self.branch.is_some(), |ui| {
+                ui.selectable_value(&mut self.part, Part::Changes, "What this branch changes")
+                    .on_hover_text(
+                        "The chosen branch's page: routes, objects, wires and loads, library, \
+                         shared towers, circuits, overlaps, checks and impact",
+                    )
+                    .on_disabled_hover_text("Choose a branch under Branches over routes first");
+            });
         });
         ui.separator();
         match self.part {
             Part::Histories => self.histories(ui, s, &data, key, can_edit, admin, ops),
             Part::Branches => self.branches(ui, r, s, &data, key, can_edit, ops, &mut asked),
+            Part::Changes => self.changes(ui, r, s, key, &mut asked),
         }
         self.data = Some(data);
         asked
@@ -959,6 +987,17 @@ impl RoutesPage {
         for g in &work.groups {
             ui.label(format!("Merge group: {}", list(g)));
         }
+        if ui
+            .button("What this branch changes…")
+            .on_hover_text(
+                "Its page: routes covered, reached and read live, objects by kind, sections and \
+                 structures whose results change, library files, shared towers, circuits, \
+                 overlaps; checks and impact on demand",
+            )
+            .clicked()
+        {
+            self.part = Part::Changes;
+        }
         // The overlaps with the other open branches.
         if self
             .overlaps
@@ -1345,6 +1384,385 @@ impl RoutesPage {
 }
 
 /// A route chosen from `routes` (empty: none).
+impl RoutesPage {
+    /// The page *What this branch changes* of the branch chosen (R3).
+    fn changes(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        s: &ohl_session::Session,
+        key: (u64, i64, u64),
+        asked: &mut Asked,
+    ) {
+        let Some(name) = self.branch.clone() else {
+            weak(ui, "Choose a branch under Branches over routes first.");
+            return;
+        };
+        if self
+            .page
+            .as_ref()
+            .is_none_or(|(k, n, _)| *k != key || *n != name)
+        {
+            self.page = Some((
+                key,
+                name.clone(),
+                s.branch_page(&name).map_err(|e| e.to_string()),
+            ));
+        }
+        let page = match &self.page {
+            Some((_, _, Ok(p))) => p.clone(),
+            Some((_, _, Err(e))) => {
+                error(ui, e);
+                return;
+            }
+            None => return,
+        };
+        let mut head = format!(
+            "What branch {name} changes — {} (by {}",
+            page.state, page.by
+        );
+        if let Some(p) = &page.parent {
+            head.push_str(&format!(", a stage of {p}"));
+        }
+        head.push(')');
+        ui.label(egui::RichText::new(head).strong());
+        if !page.description.is_empty() {
+            weak(ui, &page.description);
+        }
+        weak(
+            ui,
+            "Worked out from the branch's own changes over its bases, kept current with each \
+             command; the checks and the engineering impact are worked out when asked.",
+        );
+        let routes = |v: &[String]| -> String {
+            if v.is_empty() {
+                "none".to_owned()
+            } else {
+                v.iter()
+                    .map(|x| route_name(x))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        };
+        if page.uncommitted {
+            weak(
+                ui,
+                "Its work not committed is counted here (commit before merging).",
+            );
+        }
+        egui::ScrollArea::vertical()
+            .id_salt("route-branch-changes")
+            .auto_shrink([false, true])
+            .min_scrolled_height(620.0)
+            .show(ui, |ui| {
+                ui.strong("Routes");
+                ui.label(format!("Covers {}", routes(&page.covered)));
+                ui.label(format!("Reaches {}", routes(&page.reached)))
+                    .on_hover_text(
+                        "Routes it changed without covering them: through shared towers",
+                    );
+                if !page.merged.is_empty() {
+                    ui.label(format!("Merged already: {}", routes(&page.merged)));
+                }
+                if !page.alignments.is_empty() {
+                    ui.label(format!(
+                        "Alignments touched: {}",
+                        page.alignments.join(", ")
+                    ));
+                }
+                for g in &page.groups {
+                    ui.label(format!("Merge group: {}", routes(g)));
+                }
+                for x in &page.reads {
+                    ui.label(format!("{}: {}", route_name(&x.route), read_words(&x.read)))
+                        .on_hover_text(
+                            "A route the branch does not cover is read as its main is now when \
+                             the branch is worked on; one it changed stays at its base until \
+                             brought in",
+                        );
+                }
+                ui.add_space(4.0);
+                ui.strong("Objects");
+                if page.counts.is_empty() {
+                    weak(ui, "Nothing changed yet.");
+                } else {
+                    egui::Grid::new("route-branch-counts")
+                        .striped(true)
+                        .spacing(crate::check_help::GRID_SPACING)
+                        .show(ui, |ui| {
+                            for h in ["kind", "added", "changed", "deleted", "replaced"] {
+                                ui.strong(h);
+                            }
+                            ui.end_row();
+                            for c in &page.counts {
+                                ui.label(&c.kind);
+                                ui.label(c.added.to_string());
+                                ui.label(c.changed.to_string());
+                                ui.label(c.deleted.to_string());
+                                ui.label(c.replaced.to_string());
+                                ui.end_row();
+                            }
+                        });
+                }
+                if page.hidden > 0 {
+                    ui.label(format!("{} object(s) you have no access to", page.hidden));
+                }
+                for x in &page.replaced {
+                    ui.label(format!(
+                        "Structure {} replaced by {} ({:.2} m away; sections {})",
+                        x.old,
+                        x.new,
+                        x.distance,
+                        x.sections.join(", ")
+                    ));
+                }
+                // The structures changed, to show in the views.
+                let structures: Vec<&str> = page
+                    .objects
+                    .iter()
+                    .filter(|o| {
+                        o.kind == "structure" && o.how != ohl_session::branch_page::How::Deleted
+                    })
+                    .map(|o| o.id.as_str())
+                    .collect();
+                if !structures.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Show:");
+                        for id in structures.iter().take(24) {
+                            if ui
+                                .small_button(*id)
+                                .on_hover_text(
+                                    "Selects it and brings the views to it (worked on line)",
+                                )
+                                .clicked()
+                            {
+                                asked.show =
+                                    Some(crate::selection::Selection::Structure((*id).to_owned()));
+                            }
+                        }
+                        if structures.len() > 24 {
+                            weak(ui, format!("… {} more", structures.len() - 24));
+                        }
+                    });
+                }
+                ui.add_space(4.0);
+                ui.strong("Wires and loads");
+                ui.label(format!(
+                    "{} section(s) whose wire changes; {} structure(s) whose loads change",
+                    page.sections.len(),
+                    page.structures.len()
+                ))
+                .on_hover_text(format!(
+                    "Sections: {}\nStructures: {}",
+                    page.sections
+                        .iter()
+                        .take(40)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    page.structures
+                        .iter()
+                        .take(40)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+                ui.add_space(4.0);
+                ui.strong("Library");
+                if page.libraries.is_empty() {
+                    weak(ui, "No library file changed.");
+                }
+                for l in &page.libraries {
+                    ui.label(format!(
+                        "{}/{}: {}{}",
+                        l.kind,
+                        l.name,
+                        l.how,
+                        l.was
+                            .as_ref()
+                            .map(|w| format!(" (was {w})"))
+                            .unwrap_or_default()
+                    ));
+                }
+                if !page.entries_used.is_empty() {
+                    ui.label(format!(
+                        "Used by changed objects: {}",
+                        page.entries_used.join(", ")
+                    ));
+                }
+                ui.add_space(4.0);
+                ui.strong("Shared towers and circuits");
+                if page.shared.is_empty() && page.circuits.is_empty() {
+                    weak(ui, "None changed.");
+                }
+                for x in &page.shared {
+                    ui.label(format!(
+                        "Structure {} on {}{}",
+                        x.structure,
+                        routes(&x.routes),
+                        if x.review {
+                            format!(": reaches {}, their review needed", routes(&x.reached))
+                        } else {
+                            String::new()
+                        }
+                    ));
+                }
+                for c in &page.circuits {
+                    ui.label(format!(
+                        "Circuit {} on {}: {} section(s) changed",
+                        c.circuit,
+                        routes(&c.routes),
+                        c.sections.len()
+                    ));
+                }
+                ui.add_space(4.0);
+                ui.strong("Overlaps with other open branches");
+                if page.overlaps.is_empty() {
+                    weak(ui, "None.");
+                }
+                for o in &page.overlaps {
+                    ui.label(format!(
+                        "With {}: {}",
+                        o.branch,
+                        o.objects
+                            .iter()
+                            .take(8)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ))
+                    .on_hover_text(
+                        "Told, never blocking: whoever merges second brings in and settles",
+                    );
+                }
+                ui.add_space(4.0);
+                ui.strong("Checks and impact (worked out when asked)");
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .button("Compare the checks")
+                        .on_hover_text(
+                            "The main line's performed checks against the branch's: stale, \
+                             passing, failing, newly failing",
+                        )
+                        .clicked()
+                    {
+                        self.page_checks = Some((
+                            key,
+                            name.clone(),
+                            s.branch_checks(&name).map_err(|e| e.to_string()),
+                        ));
+                    }
+                    if ui
+                        .button("Engineering impact")
+                        .on_hover_text(
+                            "The sections it touches solved before and after in the weather case \
+                             shown (at most 200 sections, 10 s)",
+                        )
+                        .clicked()
+                    {
+                        let out = s
+                            .branch_before_after(&name)
+                            .map(|(a, b, d)| crate::versions::impact_between(r, &a, &b, &d))
+                            .map_err(|e| e.to_string());
+                        self.page_impact = Some((key, name.clone(), out));
+                    }
+                    if ui
+                        .button("Save as HTML…")
+                        .on_hover_text(
+                            "The page as one HTML file (with the checks and impact shown)",
+                        )
+                        .clicked()
+                        && let Some(to) = rfd::FileDialog::new()
+                            .set_file_name(format!("{name}-changes.html"))
+                            .save_file()
+                    {
+                        let checks = self
+                            .page_checks
+                            .as_ref()
+                            .filter(|(k, n, _)| *k == key && *n == name)
+                            .and_then(|(_, _, c)| c.as_ref().ok())
+                            .map(Vec::as_slice);
+                        let html = page.to_html(checks, None);
+                        self.page_saved = Some(match std::fs::write(&to, html) {
+                            Ok(()) => format!("saved {}", to.display()),
+                            Err(e) => format!("{}: {e}", to.display()),
+                        });
+                    }
+                });
+                if let Some(saved) = &self.page_saved {
+                    weak(ui, saved);
+                }
+                if let Some((k, n, c)) = &self.page_checks
+                    && *n == name
+                {
+                    if *k != key {
+                        weak(ui, "The checks below are stale: the project changed since.");
+                    }
+                    match c {
+                        Err(e) => error(ui, e),
+                        Ok(list) if list.is_empty() => {
+                            weak(ui, "No performed check on main or the branch.")
+                        }
+                        Ok(list) => {
+                            egui::Grid::new("route-branch-checks")
+                                .striped(true)
+                                .spacing(crate::check_help::GRID_SPACING)
+                                .show(ui, |ui| {
+                                    for h in ["report", "check", "main", "branch", "state"] {
+                                        ui.strong(h);
+                                    }
+                                    ui.end_row();
+                                    for x in list {
+                                        ui.label(&x.report);
+                                        ui.label(&x.title);
+                                        ui.label(x.main.as_deref().unwrap_or("—"));
+                                        ui.label(x.branch.as_deref().unwrap_or("—"));
+                                        ui.label(&x.state);
+                                        ui.end_row();
+                                    }
+                                });
+                        }
+                    }
+                }
+                if let Some((k, n, i)) = &self.page_impact
+                    && *n == name
+                {
+                    if *k != key {
+                        weak(ui, "The impact below is stale: the project changed since.");
+                    }
+                    match i {
+                        Err(e) => error(ui, e),
+                        Ok(None) => weak(ui, "No weather case shown: choose one first."),
+                        Ok(Some(i)) => crate::versions::impact_ui(ui, i),
+                    }
+                }
+                ui.add_space(4.0);
+                egui::CollapsingHeader::new(format!("Every object ({})", page.objects.len()))
+                    .id_salt("route-branch-every-object")
+                    .show(ui, |ui| {
+                        for o in page.objects.iter().take(SHOWN) {
+                            ui.label(format!(
+                                "{} {}: {} — {}",
+                                o.kind,
+                                o.id,
+                                o.how.as_str(),
+                                routes(&o.routes)
+                            ));
+                        }
+                        if page.objects.len() > SHOWN {
+                            weak(
+                                ui,
+                                format!(
+                                    "… {} more (Save as HTML lists them all)",
+                                    page.objects.len() - SHOWN
+                                ),
+                            );
+                        }
+                    });
+            });
+    }
+}
+
 fn route_combo<'a>(
     ui: &mut egui::Ui,
     id: &str,
