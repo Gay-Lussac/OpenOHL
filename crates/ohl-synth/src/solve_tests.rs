@@ -1735,6 +1735,37 @@ fn opening_solve_benchmark() {
     );
 }
 
+/// O17's question 29 (decided 2026-12-11): the circuits and directions
+/// found through indices are those searched for as before, on a branching
+/// country of 300 pylons (as generated, and with every other circuit end
+/// a chosen start).
+#[test]
+fn the_circuits_of_a_country_as_searched() {
+    use ohl_line::electrical::{circuits, directions, searched};
+    let mut line = country(&Settings {
+        pylons: 300,
+        branching: 0.9,
+        seed: 7,
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    for round in 0..2 {
+        let found = circuits(&line);
+        assert!(found.len() > 10, "{}", found.len());
+        assert!(found == searched::circuits_searched(&line), "round {round}");
+        assert!(
+            directions(&line) == searched::directions_searched(&line),
+            "round {round}"
+        );
+        line.circuit_starts = found
+            .iter()
+            .flat_map(|c| c.ends.iter().cloned())
+            .step_by(2)
+            .collect();
+    }
+}
+
 /// C3's question 21, recommendation 2 (decided 2026-12-11): a jumper's
 /// cut length is kept under a key holding the loads of the other jumpers
 /// on the sections at its ends, so what was solved before never changes a
