@@ -326,7 +326,13 @@ pub(crate) fn need(op: &Op) -> Need {
         | Op::SetRouteBranchState { .. }
         | Op::CloseStage { .. }
         | Op::MergeRouteBranch { .. }
-        | Op::BringInRouteBranch { .. } => Need::Refused(
+        | Op::BringInRouteBranch { .. }
+        // R4's rights on branches over routes: given, extended, taken
+        // back, submitted and approved on a project file until R5.
+        | Op::RevokeOnBranch { .. }
+        | Op::ExtendBranchGrant { .. }
+        | Op::SubmitRouteBranch { .. }
+        | Op::DecideRouteApproval { .. } => Need::Refused(
             "route tags, snapshots and branches over routes are worked on in a project file for \
              now: on a network's server they come with rights on branches (O17, R4 and R5)",
         ),
@@ -1178,5 +1184,31 @@ mod tests {
             }),
             Need::Objects
         );
+        // O17, R4: rights on branches over routes stay a project file's
+        // until R5.
+        for op in [
+            Op::RevokeOnBranch {
+                name: "b".into(),
+                id: 1,
+            },
+            Op::ExtendBranchGrant {
+                name: "b".into(),
+                id: 1,
+                route: "r".into(),
+            },
+            Op::SubmitRouteBranch {
+                name: "b".into(),
+                reviewers: Vec::new(),
+                note: String::new(),
+            },
+            Op::DecideRouteApproval {
+                name: "b".into(),
+                route: None,
+                approve: true,
+                comment: String::new(),
+            },
+        ] {
+            assert!(matches!(need(&op), Need::Refused(_)), "{op:?}");
+        }
     }
 }

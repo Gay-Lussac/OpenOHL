@@ -74,6 +74,15 @@ pub struct Grant {
     /// Note.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// A branch over routes (O17, R4): the grant lets its subject change
+    /// what it covers **on that branch only**, on its `routes`
+    /// ([`crate::branch_rights`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// On a branch: the routes it is given on (none when given: those the
+    /// branch covers then; a widening extends none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<String>,
 }
 
 impl Grant {
@@ -119,10 +128,22 @@ impl Grant {
         if let Some(a) = &self.area {
             parts.push(format!("in an area of {} points", a.len()));
         }
+        if let Some(b) = &self.branch {
+            let routes: Vec<String> = self
+                .routes
+                .iter()
+                .map(|r| crate::branch_rights::route_words(r))
+                .collect();
+            if routes.is_empty() {
+                parts.push(format!("on branch {b}"));
+            } else {
+                parts.push(format!("on branch {b} ({})", routes.join(", ")));
+            }
+        }
         parts.join(" ")
     }
 
-    fn check(&self) -> Result<(), SessionError> {
+    pub(crate) fn check(&self) -> Result<(), SessionError> {
         if self.subject.trim().is_empty() {
             return Err(refused("a grant needs a subject (user or role:NAME)"));
         }
@@ -143,6 +164,12 @@ impl Grant {
             && (a.len() < 3 || a.iter().flatten().any(|v| !v.is_finite()))
         {
             return Err(refused("an area needs at least 3 finite points"));
+        }
+        if self.branch.as_ref().is_some_and(|b| b.trim().is_empty()) {
+            return Err(refused("a grant's branch cannot be empty"));
+        }
+        if self.branch.is_none() && !self.routes.is_empty() {
+            return Err(refused("a grant names routes only on a branch over routes"));
         }
         Ok(())
     }
@@ -272,6 +299,8 @@ impl Session {
                 Ok(GrantEntry {
                     id,
                     grant: Grant {
+                        branch: None,
+                        routes: Vec::new(),
                         subject,
                         kinds: serde_json::from_str(&kinds).map_err(bad)?,
                         objects: serde_json::from_str(&objects).map_err(bad)?,
@@ -288,8 +317,13 @@ impl Session {
             .collect()
     }
 
-    /// Admin: adds a grant. Returns its id.
+    /// Admin: adds a grant. Returns its id. A grant on a branch over routes
+    /// ([`Grant::branch`]) is given by the branch's maker or an admin
+    /// ([`crate::branch_rights`]; its own numbers).
     pub fn grant(&self, admin: &str, grant: &Grant) -> Result<i64, SessionError> {
+        if grant.branch.is_some() {
+            return self.grant_on_branch(admin, grant);
+        }
         self.require(admin, Role::Admin)?;
         grant.check()?;
         self.conn.add_grant(&crate::store::GrantRow {
@@ -340,6 +374,11 @@ impl Session {
         after: &BTreeMap<(Kind, String), Entry>,
         points: Option<(&Points, &Points)>,
     ) -> Result<(), SessionError> {
+        // A member of the branch over routes worked on: by their grants on
+        // it (O17, R4).
+        if let Some(member) = &self.member_grants {
+            return self.check_member_edit(user, member, changed, before, after, points);
+        }
         if self.role(user)? == Some(Role::Admin) {
             return Ok(());
         }
@@ -394,7 +433,12 @@ pub(crate) type Points = BTreeMap<String, ohl_line::AlignmentPoint>;
 
 /// Whether alignment point `id` only moved with the structure it is
 /// tied to (one of the `changed` objects).
-fn follows_structures(old: &Points, new: &Points, id: &str, changed: &[(Kind, String)]) -> bool {
+pub(crate) fn follows_structures(
+    old: &Points,
+    new: &Points,
+    id: &str,
+    changed: &[(Kind, String)],
+) -> bool {
     let (Some(p), Some(q)) = (old.get(id), new.get(id)) else {
         return false;
     };

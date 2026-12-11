@@ -1270,6 +1270,33 @@ impl Session {
             .collect()
     }
 
+    /// [`Session::routes_of_objects`] without changing the session: the
+    /// line's index if made, else one made for the call.
+    pub(crate) fn routes_now_of(&self, objects: &[(Kind, String)]) -> Vec<BTreeSet<String>> {
+        let made;
+        let index = match &self.index {
+            Some(i) => i,
+            None => {
+                made = ohl_line::index::LineIndex::of(&self.line);
+                &made
+            }
+        };
+        let ctx = Ctx {
+            line: &self.line,
+            index,
+            routes: None,
+            part: None,
+            recorded: &BTreeMap::new(),
+            geo: RefCell::new(None),
+            of_structure: RefCell::new(HashMap::new()),
+            known: None,
+        };
+        objects
+            .iter()
+            .map(|(kind, id)| ctx.routes_now(*kind, id))
+            .collect()
+    }
+
     /// The place index of the line worked on, made when first needed
     /// ([`crate::places`]: each structure's routes as the rules above
     /// count them).

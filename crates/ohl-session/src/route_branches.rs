@@ -423,12 +423,21 @@ impl Session {
             }),
         )?;
         self.put_route_branch(name, record.clone())?;
+        let list: Vec<&str> = routes.iter().map(String::as_str).collect();
+        self.audit(
+            user,
+            name,
+            "made",
+            &format!("over {} from {from}", list.join(", ")),
+        )?;
         Ok(record)
     }
 
     /// Widens branch `name` to `route`: its maker or an admin. The route's
     /// base stays the branch's (its line holds the route as at `from`;
-    /// bring in for the main's changes since).
+    /// bring in for the main's changes since). Its members' grants are not
+    /// extended (O17, R4): [`Session::branch_grants_without`] lists them,
+    /// [`Session::extend_branch_grant`] extends one ticked.
     pub fn widen_route_branch(
         &mut self,
         user: &str,
@@ -442,7 +451,22 @@ impl Session {
             return Ok(());
         }
         self.set_route_scope(user, name, &b)?;
-        self.put_route_branch(name, b)
+        self.put_route_branch(name, b)?;
+        let asked = self.branch_grants_without(name, route)?.len();
+        self.audit(
+            user,
+            name,
+            "widened",
+            &format!(
+                "to {}{}",
+                crate::branch_rights::route_words(route),
+                if asked == 0 {
+                    String::new()
+                } else {
+                    format!(" ({asked} grant(s) not extended)")
+                }
+            ),
+        )
     }
 
     /// Narrows branch `name`: `route` taken off the routes it covers;
@@ -470,7 +494,13 @@ impl Session {
         }
         b.covered.remove(route);
         self.set_route_scope(user, name, &b)?;
-        self.put_route_branch(name, b)
+        self.put_route_branch(name, b)?;
+        self.audit(
+            user,
+            name,
+            "narrowed",
+            &format!("{} taken off", crate::branch_rights::route_words(route)),
+        )
     }
 
     fn set_route_scope(
@@ -513,7 +543,8 @@ impl Session {
             )));
         }
         b.state = state;
-        self.put_route_branch(name, b)
+        self.put_route_branch(name, b)?;
+        self.audit(user, name, state.as_str(), "")
     }
 
     /// Closes stage `name` with a tag `tag` at its head (built): the tag
@@ -527,7 +558,8 @@ impl Session {
             .branch_revision(name)?
             .ok_or_else(|| refused(format!("branch \"{name}\" has no revision")))?;
         self.tag(user, tag, Some(&head), &format!("stage {name} closed"))?;
-        self.set_route_branch_state(user, name, BranchState::Dropped)
+        self.set_route_branch_state(user, name, BranchState::Dropped)?;
+        self.audit(user, name, "closed", &format!("with tag {tag}"))
     }
 
     /// The route trees of a branch's bases: per route, the base's tree
@@ -887,9 +919,13 @@ impl Session {
     ) -> Result<RouteMergeOutcome, SessionError> {
         self.require(user, Role::Designer)?;
         self.require_unrestricted(user)?;
-        self.check_branch_write(user, MAIN, false)?;
+        // Its maker, a member or an admin merges it (O17, R4).
+        self.check_branch_work(user, name)?;
         self.require_clean()?;
         let plan = self.route_merge_plan(name, routes, choices)?;
+        // Into a protected main: each route's part approved (R4).
+        let approved = self.check_route_approvals(user, name, &plan.routes)?;
+        self.check_branch_write(user, MAIN, approved)?;
         let unresolved = plan.unresolved();
         if !unresolved.is_empty() {
             let list: Vec<String> = unresolved.iter().map(|c| c.key.clone()).collect();
@@ -931,6 +967,8 @@ impl Session {
         covered.extend(plan.routes.iter().cloned());
         covered.extend(record.merged.iter().cloned());
         let kept_routes = self.merge_routes.replace(Some(covered));
+        // Approved per route (R4): as a review's merge into a protected line.
+        let kept_approved = std::mem::replace(&mut self.approved_merge, approved);
         self.route_parents = Some(plan.route_parents.clone());
         let out = self.unit(|s| {
             let (applied, libraries_changed) = if plan.libraries {
@@ -957,7 +995,31 @@ impl Session {
         });
         self.route_parents = None;
         self.merge_routes = kept_routes;
+        self.approved_merge = kept_approved;
         let (revision, applied, libraries_changed) = out?;
+        let list: Vec<String> = plan
+            .routes
+            .iter()
+            .map(|r| crate::branch_rights::route_words(r))
+            .collect();
+        if plan.all
+            && let Some(id) = self.conn.open_review(name, MAIN)?
+        {
+            self.conn.set_review_state(id, "merged")?;
+            self.conn
+                .add_review_note(id, user, "merge", &list.join(", "))?;
+        }
+        self.audit(
+            user,
+            name,
+            "merged",
+            &format!(
+                "{} into the mains of {} ({})",
+                if plan.all { "whole" } else { "a group" },
+                list.join(", "),
+                short(&revision.id)
+            ),
+        )?;
         Ok(RouteMergeOutcome {
             revision,
             routes: plan.routes,
@@ -983,6 +1045,7 @@ impl Session {
                 "bring in from branch \"{name}\": work on it first"
             )));
         }
+        self.check_branch_work(user, name)?;
         let from = match &b.parent {
             Some(p)
                 if self

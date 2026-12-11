@@ -137,7 +137,11 @@ pub fn changes_scene(op: &Op, line: &str) -> bool {
         | Op::NarrowRouteBranch { .. }
         | Op::SetRouteBranchState { .. }
         | Op::CloseStage { .. }
-        | Op::BringInRouteBranch { .. } => false,
+        | Op::BringInRouteBranch { .. }
+        | Op::RevokeOnBranch { .. }
+        | Op::ExtendBranchGrant { .. }
+        | Op::SubmitRouteBranch { .. }
+        | Op::DecideRouteApproval { .. } => false,
         Op::SetUser { .. }
         | Op::CreateLine { .. }
         | Op::CreateWorkingSetBranch { .. }
