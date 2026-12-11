@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The project line worked on and its uncommitted changes, as shown at
-//! the top of the Versions menu and in the status bar.
+//! The branch worked on (a project line: main, a branch over routes or a
+//! line made before them), the routes it covers and its uncommitted
+//! changes, as shown at the top of the Versions menu and in the status bar
+//! (O17, *Versions per route*, R6a: "Working on: branch X (routes A, B) ·
+//! N uncommitted changes").
 //!
 //! Counted with [`ohl_session::Session::status`] (the working state
 //! compared with the line's last revision: its objects hashed, about 2 µs
@@ -22,8 +25,13 @@ pub struct LineStatus {
     /// What it was counted for: the line's, the project's and the
     /// libraries' counters.
     key: Option<(u64, u64, u64)>,
-    /// The project line worked on (empty: a line file, no project).
+    /// The branch (project line) worked on (empty: a line file, no
+    /// project).
     pub line: String,
+    /// The record of the branch over routes worked on, as read when
+    /// counted (its routes covered, maker, state); `None`: main or a line
+    /// made before branches over routes, covering every route.
+    pub branch: Option<ohl_session::route_branches::RouteBranch>,
     /// Objects changed, added or removed since the line's last revision.
     pub objects: usize,
     /// Library files changed, added or removed since then.
@@ -61,8 +69,10 @@ impl LineStatus {
         let Some(s) = model.session() else {
             return Self::default();
         };
+        let line = s.current_line().to_owned();
         let mut out = Self {
-            line: s.current_line().to_owned(),
+            branch: s.route_branch(&line).ok(),
+            line,
             ..Self::default()
         };
         match s.status() {
@@ -96,19 +106,51 @@ impl LineStatus {
         }
     }
 
-    /// The first line of the Versions menu: "Working on: main · 3
-    /// uncommitted changes".
-    pub fn menu_text(&self) -> String {
-        format!("Working on: {} · {}", self.line, self.count_text())
+    /// The routes covered in words: "every route", "route C", "routes A,
+    /// B" (the first four, then how many more).
+    pub fn routes_text(&self) -> String {
+        const SHOWN: usize = 4;
+        let routes: Option<Vec<&String>> = self.branch.as_ref().map(|b| b.covered.iter().collect());
+        match routes {
+            None => "every route".to_owned(),
+            Some(r) if r.len() == 1 => format!("route {}", r[0]),
+            Some(r) => {
+                let mut out = format!(
+                    "routes {}",
+                    r.iter()
+                        .take(SHOWN)
+                        .map(|x| x.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                if r.len() > SHOWN {
+                    out.push_str(&format!(" and {} more", r.len() - SHOWN));
+                }
+                out
+            }
+        }
     }
 
-    /// The status bar's text: the line, and a dot when it has uncommitted
-    /// changes.
+    /// The branch and its routes: "branch main (every route)", "branch
+    /// works (routes A, B)".
+    pub fn branch_text(&self) -> String {
+        format!("branch {} ({})", self.line, self.routes_text())
+    }
+
+    /// The first line of the Versions menu: "Working on: branch main
+    /// (every route) · 3 uncommitted changes".
+    pub fn menu_text(&self) -> String {
+        format!("Working on: {} · {}", self.branch_text(), self.count_text())
+    }
+
+    /// The status bar's text: the branch and its routes, and a dot when
+    /// it has uncommitted changes ("branch: main (every route) •").
     pub fn chip_text(&self) -> String {
+        let text = format!("branch: {} ({})", self.line, self.routes_text());
         if self.uncommitted() > 0 {
-            format!("line: {} •", self.line)
+            format!("{text} •")
         } else {
-            format!("line: {}", self.line)
+            text
         }
     }
 
@@ -116,22 +158,28 @@ impl LineStatus {
     pub fn details(&self) -> String {
         if let Some(e) = &self.error {
             return format!(
-                "Project line {}: its changes could not be counted ({e})",
-                self.line
+                "Branch {} ({}): its changes could not be counted ({e})",
+                self.line,
+                self.routes_text()
             );
         }
-        let mut out = format!("Project line {}: {}", self.line, self.count_text());
+        let mut out = format!(
+            "Branch {} ({}): {}",
+            self.line,
+            self.routes_text(),
+            self.count_text()
+        );
         if self.uncommitted() > 0 {
             out.push_str(&format!(" since its last commit ({})", self.summary));
         }
         if self.no_revision {
-            out.push_str("; nothing was committed on this line yet");
+            out.push_str("; nothing was committed on this branch yet");
         }
         out
     }
 }
 
-/// The status bar's chip: the project line worked on, a dot when it has
+/// The status bar's chip: the branch worked on and its routes, a dot when it has
 /// uncommitted changes; the counts on hover. Returns whether it was
 /// clicked (Commit is opened).
 pub fn chip(ui: &mut egui::Ui, status: &LineStatus) -> bool {
@@ -143,7 +191,7 @@ pub fn chip(ui: &mut egui::Ui, status: &LineStatus) -> bool {
             .sense(egui::Sense::click()),
     )
     .on_hover_text(format!(
-        "{}.\nYour edits go to this project line. Click: commit (Versions › Commit…).",
+        "{}.\nYour edits go to this branch. Click: commit (Versions › Commit…).",
         status.details()
     ))
     .on_hover_cursor(egui::CursorIcon::PointingHand)

@@ -23,7 +23,7 @@ use crate::model::Model;
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldGround {
-    /// The surface of the checks (Line › Terrain), else the surface shown.
+    /// The surface of the checks (Project › Terrain), else the surface shown.
     #[default]
     Checks,
     /// A terrain surface of the project, by name.

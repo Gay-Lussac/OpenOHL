@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The line's calculation level in OHL-Design (plan of 2026-11-15, phase
-//! 5; in active development): Line › Criteria › Calculation options'
+//! 5; in active development): Project › Criteria › Calculation options'
 //! **Structures in the wire solve** — rigid (level 2), linear stiffness
 //! (level 3), full structures (level 4) — and what each choice costs and
 //! changes on this computer

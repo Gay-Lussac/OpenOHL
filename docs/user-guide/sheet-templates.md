@@ -409,8 +409,8 @@ every other. Without it: "unknown datum" (`height_datum`), "unknown coordinate s
 (`crs`) or "–". `ends` and `title`, `title1`–`title3` may say nothing and stay empty
 unless `[if_empty]` names them.
 
-`{height_datum}` is the project's height datum (Line › Terrain › Coordinate system ›
-Define…; see [coordinate systems](coordinates.md#in-the-desktop-application-line--terrain--coordinate-system)),
+`{height_datum}` is the project's height datum (Project › Terrain › Coordinate system ›
+Define…; see [coordinate systems](coordinates.md#in-the-desktop-application-project--terrain--coordinate-system)),
 else the vertical part of the coordinate system when it names one (`EPSG:2056+5728`
 → `EPSG:5728`, a proj4 `+geoidgrids=`).
 
@@ -785,7 +785,7 @@ budget); `ohl drawing` reads them from `--lidar` or `--pointcloud` (the class sc
 
 ## Drawings and orthophotos under the plan
 
-The project's backgrounds (Line › Terrain › Backgrounds: DXF drawings and orthophotos
+The project's backgrounds (Project › Terrain › Backgrounds: DXF drawings and orthophotos
 kept in the project file) can be drawn under the plan, **straightened along the line**
 like everything else there: a point at station *s* and offset *o* from the axis is drawn
 at *s* along the sheet and *o* across it. They are display only; nothing computed depends

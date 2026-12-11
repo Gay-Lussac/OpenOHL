@@ -51,7 +51,7 @@ const WINDOW: &str = "lightning-window";
 /// Without a terrain for the checks, before Run and in the notes
 /// (2026-11-15: marked, as the theory says it).
 const NO_TERRAIN: &str = "NOT ON THE SAFE SIDE: no terrain for the checks — the ground is taken \
-     straight between the structures' feet and level across (Line › Terrain): where the real \
+     straight between the structures' feet and level across (Project › Terrain): where the real \
      ground falls away across the line, the sphere comes in lower than checked.";
 
 /// A check's answer: the report and the rules it was made with.
@@ -466,7 +466,7 @@ impl LightningWindow {
                                 "A span is checked when it holds a phase a rule protects; a run \
                                  takes every span once per rule × case pair (a rule's weather \
                                  case, with each of its shielding wires' cases). The ground across \
-                                 each cross-section is the terrain of the checks (Line › Terrain).",
+                                 each cross-section is the terrain of the checks (Project › Terrain).",
                             )),
                         ));
                         if model.ground_for_checks().is_none() {

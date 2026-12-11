@@ -11,7 +11,7 @@ whole network holds routes designed under different criteria.
 
 ## Parameters per route
 
-**Line › Criteria › Parameters per route…** lists the line's routes, each
+**Project › Criteria › Parameters per route…** lists the line's routes, each
 with what it takes:
 
 ![The Parameters per route window on the example line: its user guide button and what it does; route main taking the line's, with the list a copy of the line's and the button Give it its own; route branch carrying its own, Calculation options differing from the line's, with the button Take the line's](../images/settings/route-parameters-1.png)
@@ -31,7 +31,7 @@ sections of the route are solved again.
 
 **To change a route's own parameters:** View › Working on that one route
 (see [Working on chosen routes](working-on.md)), then the windows of
-**Line › Criteria** (Creep-Stretch…, Bimetallic conductor model…,
+**Project › Criteria** (Creep-Stretch…, Bimetallic conductor model…,
 Calculation options…, Default values…) and Checks › Electrical › Line
 parameters' settings edit **that route's** set; their first line says so
 ("For route B (its own parameters…)"). Working on every route, or on a
@@ -105,7 +105,7 @@ them), and a network admin may **lock** a parameter for the whole network
 (`ohl network rights lock-parameter NAME`, `--unlock` to take it back):
 a route's own may then not differ from the model's on it, except when a
 network admin changes it ([network commands](network-commands.md)).
-When a network admin changes a locked parameter on the model (Line ›
+When a network admin changes a locked parameter on the model (Project ›
 Criteria with no route worked on), every route carrying its own
 parameters takes the new value of that parameter in the same command —
 one entry in the history, one undo — and keeps its other parameters.

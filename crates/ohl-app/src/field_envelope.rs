@@ -137,7 +137,7 @@ impl Variants {
                  towers) with each route's wires under its own settings at once; why it can be \
                  unsafe: the field there adds up from both, each of which may be larger under its \
                  own route's settings; what makes it safe: the same electrical settings on the \
-                 routes running near each other (Line › Criteria › Parameters per route)."
+                 routes running near each other (Project › Criteria › Parameters per route)."
                     .to_owned(),
             );
         }
@@ -151,7 +151,7 @@ impl Variants {
                  another route's parameters (a shared assembly, a spacer, a jumper) and their \
                  wires are taken here under their own routes' set(s) only — what is left out: \
                  their wires under the other set; why it can be unsafe: they may sag lower or lie \
-                 otherwise under it; what makes it safe: the same parameters on those routes (Line \
+                 otherwise under it; what makes it safe: the same parameters on those routes (Project \
                  › Criteria › Parameters per route), or the wire clearances, which check such \
                  sections under each set.",
                 first.join(", ")

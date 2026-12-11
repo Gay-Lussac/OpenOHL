@@ -161,7 +161,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
             ui.label(
                 egui::RichText::new(
                     "Another program's file (a project plugin reads it) brought into this \
-                     project: you say how, which project line it goes into and whether its \
+                     project: you say how, which branch it goes into and whether its \
                      routes are this project's, and settle what appears in both. Nothing is \
                      changed until Import.",
                 )
@@ -276,7 +276,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
 
             // 3. Where it goes.
             ui.separator();
-            ui.label(egui::RichText::new("3. Into which project line?").strong());
+            ui.label(egui::RichText::new("3. Into which branch?").strong());
             ui.radio_value(
                 &mut w.into_new,
                 false,
@@ -286,7 +286,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                 ui.radio_value(
                     &mut w.into_new,
                     true,
-                    format!("a new project line made from {current}:"),
+                    format!("a new branch made from {current}:"),
                 )
                 .on_hover_text(
                     "To look at it apart first; Versions › Bring in changes takes it into another \
@@ -749,7 +749,7 @@ fn apply(r: &mut Ready) -> Result<String, String> {
         let from = r.model.project_line();
         r.model
             .project_op(
-                "project line",
+                "branch",
                 ohl_server::Op::CreateLine {
                     name: name.clone(),
                     from,
@@ -758,7 +758,7 @@ fn apply(r: &mut Ready) -> Result<String, String> {
             .map_err(|e| e.to_string())?;
         r.switch_line(&name);
         if r.model.project_line() != name {
-            return Err(format!("could not work on the new project line {name}"));
+            return Err(format!("could not work on the new branch {name}"));
         }
     }
     for (kind, name, text) in &plan.libraries {

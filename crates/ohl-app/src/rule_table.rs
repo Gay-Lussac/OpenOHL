@@ -801,7 +801,7 @@ fn groups(ui: &egui::Ui, p: &Presets<'_>) -> Vec<(String, Result<Vec<RulePresetC
 
 /// The project's presets that are its own (decided 2026-10-28): not those
 /// the same as a plugin's (a design code's presets written into the
-/// project, e.g. by Line › Criteria › Design code) — the same rule file
+/// project, e.g. by Project › Criteria › Design code) — the same rule file
 /// text, or the same rules read.
 fn own_presets(project: &[RulePresetChecked], plugins: &[PluginPresets]) -> Vec<RulePresetChecked> {
     let theirs: Vec<&RulePresetChecked> = plugins
@@ -840,7 +840,7 @@ fn preset_menu(ui: &mut egui::Ui, id: &str, p: &Presets<'_>, st: &mut State) {
                 ui.label(
                     egui::RichText::new(
                         "No preset: turn on a design-code plugin (File › Plugins › Plugin \
-                         manager), or let a design code generate the project's (Line › Criteria \
+                         manager), or let a design code generate the project's (Project › Criteria \
                          › Design code)",
                     )
                     .weak(),

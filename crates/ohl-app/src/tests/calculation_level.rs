@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The line's calculation level (plan of 2026-11-15, phase 5): Line ›
+//! The line's calculation level (plan of 2026-11-15, phase 5): Project ›
 //! Criteria › Calculation options' **Structures in the wire solve** — one
 //! command, undoable, kept in the line's settings, every result out of
 //! date when it changes; full structures (level 4) offered too — and the

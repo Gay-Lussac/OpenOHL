@@ -104,7 +104,7 @@ impl CheckLibraryWindow {
         all.sort_by(|a, b| b.time.cmp(&a.time));
         ui.label(
             egui::RichText::new(format!(
-                "The checks saved on the project line \"{}\": kept with its branch (commits, \
+                "The checks saved on the branch \"{}\": kept with its branch (commits, \
                  merges, bundles), one per name; saving, a status, a note or a deletion is an \
                  edit (undo brings it back).",
                 session.current_line()

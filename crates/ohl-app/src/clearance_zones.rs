@@ -2324,7 +2324,7 @@ fn targets_ui(
                 None => "the surface of the checks (the ground shown)".to_owned(),
             };
             ui.radio_value(&mut choice, (true, None), checks)
-                .on_hover_text("The project's surface for the checks (Line › Terrain)");
+                .on_hover_text("The project's surface for the checks (Project › Terrain)");
             let in_project = crate::surfaces::names(model);
             let mut names = in_project.clone();
             if let Some(n) = &r.surface

@@ -67,6 +67,83 @@ typed. The columns' part (hiding columns) is asked in the roadmap.
   cases table…** on those two library pages; the wires, the structure
   types and the load cases have no table of their own.
 
+## 2026-12-11 (built: R6a of the versions per route, what users see in OHL-Design; O17)
+
+**Decision (2026-12-11):** "yes bring it forward right after R4 and also
+the Line tab should be removed and called Project as it might have
+multiple routes or only part of them based on the exports made or the
+project" — R6's OHL-Design part (item 7 of the plan) is built right after
+R4, before R5; the menu **Line** is named **Project**: a project may hold
+several routes, or parts of them, as the exports made give it. Asked
+again the same day: "i mean not removed from the app but renamed" —
+nothing in the menu is removed or moved; only its name and its words
+change.
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R4's questions 34 to 37 as recommended:
+
+- **34.** The model's own history (library files, the line's settings)
+  stays in every merge group. Revisited after library sets per route (C3's
+  question 16, built the same day): a route's own library entries are kept
+  as library objects naming the routes that read them, and library objects
+  are counted in the model's own history, so a change to one still joins
+  every group — on the safe side, a reviewer of `model` sees it once.
+  Counting such entries on the routes they name (a narrower group) is a
+  change of the route histories, left for R5 with the server's refs per
+  route.
+- **35.** A member's command run twice in a project file (21 ms against
+  6.4 ms for its maker at 12 000 pylons) is accepted; the server (R5) reads
+  the routes after a command from its index.
+- **36.** No protection per route in a project file: its main is protected
+  as a whole and every route a branch changed needs its approval; on a
+  network the built routes are guarded (R5).
+- **37.** No session schema step for the rights on branches: a project
+  file's rights are as strong as the file (ADR-0005), and the builds
+  before R4 are pre-releases; said in the data model.
+
+**Decision (2026-12-11):** "also the go to tool should have a search
+option where we can enter a pylon number in addition to the current list
+in case projects get too big" — the Go to structure window gains a search
+field above its list (built with R6a, below).
+
+Built, in active development, not approved yet (ROADMAP O17, R6a):
+
+- **Project, not Line**: the OHL-Design menu of the project's data
+  (Terrain, Structures, Sections, Criteria) is named **Project**; its
+  entries and every menu path of the user guide, the help and the messages
+  follow (*Project › Criteria › Calculation options*…). Words of
+  engineering (line angle, along the line, transmission line) stay.
+- **The Versions menu as branches over routes**
+  ([user guide](../user-guide/project-lines.md#the-versions-menu)): it
+  reads *Working on: branch X (routes A, B) · N uncommitted changes*, the
+  status bar *branch: X (routes A, B)*. One entry per action, each opening
+  the one place it is done: **Branches…** (the window that was *Project
+  lines*, with the routes each branch covers, its state, and **Details…**
+  for a branch over routes), **New branch…** (the Routes page's form, its
+  routes the working set's, from the mains, a tag or another branch),
+  **Widen to route…**, **What this branch changes…**, **Bring in
+  changes…**, **Submit for review…**, **Merge…**, **Members and rights…**
+  (the Routes page, the branch worked on chosen; on a branch covering
+  every route the windows of before), **History ›** by route, by change,
+  by branch, the operation log, and **Tags…** per route. The duplicate
+  ways in are gone (the History page's own *New line at the last commit*,
+  the Branches window's buttons); *New branch from it…* on a revision opens
+  the same form. A *project line* is called a **branch** in the app's
+  texts; the session's own messages keep their words until R5 (a core
+  text). Nothing stored changes: every project file opens as before
+  (tested on the examples and on a two-route synthetic project).
+- **A user review** of every control in the order met: main's *made by*
+  shown as —, the Branches window saying where a new branch is made, *the
+  main line* read as *main* on the Routes page, Merge… on a branch over
+  routes saying to work on main first, the operation log's column and
+  hovers saying *branch*.
+- **Go to structure: a search** ([user guide](../user-guide/tools-general.md#go-to-structure)):
+  a field above the list, the keyboard in it when the window opens;
+  typing keeps the structures whose number, type or (with several routes)
+  route contains it, case-insensitive, the exact number first and chosen;
+  Enter goes to it; no match is said and Enter goes nowhere. G opens it,
+  Escape closes it.
+
 ## 2026-12-11 (built: R4 of the versions per route, rights on branches; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

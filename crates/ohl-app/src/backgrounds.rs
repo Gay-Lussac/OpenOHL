@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Terrain › Backgrounds: orthophotos (plan view) and DXF drawings (plan
+//! Project › Terrain › Backgrounds: orthophotos (plan view) and DXF drawings (plan
 //! and 3D views) kept in the project ([`ohl_background`]): reading them
 //! with the project, drawing them, importing and removing them.
 
@@ -1110,10 +1110,10 @@ impl Windows {
     }
 }
 
-/// The Line › Terrain › Backgrounds menu: imports, removal, and what is shown
+/// The Project › Terrain › Backgrounds menu: imports, removal, and what is shown
 /// (ticks: the menu stays open).
 /// File › Import's entries for the backgrounds: orthophotos or maps, and a
-/// DXF drawing (2026-11-15: moved from Line › Terrain › Backgrounds).
+/// DXF drawing (2026-11-15: moved from Project › Terrain › Backgrounds).
 pub fn import_entries(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     let busy = r.backgrounds.job.is_some();
     if ui
@@ -1121,7 +1121,7 @@ pub fn import_entries(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
         .on_hover_text(
             "Background images kept in the project: GeoTIFF, or TIFF/JPEG/PNG with a world \
              file; ECW through a converter. A map is taken first by the route and situation \
-             plans and the key map (shown in Line › Terrain › Backgrounds)",
+             plans and the key map (shown in Project › Terrain › Backgrounds)",
         )
         .clicked()
     {
@@ -1132,7 +1132,7 @@ pub fn import_entries(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
         .add_enabled(!busy, egui::Button::new("DXF drawing…"))
         .on_hover_text(
             "A background drawing kept in the project, e.g. the cadastre: drawn in the plan and \
-             3D views (shown in Line › Terrain › Backgrounds)",
+             3D views (shown in Project › Terrain › Backgrounds)",
         )
         .clicked()
     {
@@ -1141,7 +1141,7 @@ pub fn import_entries(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     }
 }
 
-/// Line › Terrain › Backgrounds: what is shown, and Remove.
+/// Project › Terrain › Backgrounds: what is shown, and Remove.
 pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     // The imports are in File › Import (decided 2026-11-15: "so that it
     // stays coherent with the rest").

@@ -21,7 +21,7 @@ section beside the subject they belong to:
 | Controls (Help › Controls) | [OHL-Design › Controls](desktop-app.md#the-controls-windows) |
 | Level of detail (a page) | [OHL-Design › Level of detail](desktop-app.md#the-level-of-detail-page) |
 | Revisions, tags and reviews; Merge a review; Revert a revision; Operation log | [Versions](versions.md#in-the-desktop-app) |
-| Project lines, New project line, Bring in changes, Submit for review, Rename, Delete, Description, Working tree | [Project lines](project-lines.md#the-project-lines-window) |
+| Branches (Project lines until 2026-12-11), New branch, Bring in changes, Submit for review, Rename, Delete, Description, Working tree | [Branches](project-lines.md#the-branches-window) |
 | Installing the programs | [Installing](installing.md) |
 
 Nothing in these windows is computed: they open, create and show files,
@@ -63,7 +63,7 @@ project…** (⌘N), or the start page.
 | **Start from**: **Starter template (for learning)** | (chosen by the start page's starter button) | Example libraries with invented values, clearly marked — wire types, two structure types, structure templates, insulator assemblies, weather and load cases, clearance rules — and survey points of invented ground beside the project; no route, alignment, structure or wire ([Starting from nothing](desktop-app.md#starting-from-nothing)). Said in red when its files (`examples/starter`) are not on this computer. |
 | **Start with the default weather and load cases (arbitrary values for checking)** | ticked | The project starts with OpenOHL's nine default weather cases and nine default load cases for the structures — **arbitrary values for checking the program and the design codes, not from a design code** ([the weather cases](weather.md#the-default-weather-cases), [the load cases](loads.md#the-default-load-cases)). The starter template keeps its own cases and gets these after them. Unticked: none (add them later with **Add the default cases…**). |
 | **Line name** | *New line* (the starter: *My first line*) | The line's name, and the file name offered when saving. |
-| **Coordinate system**: **Local coordinates (metres, no geographic reference)** | chosen | Plane x, y, z in metres, not tied to a map: for learning and for lines without a map. Set it later in Line › Terrain › Coordinate system › Define. |
+| **Coordinate system**: **Local coordinates (metres, no geographic reference)** | chosen | Plane x, y, z in metres, not tied to a map: for learning and for lines without a map. Set it later in Project › Terrain › Coordinate system › Define. |
 | **Coordinate system**: **A coordinate system…** | | Opens the [coordinate-system picker](coordinates.md#the-coordinate-system-picker) below it: an EPSG code or name searched (e.g. *2056*, *LV95*, *UTM 32N*), a proj4 string or a `.prj` file. Survey points, LiDAR points and imports are converted to it ([Coordinate systems](coordinates.md)). |
 | **Units** | SI (m, N, °C) | Fixed: OpenOHL computes in SI; other units are converted where they are read or shown. |
 | *Coordinates: …* (a line) | | The system chosen in words, or why none is (in red). |
@@ -87,7 +87,7 @@ may edit it); again from **Next steps › Name the route…**.
 | **name** | *route 1* | The route's id and name. **Create the route** is greyed out while it is empty. |
 | **description** | empty (*what it is (free text)*) | What the route is, kept with it. |
 | **Create the route** | | Makes the route (one change, undoable), closes the window and holds **New alignment**: click the alignment's points in order (a survey point, or coordinates typed), Enter makes it ([Alignments](tools-alignments.md)). |
-| **Later** | | Closes the window; nothing is made. Line › Terrain › Routes, or Next steps, later. |
+| **Later** | | Closes the window; nothing is made. Project › Terrain › Routes, or Next steps, later. |
 
 ## Unsaved changes
 

@@ -167,9 +167,9 @@ TAKs) need no type of their own here: they are strings combined as shown.
 weight, wind area, stiffness and the optional limits, from its data sheet;
 a string names it by its id. An assembly of two strings to one wire point
 gives the distance of their tops from the middle (`half_width`).
-They are listed in Line › Structures › **Insulator assemblies table**
+They are listed in Project › Structures › **Insulator assemblies table**
 ([The Insulator assemblies table](tables.md#the-insulator-assemblies-table)) and
-edited in Line › Structures › **Insulator assemblies library**
+edited in Project › Structures › **Insulator assemblies library**
 ([The Insulator assemblies library](library-editors.md#the-insulator-assemblies-library)).
 *Replaces:* insulator (for a library entry), assembly; the windows' old names *String library table* and *Insulators library* (until 2026-12-09). *German:*
 Isolatorkettentyp (to confirm). *In files:* the string's `insulator`;
@@ -377,14 +377,14 @@ from the line with the structure's own loads, for its analysis.
 
 **Structure group** — structures, picked by hand or by rules (types, line
 angle, station, dead end), and the load cases of the library they take
-(2026-11-15, Line › Structures › Load cases per group; in the line file
+(2026-11-15, Project › Structures › Load cases per group; in the line file
 `structure_groups`). A structure takes the cases of all its groups; in no
 group, every case ([Load cases per group](load-cases-per-group.md)).
 *Replaces:* case set, per-pylon set, load cases per structure type.
 *German:* Mastgruppe (to confirm).
 
 **Own list (of a load case)** — the structures picked for, or excluded
-from, one load case where the case is defined (Line › Structures › Load
+from, one load case where the case is defined (Project › Structures › Load
 cases… › Applies to, 2026-11-15); shown in Load cases per group as
 *wind (own list)*, kept in the line file as a structure group with
 `load_case`. Picked: they take the case on top of their groups' cases;
@@ -451,7 +451,7 @@ it (LiDAR classes, the ground built from LiDAR). *German:* Punktwolke.
 Vermessungspunkte.
 
 **Survey data** — the point clouds and the survey points together, as
-the menus name them (Line › Terrain › Survey data; [Survey data display
+the menus name them (Project › Terrain › Survey data; [Survey data display
 options](lidar-points.md#survey-data-display-options)); **LiDAR points**
 are the points of a point cloud ([LiDAR points in
 OHL-Design](lidar-points.md)). *German:* Vermessungsdaten (to confirm).

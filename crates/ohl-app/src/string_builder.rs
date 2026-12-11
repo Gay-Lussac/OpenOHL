@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **String builder** (decided 2026-10-31, "the builder window with a
-//! torus"): Line › Structures › String builder…, and the String shapes and
+//! torus"): Project › Structures › String builder…, and the String shapes and
 //! String library tables' **String builder** button. An insulator
 //! assembly's **volumes on the strings** ([`ohl_structures::StringVolumes`])
 //! built from basic shapes — sphere, cylinder, box, cone and torus (a

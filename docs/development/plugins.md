@@ -89,7 +89,7 @@ its file name without the extension (as the applications list it).
   (*Distance between conductors*, *… under unequal wind*: *user guide
   (plugin) ↗* under *1 What it checks* and *3 Rules*); beside a chosen
   rule preset (every check window's *Preset ▾* preview, the vegetation
-  and safety-volume preset choosers); Line › Criteria › Design code (the
+  and safety-volume preset choosers); Project › Criteria › Design code (the
   `design-code` page and the overview, for the plugin chosen); the Plugin
   manager of both applications (one *Help* menu since 2026-12-06:
   *Home*, the overview, first, then every other page declared, each
@@ -689,7 +689,7 @@ One style per system in the order given; a phase style per phase in its
 order (fewer: the rest left); `none` leaves a value as it is. The host
 (`ohl_plugins::WasmHost::system_styles`) refuses another length, a colour
 other than `#rrggbb`, a code of other than dots and dashes, an angle that
-is not finite. The same window (Line › Sections › Wire colours from a
+is not finite. The same window (Project › Sections › Wire colours from a
 plugin…) shows them beside the wire colours; the systems' colours and
 line codes are applied when ticked (default), the **phase angles only
 when ticked** (off by default: they feed the electrical calculations) —
@@ -751,7 +751,7 @@ the plugin's own table columns ([Table columns](#table-columns)) on the
 system and on the group's sections, by column name (the section's value
 when both give one): a plugin that needs to know more than the line holds
 (e.g. whether a circuit is the utility's, a partner's or a third party's)
-adds a column for it. Nothing is coloured on its own: **Line › Sections
+adds a column for it. Nothing is coloured on its own: **Project › Sections
 › Wire colours from a plugin…** shows each group with the colour
 suggested, for the sections without a colour of their own or every
 section, and **Apply** writes them as the sections' own colours (one

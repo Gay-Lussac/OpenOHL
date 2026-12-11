@@ -28,7 +28,7 @@ pub const ANGLES_HELP: (&str, &str) = (
     "angles-around-structures",
 );
 
-/// Line › Structures › Angles around structures: which angle means ahead. Angles
+/// Project › Structures › Angles around structures: which angle means ahead. Angles
 /// in plan around a structure turn clockwise seen from above.
 pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
     let Some(mut ahead) = r.angles_window else {

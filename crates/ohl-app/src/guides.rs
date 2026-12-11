@@ -10,38 +10,38 @@
 //! checks it, and tested below (a heading of the page; the button of
 //! each window opens it).
 
-/// Line › Structures › Load cases… (the Load cases library page, Form).
+/// Project › Structures › Load cases… (the Load cases library page, Form).
 pub const LOAD_CASES: (&str, &str) = ("user-guide/load-case-library", "the-load-cases-library");
-/// Line › Criteria › Weather case groups….
+/// Project › Criteria › Weather case groups….
 pub const CASE_GROUPS: (&str, &str) = ("user-guide/weather-case-groups", "weather-case-groups");
-/// Line › Criteria › Merge duplicate weather cases….
+/// Project › Criteria › Merge duplicate weather cases….
 pub const MERGE_CASES: (&str, &str) = (
     "user-guide/weather-case-groups",
     "merge-duplicate-weather-cases",
 );
 /// View › Display weather cases….
 pub const DISPLAY_CASES: (&str, &str) = ("user-guide/weather-case-groups", "display-weather-cases");
-/// Line › Criteria › Creep-Stretch….
+/// Project › Criteria › Creep-Stretch….
 pub const CREEP_STRETCH: (&str, &str) = ("user-guide/creep-and-bimetallic", "creep-stretch");
-/// Line › Criteria › Parameters per route… (O17, C3).
+/// Project › Criteria › Parameters per route… (O17, C3).
 pub const ROUTE_PARAMETERS: (&str, &str) = ("user-guide/route-parameters", "parameters-per-route");
-/// Line › Criteria › Bimetallic conductor model….
+/// Project › Criteria › Bimetallic conductor model….
 pub const BIMETALLIC: (&str, &str) = (
     "user-guide/creep-and-bimetallic",
     "bimetallic-conductor-model",
 );
-/// Line › Criteria › Calculation options….
+/// Project › Criteria › Calculation options….
 pub const CALCULATION_OPTIONS: (&str, &str) =
     ("user-guide/calculation-options", "calculation-options");
-/// Line › Criteria › Default values….
+/// Project › Criteria › Default values….
 pub const DEFAULT_VALUES: (&str, &str) = ("user-guide/default-values", "default-values");
-/// Line › Criteria › Design code….
+/// Project › Criteria › Design code….
 pub const DESIGN_CODE: (&str, &str) = ("user-guide/design-codes", "the-design-code-window");
 /// File › Plugins › Plugin manager › Presets….
 pub const PRESETS: (&str, &str) = ("user-guide/design-codes", "presets-of-a-plugin");
 /// A section's Properties › Sagging.
 pub const SAGGING: (&str, &str) = ("user-guide/sagging", "the-sagging-panel");
-/// Line › Sections › Wire colours from a plugin….
+/// Project › Sections › Wire colours from a plugin….
 pub const WIRE_COLOURS: (&str, &str) = ("user-guide/wire-colours", "wire-colours-from-a-plugin");
 
 /// Every window's page and section, with the window's title (tests).
@@ -121,7 +121,7 @@ mod tests {
         assert!(said.contains(anchor), "{title}: {said}");
     }
 
-    /// Each window of the Line › Criteria and View menus opens its own
+    /// Each window of the Project › Criteria and View menus opens its own
     /// section with its **`title`: user guide ↗**.
     #[test]
     fn each_window_s_user_guide_opens_its_section() {

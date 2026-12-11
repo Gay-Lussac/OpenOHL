@@ -272,7 +272,7 @@ pub const NOMINAL_VOLTAGE_LABEL: &str = "the system's nominal — not on the saf
 pub const NOMINAL_VOLTAGE_HELP: &str = "No highest operating voltage is given for this system and \
      none is typed here: the field is computed at the nominal voltage. The highest operating \
      voltage gives a higher field, in proportion — the result says NOT ON THE SAFE SIDE. Give \
-     it in Line › Sections › Electrical systems (max kV), or type the voltage here.";
+     it in Project › Sections › Electrical systems (max kV), or type the voltage here.";
 
 /// What the grid says of a circuit at its system's highest operating
 /// voltage.
@@ -1401,7 +1401,7 @@ impl ElectricFieldWindow {
                     Some("no weather case in the model".to_owned())
                 } else if circuits.is_empty() {
                     Some(
-                        "no circuit: assign the systems (Line › Sections › Electrical systems)"
+                        "no circuit: assign the systems (Project › Sections › Electrical systems)"
                             .to_owned(),
                     )
                 } else if !circuits
@@ -1554,7 +1554,7 @@ impl ElectricFieldWindow {
         if circuits.is_empty() {
             ui.label(
                 egui::RichText::new(
-                    "No section carries a system's phase: assign the systems (Line › Electrical \
+                    "No section carries a system's phase: assign the systems (Project › Electrical \
                      systems) to get circuits.",
                 )
                 .color(ui.visuals().warn_fg_color),

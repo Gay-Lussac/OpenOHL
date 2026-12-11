@@ -45,7 +45,7 @@ pub(super) fn file_entries(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
             )
             .on_hover_text(
                 "Another program's project (a project plugin reads it) brought into this \
-                 project: into the line you work on or a new project line, its routes this \
+                 project: into the line you work on or a new branch, its routes this \
                  project's or new, what appears in both settled one by one",
             )
             .clicked()
@@ -264,7 +264,8 @@ pub(super) fn plans_menu(ui: &mut egui::Ui, r: &mut Ready) {
 
 /// The menus after File, by task (OHL-Design UI review,
 /// 2026-10-26): Edit (with Snap and Tools), View (pages, cases shown,
-/// layers, UI scale), Line (Terrain, Structures, Sections, Criteria),
+/// layers, UI scale), Project (Terrain, Structures, Sections, Criteria;
+/// named Line until 2026-12-11),
 /// Checks, Plans & sheets, Versions, Help (the plugins in File).
 /// Commands go to `out`.
 pub(super) fn menus(
@@ -280,9 +281,11 @@ pub(super) fn menus(
     crate::menu::options_menu(ui, "View", |ui| {
         view_menu(ui, r, dock, out, customize, ui_scale)
     });
-    // The line's data by task (OHL-Design UI review, 2026-10-26):
-    // terrain, structures, sections, criteria.
-    ui.menu_button("Line", |ui| line_menu(ui, r, out));
+    // The project's data by task (OHL-Design UI review, 2026-10-26):
+    // terrain, structures, sections, criteria. Named Project since
+    // 2026-12-11 (decided: a project may hold several routes, or parts of
+    // them, as the exports made give it), Line before.
+    ui.menu_button("Project", |ui| line_menu(ui, r, out));
     ui.menu_button("Checks", |ui| checks_menu(ui, r, out));
     ui.menu_button("Plans & sheets", |ui| plans_menu(ui, r));
     crate::menu::options_menu(ui, "Versions", |ui| versions_menu(ui, r));
@@ -483,7 +486,8 @@ fn view_menu(
     }
 }
 
-/// Line: the line's data by task — Terrain, Structures, Sections, Criteria.
+/// Project: the project's data by task — Terrain, Structures, Sections,
+/// Criteria (the menu was named Line until 2026-12-11).
 fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
     crate::menu::options_menu(ui, "Terrain", |ui| terrain_menu(ui, r, out));
     ui.menu_button("Structures", |ui| {
@@ -569,7 +573,9 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         ui.separator();
         if ui
             .button("Spot structures…")
-            .on_hover_text("The least-cost structures along a route (proposal saved as a new line)")
+            .on_hover_text(
+                "The least-cost structures along a route (proposal saved as a new line file)",
+            )
             .clicked()
         {
             r.spot.open(&r.model);
@@ -661,7 +667,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 ui.close();
             }
             item(ui, Command::Library(LibraryKind::WeatherCases), out);
-            // The load cases and their groups: Line › Structures
+            // The load cases and their groups: Project › Structures
             // (2026-11-15).
             if ui
                 .button("Creep-Stretch…")
@@ -688,7 +694,8 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
             if ui
                 .button("Calculation options…")
                 .on_hover_text(
-                    "How the calculations are done for the whole line: what of the jumpers the \
+                    "How the calculations are done in this project (a route with parameters of its \
+                     own: on it, Parameters per route): what of the jumpers the \
                      sections carry at their clamps",
                 )
                 .clicked()
@@ -712,7 +719,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 .button("Parameters per route…")
                 .on_hover_text(
                     "Which routes carry parameters of their own (their sections solved and \
-                     checked under them) and which take the line's",
+                     checked under them) and which take the project's",
                 )
                 .clicked()
             {
@@ -744,7 +751,7 @@ fn checks_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
     if ui
         .button("Performed checks…")
         .on_hover_text(
-            "The library of the checks saved on this project line: whether the line changed \
+            "The library of the checks saved on this branch: whether the line changed \
                  since, status, note; open one again, export, import",
         )
         .clicked()
@@ -758,7 +765,7 @@ fn checks_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         .button("Compute structure loads")
         .on_hover_text(
             "Opens the Structure loads window: the loads on the structures at every attachment \
-             and their usage, in the load cases their groups give them (Line › Structures › \
+             and their usage, in the load cases their groups give them (Project › Structures › \
              Load cases…); nothing is computed until you press Run",
         )
         .clicked()

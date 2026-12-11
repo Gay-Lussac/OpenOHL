@@ -107,7 +107,7 @@ pub fn section_temperatures(
                 (Some(_), Current::Given(i)) => Ok(i),
                 (Some(k), Current::Line) => line.systems[k].current_a.ok_or_else(|| {
                     format!(
-                        "system {} gives no operating current (Line › Sections › Electrical systems, \"A\")",
+                        "system {} gives no operating current (Project › Sections › Electrical systems, \"A\")",
                         line.systems[k].id
                     )
                 }),

@@ -43,7 +43,7 @@ pub struct Choice {
     /// **Structures flexible** (calculation level 3, plan of 2026-11-15,
     /// phases 4 and 5; in active development): the loads and usage the
     /// larger of the rigid and the coupled solve's. None (the default):
-    /// as the line's setting (Line › Criteria › Calculation options);
+    /// as the line's setting (Project › Criteria › Calculation options);
     /// `true` / `false`: this window's runs ticked or unticked whatever
     /// the line says (a project kept before 2026-11-16 wrote `true` only,
     /// read as ticked here).

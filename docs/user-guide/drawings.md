@@ -220,7 +220,7 @@ rotation is the angle between the line and the elevation's height.
 
 ## Drawings and orthophotos under the plan
 
-The project's DXF drawings and orthophotos (Line › Terrain › Backgrounds) can
+The project's DXF drawings and orthophotos (Project › Terrain › Backgrounds) can
 lie under the sheets' plan, **straightened along the line** like the
 wires and the structures: the drawings' lines on the layer
 `OHL_BACKGROUND_DRAWINGS`, the orthophoto resampled into each sheet's

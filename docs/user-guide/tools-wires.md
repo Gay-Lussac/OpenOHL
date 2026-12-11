@@ -197,7 +197,7 @@ For an **object** ([The objects](../theory/line-objects.md#the-objects)):
 - The objects are drawn on the wires by their shape; a bare point as a
   small blue cross, a spread as an orange stretch. On a bundle a clamp is
   drawn on every subconductor (a body too, when ticked *per
-  subconductor*). They are listed in Line › Sections › Span points and
+  subconductor*). They are listed in Project › Sections › Span points and
   loads.
 - A jumper does not start from a spacer clamp, and a spacer does not end
   on a tap clamp: each is refused, saying why.

@@ -1,6 +1,6 @@
 # Terrain surfaces (TIN)
 
-**Line › Terrain › Terrain surfaces (TIN)…** keeps the project's terrain
+**Project › Terrain › Terrain surfaces (TIN)…** keeps the project's terrain
 surfaces — TINs, *triangulated irregular networks* — by name, compressed
 in the project file: it imports them from files, builds them from the
 LiDAR ground classes, chooses the one that is **the ground**, shows

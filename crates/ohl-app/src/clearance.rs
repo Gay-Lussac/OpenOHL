@@ -975,7 +975,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
             "Section(s) {} on routes of different parameters: checked again under {words} — \
              the line's other wires within the rules' reach read as targets, solved under the \
              same parameters; the findings under each set listed, the worst governs (the safe \
-             side; Line › Criteria › Parameters per route).",
+             side; Project › Criteria › Parameters per route).",
             again.join(", ")
         ));
     }

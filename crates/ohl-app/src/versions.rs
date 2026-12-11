@@ -8,10 +8,11 @@
 //! and Versions › Changes since the last commit (its Changes page, the
 //! line's last revision compared with the working state).
 //!
-//! - **History**: the revisions, newest first, with their project lines
-//!   (the branches of the version control) and tags; commit the working
-//!   state with a message; make, work on, protect and delete lines; tag,
-//!   start a line from or revert a revision.
+//! - **History**: the revisions, newest first, with their branches (the
+//!   project lines; Versions › History › By change…) and tags; commit the
+//!   working state with a message; work on, protect and delete branches;
+//!   tag, start a branch from or revert a revision (a branch made on the
+//!   Routes page since R6a: one place, Versions › New branch…).
 //! - **Changes**: what differs between two revisions (or a revision and
 //!   the working state), field by field, and its engineering impact in the
 //!   weather case shown.
@@ -104,10 +105,11 @@ pub struct VersionsWindow {
     pub open: bool,
     page: Page,
     serial: u64,
-    /// A project line to work on (asked from the list of lines).
+    /// A branch to work on (asked from the list of branches).
     switch_to: Option<String>,
-    /// A revision to start a project line from: its id and what it is in
-    /// words (the New project line window asks for the name).
+    /// A revision to start a branch from: its id and what it is in words
+    /// (the Routes page's New branch, or in a project without route
+    /// histories the New branch window, asks for the name).
     new_line_at: Option<(String, String)>,
     /// The commit message is given the keyboard (Versions › Commit).
     focus_message: bool,
@@ -116,7 +118,6 @@ pub struct VersionsWindow {
     compare_now: bool,
     snapshot: Option<Snapshot>,
     message: String,
-    new_branch: String,
     new_tag: String,
     tag_note: String,
     tag_at: Option<String>,
@@ -230,8 +231,12 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     if let Some(name) = w.switch_to.take() {
         r.switch_line(&name);
     }
-    // Asked as the working tree asks: the name, then Create.
-    if let Some((id, words)) = w.new_line_at.take() {
+    // A branch from a revision: the Routes page's New branch (its routes
+    // the working set's), or without route histories asked as the working
+    // tree asks: the name, then Create.
+    if let Some((id, words)) = w.new_line_at.take()
+        && !crate::versions_routes::open_new_branch(r, &mut w, &id)
+    {
         let names: Vec<String> = w
             .snapshot
             .iter()
@@ -369,11 +374,23 @@ fn settle_window(
 }
 
 impl VersionsWindow {
-    /// Shows page `page` (tests).
-    #[cfg(test)]
+    /// Shows page `page` (the Versions menu's entries).
     pub(crate) fn show_page(&mut self, page: Page) {
         self.open = true;
         self.page = page;
+    }
+
+    /// The page shown (tests).
+    #[cfg(test)]
+    pub(crate) fn page(&self) -> Page {
+        self.page
+    }
+
+    /// Shows the Routes page's part `part` (the Versions menu's entries;
+    /// O17 R6a).
+    pub(crate) fn show_routes(&mut self, part: crate::versions_routes::Part) {
+        self.show_page(Page::Routes);
+        self.routes.part = part;
     }
 
     /// Versions › Commit: the History page, the message field ready.
@@ -415,7 +432,7 @@ impl VersionsWindow {
                 Ok(st) => {
                     let head = match &st.head {
                         Head::Branch(b) => format!(
-                            "On project line {b}{}",
+                            "On branch {b}{}",
                             st.revision
                                 .as_deref()
                                 .map(|r| format!(" at {}", short(r)))
@@ -488,7 +505,7 @@ impl VersionsWindow {
         };
         self.commit_row(ui, can_edit, ops);
         ui.add_space(4.0);
-        ui.label(egui::RichText::new("Project lines and tags").strong());
+        ui.label(egui::RichText::new("Branches and tags").strong());
         egui::Grid::new("version-refs")
             .striped(true)
             .spacing([10.0, 3.0])
@@ -500,7 +517,6 @@ impl VersionsWindow {
                 }
             });
         self.deleting_ui(ui, ops);
-        self.new_line_row(ui, can_edit && head_rev.is_some(), ops);
         self.tag_ui(ui, ops);
         ui.add_space(4.0);
         let all = snap.revisions.len();
@@ -549,9 +565,7 @@ impl VersionsWindow {
                 }
                 if ui
                     .add_enabled(!self.message.trim().is_empty(), egui::Button::new("Commit"))
-                    .on_hover_text(
-                        "Record the line and its libraries as a revision of this project line",
-                    )
+                    .on_hover_text("Record the line and its libraries as a revision of this branch")
                     .on_disabled_hover_text("Say first what changed and why (the message)")
                     .clicked()
                 {
@@ -576,7 +590,7 @@ impl VersionsWindow {
         ops: &mut Vec<(String, Op)>,
     ) {
         let kind = match x.kind {
-            RefKind::Branch => "line",
+            RefKind::Branch => "branch",
             RefKind::Tag => "tag",
         };
         let name = if current {
@@ -595,8 +609,8 @@ impl VersionsWindow {
                     && ui
                         .small_button("Work on it")
                         .on_hover_text(
-                            "Your edits go to this project line from now on (no \
-                             line changes; also Versions › Project lines…)",
+                            "Your edits go to this branch from now on (nothing \
+                             changes; also Versions › Branches…)",
                         )
                         .clicked()
                 {
@@ -610,7 +624,7 @@ impl VersionsWindow {
                         .changed()
                     {
                         ops.push((
-                            format!("project line {} protection", x.name),
+                            format!("branch {} protection", x.name),
                             Op::ProtectBranch {
                                 name: x.name.clone(),
                                 protected: p,
@@ -671,39 +685,6 @@ impl VersionsWindow {
                 self.deleting = None;
             }
         }
-    }
-
-    /// A new project line at the last commit of the line worked on.
-    fn new_line_row(&mut self, ui: &mut egui::Ui, enabled: bool, ops: &mut Vec<(String, Op)>) {
-        ui.add_enabled_ui(enabled, |ui| {
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.new_branch)
-                        .hint_text("new project line, e.g. alternative B")
-                        .desired_width(220.0),
-                );
-                if ui
-                    .add_enabled(
-                        !self.new_branch.trim().is_empty(),
-                        egui::Button::new("New line at the last commit"),
-                    )
-                    .on_hover_text(
-                        "A project line starting at the last revision of the line you work on: \
-                         uncommitted changes are not copied (Versions › New line from … copies \
-                         the line as it is now). You keep working on this line; choose the new \
-                         one with Work on it, or in Versions › Project lines…",
-                    )
-                    .on_disabled_hover_text("Name the new line first; a line without a commit has no revision to start from")
-                    .clicked()
-                {
-                    let name = std::mem::take(&mut self.new_branch);
-                    ops.push((
-                        format!("project line {name} made"),
-                        Op::CreateBranch { name, at: None },
-                    ));
-                }
-            });
-        });
     }
 
     /// The tag being made at a revision: its name and note.
@@ -810,11 +791,13 @@ impl VersionsWindow {
                 }
                 if !here
                     && ui
-                        .small_button("New line from it…")
+                        .small_button("New branch from it…")
                         .on_hover_text(
-                            "A project line starting from this revision: \
-                             its name is asked, then you choose it in \
-                             Versions › Project lines…",
+                            "A branch starting from this revision: over the routes \
+                             ticked on the Routes page (your working set's at first; \
+                             Versions › New branch…), or covering every route in a \
+                             project without route histories; you choose it in \
+                             Versions › Branches…",
                         )
                         .clicked()
                 {
@@ -854,8 +837,8 @@ impl VersionsWindow {
         };
         weak(
             ui,
-            "Compare two revisions (a project line, tag or revision id). \"From\" empty: the last \
-             commit of the line you work on; \"To\" empty: its working state.",
+            "Compare two revisions (a branch, tag or revision id). \"From\" empty: the last \
+             commit of the branch you work on; \"To\" empty: its working state.",
         );
         ui.horizontal(|ui| {
             ui.label("From");
@@ -954,7 +937,7 @@ impl VersionsWindow {
         weak(
             ui,
             format!(
-                "Brings the changes of a project line, a tag or a revision into the line you \
+                "Brings the changes of a branch, a tag or a revision into the branch you \
                  work on ({current}): changes to different objects combine by themselves; where \
                  both changed the same object, choose which to keep. Uncommitted work is not \
                  recorded for you here (Versions › Bring in changes… does that, for a project \
@@ -985,7 +968,7 @@ impl VersionsWindow {
                 "merge-other",
                 &mut self.other,
                 snap,
-                "project line, tag or revision",
+                "branch, tag or revision",
             );
             let other = self.other.trim();
             if ui
@@ -995,7 +978,7 @@ impl VersionsWindow {
                      object; nothing is changed. What was settled for another line, tag or \
                      revision is dropped",
                 )
-                .on_disabled_hover_text("Name a project line, a tag or a revision first")
+                .on_disabled_hover_text("Name a branch, a tag or a revision first")
                 .clicked()
             {
                 let source = Source::Merge {
@@ -1333,7 +1316,7 @@ fn deletion(s: &ohl_session::Session, name: &str) -> Result<(RefDeletion, bool),
 fn deletion_text(d: &RefDeletion, uncommitted: bool) -> String {
     let at = d.revision.as_deref().map(short).unwrap_or("no revision");
     let mut out = match d.kind {
-        RefKind::Branch => format!("Delete project line \"{}\" (at {at})?", d.name),
+        RefKind::Branch => format!("Delete branch \"{}\" (at {at})?", d.name),
         RefKind::Tag => format!("Delete tag \"{}\" (at {at})?", d.name),
     };
     if d.kind == RefKind::Branch {
@@ -1357,7 +1340,7 @@ fn deletion_text(d: &RefDeletion, uncommitted: bool) -> String {
     out
 }
 
-/// A text field with a menu of the project lines and tags.
+/// A text field with a menu of the branches and tags.
 fn ref_combo(ui: &mut egui::Ui, id: &str, text: &mut String, snap: &Snapshot, hint: &str) {
     ui.add(
         egui::TextEdit::singleline(text)

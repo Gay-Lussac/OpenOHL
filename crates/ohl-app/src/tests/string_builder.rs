@@ -56,7 +56,7 @@ pub(crate) fn project_with_assemblies(name: &str) -> model::Model {
     )
 }
 
-/// Line › Structures › String builder… opens the window on the selected
+/// Project › Structures › String builder… opens the window on the selected
 /// string's assembly ([`project_with_assemblies`]); a preset and a
 /// grading ring (a torus, INVENTED sizes) added with their buttons, the
 /// preview drawn; Save writes the assembly's file (version 5, the torus in

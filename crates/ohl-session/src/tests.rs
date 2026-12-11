@@ -2456,7 +2456,7 @@ fn local_winds_are_one_command_each() {
     assert!(s.apply("ana", none).is_err());
 }
 
-/// How the spans take their structures' local conditions (Line ›
+/// How the spans take their structures' local conditions (Project ›
 /// Criteria › Calculation options, decided 2026-11-03): one command, kept
 /// in the project (read back), undone and redone; a structure's local
 /// conditions put like any edit of it.

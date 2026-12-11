@@ -1,6 +1,6 @@
 # Default values
 
-*Built, in active development (not approved yet).* **Line › Criteria ›
+*Built, in active development (not approved yet).* **Project › Criteria ›
 Default values…** in OHL-Design: the values **new objects start with**
 in this project, and the values **the calculations take where an
 object, a wire type, a weather or ambient case or a rule file gives none

@@ -27,7 +27,7 @@ cases of its structure groups of the line's load case library, with the
 library's factors, read-only here ([The line's load cases: the
 library](structure-loads.md#the-lines-load-cases-the-library); [Load cases
 per group](load-cases-per-group.md)) — and **nothing else** since
-2026-11-15 (decided: the weather cases once sent unfactored from Line ›
+2026-11-15 (decided: the weather cases once sent unfactored from Project ›
 Criteria › Loads for structures are gone; [How load cases reach a
 structure](load-cases-to-structures.md) shows the whole flow). The
 structure's own (extra) load cases described here take the **unfactored**

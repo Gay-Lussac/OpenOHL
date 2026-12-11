@@ -16,7 +16,7 @@ git (DESIGN_GOALS §7, [ADR-0010](../adr/0010-version-control.md)):
   conflicting changes are listed and settled one by one;
 - **revert** makes a revision undoing another's changes.
 
-The operation log (`ohl project log`, Versions › Operation log…) still records every
+The operation log (`ohl project log`, Versions › History › Operation log…) still records every
 command; revisions are the named states between them.
 
 ## The working state
@@ -28,7 +28,7 @@ logged, undoable per user and per line). A **commit** records it as a
 revision of that branch. **Check out** chooses the line you work on: nothing
 changes, uncommitted work stays on its line. A tag or revision is not worked
 on directly: make a line from it (`branch NAME --at TAG`). In the desktop
-app, the line you work on is chosen per user (Versions › Project lines…); on
+app, the line you work on is chosen per user (Versions › Branches…); on
 the command line, `checkout` also sets the line the file opens on.
 
 In server mode every user works on their own line; a merge changes the line
@@ -483,28 +483,41 @@ other's.
 
 ## In the desktop app
 
-The top of the **Versions** menu says which project line you work on and
-how many changes are not committed on it; the status bar says the same
-(**line: *name***, with a dot • while there are uncommitted changes; click
-it to commit). **Versions › Commit…** and **Changes since the last
-commit…** open the window below on its History and Changes pages; the
-whole menu is listed in [Project lines and stages](project-lines.md#the-versions-menu).
+The top of the **Versions** menu says which branch you work on, the
+routes it covers and how many changes are not committed on it — *Working
+on: branch works (routes A, B) · 3 uncommitted changes*; the status bar
+says the same (**branch: *name* (*routes*)**, with a dot • while there
+are uncommitted changes; click it to commit). **Versions › Commit…** and
+**Changes since the last commit…** open the window below on its History
+and Changes pages; the whole menu is listed in [Branches and
+stages](project-lines.md#the-versions-menu).
 
-In the app's texts a branch is called a **project line**: each branch is
-one.
+**Branches over routes in the menu** (O17, R6a; built 2026-12-11, in
+active development, not approved yet). Since 2026-12-11 the app's texts
+call every project line a **branch**: *main* (the mains of every route),
+a **branch over routes** (the routes it covers named), or a project line
+made before branches over routes (*every route*). The Versions menu
+reads as the work on branches over routes, one entry per action, each
+opening the one place that does it: **Branches…**, **New branch…** (the
+Routes page's New branch, its routes your working set's), **Widen to
+route…**, **What this branch changes…**, **Bring in changes…**, **Submit
+for review…**, **Merge…**, **Members and rights…** (the Routes page with
+the branch you work on chosen), **History ›** **By route…**, **By
+change…**, **By branch…**, **Operation log…**, and **Tags…** (each
+route's tags). The menu's table is in [Branches and
+stages](project-lines.md#the-versions-menu).
 
-**Versions › Revisions, tags and reviews…** opens the version window:
+**Versions › History › By change…** opens the version window:
 
 - **History**: the revisions newest first (○ a revision, ◎ a merge), with
-  their project lines and tags — the newest 500 when there are more, said
-  above the list; **Commit** with a message; the lines with *Work on it*
-  (the project line you edit), *protect* (admins) and *Delete…* (asks
-  again, saying what goes with it: whether the line has uncommitted
-  changes, its open reviews); *New line at the last commit* (a line
-  starting at the last revision of the line you work on, without its
-  uncommitted changes — **Versions › New line from …** copies the line as
-  it is now); per revision *Diff*, *Tag…*, *New line from it…* (asks for
-  the name) and *Revert…* (a window shows what undoing the revision
+  their branches and tags — the newest 500 when there are more, said
+  above the list; **Commit** with a message; the branches with *Work on
+  it* (the branch you edit), *protect* (admins) and *Delete…* (asks
+  again, saying what goes with it: whether the branch has uncommitted
+  changes, its open reviews); per revision *Diff*, *Tag…*, *New branch
+  from it…* (the Routes page's New branch made from that revision; in a
+  project without route histories the New branch window asks for the
+  name) and *Revert…* (a window shows what undoing the revision
   changes, with the conflicts to settle where its objects were changed
   again since; **Revert** there makes it — refused with uncommitted work).
 - **Changes**: two revisions (or a revision and the working state) compared
@@ -543,12 +556,13 @@ again.
 
 ### The Revisions, tags and reviews window
 
-![The Revisions, tags and reviews window on its History page: the user guide button; On project line main at a revision — nothing to commit, Refresh; the pages History, Changes, Merge, Reviews, Rights; the commit message and Commit; Project lines and tags with Work on it, protect and Delete…; New line at the last commit; Revisions with Diff, Tag…, New line from it… and Revert…](../images/project/versions-history.png)
+![The Revisions, tags and reviews window on its History page: the user guide button; On branch main at a revision — nothing to commit, Refresh; the pages History, Changes, Merge, Reviews, Rights, Routes; the commit message and Commit; Branches and tags with Work on it, protect and Delete…; Revisions with Diff, Tag…, New branch from it… and Revert…](../images/project/versions-history.png)
 
-**Versions › Revisions, tags and reviews…** (also **Commit…** and
-**Changes since the last commit…**). At its top, every page:
+**Versions › History › By change…** (also **Commit…**, **Changes since
+the last commit…**, and on the Routes page the entries of the branch you
+work on). At its top, every page:
 **Revisions, tags and reviews: user guide ↗** (the section of the page
-shown), then where you are — *On project line* ***name*** *at* ***revision***
+shown), then where you are — *On branch* ***name*** *at* ***revision***
 (or *no revision yet*), *— nothing to commit* or *— uncommitted:* what —
 and **Refresh** (read the history again). Then the six pages. Nothing in
 this window is computed but the **Engineering impact**; what each button
@@ -559,10 +573,9 @@ writes into the project file is said in its row. It needs a project file
 
 | Control | What it does, and what is kept |
 |---|---|
-| the message field, **Commit** | *Why: raised T12 by 3 m for the road crossing*: **Commit** records the line you work on and its library files as a revision of its project line, with you, the time and the message (greyed out without a message, or read-only). The working state is unchanged. |
-| **Project lines and tags** (a row each: kind, name, revision, *protected*, note) | The line you work on is *(current)*. **Work on it**: that line becomes the one you edit (nothing changes; your uncommitted work stays on its line). **protect** (admins): changed only by admins or approved reviews. **Delete…** (not on the line you work on; who may is [Who may do what](project-lines.md#who-may-do-what)): says what goes with it — uncommitted changes, open reviews — then **Delete** or **Cancel**; its revisions stay in the project (other lines and tags may hold them). |
-| the name field, **New line at the last commit** | A project line starting at the last revision of the line you work on (uncommitted changes not copied); you keep working on yours. |
-| **Revisions** (*n*; the newest 500 shown) | Newest first: ○ a revision, ◎ a merge (its parents on hover), its lines and tags, time, author, message. **Diff**: the Changes page against its first parent. **Tag…**: a name (*IFC rev B*) and a note, then **Tag**. **New line from it…**: the New project line window, at that revision. **Revert…**: the [Revert a revision](#merge-a-review-and-revert-a-revision) window (not on the first revision). |
+| the message field, **Commit** | *Why: raised T12 by 3 m for the road crossing*: **Commit** records the branch you work on and its library files as a revision of its branch, with you, the time and the message (greyed out without a message, or read-only). The working state is unchanged. |
+| **Branches and tags** (a row each: kind, name, revision, *protected*, note) | The branch you work on is *(current)*. **Work on it**: that branch becomes the one you edit (nothing changes; your uncommitted work stays on its branch). **protect** (admins): changed only by admins or approved reviews. **Delete…** (not on the branch you work on; who may is [Who may do what](project-lines.md#who-may-do-what)): says what goes with it — uncommitted changes, open reviews — then **Delete** or **Cancel**; its revisions stay in the project (other branches and tags may hold them). |
+| **Revisions** (*n*; the newest 500 shown) | Newest first: ○ a revision, ◎ a merge (its parents on hover), its branches and tags, time, author, message. **Diff**: the Changes page against its first parent. **Tag…**: a name (*IFC rev B*) and a note, then **Tag**. **New branch from it…**: the Routes page's **New branch**, made from that revision, its routes your working set's (in a project without route histories: the New branch window, at that revision). **Revert…**: the [Revert a revision](#merge-a-review-and-revert-a-revision) window (not on the first revision). |
 
 #### The Changes page
 
@@ -706,18 +719,18 @@ or nothing:
 
 ### The Operation log window
 
-![The Operation log window: its user guide button; the number of entries and what Reverse and Back to here do; the table #, time (UTC), user, line, kind, what, with Reverse and Back to here per row; worked on stage 1, Reverse greyed out on the entries of main](../images/project/operation-log.png)
+![The Operation log window: its user guide button; the number of entries and what Reverse and Back to here do; the table #, time (UTC), user, branch, kind, what, with Reverse and Back to here per row; worked on stage 1, Reverse greyed out on the entries of main](../images/project/operation-log.png)
 
-**Versions › Operation log…**: every command made on the project, newest
+**Versions › History › Operation log…**: every command made on the project, newest
 first (the newest 1000), each with its number, time (UTC), user, the
-**project line** it changed, kind and what it did (a note, or the
+**branch** it changed, kind and what it did (a note, or the
 objects it touched), *(reversed by #n)* when it was. The log is the
-project's: it lists every project line's entries. **Operation log: user guide ↗** at its top opens this section.
+project's: it lists every branch's entries. **Operation log: user guide ↗** at its top opens this section.
 
 | Control | Who | What it does |
 |---|---|---|
-| **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Greyed out on an entry of another project line than the one you work on, its hover saying so (work on that line — [Project lines](project-lines.md#the-project-lines-window) — to reverse it); not shown on an entry reversed already. Refused for an import and a move into another coordinate system, and when an object it changed was changed again since (undo those first). |
-| **Back to here** | admins | Brings the line back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. |
+| **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Greyed out on an entry of another branch than the one you work on, its hover saying so (work on that branch — [Branches](project-lines.md#the-branches-window) — to reverse it); not shown on an entry reversed already. Refused for an import and a move into another coordinate system, and when an object it changed was changed again since (undo those first). |
+| **Back to here** | admins | Brings the branch back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. |
 
 Nothing is ever taken out of the log: a reverse is an entry of its own.
 Revisions are the named states between the entries (above).

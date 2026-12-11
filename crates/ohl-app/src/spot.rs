@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Structures › Spot structures: the least-cost structures along a route of the
+//! Project › Structures › Spot structures: the least-cost structures along a route of the
 //! model ([`ohl_spotting`]) on the model's ground, from its structure types
 //! and a cost file, computed in the background (cancellable). The proposal
 //! is listed and saved as a new line file; the model is not changed.
@@ -135,13 +135,13 @@ impl SpotWindow {
         let fail = |m: &str| Some(Err(m.to_owned()));
         let Some(ground) = model.ground.clone() else {
             self.result = fail(
-                "no ground: import survey data or a surface first (Line › Terrain › Terrain surfaces (TIN)…)",
+                "no ground: import survey data or a surface first (Project › Terrain › Terrain surfaces (TIN)…)",
             );
             return;
         };
         let Some((types, insulators)) = model.types.clone() else {
             self.result = fail(
-                "no structure types: the line uses none (Line › Structures › Structure library)",
+                "no structure types: the line uses none (Project › Structures › Structure library)",
             );
             return;
         };

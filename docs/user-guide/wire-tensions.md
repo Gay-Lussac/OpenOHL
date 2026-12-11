@@ -213,7 +213,7 @@ string rules and the other tables of a file are not used here.
 ## At calculation level 3
 
 With the line's **structures in the wire solve** set to *linear
-stiffness* (Line › Criteria › Calculation options; built, in active
+stiffness* (Project › Criteria › Calculation options; built, in active
 development), each weather case of the rules is solved twice — rigid,
 and with each structure that has a model as a linear stiffness at its
 attachment points — and **each span keeps the larger tension of the

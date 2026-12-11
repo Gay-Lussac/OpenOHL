@@ -551,7 +551,7 @@ pub const HELP: &str = "Each section's own case (Sections table): one case in wh
     neither is drawn in the line's case (the first case shown for the whole line), listed. \
     Its further display cases are drawn beside it, each a case of its own.\n\nSolved once for \
     the whole line with the structures at the line's calculation level (3, or 4 when Full \
-    structures is chosen in Line › Criteria › Calculation options; a rigid line is solved at \
+    structures is chosen in Project › Criteria › Calculation options; a rigid line is solved at \
     level 3, as the reference state): the coupled solve of the reference state of the same \
     name, so a structure between a section at 26 °C and one at 33 °C deflects under both. \
     Solved in the background when shown (Apply): until it is first solved its sections are \

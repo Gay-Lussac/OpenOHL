@@ -1,4 +1,4 @@
-//! Line › Sections › Wire colours from a plugin… (decided 2026-10-27): a
+//! Project › Sections › Wire colours from a plugin… (decided 2026-10-27): a
 //! plugin's `wire-colours` export suggests a colour per circuit and phase
 //! (e.g. a utility's colour table by owner, voltage, frequency and phase);
 //! shown first, applied when asked as the sections' own colours; and its
@@ -259,7 +259,7 @@ fn swatch(ui: &mut egui::Ui, c: Option<&str>) {
     }
 }
 
-/// The window (Line › Sections › Wire colours from a plugin…).
+/// The window (Project › Sections › Wire colours from a plugin…).
 pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plugins) {
     if !r.wire_colours.open {
         return;

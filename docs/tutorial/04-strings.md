@@ -16,11 +16,11 @@ Enter](../images/tutorial/tutorial-set-numbers.svg)
 
 ## Steps
 
-1. Choose **Line › Structures › Display options** and tick **Wire
+1. Choose **Project › Structures › Display options** and tick **Wire
    points (label, set)** in the **3D** column.
 2. Click anywhere outside the menu to close it.
 
-   ![Line › Structures › Display options: Wire points (label, set)
+   ![Project › Structures › Display options: Wire points (label, set)
    ticked for 3D](../images/tutorial/tutorial-structure-display-options.png)
 
 3. Press **G** (Go to structure), choose **T2** and press **Enter**.

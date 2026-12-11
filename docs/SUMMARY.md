@@ -63,7 +63,7 @@
 - [Versions, branches and reviews](user-guide/versions.md)
   - [Project lines and stages](user-guide/project-lines.md)
 
-# Reference: OHL-Design — the ground (Line › Terrain)
+# Reference: OHL-Design — the ground (Project › Terrain)
 
 - [Terrain and ground clearance](user-guide/terrain.md)
   - [Terrain surfaces (TIN)](user-guide/terrain-surfaces.md)
@@ -71,7 +71,7 @@
   - [LiDAR points in OHL-Design](user-guide/lidar-points.md)
   - [Coordinate systems](user-guide/coordinates.md)
 
-# Reference: OHL-Design — wires and weather (Line › Sections, Line › Criteria)
+# Reference: OHL-Design — wires and weather (Project › Sections, Project › Criteria)
 
 - [Wire library files (.ohlw)](user-guide/wire-library.md)
   - [Sagging outputs](user-guide/sagging.md)
@@ -86,7 +86,7 @@
   - [Parameters per route](user-guide/route-parameters.md)
 - [Design codes](user-guide/design-codes.md)
 
-# Reference: OHL-Design — structures and loads (Line › Structures)
+# Reference: OHL-Design — structures and loads (Project › Structures)
 
 - [Structure and insulator libraries (.ohls, .ohli)](user-guide/structure-library.md)
   - [The structure screen](user-guide/structure-screen.md)

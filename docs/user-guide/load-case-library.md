@@ -1,7 +1,7 @@
 # The Load cases library
 
-*Built, in active development (not approved yet).* **Line › Structures ›
-Load cases…** in OHL-Design (until 2026-11-15 Line › Criteria › Load
+*Built, in active development (not approved yet).* **Project › Structures ›
+Load cases…** in OHL-Design (until 2026-11-15 Project › Criteria › Load
 cases library) edits the project's **load case file** (`.ohllc`): the
 cases the structures are checked in — the weather on the wires, the
 wires' condition, broken or removed wires, ice and wind on single spans,
@@ -201,7 +201,7 @@ load cases based on the location").
 | **search** | Filters the rows by id, station, type or the *how* text (type `rule` or a group's name). |
 | **All** / **None** / **Invert** | Act on the rows shown. A press dragged across rows gives them one state; shift-click a range. |
 | **Add the N selected** / **Remove the N selected** | The same for the structures selected in the Structures table or a view (Shift or Cmd/Ctrl + click for several). |
-| *Its own list: …* (grey) | e.g. *2 picked here (T2, T4), 1 excluded (T5) — also in Line › Structures › Load cases per group as "wind (own list)"*. |
+| *Its own list: …* (grey) | e.g. *2 picked here (T2, T4), 1 excluded (T5) — also in Project › Structures › Load cases per group as "wind (own list)"*. |
 
 Each change is **one step of Edit › Undo**, a change of the line (not of
 the `.ohllc` file: no Save needed); nothing is solved again (the case is

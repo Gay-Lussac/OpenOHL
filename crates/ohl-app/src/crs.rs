@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Terrain › Coordinate system: say which system the project's coordinates
+//! Project › Terrain › Coordinate system: say which system the project's coordinates
 //! are in and the vertical datum of its heights (Define), convert points
 //! between systems (Calculator), move the
 //! whole project into another system (Reproject, into a new project file).
@@ -290,7 +290,7 @@ fn row_hover(k: &ohl_crs::Known) -> String {
     )
 }
 
-/// Line › Terrain › Coordinate system › Define: the system the project's
+/// Project › Terrain › Coordinate system › Define: the system the project's
 /// coordinates are in and the vertical datum of its heights (nothing
 /// moves).
 #[derive(Debug, Clone, Default)]
@@ -349,7 +349,7 @@ pub fn describe_height_datum(model: &Model) -> String {
     }
 }
 
-/// Line › Terrain › Coordinate system › Calculator: points from one system to
+/// Project › Terrain › Coordinate system › Calculator: points from one system to
 /// another.
 #[derive(Debug, Clone)]
 pub struct Calculator {
@@ -435,7 +435,7 @@ pub fn convert(from: &str, to: &str, ellipsoidal: bool, input: &str) -> Result<S
     Ok(out.join("\n"))
 }
 
-/// Line › Terrain › Coordinate system › Reproject: the project moved into another
+/// Project › Terrain › Coordinate system › Reproject: the project moved into another
 /// system, written as a new project file.
 #[derive(Debug, Clone)]
 pub struct Reproject {
@@ -705,7 +705,7 @@ impl Windows {
                     let from = Crs::parse(&model.line.crs);
                     ui.label(
                         "Moves the whole project into another coordinate system — the working \
-                         line, the project lines saved, the terrain surfaces, the point clouds \
+                         line, the branches saved, the terrain surfaces, the point clouds \
                          and the DXF drawings — and writes it as a new project file; this one \
                          is not changed. Orthophotos are left out: import them again in the new \
                          system.",
@@ -715,7 +715,7 @@ impl Windows {
                     if from.is_err() {
                         ui.colored_label(
                             ui.visuals().error_fg_color,
-                            "The project's coordinate system is not defined: Line › Terrain › \
+                            "The project's coordinate system is not defined: Project › Terrain › \
                              Coordinate system › Define first",
                         );
                     }
@@ -892,7 +892,7 @@ pub fn reproject_file(
     ohl_session::Session::open(source)
         .and_then(|s| s.copy_to(path))
         .map_err(|e| e.to_string())?;
-    report("moving the project lines and the surfaces…".into(), 0.05);
+    report("moving the branches and the surfaces…".into(), 0.05);
     let mut session = ohl_session::Session::open(path).map_err(|e| e.to_string())?;
     let lines = session
         .reproject(user, to.name(), &moved)
@@ -926,7 +926,7 @@ pub fn reproject_file(
         .and_then(|s| s.checkpoint())
         .map_err(|e| e.to_string())?;
     Ok(format!(
-        "{} ➡ {}: {lines} project line(s), {surfaces} surface(s) and {} point \
+        "{} ➡ {}: {lines} branch(es), {surfaces} surface(s) and {} point \
          cloud(s) ({points} points) moved into {}. It opens when you close this window. Check \
          spans and stringing: grid distances change with the projection's scale.",
         ohl_crs::describe(from.name()),

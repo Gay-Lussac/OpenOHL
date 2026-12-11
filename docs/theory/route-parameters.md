@@ -223,7 +223,7 @@ modelled for), the envelope may miss the mixed state.
 > unsafe:* where one route's set is not admissible for the other route's
 > wire, neither solve of the envelope reproduces the coupled state, and a
 > tension, sag or load may be larger in it; *what makes it safe:* the
-> same parameters on the routes that meet (Line › Criteria › Parameters
+> same parameters on the routes that meet (Project › Criteria › Parameters
 > per route), or sets admissible for every wire at the junction.
 
 **Where the worst is kept:**

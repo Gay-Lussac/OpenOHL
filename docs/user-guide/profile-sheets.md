@@ -262,9 +262,9 @@ date, message and author; greyed without one).
 **Versions of the line, roles** — **This line**: its role (**as it is**,
 or a role of the template's `[roles]` or the usual ones — new, existing,
 to remove …): its pens. Each other project line drawn with it: its role,
-its label (`{name}`, `{voltage}`) and **×**; **Add a project line…**
+its label (`{name}`, `{voltage}`) and **×**; **Add a branch…**
 adds one (role *existing*). Without other project lines: *No other
-project line (Versions › Project lines)*.
+branch (Versions › Branches)*.
 
 **More of the template** — the template's own options, over its values:
 

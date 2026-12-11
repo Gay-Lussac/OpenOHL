@@ -28,7 +28,7 @@ from ([theory › Cross-sections](../theory/line-parameters.md#cross-sections)).
 *The window as it opens (Setup tab), on the electrical example's double
 circuit (`examples/electrical`).*
 
-**What it needs:** the sections' systems and phases (Line › Electrical
+**What it needs:** the sections' systems and phases (Project › Electrical
 systems; a section of no system is taken as an earthed earth wire), the
 wire types' electrical data (`[cable.electrical]`: AC resistance,
 geometric mean radius — [Wire library](wire-library.md#electrical-data-cableelectrical)),
