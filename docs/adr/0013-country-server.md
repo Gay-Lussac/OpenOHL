@@ -801,11 +801,40 @@ it proposes for this record:
   work on that branch only, capped by its giver's rights at each use;
   approvals per protected or built route (four eyes); a widening never
   extends a grant; the audit names the branch.
-- **Formats**: the desktop's session schema 7 (additive; route
+- **Formats**: the desktop's session schema 8 (additive; route
   histories derived from the old history, every old state rebuilt to the
-  bit; older builds refuse it) and a network schema step; the phases of
+  bit; older builds refuse it; the plan said 7, which C3's settings
+  objects took meanwhile) and a network schema step (10); the phases of
   *One country-wide model* reshaped: C4 on route revisions, C6 replaced,
   C8, C9 and C10 extended.
+
+**R1 built 2026-12-11** (route histories; in active development, not
+approved yet; [decision log](../development/decisions.md#2026-12-11-built-r1-of-the-versions-per-route-route-histories-o17)):
+`ohl_session::route_histories`. Every revision of the whole line is also
+**one change** of the route histories, written in its unit of work: a
+**route revision** for each route whose objects differ from the route's
+revision at the first parent — the route's objects as a split tree
+(always split, so a project file and a network's model make the same
+route revision ids), its parents (a merge: the route's revision on each
+side), author and message. What is on a route is counted from the
+revision's state alone — the shared towers' rules, a system or circuit on
+its sections' routes, a structure group on its structures', a circuit
+start on its structure's, an annotation on those of what it is attached
+to — so an object on several routes has an entry in each route's tree
+(its value stored once) and one change changes it on all of them. The
+rest — the line's settings, performed checks' reports, objects on no
+route — and the library files are **the model's own history** (route
+`""`). Each route's `main`, **tags per route** (made by who edits the
+route) and **network snapshots** (every route's main, taken by an admin;
+a tag of the whole line gives each route a tag and a snapshot of its
+name) are refs of their own. Revisions of before (a project of session
+schema 7 or older, a model of network schema 9, a bundle brought in)
+have their changes **derived** when opened, by the same rule — the same
+rows, id for id, as tested on random edits. Every revision **rebuilt**
+from its route revisions equals its tree, to the bit (`ohl project
+check-routes`). The log's routes are worked out from the route trees.
+The whole line's history, branches, merges and reviews are unchanged:
+branches over routes are R2. Session schema 8, network schema 10.
 
 ### Measured first
 

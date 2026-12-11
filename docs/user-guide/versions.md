@@ -144,6 +144,54 @@ branch (open reviews closed; revisions only on it stay in the file, reachable
 by id) and deletes it with `--confirm`. Tags are made with `ohl project tag`
 and deleted by admins (`--delete --confirm`).
 
+## Route histories
+
+*Built 2026-12-11, in active development (not approved yet); the first
+part of the versions per route (roadmap O17). Branches over routes and the
+desktop app's windows for them come later; today the history of the whole
+line above works as before.*
+
+Each **route** of the project keeps a history of its own beside the
+history of the whole line. Every commit, merge or revert makes a **route
+revision** on each route whose objects it changed — a structure moved on
+route `main` gives a revision of route `main` only; a tower shared by two
+routes (a Y connection, a portal ending two routes) is on both, so moving
+it gives a revision of each, made together as one change. A section, a
+jumper or a spacer is on the routes of its structures and sections, a
+circuit or a system on those of its sections, a structure group on those
+of its structures. What is on no route — the line's settings, the
+performed checks' reports — and the library files are kept in **the
+model's own history** (named `model` on the command line).
+
+```bash
+ohl project route-history example.ohl                    # each route's main and tags
+ohl project route-history example.ohl main               # route main's revisions, newest first
+ohl project route-history example.ohl main --objects     # … with the objects each changed
+ohl project route-history example.ohl main --log         # … with the edits (operation log) in each
+ohl project route-tag example.ohl main "issued for construction" --user tester
+ohl project snapshot example.ohl "before the works" --user tester   # admins: every route's main now
+ohl project snapshot example.ohl                         # list the snapshots
+ohl project check-routes example.ohl                     # every revision rebuilt from its routes
+```
+
+- In a route's history an object is **added** (new), **joined** (it was
+  on another route before — a tower that now also carries the other
+  route's wires), **changed**, **left** (it is on other routes only now)
+  or **deleted**.
+- A **route's tag** names one route's revision ("route B — issued for
+  construction"); it is made by who may edit the route (a designer, and
+  only on the routes of their working set if they have one) and read
+  back as `ROUTE:TAG`. A tag of the whole line (`ohl project tag`) also
+  tags every route with its name.
+- A **snapshot** names every route's main at one moment; only admins take
+  one. A tag of the whole line also makes a snapshot of its name.
+- `check-routes` rebuilds every revision of the whole line from its route
+  revisions and says whether each one equals it, to the bit.
+
+A project written by an earlier version has its route histories worked
+out from its history when it is opened (once; opened read-only, in memory
+only); from then on an earlier version refuses the project.
+
 ## Reviews
 
 ```bash
