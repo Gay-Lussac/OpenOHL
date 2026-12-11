@@ -841,11 +841,10 @@ impl MagneticFieldWindow {
                  circuit's field over its whole length (O17 phase W)",
         ));
         // Parameters per route (O17, C3): said.
-        neighbour_notes.extend(crate::route_parameters::several_note(
-            &model.line,
-            "the magnetic field",
-        ));
-        neighbour_notes.extend(crate::route_parameters::electrical_note(&model.line));
+        // Parameters per route (O17, C3's question 18): the field computed
+        // again under each set of the routes, the larger kept per span (its
+        // notes with the results); none: one set, as before.
+        let variants = crate::field_envelope::variants(&line);
         self.common.job.start_at(ctx, model.revision(), move || {
             progress.plan_steps(field_common::steps_planned(
                 &steps
@@ -878,7 +877,9 @@ impl MagneticFieldWindow {
             let mut field: Option<MagneticField> = None;
             let mut wires = None;
             let mut step_errors: Vec<String> = Vec::new();
-            for (what, s) in &steps {
+            // The steps that gave outputs (the envelope runs those).
+            let mut ok_steps: Vec<usize> = Vec::new();
+            for (si, (what, s)) in steps.iter().enumerate() {
                 // The engine steps through cuts and volumes itself.
                 if s.cuts.is_empty() && s.volumes.is_empty() {
                     progress.next_step(what.clone());
@@ -895,6 +896,7 @@ impl MagneticFieldWindow {
                         continue;
                     }
                 };
+                ok_steps.push(si);
                 if w.is_some() {
                     wires = w;
                 }
@@ -927,6 +929,67 @@ impl MagneticFieldWindow {
                 field
                     .notes
                     .insert(0, format!("NOT COMPUTED (the other outputs kept): {e}"));
+            }
+            // C3's question 18: the envelope over the routes' sets.
+            if let Some(v) = &variants {
+                use crate::field_envelope::Enveloped;
+                let mut taken = Vec::new();
+                let mut left_out: Vec<String> = Vec::new();
+                for (r, (name, li)) in v.runs.iter().enumerate() {
+                    if progress.cancel.load(Ordering::Relaxed) {
+                        return Err("stopped".into());
+                    }
+                    progress.set_stage(format!("the magnetic field under {name}"));
+                    let s = crate::model::Solved::as_shown(li, &library, case.clone());
+                    let (shapes_i, _) =
+                        crate::field_systems::compose(li, &library, s.shapes, &plan);
+                    let src_i = ohl_electrical::Sources {
+                        line: li,
+                        library: &library,
+                        shapes: &shapes_i,
+                        temperature: case.temperature,
+                        ground: g,
+                        jumpers: &s.jumpers,
+                    };
+                    // The same steps as above, so that each output meets its
+                    // own (by place); one failing: this set left out, said.
+                    let mut under: Option<MagneticField> = None;
+                    let mut failed: Option<String> = None;
+                    for &si in &ok_steps {
+                        let (what, st) = &steps[si];
+                        let f = match magnetic::run_keeping(&src_i, st, None) {
+                            Ok((f, _)) => f,
+                            Err(e) => {
+                                failed = Some(format!("{what}: {e}"));
+                                break;
+                            }
+                        };
+                        under = Some(match under {
+                            None => f,
+                            Some(mut all) => {
+                                all.profiles.extend(f.profiles);
+                                all.points.extend(f.points);
+                                all.cuts.extend(f.cuts);
+                                all.volumes.extend(f.volumes);
+                                all
+                            }
+                        });
+                    }
+                    match (failed, under) {
+                        (Some(e), _) => left_out.push(crate::field_envelope::left_out(name, &e)),
+                        (None, Some(f)) => taken.extend(field.take_larger(f, v, r, name)),
+                        (None, None) => {}
+                    }
+                }
+                progress.set_stage(String::new());
+                for n in v
+                    .notes("the magnetic field", &taken)
+                    .into_iter()
+                    .chain(left_out)
+                    .rev()
+                {
+                    field.notes.insert(0, n);
+                }
             }
             let work = progress.total.load(Ordering::Relaxed) as f64
                 * wires.as_ref().map_or(0, |w| w.count()) as f64;
