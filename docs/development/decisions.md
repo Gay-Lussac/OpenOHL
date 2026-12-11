@@ -8,6 +8,65 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the tables' copy and paste with a spreadsheet)
+
+The order decided 2026-11-14 puts the tables' copy, columns and paste
+after the post insulators, before the equivalence list O27–O39.
+*Built (2026-12-11):* every table's **Copy** gives the rows shown
+(filtered and sorted, the changes not applied included) with the column
+names on the first line, a tab between cells; **Paste…** opens a box
+taking rows copied from a spreadsheet: a first line naming columns
+(capitals and units ignored) places each column under its own, else the
+columns fill the table's in order; a row is the table's row whose leading
+cells it repeats (the id; a string's structure and label), else a new row
+where the table adds rows; only cells that can be typed are taken, an
+empty cell changes nothing; what is left out (columns not typed, unknown
+names, rows matching none or several) is said. Nothing is applied by
+pasting: the cells wait for Apply, one command, one undo, checked as if
+typed. The columns' part (hiding columns) is asked in the roadmap.
+
+## 2026-12-11 (built: a search in the library pages and the String builder, the line's entries first)
+
+- **Decision (2026-12-11):** "in insulator assemblies menu, it also.
+  needs a search possibility on the existing elements instead of just a
+  scrollable dropdown list. and also the list of existing assemblies
+  should have a space of his own given"; then "same for the structure
+  library but only a search bar not the space for the sturcture. also
+  the librry should be limited to the currently worked on line this is
+  also valid for the assemblies. or the other lines should be greyed out
+  after in the list and only findable through search"; then "okay just
+  add the serach bar for the assemblies, the table already plays the
+  role of the table i descirbed. maybe just put a link to the assemblies
+  table in the asseblies library too." The last words replace the first
+  ones' list of its own: the Insulator assemblies table is that list.
+- *Built (2026-12-11):* the file picker of every library page (wires,
+  insulator assemblies, structure types, weather and load cases) is a
+  drop-down with a **search** at its top, ready to type when it opens:
+  every word typed found anywhere in an entry's id, name and facts,
+  capitals or not; *k of n shown*; a search matching nothing says so.
+  Each file's line gives an assembly's or a structure type's `id — name`
+  with its kind and length or its count of attachment points, a file of
+  several its count of wire types or cases. The same search on the list
+  of a file's wire types or cases and on the String builder's
+  **Assembly** (`ohl_app::pick_list`, one helper).
+- *Built (2026-12-11):* the insulator assemblies, structure types and
+  wire types the line worked on uses are listed (its structures' types,
+  their strings' assemblies, its sections' and jumpers' wires; with
+  routes worked on, those on them); the others only when the search finds
+  them, greyed, after the line's under *— other lines —*, each saying who
+  uses it (*used by route B*, *used by line as built* for a project line
+  shown beside, *used by no line open*), opened like the others. What
+  the line uses (`library::LineUses`) is worked out again only when the
+  line, the routes worked on or the lines shown beside change.
+- *Built (2026-12-11):* another file (or, in the String builder, another
+  assembly) picked while the one open has changes not saved asks first —
+  **Save, then open …**, **Discard them**, **Stay** (the String builder:
+  **Discard them, open …**, **Stay**); before, the picker was greyed out
+  on the library pages and the String builder dropped the changes.
+- *Built (2026-12-11):* **Insulator assemblies table…** and **Weather
+  cases table…** on those two library pages; the wires, the structure
+  types and the load cases have no table of their own.
+
 ## 2026-12-11 (built: R4 of the versions per route, rights on branches; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

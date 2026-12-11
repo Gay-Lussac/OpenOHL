@@ -33,6 +33,7 @@ use crate::selection::Selection;
 #[cfg(test)]
 mod cache_tests;
 mod changes;
+mod clip;
 mod columns;
 mod library_tables;
 mod page;

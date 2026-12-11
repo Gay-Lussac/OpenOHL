@@ -366,6 +366,29 @@ const SHOTS: &[Shot] = &[
         open: |h| open_library(h, LibraryKind::Insulators),
     },
     Shot {
+        name: "library-insulators-search",
+        title: None,
+        project: super::string_builder::project_with_assemblies,
+        open: |h| {
+            open_library(h, LibraryKind::Insulators);
+            let r = h.state_mut().ready().unwrap();
+            let page = r.libraries.get_mut(&LibraryKind::Insulators).unwrap();
+            page.search_files = "invented".into();
+            h.run();
+            // The file picker (showing the file open).
+            h.query_all_by_role(egui::accesskit::Role::ComboBox)
+                .find(|n| {
+                    n.accesskit_node()
+                        .value()
+                        .is_some_and(|v| v.starts_with("invented-i-volumes —"))
+                })
+                .unwrap()
+                .click();
+            h.run();
+            h.run();
+        },
+    },
+    Shot {
         name: "library-structures",
         title: None,
         project: typed_project,
