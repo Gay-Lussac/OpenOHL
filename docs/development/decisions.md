@@ -8,6 +8,41 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (measured: C3 part 2e, the cases solved afresh after a parameter change, not kept; O17)
+
+- **Decision (2026-12-11):** "Unless it's very critical go ahead with
+  recommendations" — C3's question 21's recommendation 1 taken: after a
+  route's own set or a calculation option changes, the cases solved
+  afresh rather than brought up to date. Recommendation 2 (a jumper's cut
+  length kept under a key holding the other jumpers on the sections at its
+  ends) is a change of the solve: asked, not built. Recommendation 3 (the
+  pull after moves and jumper edits) stays as U11 has it.
+- **21. Recommendation 1, built and measured, not kept** (part 2e; ROADMAP
+  O17, C3). Built outside the solve — the session's live solve, OHL-Design's
+  cases kept up to date, the lines shown beside and the ground lines —
+  and measured before keeping it, as decided: afresh is clearly slower.
+  After a route's own set changed, the session solves again only the sets
+  whose part changed (a set newly taken from its start, as a fresh solve
+  does): afresh, a whole solve of every set, took 221–264 s at 12 000
+  pylons against 6.6–6.8 s (33 to 40 times; 3 times on the small
+  country). After a calculation option changed, every section is solved
+  again either way; afresh also solves every jumper again and finds the
+  sets and parts again: 221–277 s against 155–173 s at 12 000 pylons (1.4
+  to 1.6 times). And the gain is not seen on the session's path: brought
+  up to date with the sections the session solves again (part 2d's trace
+  took every section), the live solve was bit for bit a solve from
+  scratch after every parameter change of the new trace but where a
+  jumper's sag had changed before, and there a fresh solve differed the
+  same way (recommendation 2's cause). The program is as before; the
+  measurements are in
+  [performance](performance.md#c3-part-2e-the-cases-solved-afresh-after-a-parameter-change-2026-12-11),
+  the choice asked as question 23.
+- **Decision (2026-12-11):** "Unless it's very critical go ahead with
+  recommendations" — question 23 taken as recommended: the cases stay
+  brought up to date; should a real line show a difference after a
+  parameter change, the pull's passes started from the estimate (a change
+  of the solve, to be asked then).
+
 ## 2026-12-11 (built: C3 part 2d, Update library pins in place; question 21 traced; O17)
 
 - **Decision (2026-12-11):** "Unless it's very critical go ahead with
