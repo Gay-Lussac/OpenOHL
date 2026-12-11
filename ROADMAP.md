@@ -12061,6 +12061,32 @@ or three, L four or more. The phases, in order:
           50 000) keep a move with two sets where it was (6.9 s
           against 4.6 s)
           ([performance](docs/development/performance.md#parameters-per-route-each-set-on-its-part-c3-part-2b-2026-12-10)).
+        - **Part 2c built 2026-12-11** (in active development, not
+          approved yet; questions 17, 18 and 19;
+          [theory](docs/theory/route-parameters.md),
+          [decision log](docs/development/decisions.md#2026-12-11-built-c3-part-2c-a-command-not-kept-put-back-the-fields-envelope-the-sets-and-parts-kept-o17)):
+          a **command not kept** (its commit failed) put back from the
+          session's journal of the unit — the objects, the line, its
+          indexes, the wind sides kept, the places, uses and tiles — the
+          model read again only after a command the whole way (tested
+          against the model read again); it holds the authority 6 ms at
+          12 000 pylons and 35 ms at 50 000 instead of the model read
+          again, 3.2 s and 14.6 s; **Update library pins in place** not
+          built (question 20); the **fields' envelope
+          per span** (the field computed again under each set of the
+          routes, the largest kept and named per span, cut and volume;
+          NOT ON THE SAFE SIDE left only where routes of different
+          electrical settings both reach a span, or a section is solved
+          together with one of another set); the **sets and parts kept**
+          between edits (found again only when what they are made of
+          changes; bit for bit those found again); profiled on a quiet
+          machine nothing grows faster than the line (the parts 2.0 s at
+          12 000 pylons, 9.3 s at 50 000; part 2b's 28.8 s was the
+          machine's load), three searches over every item replaced by
+          place or by a map all the same; a move with two sets 6.8 s at
+          12 000 pylons and 28.9 s at 50 000 (one set 4.3 s and 17.9 s;
+          what is left is taking each part's objects again, question 22)
+          ([performance](docs/development/performance.md#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11)).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12101,7 +12127,8 @@ or three, L four or more. The phases, in order:
         the recommendation after the arrow or under **Recommended**).
         **Decision (2026-12-10):** "Unless it's very critical go ahead with
         recommendations" — questions 17, 18 and 19 taken as recommended
-        (part 2c); question 16 (an engine change) asked:
+        (part 2c, built 2026-12-11 but for Update library pins in place:
+        question 20); question 16 (an engine change) asked:
         16. **Pins and library sets per route.** A model holds one set of
             library files today; routes pinned to different releases need
             a section to read its cables, structure types, insulators and
@@ -12144,6 +12171,35 @@ or three, L four or more. The phases, in order:
         jumper or a calculation option changed; profile the parts at
         50 000 pylons for what grows faster than the line (every result
         stays bit for bit; no change to the solve).
+        20. **Update library pins in place** (question 17's second half,
+        not built in part 2c). A release's pins that change no section's
+        library entry in use (every moving kind's entries in use
+        unchanged, known when the pins are planned) would not count as a
+        library change at large: the model's tiles, the libraries'
+        revision, the whole-model results, exports and restricted views
+        kept. **Recommended:** build it as its own small part with a
+        release step in `ohl network bench-model` (measured at 12 000 and
+        50 000 pylons against the 2 s target; 2.2 s and 10 s in C1),
+        tested against the model read again after the same pins.
+        21. **The live solve after a change of parameters.** After a
+        route's own set, a calculation option or a jumper changes, the
+        live solve brought up to date gives results that differ from a
+        fresh solve of the same line by up to about 10⁻⁷ m (seen on the
+        small synthetic country with random edits; the same with the sets
+        and parts kept or found again: independent of keeping them; after a
+        move from a fresh solve it is bit for bit). **Recommended:** trace
+        the cause in its own part (likely the state kept from the
+        previous solve, such as the jumpers' last pulls, taken as the
+        start) and, if so, start from the fresh state after such an edit
+        so the live solve is bit for bit a fresh one, measuring the cost.
+        22. **The parts' objects kept too.** With the sets and parts kept,
+        what a move with two sets still costs over one set is taking each
+        part's objects again from the line (1.7 s at 12 000 pylons, 7.8 s
+        at 50 000; the part's alignments within 500 m depend on where the
+        structures are). **Recommended:** keep each part's line with the
+        sets and bring it up to date with the objects an edit changed
+        (what it reads found again only around them), tested bit for bit
+        against the part taken again, if a real network's edits need it.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own

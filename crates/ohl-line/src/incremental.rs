@@ -63,6 +63,9 @@ pub struct SolvedLine {
         SolvedLine,
         std::collections::BTreeSet<String>,
     )>,
+    /// The line's parameter sets and their exact sections kept between
+    /// edits ([`crate::parameters::Kept`], C3's question 19).
+    kept: crate::parameters::Kept,
 }
 
 /// What the jumpers' inputs are looked up in, made once for all of them:
@@ -482,6 +485,7 @@ impl SolvedLine {
             jumper_weights: BTreeMap::new(),
             memo: JumperMemo::default(),
             variants: Vec::new(),
+            kept: Default::default(),
         }
     }
 
@@ -495,6 +499,7 @@ impl SolvedLine {
             jumper_weights: BTreeMap::new(),
             memo: JumperMemo::default(),
             variants: Vec::new(),
+            kept: Default::default(),
         };
         let all: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
         solved.update(line, library, &all);
@@ -539,10 +544,16 @@ impl SolvedLine {
         // (O42: each section and jumper solved again searched the whole
         // line before; the same answers).
         if line.has_route_parameters() {
-            let sets = line.parameter_sets();
+            // The sets and their parts kept with the line, found again only
+            // when what they are made of changed (C3's question 19).
+            let mut kept = std::mem::take(&mut self.kept);
+            let (sets, parts) = kept.sets_and_parts(line);
             if !sets.is_trivial() {
-                return self.update_per_set(line, library, dirty, &sets);
+                let u = self.update_per_set(line, library, dirty, &sets, parts);
+                self.kept = kept;
+                return u;
             }
+            self.kept = kept;
         }
         if !self.variants.is_empty() {
             // The routes' own parameters gone: every section solved again
@@ -577,6 +588,7 @@ impl SolvedLine {
         library: &ohl_cables::Library,
         dirty: &[String],
         sets: &crate::parameters::ParameterSets,
+        parts: Vec<Option<crate::parameters::SetPart>>,
     ) -> Update {
         if self.variants.is_empty() {
             // From a line solve: nothing of it kept.
@@ -585,7 +597,7 @@ impl SolvedLine {
         let mut before = std::mem::take(&mut self.variants);
         let mut update = Update::default();
         let mut used: Vec<Option<usize>> = vec![None; sets.sets.len()];
-        let parts = crate::parameters::SetParts::new(line, sets);
+        let mut parts = parts;
         for (i, (p, _)) in sets.sets.iter().enumerate() {
             if !(0..line.sections.len()).any(|k| sets.governing(k) == i) {
                 continue;
@@ -597,19 +609,20 @@ impl SolvedLine {
                 }
                 None => (Self::empty(&self.case), Default::default()),
             };
-            let (on, exact): (Line, std::collections::BTreeSet<String>) = match parts.part(i) {
-                Some(part) => (
-                    part.line.with_parameters(p),
-                    part.exact
-                        .iter()
-                        .map(|&k| line.sections[k].id.clone())
-                        .collect(),
-                ),
-                None => (
-                    line.with_parameters(p),
-                    line.sections.iter().map(|s| s.id.clone()).collect(),
-                ),
-            };
+            let (on, exact): (Line, std::collections::BTreeSet<String>) =
+                match parts.get_mut(i).and_then(Option::take) {
+                    Some(part) => (
+                        part.line.with_parameters(p),
+                        part.exact
+                            .iter()
+                            .map(|&k| line.sections[k].id.clone())
+                            .collect(),
+                    ),
+                    None => (
+                        line.with_parameters(p),
+                        line.sections.iter().map(|s| s.id.clone()).collect(),
+                    ),
+                };
             let mut again: Vec<String> = dirty.to_vec();
             again.extend(exact.difference(&was).cloned());
             let u = solved.update(&on, library, &again);
@@ -655,6 +668,13 @@ impl SolvedLine {
         self.sections = sections;
         self.jumpers = jumpers;
         update
+    }
+
+    /// Forgets the parameter sets and parts kept ([`crate::parameters::Kept`]):
+    /// the next update finds them again (tests: kept against found again).
+    #[doc(hidden)]
+    pub fn forget_kept(&mut self) {
+        self.kept = Default::default();
     }
 
     /// [`Self::update`] with the line's lookups open.

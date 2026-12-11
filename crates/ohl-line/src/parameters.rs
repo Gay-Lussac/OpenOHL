@@ -595,6 +595,13 @@ impl SetPart {
     /// touch one (their passes and their relaxation are the line's, not
     /// each jumper's).
     pub fn of(parts: &SetParts<'_>, i: usize) -> Option<Self> {
+        let exact = Self::exact_of(parts, i)?;
+        Self::from_exact(parts.line, &parts.index, exact)
+    }
+
+    /// The exact sections of set `i` of `parts` ([`SetPart::of`]); none:
+    /// every section (or no such set).
+    pub fn exact_of(parts: &SetParts<'_>, i: usize) -> Option<BTreeSet<usize>> {
         let line = parts.line;
         let sets = parts.sets;
         let n = line.sections.len();
@@ -657,9 +664,25 @@ impl SetPart {
         if exact.len() == n {
             return None;
         }
-        let ids: Vec<String> = exact.iter().map(|&k| line.sections[k].id.clone()).collect();
-        let part =
-            crate::part::part_of(line, &parts.index, &[], &ids, &[], crate::part::SOLVE_NEAR);
+        Some(exact)
+    }
+
+    /// The part of `line` (indexed by `index`) holding what the sections
+    /// `exact` read when solved ([`SetPart::of`]); none: the whole line.
+    pub fn from_exact(
+        line: &Line,
+        index: &crate::index::LineIndex,
+        exact: BTreeSet<usize>,
+    ) -> Option<Self> {
+        let n = line.sections.len();
+        if exact.len() == n {
+            return None;
+        }
+        let ids: Vec<String> = exact
+            .iter()
+            .filter_map(|&k| line.sections.get(k).map(|s| s.id.clone()))
+            .collect();
+        let part = crate::part::part_of(line, index, &[], &ids, &[], crate::part::SOLVE_NEAR);
         if part.sections.len() == n {
             return None;
         }
@@ -683,7 +706,7 @@ impl SetPart {
         let to_whole: Vec<usize> = part
             .sections
             .iter()
-            .filter_map(|s| parts.index.position(crate::index::Of::Section, &s.id))
+            .filter_map(|s| index.position(crate::index::Of::Section, &s.id))
             .collect();
         if to_whole.len() != part.sections.len() {
             return None;
@@ -693,6 +716,114 @@ impl SetPart {
             to_whole,
             exact,
         })
+    }
+}
+
+/// The parameter sets of a line and each set's exact sections kept
+/// between edits (C3's question 19, decided 2026-12-10): found again only
+/// when something they are made of changed — the line's own parameters
+/// (its calculation options among them), a route (its own set among it),
+/// a structure's routes or the wires of its assemblies (where a structure
+/// names no route: where it and the alignments are), a section's points,
+/// a jumper or a spacer ([`Kept::key_of`]: a fingerprint of exactly
+/// those). The parts themselves are taken again from the line each time
+/// ([`SetPart::from_exact`]: what they read depends on where the
+/// structures are). The same sets and parts as found again, bit for bit
+/// (tested).
+#[derive(Debug, Clone, Default)]
+pub struct Kept {
+    key: Option<u64>,
+    sets: Option<ParameterSets>,
+    /// Per set: its exact sections (none: every section, or not a set
+    /// governing a section).
+    exact: Vec<Option<BTreeSet<usize>>>,
+}
+
+/// A `fmt::Write` feeding a hasher (the fingerprint without copies).
+struct HashWrite<'a>(&'a mut std::collections::hash_map::DefaultHasher);
+
+impl std::fmt::Write for HashWrite<'_> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        use std::hash::Hasher;
+        self.0.write(s.as_bytes());
+        Ok(())
+    }
+}
+
+impl Kept {
+    /// The fingerprint of what `line`'s sets and their exact sections are
+    /// made of ([`Kept`]).
+    pub fn key_of(line: &Line) -> u64 {
+        use std::fmt::Write;
+        use std::hash::Hasher;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut w = HashWrite(&mut h);
+        let _ = write!(w, "{:?}|{:?}|", line.parameters(), line.routes);
+        let unrouted = line.structures.iter().any(|s| s.routes.is_empty());
+        for s in &line.structures {
+            let _ = write!(w, "{}|{:?}|", s.id, s.routes);
+            for x in &s.wires {
+                let c = s.component(&x.label);
+                let sets: Vec<Option<u32>> = c.wires.iter().map(|&i| s.wires[i].set).collect();
+                let _ = write!(w, "{}:{:?}:{:?};", x.label, x.set, sets);
+            }
+            if unrouted {
+                let _ = write!(w, "{:?}", s.position);
+            }
+        }
+        if unrouted {
+            let _ = write!(
+                w,
+                "{:?}|{:?}|{:?}",
+                line.alignments, line.alignment_points, line.alignment
+            );
+        }
+        for s in &line.sections {
+            let _ = write!(w, "{}|{:?}|", s.id, s.points);
+        }
+        let _ = write!(w, "{:?}|{:?}", line.jumpers, line.spacers);
+        h.finish()
+    }
+
+    /// The sets of `line` and, per set, its part ([`SetPart`]; none: the
+    /// whole line) — the sets and exact sections kept when `line` has the
+    /// same fingerprint as when they were found, else found again and
+    /// kept. Parts only when the sets are not trivial.
+    pub fn sets_and_parts(&mut self, line: &Line) -> (ParameterSets, Vec<Option<SetPart>>) {
+        let key = Self::key_of(line);
+        let fresh = self.key != Some(key) || self.sets.is_none();
+        if fresh {
+            let sets = line.parameter_sets();
+            let mut exact = Vec::new();
+            if !sets.is_trivial() {
+                let parts = SetParts::new(line, &sets);
+                for i in 0..sets.sets.len() {
+                    let governs = (0..line.sections.len()).any(|k| sets.governing(k) == i);
+                    exact.push(if governs {
+                        SetPart::exact_of(&parts, i)
+                    } else {
+                        None
+                    });
+                }
+            }
+            self.key = Some(key);
+            self.sets = Some(sets);
+            self.exact = exact;
+        }
+        let sets = self.sets.clone().expect("set above");
+        if sets.is_trivial() {
+            return (sets, Vec::new());
+        }
+        let index = crate::index::LineIndex::of(line);
+        let parts = self
+            .exact
+            .iter()
+            .map(|e| {
+                e.as_ref()
+                    .and_then(|e| SetPart::from_exact(line, &index, e.clone()))
+            })
+            .collect();
+        (sets, parts)
     }
 }
 

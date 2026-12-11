@@ -744,6 +744,82 @@ fn route_parameters_on_a_country() {
     );
 }
 
+/// O17 C3's question 19: what finding the parameter sets and their parts
+/// costs on a synthetic country of `OHL_BENCH_PYLONS` pylons (300 by
+/// default), every other route its own set — each step timed, nothing
+/// solved (a measure; the parts' equality is proved by the tests above
+/// and below).
+#[test]
+fn route_parameter_parts_found_at_scale() {
+    let pylons: usize = ohl_core::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(300);
+    let rounds: usize = ohl_core::env::var("OHL_BENCH_ROUNDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1);
+    let mut half = country(&Settings {
+        pylons,
+        extent_scale: if pylons > 12_000 {
+            (pylons as f64 / 12_000.0).sqrt()
+        } else {
+            1.0
+        },
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let mut p = half.parameters();
+    p.defaults.insulator_stiffness *= 0.25;
+    for (k, r) in half.routes.iter_mut().enumerate() {
+        if k % 2 == 1 {
+            r.parameters = Some(p.clone());
+        }
+    }
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    for _ in 0..rounds {
+        let t = Instant::now();
+        let sets = half.parameter_sets();
+        let sets_ms = ms(t);
+        let t = Instant::now();
+        let parts = ohl_line::parameters::SetParts::new(&half, &sets);
+        let new_ms = ms(t);
+        let mut part_ms = Vec::new();
+        let mut sizes = Vec::new();
+        for i in 0..sets.sets.len() {
+            let t = Instant::now();
+            let part = parts.part(i);
+            part_ms.push(ms(t));
+            sizes.push(part.map_or(half.sections.len(), |p| p.line.sections.len()));
+        }
+        eprintln!(
+            "route_parameter_parts_found_at_scale: {pylons} pylons, {} sections, {} alignments: \
+             sets {sets_ms:.1} ms, the parts' index {new_ms:.1} ms, each part {part_ms:.1?} ms \
+             ({sizes:?} sections)",
+            half.sections.len(),
+            half.alignments.len()
+        );
+        // Kept (question 19): the fingerprint, the sets and parts found
+        // and kept, then taken again as kept (what an edit costs).
+        let t = Instant::now();
+        let key = ohl_line::parameters::Kept::key_of(&half);
+        let key_ms = ms(t);
+        let mut kept = ohl_line::parameters::Kept::default();
+        let t = Instant::now();
+        let found = kept.sets_and_parts(&half);
+        let found_ms = ms(t);
+        let t = Instant::now();
+        let again = kept.sets_and_parts(&half);
+        let again_ms = ms(t);
+        assert_eq!(found.0, again.0);
+        eprintln!(
+            "route_parameter_parts_found_at_scale: kept: the fingerprint {key_ms:.1} ms ({key:x}), \
+             found and kept {found_ms:.1} ms, taken as kept {again_ms:.1} ms"
+        );
+    }
+}
+
 /// O17 C3's question 11, the oracle over random assignments on a
 /// synthetic country: random sets on random routes — the strings' stiffness,
 /// the jumpers' own pull, a jumper with a cut length (which may be taut) —
@@ -916,4 +992,142 @@ fn route_parameter_parts_solve_as_the_whole_line() {
         smaller > 0,
         "some set solved on a part smaller than the line"
     );
+}
+
+/// O17 C3's question 19: the parameter sets and their parts kept between
+/// edits ([`ohl_line::parameters::Kept`]) equal those found again, after
+/// random edits of a small branching country — structures moved, a
+/// route's own set changed, a calculation option, a jumper's cut length, a
+/// structure's routes — and the live solve brought up to date through
+/// them gives every result bit for bit as the same live solve finding the
+/// sets and parts again at each edit.
+#[test]
+fn route_parameter_sets_kept_equal_those_found_again() {
+    let lib = cables();
+    let case = weather(0);
+    let base = (1..64u64)
+        .map(|seed| {
+            country(&Settings {
+                pylons: 100,
+                branching: 0.9,
+                seed,
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        })
+        .find(|l| l.routes.len() >= 3)
+        .expect("a seed of three routes");
+    let own = base.parameters();
+    let mut stiff = own.clone();
+    stiff.defaults.insulator_stiffness *= 0.25;
+    let mut pull = own.clone();
+    pull.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    let pool = [own.clone(), stiff, pull];
+    let same = |a: &(
+        ohl_line::parameters::ParameterSets,
+        Vec<Option<ohl_line::parameters::SetPart>>,
+    ),
+                b: &(
+        ohl_line::parameters::ParameterSets,
+        Vec<Option<ohl_line::parameters::SetPart>>,
+    )| {
+        a.0 == b.0
+            && a.1.len() == b.1.len()
+            && a.1.iter().zip(&b.1).all(|(x, y)| match (x, y) {
+                (None, None) => true,
+                (Some(x), Some(y)) => {
+                    x.line == y.line && x.to_whole == y.to_whole && x.exact == y.exact
+                }
+                _ => false,
+            })
+    };
+    let (mut kept_steps, mut found_steps) = (0, 0);
+    for seed in 1..=2u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let mut line = base.clone();
+        for (k, r) in line.routes.iter_mut().enumerate() {
+            r.parameters = (k % 2 == 1).then(|| pool[1 + below(2)].clone());
+        }
+        let mut kept = ohl_line::parameters::Kept::default();
+        let mut live = SolvedLine::solve(&line, &lib, &case);
+        // The same live solve finding the sets and parts again at each
+        // edit: the results bit for bit the same.
+        let mut again = live.clone();
+        for step in 0..10 {
+            let mut dirty: Vec<String> = Vec::new();
+            let op = below(6);
+            match op {
+                0 => {
+                    let r = below(line.routes.len());
+                    line.routes[r].parameters = match below(3) {
+                        0 => None,
+                        _ => Some(pool[below(pool.len())].clone()),
+                    };
+                }
+                1 => {
+                    line.solver.jumper_loads =
+                        if line.solver.jumper_loads == ohl_line::JumperLoads::Pull {
+                            ohl_line::JumperLoads::default()
+                        } else {
+                            ohl_line::JumperLoads::Pull
+                        };
+                }
+                2 if !line.jumpers.is_empty() => {
+                    let j = below(line.jumpers.len());
+                    line.jumpers[j].length = match line.jumpers[j].length {
+                        Some(_) => None,
+                        None => Some(2.0),
+                    };
+                }
+                3 => {
+                    // A structure's routes: one of another route too.
+                    let k = below(line.structures.len());
+                    let r = line.routes[below(line.routes.len())].id.clone();
+                    if !line.structures[k].routes.contains(&r) {
+                        line.structures[k].routes.push(r);
+                    }
+                }
+                _ => {
+                    // A move: the sets and parts kept.
+                    let k = below(line.structures.len());
+                    let id = line.structures[k].id.clone();
+                    line = moved(&line, &id);
+                    dirty = line
+                        .sections
+                        .iter()
+                        .filter(|s| s.points.iter().any(|p| p.structure == id))
+                        .map(|s| s.id.clone())
+                        .collect();
+                }
+            }
+            let before = ohl_line::parameters::Kept::key_of(&line);
+            let k1 = kept.sets_and_parts(&line);
+            let k2 = ohl_line::parameters::Kept::default().sets_and_parts(&line);
+            assert!(same(&k1, &k2), "seed {seed} step {step}: kept differ");
+            assert_eq!(before, ohl_line::parameters::Kept::key_of(&line));
+            if dirty.is_empty() {
+                found_steps += 1;
+                dirty = line.sections.iter().map(|s| s.id.clone()).collect();
+            } else {
+                kept_steps += 1;
+            }
+            live.update(&line, &lib, &dirty);
+            again.forget_kept();
+            again.update(&line, &lib, &dirty);
+            assert_eq!(
+                text(&line, &live),
+                text(&line, &again),
+                "seed {seed} step {step} (edit {op}): the live solve"
+            );
+        }
+    }
+    eprintln!("kept through {kept_steps} moves, found again after {found_steps} other edits");
+    assert!(kept_steps >= 4 && found_steps >= 4);
 }

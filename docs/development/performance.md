@@ -1937,6 +1937,10 @@ is the sections solved.
   18.1 s at 50 000: the parts' time takes what the smaller solves save.
   Open: keeping the sets and the parts between edits where no route, set
   or coupling changed, and finding what grows faster than the line.
+  (Measured again on a quiet machine in [part
+  2c](#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11):
+  2.0 s at 12 000 pylons and 9.2 s at 50 000, the sets 1.4 s — the 28.8 s
+  and 4.3 s here were the machine's load.)
 - **One set on every route**, and a line whose routes carry no set, are
   solved as before (the sets found: one; no part).
 
@@ -2116,6 +2120,83 @@ into the one circuit object that differs.
 - **The model read again** is unchanged (question 17: put back from the
   unit's journal instead), as is Update library pins (not measured here;
   2.2 s and 10 s in C1).
+
+## C3 part 2c: a command not kept, the sets and parts kept (2026-12-11)
+
+Questions 17 and 19 of C3 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-c3-part-2c-a-command-not-kept-put-back-the-fields-envelope-the-sets-and-parts-kept-o17);
+built, in active development, not approved yet).
+
+**A command not kept** (question 17), measured as [part
+2a](#c3-part-2a-the-settings-rows-as-objects-2026-12-10) measured the
+model read again: `ohl network bench-model --line CH --user synth
+--rounds 3`, build profile `bench-fast`, on a model imported from the
+synthetic country (`ohl synth country --pylons N --lidar-density 0`,
+`--extent-scale 2.04` for 50 000), two runs, a throwaway PostgreSQL 17
+cluster. The bench now makes the commit of six commands fail (three
+structures moved, three wind factors set; `Probe::FailNextCommit`), takes
+the time the authority held for each, and compares the model kept with
+the model read again from the database (`Probe::Compare`: the objects,
+the line, what the session keeps made again, the uses and the places).
+
+| Held by the authority | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| A command not kept, put back (p50, max) | 5.8–5.9 ms, 9.6–10.0 ms | 35.0–35.5 ms, 35.2–39.5 ms |
+| The model read again (as before after every command not kept) | 3.2 s | 14.6 s |
+| A structure moved (p50, p95) | 10–11 ms, 30–31 ms | 16–17 ms, 40–41 ms |
+
+Every command not kept was put back from its journal (none read again),
+and the model compared the same as read again in both runs (the
+comparison itself, a reading of the whole model, 4.2 s at 12 000
+pylons, 19.5–19.8 s at 50 000). The model is read again only after a command
+the whole way or one that wrote a line's spatial index; Update library
+pins is not taken in place yet (question 20; 2.2 s and 10 s in C1).
+The machine was otherwise quiet (load 2–10).
+
+**The sets and parts kept** (question 19), on the synthetic country of
+[part 2b](#parameters-per-route-each-set-on-its-part-c3-part-2b-2026-12-10)
+(every other route the strings' stiffness a quarter of the line's),
+`route_parameter_parts_found_at_scale` (now timing what is kept too) and
+`route_parameters_on_a_country` with `OHL_BENCH_ORACLE=0`, `bench-fast`:
+
+```bash
+OHL_BENCH_PYLONS=50000 OHL_BENCH_ROUNDS=3 cargo test --profile bench-fast \
+  -p ohl-synth route_parameter_parts_found_at_scale -- --nocapture
+```
+
+| Pylons (sections) | The sets found | The parts' index | Each part | The fingerprint | Found and kept | Taken as kept (an edit) | A tower moved, one set | Two sets |
+|---|---|---|---|---|---|---|---|---|
+| 12 000 (50 936) | 0.31 s | 0.26 s | 1.0 + 0.42 s | 0.09 s | 2.3 s | 1.7 s | 4.3 s | 6.8 s |
+| 50 000 (210 654) | 1.5–1.6 s | 1.3–1.4 s | 4.1–4.3 + 2.1–2.2 s | 0.39 s | 10.6–10.9 s | 7.8 s | 17.9 s | 28.9 s |
+
+- **Nothing grows faster than the line.** On a quiet machine the parts
+  take 2.0 s at 12 000 pylons and 9.3 s at 50 000 (4.6 times for 4.2
+  times the pylons), and the program of part 2b the same (2.0 s and
+  9.2 s, measured again the same way): part 2b's 28.8 s at 50 000 was the
+  machine's load (12–31 then), not the method. Profiled at 50 000 pylons
+  all the same, three searches over every item were replaced, the same
+  answers (tested): each section's alignments within 500 m through the
+  2 km cells their bounds cover, each spacer's sections by a map, and the
+  alignments near a structure only where one names no routes — no
+  measurable change at the synthetic country's 587 alignments; they keep
+  those searches from growing with the number of alignments.
+- **Kept between edits**: the sets and each set's exact sections are
+  found again only when a fingerprint of what they are made of changes
+  (the line's parameters, the routes, the structures' routes and wire
+  sets, the sections' points, the jumpers and spacers; 0.09 s at 12 000
+  pylons, 0.39 s at 50 000). A move then takes each part's objects again
+  from the line (what the part reads depends on where the structures
+  are): 1.7 s at 12 000 pylons, 7.8 s at 50 000, most of it copying the
+  part's objects (the profile: three quarters of the time in taking the
+  parts, about a seventh in finding what they read). Kept, an edit saves
+  0.6 s at 12 000 pylons and 2.9 s at 50 000 against finding them again;
+  a move with two sets costs 2.5 s and 11.0 s more than with one (6.8 s
+  against 4.3 s, 28.9 s against 17.9 s; part 2b measured 6.9 s and
+  28.1 s under load), most of it taking the parts' objects again —
+  keeping those too is question 22.
+- Every result is bit for bit as before: the oracle compares the live
+  solve keeping the sets and parts with the same live solve finding them
+  again at each of 20 random edits (`route_parameter_sets_kept_equal_those_found_again`).
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 

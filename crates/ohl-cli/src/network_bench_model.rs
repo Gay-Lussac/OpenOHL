@@ -22,7 +22,11 @@
 //!    description changed and back (a settings row: the whole way), a
 //!    structure moved and back, and a section's wind factor set and back
 //!    (an edit that moves nothing), each answered to a client, with the
-//!    time the authority held for each.
+//!    time the authority held for each; a structure moved and a section's
+//!    wind factor set whose commit is made to fail (C3's question 17,
+//!    2026-12-10: put back from the session's journal of the unit, the
+//!    time the authority held for it, then the model compared with the
+//!    model read again).
 //!
 //! 3. With `--routes` (C2, 2026-12-10): what routes in place of lines
 //!    cost — a user given *designer* on every route of the model, one
@@ -304,6 +308,51 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         wind_ms.push(request(&mut j, id, &code, wind(&sections, k))?);
         wind_held_ms.push(last_applied(&server)?);
     }
+    // C3's question 17: a command not kept (its commit made to fail), put
+    // back from the session's journal; the model then compared once with
+    // the model read again.
+    eprintln!("bench-model: commands not kept");
+    let mut not_kept = Vec::new();
+    let mut put_back = Vec::new();
+    for k in 0..2 * rounds {
+        server.probe(ohl_server::network::Probe::FailNextCommit)?;
+        let command = if k.is_multiple_of(2) {
+            let (sid, p) = &structures[(k * 41 + 3) % structures.len()];
+            Command::MoveStructure {
+                id: sid.clone(),
+                position: [p[0] + 2.0, p[1], p[2]],
+            }
+        } else {
+            wind(&sections, k + 1)
+        };
+        id += 1;
+        match request(&mut j, id, &code, command) {
+            Err(e) if e.contains("not kept") => {}
+            other => return Err(format!("a commit made to fail: {other:?}")),
+        }
+        let stats: Value =
+            serde_json::from_str(&server.probe(ohl_server::network::Probe::Stats)?).map_err(err)?;
+        not_kept.push(
+            stats["not_kept_ms"]
+                .as_array()
+                .and_then(|a| a.last())
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::NAN),
+        );
+        put_back.push(
+            stats["not_kept_put_back"]
+                .as_array()
+                .and_then(|a| a.last())
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        );
+    }
+    let t = Instant::now();
+    let compared = server
+        .probe(ohl_server::network::Probe::Compare(code.clone()))
+        .map(|_| "the same as read again".to_owned())
+        .unwrap_or_else(|e| format!("DIFFERS: {e}"));
+    let compare_s = t.elapsed().as_secs_f64();
     let route_rules = if b.routes {
         Some(route_rules(
             &server,
@@ -345,6 +394,10 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         "move_held_ms": summary(&move_held_ms),
         "wind_factor_answered_ms": summary(&wind_ms),
         "wind_factor_held_ms": summary(&wind_held_ms),
+        "not_kept_held_ms": summary(&not_kept),
+        "not_kept_put_back": put_back,
+        "not_kept_compared": compared,
+        "not_kept_compare_s": (compare_s * 1000.0).round() / 1000.0,
         "routes": routes.len(),
         "sections_on_several_routes": on_several,
         "route_rules": route_rules,
