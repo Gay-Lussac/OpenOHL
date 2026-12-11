@@ -1392,9 +1392,11 @@ fn afresh(
 /// still differ in: a jumper's cut length kept under a key without the
 /// other jumpers on its end sections, recommendation 2).
 ///
-/// A country of its own (the second seed): the kept cut lengths are
-/// shared by every test in the process, and another test's jumper edits
-/// on the same country would reach this one's through that key.
+/// A country of its own (the second seed): written when the kept cut
+/// lengths' key left the other jumpers out, so that another test's jumper
+/// edits on the same country reached this one's through it — no more
+/// since recommendation 2 (2026-12-11,
+/// [`a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts`]).
 #[test]
 #[ignore = "a trace (C3's question 21): --ignored --nocapture"]
 fn live_solve_after_a_parameter_change_with_the_sessions_sections() {
@@ -1774,6 +1776,86 @@ fn bench_route_library_sets() {
         .unwrap_or(12_000);
     let line = country(&Settings {
         pylons,
+/// A digest of `text` (FNV-1a, 64 bits): equal texts, equal digests.
+fn digest(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// O17's question 28 (the jumpers' rod solve, decided 2026-12-11), a
+/// benchmark and the results' digests before and after: the example
+/// lines solved in each of their weather cases (every result's `Debug`
+/// text, digested per line), then a synthetic country of
+/// `OHL_BENCH_PYLONS` pylons (2 000 by default; at the density of 12 000,
+/// as the one-model measures) solved in its first weather case from
+/// scratch (every memo forgotten: as when a model is opened; the jumpers
+/// cut), again with the memos kept (the cuts kept), and a third time from
+/// scratch; the first solve's digest. Then `OHL_BENCH_ALONE` jumpers
+/// (50 by default) solved one at a time on their own, inside and outside
+/// the line's lookups (`OHL_BENCH_ONLY_ALONE`: that alone). One line per
+/// figure.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+///   opening_solve_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark (O17's question 28): --ignored --nocapture"]
+fn opening_solve_benchmark() {
+    let lib = cables();
+    let examples = [
+        (
+            "examples/synthetic-line/synthetic-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/synthetic-line-typed.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/crossing-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/lightning/shielded-line.ohl.json",
+            "examples/lightning/weather-cases.ohlwc",
+        ),
+        (
+            "examples/electrical/double-circuit.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+    ];
+    for (file, cases) in examples {
+        let t = Instant::now();
+        let Ok(line) = Line::load(&root().join(file)) else {
+            eprintln!("example {file}: not read");
+            continue;
+        };
+        let cases = ohl_weather::WeatherCases::load(&root().join(cases)).unwrap();
+        ohl_line::solve::forget_solves();
+        let mut all = String::new();
+        for case in &cases.cases {
+            all.push_str(&text(&line, &SolvedLine::solve(&line, &lib, case)));
+        }
+        eprintln!(
+            "example {file}: {} cases, digest {}, {:.2} s",
+            cases.cases.len(),
+            digest(&all),
+            t.elapsed().as_secs_f64()
+        );
+    }
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000);
+    let t = Instant::now();
+    let line = country(&Settings {
+        pylons,
+        extent_scale: (pylons as f64 / 12_000.0).sqrt(),
         ..Settings::default()
     })
     .unwrap()
@@ -1938,4 +2020,144 @@ fn bench_route_library_sets_commit() {
         s.line().routes.len(),
         entries.len()
     );
+    let given_by_sag = line.jumpers.iter().filter(|j| j.sag.is_some()).count();
+    eprintln!(
+        "country {pylons} pylons: {} sections, {} jumpers ({given_by_sag} by their sag), made in {:.1} s",
+        line.sections.len(),
+        line.jumpers.len(),
+        t.elapsed().as_secs_f64()
+    );
+    let case = weather(0);
+    // (OHL_BENCH_ONLY_ALONE: the one jumper on its own alone, below.)
+    let runs = if std::env::var_os("OHL_BENCH_ONLY_ALONE").is_some() {
+        &[][..]
+    } else {
+        &["from scratch", "cuts kept", "from scratch again"][..]
+    };
+    for &run in runs {
+        if run != "cuts kept" {
+            ohl_line::solve::forget_solves();
+        }
+        let t = Instant::now();
+        let solved = SolvedLine::solve(&line, &lib, &case);
+        let secs = t.elapsed().as_secs_f64();
+        eprintln!(
+            "country {pylons} pylons, first case {run}: {secs:.2} s, digest {}",
+            digest(&text(&line, &solved))
+        );
+    }
+    // One jumper solved on its own outside a solve's lookups (as the loads'
+    // reference solve and the posts' clamp moments call it), its cut kept:
+    // the cut's key then looks through the line (the sections at its ends,
+    // the jumpers reaching them); against the same inside the lookups, and
+    // the sections' search alone.
+    let solved = SolvedLine::solve(&line, &lib, &case);
+    let shapes = solved.shapes(&line);
+    let alone: usize = std::env::var("OHL_BENCH_ALONE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50);
+    let some: Vec<&ohl_line::Jumper> = line
+        .jumpers
+        .iter()
+        .step_by(line.jumpers.len().div_ceil(alone.max(1)).max(1))
+        .collect();
+    let one = |j: &ohl_line::Jumper| {
+        let _ = ohl_line::jumper::solve_one_jumper(&line, &lib, &case, &shapes, j);
+    };
+    let t = Instant::now();
+    ohl_line::lookups::indexed(&line, Some(&lib), || some.iter().for_each(|j| one(j)));
+    let inside = t.elapsed().as_secs_f64() / some.len() as f64;
+    let t = Instant::now();
+    some.iter().for_each(|j| one(j));
+    let outside = t.elapsed().as_secs_f64() / some.len() as f64;
+    let t = Instant::now();
+    for j in &some {
+        let ends: Vec<&ohl_line::SectionPoint> = j.points().collect();
+        std::hint::black_box(line.sections_at_points(&ends));
+    }
+    let search = t.elapsed().as_secs_f64() / some.len() as f64;
+    eprintln!(
+        "country {pylons} pylons, one jumper on its own ({} of {}): inside the lookups {:.2} ms, outside {:.2} ms (the sections' search alone {:.2} ms); every jumper outside: {:.0} s",
+        some.len(),
+        line.jumpers.len(),
+        inside * 1e3,
+        outside * 1e3,
+        search * 1e3,
+        outside * line.jumpers.len() as f64
+    );
+}
+
+/// O17's question 29 (decided 2026-12-11): the circuits and directions
+/// found through indices are those searched for as before, on a branching
+/// country of 300 pylons (as generated, and with every other circuit end
+/// a chosen start).
+#[test]
+fn the_circuits_of_a_country_as_searched() {
+    use ohl_line::electrical::{circuits, directions, searched};
+    let mut line = country(&Settings {
+        pylons: 300,
+        branching: 0.9,
+        seed: 7,
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    for round in 0..2 {
+        let found = circuits(&line);
+        assert!(found.len() > 10, "{}", found.len());
+        assert!(found == searched::circuits_searched(&line), "round {round}");
+        assert!(
+            directions(&line) == searched::directions_searched(&line),
+            "round {round}"
+        );
+        line.circuit_starts = found
+            .iter()
+            .flat_map(|c| c.ends.iter().cloned())
+            .step_by(2)
+            .collect();
+    }
+}
+
+/// C3's question 21, recommendation 2 (decided 2026-12-11): a jumper's
+/// cut length is kept under a key holding the loads of the other jumpers
+/// on the sections at its ends, so what was solved before never changes a
+/// result. On the small branching country (every jumper given by its sag,
+/// the jumpers' estimated loads): after two jumpers' sags changed, the
+/// live solve brought up to date and a fresh solve (the memos of the line
+/// before still kept) equal a solve from scratch (every memo forgotten),
+/// bit for bit; the line before the edit solved again after it equals its
+/// own solve from scratch — as two tests on one country solving each
+/// other's lines in one process. Before, the other jumpers' cuts kept
+/// from the line before were taken again (up to 1.8·10⁻⁵ m off).
+#[test]
+fn a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts() {
+    let lib = cables();
+    let case = weather(0);
+    let base = branching_country(0);
+    let text_of = |line: &Line| text(line, &SolvedLine::solve(line, &lib, &case));
+    ohl_line::solve::forget_solves();
+    let base_scratch = text_of(&base);
+    let mut edited = base.clone();
+    // Two jumpers' sags, on different structures.
+    let n = edited.jumpers.len();
+    for k in [n / 3, 2 * n / 3] {
+        edited.jumpers[k].sag = Some(1.0);
+    }
+    let edited_fresh = text_of(&edited);
+    let mut live = SolvedLine::solve(&base, &lib, &case);
+    let dirty: Vec<String> = ohl_line::diff::sections_to_solve_again(&base, &edited)
+        .into_iter()
+        .collect();
+    live.update(&edited, &lib, &dirty);
+    let base_again = text_of(&base);
+    ohl_line::solve::forget_solves();
+    let edited_scratch = text_of(&edited);
+    assert!(
+        edited_fresh == edited_scratch,
+        "a fresh solve after the edit"
+    );
+    assert!(text(&edited, &live) == edited_scratch, "the live solve");
+    assert!(base_again == base_scratch, "the line before, solved again");
+    assert!(edited_scratch != base_scratch);
 }

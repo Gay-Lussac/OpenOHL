@@ -176,6 +176,60 @@ Built, in active development, not approved yet (ROADMAP O17, C3 part 2f;
   routes of different type versions, the routes' pins in OHL-Server's
   admin window.
 
+## 2026-12-11 (built: O17's questions 28 and 29, and C3's question 21, recommendation 2)
+
+**Decision (2026-12-11):** "Go ahead for 28 29 and 21" — three changes
+of the core taken as recommended: question 28 of *Versions per route*
+item 14 (the jumpers' rod solve faster), question 29 (the circuits' and
+directions' lookups indexed) and C3's question 21, recommendation 2 (a
+jumper's kept cut length keyed by the other jumpers on its end
+sections).
+
+Built, in active development, not approved yet (ROADMAP O17):
+
+- **C3's question 21, recommendation 2**
+  ([theory](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag)): the
+  cut length kept between solves (`jumper::cut_once`) is keyed also by
+  the estimated loads the jumpers hanging on the sections at its ends put
+  on them in its design case, the other jumpers' included, worked out
+  from the jumpers reaching those sections alone in the order the whole
+  line's estimate adds them (the same sums as the design solve, tested).
+  The key made complete rather than a memo per line or session: the cut
+  then depends only on what it is cut from, so a kept cut is the one a
+  fresh solve makes whatever was solved before in the same process, and
+  the kept cuts still serve every case, edit and line that shares them.
+  Part 2e's trace: afresh bit for bit at 7 of 7 parameter steps (6
+  before); brought up to date 6 of 7, the step left (1.03·10⁻⁵ m after a
+  jumper's sag changed) believed to be the live solve's pull carried from
+  earlier edits (recommendation 3, U11), not verified on that step. Two
+  tests on one country no longer reach each other's results.
+- **Question 28** ([theory](../theory/jumpers.md#stable-shapes-and-the-shape-it-keeps-as-the-wind-rises)):
+  the rod's Newton steps solved by an LU decomposition doing exactly the
+  dense one's operations but those multiplying by a zero (`rod::lu_solve`;
+  the same numbers bit for bit but for the sign of a zero, tested on 400
+  random band, bordered, dense and singular matrices and on the rods' own
+  Jacobians); the stability check first tries a Cholesky decomposition
+  that, where it exists, finds the shape stable as the eigenvalue check
+  would (`Rod::surely_stable`), the eigenvalue check deciding elsewhere as
+  before. The "stability check once on the length found" was not built:
+  it would have left the other lengths' shapes unchecked. The results are
+  the same bit for bit on the example lines, the synthetic country and
+  the validation cases; no pinned constant changed. The first weather
+  case of the 2 000-pylon synthetic country from scratch 26–28 s (62–67 s
+  with the build before, one after the other); at 12 000 pylons 307 s
+  (348–400 s), opened in the app in 235 s.
+- **Question 29**: `electrical::circuits`, `directions` and the conductor
+  paths find sections, jumpers and attachments' places through indices
+  made once (the searches of before kept, hidden, in
+  `electrical::searched` for the tests): the same circuits, directions
+  and paths, tested. The wires' styles at 12 000 pylons 0.67–0.72 s
+  (98–173 s before in the same sitting, under a heavier load; 25–31 s on
+  a quieter machine).
+- **New questions 30 and 31** (asked; ROADMAP O17 item 14): the kept cut
+  lengths' limit (20 000) below a country's 43 041 jumpers, and the
+  jumpers solved outside a solve's lookups in `ohl-loads` and
+  `ohl_line::post`.
+
 ## 2026-12-11 (built: R2's second part, the Routes page and questions 22–23; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

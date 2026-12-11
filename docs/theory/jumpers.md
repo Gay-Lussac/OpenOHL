@@ -220,9 +220,10 @@ A `sag` is the jumper's largest vertical distance below its end-to-end chord, in
 - the sections at its ends;
 - the structures they or the jumper hang on;
 - the wires;
+- the loads the jumpers hanging on the sections at its ends put on them in its design case — its own and **the other jumpers'** (their estimated weight, step 1's sections carry it);
 - the line's creep-stretch and bimetallic settings.
 
-All of these form the key the cut is kept under, so a change to any of them recuts the jumper. Each case still solves the jumper's shape from its own hanging catenary. Starting instead from the design-case shape was measured on a 433-jumper line: about 6 % faster per case, at the cost of one more solve per jumper when the project opens. It was left out.
+All of these form the key the cut is kept under, so a change to any of them recuts the jumper. The other jumpers' loads are in the key since 2026-12-11 (C3's question 21, recommendation 2): before, a cut kept after another jumper on the same sections changed (its sag, so its weight) was taken again, up to 1.8·10⁻⁵ m off the cut a solve from scratch makes, and one test's jumper edits reached another test's results on the same line through the kept cuts. The loads in the key are worked out from the jumpers that reach those sections alone (those with an end on them, a tap on their spans or helping strings on their structures, and the jumpers hanging on those), in the order the whole line's estimate adds them: the same sums, so equal keys still mean equal cuts, and a kept cut is the one a fresh solve makes, whatever was solved before. Each case still solves the jumper's shape from its own hanging catenary. Starting instead from the design-case shape was measured on a 433-jumper line: about 6 % faster per case, at the cost of one more solve per jumper when the project opens. It was left out.
 
 ## After an edit
 
@@ -273,7 +274,37 @@ Newton's method converges to *any* equilibrium, and two things followed:
   (`Rod::stable`; at most 8 times, else an error in words). A stiff rod
   forced into a V under a single string is such a case too: the plumb
   shape is a saddle, the rod buckles sideways (two tests asked for the
-  saddle until then; corrected).
+  saddle until then; corrected). Since 2026-12-11 (O17's question 28)
+  the check first tries the Cholesky decomposition of the Hessian
+  \( H \) over every direction plus a penalty on leaving the
+  constraints, \( \rho A^\mathsf{T} A \) (\( A \) the constraints'
+  rows, \( \rho \) ten times \( \lVert H \rVert / \lVert A^\mathsf{T} A
+  \rVert \)), plus half the allowance (\( 10^{-9} \) of the rod's
+  stiffness scale). Along the directions the constraints allow
+  (\( A z = 0 \)) the penalty is nought, so where the decomposition
+  exists the least curvature over those directions is above minus half
+  the allowance, and the shape is stable by the eigenvalue check as
+  well: it is returned as it is, as the eigenvalue check would return
+  it. Where it does not exist (a saddle, or a stable shape the penalty
+  does not make positive, such as a stiff rod pushed along its length
+  by its clamps), the eigenvalue check decides as before. Every check is
+  kept, and the shapes are the same bit for bit (the results compared
+  before and after on the example lines, the validation cases and a
+  synthetic country); every stable shape of the rod's tests, those
+  held by strings too, is found by the decomposition alone, none of the
+  saddles. This takes the place of "the stability check once on the
+  length found" that question 28 proposed, which would have left some
+  lengths' shapes unchecked.
+- **The Newton steps' linear system** is a band (each piece bends
+  against its neighbours only) with the far end's three rows and
+  columns and those of the taut strings beside it. Since 2026-12-11
+  (O17's question 28) it is factored by an LU decomposition doing
+  exactly the operations of the dense one (nalgebra's, with its partial
+  pivoting) but those multiplying by a zero (`rod::lu_solve`): every
+  entry gets the same updates in the same order, so every step is the
+  same bit for bit (but for the sign of a zero), at some 20 n²
+  operations instead of (2n)³/3; where a number not finite comes up,
+  the dense decomposition is taken.
 - **Which stable shape.** From the hinged catenary at each pressure the
   shape found depended on that start, not on the jumper: on the real
   line it changed from one loop to the other between 116 and 148 Pa.
@@ -466,5 +497,7 @@ Computation (release build; times for one core — jumpers are independent, so a
 | Cut from a sag, clamped | 5–15 ms (end sections plus 5–15 rod solves) | 40 iterations; 20× chord |
 | A weather case, 433 clamped jumpers | ~0.3 s on one core, divided by the number of cores | — |
 | An edit of one section (its jumpers only) | ~10 ms | — |
+
+The rod's times above were measured before 2026-12-11. Since then (O17's question 28) the Newton steps' system is solved as the band it is and the stability check ends at a Cholesky decomposition wherever it finds the shape stable: the first weather case of a 2 000-pylon synthetic country (6 471 clamped jumpers, cut from their sag) is solved from scratch in 26–28 s instead of 62–67 s, with the same results bit for bit ([performance](../development/performance.md#o17s-questions-28-and-29-the-jumpers-rod-solve-and-the-circuits-lookups-2026-12-11)).
 
 A weather case is solved in full the first time it is shown, which costs the line's jumpers once; after that only edits re-solve them.
