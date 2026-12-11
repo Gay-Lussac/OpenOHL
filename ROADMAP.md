@@ -14151,6 +14151,7 @@ project's own ground (TIN, LiDAR, surveyed points).
 - Performance benchmarks against the targets in DESIGN_GOALS.md (large lines: 500+ structures, LiDAR with 10⁹ points); regressions fail a full CI run
 - UX reviews with practising line engineers
 - Backwards compatibility of the project file format (versioned schema + migrations)
+- Code cleanup for readability (2026-12-11, see [the decision log](docs/development/decisions.md)): duplicated helpers shared where they were the same to the letter, large inline tests in their own files; nothing computed, stored or shown changed. Built, in active development, not approved yet. Left for a decision: the code plugins' shared checks (they work on each plugin's own types), the background jobs of three windows (they behave differently from `Job`), the helpers a new `ohl-core` function would serve, and the paused joint layout
 
 ### Further ahead
 *Two further applications on the same engine, added (2026-10-18), in this order. Neither is started.*
