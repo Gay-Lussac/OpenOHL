@@ -426,10 +426,28 @@ pub(crate) struct Stored<'a> {
 impl<'a> Stored<'a> {
     /// Reading blobs with `read` (by hexadecimal hash).
     pub(crate) fn new(read: &'a dyn Fn(&str) -> Result<String, SessionError>) -> Self {
-        Self {
-            read,
-            cache: HashMap::new(),
+        Self::with_cache(read, HashMap::new())
+    }
+
+    /// As [`Stored::new`], the nodes of `cache` known already.
+    pub(crate) fn with_cache(
+        read: &'a dyn Fn(&str) -> Result<String, SessionError>,
+        cache: HashMap<H, Node>,
+    ) -> Self {
+        Self { read, cache }
+    }
+
+    /// Node `h` of text `text` known (just written).
+    pub(crate) fn remember(&mut self, h: H, text: &str) -> Result<(), SessionError> {
+        if !self.cache.contains_key(&h) {
+            self.cache.insert(h, parse_node(text)?);
         }
+        Ok(())
+    }
+
+    /// The nodes known.
+    pub(crate) fn into_cache(self) -> HashMap<H, Node> {
+        self.cache
     }
 }
 
@@ -678,6 +696,15 @@ impl TreeIndex {
     /// The top node's hash (after [`TreeIndex::root`]).
     pub(crate) fn top(&mut self) -> Option<H> {
         self.node_hash(Prefix::ROOT)
+    }
+
+    /// The text hash of the library file whose object's JSON is `value`
+    /// (the same JSON, a pointer compared), as last hashed.
+    pub(crate) fn library_hash_of(&self, value: &Arc<Value>) -> Option<H> {
+        self.libraries
+            .values()
+            .find(|(v, _)| Arc::ptr_eq(v, value))
+            .map(|(_, h)| *h)
     }
 
     /// The library files: text hashes.

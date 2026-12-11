@@ -176,96 +176,112 @@ pub(crate) type Known<'a> = &'a dyn Fn(&(Kind, String), &Arc<Value>) -> Option<H
 /// A tree's objects: (kind, id) → (place, value hash).
 type Entries = BTreeMap<(Kind, String), (i64, H)>;
 
+/// An object's key: kind and id.
+type Key = (Kind, String);
+
+/// The routes of each object (empty: the model's own history).
+pub(crate) type Members = HashMap<Key, BTreeSet<String>>;
+
+/// The routes of the sections of each electrical system and of each
+/// circuit (by circuit name), the sections' routes given by `section`.
+type BySystem = (
+    HashMap<String, BTreeSet<String>>,
+    HashMap<String, BTreeSet<String>>,
+);
+
+fn by_system(line: &Line, section: &dyn Fn(&str) -> BTreeSet<String>) -> BySystem {
+    let (mut s, mut c): BySystem = (HashMap::new(), HashMap::new());
+    for x in &line.sections {
+        let r = section(&x.id);
+        if let Some(system) = &x.system {
+            s.entry(system.clone())
+                .or_default()
+                .extend(r.iter().cloned());
+        }
+        if !x.circuit_name.is_empty() {
+            c.entry(x.circuit_name.clone())
+                .or_default()
+                .extend(r.iter().cloned());
+        }
+    }
+    (s, c)
+}
+
+/// The routes of object `kind`/`id` (value `o`), the systems' and
+/// circuits' made by `systems` when first needed.
+fn object_routes(
+    kind: Kind,
+    id: &str,
+    o: &Object,
+    route_of: &RouteOf<'_>,
+    systems: &mut dyn FnMut() -> std::rc::Rc<BySystem>,
+) -> BTreeSet<String> {
+    match kind {
+        Kind::Route
+        | Kind::Alignment
+        | Kind::AlignmentPoint
+        | Kind::Structure
+        | Kind::Section
+        | Kind::Jumper
+        | Kind::Spacer => route_of.of(kind, id),
+        Kind::System => systems().0.get(id).cloned().unwrap_or_default(),
+        Kind::Circuit => {
+            let m = systems();
+            let mut r = m.1.get(id).cloned().unwrap_or_default();
+            if let Some(name) = o.value.get("name").and_then(Value::as_str)
+                && let Some(more) = m.1.get(name)
+            {
+                r.extend(more.iter().cloned());
+            }
+            r
+        }
+        Kind::StructureGroup => o
+            .value
+            .get("structures")
+            .and_then(Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(Value::as_str)
+                    .flat_map(|s| route_of.of(Kind::Structure, s))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        Kind::CircuitStart => id
+            .rsplit_once('@')
+            .map(|(_, s)| route_of.of(Kind::Structure, s))
+            .unwrap_or_default(),
+        Kind::Annotation => {
+            let mut r = BTreeSet::new();
+            if let Some(anchors) = o.value.get("anchors") {
+                attached(anchors, &mut |kind, id| r.extend(route_of.of(kind, id)));
+            }
+            r
+        }
+        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud => BTreeSet::new(),
+    }
+}
+
 /// The routes of each object of a line's state, as the module's notes
 /// count them (empty: the model's own history). `objects`: the state's
-/// objects (library files left out by the caller or ignored).
+/// objects (library files left out).
 pub(crate) fn membership(
     line: &Line,
     route_of: &RouteOf<'_>,
-    objects: &BTreeMap<(Kind, String), Object>,
-) -> HashMap<(Kind, String), BTreeSet<String>> {
-    // Sections' routes by system and by circuit, worked out when first
-    // needed.
-    let mut by_system: Option<HashMap<String, BTreeSet<String>>> = None;
-    let mut by_circuit: Option<HashMap<String, BTreeSet<String>>> = None;
-    let sections = |by_system: &mut Option<HashMap<String, BTreeSet<String>>>,
-                    by_circuit: &mut Option<HashMap<String, BTreeSet<String>>>| {
-        if by_system.is_some() {
-            return;
-        }
-        let (mut s, mut c): (
-            HashMap<String, BTreeSet<String>>,
-            HashMap<String, BTreeSet<String>>,
-        ) = (HashMap::new(), HashMap::new());
-        for x in &line.sections {
-            let r = route_of.of(Kind::Section, &x.id);
-            if let Some(system) = &x.system {
-                s.entry(system.clone())
-                    .or_default()
-                    .extend(r.iter().cloned());
-            }
-            if !x.circuit_name.is_empty() {
-                c.entry(x.circuit_name.clone())
-                    .or_default()
-                    .extend(r.iter().cloned());
-            }
-        }
-        *by_system = Some(s);
-        *by_circuit = Some(c);
+    objects: &BTreeMap<Key, Object>,
+) -> Members {
+    let mut made: Option<std::rc::Rc<BySystem>> = None;
+    let mut systems = || {
+        made.get_or_insert_with(|| {
+            std::rc::Rc::new(by_system(line, &|id| route_of.of(Kind::Section, id)))
+        })
+        .clone()
     };
     let mut out = HashMap::with_capacity(objects.len());
     for ((kind, id), o) in objects {
-        let routes: BTreeSet<String> = match kind {
-            Kind::Route
-            | Kind::Alignment
-            | Kind::AlignmentPoint
-            | Kind::Structure
-            | Kind::Section
-            | Kind::Jumper
-            | Kind::Spacer => route_of.of(*kind, id),
-            Kind::System => {
-                sections(&mut by_system, &mut by_circuit);
-                by_system
-                    .as_ref()
-                    .and_then(|m| m.get(id))
-                    .cloned()
-                    .unwrap_or_default()
-            }
-            Kind::Circuit => {
-                sections(&mut by_system, &mut by_circuit);
-                let m = by_circuit.as_ref().expect("made above");
-                let mut r = m.get(id).cloned().unwrap_or_default();
-                if let Some(name) = o.value.get("name").and_then(Value::as_str)
-                    && let Some(more) = m.get(name)
-                {
-                    r.extend(more.iter().cloned());
-                }
-                r
-            }
-            Kind::StructureGroup => o
-                .value
-                .get("structures")
-                .and_then(Value::as_array)
-                .map(|list| {
-                    list.iter()
-                        .filter_map(Value::as_str)
-                        .flat_map(|s| route_of.of(Kind::Structure, s))
-                        .collect()
-                })
-                .unwrap_or_default(),
-            Kind::CircuitStart => id
-                .rsplit_once('@')
-                .map(|(_, s)| route_of.of(Kind::Structure, s))
-                .unwrap_or_default(),
-            Kind::Annotation => {
-                let mut r = BTreeSet::new();
-                if let Some(anchors) = o.value.get("anchors") {
-                    attached(anchors, &mut |kind, id| r.extend(route_of.of(kind, id)));
-                }
-                r
-            }
-            Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud => BTreeSet::new(),
-        };
+        if *kind == Kind::Library {
+            continue;
+        }
+        let routes = object_routes(*kind, id, o, route_of, &mut systems);
         out.insert((*kind, id.clone()), routes);
     }
     out
@@ -292,58 +308,426 @@ fn attached(v: &Value, f: &mut dyn FnMut(Kind, &str)) {
     }
 }
 
+/// The systems and circuits, never asked where they are counted apart.
+fn no_systems() -> std::rc::Rc<BySystem> {
+    unreachable!("systems and circuits are counted apart")
+}
+
+/// The objects of kind `kind` of `objects`.
+fn of_kind_in(objects: &BTreeMap<Key, Object>, kind: Kind) -> impl Iterator<Item = &String> {
+    objects
+        .range((kind, String::new())..)
+        .take_while(move |((k, _), _)| *k == kind)
+        .map(|((_, id), _)| id)
+}
+
+/// Brings `members` (as [`membership`] counts them) to `objects` after
+/// the objects `changed` changed (added, changed or gone), counting again
+/// only what they can move: a structure's routes depend on itself, the
+/// routes and alignments; a section's on its structures'; a jumper's and
+/// a spacer's on sections and structures; a system's and a circuit's on
+/// their sections'; a structure group's and a circuit start's on
+/// structures'; an annotation's on structures' and sections'. An
+/// alignment point moved or tied anew moves the routes of the structures
+/// it is or was tied to and of those within reach of the alignments'
+/// pieces on either side of it, where it was and where it is (`before`:
+/// the values of the objects changed as they were). Returns the objects
+/// counted again; `None` when only a whole count is right (a route or an
+/// alignment changed, an alignment point added or gone).
+pub(crate) fn update_members(
+    members: &mut Members,
+    line: &Line,
+    index: &LineIndex,
+    route_of: &RouteOf<'_>,
+    objects: &BTreeMap<Key, Object>,
+    changed: &BTreeSet<Key>,
+    before: &HashMap<Key, Arc<Value>>,
+) -> Option<BTreeSet<Key>> {
+    use ohl_line::index::Of;
+    if changed.iter().any(|(k, id)| match k {
+        Kind::Route | Kind::Alignment => true,
+        Kind::AlignmentPoint => {
+            index.position(Of::AlignmentPoint, id).is_none()
+                || !before.contains_key(&(Kind::AlignmentPoint, id.clone()))
+        }
+        _ => false,
+    }) {
+        return None;
+    }
+    let has = |kind: Kind| changed.iter().any(|(k, _)| *k == kind);
+    let changed_of = |kind: Kind| {
+        changed
+            .iter()
+            .filter(move |(k, _)| *k == kind)
+            .map(|(_, id)| id.clone())
+    };
+    let mut touched: BTreeSet<Key> = BTreeSet::new();
+    let count = |members: &mut Members,
+                 touched: &mut BTreeSet<Key>,
+                 key: Key,
+                 routes: &mut dyn FnMut(&Object) -> BTreeSet<String>|
+     -> bool {
+        let now = objects.get(&key).map(&mut *routes);
+        let moved = members.get(&key) != now.as_ref();
+        match now {
+            Some(r) => members.insert(key.clone(), r),
+            None => members.remove(&key),
+        };
+        touched.insert(key);
+        moved
+    };
+    // Alignment points, and the structures they can move.
+    let mut structures: BTreeSet<String> = changed_of(Kind::Structure).collect();
+    let points: Vec<String> = changed_of(Kind::AlignmentPoint).collect();
+    if !points.is_empty() {
+        let plan = |v: &Value| -> Option<[f64; 2]> {
+            let p = v.get("position")?.as_array()?;
+            Some([p.first()?.as_f64()?, p.get(1)?.as_f64()?])
+        };
+        let tied = |v: &Value| {
+            v.get("structure")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        // Where a point is now and was (a point not changed: now only).
+        let places = |id: &str| -> Vec<[f64; 2]> {
+            let mut out = Vec::new();
+            if let Some(p) = index.alignment_point(line, id) {
+                out.push([p.position[0], p.position[1]]);
+            }
+            if let Some(v) = before.get(&(Kind::AlignmentPoint, id.to_owned())) {
+                out.extend(plan(v));
+            }
+            out
+        };
+        // Per point changed: the bounds of where it is and was and of its
+        // neighbours on each alignment (the pieces on either side).
+        let mut boxes: Vec<[f64; 4]> = Vec::new();
+        for id in &points {
+            let key = (Kind::AlignmentPoint, id.clone());
+            count(members, &mut touched, key.clone(), &mut |o| {
+                object_routes(Kind::AlignmentPoint, id, o, route_of, &mut no_systems)
+            });
+            structures.extend(objects.get(&key).and_then(|o| tied(&o.value)));
+            structures.extend(before.get(&key).and_then(|v| tied(v)));
+            let mut at = places(id);
+            for a in index.referrers_of(Of::AlignmentPoint, id, Of::Alignment) {
+                let Some(a) = index
+                    .position(Of::Alignment, a)
+                    .and_then(|k| line.alignments.get(k))
+                else {
+                    continue;
+                };
+                for (k, q) in a.points.iter().enumerate() {
+                    if q == id {
+                        for n in [k.checked_sub(1), Some(k + 1)].into_iter().flatten() {
+                            if let Some(n) = a.points.get(n) {
+                                at.extend(places(n));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(first) = at.first() {
+                let mut b = [first[0], first[1], first[0], first[1]];
+                for p in &at {
+                    b = [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ];
+                }
+                boxes.push(b);
+            }
+        }
+        // The structures within reach of a box (reach as the rule counts
+        // it, and a metre more), the boxes looked up in cells.
+        let reach = ohl_line::route::NEAR_ALIGNMENT + 1.0;
+        const CELL: f64 = 250.0;
+        let cell = |v: f64| (v / CELL).floor() as i64;
+        let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+        for (k, b) in boxes.iter().enumerate() {
+            let (x0, y0, x1, y1) = (
+                cell(b[0] - reach),
+                cell(b[1] - reach),
+                cell(b[2] + reach),
+                cell(b[3] + reach),
+            );
+            if (x1 - x0 + 1).saturating_mul(y1 - y0 + 1) > 4096 {
+                // (A piece across a country: every structure looked at.)
+                cells.clear();
+                cells.insert((i64::MIN, i64::MIN), (0..boxes.len()).collect());
+                break;
+            }
+            for x in x0..=x1 {
+                for y in y0..=y1 {
+                    cells.entry((x, y)).or_default().push(k);
+                }
+            }
+        }
+        let every = cells.get(&(i64::MIN, i64::MIN)).cloned();
+        for x in &line.structures {
+            let p = x.position;
+            let near = every
+                .as_ref()
+                .or_else(|| cells.get(&(cell(p[0]), cell(p[1]))));
+            if near.is_some_and(|ks| {
+                ks.iter().any(|&k| {
+                    let b = boxes[k];
+                    p[0] >= b[0] - reach
+                        && p[0] <= b[2] + reach
+                        && p[1] >= b[1] - reach
+                        && p[1] <= b[3] + reach
+                })
+            }) {
+                structures.insert(x.id.clone());
+            }
+        }
+    }
+    // Structures.
+    let mut structures_moved: Vec<String> = Vec::new();
+    for id in structures {
+        let key = (Kind::Structure, id.clone());
+        if count(members, &mut touched, key, &mut |o| {
+            object_routes(Kind::Structure, &id, o, route_of, &mut no_systems)
+        }) {
+            structures_moved.push(id);
+        }
+    }
+    // Sections: those changed and those through a structure whose routes
+    // moved.
+    let mut sections: BTreeSet<String> = changed_of(Kind::Section).collect();
+    for s in &structures_moved {
+        sections.extend(index.referrers_of(Of::Structure, s, Of::Section).cloned());
+    }
+    let mut sections_moved = false;
+    for id in sections {
+        let key = (Kind::Section, id.clone());
+        sections_moved |= count(members, &mut touched, key, &mut |o| {
+            object_routes(Kind::Section, &id, o, route_of, &mut no_systems)
+        });
+    }
+    let routes_moved = !structures_moved.is_empty() || sections_moved;
+    let wires_all = routes_moved || has(Kind::Section) || has(Kind::Jumper);
+    // Jumpers and spacers.
+    for kind in [Kind::Jumper, Kind::Spacer] {
+        let ids: BTreeSet<String> = if wires_all {
+            of_kind_in(objects, kind)
+                .cloned()
+                .chain(changed_of(kind))
+                .collect()
+        } else {
+            changed_of(kind).collect()
+        };
+        for id in ids {
+            count(members, &mut touched, (kind, id.clone()), &mut |o| {
+                object_routes(kind, &id, o, route_of, &mut no_systems)
+            });
+        }
+    }
+    // Systems and circuits.
+    let systems_all = routes_moved || has(Kind::Section);
+    let mut made: Option<std::rc::Rc<BySystem>> = None;
+    let mut systems = || {
+        made.get_or_insert_with(|| {
+            std::rc::Rc::new(by_system(line, &|id| {
+                members
+                    .get(&(Kind::Section, id.to_owned()))
+                    .cloned()
+                    .unwrap_or_default()
+            }))
+        })
+        .clone()
+    };
+    let mut later: Vec<(Key, BTreeSet<String>)> = Vec::new();
+    let mut gone: Vec<Key> = Vec::new();
+    for kind in [Kind::System, Kind::Circuit] {
+        let ids: BTreeSet<String> = if systems_all {
+            of_kind_in(objects, kind)
+                .cloned()
+                .chain(changed_of(kind))
+                .collect()
+        } else {
+            changed_of(kind).collect()
+        };
+        for id in ids {
+            let key = (kind, id.clone());
+            match objects.get(&key) {
+                Some(o) => later.push((key, object_routes(kind, &id, o, route_of, &mut systems))),
+                None => gone.push(key),
+            }
+        }
+    }
+    drop(systems);
+    for key in gone {
+        members.remove(&key);
+        touched.insert(key);
+    }
+    for (key, r) in later {
+        members.insert(key.clone(), r);
+        touched.insert(key);
+    }
+    // Structure groups, circuit starts, annotations and the rest.
+    for kind in [
+        Kind::StructureGroup,
+        Kind::CircuitStart,
+        Kind::Annotation,
+        Kind::Meta,
+        Kind::Report,
+        Kind::PointCloud,
+    ] {
+        let all = match kind {
+            Kind::StructureGroup | Kind::CircuitStart => !structures_moved.is_empty(),
+            Kind::Annotation => routes_moved,
+            _ => false,
+        };
+        let ids: BTreeSet<String> = if all {
+            of_kind_in(objects, kind)
+                .cloned()
+                .chain(changed_of(kind))
+                .collect()
+        } else {
+            changed_of(kind).collect()
+        };
+        for id in ids {
+            count(members, &mut touched, (kind, id.clone()), &mut |o| {
+                object_routes(kind, &id, o, route_of, &mut no_systems)
+            });
+        }
+    }
+    Some(touched)
+}
+
 /// What one object is in the route tries: its JSON as hashed, place,
 /// value hash and routes (`""` for the model's own history).
 type Held = (Arc<Value>, i64, H, BTreeSet<String>);
+
+/// Which objects' routes were counted again: all, or these.
+pub(crate) enum Touched {
+    All,
+    These(BTreeSet<Key>),
+}
+
+/// Counts the routes after a change: given the objects changed since the
+/// last count (added, changed or gone), their values before (those that
+/// were there), the routes as last counted (empty before the first count)
+/// and whether nothing was counted yet.
+pub(crate) type Count<'a> = &'a mut dyn FnMut(
+    &BTreeSet<Key>,
+    &HashMap<Key, Arc<Value>>,
+    &mut Members,
+    bool,
+) -> Result<Touched, SessionError>;
 
 /// The route tries of one project line's state, kept so that the next
 /// change costs what changed (as [`TreeIndex`] for the whole line's tree).
 #[derive(Debug, Default)]
 pub(crate) struct RouteTrees {
-    objects: HashMap<(Kind, String), Held>,
+    objects: HashMap<Key, Held>,
+    /// The routes as last counted.
+    members: Members,
     libraries: BTreeMap<(String, String), H>,
     tries: BTreeMap<String, TreeIndex>,
     /// The whole revision whose route heads `heads` are.
     heads: Option<(String, Heads)>,
+    /// Nodes of the route trees written or read (the next change's parent
+    /// nodes found here, not read again), and each tree's top node.
+    nodes: HashMap<H, trees::Node>,
+    tops: HashMap<String, Option<H>>,
 }
 
+/// The nodes kept between changes, at most (then forgotten).
+const NODES_KEPT: usize = 200_000;
+
 impl RouteTrees {
-    /// Brings the tries to `objects` (library files skipped), their
-    /// routes `routes` and the library files `libraries`. `known`: an
-    /// object's value hash when known from its JSON (none: hashed here).
+    /// Brings the tries to `objects` (library files skipped) and the
+    /// library files `libraries`: what changed since the last state is
+    /// found (`known`: an object's value hash when known from its JSON;
+    /// none: hashed here), `count` brings the routes up to date, and only
+    /// the objects changed or counted again are put again.
     pub(crate) fn advance(
         &mut self,
-        objects: &BTreeMap<(Kind, String), Object>,
+        objects: &BTreeMap<Key, Object>,
         known: Known<'_>,
-        routes: &HashMap<(Kind, String), BTreeSet<String>>,
+        count: Count<'_>,
         libraries: &BTreeMap<(String, String), H>,
-    ) {
-        let model: BTreeSet<String> = [MODEL.to_owned()].into();
-        let mut count = 0usize;
+    ) -> Result<(), SessionError> {
+        let first = self.objects.is_empty() && self.members.is_empty();
+        let mut changed: BTreeSet<Key> = BTreeSet::new();
+        let mut hashes: HashMap<Key, H> = HashMap::new();
+        let mut present = 0usize;
+        let mut added = 0usize;
         for (key, o) in objects {
             if key.0 == Kind::Library {
                 continue;
             }
-            count += 1;
-            let mut on = routes.get(key).cloned().unwrap_or_default();
+            present += 1;
+            match self.objects.get_mut(key) {
+                Some(held) if Arc::ptr_eq(&held.0, &o.value) => {
+                    if held.1 != o.ord {
+                        changed.insert(key.clone());
+                        hashes.insert(key.clone(), held.2);
+                    }
+                }
+                held => {
+                    let h = known(key, &o.value).unwrap_or_else(|| sha(&canonical(&o.value)));
+                    match held {
+                        Some(held) if held.2 == h && held.1 == o.ord => {
+                            held.0 = Arc::clone(&o.value);
+                        }
+                        held => {
+                            if held.is_none() {
+                                added += 1;
+                            }
+                            changed.insert(key.clone());
+                            hashes.insert(key.clone(), h);
+                        }
+                    }
+                }
+            }
+        }
+        if self.objects.len() + added > present {
+            for key in self.objects.keys() {
+                if !objects.contains_key(key) {
+                    changed.insert(key.clone());
+                }
+            }
+        }
+        let before: HashMap<Key, Arc<Value>> = changed
+            .iter()
+            .filter_map(|k| Some((k.clone(), Arc::clone(&self.objects.get(k)?.0))))
+            .collect();
+        let touched = count(&changed, &before, &mut self.members, first)?;
+        let model: BTreeSet<String> = [MODEL.to_owned()].into();
+        let mut put = |key: &Key| {
+            let Some(o) = objects.get(key).filter(|_| key.0 != Kind::Library) else {
+                self.members.remove(key);
+                if let Some((_, _, _, was)) = self.objects.remove(key) {
+                    for r in &was {
+                        if let Some(t) = self.tries.get_mut(r) {
+                            t.remove_entry(key);
+                        }
+                    }
+                }
+                return;
+            };
+            let mut on = self.members.get(key).cloned().unwrap_or_default();
             if on.is_empty() {
                 on.clone_from(&model);
             }
             let held = self.objects.get(key);
-            let h = match held {
-                Some((v, _, h, _)) if Arc::ptr_eq(v, &o.value) => *h,
-                _ => known(key, &o.value).unwrap_or_else(|| sha(&canonical(&o.value))),
+            let h = match (hashes.get(key), held) {
+                (Some(h), _) => *h,
+                (None, Some((_, _, h, _))) => *h,
+                (None, None) => sha(&canonical(&o.value)),
             };
             if let Some((_, ord, hh, r)) = held
                 && *ord == o.ord
                 && *hh == h
                 && *r == on
             {
-                if !Arc::ptr_eq(&held.expect("matched").0, &o.value) {
-                    let e = self.objects.get_mut(key).expect("matched");
-                    e.0 = Arc::clone(&o.value);
-                }
-                continue;
+                return;
             }
             if let Some((_, _, _, was)) = held {
                 for r in was.difference(&on) {
@@ -360,21 +744,21 @@ impl RouteTrees {
             }
             self.objects
                 .insert(key.clone(), (Arc::clone(&o.value), o.ord, h, on));
-        }
-        if self.objects.len() > count {
-            let gone: Vec<(Kind, String)> = self
-                .objects
-                .keys()
-                .filter(|k| !objects.contains_key(*k))
-                .cloned()
-                .collect();
-            for key in gone {
-                if let Some((_, _, _, was)) = self.objects.remove(&key) {
-                    for r in &was {
-                        if let Some(t) = self.tries.get_mut(r) {
-                            t.remove_entry(&key);
-                        }
+        };
+        match touched {
+            Touched::All => {
+                for key in objects.keys() {
+                    put(key);
+                }
+                for key in &changed {
+                    if !objects.contains_key(key) {
+                        put(key);
                     }
+                }
+            }
+            Touched::These(these) => {
+                for key in changed.iter().chain(these.iter()) {
+                    put(key);
                 }
             }
         }
@@ -385,6 +769,7 @@ impl RouteTrees {
                 .set_library_hashes(libraries);
             self.libraries.clone_from(libraries);
         }
+        Ok(())
     }
 }
 
@@ -515,7 +900,11 @@ impl Session {
         let mut routes: BTreeSet<String> = trees.tries.keys().cloned().collect();
         routes.extend(before.keys().cloned());
         let read = |h: &str| self.read_blob(h);
-        let mut stored = Stored::new(&read);
+        if trees.nodes.len() > NODES_KEPT {
+            trees.nodes.clear();
+            trees.tops.clear();
+        }
+        let mut stored = Stored::with_cache(&read, std::mem::take(&mut trees.nodes));
         let mut rows = Vec::new();
         let mut blobs: Vec<(String, String)> = Vec::new();
         let mut after = before.clone();
@@ -543,14 +932,21 @@ impl Session {
             // the whole revision's).
             if let Some(t) = trees.tries.get_mut(&route) {
                 let parent_top = match head {
-                    Some((_, ph)) => match TreeBlob::parse(&self.read_blob(ph)?)? {
-                        TreeBlob::Split { objects, .. } => objects,
-                        TreeBlob::Flat { .. } => None,
+                    Some((_, ph)) => match trees.tops.get(ph) {
+                        Some(top) => *top,
+                        None => match TreeBlob::parse(&self.read_blob(ph)?)? {
+                            TreeBlob::Split { objects, .. } => objects,
+                            TreeBlob::Flat { .. } => None,
+                        },
                     },
                     None => None,
                 };
                 let mut nodes = Vec::new();
                 t.new_nodes(&mut stored, Prefix::ROOT, parent_top.as_ref(), &mut nodes)?;
+                for (h, text) in &nodes {
+                    stored.remember(*h, text)?;
+                }
+                trees.tops.insert(tree.clone(), t.top());
                 blobs.extend(nodes.into_iter().map(|(h, text)| (hex(&h), text)));
             }
             blobs.push((tree.clone(), root_text));
@@ -563,6 +959,7 @@ impl Session {
                 change: String::new(),
             });
         }
+        trees.nodes = stored.into_cache();
         Self::write_blobs(tx, &blobs)?;
         let by_route: BTreeMap<String, String> = rows
             .iter()
@@ -588,9 +985,17 @@ impl Session {
         Ok(after)
     }
 
-    /// The routes of the line worked on's objects now (the place index
-    /// used when the session has one).
-    fn routes_now(&self) -> HashMap<(Kind, String), BTreeSet<String>> {
+    /// Counts the routes of the line worked on's objects again after the
+    /// objects `changed` changed (the place index used when the session
+    /// has one): only what they can move, else (`first`, a route or
+    /// alignment changed) all.
+    fn count_now(
+        &self,
+        changed: &BTreeSet<Key>,
+        before: &HashMap<Key, Arc<Value>>,
+        members: &mut Members,
+        first: bool,
+    ) -> Touched {
         let made;
         let index = match &self.index {
             Some(i) => i,
@@ -603,7 +1008,40 @@ impl Session {
             Some(p) => RouteOf::new(&self.line, index, p),
             None => RouteOf::fresh(&self.line, index),
         };
-        membership(&self.line, &route_of, &self.objects)
+        let touched = if first {
+            None
+        } else {
+            update_members(
+                members,
+                &self.line,
+                index,
+                &route_of,
+                &self.objects,
+                changed,
+                before,
+            )
+        };
+        let touched = match touched {
+            Some(t) => Touched::These(t),
+            None => {
+                *members = membership(&self.line, &route_of, &self.objects);
+                Touched::All
+            }
+        };
+        // (Every count kept equal to a whole one: checked in the tests.)
+        #[cfg(debug_assertions)]
+        {
+            let again = match &self.places {
+                Some(p) => RouteOf::new(&self.line, index, p),
+                None => RouteOf::fresh(&self.line, index),
+            };
+            let whole = membership(&self.line, &again, &self.objects);
+            debug_assert!(
+                *members == whole,
+                "the routes counted again differ from a whole count"
+            );
+        }
+        touched
     }
 
     /// Writes into `tx` the change of revision `whole`, just written from
@@ -616,21 +1054,31 @@ impl Session {
         branch: Option<&str>,
     ) -> Result<(), SessionError> {
         let started = std::time::Instant::now();
-        let routes = self.routes_now();
         let mut libraries = BTreeMap::new();
         let line_trees = self.trees_lock();
         let index = line_trees.get(&self.current);
         let mut all = self.routes_lock();
         let trees = all.entry(self.current.clone()).or_default();
-        for ((k, _), o) in &self.objects {
-            if *k == Kind::Library
-                && let Some((kind, name, text)) = crate::library_entry(&o.value)
-            {
-                libraries.insert((kind, name), sha(&text));
+        // The library files' hashes: the line's tree index's, else hashed.
+        for (_, o) in self
+            .objects
+            .range((Kind::Library, String::new())..)
+            .take_while(|((k, _), _)| *k == Kind::Library)
+        {
+            let known = index.and_then(|i| i.library_hash_of(&o.value));
+            if let Some((kind, name, text)) = crate::library_entry(&o.value) {
+                libraries.insert((kind, name), known.unwrap_or_else(|| sha(&text)));
             }
         }
         let known = |key: &(Kind, String), v: &Arc<Value>| index.and_then(|i| i.hash_of(key, v));
-        trees.advance(&self.objects, &known, &routes, &libraries);
+        trees.advance(
+            &self.objects,
+            &known,
+            &mut |changed, before, members, first| {
+                Ok(self.count_now(changed, before, members, first))
+            },
+            &libraries,
+        )?;
         drop(line_trees);
         let heads = self.write_change(tx, trees, whole, &HashMap::new())?;
         if branch == Some(MAIN) {
@@ -782,6 +1230,9 @@ impl Session {
         }
         let mut values: HashMap<H, Arc<Value>> = HashMap::new();
         let mut trees = RouteTrees::default();
+        // The line of the last state counted, with its index (none: made
+        // again at the next state).
+        let mut kept: Option<(Line, LineIndex)> = None;
         let mut known: HashMap<String, Heads> = HashMap::new();
         // (The unit of work's own writes are read on its connection.)
         let read = |h: &str| self.read_blob(h);
@@ -813,18 +1264,17 @@ impl Session {
                     },
                 );
             }
-            // (A state whose line cannot be made, none known: its
-            // objects on no route.)
-            let routes = match crate::line_of(&objects) {
-                Ok(line) if !objects.is_empty() => {
-                    let index = LineIndex::of(&line);
-                    let route_of = RouteOf::fresh(&line, &index);
-                    membership(&line, &route_of, &objects)
-                }
-                _ => HashMap::new(),
-            };
             let known_hash = |key: &(Kind, String), _: &Arc<Value>| hashes.get(key).copied();
-            trees.advance(&objects, &known_hash, &routes, tree.libraries());
+            trees.advance(
+                &objects,
+                &known_hash,
+                &mut |changed, before, members, first| {
+                    Ok(count_derived(
+                        &mut kept, &objects, changed, before, members, first,
+                    ))
+                },
+                tree.libraries(),
+            )?;
             let heads = self.write_change(
                 tx,
                 &mut trees,
@@ -1321,6 +1771,79 @@ impl Session {
         }
         Ok(check)
     }
+}
+
+/// Counts the routes of a derived state (`objects`) after the objects
+/// `changed` changed (`before`: their values as they were): the line of
+/// the last state (`kept`) brought along when its objects changed in place
+/// (no route or alignment, none added or gone), else
+/// made again. A state whose line cannot be made: its objects on no
+/// route; a line in the form before alignments: made again each time.
+fn count_derived(
+    kept: &mut Option<(Line, LineIndex)>,
+    objects: &BTreeMap<Key, Object>,
+    changed: &BTreeSet<Key>,
+    before: &HashMap<Key, Arc<Value>>,
+    members: &mut Members,
+    first: bool,
+) -> Touched {
+    if !first && let Some((line, index)) = kept.as_mut() {
+        let mut in_place = true;
+        for (kind, id) in changed {
+            let Some(of) = crate::in_place::of_kind(*kind) else {
+                continue;
+            };
+            let item = match objects.get(&(*kind, id.clone())) {
+                Some(o)
+                    if index.position(of, id).is_some()
+                        && !matches!(kind, Kind::Route | Kind::Alignment) =>
+                {
+                    crate::in_place::parse(of, &o.value).ok()
+                }
+                _ => None,
+            };
+            match item {
+                Some(item) => {
+                    index.replace(line, item);
+                }
+                None => {
+                    in_place = false;
+                    break;
+                }
+            }
+        }
+        if in_place {
+            let route_of = RouteOf::fresh(line, index);
+            if let Some(t) =
+                update_members(members, line, index, &route_of, objects, changed, before)
+            {
+                return Touched::These(t);
+            }
+            *members = membership(line, &route_of, objects);
+            return Touched::All;
+        }
+    }
+    *kept = None;
+    *members = match crate::line_of(objects) {
+        Ok(line) if !objects.is_empty() => {
+            let index = LineIndex::of(&line);
+            let counted = membership(&line, &RouteOf::fresh(&line, &index), objects);
+            let legacy = objects
+                .iter()
+                .filter(|((k, _), _)| matches!(k, Kind::Route | Kind::Alignment))
+                .any(|((k, _), o)| match k {
+                    Kind::Route => serde_json::from_value::<ohl_line::Route>((*o.value).clone())
+                        .map_or(true, |r| r.is_legacy()),
+                    _ => o.value.get("legacy").is_some_and(|v| !v.is_null()),
+                });
+            if !legacy {
+                *kept = Some((line, index));
+            }
+            counted
+        }
+        _ => HashMap::new(),
+    };
+    Touched::All
 }
 
 /// The route revisions of `heads` whose trees hold something (a route

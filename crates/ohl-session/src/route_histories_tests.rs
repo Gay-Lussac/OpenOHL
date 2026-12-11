@@ -27,12 +27,18 @@ fn open(name: &str) -> (PathBuf, Session) {
     (path, s)
 }
 
+/// Moves structure `id` (the first structure when random edits removed it).
 fn shift(s: &mut Session, id: &str, dx: f64) {
-    let p = s.line().structure(id).unwrap().position;
+    let line = s.line();
+    let t = line
+        .structure(id)
+        .or_else(|| line.structures.first())
+        .expect("a structure");
+    let (id, p) = (t.id.clone(), t.position);
     s.apply(
         "ana",
         Command::MoveStructure {
-            id: id.into(),
+            id,
             position: [p[0] + dx, p[1], p[2]],
         },
     )
@@ -77,6 +83,69 @@ fn make_older(path: &Path) {
          UPDATE ols_meta SET value = '7' WHERE key = 'session_schema';",
     )
     .unwrap();
+}
+
+#[test]
+fn an_alignment_point_moved_onto_another_routes_structure_takes_it_in() {
+    let (_, mut s) = open("point");
+    s.commit("ana", "as imported").unwrap();
+    // A structure on one route only, and an alignment of another route.
+    let line = s.line().clone();
+    let routes = |s: &mut Session, id: &str| {
+        let key = (Kind::Structure, id.to_owned());
+        s.object_routes(std::slice::from_ref(&key))
+            .into_iter()
+            .next()
+            .unwrap()
+    };
+    let (t, own) = line
+        .structures
+        .iter()
+        .map(|t| (t.clone(), routes(&mut s, &t.id)))
+        .find(|(_, r)| r.len() == 1)
+        .expect("a structure on one route");
+    let other = line
+        .alignments
+        .iter()
+        .find(|a| !own.contains(&a.route) && a.points.len() > 1)
+        .expect("another route's alignment");
+    // Its middle (or last) point moved 2 m beside the structure, then away.
+    let k = other.points.len() / 2;
+    for (dx, on) in [(2.0, true), (400.0, false)] {
+        s.apply(
+            "ana",
+            Command::MoveAlignmentPoint {
+                route: other.id.clone(),
+                index: k,
+                position: [t.position[0] + dx, t.position[1], t.position[2]],
+            },
+        )
+        .unwrap();
+        // (Debug builds check every count against a whole one.)
+        let r = s.commit("ana", &format!("point {dx} m beside")).unwrap();
+        assert_eq!(routes(&mut s, &t.id).contains(&other.route), on, "{dx} m");
+        let change = s.store().change_of(&r.id).unwrap().unwrap();
+        let made: Vec<String> = s
+            .store()
+            .route_revisions_of(&change.id)
+            .unwrap()
+            .into_iter()
+            .map(|x| x.route)
+            .collect();
+        assert!(made.contains(&other.route), "{made:?}");
+        let tree = s
+            .route_revision_state(&s.route_mains().unwrap()[&other.route])
+            .unwrap();
+        assert_eq!(
+            tree.objects.contains_key(&(Kind::Structure, t.id.clone())),
+            on,
+            "{dx} m"
+        );
+        assert_eq!(
+            s.rebuild_revision(&r.id).unwrap(),
+            s.revision_state(&r.id).unwrap()
+        );
+    }
 }
 
 #[test]

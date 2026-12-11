@@ -2057,10 +2057,6 @@ impl Session {
             return Err(refused("the project holds no line yet"));
         }
         let parent = self.branch_revision(&branch)?;
-        if self.conn.route_histories() {
-            // The objects' routes from the place index (made once).
-            self.ensure_places();
-        }
         self.write_revision(user, parent.into_iter().collect(), message, Some(&branch))
     }
 
