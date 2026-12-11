@@ -585,7 +585,7 @@ impl Session {
         let o = self
             .others
             .get(name)
-            .ok_or_else(|| crate::refused(format!("no project line \"{name}\"")))?;
+            .ok_or_else(|| crate::refused(format!("no branch \"{name}\"")))?;
         Ok((&o.line, o.index.as_ref(), o.places.as_ref()))
     }
 

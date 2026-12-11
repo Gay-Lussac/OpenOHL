@@ -706,7 +706,7 @@ impl Session {
         }
         if !self.is_line(&review.target) {
             return Err(refused(format!(
-                "project line {} (the review's target) does not exist any more",
+                "branch {} (the review's target) does not exist any more",
                 review.target
             )));
         }

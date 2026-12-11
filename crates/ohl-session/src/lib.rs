@@ -555,7 +555,7 @@ pub const ROLE_ABILITIES: &[(&str, Role)] = &[
         Role::Designer,
     ),
     (
-        "Create project lines and bring another project in",
+        "Create branches and bring another project in",
         Role::Designer,
     ),
     (
@@ -571,7 +571,7 @@ pub const ROLE_ABILITIES: &[(&str, Role)] = &[
         Role::Admin,
     ),
     (
-        "Roll back anyone's edits; roll a project line back to a revision; reproject",
+        "Roll back anyone's edits; roll a branch back to a revision; reproject",
         Role::Admin,
     ),
     (
@@ -2520,7 +2520,7 @@ impl Session {
             &self
                 .others
                 .get(line)
-                .ok_or_else(|| refused(format!("no project line \"{line}\"")))?
+                .ok_or_else(|| refused(format!("no branch \"{line}\"")))?
                 .objects
         };
         let mut out: Vec<(String, String, String)> = objects
@@ -4766,7 +4766,7 @@ impl Session {
         let (_, _, _, entry_kind, command, inverse, _, _, _, undone_by, _, line) = row;
         if line != self.current {
             return Err(refused(format!(
-                "entry {seq} is of project line {line}: work on that line to reverse it"
+                "entry {seq} is of branch {line}: work on that line to reverse it"
             )));
         }
         if entry_kind == "import" {

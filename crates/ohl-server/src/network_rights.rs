@@ -614,8 +614,13 @@ pub(crate) fn route_branch_rows(
         if !rights.allows(Permission::See, &Target::Branch(br)) {
             continue;
         }
-        let waiting = s
-            .route_approvals(&name)
+        // Only where a route of the model is built or protected (else none
+        // waits; the branch's route trees are not read).
+        let guarded = s.branch_rules_outside().is_some_and(|g| !g.is_empty());
+        let open = b.state == ohl_session::route_branches::BranchState::Open;
+        let waiting = (guarded && open)
+            .then(|| s.route_approvals(&name).ok())
+            .flatten()
             .map(|v| {
                 v.into_iter()
                     .filter(|a| a.needed && (a.approved.is_empty() || !a.rejected.is_empty()))

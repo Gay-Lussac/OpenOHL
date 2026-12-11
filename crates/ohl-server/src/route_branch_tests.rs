@@ -761,7 +761,14 @@ fn measured_on_the_server() {
     };
     let import_s = t.elapsed().as_secs_f64();
     let m = model(&url, "CH");
-    let r1 = m.routes[0].clone();
+    // The route with the most structures of its own.
+    let own = |r: &String| {
+        m.structures
+            .values()
+            .filter(|(x, _)| x.len() == 1 && x[0] == *r)
+            .count()
+    };
+    let r1 = m.routes.iter().max_by_key(|r| own(r)).unwrap().clone();
     let mine: Vec<(String, [f64; 3])> = m
         .structures
         .iter()
