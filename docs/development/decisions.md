@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the tables' copy and paste with a spreadsheet)
+
+The order decided 2026-11-14 puts the tables' copy, columns and paste
+after the post insulators, before the equivalence list O27–O39.
+*Built (2026-12-11):* every table's **Copy** gives the rows shown
+(filtered and sorted, the changes not applied included) with the column
+names on the first line, a tab between cells; **Paste…** opens a box
+taking rows copied from a spreadsheet: a first line naming columns
+(capitals and units ignored) places each column under its own, else the
+columns fill the table's in order; a row is the table's row whose leading
+cells it repeats (the id; a string's structure and label), else a new row
+where the table adds rows; only cells that can be typed are taken, an
+empty cell changes nothing; what is left out (columns not typed, unknown
+names, rows matching none or several) is said. Nothing is applied by
+pasting: the cells wait for Apply, one command, one undo, checked as if
+typed. The columns' part (hiding columns) is asked in the roadmap.
+
 ## 2026-12-11 (built: a search in the library pages and the String builder, the line's entries first)
 
 - **Decision (2026-12-11):** "in insulator assemblies menu, it also.

@@ -338,5 +338,80 @@ fn tables_rendered_for_review() {
         )
         .unwrap();
         std::fs::write(dir.join(format!("{key}-controls.txt")), controls(&h, rect)).unwrap();
+        // The Structures table's Paste… box, two rows pasted in it.
+        if kind == TableKind::Structures {
+            let r = h.state_mut().ready().unwrap();
+            let t2 = r.model.line.structure("T2").unwrap().position;
+            let page = r.tables.get_mut(&kind).unwrap();
+            page.paste = Some(format!(
+                "id\tE (m)\tN\nT2\t{:.3}\t{:.3}\nT90\t{:.3}\t{:.3}\n",
+                t2[0] + 2.0,
+                t2[1],
+                t2[0] + 40.0,
+                t2[1] + 30.0
+            ));
+            h.run_steps(4);
+            h.event(egui::Event::PointerGone);
+            h.run_steps(2);
+            let image = h.render().unwrap();
+            let image = super::tool_shots::crop(&image, rect, ppp);
+            crate::write_png(
+                &dir.join("structures-paste.png"),
+                image.width(),
+                image.height(),
+                image.as_raw(),
+            )
+            .unwrap();
+        }
     }
+}
+
+/// Rows copied from a spreadsheet pasted into the Structures table: an
+/// existing row's cell and a new row wait for Apply, which makes one
+/// command; what Copy gives pastes back to no change.
+#[test]
+fn rows_pasted_into_the_structures_table_wait_for_apply() {
+    let mut h = harness(rich_project("table-paste"));
+    open_table(&mut h, TableKind::Structures);
+    let (t2, before) = {
+        let r = h.state_mut().ready().unwrap();
+        (
+            r.model.line.structure("T2").unwrap().position,
+            r.model.line.structures.len(),
+        )
+    };
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.tables.get_mut(&TableKind::Structures).unwrap().paste = Some(format!(
+            "id\tE (m)\tN\tz\nT2\t{:.3}\t\t\nT90\t{:.3}\t{:.3}\t{:.3}\n",
+            t2[0] + 2.0,
+            t2[0] + 40.0,
+            t2[1] + 30.0,
+            t2[2]
+        ));
+    }
+    h.run();
+    h.get_by_label("Put in the table").click();
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let page = &r.tables[&TableKind::Structures];
+        assert!(page.paste.is_none());
+        assert_eq!(page.pending(), 2, "{:?}", page.message);
+        let (m, error) = page.message.clone().unwrap();
+        assert!(
+            !error && m.starts_with("1 cell of existing rows and 1 new row pasted"),
+            "{m}"
+        );
+        assert_eq!(page.added[0][0], "T90");
+        // Nothing applied yet.
+        assert_eq!(r.model.line.structures.len(), before);
+    }
+    h.get_by_label("Apply 2 changes").click();
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    assert_eq!(r.model.line.structures.len(), before + 1);
+    assert!((r.model.line.structure("T2").unwrap().position[0] - t2[0] - 2.0).abs() < 1e-9);
+    let t90 = r.model.line.structure("T90").unwrap().position;
+    assert!((t90[0] - t2[0] - 40.0).abs() < 1e-6 && (t90[1] - t2[1] - 30.0).abs() < 1e-6);
 }

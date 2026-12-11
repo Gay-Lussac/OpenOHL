@@ -269,6 +269,8 @@ pub struct TablePage {
     /// The rows the routes worked on leave out of `rows` (View › Working
     /// on; O17 phase W).
     left_out: usize,
+    /// **Paste…** open: the text pasted into its box.
+    pub paste: Option<String>,
 }
 
 /// What a table's rows are built from: the table and weather case, the
@@ -673,6 +675,7 @@ impl TablePage {
         route_note(ui, kind, model, self.left_out);
         stale_note(ui, kind, model);
         self.toolbar_ui(ui, &cx, &mut asks, &rows);
+        self.paste_ui(ui, &cx, &rows);
         self.confirm_ui(ui, &mut asks);
         weather_cases_note(ui, kind, model);
         self.alignments_ui(ui, &cx, &mut asks);
@@ -795,6 +798,64 @@ impl TablePage {
                     .small()
                     .weak(),
             );
+            // Copy and paste with a spreadsheet ([`super::clip`]).
+            ui.separator();
+            if ui
+                .button("Copy")
+                .on_hover_text(
+                    "Copies the rows shown (filtered and sorted as here, the changes not \
+                     applied yet included) with the column names, a tab between cells: paste \
+                     them into a spreadsheet",
+                )
+                .clicked()
+            {
+                let order = self.order(kind, rows);
+                let names: Vec<&str> = columns.iter().map(|c| c.0.as_ref()).collect();
+                let shown: Vec<Vec<String>> = order
+                    .iter()
+                    .map(|&i| {
+                        let r = &rows[i];
+                        (0..columns.len())
+                            .map(|c| {
+                                self.edits
+                                    .get(&r.key)
+                                    .and_then(|e| e.get(&c))
+                                    .cloned()
+                                    .or_else(|| r.cells.get(c).cloned())
+                                    .unwrap_or_default()
+                            })
+                            .collect()
+                    })
+                    .collect();
+                ui.ctx().copy_text(super::clip::copy_text(
+                    &names,
+                    shown.iter().map(Vec::as_slice),
+                ));
+                self.message = Some((
+                    format!(
+                        "{} row{} copied with the column names: paste them into a spreadsheet",
+                        shown.len(),
+                        if shown.len() == 1 { "" } else { "s" }
+                    ),
+                    false,
+                ));
+            }
+            if ui
+                .add_enabled(
+                    editable && self.paste.is_none(),
+                    egui::Button::new("Paste…"),
+                )
+                .on_hover_text(
+                    "Rows from a spreadsheet: a box opens, paste them there. A first line of \
+                     column names places each column under its own; a row is the table's row \
+                     whose leading cells it repeats (the id), else a new row. The cells wait \
+                     for Apply, as if typed",
+                )
+                .on_disabled_hover_text("Read-only, or the box is open below")
+                .clicked()
+            {
+                self.paste = Some(String::new());
+            }
             // OpenOHL's default weather cases (decided 2026-11-15): those
             // missing, by name, as new rows — Apply keeps them.
             if kind == TableKind::WeatherCases {
@@ -877,6 +938,90 @@ impl TablePage {
                 asks.action = Some(TableAction::OpenGuide(page, anchor));
             }
         });
+    }
+
+    /// **Paste…**'s box: rows from a spreadsheet pasted, put in the table
+    /// as changes waiting for Apply.
+    fn paste_ui(&mut self, ui: &mut egui::Ui, cx: &Table<'_>, rows: &[Row]) {
+        let Some(mut text) = self.paste.take() else {
+            return;
+        };
+        let Table {
+            kind,
+            model,
+            case,
+            columns,
+            ..
+        } = *cx;
+        let mut keep = true;
+        egui::Frame::group(ui.style()).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Paste the rows here (⌘V / Ctrl+V), then Put in the table.");
+                ohl_ui::tool_window::question(
+                    ui,
+                    "Cells separated by tabs, a line per row, as a spreadsheet copies them. \
+                     A first line naming columns (capitals and units ignored) places each \
+                     pasted column under the table's of that name; else the pasted columns \
+                     fill the table's from the first. A row is the table's row whose leading \
+                     cells it repeats (the id; a string's structure and label), else a new \
+                     row where the table adds rows. Only the cells that can be typed are \
+                     taken; what is left out is said. Nothing is applied: the cells wait for \
+                     Apply (one change, one undo), and Revert drops them.",
+                );
+            });
+            ui.add(
+                egui::TextEdit::multiline(&mut text)
+                    .id_salt(("table-paste", kind))
+                    .desired_rows(4)
+                    .desired_width(f32::INFINITY)
+                    .font(egui::TextStyle::Monospace)
+                    .hint_text("id\ttype\tE\tN …"),
+            );
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(
+                        !text.trim().is_empty(),
+                        egui::Button::new(egui::RichText::new("Put in the table").strong()),
+                    )
+                    .clicked()
+                {
+                    let named: Vec<(&str, Edit)> =
+                        columns.iter().map(|c| (c.0.as_ref(), c.2)).collect();
+                    let table: Vec<(&str, &[String])> = rows
+                        .iter()
+                        .filter(|r| !self.deleted.contains(&r.key))
+                        .map(|r| (r.key.as_str(), r.cells.as_slice()))
+                        .collect();
+                    let added_before = self.added.clone();
+                    let pasted =
+                        super::clip::paste(&text, &named, &table, kind.adds_rows(), |added| {
+                            let mut all = added_before.clone();
+                            all.extend(added.iter().cloned());
+                            kind.new_row(model, case, &all)
+                        });
+                    match pasted {
+                        Ok(p) => {
+                            for (key, c, t) in &p.edits {
+                                if let Some(r) = rows.iter().find(|r| &r.key == key) {
+                                    self.set(key, *c, t, &r.cells[*c]);
+                                }
+                            }
+                            self.added.extend(p.added.iter().cloned());
+                            self.confirm = None;
+                            self.message = Some((p.words(), false));
+                            keep = false;
+                        }
+                        Err(e) => self.message = Some((e, true)),
+                    }
+                }
+                if ui.button("Cancel").clicked() {
+                    keep = false;
+                }
+            });
+        });
+        if keep {
+            self.paste = Some(text);
+        }
     }
 
     /// What the deletions take with them, to be confirmed.
