@@ -374,6 +374,14 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
         r.jumper_via.clear();
         r.status = Some(("Add jumper: cancelled".into(), false));
     }
+    // The jumper being laid out: Backspace takes the last click back.
+    if (r.jumper_from.is_some() || r.jumper_tap.is_some())
+        && !windows
+        && !ctx.text_edit_focused()
+        && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace))
+    {
+        r.jumper_back();
+    }
     // An attachment point chosen with the Link (or Move attachment point)
     // tool: Escape gives it up.
     if r.link_from.is_some()
@@ -878,6 +886,11 @@ pub(super) fn tool_windows(
     crate::replace::window(ctx, r, rs);
     link_windows::link_windows(ctx, r);
     editor_window(ctx, r, rs);
+    // The jumper being laid out drawn as String wire's points: drawn again
+    // when it changed (a click, a key, its window opened or closed).
+    if r.sync_jumper_draft() {
+        ctx.request_repaint();
+    }
     r.string_library_frame(ctx);
     crate::lidar_edit::frame(ctx, r);
     display_window(ctx, r);
