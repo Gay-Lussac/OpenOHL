@@ -287,7 +287,12 @@ The **Results** tab starts with the verdict: red, *✖ N pairs below z —
 worst d − z …* (its spans and case), or green, *✔ Every pair at z or more*;
 a click on it brings the views to the worst pair. One line below says the
 plugin's code (and its choice), the pairs checked, those below z and — in
-the span — the metres of conductor below z. Then the table, worst first
+the span — the metres of conductor below z. When pairs are below z,
+**Show all not met** (ticked by default) draws every one of them at once
+in the 3D view while the results are shown — its two wires as the check
+computed them, thin, and the line between the worst station's points in
+red, labelled with d, z and the case where it is long enough on the
+screen to read; unticked, only the pair clicked. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 
@@ -325,9 +330,22 @@ plugin and values).*
 
 A click on a row selects the span, draws the pair's sections **in the
 result's weather case**, and draws the line between the two points in the
-3D view, labelled with d and z; under unequal wind also the two
-conductors as measured, each at its wind and labelled with it — nothing
-solved again. The line goes when the window closes. **Export CSV…**
+3D view, labelled with d and z, on top of the pair's two conductors **as
+the check computed them** — the subconductor of each the worst station is
+on, labelled *circuit phase in case* (in the span) or with its wind
+(under unequal wind); nothing solved again. So the line always sits on
+the wires it was measured between, even when the window's *Wires by* or
+*Use local conditions* made the check solve them differently from the
+view, or when a saved report's case has since been renamed (said beside
+it: *not among the weather cases now*). In the span the wires are kept
+for the pairs a saved report keeps (below z or within 1 m of it); a pair
+further above z draws its line on the sections in its case, as before.
+The lines and wires go when the window closes.
+
+![OHL-Design with the Distance between conductors window over the 3D view: the red verdict "4 pairs below z", Show all not met ticked, the table of the four pairs; in the 3D view the clicked pair's two conductors labelled "Example 1 L1 in everyday" and "Example 1 L2 in everyday" with the line "d 11.26 m · z 12.00 m" between them, the other pairs' wires thin in yellow](../images/clearances/distance-between-conductors-not-met.png)
+
+*Every pair below z shown, the worst one clicked (the invented test
+plugin with z set to 12 m on the synthetic line).* **Export CSV…**
 writes the rows shown, **Full report (CSV)…** every pair kept with every
 value (the spans' structures, the sags, the plugin's numbers — C before
 and after the height correction, with the mean height —, the winds, the

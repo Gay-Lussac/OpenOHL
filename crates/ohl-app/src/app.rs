@@ -2893,6 +2893,17 @@ impl App {
             ready.view3d.measure = None;
             ready.view3d.measure_wires.clear();
         }
+        // Every pair below z gone with its window (given again when it
+        // opens).
+        for (k, w) in [&mut ready.phase_distance, &mut ready.unequal_wind]
+            .into_iter()
+            .enumerate()
+        {
+            if !w.open && !ready.view3d.measure_all[k].is_empty() {
+                ready.view3d.measure_all[k] = Default::default();
+                w.all_sent = None;
+            }
+        }
         for (measure, out) in [
             (
                 ohl_clearance::Measure::Vertical,

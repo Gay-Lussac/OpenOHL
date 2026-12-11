@@ -525,6 +525,29 @@ a point with its sweep along the span — 23 ms on a real span (on the
 click; under the cursor only the point's own, without the sweep) — and
 Wire to wire between two spans, 0.04 ms.
 
+## Show all not met (2026-12-11)
+
+`OHL_BENCH_PAIRS=10000 cargo test -p ohl-app show_all_not_met_benchmark
+-- --ignored --nocapture` gives the 3D view that many pairs below z of the
+distance between conductors (the synthetic line's neighbouring conductors,
+repeated: the cost depends on the pairs drawn, not on the line) and times
+the tick of **Show all not met** (the list made, every pair's two wires
+cloned) and a 3D frame with them, the line fitted in the view (every pair
+in view) and close by. Measured on the development machine (test
+profile, optimized), each pair 144 points (3.5 kB):
+
+| Pairs | The tick | A frame, line fitted | A frame, close by |
+|---|---|---|---|
+| none | — | 0.4 ms | 0.4 ms |
+| 1 000 | 0.5 ms | 8.3 ms | 3.6 ms |
+| 10 000 | 4.9 ms | 77.8 ms | 31.8 ms |
+
+Every pair here is in view. A pair out of view costs a few projections
+(its ends and middles), so on a long line only the pairs in view count.
+Drawing fewer points of each wire when it is small on the screen was
+tried and gave nothing measurable (the time is in drawing the lines, not
+projecting them): not kept.
+
 ## Synthetic country: today's session on a whole country (2026-11-18)
 
 The country server's phase 1 ([ADR-0013](../adr/0013-country-server.md)):

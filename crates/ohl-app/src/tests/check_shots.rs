@@ -668,3 +668,64 @@ fn library_route_sets_rendered_for_the_user_guide() {
     h.run_steps(2);
     save(&mut h, &dir, "library-route-sets");
 }
+
+/// Distance between conductors with every pair below z shown at once
+/// (**Show all not met**, 2026-12-11) and the worst pair clicked: the
+/// whole window with the 3D view, as `distance-between-conductors-not-met`
+/// in `OHL_RENDER_PNG` (made as `USER=tester`; the test plugin's invented
+/// distance set to `OHL_RENDER_Z` m, 12 by default).
+#[test]
+fn distance_not_met_rendered_for_review() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    let z: f64 = ohl_core::env::var("OHL_RENDER_Z")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(12.0);
+    let dir = PathBuf::from(dir);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(2400.0, 1100.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(synthetic(), cc.wgpu_render_state.clone()));
+    harness.run();
+    assert!(
+        check_distance_plugin(&mut harness),
+        "build plugins/tests/check-distance first"
+    );
+    harness.state_mut().show_tab(crate::app::Tab::View3d);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.phase_distance.show(&r.model);
+        let w = &mut r.phase_distance;
+        if w.cases.is_empty() {
+            w.cases.insert(0);
+        }
+        w.values = Some(("invented.toml".into(), format!("distance = {z}\n")));
+    }
+    harness.run();
+    harness.get_by_label("Run").click();
+    let started = std::time::Instant::now();
+    loop {
+        harness.step();
+        if let (Some(_), false) = harness.state_mut().ready().unwrap().phase_distance.report() {
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 180, "no result in 180 s");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    harness.run_steps(4);
+    // The verdict clicked: the worst pair.
+    harness.get_by_label_contains("below z — worst").click();
+    harness.run_steps(4);
+    // Far enough to see the spans of the pairs.
+    if let Some(c) = harness.state_mut().ready().unwrap().view3d.camera.as_mut() {
+        c.distance = 450.0;
+    }
+    for _ in 0..40 {
+        harness.step();
+    }
+    save(&mut harness, &dir, "distance-between-conductors-not-met");
+}

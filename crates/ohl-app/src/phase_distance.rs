@@ -187,6 +187,12 @@ const RULES_HELP: (&str, &str) = (
      opens the plugin's own page on its rule.",
 );
 
+/// What **Show all not met** does, on hover and in the user guide.
+pub const SHOW_ALL_HELP: &str = "Every pair below z drawn at once in the 3D view while the \
+results are shown: its two wires as the check computed them (in the pair's weather case; under \
+unequal wind each at its wind) and the line between the worst station's points with d, z and \
+the case. Display only: nothing is solved again.";
+
 /// A saved report keeps the pairs below z and those within this of it,
 /// m (all of them are counted).
 pub const KEPT_WITHIN: f64 = 1.0;
@@ -258,8 +264,12 @@ pub struct Row {
     /// Under unequal wind: the side it came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<String>,
-    /// Under unequal wind: the two conductors as measured (each at its
-    /// wind), to draw the pair without solving again.
+    /// The two conductors as measured, to draw the pair without solving
+    /// again: under unequal wind each at its wind; in the span (decided
+    /// 2026-12-11) the subconductor of each the worst station is on, in
+    /// the case as the check solved it — kept for the pairs a saved
+    /// report keeps (below z or within [`KEPT_WITHIN`] of it), none for
+    /// the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wires: Vec<Vec<[f64; 3]>>,
 }
@@ -511,9 +521,73 @@ enum Ask {
 /// A line to draw: the worst station of a pair, with its label.
 pub type Measure = ([f64; 3], [f64; 3], String);
 
-/// A wire to draw, with its label (under unequal wind: a conductor at
-/// its own wind).
+/// A wire to draw, with its label (a conductor as measured: in its case,
+/// under unequal wind at its own wind).
 pub type MeasureWire = (Vec<[f64; 3]>, String);
+
+/// A pair drawn as measured: its line (d and z) and its two wires.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drawn {
+    /// The line between the worst station's points, labelled.
+    pub measure: Measure,
+    /// The two conductors as measured, labelled (none in a report saved
+    /// before they were kept).
+    pub wires: Vec<MeasureWire>,
+}
+
+impl Row {
+    /// The pair to draw: its line labelled with d and z (and its case,
+    /// `with_case`), its two wires as measured labelled with the
+    /// conductor and its case or wind.
+    pub fn drawn(&self, with_case: bool) -> Drawn {
+        let mut label = format!("d {:.2} m · z {:.2} m", self.distance, self.required);
+        if with_case {
+            label.push_str(&format!(" · {}", self.case));
+        }
+        let side = self.side.as_deref().unwrap_or("right");
+        let wires = self
+            .wires
+            .iter()
+            .zip(&self.what)
+            .enumerate()
+            .map(|(k, (w, what))| {
+                let label = match self.pressure {
+                    Some(p) if p[k] > 0.0 => format!("{what} at {:.0} Pa from the {side}", p[k]),
+                    Some(_) => format!("{what} in still air"),
+                    None => format!("{what} in {}", self.case),
+                };
+                (w.clone(), label)
+            })
+            .collect();
+        Drawn {
+            measure: (self.at[0], self.at[1], label),
+            wires,
+        }
+    }
+}
+
+/// The subconductor of conductor `c` its worst station `at` is on (the
+/// conductor itself when single), as the check solved it: the wire the
+/// distance was measured to.
+fn measured_wire(c: &Conductor, at: [f64; 3]) -> Vec<[f64; 3]> {
+    use ohl_core::geometry::vec3::dist;
+    let nearest = |p: &[[f64; 3]]| {
+        p.iter()
+            .enumerate()
+            .min_by(|a, b| dist(*a.1, at).total_cmp(&dist(*b.1, at)))
+            .map(|x| x.0)
+    };
+    let Some(k) = nearest(&c.wire.points) else {
+        return Vec::new();
+    };
+    // The subconductors are the centre line moved across and up: the one
+    // nearest at the centre line's nearest point.
+    ohl_clearance::phase_distance::subconductors(&c.wire)
+        .into_iter()
+        .filter(|s| s.len() > k)
+        .min_by(|a, b| dist(a[k], at).total_cmp(&dist(b[k], at)))
+        .unwrap_or_default()
+}
 
 /// What the window asks of the application.
 #[derive(Default)]
@@ -536,6 +610,9 @@ pub struct Out {
     pub wind: Option<String>,
     /// The wires to draw, replacing the last (empty: none).
     pub wires: Option<Vec<MeasureWire>>,
+    /// Every pair below z drawn at once (**Show all not met**), replacing
+    /// the last (empty: none).
+    pub all: Option<Arc<Vec<Drawn>>>,
     /// A section of its user guide page to open ([`Kind::guide_sections`]).
     pub guide: Option<&'static str>,
 }
@@ -573,6 +650,12 @@ pub struct PhaseDistanceWindow {
     pub calculation: ohl_clearance::calculation::Calc,
     /// The row clicked.
     pub picked: Option<usize>,
+    /// **Show all not met** (decided 2026-12-11): every pair below z drawn
+    /// at once while the results are shown (on by default).
+    pub show_all: bool,
+    /// What the views were last given for it (the run, its rows, shown):
+    /// given again when that changes ([`Out::all`]).
+    pub(crate) all_sent: Option<(u64, usize, bool)>,
     /// The values of a saved report (file name, text), used instead of
     /// the file until another is chosen.
     pub values: Option<(String, String)>,
@@ -681,6 +764,8 @@ impl PhaseDistanceWindow {
             low_share: ohl_clearance::unequal_wind::UnequalWindSettings::default().low_share,
             calculation: None,
             picked: None,
+            show_all: true,
+            all_sent: None,
             values: None,
             loaded: None,
             save_name: String::new(),
@@ -1452,6 +1537,13 @@ impl PhaseDistanceWindow {
                     // its table.
                     let v = |i: usize| w.values.get(i).copied().unwrap_or(f64::NAN);
                     let (c, c_table) = plugin_c(&w.values, 2);
+                    // The wires measured, for the pairs a saved report
+                    // keeps (2026-12-11): drawn as computed when clicked.
+                    let wires = if w.distance - w.required < KEPT_WITHIN {
+                        vec![measured_wire(a, w.at[0]), measured_wire(b, w.at[1])]
+                    } else {
+                        Vec::new()
+                    };
                     rows.push(Row {
                         case: name.clone(),
                         span: [
@@ -1482,7 +1574,7 @@ impl PhaseDistanceWindow {
                         rule: p.rule.clone(),
                         pressure: None,
                         side: None,
-                        wires: Vec::new(),
+                        wires,
                     });
                 }
             }
@@ -1562,6 +1654,7 @@ impl PhaseDistanceWindow {
         self.compared = true;
         // A saved report: compared with the line by its own state.
         self.job.stamp.clear();
+        self.all_sent = None;
         // A report saved before 2026-12-01 kept no structures: those of
         // its spans in the line now.
         let mut rows = saved.rows.clone();
@@ -2867,6 +2960,27 @@ impl PhaseDistanceWindow {
         {
             clicked = Some((k, 0));
         }
+        if below > 0 {
+            ui.checkbox(&mut self.show_all, "Show all not met")
+                .on_hover_text(SHOW_ALL_HELP);
+        }
+        // Every pair below z drawn at once, given to the views when the
+        // run, its rows or the tick change.
+        let on = self.show_all && below > 0;
+        let sent = (self.job.generation, report.rows.len(), on);
+        if self.all_sent != Some(sent) {
+            self.all_sent = Some(sent);
+            out.all = Some(Arc::new(if on {
+                report
+                    .rows
+                    .iter()
+                    .filter(|r| r.margin() < 0.0)
+                    .map(|r| r.drawn(true))
+                    .collect()
+            } else {
+                Vec::new()
+            }));
+        }
         let how = if unequal {
             format!(
                 "{}: {} pairs, {below} below z (z = C₃ within a system, C₄ between)",
@@ -3001,14 +3115,14 @@ impl PhaseDistanceWindow {
                 section: r.span[k].0.clone(),
                 span: r.span[k].1,
             });
-            out.measure = Some((
-                r.at[0],
-                r.at[1],
-                format!("d {:.2} m · z {:.2} m", r.distance, r.required),
-            ));
+            // The pair as measured (in its case; under unequal wind each
+            // at its wind): nothing solved, the case shown kept. A pair
+            // whose wires were not kept (more than KEPT_WITHIN above z, a
+            // report saved before): its line only.
+            let drawn = r.drawn(false);
+            out.measure = Some(drawn.measure);
+            out.wires = Some(drawn.wires);
             if let Some(p) = r.pressure {
-                // Only the pair, as measured (each at its wind): nothing
-                // solved, the case shown kept.
                 let side = r.side.as_deref().unwrap_or("right");
                 out.wind = Some(format!(
                     "{} Pa from the {side}",
@@ -3017,21 +3131,6 @@ impl PhaseDistanceWindow {
                         .collect::<Vec<_>>()
                         .join(" and ")
                 ));
-                out.wires = Some(
-                    r.wires
-                        .iter()
-                        .zip(p)
-                        .zip(&r.what)
-                        .map(|((w, p), what)| {
-                            let label = if p > 0.0 {
-                                format!("{what} at {p:.0} Pa from the {side}")
-                            } else {
-                                format!("{what} in still air")
-                            };
-                            (w.clone(), label)
-                        })
-                        .collect(),
-                );
             }
         }
     }
