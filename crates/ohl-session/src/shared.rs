@@ -1289,7 +1289,8 @@ impl Session {
             recorded: &BTreeMap::new(),
             geo: RefCell::new(None),
             of_structure: RefCell::new(HashMap::new()),
-            known: None,
+            // Kept up to date with each command, or dropped.
+            known: self.places.as_ref(),
         };
         objects
             .iter()

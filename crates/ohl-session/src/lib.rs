@@ -4068,12 +4068,23 @@ impl Session {
         // The command's objects and their routes after it.
         type Seen = (Vec<(Kind, String)>, Vec<BTreeSet<String>>);
         let mut seen: Option<Seen> = None;
+        // The place index and the wind sides kept as they are: a unit taken
+        // back drops them (it put back the line they were made of), and
+        // making them whole again costs far more than the command.
+        let places = self.places.clone();
+        let sides = self.sides.clone();
         let trial = self.unit(|s| {
             let a = s.apply_as_marked(user, command.clone(), entry_kind, undoes, false, cascade)?;
             let after = s.routes_now_of(&a.objects);
             seen = Some((a.objects, after));
             Err(refused("trial"))
         });
+        if self.places.is_none() {
+            self.places = places;
+        }
+        if self.sides.is_none() {
+            self.sides = sides;
+        }
         let out = match (trial, seen) {
             (_, Some((keys, after))) => {
                 let before = self.routes_now_of(&keys);
