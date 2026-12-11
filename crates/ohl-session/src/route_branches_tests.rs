@@ -50,9 +50,7 @@ fn own_structure(s: &mut Session, route: &str) -> String {
     let ids: Vec<String> = s.line().structures.iter().map(|t| t.id.clone()).collect();
     ids.into_iter()
         .find(|id| {
-            let r = s
-                .object_routes(&[(Kind::Structure, id.clone())])
-                .remove(0);
+            let r = s.object_routes(&[(Kind::Structure, id.clone())]).remove(0);
             r.len() == 1 && r.contains(route)
         })
         .expect("a structure on the route alone")
@@ -85,7 +83,10 @@ fn a_branch_over_one_route_reaches_the_other_through_the_shared_tower() {
         )
         .unwrap();
     let objects = s.object_keys().count() as i64;
-    assert!(rows > 0 && rows < 10 && rows * 4 < objects, "{rows} rows of {objects}");
+    assert!(
+        rows > 0 && rows < 10 && rows * 4 < objects,
+        "{rows} rows of {objects}"
+    );
     let work = s.route_branch_work("w").unwrap();
     assert_eq!(
         work.changed_routes(),
@@ -150,7 +151,13 @@ fn merge_groups_go_one_by_one_and_leave_the_branch() {
     assert!(whole.unresolved().is_empty() && whole.problem.is_none());
     // Route branch first: only it.
     let out = s
-        .merge_route_branch("ana", "w", Some(&routes(&["branch"])), None, &Choices::new())
+        .merge_route_branch(
+            "ana",
+            "w",
+            Some(&routes(&["branch"])),
+            None,
+            &Choices::new(),
+        )
         .unwrap();
     assert!(!out.all);
     let r = s.route_branch("w").unwrap();
@@ -321,7 +328,8 @@ fn merges_over_routes_give_the_whole_lines_merge() {
         } else {
             Vec::new()
         };
-        s.create_route_branch("ana", "w", &covered, MAIN, "").unwrap();
+        s.create_route_branch("ana", "w", &covered, MAIN, "")
+            .unwrap();
         s.select_line("w").unwrap();
         for _ in 0..12 {
             if apart {

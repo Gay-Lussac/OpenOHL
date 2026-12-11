@@ -403,7 +403,13 @@ fn route_branch(
     use ohl_session::route_branches::BranchState;
     let routes: std::collections::BTreeSet<String> = routes
         .iter()
-        .map(|r| if r == "model" { String::new() } else { r.clone() })
+        .map(|r| {
+            if r == "model" {
+                String::new()
+            } else {
+                r.clone()
+            }
+        })
         .collect();
     let user_of = |what: &str| user.ok_or(format!("--user is needed for {what}"));
     let name_of = || name.ok_or(format!("{action}: name the branch"));
@@ -481,7 +487,11 @@ fn route_branch(
                 } else {
                     String::new()
                 },
-                if w.behind { " (its main moved on: bring in)" } else { "" }
+                if w.behind {
+                    " (its main moved on: bring in)"
+                } else {
+                    ""
+                }
             );
         }
         for g in &work.groups {
@@ -491,7 +501,11 @@ fn route_branch(
             println!("  changes not committed (not counted)");
         }
         for o in s.route_branch_overlaps(n).map_err(err)? {
-            println!("  overlaps with {}: {} object(s)", o.branch, o.overlaps.len());
+            println!(
+                "  overlaps with {}: {} object(s)",
+                o.branch,
+                o.overlaps.len()
+            );
             for x in &o.overlaps {
                 println!("    {x:?}");
             }
@@ -516,12 +530,14 @@ fn route_branch(
         }
         "widen" => {
             let r = one_route()?;
-            s.widen_route_branch(user_of("widen")?, n, &r).map_err(err)?;
+            s.widen_route_branch(user_of("widen")?, n, &r)
+                .map_err(err)?;
             println!("branch \"{n}\" widened to {}", route_name(&r));
         }
         "narrow" => {
             let r = one_route()?;
-            s.narrow_route_branch(user_of("narrow")?, n, &r).map_err(err)?;
+            s.narrow_route_branch(user_of("narrow")?, n, &r)
+                .map_err(err)?;
             println!("branch \"{n}\" narrowed: {} taken off", route_name(&r));
         }
         "merge" => {
@@ -536,7 +552,11 @@ fn route_branch(
                 n,
                 list(&out.routes),
                 out.revision.short(),
-                if out.all { " (the branch merged whole)" } else { "" }
+                if out.all {
+                    " (the branch merged whole)"
+                } else {
+                    ""
+                }
             );
         }
         "bring-in" => {
