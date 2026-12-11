@@ -59,7 +59,7 @@ mod support;
 pub use coupled::*;
 pub use final_stringing::{WORK_BACK_SOLVES, WorkedBack, final_stringing_notes, worked_back};
 pub(crate) use memo::live_memo;
-pub(crate) use memo::{Key as MemoKey, key as memo_key};
+pub(crate) use memo::{Key as MemoKey, key_of_large as memo_key_of_large};
 pub use memo::{forget_solves, solve_line_memo, solve_line_memo_default};
 pub use ruling_span::*;
 pub use support::{PointMoves, SupportPoint, SupportStiffness};

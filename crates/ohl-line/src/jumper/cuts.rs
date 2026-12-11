@@ -242,7 +242,7 @@ mod tests {
     use super::*;
 
     fn key(n: u64) -> MemoKey {
-        crate::solve::memo_key(&[&n])
+        crate::solve::memo_key_of_large(&n)
     }
 
     /// The memo's own table never holds more than its limit, and what it

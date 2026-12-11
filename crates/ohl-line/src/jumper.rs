@@ -3354,7 +3354,7 @@ fn design_key(
     library: &ohl_cables::Library,
     jumper: &Jumper,
 ) -> crate::solve::MemoKey {
-    with_design_key(line, library, jumper, |k| crate::solve::memo_key(&[k]))
+    with_design_key(line, library, jumper, crate::solve::memo_key_of_large)
 }
 
 /// The bytes of a jumper's cut key's text ([`design_key`]): a measure of
