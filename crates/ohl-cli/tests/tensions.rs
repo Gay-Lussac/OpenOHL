@@ -7,12 +7,10 @@
 //! first, the CSV written; exit status 1 when a span is above its allowed
 //! tension; a rule file without tension rules refused.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 #[test]
 fn ohl_tensions_writes_every_span_and_says_which_fail() {

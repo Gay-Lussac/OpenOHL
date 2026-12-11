@@ -11,14 +11,11 @@
 //! listed as not checked; the smallest margin first; a rule file without
 //! internal rules refused.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
+mod common;
+use common::example;
 
 #[test]
 fn ohl_internal_checks_the_structures_with_a_body() {

@@ -7,12 +7,10 @@
 //! (with its .prj), IFC4 and KMZ in an EPSG system given on the command
 //! line.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 #[test]
 fn safety_volumes_are_written_as_dxf_ifc_and_kmz() {

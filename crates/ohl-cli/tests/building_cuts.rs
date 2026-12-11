@@ -14,12 +14,11 @@
 //! file, per cut a CSV and an SVG per field (parsed as XML), the GeoJSON;
 //! the single-field command's report holds that field alone.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 /// The plugin's directory when built, `None` to skip.
 fn built_plugin() -> Option<PathBuf> {

@@ -8,7 +8,9 @@
 //! an invented column braced by two redundant members.
 
 use std::path::PathBuf;
-use std::process::Command;
+
+mod common;
+use common::ohl_status as ohl;
 
 /// A column A–M–B (2 × 2 m, pinned at A, B held across) loaded by 100 kN
 /// down at B, braced at M by two horizontal redundant members.
@@ -100,18 +102,6 @@ fn write(name: &str, analysis: &str) -> PathBuf {
     let p = d.join("column.ohlfe");
     std::fs::write(&p, MODEL.replace("ANALYSIS", analysis)).unwrap();
     p
-}
-
-fn ohl(args: &[&std::ffi::OsStr]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).into_owned(),
-        String::from_utf8_lossy(&out.stderr).into_owned(),
-    )
 }
 
 #[test]
