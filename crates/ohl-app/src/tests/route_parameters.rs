@@ -44,10 +44,8 @@ fn one_set_on_every_route_checks_as_the_line() {
     }
     let after: Vec<String> = run(&m).findings.iter().map(|f| format!("{f:?}")).collect();
     assert_eq!(after, before);
-    assert_eq!(
-        crate::route_parameters::several_note(&m.line, "the structure loads"),
-        None
-    );
+    // The fields: computed once, as before (C3's question 18).
+    assert!(crate::field_envelope::variants(&m.line).is_none());
 }
 
 #[test]
@@ -82,13 +80,121 @@ fn a_section_on_routes_of_two_sets_is_checked_under_each() {
         "{:?}",
         report.notes
     );
-    // The loads and fields say where they take the own routes' set only.
-    let note = crate::route_parameters::several_note(&m.line, "the structure loads").unwrap();
+    // The fields: computed again under the route's set (C3's question
+    // 18); the same electrical settings, so no note of them.
+    let v = crate::field_envelope::variants(&m.line).unwrap();
+    assert_eq!(v.runs.len(), 1);
+    let notes = v.notes("the magnetic field", &[]);
+    assert!(notes[0].contains("route branch's parameters"), "{notes:?}");
     assert!(
-        note.contains("NOT ON THE SAFE SIDE") && note.contains("S3"),
-        "{note}"
+        notes
+            .iter()
+            .all(|n| !n.contains("one set's electrical settings")),
+        "{notes:?}"
     );
-    assert_eq!(crate::route_parameters::electrical_note(&m.line), None);
+}
+
+/// C3's question 18: the magnetic field's envelope — each profile the
+/// larger of the field as before and under the set of its span's own
+/// routes; a span of none of the other set's routes as before.
+#[test]
+fn the_fields_envelope_keeps_the_larger_per_span() {
+    let mut m = synthetic();
+    let p = other(&m.line);
+    m.line.routes[1].parameters = Some(p);
+    let v = crate::field_envelope::variants(&m.line).unwrap();
+    let case = m.cases[0].case.clone();
+    let all: std::collections::BTreeSet<String> =
+        m.line.sections.iter().map(|s| s.id.clone()).collect();
+    let field = |line: &ohl_line::Line| {
+        let solved = crate::model::Solved::as_shown(line, &m.library, case.clone());
+        let settings = ohl_electrical::magnetic::Settings {
+            height: 1.0,
+            width: 30.0,
+            step: 5.0,
+            profiles: true,
+            stations: ohl_scope::fields::stations_of(line, &all),
+            currents: ohl_electrical::magnetic::circuits(line)
+                .into_iter()
+                .map(|c| ohl_electrical::magnetic::CircuitCurrent {
+                    circuit: c.system.clone(),
+                    amps: 1000.0,
+                    reverse: false,
+                })
+                .collect(),
+            ..ohl_electrical::magnetic::Settings::default()
+        };
+        let src = ohl_electrical::Sources {
+            line,
+            library: &m.library,
+            shapes: &solved.shapes,
+            temperature: case.temperature,
+            ground: None,
+            jumpers: &solved.jumpers,
+        };
+        ohl_electrical::magnetic::run_keeping(&src, &settings, None)
+            .unwrap()
+            .0
+    };
+    let before = field(&m.line);
+    let under = field(&v.runs[0].1);
+    let mut env = before.clone();
+    use crate::field_envelope::Enveloped;
+    let taken = env.take_larger(under.clone(), &v, 0, &v.runs[0].0);
+    assert_eq!(env.profiles.len(), before.profiles.len());
+    let sets = m.line.parameter_sets();
+    let mut on_branch = 0;
+    for ((e, b), u) in env
+        .profiles
+        .iter()
+        .zip(&before.profiles)
+        .zip(&under.profiles)
+    {
+        assert!(e.max_ut >= b.max_ut, "{}–{}", e.from, e.to);
+        // Of the branch's set: the larger of both; else as before.
+        let branch = m.line.sections.iter().enumerate().any(|(k, s)| {
+            sets.own[k].contains(&1)
+                && s.points.windows(2).any(|w| {
+                    (w[0].structure == e.from && w[1].structure == e.to)
+                        || (w[0].structure == e.to && w[1].structure == e.from)
+                })
+        });
+        if branch {
+            on_branch += 1;
+            assert_eq!(e.max_ut, b.max_ut.max(u.max_ut), "{}–{}", e.from, e.to);
+        } else {
+            assert_eq!(e.max_ut, b.max_ut, "{}–{}", e.from, e.to);
+        }
+    }
+    assert!(on_branch > 0);
+    let same = env
+        .profiles
+        .iter()
+        .zip(&before.profiles)
+        .all(|(e, b)| e.max_ut == b.max_ut);
+    assert_eq!(taken.is_empty(), same);
+    // Every profile larger under the set: taken (and named) on the
+    // branch's spans only.
+    let mut larger = before.clone();
+    for p in &mut larger.profiles {
+        p.max_ut += 1.0;
+    }
+    let mut env = before.clone();
+    let taken = env.take_larger(larger, &v, 0, &v.runs[0].0);
+    assert_eq!(taken.len(), on_branch, "{taken:?}");
+    assert!(
+        taken
+            .iter()
+            .all(|t| t.ends_with(&format!("({})", v.runs[0].0)))
+    );
+    let raised = env
+        .profiles
+        .iter()
+        .zip(&before.profiles)
+        .filter(|(e, b)| e.max_ut > b.max_ut)
+        .count();
+    assert_eq!(raised, on_branch);
+    assert!(raised < before.profiles.len());
 }
 
 /// The structure loads' inputs of `m` (every case of its library, level 2).
