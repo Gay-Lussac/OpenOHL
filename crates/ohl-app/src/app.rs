@@ -1665,11 +1665,20 @@ impl Ready {
         // A library chosen for the model must have the line's cables.
         let reloaded = self.model.reload_libraries().and_then(|report| {
             let line = &self.model.line;
+            // C3's question 24: the routes' own versions too.
+            let route = line.route_wires();
             let mut missing: Vec<&str> = line
                 .sections
                 .iter()
                 .map(|s| s.cable.as_str())
                 .chain(line.jumpers.iter().map(|j| j.cable.as_str()))
+                .chain(
+                    route
+                        .sections
+                        .iter()
+                        .chain(&route.jumpers)
+                        .map(String::as_str),
+                )
                 .filter(|c| self.model.library.get(c).is_none())
                 .collect();
             missing.sort_unstable();

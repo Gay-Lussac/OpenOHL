@@ -213,6 +213,7 @@ pub fn route_libraries_from(
         sets,
         own: 0,
         model_routes: Vec::new(),
+        resolved: Default::default(),
     }
 }
 

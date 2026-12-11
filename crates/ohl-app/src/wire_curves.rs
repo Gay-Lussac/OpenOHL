@@ -122,10 +122,14 @@ pub fn of_span(
         .iter()
         .find(|s| s.id == section)
         .ok_or("not in the line")?;
+    // C3's question 24: the wire as its route's library set reads it.
+    let id = line
+        .section_wire(&sec.id)
+        .unwrap_or_else(|| sec.cable.clone());
     let raw = model
         .library
-        .get(&sec.cable)
-        .ok_or_else(|| format!("wire type {} not in the library", sec.cable))?;
+        .get(&id)
+        .ok_or_else(|| format!("wire type {id} not in the library"))?;
     let own = line.bimetallic.apply(raw);
     let cable = ohl_line::solve::strung_cable(sec, &own).map_err(|e| e.to_string())?;
     let solved = model.cases.get(case).ok_or("no weather case")?;

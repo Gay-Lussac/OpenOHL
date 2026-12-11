@@ -1268,7 +1268,10 @@ pub fn build(
         .collect();
     alignment.sort_by(|a, b| a.station.total_cmp(&b.station));
     let mut circuits: Vec<CircuitInfo> = Vec::new();
-    for s in &line.sections {
+    // C3's question 24: each section's wire as its route's library set
+    // reads it.
+    let route_wires = line.route_wires();
+    for (s, wire) in line.sections.iter().zip(&route_wires.sections) {
         if s.circuit_name.is_empty() || circuits.iter().any(|c| c.name == s.circuit_name) {
             continue;
         }
@@ -1285,7 +1288,7 @@ pub fn build(
         phases.sort_unstable();
         phases.dedup();
         circuits.push(CircuitInfo {
-            conductor: format!("{}×{}×{}", phases.len(), s.bundle.max(1), s.cable),
+            conductor: format!("{}×{}×{}", phases.len(), s.bundle.max(1), wire),
             name: s.circuit_name.clone(),
             owner: system.map_or_else(String::new, |x| x.owner.clone()),
             number: system.map_or_else(String::new, |x| x.number.clone()),

@@ -181,6 +181,12 @@ fn common_fingerprint(
         .map(|s| s.cable.as_str())
         .chain(line.jumpers.iter().map(|j| j.cable.as_str()))
         .collect();
+    // C3's question 24: the routes' own versions of the wires too (none
+    // without them: the fingerprint as before).
+    let route = line.route_libraries.has_wires().then(|| line.route_wires());
+    if let Some(w) = &route {
+        cables.extend(w.sections.iter().chain(&w.jumpers).map(String::as_str));
+    }
     cables.sort_unstable();
     cables.dedup();
     for id in cables {

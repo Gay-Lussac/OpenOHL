@@ -1043,7 +1043,10 @@ fn run_one(input: &Input) -> Result<Report, String> {
             std::borrow::Cow::Owned(l)
         }
     };
-    let line = &*base;
+    // C3's question 24: each section's and jumper's wire as its route's
+    // library set reads it ([`ohl_line::Line::reading_wires`]).
+    let read = base.reading_wires();
+    let line = &*read;
     // Voltages of the sections: every rule must cover them.
     let voltages = ohl_clearance::voltages_of(line)?;
     // An offline working set's neighbours near the checked wires: the

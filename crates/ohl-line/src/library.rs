@@ -369,6 +369,15 @@ impl Line {
         for s in &line.structures {
             s.check_strings().map_err(LineError::Invalid)?;
         }
+        // C3's question 26: a structure on routes whose sets hold
+        // different versions of its type or insulators resolved under
+        // each (each set's solve takes its own, `Line::with_parameters`).
+        if !self.route_libraries.sets.is_empty() {
+            let per = self.resolved_per_set(&line, structures, insulators)?;
+            if !per.is_empty() {
+                std::sync::Arc::make_mut(&mut line.route_libraries).resolved = per;
+            }
+        }
         Ok(line)
     }
 

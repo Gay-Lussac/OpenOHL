@@ -519,6 +519,10 @@ pub fn line_wires(
     label: &str,
     notes: &mut Vec<String>,
 ) -> Vec<(Option<f64>, JointWire)> {
+    // C3's question 24: each section's and jumper's wire as its route's
+    // library set reads it ([`ohl_line::Line::reading_wires`]).
+    let read = line.reading_wires();
+    let line = &*read;
     let phases = match line.section_phases() {
         Ok(p) => p,
         Err(e) => {

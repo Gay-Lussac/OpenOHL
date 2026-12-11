@@ -385,6 +385,10 @@ pub fn clearance_limits_of(
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Vec<SectionLimit>, String> {
     options.validate()?;
+    // C3's question 24: each section's wire as its route's library set
+    // reads it ([`ohl_line::Line::reading_wires`]).
+    let read = line.reading_wires();
+    let line = &*read;
     let mut search = Search::new(line, library, base, rules, targets)?;
     let mut run = budget.start();
     let sections: Vec<&ohl_line::Section> = line
@@ -464,6 +468,9 @@ pub fn clearance_at(
     budget: &Budget,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Vec<SectionCheck>, String> {
+    // C3's question 24: as [`clearance_limits_of`].
+    let read = line.reading_wires();
+    let line = &*read;
     let mut search = Search::new(line, library, base, rules, targets)?;
     let mut run = budget.start();
     let n = temperatures.len();

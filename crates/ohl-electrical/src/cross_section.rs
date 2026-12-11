@@ -516,8 +516,18 @@ fn cross_section_of(
         None => 0.0,
     };
     let mut wires = Vec::new();
+    // C3's question 24: each section's wire as its route's library set
+    // reads it (worked out only where a route takes wires of its own).
+    let route = line
+        .route_libraries
+        .has_wires()
+        .then(|| line.route_wires().sections);
     for &(k, j) in &span.wires {
         let section = &line.sections[k];
+        let wire = route
+            .as_ref()
+            .and_then(|w| w.get(k))
+            .unwrap_or(&section.cable);
         let Some(shape) = src.shapes.iter().find(|s| s.section == section.id) else {
             notes.push(format!("section {}: not solved, left out", section.id));
             continue;
@@ -530,10 +540,10 @@ fn cross_section_of(
             ));
             continue;
         };
-        let Some(cable) = src.library.get(&section.cable) else {
+        let Some(cable) = src.library.get(wire) else {
             notes.push(format!(
-                "section {}: wire type {} not in the wire library, left out",
-                section.id, section.cable
+                "section {}: wire type {wire} not in the wire library, left out",
+                section.id
             ));
             continue;
         };
