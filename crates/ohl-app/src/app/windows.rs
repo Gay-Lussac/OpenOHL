@@ -886,9 +886,10 @@ pub(super) fn tool_windows(
     crate::replace::window(ctx, r, rs);
     link_windows::link_windows(ctx, r);
     editor_window(ctx, r, rs);
-    // The jumper being laid out drawn as String wire's points: drawn again
-    // when it changed (a click, a key, its window opened or closed).
-    if r.sync_jumper_draft() {
+    // The jumper being laid out drawn as String wire's points, the On span
+    // window's places where they go: drawn again when they changed (a
+    // click, a key, a value typed, a window opened or closed).
+    if r.sync_jumper_draft() | r.sync_on_span_ghost() {
         ctx.request_repaint();
     }
     r.string_library_frame(ctx);

@@ -1752,3 +1752,132 @@ fn each_object_window_opens_its_own_section() {
         );
     }
 }
+
+/// Add on span: while its window is open, what it would add is drawn where
+/// it goes — in the 3D view, the plan and the profile, on the wire as
+/// solved (nothing solved again, nothing added) — and the window says
+/// where: along the wire and horizontally from each end, the station, the
+/// height above the ground; it follows the place typed, the regular
+/// places, a spread's stretch; closed, nothing is drawn (decided
+/// 2026-12-11).
+#[test]
+fn on_span_shows_where_it_goes_before_it_is_added() {
+    use crate::editors::Form;
+    use crate::span_tool::SpanWhat;
+    use crate::tools::Tool;
+    let model = synthetic_project_on_ground("on-span-ghost");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let (line, points) = {
+        let r = harness.state_mut().ready().unwrap();
+        let points = r.model.shape("S1", r.case).unwrap().spans[1].points.clone();
+        (r.model.line.clone(), points)
+    };
+    let on = crate::scene::at_fraction(&points, 0.4).unwrap();
+    use_tool(
+        &mut harness,
+        Tool::OnSpan,
+        Selection::Span {
+            section: "S1".into(),
+            span: 1,
+        },
+        Some(on),
+    );
+    let form = |h: &mut Harness<'_, App>| match &h.state_mut().ready().unwrap().editor {
+        Some(Form::Span(f)) => f.clone(),
+        e => panic!("{e:?}"),
+    };
+    let ghost = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        assert_eq!(r.view3d.ghost, r.plan.ghost);
+        assert_eq!(r.view3d.ghost, r.profile.ghost);
+        r.view3d.ghost.clone()
+    };
+    let close = |a: [f64; 3], b: [f64; 3]| ohl_core::geometry::vec3::dist(a, b) < 1e-9;
+    let f = form(&mut harness);
+    let g = ghost(&mut harness);
+    let want = crate::scene::at_fraction(&points, f.from / f.horizontal).unwrap();
+    assert_eq!(g.points.len(), 1);
+    assert!(close(g.points[0], want), "{g:?}");
+    assert!(g.stretch.is_empty());
+    // A line down to the ground under it.
+    let ground = harness
+        .state_mut()
+        .ready()
+        .unwrap()
+        .model
+        .ground_at(want[0], want[1])
+        .expect("the synthetic line's ground");
+    assert_eq!(g.drops, vec![[want, [want[0], want[1], ground]]]);
+    // Where, read off the wire.
+    let info = {
+        let r = harness.state_mut().ready().unwrap();
+        f.place_info(&r.model, r.case, f.from).unwrap()
+    };
+    let whole: f64 = points
+        .windows(2)
+        .map(|w| ohl_core::geometry::vec3::dist(w[0], w[1]))
+        .sum();
+    assert!(
+        (info.along[0] + info.along[1] - whole).abs() < 1e-6,
+        "{info:?}"
+    );
+    assert!(
+        info.along[0] > info.horizontal[0],
+        "the wire is longer than its plan"
+    );
+    assert!((info.horizontal[0] - f.from).abs() < 1e-9);
+    assert!((info.horizontal[0] + info.horizontal[1] - f.horizontal).abs() < 1e-9);
+    assert!((info.above_ground.unwrap() - (want[2] - ground)).abs() < 1e-9);
+    assert!(info.station.is_some(), "T2 and T3 stand on one alignment");
+    harness.run();
+    harness.get_by_label_contains("Display only: on the wire as solved now");
+    harness.get_by_label_contains("m along the wire from T2");
+    // Another place typed: drawn there.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        if let Some(Form::Span(f)) = &mut r.editor {
+            f.from = 10.0;
+        }
+    }
+    harness.run();
+    let f = form(&mut harness);
+    let g = ghost(&mut harness);
+    let want = crate::scene::at_fraction(&points, 10.0 / f.horizontal).unwrap();
+    assert!(close(g.points[0], want));
+    // Regular places: each drawn.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        if let Some(Form::Span(f)) = &mut r.editor {
+            f.regular = true;
+            f.to = 100.0;
+            f.spacing = 30.0;
+        }
+    }
+    harness.run();
+    let f = form(&mut harness);
+    assert_eq!(f.distances().len(), 4);
+    assert_eq!(ghost(&mut harness).points.len(), 4);
+    // A spread: its stretch and its two ends.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        if let Some(Form::Span(f)) = &mut r.editor {
+            f.regular = false;
+            f.what = SpanWhat::Spread;
+        }
+    }
+    harness.run();
+    let g = ghost(&mut harness);
+    assert_eq!(g.points.len(), 2);
+    assert!(g.stretch.len() > 2, "{g:?}");
+    // Nothing added, nothing solved again while choosing; closed: nothing
+    // drawn.
+    assert_eq!(harness.state_mut().ready().unwrap().model.line, line);
+    press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.editor.is_none());
+    assert!(r.view3d.ghost.is_empty() && r.plan.ghost.is_empty() && r.profile.ghost.is_empty());
+    assert_eq!(r.model.line, line);
+}

@@ -249,6 +249,9 @@ their units, defaults and ranges as given there. What differs:
   point is edited;
 - a new **label** is followed by everything that names the point
   (spreads, spacers, taps);
+- the new place is drawn and described as the Add on span window's
+  ([Where it goes](tools-wires.md#add-on-span)), on the wire as solved
+  now (with the point where it was: display only);
 - **Apply** changes the point as one step; **Cancel** (Escape) changes
   nothing.
 

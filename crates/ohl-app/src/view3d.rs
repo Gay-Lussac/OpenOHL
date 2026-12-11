@@ -83,6 +83,9 @@ pub struct View3d {
     /// What a replacement would remove (Replace structure's window open):
     /// polylines drawn red over the line.
     pub removed: Vec<Vec<[f64; 3]>>,
+    /// What the On span window would add, where (drawn before it is
+    /// added: display only).
+    pub ghost: crate::span_tool::Ghost,
     /// A measuring tool is held: what is under the cursor is found every
     /// frame the pointer moves ([`View3d::hover_use`]).
     pub measuring: bool,
@@ -1740,7 +1743,7 @@ impl View3d {
                 Layer::ElectricField => {
                     crate::field_overlay::scene(model.origin, &self.electric_field)
                 }
-                Layer::Draft => scene::draft(model.origin, &self.draft, &self.removed),
+                Layer::Draft => scene::draft(model.origin, &self.draft, &self.removed, &self.ghost),
                 Layer::Context => match &self.context {
                     Some(d) => d.scene(model.origin),
                     None => ohl_render::Scene::new(model.origin),

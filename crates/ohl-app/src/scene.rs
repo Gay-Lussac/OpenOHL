@@ -2203,11 +2203,28 @@ pub fn vegetation(origin: [f64; 3], overlay: &crate::vegetation::Overlay, layer:
 
 /// A wire being strung: its points joined, yellow; and what a replacement
 /// would remove, red.
-pub fn draft(origin: [f64; 3], points: &[[f64; 3]], removed: &[Vec<[f64; 3]>]) -> Scene {
+pub fn draft(
+    origin: [f64; 3],
+    points: &[[f64; 3]],
+    removed: &[Vec<[f64; 3]>],
+    ghost: &crate::span_tool::Ghost,
+) -> Scene {
     let mut s = Scene::new(origin);
     // What a replacement would remove (Replace structure), red.
     for l in removed {
         s.polyline(l, [255, 60, 60, 255], 4.0);
+    }
+    // What the On span window would add (light blue): its places on the
+    // wire as solved, a thin line down to the ground under each, a
+    // spread's stretch.
+    if ghost.stretch.len() > 1 {
+        s.polyline(&ghost.stretch, GHOST_COLOR, 6.0);
+    }
+    for d in &ghost.drops {
+        s.polyline(d, GHOST_COLOR, 1.5);
+    }
+    for p in &ghost.points {
+        s.point(*p, GHOST_COLOR, 16.0);
     }
     if points.len() > 1 {
         s.polyline(points, [255, 220, 60, 255], 3.0);
@@ -2217,6 +2234,10 @@ pub fn draft(origin: [f64; 3], points: &[[f64; 3]], removed: &[Vec<[f64; 3]>]) -
     }
     s
 }
+
+/// What a tool's window would add, drawn before it is added (light blue:
+/// the On span window's places, in every view).
+pub const GHOST_COLOR: [u8; 4] = [120, 210, 255, 255];
 
 /// Where wire point `w` of `st` is drawn: the ends of the strings to it as
 /// solved (`pieces`: the case shown and its mirror), else where it is
