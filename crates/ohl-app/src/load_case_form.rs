@@ -1366,7 +1366,7 @@ fn format_station(m: f64) -> String {
 }
 
 /// The first ids of `ids` (ten at most, then how many more).
-fn first_ids(ids: &[String]) -> String {
+pub(crate) fn first_ids(ids: &[String]) -> String {
     let mut s = ids
         .iter()
         .take(10)

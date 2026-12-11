@@ -91,6 +91,17 @@ pub(crate) fn line() -> Line {
     line
 }
 
+/// A structure on route `route` alone.
+pub(crate) fn own_structure(s: &mut Session, route: &str) -> String {
+    let ids: Vec<String> = s.line().structures.iter().map(|t| t.id.clone()).collect();
+    ids.into_iter()
+        .find(|id| {
+            let r = s.object_routes(&[(Kind::Structure, id.clone())]).remove(0);
+            r.len() == 1 && r.contains(route)
+        })
+        .expect("a structure on the route alone")
+}
+
 fn open(name: &str) -> (PathBuf, Session) {
     let dir = std::env::temp_dir().join(format!("ohl-shared-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

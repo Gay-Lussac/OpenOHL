@@ -32,6 +32,7 @@ use ohl_clearance::safety_volume::{SafetyVolume, SafetyVolumes};
 use ohl_crs::{Crs, Heights, Transformation};
 
 use crate::ifc::{Step, real, string};
+use crate::xml::text as xml;
 
 /// What the files say about a run besides its volumes.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -388,13 +389,6 @@ pub fn ifc(all: &SafetyVolumes, d: &Description) -> Result<String, String> {
 /// To 0.1 mm.
 fn round4(v: f64) -> f64 {
     (v * 1e4).round() / 1e4
-}
-
-fn xml(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// The KML document: WGS84 longitude, latitude (8 decimals: about 1 mm)

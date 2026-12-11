@@ -15,16 +15,7 @@ use ohl_structures::structures::to_local;
 use crate::app::App;
 use crate::selection::Selection;
 use crate::string_drag::distance;
-use crate::tests::synthetic_project_with;
-
-fn gpu() -> bool {
-    let gpu = ohl_render::headless_device().is_ok();
-    assert!(
-        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
-        "no GPU"
-    );
-    gpu
-}
+use crate::tests::{gpu, synthetic_project_with};
 
 fn pointer(h: &mut Harness<'_, App>, at: egui::Pos2, pressed: Option<bool>, m: egui::Modifiers) {
     h.input_mut().events.push(egui::Event::ModifiersChanged(m));

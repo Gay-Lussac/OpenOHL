@@ -7,12 +7,10 @@
 //! pass or fail per section; the clearance-limit search's options still
 //! read after the arguments were shared.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 fn thermal(args: &[&str]) -> (bool, String) {
     let ex = root().join("examples/synthetic-line");

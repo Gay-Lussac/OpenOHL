@@ -21,6 +21,7 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::base64::encode_url as b64url;
 use sha2::{Digest, Sha256};
 
 /// What a code was given for.
@@ -46,13 +47,6 @@ pub struct FakeProvider {
     /// Its issuer (`http://127.0.0.1:PORT`).
     pub issuer: String,
     book: Arc<Mutex<Book>>,
-}
-
-fn b64url(data: &[u8]) -> String {
-    crate::base64::encode(data)
-        .trim_end_matches('=')
-        .replace('+', "-")
-        .replace('/', "_")
 }
 
 fn dec(text: &str) -> String {

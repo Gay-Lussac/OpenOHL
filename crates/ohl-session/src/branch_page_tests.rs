@@ -10,6 +10,7 @@
 use super::*;
 use crate::branch_page::How;
 use crate::in_place_tests::Rng;
+use crate::shared_tests::own_structure;
 use crate::versions::{Choices, MAIN, State};
 use std::path::PathBuf;
 
@@ -78,17 +79,6 @@ fn shift(s: &mut Session, id: &str, dx: f64) {
         },
     )
     .unwrap();
-}
-
-/// A structure on route `route` alone.
-fn own_structure(s: &mut Session, route: &str) -> String {
-    let ids: Vec<String> = s.line().structures.iter().map(|t| t.id.clone()).collect();
-    ids.into_iter()
-        .find(|id| {
-            let r = s.object_routes(&[(Kind::Structure, id.clone())]).remove(0);
-            r.len() == 1 && r.contains(route)
-        })
-        .expect("a structure on the route alone")
 }
 
 #[test]

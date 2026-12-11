@@ -25,6 +25,7 @@ use eframe::egui;
 
 use crate::model::Model;
 use crate::selection::{Selection, Use};
+use ohl_core::geometry::vec3::dist;
 use ohl_session::annotations::Anchor;
 
 /// A measuring tool's kind.
@@ -113,10 +114,6 @@ impl Kind {
 }
 
 type P3 = [f64; 3];
-
-fn dist(a: P3, b: P3) -> f64 {
-    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
-}
 
 /// The direction from `p` to `q`: its bearing in plan (degrees from grid
 /// north, clockwise, 0–360; none when `q` is straight above or below `p`)

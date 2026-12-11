@@ -10,6 +10,7 @@ use crate::branch_rights::{Membership, route_words};
 use crate::collab::Grant;
 use crate::in_place_tests::Rng;
 use crate::rights::*;
+use crate::shared_tests::own_structure;
 use crate::versions::{Choices, MAIN};
 use ohl_core::grid::Bounds;
 use std::path::PathBuf;
@@ -50,17 +51,6 @@ fn shift(s: &mut Session, user: &str, id: &str, dx: f64) -> Result<Applied, Sess
             position: [p[0] + dx, p[1], p[2]],
         },
     )
-}
-
-/// A structure on route `route` alone.
-fn own_structure(s: &mut Session, route: &str) -> String {
-    let ids: Vec<String> = s.line().structures.iter().map(|t| t.id.clone()).collect();
-    ids.into_iter()
-        .find(|id| {
-            let r = s.object_routes(&[(Kind::Structure, id.clone())]).remove(0);
-            r.len() == 1 && r.contains(route)
-        })
-        .expect("a structure on the route alone")
 }
 
 fn on_branch(branch: &str, routes: &[&str], kinds: &[&str], subject: &str) -> Grant {

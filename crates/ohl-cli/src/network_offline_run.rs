@@ -20,6 +20,7 @@ use ohl_session::working_set::{Pick, WorkingSetSpec};
 use ohl_session::{Command, Session};
 use serde_json::{Value, json};
 
+use crate::bench_util::ms;
 use crate::network_bench::summary;
 
 /// The working set picked on the command line.
@@ -287,10 +288,6 @@ pub fn scoped_check(
             ));
         }
     })
-}
-
-fn ms(t: Instant) -> f64 {
-    t.elapsed().as_secs_f64() * 1e3
 }
 
 /// `bench-offline`: an offline working set of a whole route exported (its

@@ -8,15 +8,9 @@
 //! explicit `--library` wins.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn example(name: &str) -> PathBuf {
-    root().join("examples/synthetic-line").join(name)
-}
+mod common;
+use common::{example, ohl_in as ohl, root};
 
 /// A cable id only in the project's own library.
 const OWN_CABLE: &str = "invented-project-cable";
@@ -77,14 +71,6 @@ fn setup(tag: &str) -> Setup {
     )
     .unwrap();
     Setup { dir, project }
-}
-
-fn ohl(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .current_dir(dir)
-        .args(args)
-        .output()
-        .unwrap()
 }
 
 fn log_len(project: &Path) -> usize {

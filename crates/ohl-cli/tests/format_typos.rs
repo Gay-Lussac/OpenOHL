@@ -9,13 +9,12 @@
 //! are checked in `apps/structure/ohl-structure-tests` (core crates do not
 //! depend on the application's).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ohl_structures::LibraryItem;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 type Parse = fn(&str) -> Result<(), String>;
 

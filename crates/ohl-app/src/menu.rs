@@ -11,6 +11,7 @@ use eframe::egui;
 
 use crate::library::LibraryKind;
 use crate::tools::Tool;
+use ohl_ui::menus::shortened;
 
 /// A menu (or a submenu) of options to tick, e.g. display options: ticking
 /// a box never closes it — several are often ticked in a row — only a
@@ -60,21 +61,6 @@ pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egu
         }
     }
 }
-
-/// A tick menu button's text: at most [`MENU_TITLE`] characters, cut with
-/// "…".
-fn shortened(title: &str) -> String {
-    if title.chars().count() <= MENU_TITLE {
-        title.to_owned()
-    } else {
-        let mut s: String = title.chars().take(MENU_TITLE - 1).collect();
-        s.push('…');
-        s
-    }
-}
-
-/// The longest text a tick menu's button shows, characters.
-const MENU_TITLE: usize = 40;
 
 /// The most of the screen's height a tick menu takes (it scrolls beyond).
 const MENU_HEIGHT: f32 = 0.8;

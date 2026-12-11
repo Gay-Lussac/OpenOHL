@@ -14,50 +14,9 @@
 
 use super::*;
 
-use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 use crate::tools::Tool;
-
-/// The anchors of the headings of the manual's page `page` (mdBook's:
-/// lower case, spaces as `-`, punctuation dropped).
-pub(super) fn anchors_of(page: &str) -> Vec<String> {
-    std::fs::read_to_string(root().join(format!("docs/{page}.md")))
-        .unwrap()
-        .lines()
-        .filter_map(|l| l.strip_prefix('#'))
-        .map(|h| {
-            h.trim_start_matches('#')
-                .trim()
-                .to_lowercase()
-                .chars()
-                .filter_map(|c| match c {
-                    ' ' => Some('-'),
-                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
-                    _ => None,
-                })
-                .collect()
-        })
-        .collect()
-}
-
-/// What **`title`: user guide ↗** opened (`ctx`'s record of the click): page
-/// `guide.0` at section `guide.1`, a heading of that page.
-fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
-    let said = crate::help::guide_outcome(ctx, title)
-        .expect("clicked")
-        .unwrap_or_else(|e| panic!("{title}: {e}"));
-    let name = guide.0.rsplit('/').next().unwrap();
-    assert!(said.contains(name), "{title}: {said}");
-    assert!(said.contains(guide.1), "{title}: {said}");
-    let anchors = anchors_of(guide.0);
-    assert!(
-        anchors.iter().any(|a| a == guide.1),
-        "{title}: #{} not a heading of {}: {anchors:?}",
-        guide.1,
-        guide.0
-    );
-}
 
 /// Clicks **`title`: user guide ↗** in `h` and checks what it opened.
 pub(super) fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
@@ -614,19 +573,6 @@ const SHOTS: &[Shot] = &[
         },
         around: &["Lines on the ground beside the line ⏵"],
     },
-];
-
-/// The roles of the controls a user works.
-const CONTROLS: [Role; 9] = [
-    Role::Button,
-    Role::CheckBox,
-    Role::RadioButton,
-    Role::ComboBox,
-    Role::TextInput,
-    Role::SpinButton,
-    Role::Slider,
-    Role::Tab,
-    Role::Link,
 ];
 
 /// The controls of `areas` (a window's or menus' nodes; the whole screen

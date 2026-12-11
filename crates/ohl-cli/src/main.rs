@@ -14,6 +14,7 @@ mod analysis_run;
 mod bench_branch_page;
 mod bench_branch_rights;
 mod bench_route_merge;
+mod bench_util;
 mod clearance_run;
 mod code_run;
 mod cost_run;

@@ -8,15 +8,6 @@
 
 use super::*;
 
-fn gpu() -> bool {
-    let gpu = ohl_render::headless_device().is_ok();
-    assert!(
-        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
-        "no GPU"
-    );
-    gpu
-}
-
 fn pointer(h: &mut Harness<'_, App>, at: egui::Pos2, pressed: Option<bool>) {
     h.input_mut().events.push(egui::Event::PointerMoved(at));
     if let Some(pressed) = pressed {

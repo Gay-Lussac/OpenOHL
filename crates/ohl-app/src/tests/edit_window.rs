@@ -12,15 +12,6 @@ use crate::placed_strings::{angles, turn_wire};
 use crate::string_drag::distance;
 use crate::type_workspace::{Handle, Sheet};
 
-fn gpu() -> bool {
-    let gpu = ohl_render::headless_device().is_ok();
-    assert!(
-        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
-        "no GPU"
-    );
-    gpu
-}
-
 /// The app on `model`, T3's Edit window open.
 fn edit_window(model: model::Model) -> Harness<'static, App> {
     let mut h = Harness::builder()
