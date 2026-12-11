@@ -2668,3 +2668,152 @@ fn the_electric_field_inputs_are_kept_in_the_project() {
     assert_eq!(fresh.limit(), Some(5.0));
     assert_eq!(fresh.views(), (Some(0.5), Some(2.0)));
 }
+
+/// The distance from `p` to the polyline `line`, m.
+fn off_polyline(p: [f64; 3], line: &[[f64; 3]]) -> f64 {
+    use ohl_core::geometry::vec3::{dist, dot, lerp, sub};
+    line.windows(2)
+        .map(|w| {
+            let d = sub(w[1], w[0]);
+            let t = (dot(sub(p, w[0]), d) / dot(d, d).max(1e-30)).clamp(0.0, 1.0);
+            dist(p, lerp(w[0], w[1], t))
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Distance between conductors in the span with the test plugin and an
+/// invented z of 20 m (every pair below it; decided 2026-12-11: "it should
+/// work similarly as the unequal winds check"): each pair keeps its two
+/// wires as the check computed them — the subconductor its worst station
+/// is on, in the pair's weather case —; a row clicked draws them,
+/// labelled with the conductor and the case, the line between them on
+/// them; **Show all not met** (on) gives the views every pair below z the
+/// same way, unticked none; the window closed, none. Display only: the
+/// rows are those of a run without it.
+#[test]
+fn a_distance_result_draws_its_pair_as_computed() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1600.0, 900.0))
+        .build_eframe(|_| App::with_model(synthetic(), None));
+    harness.run();
+    if !super::check_shots::check_distance_plugin(&mut harness) {
+        return;
+    }
+    harness.get_by_label("Checks").click();
+    harness.run();
+    harness.get_by_label_contains("Test distances").hover();
+    harness.run();
+    harness
+        .get_by_label("Distance between conductors (test)…")
+        .click();
+    harness.run();
+    {
+        let w = &mut harness.state_mut().ready().unwrap().phase_distance;
+        assert!(w.check().is_ok(), "{:?}", w.check().err());
+        if w.cases.is_empty() {
+            w.cases.insert(0);
+        }
+        w.values = Some(("invented.toml".into(), "distance = 20.0\n".into()));
+    }
+    harness.run();
+    harness.get_by_label("Run").click();
+    let started = std::time::Instant::now();
+    let rep = loop {
+        harness.step();
+        let r = harness.state_mut().ready().unwrap();
+        if let (Some(rep), false) = r.phase_distance.report() {
+            break rep.as_ref().unwrap().clone();
+        }
+        assert!(started.elapsed().as_secs() < 120, "no report in 120 s");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    assert!(!rep.rows.is_empty());
+    // The wires kept are the check's: each a subconductor of its
+    // conductor as solved in the pair's case, the worst station on it.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        for x in &rep.rows {
+            assert!(x.margin() < 0.0, "z 20 m: {}", x.distance);
+            assert_eq!(x.wires.len(), 2);
+            let case = r
+                .model
+                .cases
+                .iter()
+                .find(|c| c.case.name == x.case)
+                .expect("the pair's case is a model case");
+            let solved =
+                crate::model::Solved::as_shown(&r.model.line, &r.model.library, case.case.clone());
+            let cs = ohl_clearance::phase_distance::conductors(
+                &r.model.line,
+                &solved.shapes,
+                &r.model.library,
+            );
+            for k in 0..2 {
+                assert!(off_polyline(x.at[k], &x.wires[k]) < 1e-6, "{x:?}");
+                let c = cs
+                    .iter()
+                    .find(|c| (c.wire.section.clone(), c.wire.span) == x.span[k])
+                    .unwrap();
+                let subs = ohl_clearance::phase_distance::subconductors(&c.wire);
+                assert!(
+                    subs.iter().any(|s| s.len() == x.wires[k].len()
+                        && s.iter()
+                            .zip(&x.wires[k])
+                            .all(|(a, b)| ohl_core::geometry::vec3::dist(*a, *b) < 1e-9)),
+                    "{:?} {k}",
+                    x.span
+                );
+            }
+        }
+    }
+    // Show all not met, on by default: every pair below z, as computed.
+    harness.get_by_label("Show all not met");
+    {
+        let v = &harness.state_mut().ready().unwrap().view3d;
+        let all = &v.measure_all[crate::phase_distance::Kind::Span as usize];
+        assert_eq!(all.len(), rep.rows.len());
+        for (d, x) in all.iter().zip(&rep.rows) {
+            assert_eq!([d.measure.0, d.measure.1], x.at);
+            assert!(d.measure.2.contains(&x.case), "{}", d.measure.2);
+            assert_eq!(d.wires[0].0, x.wires[0]);
+            assert_eq!(d.wires[1].0, x.wires[1]);
+        }
+    }
+    // A row clicked: its two wires as computed, labelled, the line on them.
+    let row = &rep.rows[0];
+    let label = format!("{} span {}", row.span[0].0, row.span[0].1 + 1);
+    harness
+        .query_all_by_label(&label)
+        .next()
+        .unwrap()
+        .scroll_to_me();
+    harness.run();
+    harness.query_all_by_label(&label).next().unwrap().click();
+    harness.run();
+    {
+        let v = &harness.state_mut().ready().unwrap().view3d;
+        assert_eq!(v.measure.clone().map(|m| [m.0, m.1]), Some(row.at));
+        assert_eq!(v.measure_wires.len(), 2);
+        for k in 0..2 {
+            assert_eq!(v.measure_wires[k].0, row.wires[k]);
+            let want = format!("{} in {}", row.what[k], row.case);
+            assert_eq!(v.measure_wires[k].1, want);
+        }
+    }
+    // Unticked: none; ticked: back.
+    harness.get_by_label("Show all not met").click();
+    harness.run();
+    let all = |h: &mut Harness<'_, App>| {
+        h.state_mut().ready().unwrap().view3d.measure_all
+            [crate::phase_distance::Kind::Span as usize]
+            .len()
+    };
+    assert_eq!(all(&mut harness), 0);
+    harness.get_by_label("Show all not met").click();
+    harness.run();
+    assert_eq!(all(&mut harness), rep.rows.len());
+    // The window closed: gone.
+    harness.state_mut().ready().unwrap().phase_distance.open = false;
+    harness.run();
+    assert_eq!(all(&mut harness), 0);
+}

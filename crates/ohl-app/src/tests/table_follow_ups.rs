@@ -254,3 +254,103 @@ fn literals(text: &str) -> Vec<(usize, String)> {
     }
     out
 }
+
+/// Presses or releases the primary button at `at`.
+fn button(h: &mut Harness<'_, App>, at: egui::Pos2, pressed: bool) {
+    h.input_mut().events.extend([
+        egui::Event::PointerMoved(at),
+        egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]);
+    h.step();
+}
+
+/// The headers "Id" and "Type" of the Structures table: their rects.
+fn id_and_type(h: &Harness<'_, App>) -> (egui::Rect, egui::Rect) {
+    let types: Vec<egui::Rect> = h.query_all_by_label("Type").map(|n| n.rect()).collect();
+    h.query_all_by_label("Id")
+        .map(|n| n.rect())
+        .find_map(|id| {
+            let t = types
+                .iter()
+                .find(|t| (t.center().y - id.center().y).abs() < 2.0 && t.left() > id.right())?;
+            Some((id, *t))
+        })
+        .expect("the headers Id and Type")
+}
+
+/// A column's width changed by hand (decided 2026-12-11: "change the
+/// width of the columns as you would be able to do in excel", "it's just a
+/// visual thing"): the border at the right of its header dragged widens
+/// it (the columns after it move, the rows' cells as wide), not below the
+/// least width; double-clicked, its own width again; remembered for the
+/// table while the app runs (a table opened anew has it).
+#[test]
+fn a_column_is_widened_by_dragging_its_border() {
+    let model = synthetic_project("column-widths");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    let kind = TableKind::Structures;
+    h.state_mut()
+        .dock()
+        .push_to_focused_leaf(crate::app::Tab::Table(kind));
+    h.run();
+    let (id, ty) = id_and_type(&h);
+    let own = kind.columns()[kind.column("id")].1;
+    assert!((id.width() - own).abs() < 1.0, "{}", id.width());
+    let widths = |h: &Harness<'_, App>| crate::tables::column_widths(&h.ctx, kind);
+    // Dragged 60 px to the right.
+    let at = egui::pos2(id.right() + 1.0, id.center().y);
+    button(&mut h, at, true);
+    for k in 1..=3 {
+        h.input_mut().events.push(egui::Event::PointerMoved(
+            at + egui::vec2(20.0 * k as f32, 0.0),
+        ));
+        h.step();
+    }
+    button(&mut h, at + egui::vec2(60.0, 0.0), false);
+    h.run();
+    let w = widths(&h)["id"];
+    assert!((w - (own + 60.0)).abs() < 1.0, "{w}");
+    let (id2, ty2) = id_and_type(&h);
+    assert!((id2.width() - w).abs() < 1.0, "{}", id2.width());
+    assert!((ty2.left() - ty.left() - 60.0).abs() < 1.0);
+    // Opened anew (the page forgotten): the width kept.
+    h.state_mut().ready().unwrap().tables.remove(&kind);
+    h.run();
+    h.run();
+    assert!((id_and_type(&h).0.width() - w).abs() < 1.0);
+    // Dragged far to the left: the least width.
+    let at = egui::pos2(id2.right() + 1.0, id2.center().y);
+    button(&mut h, at, true);
+    h.input_mut()
+        .events
+        .push(egui::Event::PointerMoved(at - egui::vec2(400.0, 0.0)));
+    h.step();
+    button(&mut h, at - egui::vec2(400.0, 0.0), false);
+    h.run();
+    assert_eq!(widths(&h)["id"], crate::tables::MIN_COLUMN_WIDTH);
+    // Double-clicked: its own width.
+    let (id3, _) = id_and_type(&h);
+    let at = egui::pos2(id3.right() + 1.0, id3.center().y);
+    // (Both clicks in one frame: the harness's frames are further apart
+    // than a double-click.)
+    h.input_mut().events.push(egui::Event::PointerMoved(at));
+    for pressed in [true, false, true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    h.run();
+    assert!(!widths(&h).contains_key("id"), "{:?}", widths(&h));
+    assert!((id_and_type(&h).0.width() - own).abs() < 1.0);
+}

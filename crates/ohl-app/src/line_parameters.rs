@@ -428,14 +428,7 @@ impl LineParametersWindow {
         Some(
             sections
                 .iter()
-                .flat_map(|s| {
-                    (0..s.points.len().saturating_sub(1)).map(|k| {
-                        crate::selection::Selection::Span {
-                            section: s.id.clone(),
-                            span: k,
-                        }
-                    })
-                })
+                .flat_map(|s| crate::selection::spans_of(s))
                 .collect(),
         )
     }

@@ -106,6 +106,12 @@ pub struct View3d {
     pub measure_wires: Vec<crate::phase_distance::MeasureWire>,
     /// The check whose result drew `measure` and `measure_wires`.
     pub measure_from: crate::phase_distance::Kind,
+    /// Every pair below z of each distance window ([`Kind`] as index:
+    /// in the span, under unequal wind), drawn under the one clicked
+    /// (**Show all not met**, 2026-12-11).
+    ///
+    /// [`Kind`]: crate::phase_distance::Kind
+    pub measure_all: [std::sync::Arc<Vec<crate::phase_distance::Drawn>>; 2],
     /// The camera was fitted to the line's structures or wires (else to
     /// its alignments or the ground: fitted again when the first
     /// structures come).
@@ -2065,6 +2071,7 @@ impl View3d {
         }
         drop(labels);
         let _overlays = crate::perf::span("3d overlays");
+        self.paint_measure_all(&painter, screen);
         self.paint_measure(&painter, screen);
         self.paint_measure_wires(&painter, screen);
         paint_result_case(&painter, model, screen);
@@ -2146,6 +2153,68 @@ impl View3d {
                 egui::Color32::from_black_alpha(170),
             );
             painter.galley(at, galley, egui::Color32::WHITE);
+        }
+    }
+
+    /// Every pair below z ([`View3d::measure_all`]): its two wires thin,
+    /// its line; the line's label only where it is long enough on the
+    /// screen to read beside it (close by). A pair out of view is skipped
+    /// and one a few pixels across drawn as its line only (display only:
+    /// the points kept stay as they are), so a pair away from the view
+    /// costs a few projections a frame.
+    fn paint_measure_all(
+        &self,
+        painter: &egui::Painter,
+        screen: impl Fn([f64; 3]) -> Option<egui::Pos2>,
+    ) {
+        let colour = egui::Color32::from_rgb(255, 210, 60);
+        let view = painter.clip_rect().expand(20.0);
+        for d in self.measure_all.iter().flat_map(|a| a.iter()) {
+            let (a, b, label) = &d.measure;
+            // Where it is: its line's ends, each wire's ends and middle.
+            let ends = d
+                .wires
+                .iter()
+                .flat_map(|(w, _)| [w.first(), w.get(w.len() / 2), w.last()])
+                .flatten();
+            let Some(around) = [a, b]
+                .into_iter()
+                .chain(ends)
+                .filter_map(|p| screen(*p))
+                .map(|p| egui::Rect::from_min_max(p, p))
+                .reduce(|x, y| x.union(y))
+            else {
+                continue;
+            };
+            if !view.intersects(around) {
+                continue;
+            }
+            if around.size().max_elem() >= 6.0 {
+                for (points, _) in &d.wires {
+                    let shown: Vec<Option<egui::Pos2>> =
+                        points.iter().map(|p| screen(*p)).collect();
+                    for run in shown.split(Option::is_none) {
+                        let line = thin_on_screen(run.iter().flatten().copied());
+                        if line.len() >= 2 {
+                            painter.add(egui::Shape::line(line, egui::Stroke::new(1.5, colour)));
+                        }
+                    }
+                }
+            }
+            let (Some(p), Some(q)) = (screen(*a), screen(*b)) else {
+                continue;
+            };
+            painter.line_segment([p, q], egui::Stroke::new(2.0, egui::Color32::RED));
+            if (q - p).length() >= 30.0 {
+                let mid = p + (q - p) * 0.5;
+                painter.text(
+                    mid + egui::vec2(6.0, -6.0),
+                    egui::Align2::LEFT_BOTTOM,
+                    label,
+                    egui::FontId::proportional(12.0),
+                    colour,
+                );
+            }
         }
     }
 
