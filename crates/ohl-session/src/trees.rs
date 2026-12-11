@@ -567,6 +567,49 @@ impl TreeIndex {
         self.update(objects);
     }
 
+    /// Puts object `key` at place `ord` with value hash `h`, its value
+    /// hash already known (a route's trie, [`crate::route_histories`]).
+    /// Whether anything changed.
+    pub(crate) fn put_entry(&mut self, key: &(Kind, String), ord: i64, h: H) -> bool {
+        let kh = key_hash(key.0, &key.1);
+        let k = (kh, key.0, key.1.clone());
+        if self.entries.get(&k) == Some(&(ord, h)) {
+            return false;
+        }
+        self.forget(&kh);
+        self.entries.insert(k, (ord, h));
+        true
+    }
+
+    /// Takes object `key` out (a route's trie). Whether it was there.
+    pub(crate) fn remove_entry(&mut self, key: &(Kind, String)) -> bool {
+        let kh = key_hash(key.0, &key.1);
+        if self.entries.remove(&(kh, key.0, key.1.clone())).is_none() {
+            return false;
+        }
+        self.forget(&kh);
+        true
+    }
+
+    /// The library files as `libraries` (text hashes; a route's trie
+    /// keeps none, the model's own history the project's).
+    pub(crate) fn set_library_hashes(&mut self, libraries: &BTreeMap<(String, String), H>) {
+        let none = Arc::new(Value::Null);
+        self.libraries = libraries
+            .iter()
+            .map(|(k, h)| (k.clone(), (Arc::clone(&none), *h)))
+            .collect();
+    }
+
+    /// Object `key`'s value hash, as the index last hashed it from the
+    /// JSON `value` (none: hashed from other JSON, or not hashed).
+    pub(crate) fn hash_of(&self, key: &(Kind, String), value: &Arc<Value>) -> Option<H> {
+        match self.memo.get(key) {
+            Some((v, _, h, _)) if Arc::ptr_eq(v, value) => Some(*h),
+            _ => None,
+        }
+    }
+
     /// The nodes on the path of key hash `kh` forgotten.
     fn forget(&mut self, kh: &H) {
         let mut p = Prefix::ROOT;

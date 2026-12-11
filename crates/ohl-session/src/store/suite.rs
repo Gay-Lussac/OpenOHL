@@ -27,8 +27,8 @@ use ohl_core::grid::{Bounds, Grid};
 
 use super::copy::{copy_all, lines_of};
 use super::{
-    EntryRow, GrantRow, NewEntry, NewSurface, RefRow, ReviewNoteRow, ReviewRow, RevisionRow, Store,
-    SurfaceRow,
+    ChangeRow, EntryRow, GrantRow, NewEntry, NewSurface, RefRow, ReviewNoteRow, ReviewRow,
+    RevisionRow, RouteRefRow, RouteRevisionRow, SnapshotRow, Store, SurfaceRow,
 };
 use crate::spatial::Entry;
 use crate::{Command, Kind, Role, SCHEMA_VERSION, Session, Step};
@@ -48,6 +48,7 @@ pub const TESTS: &[(&str, Test)] = &[
     ("log", log),
     ("spatial", spatial),
     ("versions", versions),
+    ("route_histories", route_histories),
     ("lines", lines),
     ("collaboration", collaboration),
     ("surfaces", surfaces),
@@ -485,6 +486,114 @@ fn versions(open: Open<'_>) {
     assert_eq!(s.refs().unwrap().len(), 4);
 }
 
+/// The route histories' rows (session schema 8).
+fn route_histories(open: Open<'_>) {
+    let s = prepared(open, "suite-routes");
+    assert!(s.route_histories());
+    s.put_revision(&revision("rev-1", "[]", 1)).unwrap();
+    s.put_revision(&revision("rev-2", r#"["rev-1"]"#, 2))
+        .unwrap();
+    assert_eq!(s.revisions_without_change().unwrap(), ["rev-1", "rev-2"]);
+    let rr = |id: &str, route: &str, parents: &str, change: &str| RouteRevisionRow {
+        id: id.into(),
+        route: route.into(),
+        parents: parents.into(),
+        tree: format!("tree-{id}"),
+        change: change.into(),
+    };
+    let change = |id: &str, rev: &str, seq: i64| ChangeRow {
+        id: id.into(),
+        revision: rev.into(),
+        kind: "commit".into(),
+        author: "ana".into(),
+        time: "2026-12-11T01:02:03.456Z".into(),
+        message: format!("message {rev}"),
+        seq,
+    };
+    s.put_change(
+        &change("c1", "rev-1", 1),
+        &[rr("ra1", "A", "[]", "c1"), rr("rm1", "", "[]", "c1")],
+    )
+    .unwrap();
+    s.put_change(
+        &change("c2", "rev-2", 2),
+        &[
+            rr("ra2", "A", r#"["ra1"]"#, "c2"),
+            rr("rb2", "B", "[]", "c2"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(s.revisions_without_change().unwrap(), Vec::<String>::new());
+    assert_eq!(
+        s.change_of("rev-2").unwrap(),
+        Some(change("c2", "rev-2", 2))
+    );
+    assert_eq!(s.change_of("rev-9").unwrap(), None);
+    let ids: Vec<String> = s.changes().unwrap().into_iter().map(|c| c.id).collect();
+    assert_eq!(ids, ["c1", "c2"], "oldest first");
+    let of: Vec<String> = s
+        .route_revisions_of("c1")
+        .unwrap()
+        .into_iter()
+        .map(|r| r.route)
+        .collect();
+    assert_eq!(of, ["", "A"], "by route");
+    assert_eq!(
+        s.route_revision("ra2").unwrap(),
+        Some(rr("ra2", "A", r#"["ra1"]"#, "c2"))
+    );
+    let a: Vec<String> = s
+        .route_revisions(Some("A"))
+        .unwrap()
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(a, ["ra1", "ra2"]);
+    assert_eq!(s.route_revisions(None).unwrap().len(), 4);
+    // Refs: put again replaces; a given time is kept.
+    let main = |rev: &str| RouteRefRow {
+        route: "A".into(),
+        name: "main".into(),
+        kind: "branch".into(),
+        revision: rev.into(),
+        user: "ana".into(),
+        time: String::new(),
+        note: String::new(),
+    };
+    s.put_route_ref(&main("ra1")).unwrap();
+    s.put_route_ref(&main("ra2")).unwrap();
+    let mut tag = main("ra1");
+    tag.name = "issued".into();
+    tag.kind = "tag".into();
+    tag.time = "2026-01-02T03:04:05.678Z".into();
+    s.put_route_ref(&tag).unwrap();
+    let refs = s.route_refs().unwrap();
+    assert_eq!(refs.len(), 2);
+    assert_eq!(refs[0], tag, "by route and name");
+    assert_eq!(refs[1].revision, "ra2");
+    assert!(is_time_ms(&refs[1].time), "{}", refs[1].time);
+    s.delete_route_ref("A", "issued").unwrap();
+    assert_eq!(s.route_refs().unwrap().len(), 1);
+    let snap = SnapshotRow {
+        name: "net".into(),
+        id: "snap-1".into(),
+        routes: r#"{"A":"ra2","B":"rb2"}"#.into(),
+        revision: Some("rev-2".into()),
+        user: "ana".into(),
+        time: String::new(),
+        note: "before".into(),
+    };
+    s.put_snapshot(&snap).unwrap();
+    assert!(s.put_snapshot(&snap).is_err(), "a name once");
+    let got = s.snapshots().unwrap();
+    assert_eq!(got.len(), 1);
+    assert!(is_time_ms(&got[0].time));
+    assert_eq!(
+        (&got[0].routes, &got[0].revision),
+        (&snap.routes, &snap.revision)
+    );
+}
+
 fn lines(open: Open<'_>) {
     let s = prepared(open, "suite-lines");
     let grid = Grid::default();
@@ -665,6 +774,19 @@ pub fn snapshot(s: &dyn Store) -> String {
     }
     for r in s.surfaces().unwrap() {
         let _ = writeln!(out, "surface {r:?} {:?}", s.surface_data(&r.name).unwrap());
+    }
+    for c in s.changes().unwrap() {
+        let _ = writeln!(
+            out,
+            "change {c:?} {:?}",
+            s.route_revisions_of(&c.id).unwrap()
+        );
+    }
+    for r in s.route_refs().unwrap() {
+        let _ = writeln!(out, "route ref {r:?}");
+    }
+    for x in s.snapshots().unwrap() {
+        let _ = writeln!(out, "snapshot {x:?}");
     }
     out
 }
@@ -952,6 +1074,26 @@ pub fn session_transcript(open: Open<'_>, name: &str) -> String {
         let _ = writeln!(out, "ref {} {:?}", r.name, r.kind);
     }
     let _ = writeln!(out, "revisions {}", s.revisions().unwrap().len());
+    // The route revisions: the same ids in a project file and a network's
+    // model (split route trees everywhere), though the whole line's
+    // revisions differ (flat and split trees).
+    let _ = writeln!(out, "route mains {:?}", s.route_mains().unwrap());
+    let _ = writeln!(
+        out,
+        "route tags {:?}",
+        s.route_refs()
+            .unwrap()
+            .iter()
+            .filter(|r| r.kind == "tag")
+            .map(|r| (&r.route, &r.name, &r.revision))
+            .collect::<Vec<_>>()
+    );
+    let check = s.check_route_histories().unwrap();
+    let _ = writeln!(
+        out,
+        "route check {} revisions, {} extra entries, problems {:?}",
+        check.revisions, check.extra_entries, check.problems
+    );
     let _ = writeln!(out, "users {:?}", s.users().unwrap());
     out
 }

@@ -276,16 +276,33 @@ fn a_commit_writes_what_changed() {
     // The structure and what follows it (its alignment point).
     let changed = s.status().unwrap().changes.objects.len();
     assert!((1..=2).contains(&changed));
-    s.commit("ana", "T3 east").unwrap();
+    let r = s.commit("ana", "T3 east").unwrap();
     let written = s.conn.blob_hashes().unwrap().len() - before;
-    // The objects, two levels of nodes each at most, the root.
-    assert!(written <= 3 * changed + 1, "{written} blobs written");
+    // The route revisions of the change (session schema 8): each its
+    // nodes along the objects' paths and its root.
+    let routes = |s: &Session, rev: &str| {
+        let change = s.conn.change_of(rev).unwrap().unwrap();
+        s.conn.route_revisions_of(&change.id).unwrap().len()
+    };
+    let n = routes(&s, &r.id);
+    assert!(n >= 1);
+    // The objects, two levels of nodes each at most, the root; as many
+    // nodes and a root for each route revision.
+    assert!(
+        written <= 3 * changed + 1 + n * (2 * changed + 1),
+        "{written} blobs written"
+    );
     // A flat tree writes the whole list again (and the object).
     let mut f = project("cost-flat", false, 500);
     let before = f.conn.blob_hashes().unwrap().len();
     shift(&mut f, "T3", 1.0).unwrap();
-    f.commit("ana", "T3 east").unwrap();
-    assert_eq!(f.conn.blob_hashes().unwrap().len() - before, changed + 1);
+    let r = f.commit("ana", "T3 east").unwrap();
+    let n = routes(&f, &r.id);
+    let written = f.conn.blob_hashes().unwrap().len() - before;
+    assert!(
+        written > changed && written <= changed + 1 + n * (2 * changed + 1),
+        "{written} blobs written"
+    );
     // Nothing to commit is told on split trees too.
     assert!(s.commit("ana", "again").is_err());
 }
