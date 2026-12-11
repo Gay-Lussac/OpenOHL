@@ -524,6 +524,19 @@ impl Model {
                 });
                 None
             }
+            // O17's C4: a file brought back as branches (asked by the
+            // Offline working set window of C9; said when it comes).
+            ServerMsg::BranchesImported { result, .. } => {
+                others.push(match result {
+                    Ok(b) => format!(
+                        "a file brought back as {} branch(es) of line {}",
+                        b.lines.iter().filter(|l| l.branch.is_some()).count(),
+                        b.model
+                    ),
+                    Err(e) => format!("the file brought back refused: {e}"),
+                });
+                None
+            }
         }
     }
 

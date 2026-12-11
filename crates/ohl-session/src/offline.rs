@@ -116,6 +116,15 @@ pub struct OfflineMeta {
     /// See `neighbour_lines`.
     #[serde(default)]
     pub neighbour_sections: usize,
+    /// The route revisions of its routes at `base`, by route (O17's C4:
+    /// the network's ids, the bases of the branches its work comes back
+    /// as; empty in files of before).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub route_revisions: BTreeMap<String, String>,
+    /// The perimeter its context was taken within, m (0: none, or left
+    /// out; files of before).
+    #[serde(default)]
+    pub perimeter_m: f64,
 }
 
 /// Another line's neighbours of an offline working set: what solving its
@@ -364,27 +373,36 @@ impl Session {
     /// (commit them first), nothing committed since the export, a main line
     /// not made from it.
     pub fn offline_bundle(&self) -> Result<Bundle, SessionError> {
+        self.offline_bundle_of(MAIN)
+    }
+
+    /// [`Self::offline_bundle`] of project line `line` (O17's C4: each
+    /// project line of an exported file comes back as a branch of its
+    /// own). Refused as there, and for a line that does not come from the
+    /// export's revision (a line made apart).
+    pub fn offline_bundle_of(&self, line: &str) -> Result<Bundle, SessionError> {
         let meta = self.offline_meta()?.ok_or_else(|| {
             refused("this project is not an offline working set (ohl network export-working-set)")
         })?;
-        if self.has_uncommitted(MAIN)? {
-            return Err(refused(
-                "the working set has changes not committed: commit them first (they would not \
-                 come back)",
-            ));
+        if self.has_uncommitted(line)? {
+            return Err(refused(format!(
+                "branch \"{line}\" has changes not committed: commit them first (they would not \
+                 come back)"
+            )));
         }
         let head = self
-            .branch_revision(MAIN)?
-            .ok_or_else(|| refused("the main line has no revision"))?;
+            .branch_revision(line)?
+            .ok_or_else(|| refused(format!("branch \"{line}\" has no revision")))?;
         if head == meta.export {
-            return Err(refused(
-                "nothing was committed since the export: commit your work first",
-            ));
+            return Err(refused(format!(
+                "nothing was committed on branch \"{line}\" since the export: commit your work \
+                 first"
+            )));
         }
         let ancestors = self.ancestors(&head)?;
         if !ancestors.contains_key(&meta.export) {
             return Err(refused(format!(
-                "the main line does not come from the export's revision {}",
+                "branch \"{line}\" does not come from the export's revision {}",
                 short(&meta.export)
             )));
         }
@@ -444,7 +462,11 @@ impl Session {
         Ok(Bundle {
             format: BUNDLE_FILE_FORMAT.into(),
             version: BUNDLE_FILE_VERSION,
-            branch: format!("offline {} {}", meta.model, meta.user),
+            branch: if line == MAIN {
+                format!("offline {} {}", meta.model, meta.user)
+            } else {
+                format!("offline {} {} {line}", meta.model, meta.user)
+            },
             head,
             revisions,
             blobs,

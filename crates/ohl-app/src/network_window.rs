@@ -349,6 +349,9 @@ impl JoinNetworkWindow {
             notes: vec![
                 "route L001: snapped out to whole tension sections, stations 1860–4650 m".into(),
             ],
+            perimeter_m: 100.0,
+            perimeter_sections: 0,
+            met: Vec::new(),
         };
         let picks = vec![Pick::Stations {
             route: "L001".into(),
