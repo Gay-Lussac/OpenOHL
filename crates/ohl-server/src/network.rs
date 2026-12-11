@@ -280,6 +280,17 @@ pub enum Probe {
     /// plugins it names worked out (its plugin set's proposal, as at the
     /// start), timed. Changes nothing the clients see but the tiles' revisions.
     Reload(String),
+    /// O17, C3's question 17: the next command's commit made to fail (its
+    /// unit rolled back, the command put back in memory or the model read
+    /// again, as after a real failure); the stats then give the time held
+    /// (`not_kept_ms`) and whether it was put back.
+    FailNextCommit,
+    /// O17, C3's question 17: model `code` as the server keeps it compared
+    /// with the model read again from the database — the objects, the line,
+    /// what the session keeps made again ([`Session::check_kept`]), the
+    /// uses and the places; an error says the first that differs (tests and
+    /// measures).
+    Compare(String),
 }
 
 impl Server {
@@ -559,6 +570,12 @@ struct Building {
 /// Timings kept for the bench (the last ones).
 #[derive(Default)]
 struct Stats {
+    /// O17, C3's question 17: the next commit made to fail
+    /// ([`Probe::FailNextCommit`]), and each command not kept: the time
+    /// the authority held for putting it back (or reading the model
+    /// again), ms, and whether it was put back from its journal.
+    fail_next_commit: bool,
+    not_kept: Vec<(f64, bool)>,
     applied_ms: Vec<f64>,
     built_ms: Vec<f64>,
     served_from_cache_us: Vec<f64>,
@@ -2808,7 +2825,7 @@ impl NetHost {
             other => other,
         };
         let executed = session.with_command_routes(routes, |session| {
-            crate::execute_checked(session, user, line, op, |s, a| {
+            crate::execute_checked_held(session, user, line, op, |s, a| {
                 let t = Instant::now();
                 let check = nr::LibCheck {
                     state: &lib,
@@ -2852,7 +2869,7 @@ impl NetHost {
                 })
             })
         });
-        let applied = match executed {
+        let (applied, held) = match executed {
             Ok(a) => a,
             Err(e) => {
                 let _ = self.net.roll_back_unit();
@@ -2866,17 +2883,35 @@ impl NetHost {
         keep(&mut self.stats.rights_check_us, check_us);
         let written = self.written(user, code, line, op, applied.as_ref(), before);
         let (change, touch) = match written.and_then(|w| {
+            if std::mem::take(&mut self.stats.fail_next_commit) {
+                return Err("a commit made to fail (a measure or a test)".into());
+            }
             self.net.commit_unit().map_err(|e| e.to_string())?;
             Ok(w)
         }) {
             Ok(w) => w,
             Err(e) => {
                 let _ = self.net.roll_back_unit();
+                // O17, C3's question 17 (decided 2026-12-10): put back
+                // from the session's journal of the unit; the model read
+                // again only after a command the whole way.
+                let t = Instant::now();
+                let put = self.put_back(code, line, op, applied.as_ref(), held);
                 log(&format!(
-                    "{} on line {code}: not kept ({e}); the line is read again",
-                    op.describe()
+                    "{} on line {code}: not kept ({e}); {}",
+                    op.describe(),
+                    if put {
+                        "put back as it was"
+                    } else {
+                        "the line is read again"
+                    }
                 ));
-                self.reload(code);
+                if !put {
+                    self.reload(code);
+                }
+                self.stats
+                    .not_kept
+                    .push((t.elapsed().as_secs_f64() * 1e3, put));
                 return Err(format!("{}: not kept ({e})", op.describe()));
             }
         };
@@ -3517,6 +3552,83 @@ impl NetHost {
         self.compiled_mut().retain(|_, r| !r.has_route_parts(code));
     }
 
+    /// O17, C3's question 17: what command `op` on project line `line` of
+    /// model `code` changed in memory put back after its unit was not kept
+    /// (the database rolled back): the session from its journal of the unit
+    /// ([`Session::put_back`]), then what the server keeps of the model
+    /// made again for the objects it changed — their uses, places, tiles
+    /// (made stale) and route places — as reading the model again would.
+    /// False: not possible (a command the whole way, a change at large):
+    /// the model is to be read again.
+    fn put_back(
+        &mut self,
+        code: &str,
+        line: &str,
+        op: &Op,
+        applied: Option<&ohl_session::Applied>,
+        held: ohl_session::Held,
+    ) -> bool {
+        let main = ohl_session::versions::MAIN;
+        let plain = matches!(
+            op,
+            Op::Do { .. }
+                | Op::Undo
+                | Op::Redo
+                | Op::Rollback { .. }
+                | Op::RollbackAfter { .. }
+                | Op::LibraryPins { .. }
+        );
+        if !plain || applied.is_some_and(|a| a.whole) || !held.in_place() {
+            return false;
+        }
+        let Some(m) = self.models.get_mut(code) else {
+            return false;
+        };
+        if m.session.put_back(held).is_err() {
+            return false;
+        }
+        if line != main {
+            return true;
+        }
+        let objects: BTreeSet<(Kind, String)> = applied
+            .map(|a| {
+                let mut v: BTreeSet<(Kind, String)> = a.objects.iter().cloned().collect();
+                v.extend(a.sections.iter().map(|s| (Kind::Section, s.clone())));
+                v
+            })
+            .unwrap_or_default();
+        let list: Vec<(Kind, String)> = objects.iter().cloned().collect();
+        // The uses as the session has them again.
+        nr::uses_changed(&m.session, &mut m.uses, &list);
+        m.rev += 1;
+        let library =
+            matches!(op, Op::LibraryPins { .. }) || list.iter().any(|(k, _)| *k == Kind::Library);
+        if library {
+            m.libs_rev += 1;
+        }
+        // Their tiles placed again, those they were and are on made stale.
+        let mut touched: BTreeSet<TileKey> = BTreeSet::new();
+        for (kind, id) in &list {
+            let p: Placed = (Arc::from(code), *kind, id.clone());
+            let old = self.placed.get(&p).cloned().unwrap_or_default();
+            touched.extend(old.iter().copied());
+            if *kind == Kind::AlignmentPoint {
+                touched.extend(self.place(code, *kind, id));
+                touched.extend(self.moved_point(code, id, &old));
+            } else if TILED.contains(kind) {
+                touched.extend(self.place(code, *kind, id));
+            }
+        }
+        if library {
+            touched.extend(self.model_tiles(code));
+        }
+        for t in touched {
+            self.tiles.entry(t).or_default().rev.step += 1;
+        }
+        self.update_places(code, line, op, false, &objects);
+        true
+    }
+
     /// Model `code` read again from the database (after a command not
     /// kept), its tiles placed again and made stale.
     fn reload(&mut self, code: &str) {
@@ -4039,7 +4151,7 @@ impl NetHost {
             Probe::Stats => {
                 let (shapes, shape_bytes, hits, asked) = self.packager.caches.shapes_size();
                 let objects: usize = self.placed.len();
-                Ok(serde_json::json!({
+                let mut stats = serde_json::json!({
                     "start_s": self.stats.start_s,
                     "models": self.models.len(),
                     "tiles": self.tiles.len(),
@@ -4081,8 +4193,11 @@ impl NetHost {
                     "check_snapshot_ms": self.stats.check_snapshot_ms,
                     "export_plan_ms": self.stats.export_plan_ms,
                     "bundle_plan_ms": self.stats.bundle_plan_ms,
-                })
-                .to_string())
+                });
+                // (Apart: the macro's recursion limit.)
+                stats["not_kept_ms"] = self.stats.not_kept.iter().map(|x| x.0).collect();
+                stats["not_kept_put_back"] = self.stats.not_kept.iter().map(|x| x.1).collect();
+                Ok(stats.to_string())
             }
             Probe::Area(b) => {
                 let started = Instant::now();
@@ -4103,6 +4218,43 @@ impl NetHost {
                     "us": started.elapsed().as_secs_f64() * 1e6,
                 })
                 .to_string())
+            }
+            Probe::Compare(code) => {
+                let store = self.net.store(&code).map_err(|e| e.to_string())?;
+                let mut fresh =
+                    Session::open_on(Box::new(store), &code).map_err(|e| e.to_string())?;
+                let m = self
+                    .models
+                    .get_mut(&code)
+                    .ok_or_else(|| format!("no model {code}"))?;
+                m.session.check_kept()?;
+                let keys: Vec<(Kind, String)> = m.session.object_keys().cloned().collect();
+                let theirs: Vec<(Kind, String)> = fresh.object_keys().cloned().collect();
+                if keys != theirs {
+                    return Err("the objects kept differ from those read again".into());
+                }
+                for (k, id) in &keys {
+                    if m.session.object_value(*k, id) != fresh.object_value(*k, id) {
+                        return Err(format!(
+                            "{} {id} differs from the one read again",
+                            k.as_str()
+                        ));
+                    }
+                }
+                if m.session.line() != fresh.line() {
+                    return Err("the line kept differs from the one read again".into());
+                }
+                if m.uses != nr::uses_cache(&fresh) {
+                    return Err("the uses kept differ from those read again".into());
+                }
+                if !m.places.same(&Places::of_session(&mut fresh)) {
+                    return Err("the places kept differ from those read again".into());
+                }
+                Ok("{}".into())
+            }
+            Probe::FailNextCommit => {
+                self.stats.fail_next_commit = true;
+                Ok("{}".into())
             }
             Probe::ClearCaches => {
                 self.packages.clear();

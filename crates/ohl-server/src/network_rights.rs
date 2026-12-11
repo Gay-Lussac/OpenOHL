@@ -62,6 +62,17 @@ const ROUTED: [Kind; 7] = [
 ];
 
 impl Places {
+    /// Whether both hold the same places (tests and measures: O17, C3's
+    /// question 17, a command put back against the model read again).
+    pub(crate) fn same(&self, other: &Places) -> bool {
+        let sorted = |p: &Places| {
+            let mut v: Vec<String> = p.map.iter().map(|x| format!("{x:?}")).collect();
+            v.sort();
+            v
+        };
+        sorted(self) == sorted(other)
+    }
+
     /// Of every object of `s`'s line worked on.
     pub(crate) fn of_session(s: &mut Session) -> Self {
         let keys: Vec<(Kind, String)> = s.object_keys().cloned().collect();

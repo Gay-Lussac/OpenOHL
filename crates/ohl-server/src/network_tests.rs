@@ -859,3 +859,100 @@ fn the_reload_probe_reads_a_model_again() {
     server.stop();
     drop(t);
 }
+
+/// O17, C3's question 17 (decided 2026-12-10): commands whose commit fails
+/// (made to fail by the probe, one in two at random) are put back from the
+/// session's journal of the unit — the model then as the database holds it
+/// (compared with the model read again: objects, line, indexes, wind sides,
+/// uses, places, `Probe::Compare`), an undo and a redo among them. (A
+/// command the whole way is read again as before; the session's own test
+/// covers which units are put back.) The client is told "not kept"; the
+/// commands after it applied as usual.
+#[test]
+fn a_command_not_kept_is_put_back_as_the_model_read_again() {
+    let Some(t) = test_network("not-kept", 120) else {
+        return;
+    };
+    let server = Server::start_network(local("abcd2351"), net_options(&t.url)).unwrap();
+    let a = t.codes[0].clone();
+    let mut bob = C::join(&server.invitation_for("bob"), "bob", NetJoin::default()).unwrap();
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut next = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let (mut failed, mut kept) = (0, 0);
+    // A failure asked for a command refused before its commit: still asked.
+    let mut pending = false;
+    for k in 0..40 {
+        let op = match next(6) {
+            0 => Op::Undo,
+            1 => Op::Redo,
+            2 => {
+                // A section's wind factor (an edit moving nothing).
+                let net = Network::connect(&t.url).unwrap();
+                let s = Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
+                let sec = s.line().sections[k % s.line().sections.len()].id.clone();
+                Op::Do {
+                    command: Command::SetWindFactor {
+                        section: sec,
+                        spans: [0, 0],
+                        factor: 1.0 + 0.01 * next(20) as f64,
+                    },
+                }
+            }
+            _ => {
+                let (id, p) = structure_of(&t, &a, k * 7 + 1);
+                moved(&id, [p[0] + 1.0 + next(3) as f64, p[1], p[2]])
+            }
+        };
+        let fail = pending || next(2) == 0;
+        if fail && !pending {
+            server.probe(crate::network::Probe::FailNextCommit).unwrap();
+        }
+        let r = bob.edit(&a, op.clone());
+        if fail {
+            // (A command refused before its commit leaves the failure for
+            // the next.)
+            pending = !matches!(&r, Err(e) if e.contains("not kept"));
+            if !pending {
+                failed += 1;
+            }
+        } else if r.is_ok() {
+            kept += 1;
+        }
+        server
+            .probe(crate::network::Probe::Compare(a.clone()))
+            .unwrap_or_else(|e| panic!("step {k} ({op:?}, failed: {fail}): {e}"));
+    }
+    // An undo and a redo not kept, each put back, then kept.
+    let (id, p) = structure_of(&t, &a, 3);
+    bob.edit(&a, moved(&id, [p[0] + 5.0, p[1], p[2]])).unwrap();
+    for op in [Op::Undo, Op::Redo] {
+        server.probe(crate::network::Probe::FailNextCommit).unwrap();
+        let r = bob.edit(&a, op.clone());
+        assert!(
+            matches!(&r, Err(e) if e.contains("not kept")),
+            "{op:?}: {r:?}"
+        );
+        failed += 1;
+        server
+            .probe(crate::network::Probe::Compare(a.clone()))
+            .unwrap_or_else(|e| panic!("{op:?} not kept: {e}"));
+        bob.edit(&a, op.clone()).unwrap();
+        server
+            .probe(crate::network::Probe::Compare(a.clone()))
+            .unwrap_or_else(|e| panic!("{op:?} kept: {e}"));
+    }
+    let stats: serde_json::Value =
+        serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap()).unwrap();
+    let put: Vec<bool> = serde_json::from_value(stats["not_kept_put_back"].clone()).unwrap();
+    assert_eq!(put.len(), failed, "{stats}");
+    assert!(failed >= 8 && kept >= 8, "{failed} failed, {kept} kept");
+    assert!(put.iter().filter(|p| **p).count() >= 6, "{put:?}");
+    drop(bob);
+    server.stop();
+    drop(t);
+}

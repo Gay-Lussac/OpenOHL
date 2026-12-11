@@ -905,3 +905,77 @@ fn settings_rows_read_as_objects() {
     assert_eq!(objects.line(), rows.line());
     objects.check_kept().unwrap();
 }
+
+/// O17, C3's question 17: random commands (in place, the whole way,
+/// settings, library files, refused), each in a unit held for a larger
+/// unit of the store; about half of those units then not kept by the store
+/// (its savepoint rolled back, as after the network server's failed
+/// commit) and put back in memory from their journals — or, after a
+/// command the whole way, the project read again. After every step the
+/// session holds what the project read again from its file holds: the
+/// objects, the line, the spatial and reference indexes, the wind sides
+/// (`check_kept`), the log.
+#[test]
+fn a_unit_not_kept_is_put_back_as_the_project_read_again() {
+    let mut put_back = 0usize;
+    let mut read_again = 0usize;
+    for seed in 1..=6u64 {
+        let (path, mut a) = open(&format!("held{seed}"), &rich());
+        let mut rng = Rng(0x2545_F491_4F6C_DD1D ^ seed.wrapping_mul(0x9E37_79B9));
+        for k in 0..150 {
+            let at = format!("held seed {seed} step {k}");
+            let c = match rng.below(10) {
+                0 => settings_command(&a, &mut rng),
+                1 => Command::Batch {
+                    commands: vec![
+                        put_value(
+                            Kind::Library,
+                            "cables/pin.ohlw",
+                            crate::library_value(
+                                "cables",
+                                "pin.ohlw",
+                                &format!("x = {}", rng.below(1000)),
+                            ),
+                        ),
+                        command(&a, &mut rng),
+                    ],
+                },
+                _ => command(&a, &mut rng),
+            };
+            let keep = rng.below(2) == 0;
+            a.conn.savepoint("ohl_server_test").unwrap();
+            let r = a.atomically_held(|s| s.apply("ana", c.clone()));
+            if keep {
+                a.conn.release("ohl_server_test").unwrap();
+                continue;
+            }
+            // (Undone and ended.)
+            a.conn.roll_back_to("ohl_server_test").unwrap();
+            if let Ok((_, held)) = r {
+                let in_place = held.in_place();
+                match a.put_back(held) {
+                    Ok(()) => {
+                        assert!(in_place, "{at}");
+                        put_back += 1;
+                    }
+                    Err(_) => {
+                        assert!(!in_place, "{at}");
+                        read_again += 1;
+                        a = Session::open(&path).unwrap();
+                    }
+                }
+            }
+            let fresh = Session::open(&path).unwrap();
+            assert!(a.objects == fresh.objects, "{at}: objects ({c:?})");
+            assert!(a.line == fresh.line, "{at}: line ({c:?})");
+            assert!(a.spatial == fresh.spatial, "{at}: spatial index");
+            a.check_kept().unwrap_or_else(|e| panic!("{at}: {e}"));
+            assert_eq!(a.last_seq().unwrap(), fresh.last_seq().unwrap(), "{at}");
+        }
+    }
+    eprintln!("held: {put_back} put back from their journals, {read_again} read again");
+    assert!(
+        put_back > 100 && read_again > 5,
+        "{put_back} / {read_again}"
+    );
+}
