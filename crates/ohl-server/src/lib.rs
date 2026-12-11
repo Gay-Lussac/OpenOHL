@@ -476,6 +476,10 @@ pub enum Op {
         /// The release (one kind; none: the latest).
         #[serde(default)]
         release: Option<String>,
+        /// O17, C3's question 16: the route whose own pins move (its
+        /// library set; the kinds a route pins only); none: the model's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        route: Option<String>,
     },
     /// Update library pins as the network's server carried it out: what
     /// it broadcasts and the replicas replay (never asked by a client).
@@ -488,6 +492,14 @@ pub enum Op {
         stale: BTreeMap<String, String>,
         /// The log entry's words.
         note: String,
+        /// O17, C3's question 16: the route whose own pins moved (`pins`
+        /// are then its pins after, whole); none: the model's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        route: Option<String>,
+        /// The routes' library entries changed (object id, the entry
+        /// after — none: removed).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        entries: Vec<(String, Option<ohl_session::country::RouteEntry>)>,
     },
 }
 
@@ -620,16 +632,22 @@ impl Op {
             Op::MergeReview { id, .. } => format!("review #{id} merged"),
             Op::Grant { grant } => format!("{} may edit {}", grant.subject, grant.describe()),
             Op::Revoke { id } => format!("grant {id} revoked"),
-            Op::UpdateLibraryPins { kinds, .. } => format!(
-                "library pins updated ({})",
+            Op::UpdateLibraryPins { kinds, route, .. } => format!(
+                "library pins{} updated ({})",
+                route
+                    .as_deref()
+                    .map_or(String::new(), |r| format!(" of route {r}")),
                 if kinds.is_empty() {
                     "every kind".to_owned()
                 } else {
                     kinds.join(", ")
                 }
             ),
-            Op::LibraryPins { pins, .. } => format!(
-                "library pins: {}",
+            Op::LibraryPins { pins, route, .. } => format!(
+                "library pins{}: {}",
+                route
+                    .as_deref()
+                    .map_or(String::new(), |r| format!(" of route {r}")),
                 pins.iter()
                     .map(|(k, r)| format!("{k} → {r}"))
                     .collect::<Vec<_>>()
@@ -975,8 +993,9 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             changes,
             stale,
             note,
+            entries,
             ..
-        } => session.library_pins_update(user, changes, stale, note)?,
+        } => session.library_pins_update_with(user, changes, entries, stale, note)?,
     })
 }
 

@@ -442,6 +442,7 @@ fn update_pins(
         Op::UpdateLibraryPins {
             kinds: vec!["cables".into()],
             release: None,
+            route: None,
         },
     ) {
         Ok(t) => t,

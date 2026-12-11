@@ -340,6 +340,22 @@ impl Session {
             if kind == Kind::Meta {
                 return false;
             }
+            // A route library entry (C3's question 16): the line's route
+            // library sets are made again with the line, the whole way.
+            if let Command::Put {
+                kind: Kind::Library,
+                id,
+                ..
+            }
+            | Command::Delete {
+                kind: Kind::Library,
+                id,
+                ..
+            } = p
+                && crate::country::is_route_entry_id(id)
+            {
+                return false;
+            }
             if of_kind(kind).is_some() {
                 line_objects += 1;
             }

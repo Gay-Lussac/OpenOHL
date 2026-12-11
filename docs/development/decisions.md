@@ -66,6 +66,50 @@ Built, in active development, not approved yet (ROADMAP O17, R3):
   up to date after a command 1.5 ms (target 1 ms not met), the overlap
   index 1.9 ms (target 5 ms met). Open questions 29–33 in the roadmap.
 
+## 2026-12-11 (built: C3 part 2f, library pins and library sets per route, question 16; O17)
+
+**Decision (2026-12-11):** "Yes but it should be reachable from the same
+menu and shared entries should be only one line." — C3's question 16
+taken as recommended, with two conditions: a route's library set (its
+pins) is reached from the same library menu and windows as the model's
+library, the route chosen there; an entry several routes' sets share
+(the same id and version) is shown and stored once, one line naming the
+routes that use it, and only entries that differ appear per route.
+
+Built, in active development, not approved yet (ROADMAP O17, C3 part 2f;
+[theory](../theory/route-parameters.md#library-sets-per-route),
+[user guide](../user-guide/library-editors.md#library-sets-per-route)):
+
+- **Pins per route**: `ohl network library update-pins --line CODE
+  --route ROUTE` and the server's Update library pins asked for one route
+  (`update_library_pins` with `route`) move a route's own pins of the
+  wires, structure types and insulator assemblies
+  (`ohl_store_pg::library::plan_route_pins`); the network keeps them
+  (`net_meta` `route_library_pins`, no network schema step); a kind pinned
+  to the model's release takes the model's again; other kinds refused.
+- **Library sets, shared entries once**: a route's set is the model's
+  files with its releases' differing entries laid over them; each such
+  entry is one `library` object naming its routes (**session schema 9**;
+  [data model](data-model.md#a-routes-library-entries-session-schema-9-2026-12-11));
+  routes pinned alike share one set; the model's pins moving lay the
+  pinned routes' entries over its files again. In place under question
+  20's rule where every entry changed is a wire no element uses.
+- **The solvers and check windows**: a route's library set is part of its
+  parameter set (each set on its part of the line, a section of several
+  sets solved under each, the worst kept); its sections and jumpers read
+  their wires under the set's qualified ids; a structure takes its type
+  and insulator assemblies from its first differing route's set —
+  NOT ON THE SAFE SIDE where its routes' sets differ in them, and where a
+  route's wires are read by id beside the solve (questions 24 and 26).
+- **The library windows**: the wire, insulator and structure type pages
+  list the routes' own entries under the files, a route chosen there, an
+  entry several routes share on one line naming them.
+- Measured: at 12 000 pylons a commit 382 ms with two library sets against 376 ms with one, the routes' entries put in 1.08 s, a whole solve 27.7 s against 29.3 s (each set on its part, 8 909 of 50 936 sections under both; one run on a shared machine) ([performance](performance.md#c3-part-2f-library-sets-per-route-2026-12-11)).
+- Open questions 24–27 (ROADMAP O17, C3): a route's wires read by id
+  beside the solve, cases and the other kinds per route, a structure on
+  routes of different type versions, the routes' pins in OHL-Server's
+  admin window.
+
 ## 2026-12-11 (built: R2's second part, the Routes page and questions 22–23; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

@@ -1612,3 +1612,330 @@ fn live_solve_afresh_times() {
         }
     }
 }
+
+/// `text` (one wire entry) with its mass per length 25 % larger.
+fn heavier(text: &str) -> String {
+    text.lines()
+        .map(
+            |l| match l.trim_start().strip_prefix("mass_per_length = \"") {
+                Some(rest) => {
+                    let (num, unit) = rest.split_once(' ').expect("a value and a unit");
+                    let v: f64 = num.parse().expect("a number");
+                    format!("mass_per_length = \"{} {unit}", v * 1.25)
+                }
+                None => l.to_owned(),
+            },
+        )
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// O17, C3's question 16: library sets per route. The wires every section
+/// and jumper uses are given a heavier version in a route library set,
+/// taken by random routes (with random parameter sets on some): each
+/// section solves bit for bit as the whole line read alone with its
+/// governing set's library — the model's library, or the release with the
+/// heavier wires under their own ids (no qualified id, no route set) —
+/// and one set on every route as the line read alone with it.
+#[test]
+fn route_library_sets_solve_as_each_route_read_alone() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    use ohl_session::country;
+    let case = weather(0);
+    let base = (1..64u64)
+        .map(|seed| {
+            country(&Settings {
+                pylons: 100,
+                branching: 0.9,
+                seed,
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        })
+        .find(|l| l.routes.len() >= 3)
+        .expect("a seed of three routes");
+    let file = "acsr-examples.ohlw";
+    let text = std::fs::read_to_string(root().join("libraries/cables").join(file)).unwrap();
+    let used: std::collections::BTreeSet<String> = base
+        .sections
+        .iter()
+        .map(|s| s.cable.clone())
+        .chain(base.jumpers.iter().map(|j| j.cable.clone()))
+        .collect();
+    // The release: every wire in use heavier; as the route entries and as
+    // the release's file read alone.
+    let mut alone_text = text.clone();
+    let mut union = cables();
+    let mut qualified = std::collections::BTreeMap::new();
+    for id in &used {
+        let one = heavier(&country::only_entry(file, &text, id).unwrap());
+        let version = country::entries(file, &one).unwrap()[0].version.clone();
+        let e = country::RouteEntry {
+            kind: "cables".into(),
+            file: file.into(),
+            entry: id.clone(),
+            version,
+            text: one.clone(),
+            routes: Vec::new(),
+        };
+        let (name, renamed) = e.engine_file().unwrap();
+        union.add_toml(Path::new(&name), &renamed).unwrap();
+        qualified.insert(id.clone(), e.qualified());
+        alone_text = country::with_entry(Some(&alone_text), &one, id).unwrap();
+    }
+    let mut alone = ohl_cables::Library::default();
+    alone.add_toml(Path::new(file), &alone_text).unwrap();
+    let plain = |l: &ohl_cables::Library| -> Vec<String> {
+        ohl_line::solve::solve_line(&base, l, &case)
+            .iter()
+            .map(|r| format!("{r:?}"))
+            .collect()
+    };
+    let (model, heavy) = (plain(&cables()), plain(&alone));
+    assert_ne!(model, heavy, "the heavier wires change the shapes");
+    let with_set = |routes: Vec<String>| -> Line {
+        let mut line = base.clone();
+        line.route_libraries = std::sync::Arc::new(RouteLibraries {
+            sets: vec![RouteLibrary {
+                routes,
+                entries: [("cables".to_owned(), qualified.clone())].into(),
+                words: String::new(),
+            }],
+            ..RouteLibraries::default()
+        });
+        line
+    };
+    // One set on every route: the line read alone with it, bit for bit.
+    let every = with_set(base.routes.iter().map(|r| r.id.clone()).collect());
+    let got: Vec<String> = ohl_line::solve::solve_line(&every, &union, &case)
+        .iter()
+        .map(|r| format!("{r:?}"))
+        .collect();
+    assert_eq!(got, heavy, "one set on every route");
+    // No route on it: as before, bit for bit.
+    let none = with_set(Vec::new());
+    let got: Vec<String> = ohl_line::solve::solve_line(&none, &union, &case)
+        .iter()
+        .map(|r| format!("{r:?}"))
+        .collect();
+    assert_eq!(got, model, "a set no route takes");
+    for seed in 1..=4u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let routes: Vec<String> = base
+            .routes
+            .iter()
+            .filter(|_| below(2) == 0)
+            .map(|r| r.id.clone())
+            .collect();
+        let line = with_set(routes.clone());
+        let sets = line.parameter_sets();
+        let mixed = ohl_line::solve::solve_line(&line, &union, &case);
+        let mut on_set = 0;
+        for (k, r) in mixed.iter().enumerate() {
+            let lib = sets.sets[sets.governing(k)].0.library;
+            let want = if lib == 0 { &model[k] } else { &heavy[k] };
+            on_set += usize::from(lib != 0);
+            assert_eq!(
+                &format!("{r:?}"),
+                want,
+                "seed {seed}: section {} (routes {routes:?})",
+                line.sections[k].id
+            );
+        }
+        eprintln!(
+            "seed {seed}: {} of {} routes on the set, {on_set} of {} sections, {} solved under both",
+            routes.len(),
+            line.routes.len(),
+            line.sections.len(),
+            sets.several().len()
+        );
+    }
+}
+
+/// O17, C3's question 16, measured: a whole solve of a synthetic country
+/// (`OHL_BENCH_PYLONS`, 12 000 by default) with one library set (every
+/// route the model's) against two (every other route on a release of
+/// heavier wires), from scratch each (no memo).
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture"]
+fn bench_route_library_sets() {
+    use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+    use ohl_session::country;
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(12_000);
+    let line = country(&Settings {
+        pylons,
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let case = weather(0);
+    let file = "acsr-examples.ohlw";
+    let text = std::fs::read_to_string(root().join("libraries/cables").join(file)).unwrap();
+    let used: std::collections::BTreeSet<String> = line
+        .sections
+        .iter()
+        .map(|s| s.cable.clone())
+        .chain(line.jumpers.iter().map(|j| j.cable.clone()))
+        .collect();
+    let mut union = cables();
+    let mut qualified = std::collections::BTreeMap::new();
+    for id in &used {
+        let one = heavier(&country::only_entry(file, &text, id).unwrap());
+        let e = country::RouteEntry {
+            kind: "cables".into(),
+            file: file.into(),
+            entry: id.clone(),
+            version: country::entries(file, &one).unwrap()[0].version.clone(),
+            text: one,
+            routes: Vec::new(),
+        };
+        let (name, renamed) = e.engine_file().unwrap();
+        union.add_toml(Path::new(&name), &renamed).unwrap();
+        qualified.insert(id.clone(), e.qualified());
+    }
+    let mut two = line.clone();
+    two.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: line
+                .routes
+                .iter()
+                .step_by(2)
+                .map(|r| r.id.clone())
+                .collect(),
+            entries: [("cables".to_owned(), qualified)].into(),
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    });
+    let sets = two.parameter_sets();
+    let parts = ohl_line::parameters::SetParts::new(&two, &sets);
+    let sizes: Vec<usize> = (0..sets.sets.len())
+        .map(|i| {
+            parts
+                .part(i)
+                .map_or(two.sections.len(), |p| p.line.sections.len())
+        })
+        .collect();
+    let t = Instant::now();
+    let a = ohl_line::solve::solve_line(&line, &union, &case);
+    let one_s = t.elapsed().as_secs_f64();
+    let t = Instant::now();
+    let b = ohl_line::solve::solve_line(&two, &union, &case);
+    let two_s = t.elapsed().as_secs_f64();
+    let failed = |v: &[Result<ohl_line::solve::SectionShape, ohl_line::LineError>]| {
+        v.iter().filter(|r| r.is_err()).count()
+    };
+    eprintln!(
+        "{pylons} pylons, {} routes, {} sections: one library set {one_s:.1} s ({} failed), two \
+         sets {two_s:.1} s ({} failed; parts {sizes:?} sections, {} under both)",
+        line.routes.len(),
+        line.sections.len(),
+        failed(&a),
+        failed(&b),
+        sets.several().len()
+    );
+}
+
+/// O17, C3's question 16, measured: a commit (a structure moved and
+/// committed, the median of 20) in a project of a synthetic country
+/// (`OHL_BENCH_PYLONS`, 12 000 by default) with one library set, then the
+/// routes' library entries put (every other route on a release of heavier
+/// wires: two sets) and the same commits again; the pins' update timed too.
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture"]
+fn bench_route_library_sets_commit() {
+    use ohl_session::{Command, Session, country};
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(12_000);
+    let c = country(&Settings {
+        pylons,
+        ..Settings::default()
+    })
+    .unwrap();
+    let dir = std::env::temp_dir().join(format!("ohl-q16-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ohl");
+    crate::project::write_project(&c, &path, "ana").unwrap();
+    let mut s = Session::open(&path).unwrap();
+    let ids: Vec<String> = s.line().structures.iter().map(|x| x.id.clone()).collect();
+    let mut k = 0usize;
+    let mut commits = |s: &mut Session| -> f64 {
+        let mut times = Vec::new();
+        for _ in 0..20 {
+            let id = ids[(k * 7919) % ids.len()].clone();
+            let p = s.line().structure(&id).unwrap().position;
+            let dx = if k.is_multiple_of(2) { 0.01 } else { -0.01 };
+            k += 1;
+            let t = Instant::now();
+            s.apply(
+                "ana",
+                Command::MoveStructure {
+                    id: id.clone(),
+                    position: [p[0] + dx, p[1], p[2]],
+                },
+            )
+            .unwrap();
+            s.commit("ana", &format!("move {k}")).unwrap();
+            times.push(t.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(f64::total_cmp);
+        times[times.len() / 2]
+    };
+    let one = commits(&mut s);
+    // Every other route on heavier wires: one entry per wire in use, kept
+    // once, naming those routes.
+    let file = "acsr-examples.ohlw";
+    let text = std::fs::read_to_string(root().join("libraries/cables").join(file)).unwrap();
+    let routes: Vec<String> = s
+        .line()
+        .routes
+        .iter()
+        .step_by(2)
+        .map(|r| r.id.clone())
+        .collect();
+    let used: std::collections::BTreeSet<String> =
+        s.line().sections.iter().map(|x| x.cable.clone()).collect();
+    let mut entries = Vec::new();
+    for id in &used {
+        let Ok(only) = country::only_entry(file, &text, id) else {
+            continue;
+        };
+        let one = heavier(&only);
+        let e = country::RouteEntry {
+            kind: "cables".into(),
+            file: file.into(),
+            entry: id.clone(),
+            version: country::entries(file, &one).unwrap()[0].version.clone(),
+            text: one,
+            routes: routes.clone(),
+        };
+        entries.push((e.id(), Some(e)));
+    }
+    let t = Instant::now();
+    s.library_pins_update_with("ana", &[], &entries, &Default::default(), "bench")
+        .unwrap();
+    let pins = t.elapsed().as_secs_f64();
+    let sets = s.line().route_libraries.sets.len();
+    let two = commits(&mut s);
+    std::fs::remove_dir_all(&dir).ok();
+    eprintln!(
+        "{} structures, {} routes: a commit {one:.0} ms with one library set; the routes' \
+         entries put ({} entries, {sets} set(s) beyond the model's) in {pins:.2} s; a commit \
+         {two:.0} ms with two sets",
+        ids.len(),
+        s.line().routes.len(),
+        entries.len()
+    );
+}

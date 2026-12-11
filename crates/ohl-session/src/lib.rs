@@ -75,7 +75,13 @@ use serde_json::Value;
 use store::Store;
 use store::sqlite::SqliteStore;
 
-/// Schema version of the session tables: 8 keeps **route histories**
+/// Schema version of the session tables: 9 keeps **library sets per
+/// route** (O17, C3's question 16): the entries of a route's library set
+/// that differ from the model's files, each once as a `library` object
+/// naming its routes ([`country::RouteEntry`]) — an older program would
+/// solve those routes with the model's entries, so it refuses the
+/// project; nothing in an older project changes when it opens (it has
+/// none). 8 keeps **route histories**
 /// beside the history of the whole line (`vc_change`, `vc_route_revision`,
 /// `vc_route_ref`, `vc_snapshot`; [`route_histories`], O17's *Versions
 /// per route*, R1): each revision recorded as one change of the routes it
@@ -97,7 +103,7 @@ use store::sqlite::SqliteStore;
 /// changes when it opens (it has none). 4 keeps library files as objects
 /// of each project line (before, a `library_file` table shared by all
 /// lines).
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 /// Several deletions in one user's command (Delete selected with several
 /// objects, 2026-10-27) may take the same dependents (two structures, one
@@ -145,6 +151,90 @@ pub(crate) fn library_entry(v: &Value) -> Option<(String, String, String)> {
         name.to_owned(),
         v.get("text")?.as_str()?.to_owned(),
     ))
+}
+
+/// The route library entries among `objects` ([`country::RouteEntry`]),
+/// in the order of their ids.
+fn route_entries_of(objects: &BTreeMap<(Kind, String), Object>) -> Vec<country::RouteEntry> {
+    objects
+        .range((Kind::Library, country::ROUTE_ENTRY_PREFIX.to_owned())..)
+        .take_while(|((k, id), _)| *k == Kind::Library && country::is_route_entry_id(id))
+        .filter_map(|(_, o)| country::RouteEntry::of_value(&o.value))
+        .collect()
+}
+
+/// The routes' library sets the engine takes (O17, C3's question 16;
+/// [`ohl_line::route_libraries`]) made of the route entries `entries`:
+/// the routes holding the same entries make one set (routes pinned alike
+/// share it), each entry under its qualified id; in the order of each
+/// set's first route.
+pub fn route_libraries_from(
+    entries: &[country::RouteEntry],
+) -> ohl_line::route_libraries::RouteLibraries {
+    let mut of_route: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
+    for (i, e) in entries.iter().enumerate() {
+        for r in &e.routes {
+            of_route.entry(r.as_str()).or_default().insert(i);
+        }
+    }
+    let mut sets: Vec<(BTreeSet<usize>, Vec<String>)> = Vec::new();
+    for (r, held) in of_route {
+        match sets.iter_mut().find(|(h, _)| *h == held) {
+            Some((_, routes)) => routes.push(r.to_owned()),
+            None => sets.push((held, vec![r.to_owned()])),
+        }
+    }
+    let sets = sets
+        .into_iter()
+        .map(|(held, routes)| {
+            let mut out = ohl_line::route_libraries::RouteLibrary {
+                routes,
+                ..Default::default()
+            };
+            let mut kinds: BTreeSet<&str> = BTreeSet::new();
+            for &i in &held {
+                let e = &entries[i];
+                kinds.insert(&e.kind);
+                out.entries
+                    .entry(e.kind.clone())
+                    .or_default()
+                    .insert(e.entry.clone(), e.qualified());
+            }
+            out.words = format!(
+                "{} entr{} of its own ({})",
+                held.len(),
+                if held.len() == 1 { "y" } else { "ies" },
+                kinds.into_iter().collect::<Vec<_>>().join(", ")
+            );
+            out
+        })
+        .collect();
+    ohl_line::route_libraries::RouteLibraries {
+        sets,
+        own: 0,
+        model_routes: Vec::new(),
+    }
+}
+
+/// A user's command never puts nor deletes a route's library entry: they
+/// move only with the pins (Update library pins, O17's C3 question 16).
+fn refuse_route_entries(command: &Command) -> Result<(), SessionError> {
+    match command {
+        Command::Batch { commands } => commands.iter().try_for_each(refuse_route_entries),
+        Command::Put {
+            kind: Kind::Library,
+            id,
+            ..
+        }
+        | Command::Delete {
+            kind: Kind::Library,
+            id,
+            ..
+        } if country::is_route_entry_id(id) => Err(refused(format!(
+            "{id}: a route's library entries move only with its pins (Update library pins)"
+        ))),
+        _ => Ok(()),
+    }
 }
 
 /// Whether a library file's kind and name are safe to write as
@@ -1778,6 +1868,7 @@ fn stored_line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, Se
         .map_err(bad)?
         .ok_or_else(|| bad("the project has no line".into()))?;
     let mut line = Line {
+        route_libraries: Arc::new(route_libraries_from(&route_entries_of(objects))),
         alignments: Default::default(),
         alignment_points: Default::default(),
         format: ohl_line::LINE_FILE_FORMAT.to_owned(),
@@ -2424,6 +2515,30 @@ impl Session {
         Ok(out)
     }
 
+    /// The entries of the routes' library sets that differ from the
+    /// model's files, kept with the current project line (O17, C3's
+    /// question 16; [`country::RouteEntry`]): each once, naming its
+    /// routes, in the order of their ids.
+    pub fn route_library_entries(&self) -> Vec<country::RouteEntry> {
+        route_entries_of(&self.objects)
+    }
+
+    /// The library files of `kind` the engine reads (O17, C3's question
+    /// 16): the model's own ([`Session::library_files`]) and, for each
+    /// entry of a route's library set of that kind, a file holding it
+    /// under its qualified id ([`country::RouteEntry::engine_file`]) —
+    /// the sections and structures of those routes are solved with it.
+    pub fn engine_library_files(&self, kind: &str) -> Result<Vec<(String, String)>, SessionError> {
+        let mut out = self.library_files(kind)?;
+        for e in self.route_library_entries() {
+            if e.kind == kind {
+                out.push(e.engine_file().map_err(refused)?);
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
     /// **Update library pins** (country server, phase 9): the library
     /// files of the current project line changed to a release's (`changes`:
     /// kind, name, text — `None`: removed) as **one** log entry of kind
@@ -2438,6 +2553,21 @@ impl Session {
         &mut self,
         user: &str,
         changes: &[(String, String, Option<String>)],
+        stale: &BTreeMap<String, String>,
+        note: &str,
+    ) -> Result<Option<Applied>, SessionError> {
+        self.library_pins_update_with(user, changes, &[], stale, note)
+    }
+
+    /// [`Session::library_pins_update`] changing the routes' library
+    /// entries too (O17, C3's question 16): `entries` — each route
+    /// entry's object id with the entry after (`None`: removed) — in the
+    /// same log entry.
+    pub fn library_pins_update_with(
+        &mut self,
+        user: &str,
+        changes: &[(String, String, Option<String>)],
+        entries: &[(String, Option<country::RouteEntry>)],
         stale: &BTreeMap<String, String>,
         note: &str,
     ) -> Result<Option<Applied>, SessionError> {
@@ -2467,6 +2597,31 @@ impl Session {
                 None if current.is_some() => commands.push(Command::Delete {
                     kind: Kind::Library,
                     id,
+                    confirm: false,
+                }),
+                None => {}
+            }
+        }
+        for (id, entry) in entries {
+            if !country::is_route_entry_id(id) || entry.as_ref().is_some_and(|e| e.id() != *id) {
+                return Err(refused(format!("route library entry \"{id}\": bad id")));
+            }
+            let current = self.objects.get(&(Kind::Library, id.clone()));
+            match entry {
+                Some(e) => {
+                    let value = e.value();
+                    if current.is_none_or(|o| *o.value != value) {
+                        commands.push(Command::Put {
+                            kind: Kind::Library,
+                            id: id.clone(),
+                            value,
+                            ord: None,
+                        });
+                    }
+                }
+                None if current.is_some() => commands.push(Command::Delete {
+                    kind: Kind::Library,
+                    id: id.clone(),
                     confirm: false,
                 }),
                 None => {}
@@ -2610,6 +2765,7 @@ impl Session {
     /// Applies a command of `user`.
     pub fn apply(&mut self, user: &str, command: Command) -> Result<Applied, SessionError> {
         self.require_to_apply(user, &command)?;
+        refuse_route_entries(&command)?;
         self.check_line_write(user)?;
         self.check_part_command(&command)?;
         self.apply_as(user, command, "do", None, false, true)
@@ -2816,13 +2972,15 @@ impl Session {
         match command {
             Command::Put {
                 kind: Kind::Library,
+                ref id,
                 ref value,
                 ..
-            } if value
-                .get("kind")
-                .and_then(Value::as_str)
-                .zip(value.get("name").and_then(Value::as_str))
-                .is_none_or(|(k, n)| !safe_library_name(k, n)) =>
+            } if !country::is_route_entry_id(id)
+                && value
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .zip(value.get("name").and_then(Value::as_str))
+                    .is_none_or(|(k, n)| !safe_library_name(k, n)) =>
             {
                 return Err(refused("a library file needs a kind and a plain file name"));
             }

@@ -596,7 +596,7 @@ impl NetHost {
             return Err(super::admin::HIDDEN.into());
         }
         let main = ohl_session::versions::MAIN;
-        let op = self.plan_library_pins(me, line, main, kinds, None)?;
+        let op = self.plan_library_pins(me, line, main, kinds, None, None)?;
         let note = op.describe();
         self.apply(None, user, line, main, op)
             .map_err(|e| self.sanitise(me, &e))?;

@@ -121,7 +121,22 @@ pub fn load_variants(
 /// routes of different parameters hang at one structure, that each set is
 /// taken for all of them at once — NOT ON THE SAFE SIDE, with what is left
 /// out, why it can be unsafe and what makes it safe. None: one set.
+///
+/// C3's question 16: with the NOT ON THE SAFE SIDE notes of the routes'
+/// library sets ([`ohl_line::Line::route_library_notes`]).
 pub fn loads_note(line: &ohl_line::Line) -> Option<String> {
+    let libraries = line.route_library_notes();
+    let parameters = parameters_loads_note(line);
+    if libraries.is_empty() {
+        return parameters;
+    }
+    let mut out: Vec<String> = parameters.into_iter().collect();
+    out.extend(libraries);
+    Some(out.join("\n"))
+}
+
+/// [`loads_note`] of the parameter sets alone.
+fn parameters_loads_note(line: &ohl_line::Line) -> Option<String> {
     if !line.has_route_parameters() {
         return None;
     }

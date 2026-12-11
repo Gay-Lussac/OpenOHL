@@ -74,6 +74,37 @@ not change the project (a viewer) reads the libraries from their files as
 before. (The model reads working copies in a temporary folder; the
 project is what is kept.)
 
+### Library sets per route
+
+On a country server's model a route may be pinned to releases of its own
+of the wires, structure types and insulator assemblies (O17, C3's
+question 16; built, in active development, not approved yet): **Update
+library pins of a route** — `ohl network library update-pins --line CODE
+--route ROUTE` ([network commands](network-commands.md)) or the server's
+own *Update library pins* asked for one route. Its sections, jumpers and
+structures are then solved and checked with the entries of its releases
+([theory](../theory/route-parameters.md#library-sets-per-route)).
+
+The wire, insulator assembly and structure type pages show them under the
+file list, in the same window (nothing to open elsewhere):
+
+| Control | Default | What it does |
+|---|---|---|
+| **Library sets per route — N routes pinned to releases of their own, M entries …** | open | Shown only when a route takes a set of its own. Lists the entries of this kind the routes' sets hold **apart from the model's files above**. |
+| **Route:** | every route | *every route*: every entry any route holds of its own; a route (with the set it takes, or *the model's library*): only the entries that route reads instead of the model's. |
+| **(?)** | — | What the list means (hover). |
+| the list: **Entry**, **Version**, **Routes reading it** | — | One line per entry at one version — an entry several routes hold alike is **one line naming them all**, never repeated per route. The version is the first 12 characters of the entry's version (the hash of its values). |
+
+Every other entry a route reads from the model's files listed above. The
+model's files are edited on the page as before; a route's own entries
+move only with its pins (the files the engine reads them from are not
+listed as files of the page). A structure on routes whose sets hold
+different versions of its type or of one of its insulator assemblies is
+named **NOT ON THE SAFE SIDE** in the checks' notes (resolved under one
+version only).
+
+![The wire library page with two routes pinned to a newer release](../images/library-route-sets.png)
+
 ## The wire library
 
 **Structures › Wires library** (`.ohlw`): the wire types — their
