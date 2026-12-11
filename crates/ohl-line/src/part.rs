@@ -84,6 +84,80 @@ pub fn part_of(
     }
 }
 
+/// Boxes by the square cells they cover ([`solve_reads`]): a box covering
+/// too many cells (or not finite) is always looked at.
+struct BoundsCells {
+    cells: std::collections::HashMap<(i64, i64), Vec<usize>>,
+    always: Vec<usize>,
+}
+
+impl BoundsCells {
+    /// The cells' side, m.
+    const SIDE: f64 = 2000.0;
+    /// A box covering more cells than this is always looked at.
+    const MOST: i64 = 4096;
+
+    fn cell(v: f64) -> i64 {
+        (v / Self::SIDE).floor() as i64
+    }
+
+    /// The cells (inclusive ranges) of `b`; none: too many or not finite.
+    fn range(b: &Bounds) -> Option<((i64, i64), (i64, i64))> {
+        let ok = b.min.iter().chain(&b.max).all(|v| v.is_finite());
+        if !ok {
+            return None;
+        }
+        let (x0, x1) = (Self::cell(b.min[0]), Self::cell(b.max[0]));
+        let (y0, y1) = (Self::cell(b.min[1]), Self::cell(b.max[1]));
+        let n = (x1 - x0 + 1).saturating_mul(y1 - y0 + 1);
+        (x1 >= x0 && y1 >= y0 && n <= Self::MOST).then_some(((x0, x1), (y0, y1)))
+    }
+
+    fn of(bounds: &[Option<Bounds>]) -> Self {
+        let mut cells: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
+        let mut always = Vec::new();
+        for (k, b) in bounds.iter().enumerate() {
+            let Some(b) = b else { continue };
+            match Self::range(b) {
+                Some(((x0, x1), (y0, y1))) => {
+                    for x in x0..=x1 {
+                        for y in y0..=y1 {
+                            cells.entry((x, y)).or_default().push(k);
+                        }
+                    }
+                }
+                None => always.push(k),
+            }
+        }
+        Self { cells, always }
+    }
+
+    /// Calls `f` with every box that may meet `b` (some more than once).
+    fn meeting(&self, b: &Bounds, mut f: impl FnMut(usize)) {
+        for &k in &self.always {
+            f(k);
+        }
+        match Self::range(b) {
+            Some(((x0, x1), (y0, y1))) => {
+                for x in x0..=x1 {
+                    for y in y0..=y1 {
+                        for &k in self.cells.get(&(x, y)).into_iter().flatten() {
+                            f(k);
+                        }
+                    }
+                }
+            }
+            None => {
+                for ks in self.cells.values() {
+                    for &k in ks {
+                        f(k);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// How far around a section the alignments are read when it is solved
 /// alone, m: the line's direction at the section is read from the nearest
 /// one, and a span point placed by station from its route (the tile
@@ -122,6 +196,12 @@ pub fn solve_reads(
             )
         })
         .collect();
+    // The alignments by place (O17, C3's question 19): those whose bounds
+    // meet a section's surroundings found through the cells they cover,
+    // not by every alignment for every section (the same alignments).
+    let by_place = BoundsCells::of(&bounds);
+    let mut seen: Vec<usize> = vec![0; bounds.len()];
+    let mut round = 0usize;
     for id in sections {
         let Some(s) = index.section(line, id) else {
             continue;
@@ -192,11 +272,17 @@ pub fn solve_reads(
             keep.insert((Of::Structure, t));
         }
         if let Some(near_box) = near_box {
-            for (k, b) in bounds.iter().enumerate() {
-                if b.is_some_and(|b| b.intersects(&near_box)) {
+            round += 1;
+            let stamp = round;
+            by_place.meeting(&near_box, |k| {
+                if seen[k] == stamp {
+                    return;
+                }
+                seen[k] = stamp;
+                if bounds[k].is_some_and(|b| b.intersects(&near_box)) {
                     aligned.insert(line.alignments[k].id.clone());
                 }
-            }
+            });
         }
     }
     for a in &aligned {
