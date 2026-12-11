@@ -72,6 +72,30 @@ pub(crate) fn key(parts: &[&dyn Debug]) -> Key {
     Key(f.0.finish(), f.1.finish())
 }
 
+/// [`key`] of one large part (the same fingerprint, bit for bit): its
+/// `Debug` text written into a buffer kept on the thread, then fed to the
+/// hashes at once (item 14's question 30, 2026-12-11: a jumper's cut key,
+/// about 70 kB of text, fed piece by piece took about 5 % of a whole
+/// case's solve).
+pub(crate) fn key_of_large(part: &dyn Debug) -> Key {
+    thread_local! {
+        static TEXT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    }
+    TEXT.with(|t| {
+        // (Taken already: a part's `Debug` asking for a key itself.)
+        let Ok(mut text) = t.try_borrow_mut() else {
+            return key(&[part]);
+        };
+        text.clear();
+        // Writing into a string never fails.
+        let _ = write!(text, "{part:?}\u{1f}");
+        let mut f = Fingerprint(DefaultHasher::new(), DefaultHasher::new());
+        f.1.write_u8(0xA5);
+        let _ = f.write_str(&text);
+        Key(f.0.finish(), f.1.finish())
+    })
+}
+
 /// Entries at most per memo of a solve's parts.
 pub const PARTS_LIMIT: usize = 4096;
 
@@ -518,6 +542,21 @@ mod tests {
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
         )
         .unwrap()
+    }
+
+    /// A large part's key through the thread's buffer is its key fed
+    /// piece by piece, bit for bit, also when the buffer is reused.
+    #[test]
+    fn a_large_part_keyed_at_once_as_piece_by_piece() {
+        let line = crate::Line::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+        )
+        .unwrap();
+        for part in [&line as &dyn Debug, &line.sections[0], &1.0_f64, &"", &line] {
+            assert_eq!(key_of_large(part), key(&[part]));
+        }
+        assert_ne!(key_of_large(&line), key_of_large(&line.sections[0]));
     }
 
     /// A key sees every field, the numbers exactly.
