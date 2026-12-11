@@ -1776,86 +1776,6 @@ fn bench_route_library_sets() {
         .unwrap_or(12_000);
     let line = country(&Settings {
         pylons,
-/// A digest of `text` (FNV-1a, 64 bits): equal texts, equal digests.
-fn digest(text: &str) -> String {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in text.bytes() {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
-    format!("{h:016x}")
-}
-
-/// O17's question 28 (the jumpers' rod solve, decided 2026-12-11), a
-/// benchmark and the results' digests before and after: the example
-/// lines solved in each of their weather cases (every result's `Debug`
-/// text, digested per line), then a synthetic country of
-/// `OHL_BENCH_PYLONS` pylons (2 000 by default; at the density of 12 000,
-/// as the one-model measures) solved in its first weather case from
-/// scratch (every memo forgotten: as when a model is opened; the jumpers
-/// cut), again with the memos kept (the cuts kept), and a third time from
-/// scratch; the first solve's digest. Then `OHL_BENCH_ALONE` jumpers
-/// (50 by default) solved one at a time on their own, inside and outside
-/// the line's lookups (`OHL_BENCH_ONLY_ALONE`: that alone). One line per
-/// figure.
-///
-/// ```bash
-/// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
-///   opening_solve_benchmark -- --ignored --nocapture
-/// ```
-#[test]
-#[ignore = "a benchmark (O17's question 28): --ignored --nocapture"]
-fn opening_solve_benchmark() {
-    let lib = cables();
-    let examples = [
-        (
-            "examples/synthetic-line/synthetic-line.ohl.json",
-            "examples/synthetic-line/weather-cases.ohlwc",
-        ),
-        (
-            "examples/synthetic-line/synthetic-line-typed.ohl.json",
-            "examples/synthetic-line/weather-cases.ohlwc",
-        ),
-        (
-            "examples/synthetic-line/crossing-line.ohl.json",
-            "examples/synthetic-line/weather-cases.ohlwc",
-        ),
-        (
-            "examples/lightning/shielded-line.ohl.json",
-            "examples/lightning/weather-cases.ohlwc",
-        ),
-        (
-            "examples/electrical/double-circuit.ohl.json",
-            "examples/synthetic-line/weather-cases.ohlwc",
-        ),
-    ];
-    for (file, cases) in examples {
-        let t = Instant::now();
-        let Ok(line) = Line::load(&root().join(file)) else {
-            eprintln!("example {file}: not read");
-            continue;
-        };
-        let cases = ohl_weather::WeatherCases::load(&root().join(cases)).unwrap();
-        ohl_line::solve::forget_solves();
-        let mut all = String::new();
-        for case in &cases.cases {
-            all.push_str(&text(&line, &SolvedLine::solve(&line, &lib, case)));
-        }
-        eprintln!(
-            "example {file}: {} cases, digest {}, {:.2} s",
-            cases.cases.len(),
-            digest(&all),
-            t.elapsed().as_secs_f64()
-        );
-    }
-    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2000);
-    let t = Instant::now();
-    let line = country(&Settings {
-        pylons,
-        extent_scale: (pylons as f64 / 12_000.0).sqrt(),
         ..Settings::default()
     })
     .unwrap()
@@ -2020,6 +1940,92 @@ fn bench_route_library_sets_commit() {
         s.line().routes.len(),
         entries.len()
     );
+}
+
+/// A digest of `text` (FNV-1a, 64 bits): equal texts, equal digests.
+fn digest(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// O17's question 28 (the jumpers' rod solve, decided 2026-12-11), a
+/// benchmark and the results' digests before and after: the example
+/// lines solved in each of their weather cases (every result's `Debug`
+/// text, digested per line), then a synthetic country of
+/// `OHL_BENCH_PYLONS` pylons (2 000 by default; at the density of 12 000,
+/// as the one-model measures) solved in its first weather case from
+/// scratch (every memo forgotten: as when a model is opened; the jumpers
+/// cut), again with the memos kept (the cuts kept), and a third time from
+/// scratch; the first solve's digest. Then `OHL_BENCH_ALONE` jumpers
+/// (50 by default) solved one at a time on their own, inside and outside
+/// the line's lookups (`OHL_BENCH_ONLY_ALONE`: that alone). One line per
+/// figure.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+///   opening_solve_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark (O17's question 28): --ignored --nocapture"]
+fn opening_solve_benchmark() {
+    let lib = cables();
+    let examples = [
+        (
+            "examples/synthetic-line/synthetic-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/synthetic-line-typed.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/crossing-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/lightning/shielded-line.ohl.json",
+            "examples/lightning/weather-cases.ohlwc",
+        ),
+        (
+            "examples/electrical/double-circuit.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+    ];
+    for (file, cases) in examples {
+        let t = Instant::now();
+        let Ok(line) = Line::load(&root().join(file)) else {
+            eprintln!("example {file}: not read");
+            continue;
+        };
+        let cases = ohl_weather::WeatherCases::load(&root().join(cases)).unwrap();
+        ohl_line::solve::forget_solves();
+        let mut all = String::new();
+        for case in &cases.cases {
+            all.push_str(&text(&line, &SolvedLine::solve(&line, &lib, case)));
+        }
+        eprintln!(
+            "example {file}: {} cases, digest {}, {:.2} s",
+            cases.cases.len(),
+            digest(&all),
+            t.elapsed().as_secs_f64()
+        );
+    }
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000);
+    let t = Instant::now();
+    let line = country(&Settings {
+        pylons,
+        extent_scale: (pylons as f64 / 12_000.0).sqrt(),
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
     let given_by_sag = line.jumpers.iter().filter(|j| j.sag.is_some()).count();
     eprintln!(
         "country {pylons} pylons: {} sections, {} jumpers ({given_by_sag} by their sag), made in {:.1} s",
