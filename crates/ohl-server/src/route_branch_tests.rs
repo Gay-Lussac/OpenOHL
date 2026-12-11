@@ -502,7 +502,7 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
             .filter(|x| makers[*x] == user)
             .cloned()
             .collect();
-        let b = if !own.is_empty() && rng.next() % 2 == 0 {
+        let b = if !own.is_empty() && rng.next().is_multiple_of(2) {
             rng.pick(&own).clone()
         } else if branches.is_empty() {
             String::new()
@@ -514,12 +514,12 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
             0 | 13 => {
                 let name = format!("b{step}");
                 let own = &routes[users.iter().position(|u| *u == user).unwrap_or(0) % 3];
-                let mut rs = vec![if rng.next() % 2 == 0 {
+                let mut rs = vec![if rng.next().is_multiple_of(2) {
                     own.as_str()
                 } else {
                     r.as_str()
                 }];
-                if rng.next() % 3 == 0 {
+                if rng.next().is_multiple_of(3) {
                     rs.push(rng.pick(&routes));
                 }
                 rs.dedup();
@@ -529,7 +529,7 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
                 // A grant on a branch, by somebody (refused or not).
                 let to = *rng.pick(&users);
                 // By its maker half the time (else by anybody).
-                let by = if rng.next() % 2 == 0 {
+                let by = if rng.next().is_multiple_of(2) {
                     makers[&b]
                 } else {
                     user
@@ -562,7 +562,11 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
                 },
                 None,
             )),
-            6 if !b.is_empty() => Some((MAIN.to_owned(), decide(&b, rng.next() % 4 != 0), None)),
+            6 if !b.is_empty() => Some((
+                MAIN.to_owned(),
+                decide(&b, !rng.next().is_multiple_of(4)),
+                None,
+            )),
             7 if !b.is_empty() => Some((
                 b.clone(),
                 Op::BringInRouteBranch {
@@ -580,7 +584,7 @@ fn no_user_writes_outside_their_rights_on_branches_over_routes() {
                     .filter(|s| s.2.contains(home))
                     .cloned()
                     .collect();
-                let (id, p, _) = if rng.next() % 2 == 0 && !mine.is_empty() {
+                let (id, p, _) = if rng.next().is_multiple_of(2) && !mine.is_empty() {
                     rng.pick(&mine).clone()
                 } else {
                     rng.pick(&structures).clone()
@@ -789,8 +793,7 @@ fn measured_on_the_server() {
     };
     let (mut commit, mut made, mut merged, mut overlay, mut listed) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for round in 0..3 {
-        let (id, p) = &mine[round];
+    for (round, (id, p)) in mine.iter().take(3).enumerate() {
         ask(&ben, &mut n, MAIN, moved(id, [p[0] + 0.01, p[1], p[2]])).unwrap();
         let t = std::time::Instant::now();
         ask(

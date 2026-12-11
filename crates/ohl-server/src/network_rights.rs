@@ -1448,6 +1448,7 @@ pub(crate) fn check_need_with(
 /// rights with their parts of routes worked out on the line as it is
 /// after the command — so a designer of a part of a route may make new
 /// objects inside it.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn check_objects(
     rights: &UserRights,
     line: &str,
