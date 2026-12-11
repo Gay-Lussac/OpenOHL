@@ -61,6 +61,7 @@ pub fn empty_line(name: &str) -> Line {
         reference: None,
         feet_state: Default::default(),
         condition_cases: Default::default(),
+        route_libraries: Default::default(),
         solver: Default::default(),
         spacers: Default::default(),
         defaults: Default::default(),

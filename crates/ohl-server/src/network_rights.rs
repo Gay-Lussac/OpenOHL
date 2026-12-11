@@ -448,6 +448,43 @@ pub(crate) fn uses_changed(
 /// see), weather and load cases are the line's as a whole.
 pub(crate) const SECTION_KINDS: [&str; 2] = ["cables", "objects"];
 
+/// O17, C3's question 16 under question 20's rule: whether the routes'
+/// library entries changed by Update library pins (`entries`: object id,
+/// entry after — none: removed) change no library entry in use: every
+/// entry, before and after, of a kind of [`SECTION_KINDS`] and of an id no
+/// element uses (`uses`; whichever route it is on: the safe side). None
+/// changed: yes.
+pub(crate) fn route_entries_change_nothing_in_use(
+    s: &Session,
+    uses: &UsesCache,
+    entries: &[(String, Option<ohl_session::country::RouteEntry>)],
+) -> bool {
+    if entries.is_empty() {
+        return true;
+    }
+    let before: BTreeMap<String, ohl_session::country::RouteEntry> = s
+        .route_library_entries()
+        .into_iter()
+        .map(|e| (e.id(), e))
+        .collect();
+    let mut touched: Vec<(String, String)> = Vec::new();
+    for (id, after) in entries {
+        for e in [before.get(id), after.as_ref()].into_iter().flatten() {
+            touched.push((e.kind.clone(), e.entry.clone()));
+        }
+    }
+    if !touched
+        .iter()
+        .all(|(k, _)| SECTION_KINDS.contains(&k.as_str()))
+    {
+        return false;
+    }
+    !uses.values().any(|used| {
+        used.iter()
+            .any(|(kind, id)| touched.iter().any(|(k, e)| k == kind && e == id))
+    })
+}
+
 /// O17, C3's question 20: whether Update library pins making `changes`
 /// (kind, file, text — none: removed) in `s`'s main branch changes **no
 /// library entry in use** (`uses`: what each element uses), so that it
@@ -1164,6 +1201,7 @@ mod tests {
         // carries out decided by its objects.
         assert!(matches!(
             need(&Op::UpdateLibraryPins {
+                route: None,
                 kinds: Vec::new(),
                 release: None
             }),
@@ -1171,6 +1209,8 @@ mod tests {
         ));
         assert_eq!(
             need(&Op::LibraryPins {
+                route: None,
+                entries: Vec::new(),
                 pins: Default::default(),
                 changes: Vec::new(),
                 stale: Default::default(),

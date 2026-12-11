@@ -103,6 +103,54 @@ sets' borders once per set that reads them, and per solve the line's
 index and its sets (a pass over the line). A line of one set costs
 nothing more than a test of its routes.
 
+## Library sets per route
+
+A country server's model holds one set of library files; a route may be
+pinned to releases of its own of the **wires, structure types and
+insulator assemblies** (O17, C3's question 16, decided 2026-12-11: "Yes
+but it should be reachable from the same menu and shared entries should
+be only one line"; built, in active development, not approved yet). Its
+**library set** is the model's files with the entries of its releases
+that differ laid over them; routes pinned alike take one set, and an
+entry several routes hold at one version is kept once. The other kinds
+(weather and load cases, rules, …) stay the model's for every route: a
+route's pins refuse them.
+
+A route's library set is **part of its parameter set**: two routes of
+the same parameters but different library sets are two sets, so
+everything above holds for them unchanged — each set solved on its part
+of the line, a section on routes of several sets (or solved together
+with one) solved under each, the checks keeping the worst. Under a set,
+its sections and jumpers read their wires as the set's releases hold them
+(the engine reads an entry of a route's set under a qualified id,
+`ENTRY__VERSION12`, beside the model's of the same id). A line whose
+routes all take the model's library solves exactly as before (bit for
+bit); one set on every route solves as the line read alone with that
+release, and a section on a route of another set as the whole line read
+alone with that route's release (tested on random routes of a branching
+synthetic country, `route_library_sets_solve_as_each_route_read_alone`).
+
+**Structures** take their type and their strings' insulator assemblies
+from the set of the first of their routes (in the line's order) whose
+set is not the model's: a structure is one tower, resolved once (its
+strings, attachment points and the wire points hanging from them).
+
+> **NOT ON THE SAFE SIDE** (said where it happens, `Line::route_library_notes`)
+> — *what is left out:* a structure on routes whose library sets hold
+> different versions of its structure type or of an insulator assembly it
+> names is resolved under one of those versions only; *why it can be
+> unsafe:* the sections of the other route hang from strings and
+> attachment points of a version that is not theirs — a longer string or
+> a lower cross-arm in their release would bring the wires lower or
+> closer; *what makes it safe:* the routes meeting at the structure
+> pinned alike (Update library pins of a route), or the structure checked
+> under each version by hand.
+
+**Conservative assumption:** the entries a route's release lacks but the
+model's files hold stay readable for the route; Update library pins of a
+route refuses a kind whose release lacks an entry the route uses, so no
+element of the route reads such an entry.
+
 ## Sections on routes of different parameters: the worst kept
 
 A section whose routes carry different sets is solved **under each**

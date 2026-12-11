@@ -807,6 +807,7 @@ fn settings_key(line: &Line) -> Key {
         reference,
         feet_state,
         condition_cases,
+        route_libraries,
     } = line;
     key(&[
         format,
@@ -828,6 +829,7 @@ fn settings_key(line: &Line) -> Key {
         reference,
         feet_state,
         condition_cases,
+        route_libraries,
     ])
 }
 
