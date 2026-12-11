@@ -1296,6 +1296,18 @@ pub struct Session {
 pub trait RoleSource: Send + Sync {
     /// The role of `user` (`None`: not a user of this model).
     fn role(&self, user: &str) -> Option<Role>;
+
+    /// O17, R5: the rights on branches over routes are decided by the
+    /// source's owner (a network's server, by the network's one function:
+    /// who works on a branch, who changes its record, who approves a
+    /// route's part, before the act runs) rather than by the project's
+    /// grants on branches ([`branch_rights`]). `None`: the project's own
+    /// rules. `Some(guarded)`: decided outside; `guarded` the routes whose
+    /// part of a branch needs an approval before it is merged (built or
+    /// protected; the model's own history, `""`, when any route is).
+    fn branch_rules(&self) -> Option<std::collections::BTreeSet<String>> {
+        None
+    }
 }
 
 /// The command (and inverse) of an import logged without its objects: an
@@ -2700,6 +2712,13 @@ impl Session {
             Some(v) => self.conn.set_meta(&key, v),
             None => self.conn.delete_meta(&key),
         }
+    }
+
+    /// O17, R5: the routes needing an approval when the rights on
+    /// branches over routes are decided outside ([`RoleSource::branch_rules`];
+    /// `None`: by the project's own rules).
+    pub fn branch_rules_outside(&self) -> Option<std::collections::BTreeSet<String>> {
+        self.role_source.as_ref().and_then(|s| s.branch_rules())
     }
 
     /// A user's role (`None`: unknown user).

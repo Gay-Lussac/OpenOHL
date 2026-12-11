@@ -30,13 +30,13 @@ use crate::{ClientMsg, Op, ServerMsg};
 
 /// Each route of model `code` and its structures and sections, each with
 /// the routes it is on.
-struct Model {
-    routes: Vec<String>,
-    structures: BTreeMap<String, (Vec<String>, [f64; 3])>,
-    sections: BTreeMap<String, Vec<String>>,
+pub(crate) struct Model {
+    pub(crate) routes: Vec<String>,
+    pub(crate) structures: BTreeMap<String, (Vec<String>, [f64; 3])>,
+    pub(crate) sections: BTreeMap<String, Vec<String>>,
 }
 
-fn model(url: &str, code: &str) -> Model {
+pub(crate) fn model(url: &str, code: &str) -> Model {
     let net = Network::connect(url).unwrap();
     let mut s = Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap();
     let line = s.line().clone();
@@ -67,21 +67,21 @@ fn model(url: &str, code: &str) -> Model {
     m
 }
 
-fn admin(url: &str, who: &str, c: R) -> Result<String, String> {
+pub(crate) fn admin(url: &str, who: &str, c: R) -> Result<String, String> {
     Network::connect(url)
         .unwrap()
         .rights_command(who, &c)
         .map_err(|e| e.to_string())
 }
 
-fn route_scope(r: &str) -> Scope {
+pub(crate) fn route_scope(r: &str) -> Scope {
     Scope {
         route: Some(r.into()),
         ..Scope::default()
     }
 }
 
-fn give(url: &str, who: &str, role: &str, scope: Scope) -> String {
+pub(crate) fn give(url: &str, who: &str, role: &str, scope: Scope) -> String {
     admin(
         url,
         "admin",
@@ -110,7 +110,7 @@ fn wind(section: &str, factor: f64) -> Op {
 /// route of the model, towers shared by two routes one structure), its
 /// network admin `admin`; a section leaving a branching tower (on two
 /// routes) made if the country has none.
-fn one_model(name: &str, pylons: usize) -> Option<(Cluster, String)> {
+pub(crate) fn one_model(name: &str, pylons: usize) -> Option<(Cluster, String)> {
     let cluster = Cluster::start(name)?;
     cluster.create_db("net");
     let url = cluster.url("net");

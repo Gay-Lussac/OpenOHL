@@ -30,7 +30,8 @@ use std::sync::{Arc, RwLock};
 
 use ohl_core::grid::Bounds;
 use ohl_session::rights::{
-    HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights, words,
+    BranchRef, HIDDEN_REFUSAL, Permission, Placement, RouteSettings, Target, UserRights,
+    may_approve, words,
 };
 use ohl_session::{Kind, Role, RoleSource, Session};
 use ohl_store_pg::library::LibraryState;
@@ -209,6 +210,26 @@ pub(crate) const SERVER_AUTHOR: &str = "network:server";
 pub(crate) struct ModelRoles {
     pub(crate) line: String,
     pub(crate) rights: Compiled,
+    /// O17, R5: the built or protected routes of every model.
+    pub(crate) guarded: Guarded,
+}
+
+/// O17, R5: each model's built or protected routes (`RightsData`'s route
+/// settings), shared with the models' sessions: the routes whose part of a
+/// branch over routes needs an approval.
+pub(crate) type Guarded = Arc<RwLock<HashMap<String, BTreeSet<String>>>>;
+
+/// Each model's built or protected routes in `data`.
+pub(crate) fn guarded_of(
+    data: &ohl_session::rights::RightsData,
+) -> HashMap<String, BTreeSet<String>> {
+    let mut out: HashMap<String, BTreeSet<String>> = HashMap::new();
+    for (r, st) in &data.routes {
+        if st.guarded() {
+            out.entry(st.line.clone()).or_default().insert(r.clone());
+        }
+    }
+    out
 }
 
 impl RoleSource for ModelRoles {
@@ -221,6 +242,19 @@ impl RoleSource for ModelRoles {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(user)
             .and_then(|r| r.model_role(&self.line))
+    }
+
+    /// The network's rights decide who works on a branch over routes (the
+    /// server, before each act: [`need_on`]).
+    fn branch_rules(&self) -> Option<BTreeSet<String>> {
+        Some(
+            self.guarded
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&self.line)
+                .cloned()
+                .unwrap_or_default(),
+        )
     }
 }
 
@@ -252,6 +286,51 @@ pub(crate) enum Need {
     /// objects decided after, but those now as on main (main's changes,
     /// decided there).
     IntoBranch,
+    /// O17, R5: an act on branch over routes `name` (R4's one function on
+    /// it); its objects, if any, decided after — on the branch, or on main
+    /// for its merge.
+    RouteBranch {
+        /// The branch.
+        name: String,
+        /// What is done on it.
+        act: BranchAct,
+    },
+    /// O17, R5: a branch over `routes` made (each route seen, with
+    /// something its maker may edit; from another branch: that one seen).
+    NewRouteBranch {
+        /// The routes it covers.
+        routes: Vec<String>,
+        /// What it is made from.
+        from: String,
+    },
+    /// O17, R5: a tag of route `0` (`""`: the model's own history): edit
+    /// on the route whole (the model's settings).
+    RouteTag(String),
+    /// O17, R5: a network snapshot: the network admins.
+    Snapshot,
+}
+
+/// O17, R5: what an act on a branch over routes needs of the one function
+/// (`Target::Branch`, `Target::OnBranch`; R4).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum BranchAct {
+    /// Work on it (`edit` on the branch): commands, commits, bringing in,
+    /// submitting — its objects decided on the branch.
+    Work,
+    /// Merge it into the routes' mains: work on it, its objects decided on
+    /// main, each built or protected route's part approved.
+    Merge,
+    /// Change its record (`manage_rights` on the branch: its maker, its
+    /// routes' admins): narrow, keep as a stage, open, drop.
+    Manage,
+    /// Widen it to a route: manage it, and edit something on the route.
+    Widen(String),
+    /// A stage closed with a tag: manage it, and edit on each route whole.
+    Close,
+    /// Approve or reject its part on a route (none: every route still
+    /// waiting for the user): review on the route on the branch, never its
+    /// maker.
+    Approve(Option<String>),
 }
 
 /// Phase 11: who may act on a branch over a working set.
@@ -261,6 +340,9 @@ pub(crate) enum Member {
     Maker(String),
     /// Its maker or its team (its commands, commits, reviews, merges).
     Team(String),
+    /// O17, R5: a branch over routes worked on — decided by the network's
+    /// one function on it ([`check_route_branch`], [`BranchAct::Work`]).
+    RouteBranch(String),
 }
 
 const AT_LARGE: &[Permission] = &[Permission::Edit, Permission::Create, Permission::Delete];
@@ -315,27 +397,211 @@ pub(crate) fn need(op: &Op) -> Need {
             "Update library pins is carried out by the network's server as it plans it",
         ),
         Op::LibraryPins { .. } => Need::Objects,
-        // O17: route tags, snapshots and branches over routes are a
-        // project file's until rights on branches (R4) and the server's
-        // part (R5) are built.
-        Op::TagRoute { .. }
-        | Op::TakeSnapshot { .. }
-        | Op::CreateRouteBranch { .. }
-        | Op::WidenRouteBranch { .. }
-        | Op::NarrowRouteBranch { .. }
-        | Op::SetRouteBranchState { .. }
-        | Op::CloseStage { .. }
-        | Op::MergeRouteBranch { .. }
-        | Op::BringInRouteBranch { .. }
-        // R4's rights on branches over routes: given, extended, taken
-        // back, submitted and approved on a project file until R5.
-        | Op::RevokeOnBranch { .. }
-        | Op::ExtendBranchGrant { .. }
-        | Op::SubmitRouteBranch { .. }
-        | Op::DecideRouteApproval { .. } => Need::Refused(
-            "route tags, snapshots and branches over routes are worked on in a project file for \
-             now: on a network's server they come with rights on branches (O17, R4 and R5)",
+        // O17, R5: route tags, snapshots and branches over routes on a
+        // network's server, under R4's rights on branches.
+        Op::TagRoute { route, .. } => Need::RouteTag(route.clone()),
+        Op::TakeSnapshot { .. } => Need::Snapshot,
+        Op::CreateRouteBranch { routes, from, .. } => Need::NewRouteBranch {
+            routes: routes.clone(),
+            from: from.trim().to_owned(),
+        },
+        Op::WidenRouteBranch { name, route } => Need::RouteBranch {
+            name: name.clone(),
+            act: BranchAct::Widen(route.clone()),
+        },
+        Op::NarrowRouteBranch { name, .. } | Op::SetRouteBranchState { name, .. } => {
+            Need::RouteBranch {
+                name: name.clone(),
+                act: BranchAct::Manage,
+            }
+        }
+        Op::CloseStage { name, .. } => Need::RouteBranch {
+            name: name.clone(),
+            act: BranchAct::Close,
+        },
+        Op::MergeRouteBranch { name, .. } => Need::RouteBranch {
+            name: name.clone(),
+            act: BranchAct::Merge,
+        },
+        Op::BringInRouteBranch { name, .. } | Op::SubmitRouteBranch { name, .. } => {
+            Need::RouteBranch {
+                name: name.clone(),
+                act: BranchAct::Work,
+            }
+        }
+        Op::DecideRouteApproval { name, route, .. } => Need::RouteBranch {
+            name: name.clone(),
+            act: BranchAct::Approve(route.clone()),
+        },
+        // On a network rights on a branch are the network's assignments
+        // (R5): given, extended and taken back by `ohl network rights`.
+        Op::RevokeOnBranch { .. } | Op::ExtendBranchGrant { .. } => Need::Refused(
+            "on a network, rights on a branch over routes are the network's: ohl network rights \
+             assign … --branch NAME --route ROUTE (a grant per route; extended by giving it on \
+             the new route), ohl network rights unassign",
         ),
+    }
+}
+
+/// O17, R5: the line an operation runs on — a branch over routes' merge on
+/// the main line and its bringing in on the branch, whichever line it is
+/// asked from (as [`crate::execute`] carries them out).
+pub(crate) fn line_of<'a>(op: &'a Op, line: &'a str) -> &'a str {
+    match op {
+        Op::MergeRouteBranch { .. } => ohl_session::versions::MAIN,
+        Op::BringInRouteBranch { name, .. } => name,
+        _ => line,
+    }
+}
+
+/// O17, R5: branch over routes `name` of model `line` as the rights read
+/// it — its maker and the routes it covers and has not merged yet (a
+/// route it only reaches is covered by no grant on it: the store gives
+/// grants on the covered routes).
+pub(crate) fn branch_record(s: &Session, name: &str) -> Option<(String, Vec<String>)> {
+    let b = s.route_branch(name).ok()?;
+    let routes = b
+        .covered
+        .iter()
+        .filter(|r| !b.merged.contains(*r))
+        .cloned()
+        .collect();
+    Some((b.by, routes))
+}
+
+/// O17, R5: decides an act on branch over routes `name` of model `line`
+/// before it runs (R4's one function): `rights` of its user, `places` the
+/// server's; `of` the rights of another user (an approver, read again at
+/// the merge).
+pub(crate) fn check_route_branch(
+    rights: &UserRights,
+    line: &str,
+    s: &Session,
+    places: &Places,
+    name: &str,
+    act: &BranchAct,
+) -> Result<(), String> {
+    let user = rights.user();
+    let Some((maker, routes)) = branch_record(s, name) else {
+        return Err(format!("no branch over routes \"{name}\" on line {line}"));
+    };
+    let b = BranchRef {
+        line,
+        name,
+        maker: &maker,
+        routes: &routes,
+    };
+    let bt = Target::Branch(b);
+    if !rights.allows(Permission::See, &bt) {
+        // Not named (as an object one may not see).
+        return Err(HIDDEN_REFUSAL.to_owned());
+    }
+    let refuse = |what: &str| {
+        Err(format!(
+            "{user} may not {what} branch \"{name}\" (its maker, its members and its routes' \
+             admins do, by their rights on it)"
+        ))
+    };
+    match act {
+        BranchAct::Work | BranchAct::Merge => {
+            if !rights.allows(Permission::Edit, &bt) {
+                return refuse("work on");
+            }
+        }
+        BranchAct::Manage | BranchAct::Widen(_) | BranchAct::Close => {
+            if !rights.allows(Permission::ManageRights, &bt) {
+                return refuse("change");
+            }
+        }
+        BranchAct::Approve(route) => {
+            let routes: Vec<String> = match route {
+                Some(r) => vec![r.clone()],
+                None => s
+                    .route_approvals(name)
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .filter(|a| {
+                        a.needed
+                            && !a.approved.iter().any(|u| u == user)
+                            && !a.rejected.iter().any(|u| u == user)
+                    })
+                    .map(|a| a.route)
+                    .collect(),
+            };
+            for r in &routes {
+                may_approve(rights, &b, r)?;
+            }
+        }
+    }
+    match act {
+        BranchAct::Widen(route) => {
+            check_working_set(rights, line, std::slice::from_ref(route), places)
+        }
+        BranchAct::Close => {
+            for r in &routes {
+                let whole = Target::Route { line, route: r };
+                if !rights.allows(Permission::Edit, &whole) {
+                    return Err(format!(
+                        "{user} may not tag route {r}: closing a stage tags each of its routes"
+                    ));
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// O17, R5: the built or protected routes `guarded` a merge of branch
+/// over routes `name` by `merger` may change without being their route
+/// admin: those whose part on the branch, as it is now, was approved by
+/// somebody else than its maker and the one merging, who may still
+/// approve it (`rights_of`: their rights now), and rejected by nobody.
+pub(crate) fn approved_routes(
+    s: &Session,
+    line: &str,
+    name: &str,
+    merger: &str,
+    rights_of: &mut dyn FnMut(&str) -> Arc<UserRights>,
+) -> Result<BTreeSet<String>, String> {
+    let Some((maker, routes)) = branch_record(s, name) else {
+        return Ok(BTreeSet::new());
+    };
+    let b = BranchRef {
+        line,
+        name,
+        maker: &maker,
+        routes: &routes,
+    };
+    let mut out = BTreeSet::new();
+    for a in s.route_approvals(name).map_err(|e| e.to_string())? {
+        if !a.needed || !a.rejected.is_empty() {
+            continue;
+        }
+        let by_other = a
+            .approved
+            .iter()
+            .filter(|u| **u != merger && **u != maker)
+            .any(|u| may_approve(&rights_of(u), &b, &a.route).is_ok());
+        if by_other {
+            out.insert(a.route);
+        }
+    }
+    Ok(out)
+}
+
+/// O17, R5: the rights' target of `t` on branch `on` (none: as asked, on
+/// main).
+fn allows_on(rights: &UserRights, p: Permission, t: &Target, on: Option<&BranchRef>) -> bool {
+    match on {
+        Some(b) => rights.allows(
+            p,
+            &Target::OnBranch {
+                branch: *b,
+                target: t,
+            },
+        ),
+        None => rights.allows(p, t),
     }
 }
 
@@ -592,6 +858,30 @@ pub(crate) fn pins_change_nothing_in_use(
 /// whole, as before.
 pub(crate) fn need_on(op: &Op, branch: &str, s: &Session) -> (Need, Option<Member>) {
     let main = ohl_session::versions::MAIN;
+    // O17, R5: a branch over routes is worked on by the rights on it.
+    let routed = |b: &str| b != main && s.route_branch(b).is_ok();
+    let work = |b: &str| Some(Member::RouteBranch(b.to_owned()));
+    match op {
+        Op::Do { .. } | Op::Undo | Op::Redo if routed(branch) => {
+            return (Need::Objects, work(branch));
+        }
+        Op::Commit { .. } if routed(branch) => return (Need::Recorded, work(branch)),
+        Op::Merge { .. } | Op::BringIn { .. } if routed(branch) => {
+            return (Need::IntoBranch, work(branch));
+        }
+        Op::SubmitReview { branch: b, .. } if routed(b) => return (Need::Objects, work(b)),
+        // Into main only by its own merge (its routes' approvals).
+        Op::Merge { other: b, .. } | Op::BringIn { from: b, .. } if routed(b) => {
+            return (
+                Need::Refused(
+                    "a branch over routes goes into the routes' mains by Merge branch over \
+                     routes (each built or protected route's part approved)",
+                ),
+                None,
+            );
+        }
+        _ => {}
+    }
     let scoped = |b: &str| s.branch_scope(b).is_some();
     let team = |b: &str| scoped(b).then(|| Member::Team(b.to_owned()));
     match op {
@@ -631,6 +921,8 @@ pub(crate) fn check_member(
     let (name, team_too) = match m {
         Member::Maker(n) => (n, false),
         Member::Team(n) => (n, true),
+        // Decided by the rights on it ([`check_route_branch`]).
+        Member::RouteBranch(_) => return Ok(()),
     };
     let Some(scope) = s.branch_scope(name) else {
         return Ok(());
@@ -813,6 +1105,7 @@ pub(crate) fn check_recorded(
     s: &mut Session,
     branch: &str,
     places: &Places,
+    on: Option<&BranchRef>,
 ) -> Result<(), String> {
     let changed = s.uncommitted(branch).map_err(|e| e.to_string())?;
     if changed.is_empty() {
@@ -831,9 +1124,9 @@ pub(crate) fn check_recorded(
                 _ => Permission::Edit,
             };
             let t = target(line, *kind, id, place);
-            if !rights.allows(p, &t) {
+            if !allows_on(rights, p, &t, on) {
                 return Err(ohl_session::SessionError::Refused(
-                    if rights.allows(Permission::See, &t) {
+                    if allows_on(rights, Permission::See, &t, on) {
                         format!(
                             "{user} may not commit: it records {} of {} {id} (no assignment \
                              gives it there)",
@@ -887,10 +1180,72 @@ pub(crate) fn check_need_with(
     line: &str,
     op: &Op,
     s: &Session,
+    places: &Places,
     need: Need,
 ) -> Result<(), String> {
     let user = rights.user();
     match need {
+        Need::RouteBranch { name, act } => check_route_branch(rights, line, s, places, &name, &act),
+        Need::NewRouteBranch { routes, from } => {
+            if routes.is_empty() {
+                return Err("a branch over routes covers at least one route".into());
+            }
+            check_working_set(rights, line, &routes, places)?;
+            // A stage: its parent seen.
+            if let Some((maker, covered)) = branch_record(s, &from) {
+                let b = BranchRef {
+                    line,
+                    name: &from,
+                    maker: &maker,
+                    routes: &covered,
+                };
+                if !rights.allows(Permission::See, &Target::Branch(b)) {
+                    return Err(HIDDEN_REFUSAL.to_owned());
+                }
+            }
+            Ok(())
+        }
+        Need::RouteTag(route) => {
+            let t = if route.is_empty() {
+                target(line, Kind::Meta, "line", None)
+            } else {
+                Target::Route {
+                    line,
+                    route: &route,
+                }
+            };
+            if rights.allows(Permission::Edit, &t) {
+                Ok(())
+            } else if route.is_empty()
+                || sees(
+                    rights,
+                    line,
+                    Kind::Route,
+                    &route,
+                    places.get(Kind::Route, &route),
+                )
+            {
+                Err(format!(
+                    "{user} may not tag {}: a route's tag is made by who edits the route",
+                    if route.is_empty() {
+                        "the model's own history".to_owned()
+                    } else {
+                        format!("route {route}")
+                    }
+                ))
+            } else {
+                Err(HIDDEN_REFUSAL.to_owned())
+            }
+        }
+        Need::Snapshot => {
+            if rights.allows(Permission::ManageRights, &Target::Network) {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{user} may not take a network snapshot: network admins only"
+                ))
+            }
+        }
         Need::Recorded | Need::WorkingSet | Need::IntoBranch => {
             if rights.model_role(line).is_none() {
                 return Err(format!("{user} has no rights on line {line}"));
@@ -969,6 +1324,7 @@ pub(crate) fn check_objects(
     changed: &[(Kind, String)],
     lib: Option<&LibCheck>,
     again: Option<&dyn Fn(&mut Session) -> UserRights>,
+    on: Option<&BranchRef>,
 ) -> Result<(), String> {
     let mut after = Places::default();
     after.update(s, changed);
@@ -983,12 +1339,12 @@ pub(crate) fn check_objects(
         let a = after.get(*kind, id);
         if !existed && a.is_some() {
             let t = target(line, *kind, id, a);
-            if rights.allows(Permission::Create, &t) {
+            if allows_on(rights, Permission::Create, &t, on) {
                 continue;
             }
             if let Some(again) = again {
                 let r = after_rights.get_or_insert_with(|| again(s));
-                if r.allows(Permission::Create, &t) {
+                if allows_on(r, Permission::Create, &t, on) {
                     continue;
                 }
             }
@@ -1001,9 +1357,9 @@ pub(crate) fn check_objects(
         let exists = a.is_some();
         let decided = |p: Permission, place: Option<&Place>| -> Result<(), String> {
             let t = target(line, *kind, id, place);
-            if rights.allows(p, &t) {
+            if allows_on(rights, p, &t, on) {
                 Ok(())
-            } else if rights.allows(Permission::See, &t) {
+            } else if allows_on(rights, Permission::See, &t, on) {
                 Err(format!(
                     "{user} may not {} {} {id} of line {line} (no assignment gives it there)",
                     p.as_str(),
@@ -1016,10 +1372,10 @@ pub(crate) fn check_objects(
         match (existed, exists) {
             (false, true) => {
                 let t = target(line, *kind, id, a);
-                let made = rights.allows(Permission::Create, &t)
+                let made = allows_on(rights, Permission::Create, &t, on)
                     || after_rights
                         .as_ref()
-                        .is_some_and(|r| r.allows(Permission::Create, &t));
+                        .is_some_and(|r| allows_on(r, Permission::Create, &t, on));
                 if !made {
                     decided(Permission::Create, a)?;
                 }
@@ -1224,8 +1580,8 @@ mod tests {
             }),
             Need::Objects
         );
-        // O17, R4: rights on branches over routes stay a project file's
-        // until R5.
+        // O17, R5: rights on a branch over routes are the network's
+        // assignments; the acts on it decided by the rights on it.
         for op in [
             Op::RevokeOnBranch {
                 name: "b".into(),
@@ -1236,6 +1592,10 @@ mod tests {
                 id: 1,
                 route: "r".into(),
             },
+        ] {
+            assert!(matches!(need(&op), Need::Refused(_)), "{op:?}");
+        }
+        for op in [
             Op::SubmitRouteBranch {
                 name: "b".into(),
                 reviewers: Vec::new(),
@@ -1247,8 +1607,14 @@ mod tests {
                 approve: true,
                 comment: String::new(),
             },
+            Op::MergeRouteBranch {
+                name: "b".into(),
+                routes: None,
+                message: None,
+                choices: Default::default(),
+            },
         ] {
-            assert!(matches!(need(&op), Need::Refused(_)), "{op:?}");
+            assert!(matches!(need(&op), Need::RouteBranch { .. }), "{op:?}");
         }
     }
 }
