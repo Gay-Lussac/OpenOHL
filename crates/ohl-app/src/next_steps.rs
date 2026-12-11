@@ -29,7 +29,7 @@ pub enum Go {
     Hold(Tool),
     /// A library page.
     Library(LibraryKind),
-    /// Line › Terrain › Terrain surfaces.
+    /// Project › Terrain › Terrain surfaces.
     Surfaces,
     /// Edit › Tools › New pylon from a template.
     PylonBuilder,

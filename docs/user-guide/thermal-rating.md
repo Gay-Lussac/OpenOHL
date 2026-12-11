@@ -54,7 +54,7 @@ current, a few °C on the temperature
 [CIGRE TB 601 and TB 207](../theory/thermal.md#cigre-tb-601-and-tb-207)).
 
 **The current** (Temperature, Step change, Clearance at the current):
-**each circuit's operating current** — the system's `current_a` (Line ›
+**each circuit's operating current** — the system's `current_a` (Project ›
 Electrical systems, column **A**; the systems giving one listed on
 hover; a system without one gives no result, said) — or **typed**: one
 current, A rms per phase, in every phase section in scope (default 600 A,

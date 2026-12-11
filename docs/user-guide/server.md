@@ -192,7 +192,7 @@ also when it merely might hold something (no note).
 - **People** (View › People) lists who is connected: their role, their selection, what they are editing, and **Go to** to look where they look. Others are also shown in the plan view, as a diamond with their name.
 - **Soft locks:** a structure in someone's Move window is theirs until they close it. Others cannot open it, and the server refuses their edits of it — and their **undo** or **redo** when the edit it takes back touches it. **Admins** pass the locks (their edits, merges and roll-backs go through).
 - **Project settings** (the surface of the checks, the drawing settings of a project line): changed by a designer whose edits no edit right limits (on a protected project line, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
-- **Versions** (Versions › Revisions, tags and reviews…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own project line (Versions › Project lines): edits go to it, and others see them when they work on or show that line. See [Project lines and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
+- **Versions** (Versions › History › By change…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own project line (Versions › Project lines): edits go to it, and others see them when they work on or show that line. See [Project lines and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
 - Libraries and project lines also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer.
 
 ## The People page
@@ -838,7 +838,7 @@ Good to know:
 
 - The table holds for a **project file** — opened, hosted or joined. A
   designer's edits may be narrowed further by **edit grants** (by kind,
-  object or area; Versions › Revisions, tags and reviews…, edit rights),
+  object or area; Versions › History › By change…, edit rights),
   which the table does not show.
 
 **On a network** (joined with File › Join a network) the network's rights

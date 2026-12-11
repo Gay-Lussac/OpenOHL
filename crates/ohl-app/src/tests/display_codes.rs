@@ -150,7 +150,7 @@ fn thermal_rating_window() {
     harness.get_by_label("Clearance limit [°C]");
 }
 
-/// Line › Structures › Staking table lists the typed example's structures
+/// Project › Structures › Staking table lists the typed example's structures
 /// along its alignments with the survey's ground under them, and the four
 /// feet of each lattice tower (type-02, T2 and T4) in the Feet tab.
 #[test]
@@ -393,7 +393,7 @@ fn bill_of_materials_and_spotting_windows() {
     // A row clicked, the Options menu still open (the click outside
     // closes it): the section's spans selected, no popup left open, no
     // focus kept, the window as large as before and under the menu bar;
-    // then the menu bar opens Line › Structures (the next step).
+    // then the menu bar opens Project › Structures (the next step).
     // 2026-12-02: the notes under the table wrapped past the room left to
     // them, and the window grew at every repaint (a row click repaints)
     // until egui moved it up over the menu bar, whose clicks then went to
@@ -415,7 +415,7 @@ fn bill_of_materials_and_spotting_windows() {
     }
     let after = window(&harness);
     assert_eq!(before, after);
-    assert!(after.min.y > harness.get_by_label("Line").rect().center().y);
+    assert!(after.min.y > harness.get_by_label("Project").rect().center().y);
     {
         let r = harness.state_mut().ready().unwrap();
         assert!(
@@ -429,7 +429,7 @@ fn bill_of_materials_and_spotting_windows() {
     assert!(!egui::Popup::is_any_open(&harness.ctx));
     assert_eq!(harness.ctx.memory(|m| m.focused()), None);
 
-    // The menu: Line › Structures.
+    // The menu: Project › Structures.
     crate::tests::line_menu(&mut harness, "Structures");
     harness.get_by_label("Spot structures…").click();
     harness.run();

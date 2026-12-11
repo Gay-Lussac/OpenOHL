@@ -36,9 +36,9 @@ At a structure, Add jumper joins the section ends of the same
 or L3 in chapter 5. Two clicks on strings instead join exactly those
 two. A jumper is solved as a wire of its own, from clamp to clamp, with
 its bending stiffness estimated from its wire type; the sections carry
-an estimate of its load at their clamps (Line › Criteria › Calculation
+an estimate of its load at their clamps (Project › Criteria › Calculation
 options… chooses). Joined by the jumpers, S1 and S2 are one **conductor
-path**. **Line › Sections › Jumpers table** lists the three.
+path**. **Project › Sections › Jumpers table** lists the three.
 
 </details>
 

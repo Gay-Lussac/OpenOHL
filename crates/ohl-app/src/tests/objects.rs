@@ -464,7 +464,7 @@ fn tables_edit_the_line_in_one_command_each() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     // Opened from the menu.
-    // Line › Structures.
+    // Project › Structures.
     crate::tests::line_menu(&mut harness, "Structures");
     harness.get_by_label("Structures table").click();
     harness.run();

@@ -1,6 +1,6 @@
 # String builder
 
-*Built, in active development (not approved yet).* **Line › Structures ›
+*Built, in active development (not approved yet).* **Project › Structures ›
 String builder…** in OHL-Design builds an **insulator assembly's volumes**
 — the top fitting, the insulator, the arcing horns, the clamp, a grading
 ring, a yoke — from basic shapes: spheres, cylinders, boxes, cones and

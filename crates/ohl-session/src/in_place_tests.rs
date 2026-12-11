@@ -662,7 +662,7 @@ pub(crate) fn settings_command(s: &Session, rng: &mut Rng) -> Command {
             }
         }
         8 => {
-            // A circuit renamed with its sections (Line › Circuits).
+            // A circuit renamed with its sections (Project › Circuits).
             let mut after = line.clone();
             let Some(k) = (!after.circuits.is_empty()).then(|| rng.below(after.circuits.len()))
             else {

@@ -13,33 +13,33 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | About / Unsaved changes / Project created | OHL-Design | Help › About; closing; after New | [project-windows#about-ohl-design](project-windows.md#about-ohl-design) |
 | Alignment points table | OHL-Design | Tables menu / quick bar | [tables#the-alignment-points-table](tables.md#the-alignment-points-table) |
 | Alignments table | OHL-Design | Tables menu / quick bar | [tables#the-alignments-table](tables.md#the-alignments-table) |
-| Angles around structures | OHL-Design | Line › Structures › Angles around structures… | [angles-around-structures](angles-around-structures.md#angles-around-structures) |
+| Angles around structures | OHL-Design | Project › Structures › Angles around structures… | [angles-around-structures](angles-around-structures.md#angles-around-structures) |
 | Apply this joint's detail to similar joints | OHL-Structure | Joint details › Apply… | [joint-layout#apply-this-joints-detail-to-similar-joints](joint-layout.md#apply-this-joints-detail-to-similar-joints) |
 | As-built wires | OHL-Design | Checks › As-built wires… | [as-built-wires](as-built-wires.md) |
 | Bill of materials: wires | OHL-Design | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](bom-and-cost.md#in-the-application) |
-| Bimetallic conductor model | OHL-Design | Line › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](creep-and-bimetallic.md#bimetallic-conductor-model) |
+| Bimetallic conductor model | OHL-Design | Project › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](creep-and-bimetallic.md#bimetallic-conductor-model) |
 | Bolt grade | OHL-Structure | Design › Bolt grade… | [bolt-grade#bolt-grade](bolt-grade.md#bolt-grade) |
 | Buildings (fields) | OHL-Design | Checks › Electrical › Buildings (fields)… | [building-fields](building-fields.md) |
-| Calculation options | OHL-Design | Line › Criteria › Calculation options… | [calculation-options](calculation-options.md) |
+| Calculation options | OHL-Design | Project › Criteria › Calculation options… | [calculation-options](calculation-options.md) |
 | Change the rights / Invite a user / Let a connection go / Invitation | OHL-Server | pages › buttons | [#what-changes](ohl-server.md#what-changes), [#the-invite-a-user-window](ohl-server.md#the-invite-a-user-window), [#the-let-a-connection-go-window](ohl-server.md#the-let-a-connection-go-window), [#the-invitation-window](ohl-server.md#the-invitation-window) |
 | Choose the members | OHL-Structure | Design › Choose the members… | [member-sizing#choose-the-members](member-sizing.md#choose-the-members) |
 | Circuits table | OHL-Design | Tables menu / quick bar | [tables#the-circuits-table](tables.md#the-circuits-table) |
-| Class colours | OHL-Design | Line › Terrain › Survey data › Class colours… | [lidar-points#class-colours](lidar-points.md#class-colours) |
+| Class colours | OHL-Design | Project › Terrain › Survey data › Class colours… | [lidar-points#class-colours](lidar-points.md#class-colours) |
 | Colour tool | OHL-Design | any colour cell or colour button | [colour-tool](colour-tool.md#colour-tool) |
 | Conductor paths table | OHL-Design | Tables menu / quick bar | [tables#the-conductor-paths-table](tables.md#the-conductor-paths-table) |
 | Connection | OHL-Server | Connect mode | the top bar's User guide: [ohl-server](ohl-server.md) |
 | Continuous members | OHL-Structure | Design › Continuous members… | [structure-design#continuous-members](structure-design.md#continuous-members) |
 | Controls | OHL-Design | Help › Controls › (page) | [desktop-app#the-controls-windows](desktop-app.md#the-controls-windows) |
-| Coordinate system calculator | OHL-Design | Line › Terrain › Coordinate system › calculator… | [coordinates#coordinate-system-calculator](coordinates.md#coordinate-system-calculator) |
-| Coordinate system: define | OHL-Design | Line › Terrain › Coordinate system › Define… | [coordinates#coordinate-system-define](coordinates.md#coordinate-system-define) |
+| Coordinate system calculator | OHL-Design | Project › Terrain › Coordinate system › calculator… | [coordinates#coordinate-system-calculator](coordinates.md#coordinate-system-calculator) |
+| Coordinate system: define | OHL-Design | Project › Terrain › Coordinate system › Define… | [coordinates#coordinate-system-define](coordinates.md#coordinate-system-define) |
 | Create the members from the outline | OHL-Structure | Design › Create the members from the outline… | [outline-members#create-the-members-from-the-outline](outline-members.md#create-the-members-from-the-outline) |
-| Creep-Stretch | OHL-Design | Line › Criteria › Creep-Stretch… | [creep-and-bimetallic#creep-stretch](creep-and-bimetallic.md#creep-stretch) |
+| Creep-Stretch | OHL-Design | Project › Criteria › Creep-Stretch… | [creep-and-bimetallic#creep-stretch](creep-and-bimetallic.md#creep-stretch) |
 | Cross-section (dialog and panel) | OHL-Design | View › Cross-section… (C); a structure's menu; the profile's menu | [cross-section](cross-section.md) (window and panel each their own section) |
 | Cross-sections & materials | OHL-Structure | Design menu | [structure-design#cross-sections--materials](structure-design.md#cross-sections--materials) |
 | Customize the quick bar | OHL-Design | View › Customize the quick bar… | [project-windows#customize-the-quick-bar](project-windows.md#customize-the-quick-bar) |
-| Default values | OHL-Design | Line › Criteria › Default values… | [default-values](default-values.md) |
+| Default values | OHL-Design | Project › Criteria › Default values… | [default-values](default-values.md) |
 | Delete … ? (confirmations) | OHL-Design | tool Delete, Delete key | [tools-general#delete](tools-general.md#delete) |
-| Design code | OHL-Design | Line › Criteria › Design code… | [design-codes#the-design-code-window](design-codes.md#the-design-code-window) |
+| Design code | OHL-Design | Project › Criteria › Design code… | [design-codes#the-design-code-window](design-codes.md#the-design-code-window) |
 | Detail view (close-up, face, member flat) | OHL-Structure | Joint details › Detail view | [structure-joints#the-detail-view](structure-joints.md#the-detail-view) |
 | Detail view tools (gauge line, edit…) | OHL-Structure | Detail view hotbar | [structure-tools#the-detail-views-tools](structure-tools.md#the-detail-views-tools) |
 | Detailing practice | OHL-Structure | Design › Detailing practice… | [detailing-practice#detailing-practice](detailing-practice.md#detailing-practice) |
@@ -65,10 +65,10 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Ice shedding | OHL-Design | Checks › Ice shedding… | [ice-shedding](ice-shedding.md) |
 | Import another project into this one | OHL-Design | File › Import › Another project into this one… | [import-export#into-an-existing-project](import-export.md#into-an-existing-project) |
 | Import bundle | OHL-Design | Versions › Offline copy › Import bundle… | [offline-working-set#the-import-bundle-window](offline-working-set.md#the-import-bundle-window) (new) |
-| Import DXF drawing | OHL-Design | Line › Terrain › Backgrounds | [backgrounds#import-dxf-drawing](backgrounds.md#import-dxf-drawing) |
+| Import DXF drawing | OHL-Design | Project › Terrain › Backgrounds | [backgrounds#import-dxf-drawing](backgrounds.md#import-dxf-drawing) |
 | Import into the line / Export the line (plugin formats) | OHL-Design | File › Import › Into the line…; File › Export › The line… | [import-export#the-import-into-the-line-and-export-windows](import-export.md#the-import-into-the-line-and-export-windows) |
 | Import LAS/LAZ | OHL-Design | File › Import › LiDAR points (LAS/LAZ)… | [lidar-points#import-laslaz](lidar-points.md#import-laslaz) |
-| Import orthophotos or maps | OHL-Design | Line › Terrain › Backgrounds | [backgrounds#import-orthophotos-or-maps](backgrounds.md#import-orthophotos-or-maps) |
+| Import orthophotos or maps | OHL-Design | Project › Terrain › Backgrounds | [backgrounds#import-orthophotos-or-maps](backgrounds.md#import-orthophotos-or-maps) |
 | Inspector | OHL-Structure | View › Inspector | [structure-app#inspector](structure-app.md#inspector) |
 | Insulator assemblies table (String library table until 2026-12-09) | OHL-Design | Tables menu / quick bar | [tables#the-insulator-assemblies-table](tables.md#the-insulator-assemblies-table) |
 | Internal clearances | OHL-Design | Checks › Internal clearances… | [internal-clearances](internal-clearances.md) |
@@ -93,8 +93,8 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Link attachment point / Move attachment point | OHL-Design | tools Link, Move attachment point | [tools-structures#link-attachment-point](tools-structures.md#link-attachment-point), [#move-attachment-point](tools-structures.md#move-attachment-point) |
 | Load case editor | OHL-Structure | Loads menu | [structure-loads#load-case-editor](structure-loads.md#load-case-editor) |
 | Load cases from a design code | OHL-Structure | Plugins › … | [structure-loads#load-cases-from-a-design-code](structure-loads.md#load-cases-from-a-design-code) |
-| Load cases library (load case form) | OHL-Design | Line › Structures › Load cases… | [load-case-library](load-case-library.md) |
-| Load cases per group | OHL-Design | Line › Structures › Load cases per group… | [load-cases-per-group](load-cases-per-group.md) |
+| Load cases library (load case form) | OHL-Design | Project › Structures › Load cases… | [load-case-library](load-case-library.md) |
+| Load cases per group | OHL-Design | Project › Structures › Load cases per group… | [load-cases-per-group](load-cases-per-group.md) |
 | Load table | OHL-Structure | Loads menu | [structure-loads#load-table](structure-loads.md#load-table) |
 | Magnetic field | OHL-Design | Checks › Electrical › Magnetic field… | [magnetic-field](magnetic-field.md) |
 | Measurement / note (edit window) | OHL-Design | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](tools-general.md#edit-on-a-kept-measurement-or-a-note) |
@@ -103,7 +103,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Member details | OHL-Structure | Design menu | [structure-joints#member-details](structure-joints.md#member-details) |
 | Members / Groups | OHL-Structure | Body menu | [structure-body#members](structure-body.md#members) |
 | Merge a review / Revert a revision | OHL-Design | Revisions window › Merge… / Revert… | [versions#merge-a-review-and-revert-a-revision](versions.md#merge-a-review-and-revert-a-revision) |
-| Merge duplicate weather cases | OHL-Design | Line › Criteria › Merge duplicate weather cases… | [weather-case-groups#merge-duplicate-weather-cases](weather-case-groups.md#merge-duplicate-weather-cases) |
+| Merge duplicate weather cases | OHL-Design | Project › Criteria › Merge duplicate weather cases… | [weather-case-groups#merge-duplicate-weather-cases](weather-case-groups.md#merge-duplicate-weather-cases) |
 | Model page (layers) | OHL-Design | View › Advanced › Model | [project-windows#model](project-windows.md#model) |
 | Move structure | OHL-Design | tool Move structure (M) | [tools-structures#move-structure](tools-structures.md#move-structure) |
 | New alignment / Add alignment point | OHL-Design | tools New alignment, Add alignment point | [tools-alignments#new-alignment](tools-alignments.md#new-alignment) |
@@ -115,11 +115,11 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Next steps page | OHL-Design | Help › Next steps; View › Next steps | [project-windows#next-steps](project-windows.md#next-steps) |
 | Note | OHL-Design | tool Note | [tools-measure#note](tools-measure.md#note) |
 | Offline working set | OHL-Design | File › Working set… › Offline | [offline-working-set#the-offline-working-set-window](offline-working-set.md#the-offline-working-set-window) |
-| Operation log | OHL-Design | Versions › Operation log… | [versions#the-operation-log-window](versions.md#the-operation-log-window) |
+| Operation log | OHL-Design | Versions › History › Operation log… | [versions#the-operation-log-window](versions.md#the-operation-log-window) |
 | Orient angles | OHL-Structure | Design › Orient angles… | [joint-layout#orient-angles](joint-layout.md#orient-angles) |
 | Pages (overview, users and groups, roles, sessions, log, audit…) | OHL-Server | left list of pages | [ohl-server](ohl-server.md) |
 | Pages: libraries, lines, settings, identities, map | OHL-Server | left list of pages | [ohl-server](ohl-server.md) |
-| Parameters per route | OHL-Design | Line › Criteria › Parameters per route… | [route-parameters#parameters-per-route](route-parameters.md#parameters-per-route) |
+| Parameters per route | OHL-Design | Project › Criteria › Parameters per route… | [route-parameters#parameters-per-route](route-parameters.md#parameters-per-route) |
 | People / Roles pages | OHL-Design | View › People, Roles | [server#the-people-page](server.md#the-people-page), [#the-roles-page](server.md#the-roles-page) (new) |
 | Performed checks | OHL-Design | Checks › Performed checks… | [performed-checks](performed-checks.md) |
 | Plan / Profile / 3D views (the Profile page's bar; View › Pages) | OHL-Design | View › Pages | [views](views.md); the Profile bar: [views#the-profile-view](views.md#the-profile-view) |
@@ -132,14 +132,14 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Pole / Pole design | OHL-Structure | Body / Design menu | [structure-body#pole](structure-body.md#pole) |
 | Presets of a plugin | OHL-Design | Plugin manager › Presets… | [design-codes#presets-of-a-plugin](design-codes.md#presets-of-a-plugin) |
 | Profile sheets | OHL-Design | Plans & sheets › Profile sheets… | [profile-sheets](profile-sheets.md) |
-| Project lines windows (new, submit, rename, delete, description) | OHL-Design | Versions › Project lines | [project-lines#the-project-lines-window](project-lines.md#the-project-lines-window) |
+| Branches windows (Project lines until 2026-12-11; new, submit, rename, delete, description) | OHL-Design | Versions › Branches | [project-lines#the-branches-window](project-lines.md#the-branches-window) |
 | Properties page | OHL-Design | View › Properties | [project-windows#properties](project-windows.md#properties) |
-| Put the project's strings in a library | OHL-Design | Line › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](structure-library.md#put-the-projects-strings-in-a-library) |
+| Put the project's strings in a library | OHL-Design | Project › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](structure-library.md#put-the-projects-strings-in-a-library) |
 | Python console | OHL-Design | File › Plugins › Python console | [desktop-app#python-console](desktop-app.md#python-console) |
 | Radial clearances | OHL-Design | Checks › Ground clearances › Radial clearances… | [radial-clearances](radial-clearances.md) |
-| Remove backgrounds | OHL-Design | Line › Terrain › Backgrounds | [backgrounds#remove-backgrounds](backgrounds.md#remove-backgrounds) |
+| Remove backgrounds | OHL-Design | Project › Terrain › Backgrounds | [backgrounds#remove-backgrounds](backgrounds.md#remove-backgrounds) |
 | Replace structure | OHL-Design | tool Replace structure | [tools-structures#replace-structure](tools-structures.md#replace-structure) |
-| Reproject project | OHL-Design | Line › Terrain › Coordinate system | [coordinates#reproject-project](coordinates.md#reproject-project) |
+| Reproject project | OHL-Design | Project › Terrain › Coordinate system | [coordinates#reproject-project](coordinates.md#reproject-project) |
 | Review the joints left | OHL-Structure | Design › Review the joints left… | [joint-review#review-the-joints-left](joint-review.md#review-the-joints-left) |
 | Revisions, tags and reviews | OHL-Design | Versions menu | [versions#the-revisions-tags-and-reviews-window](versions.md#the-revisions-tags-and-reviews-window) |
 | Route plan | OHL-Design | Plans & sheets › Route plan… | [route-plan](route-plan.md) |
@@ -153,8 +153,8 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Solve the clashes | OHL-Structure | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](joint-layout.md#solve-the-clashes) |
 | Spacers table | OHL-Design | Tables menu / quick bar | [tables#the-spacers-table](tables.md#the-spacers-table) |
 | Span points and loads table | OHL-Design | Tables menu / quick bar | [tables#the-span-points-and-loads-table](tables.md#the-span-points-and-loads-table) |
-| Spot structures | OHL-Design | Line › Structures › Spot structures… | [spotting#in-the-application](spotting.md#in-the-application) |
-| Staking table | OHL-Design | Line › Structures › Staking table… | [staking-table#staking-table](staking-table.md#staking-table) |
+| Spot structures | OHL-Design | Project › Structures › Spot structures… | [spotting#in-the-application](spotting.md#in-the-application) |
+| Staking table | OHL-Design | Project › Structures › Staking table… | [staking-table#staking-table](staking-table.md#staking-table) |
 | Start (host or connect) | OHL-Server | start of the app | [ohl-server#ohl-server-the-admin-app](ohl-server.md#ohl-server-the-admin-app); Stop the server: [#the-stop-the-server-window](ohl-server.md#the-stop-the-server-window) |
 | Start page | OHL-Design | no project open | [project-windows#the-start-page](project-windows.md#the-start-page) |
 | Stop hosting | OHL-Design | File › Open, Close, New project, quitting while hosting | [server#the-stop-hosting-window](server.md#the-stop-hosting-window) |
@@ -169,19 +169,19 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Structure picker | OHL-Design | type button of Add structure / Edit; Structures table | [structure-picker](structure-picker.md#structure-picker) |
 | Structures table | OHL-Design | Tables menu / quick bar | [tables#the-structures-table](tables.md#the-structures-table) |
 | Supports / Member cross-sections | OHL-Structure | Design menu | [structure-design#member-cross-sections](structure-design.md#member-cross-sections) |
-| Survey data display options | OHL-Design | Line › Terrain › Survey data › display options… | [lidar-points#survey-data-display-options](lidar-points.md#survey-data-display-options) |
-| Terrain surfaces (TIN) | OHL-Design | Line › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
+| Survey data display options | OHL-Design | Project › Terrain › Survey data › display options… | [lidar-points#survey-data-display-options](lidar-points.md#survey-data-display-options) |
+| Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
 | To do (level) | OHL-Structure | View › To do | [structure-app#to-do](structure-app.md#to-do) |
 | Under unequal wind | OHL-Design | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](distance-between-conductors.md) |
 | Vegetation and danger trees | OHL-Design | Checks › Vegetation… | [vegetation](vegetation.md) |
 | Vertical clearances | OHL-Design | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](vertical-clearances.md) |
-| Weather case groups | OHL-Design | Line › Criteria › Weather case groups… | [weather-case-groups#weather-case-groups](weather-case-groups.md#weather-case-groups) |
+| Weather case groups | OHL-Design | Project › Criteria › Weather case groups… | [weather-case-groups#weather-case-groups](weather-case-groups.md#weather-case-groups) |
 | Weather cases table | OHL-Design | Tables menu / quick bar | [weather-cases-window](weather-cases-window.md) |
 | Weight & quantities | OHL-Structure | Design menu | [structure-design#weight--quantities](structure-design.md#weight--quantities) |
 | Wire clearances (Clearances until 2026-12-09) | OHL-Design | Checks › Wire clearances › Show results; quick bar ✔ | [wire-clearances](wire-clearances.md) |
-| Wire colours from a plugin | OHL-Design | Line › Sections › Wire colours from a plugin… | [wire-colours](wire-colours.md) |
+| Wire colours from a plugin | OHL-Design | Project › Sections › Wire colours from a plugin… | [wire-colours](wire-colours.md) |
 | Wire points & sets | OHL-Structure | Geometry menu | [structure-geometry#wire-points--sets](structure-geometry.md#wire-points--sets) |
 | Wire tensions | OHL-Design | Checks › Wire tensions… | [wire-tensions](wire-tensions.md) |
 | Working set | OHL-Design | File › Working set… | [working-set#the-working-set-window](working-set.md#the-working-set-window) (new) |
-| Working tree | OHL-Design | Versions › Working tree | [project-lines#the-working-tree](project-lines.md#the-working-tree) |
+| Working tree | OHL-Design | Versions › History › By branch | [project-lines#the-working-tree](project-lines.md#the-working-tree) |

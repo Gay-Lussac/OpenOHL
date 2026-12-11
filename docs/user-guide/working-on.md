@@ -33,7 +33,7 @@ With one route chosen the profile shows it; with several, the first.
 
 ## The lists
 
-The **tables** (Line › Terrain, Line › Structures, Line › Sections) list
+The **tables** (Project › Terrain, Project › Structures, Project › Sections) list
 the routes' rows only: structures, strings, wire points, sections,
 jumpers, spacers, span objects, alignments and their points, and the
 systems, circuits and conductor paths with a section on them. The

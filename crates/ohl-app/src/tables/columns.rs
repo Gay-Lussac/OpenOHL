@@ -76,7 +76,7 @@ pub(super) const STRUCTURES: &[Column] = &[
         "wind static",
         80.0,
         Yes,
-        "local conditions: the factor on the weather cases' wind for strength — the wires' wind on its spans in the structure loads, string checks, wire tensions, ice shedding and galloping, and the wind on its own body (wind bands, members, pole) in the structure loads — with Use local conditions ticked or a load case's own; a span takes the worst (or the mean) of its two structures' (Line › Criteria › Calculation options); empty: 1",
+        "local conditions: the factor on the weather cases' wind for strength — the wires' wind on its spans in the structure loads, string checks, wire tensions, ice shedding and galloping, and the wind on its own body (wind bands, members, pole) in the structure loads — with Use local conditions ticked or a load case's own; a span takes the worst (or the mean) of its two structures' (Project › Criteria › Calculation options); empty: 1",
     ),
     (
         "wind clearance",
@@ -115,12 +115,12 @@ pub(super) const STRUCTURES: &[Column] = &[
         "local conditions: the wind pressure a wind study gives at this structure for the conductors' distances to it, Pa: Internal clearances with Use local conditions ticked checks it in the wind study's cases at this pressure (raised to the check's least) in place of the case's; empty: none",
     ),
     // Its structure groups and their load cases (decided 2026-11-15):
-    // made in Line › Structures › Load cases per group.
+    // made in Project › Structures › Load cases per group.
     (
         "load cases",
         150.0,
         Derived,
-        "its structure groups and the load cases of the library they give it: the groups, how many cases and which (the union of its groups'; \"no group: every case\"; \"none: takes no load case\": its groups tick none — no loads are computed and no structure check is made for it, said so in the results); set in Line › Structures › Load cases per group",
+        "its structure groups and the load cases of the library they give it: the groups, how many cases and which (the union of its groups'; \"no group: every case\"; \"none: takes no load case\": its groups tick none — no loads are computed and no structure check is made for it, said so in the results); set in Project › Structures › Load cases per group",
     ),
 ];
 
@@ -203,7 +203,7 @@ pub(super) const SECTIONS: &[Column] = &[
         "calculation",
         100.0,
         Yes,
-        "wire condition (Initial, after Creep, after Load, Max Sag of the two) and method (RS: ruling span, FE: finite elements); Creep and Load use Line › Criteria › Creep-Stretch",
+        "wire condition (Initial, after Creep, after Load, Max Sag of the two) and method (RS: ruling span, FE: finite elements); Creep and Load use Project › Criteria › Creep-Stretch",
     ),
     (
         "colour",
@@ -342,7 +342,7 @@ pub(super) const INSULATORS: &[Column] = &[
         "shapes",
         55.0,
         Derived,
-        "its volumes: edited in Line › Structures › String shapes",
+        "its volumes: edited in Project › Structures › String shapes",
     ),
     (
         "cantilever",
@@ -458,7 +458,7 @@ pub(super) const STRINGS: &[Column] = &[
         "library label",
         110.0,
         Yes,
-        "its entry among the insulator assemblies (Line › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
+        "its entry among the insulator assemblies (Project › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
     ),
     (
         "compression N",
@@ -792,7 +792,7 @@ pub(super) const SYSTEMS: &[Column] = &[
         "colour",
         100.0,
         Yes,
-        "display colour #rrggbb when wires are coloured by system (Line › Sections › Display options); empty: by its place",
+        "display colour #rrggbb when wires are coloured by system (Project › Sections › Display options); empty: by its place",
     ),
     ("sections", 70.0, Derived, "sections given this system"),
     (

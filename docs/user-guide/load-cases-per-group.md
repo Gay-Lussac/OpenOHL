@@ -1,10 +1,10 @@
 # Load cases per group
 
-Status: built, in active development (not approved yet; decided 2026-11-15). This page is the user guide of the window **Line ›
+Status: built, in active development (not approved yet; decided 2026-11-15). This page is the user guide of the window **Project ›
 Structures › Load cases per group…**: which structures take which load
 cases. The window's *user guide ↗* buttons open its sections.
 
-**The idea in one sentence:** make the load cases once (Line ›
+**The idea in one sentence:** make the load cases once (Project ›
 Structures › **Load cases…**, the [load case library](loads.md)), then
 put the structures in **groups** and tick, per group, the cases its
 structures take.
@@ -176,7 +176,7 @@ every case.
 
 *Built, in active development, not approved yet* (decided 2026-11-15).
 Each load case can have one **own list**, made and changed where the case
-is defined — Line › Structures › Load cases… › the case › **9 Applies
+is defined — Project › Structures › Load cases… › the case › **9 Applies
 to** ([Load cases](loads.md#applies-to-which-structures-take-the-case)) —
 and shown in this window as the row *wind (own list)*. It is a group of
 the line with two lists and nothing else:
@@ -257,7 +257,7 @@ structures are **not checked** in it (said in the checks' notes).
 
 Before 2026-11-15 a structure could give its **own set** of load cases
 (its Properties › Load cases), a structure type a **default set**
-(Line › Criteria › Load cases per structure type), and a structure could
+(Project › Criteria › Load cases per structure type), and a structure could
 take **none**. Such a line is read into groups when it is opened, and
 written back in the new form (line file version 18):
 

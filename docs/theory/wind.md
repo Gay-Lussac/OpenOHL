@@ -196,7 +196,7 @@ pressure on the iced diameter (N/m), per metre of the wire as it hangs
   **not on the safe side** below about 5° to 10°.
 
 Both laws give the full \\( qD \\) for a wind square to the wire and
-nothing for a wind along it. *Line › Criteria › Calculation options ›
+nothing for a wind along it. *Project › Criteria › Calculation options ›
 Wind at an angle on the wires* chooses the law (the line file's
 `solver.wind.law`, `projected` or `cross_flow`; OHL XML `<solver
 wind_law>`); it changes nothing in a case without a direction.

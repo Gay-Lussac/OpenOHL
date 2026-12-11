@@ -478,7 +478,7 @@ distance_wind = "1.2 m"        # optional: in the cases with wind (invented)
 | `name` | for the reports |
 | `cases` | weather case names (`*` `?` wildcards); none: every case |
 | `voltages` | the nominal voltages of the parts' sections, kV; none: every electrified part (earth wires are never checked) |
-| `insulation` | optional (2026-11-11; rule file version 2, written only when a rule has it): `"low"` or `"high"` — the rule takes only the parts of the systems of that **insulation level** (Line › Sections › Electrical systems, column *insulation*; a system that gives none is **high**). Without the key the rule takes every part, as before. A table with a low and a high row per voltage is two rules, one for each level (below). Every rule that takes a part gives its own row, as before — there is no precedence among rules. A circuit that only rules of the other level would take is **not checked**, and the results say so, once per circuit: "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule for <circuit> (insulation high)". The results name the condition with the rule: `Phase to steel (insulation low)` |
+| `insulation` | optional (2026-11-11; rule file version 2, written only when a rule has it): `"low"` or `"high"` — the rule takes only the parts of the systems of that **insulation level** (Project › Sections › Electrical systems, column *insulation*; a system that gives none is **high**). Without the key the rule takes every part, as before. A table with a low and a high row per voltage is two rules, one for each level (below). Every rule that takes a part gives its own row, as before — there is no precedence among rules. A circuit that only rules of the other level would take is **not checked**, and the results say so, once per circuit: "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule for <circuit> (insulation high)". The results name the condition with the rule: `Phase to steel (insulation low)` |
 | `distance` | the distance to keep, required: a distance, a table by voltage or a formula, as the clearance rules' `vertical` / `radial`; a part whose voltage the table does not reach is not checked (a note says so) |
 | `conductors` | each span's conductor from its clamp at the structure out to `reach` (in plan along the solved wire), as solved in the case (the strings' swing included); a bundle subconductor by subconductor |
 | `jumpers` | each jumper with an end on the structure, as solved |
@@ -717,7 +717,7 @@ The ASPRS LAS 1.4 scheme is in [`libraries/lidar-classes/asprs-las-1.4.ohlc`](ht
 
 On a real 25 km line (private data, checked locally), ground built this way from 99.6 million LiDAR points (11.3 million in the utility's ground classes, 22.6 million triangles, about one minute) gave span clearances matching those on the TIN of a commercial program to a median of 2 mm (94 % of 930 spans within 10 cm).
 
-A class may have a display **colour**, `color = "#rrggbb"`; without one, its colour comes from its roles (ground brown, vegetation green, buildings red, water blue, wires yellow…). In the application, Line › Terrain › Survey data › **Class colours…** edits them per class and saves the scheme to a file ([Class colours](lidar-points.md#class-colours)); the scheme used is each user's choice (for a project or every project), so the same point cloud can be read with another scheme (e.g. a utility's own class numbers stored as ASPRS).
+A class may have a display **colour**, `color = "#rrggbb"`; without one, its colour comes from its roles (ground brown, vegetation green, buildings red, water blue, wires yellow…). In the application, Project › Terrain › Survey data › **Class colours…** edits them per class and saves the scheme to a file ([Class colours](lidar-points.md#class-colours)); the scheme used is each user's choice (for a project or every project), so the same point cloud can be read with another scheme (e.g. a utility's own class numbers stored as ASPRS).
 
 ## The terrain surface
 
@@ -736,13 +736,13 @@ How exact the surface is, and where it is not on the safe side:
 
 Orthophotos, maps and DXF drawings kept in the project and drawn under
 the line — **File › Import › Orthophotos or maps…**, **File › Import ›
-DXF drawing…** and **Line › Terrain › Backgrounds** — have a page of
+DXF drawing…** and **Project › Terrain › Backgrounds** — have a page of
 their own: [Backgrounds](backgrounds.md).
 
 ## Terrain surfaces in the project
 
 A project keeps any number of terrain surfaces (TINs) by name; one is
-the ground. **Line › Terrain › Terrain surfaces (TIN)…** — importing,
+the ground. **Project › Terrain › Terrain surfaces (TIN)…** — importing,
 building from the LiDAR, the ground, the checks' surface, rename, export,
 delete, and the `ohl surface` commands — has a page of its own:
 [Terrain surfaces (TIN)](terrain-surfaces.md).

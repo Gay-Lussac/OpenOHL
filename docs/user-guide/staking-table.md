@@ -15,7 +15,7 @@ in `crates/ohl-line/src/staking.rs` (`ohl_line::staking`), the window
 1. Open the project (or a line file) with its structure library and,
    for the ground columns, a terrain surface (the project's active
    surface).
-2. **Line › Structures › Staking table…**. It is computed at once, in the
+2. **Project › Structures › Staking table…**. It is computed at once, in the
    background. After edits, **Run** (bottom left) computes it again; a
    banner says when the line or the ground changed since.
 3. Choose the **Structures** or the **Feet** tab. **Export CSV…** writes

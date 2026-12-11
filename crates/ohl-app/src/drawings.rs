@@ -3213,7 +3213,7 @@ fn plan_background_ui(
                 ),
             )
             .on_hover_text(
-                "Its DXF drawings (Line › Terrain › Backgrounds) straightened along the line like \
+                "Its DXF drawings (Project › Terrain › Backgrounds) straightened along the line like \
                  everything else in the plan, on the layer OHL_BACKGROUND_DRAWINGS, under \
                  everything else",
             );
@@ -3238,7 +3238,7 @@ fn plan_background_ui(
                 ),
             )
             .on_hover_text(format!(
-                "Its orthophotos (Line › Terrain › Backgrounds) resampled along the line at {:.0} dpi, \
+                "Its orthophotos (Project › Terrain › Backgrounds) resampled along the line at {:.0} dpi, \
                  under a {:.0} % white veil (the template's [plan_background]); SVG, PDF and \
                  PNG (DXF has no images)",
                 b.dpi,
@@ -3263,7 +3263,7 @@ fn plan_background_ui(
                 egui::Checkbox::new(&mut on, "the project's drawings under the key map"),
             )
             .on_hover_text(
-                "Its DXF drawings (Line › Terrain › Backgrounds) around the route, north up, thin, \
+                "Its DXF drawings (Project › Terrain › Backgrounds) around the route, north up, thin, \
                  under the route in the small map (the template's [key_map] drawings)",
             );
         if r.changed() {
@@ -3278,7 +3278,7 @@ fn plan_background_ui(
                 egui::Checkbox::new(&mut on, "the project's orthophotos under the key map"),
             )
             .on_hover_text(format!(
-                "Its orthophotos (Line › Terrain › Backgrounds) around the route, north up, under a \
+                "Its orthophotos (Project › Terrain › Backgrounds) around the route, north up, under a \
                  {:.0} % white veil (the template's [key_map] orthophoto, veil); SVG, PDF and PNG",
                 k.veil * 100.0
             ));

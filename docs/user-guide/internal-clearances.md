@@ -70,7 +70,7 @@ What a rule takes, ticked in the rule:
 - **string ends**: each string's live end (its wire point, as solved) —
   only on a string with live shapes: without them the wire point is the
   conductor's clamp, already measured with the conductor;
-- **shapes**: the live fittings on the strings (Line › Structures ›
+- **shapes**: the live fittings on the strings (Project › Structures ›
   **String shapes**, or the **String builder**: [Volumes on the
   strings](structure-library.md#volumes-on-the-strings)), placed on the
   solved string.
@@ -183,7 +183,7 @@ give their own voltages and weather cases besides (*2 Rules*).
 
 The **wind study** of a structure: a wind study may give a structure
 another wind than the weather case for the conductors' distances to it
-(Line › Structures, column *wind study Pa*, or the structure's Local
+(Project › Structures, column *wind study Pa*, or the structure's Local
 conditions: [A wind study per
 structure](weather.md#a-wind-study-per-structure)). It is taken only
 with **Use local conditions** ticked.
@@ -250,7 +250,7 @@ hold the same rule: an `[[internal_rule]]` table.
 | Name | `name` | — | "rule n" | the rule's name in the results |
 | Weather cases | `cases` | names (`*` `?`) | every case | the cases the rule applies in |
 | Voltages | `voltages` | kV | every voltage | only the parts of these nominal voltages (earth wires never) |
-| Insulation | `insulation` | `"low"`, `"high"` | any | only the parts of systems of that insulation level (Line › Sections › Electrical systems, column *insulation*; a system that gives none is high) |
+| Insulation | `insulation` | `"low"`, `"high"` | any | only the parts of systems of that insulation level (Project › Sections › Electrical systems, column *insulation*; a system that gives none is high) |
 | Parts: conductors | `conductors` | — | true | the conductors near the structure, out to the reach |
 | Parts: jumpers | `jumpers` | — | true | the jumpers with an end at the structure |
 | Parts: string ends | `string_ends` | — | true | the strings' live ends (on strings with live shapes) |

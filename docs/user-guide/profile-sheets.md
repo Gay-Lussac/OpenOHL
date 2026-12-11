@@ -264,7 +264,7 @@ or a role of the template's `[roles]` or the usual ones — new, existing,
 to remove …): its pens. Each other project line drawn with it: its role,
 its label (`{name}`, `{voltage}`) and **×**; **Add a project line…**
 adds one (role *existing*). Without other project lines: *No other
-project line (Versions › Project lines)*.
+branch (Versions › Branches)*.
 
 **More of the template** — the template's own options, over its values:
 

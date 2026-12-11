@@ -84,15 +84,15 @@ pub enum Panel {
     Loads,
     /// Bill of materials › Wires.
     BillOfMaterials,
-    /// Line › Structures › Staking table (2026-11-14).
+    /// Project › Structures › Staking table (2026-11-14).
     Staking,
     /// Checks › Wire clearances › Show results (a page until 2026-10-27).
     Clearances,
-    /// Line › Structures › Spot structures.
+    /// Project › Structures › Spot structures.
     Spot,
-    /// Line › Structures › String builder (2026-10-31).
+    /// Project › Structures › String builder (2026-10-31).
     StringBuilder,
-    /// Line › Structures › Load cases per group (2026-11-15).
+    /// Project › Structures › Load cases per group (2026-11-15).
     StructureGroups,
 }
 

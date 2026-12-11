@@ -9,13 +9,13 @@ table and the crew's sagging table.
 
 1. Choose **View › Fit views**: the 3D view and the plan show the whole
    line again.
-2. Choose **Line › Sections › Display options** and tick **Sag** in the
+2. Choose **Project › Sections › Display options** and tick **Sag** in the
    **Profile** column. Click outside the menu to close it. Each span's
    sag is written at mid-span in the profile.
 
    ![The profile with each span's sag](../images/tutorial/tutorial-profile-sags.png)
 
-3. Choose **Line › Sections › Sections table**. Scroll it to the right:
+3. Choose **Project › Sections › Sections table**. Scroll it to the right:
    **H [kN]** and **Max sag [m]** give each section's tension and
    largest sag in the weather cases shown (*everyday / max
    temperature*). Close the table (its tab's **×**).

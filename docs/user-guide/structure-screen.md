@@ -159,7 +159,7 @@ the log:
 **Open in OHL-Structure… on a placed structure** (its properties) also hands over that
 place's loads ([Started for a placed
 structure](structure-app.md#started-for-a-placed-structure)): the line
-application computes the loads of the line's load cases (Line › Criteria › Load
+application computes the loads of the line's load cases (Project › Criteria › Load
 cases) at that structure in the background and writes them beside the
 structure file (`<name>.<structure>.line-values.json`); while the
 structure application is open, a change of the line (once it has stayed
@@ -174,7 +174,7 @@ structure of the same type while one is open says so.
 
 ## A structure type on its own
 
-`ohl-design pylon.ohls`, **File › Open** (choose a `.ohls`) or the start page's recent files open a structure type file without a line: its editor is the whole window — the structure screen and the file's fields (**Fields**), **Save** (⌘S), the other types of its folder in the list, **Open this type in OHL-Structure…** for its body. The insulator assemblies of its folder (and of an `Insulators` folder there) are those its strings may take. Which angle means ahead is yours for files opened alone (at the top, remembered on this computer); a project has its own (Line › Structures › Angles around structures). Unsaved changes are asked about before another file opens. In a project, the same editor is the Structure library page, and **Strings and points…** opens a structure's type in it; what the type gives — its points, strings and wire points, with their descriptions — comes into the line with every structure of that type.
+`ohl-design pylon.ohls`, **File › Open** (choose a `.ohls`) or the start page's recent files open a structure type file without a line: its editor is the whole window — the structure screen and the file's fields (**Fields**), **Save** (⌘S), the other types of its folder in the list, **Open this type in OHL-Structure…** for its body. The insulator assemblies of its folder (and of an `Insulators` folder there) are those its strings may take. Which angle means ahead is yours for files opened alone (at the top, remembered on this computer); a project has its own (Project › Structures › Angles around structures). Unsaved changes are asked about before another file opens. In a project, the same editor is the Structure library page, and **Strings and points…** opens a structure's type in it; what the type gives — its points, strings and wire points, with their descriptions — comes into the line with every structure of that type.
 
 Everything changes the file as edited: **Save** writes it (the line follows), **Discard** drops the changes.
 

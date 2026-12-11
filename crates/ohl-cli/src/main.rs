@@ -636,7 +636,7 @@ struct LineArgs {
     #[arg(long)]
     plugin: Vec<PathBuf>,
     /// The structures in the wire solve for this run, over the line's
-    /// setting (Line › Criteria › Calculation options; in active
+    /// setting (Project › Criteria › Calculation options; in active
     /// development): rigid (calculation level 2) or linear (level 3: each
     /// structure with a model, or a pole with an elasticity, a linear
     /// stiffness at its attachment points). At level 3 the weather cases

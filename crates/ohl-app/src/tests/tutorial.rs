@@ -489,7 +489,7 @@ fn the_tutorial_builds_a_first_line() {
         assert_eq!(r.model.cases.len(), 5);
         assert!(r.model.ground.is_none());
     }
-    // The ground: Line › Terrain › Terrain surfaces (TIN)… › Import… — a
+    // The ground: Project › Terrain › Terrain surfaces (TIN)… › Import… — a
     // native file dialog: the survey beside the project imported as the
     // button does (surfaces::Action::Import).
     crate::tests::line_menu(&mut h, "Terrain");
@@ -684,7 +684,7 @@ fn the_tutorial_builds_a_first_line() {
     // The 3D view fitted to the first structures.
     shot_view(&mut h, "structures-3d");
 
-    // Chapter 4: Line › Structures › Display options: Wire points (label,
+    // Chapter 4: Project › Structures › Display options: Wire points (label,
     // set) ticked for the 3D view (the menu stays open).
     crate::tests::line_menu(&mut h, "Structures");
     h.get_by_label_contains("Display options").hover();
@@ -1013,14 +1013,14 @@ fn the_tutorial_builds_a_first_line() {
     }
     click(&mut h, "View");
     click_entry(&mut h, "Fit views");
-    // Line › Sections › Display options: Sag ticked for the Profile.
+    // Project › Sections › Display options: Sag ticked for the Profile.
     crate::tests::line_menu(&mut h, "Sections");
     h.get_by_label_contains("Display options").hover();
     h.run();
     click(&mut h, "Sag in Profile");
     close_menus(&mut h);
     shot_profile(&mut h, "profile-sags");
-    // Line › Sections › Sections table.
+    // Project › Sections › Sections table.
     crate::tests::line_menu(&mut h, "Sections");
     click(&mut h, "Sections table");
     // Scrolled sideways to the results (the wheel over the table).
@@ -1228,7 +1228,7 @@ fn the_tutorial_builds_a_first_line() {
     h.state_mut().ready().unwrap().string_checks.open = false;
     h.run();
 
-    // Chapter 9 (2026-11-15): T2 clicked (Select held); Line ›
+    // Chapter 9 (2026-11-15): T2 clicked (Select held); Project ›
     // Structures › Load cases per group…: New group "suspension", rule
     // type starter-suspension, everyday and wind ticked. The suspension
     // structures take those two, the others (in no group) every case; a

@@ -64,7 +64,7 @@ Options:
 
 ### LandXML
 
-`landxml` writes each route as an `Alignment` — `CoordGeom` straight lines between its alignment points (or its structures, for a route without an alignment), stationing from 0, and a `Profile` with the heights of those points — and every structure as a `CgPoint` named by its id (`code`: its type). Points are northing, easting, elevation, in metres; a coordinate system `EPSG:<code>` is written as `CoordinateSystem`. Terrain surfaces are written and read apart (Line › Terrain › Terrain surfaces).
+`landxml` writes each route as an `Alignment` — `CoordGeom` straight lines between its alignment points (or its structures, for a route without an alignment), stationing from 0, and a `Profile` with the heights of those points — and every structure as a `CgPoint` named by its id (`code`: its type). Points are northing, easting, elevation, in metres; a coordinate system `EPSG:<code>` is written as `CoordinateSystem`. Terrain surfaces are written and read apart (Project › Terrain › Terrain surfaces).
 
 ### IFC
 
@@ -452,4 +452,4 @@ choice, sets and keys, what appears in both with its key, the ids given,
 the library files written, the notes — then writes it (not with
 `--dry-run`) and says whether the project's wire library loads.
 
-Terrain (TIN) and point clouds are imported apart, also from File: **Import › Terrain surface (TIN)…** (Line › Terrain › Terrain surfaces) and **Import › LiDAR points (LAS/LAZ)…**.
+Terrain (TIN) and point clouds are imported apart, also from File: **Import › Terrain surface (TIN)…** (Project › Terrain › Terrain surfaces) and **Import › LiDAR points (LAS/LAZ)…**.

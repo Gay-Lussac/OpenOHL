@@ -1,6 +1,6 @@
 # Wire colours from a plugin
 
-*Built, in active development (not approved yet).* **Line › Sections ›
+*Built, in active development (not approved yet).* **Project › Sections ›
 Wire colours from a plugin…** in OHL-Design (2026-10-27): a plugin in use
 that suggests wire colours — a utility's colour table by owner, voltage,
 frequency and phase, for example — gives a colour for each **circuit

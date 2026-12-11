@@ -106,7 +106,7 @@ length — before stringing; once strung it hangs where the solve puts it.*
 |---|---|---|---|---|
 | **User guide ↗**, **Strings** (?) | — | — | — | This section; the (?) says what a string is. |
 | **string** and **×** | — | its label (`S…`); its length shown beside it | unique on the structure | Its label; **×** takes the string away with the wire point it makes (and what hangs from that). |
-| **library label** (a project with insulator assemblies) | — | its entry, else *(given here)* | the insulator assemblies (Line › Structures › Insulator assemblies table) | Its length, weight, wind area and stiffness are taken from the assembly; a tension assembly makes a strain clamp. *(given here)*: its own values (a library label given to it when applied). |
+| **library label** (a project with insulator assemblies) | — | its entry, else *(given here)* | the insulator assemblies (Project › Structures › Insulator assemblies table) | Its length, weight, wind area and stiffness are taken from the assembly; a tension assembly makes a strain clamp. *(given here)*: its own values (a library label given to it when applied). |
 | **description** | — | empty | free text | Shown in Properties and the Strings table. |
 | **hangs from** (?) (a post: **stands on**) | — | the point clicked | the structure's attachment points and new points; the bottom of another string | Choosing another keeps its length and angles: its wire point, and what hangs below it, moves along. |
 | **ends at** (?) | — | its own wire point | its own; another wire point of the structure | Ending where one string ends already makes two strings to one wire point (a V: both keep their lengths, the point where they meet moves); refused, with the reason, where the legs cannot meet. |
@@ -164,7 +164,7 @@ of the first section of a line.
 | **calculation** | — | Initial, FE (new) | Initial / After creep / After load / larger sag of both; RS (ruling span) or FE (finite elements) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method); [ruling span](../theory/sagtension.md#tension-sections), [finite elements](../theory/wirefe.md#sections-sagging-and-clamping)). A later condition sags it more (creep); FE takes each span and string as they are. |
 | **system** | — | *(from the jumpers, or earthed)* | the line's electrical systems | Its voltage and currents for the fields and the electrical clearances. For the whole conductor path. |
 | **bundle**, and with 2 or more **m apart**, **°** | wires, m, ° | 1; 0.4 m; 0° | 1 – 8 | The subconductors and their spacing and rotation: more subconductors carry more weight, ice and wind (sags and loads), and change the surface gradient and the fields ([On a bundle](../theory/line-objects.md#on-a-bundle)). |
-| **status** | — | in the blocks | **in the blocks**, **clipped in** | **In the blocks**: the wire rolls over the suspension clamps in every weather case (frictionless sheaves, or one horizontal tension in all spans, as Line › Criteria › Calculation options say); a structure moved sags it again. **Clipped in**: each span keeps its unstressed length (switching works them out from the stringing); a structure moved changes the spans next to it and the strings swing to balance them ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
+| **status** | — | in the blocks | **in the blocks**, **clipped in** | **In the blocks**: the wire rolls over the suspension clamps in every weather case (frictionless sheaves, or one horizontal tension in all spans, as Project › Criteria › Calculation options say); a structure moved sags it again. **Clipped in**: each span keeps its unstressed length (switching works them out from the stringing); a structure moved changes the spans next to it and the strings swing to balance them ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
 | **sagged to** (in the blocks) | — | a tension | **a tension**, **a sag**, **a catenary constant** | What the stringing gives ([Tension criteria](../theory/sagtension.md#tension-criteria)); switching starts from 20 kN, 10 m or 1 500 m. A catenary constant is H / w, the same in every span. |
 | **at condition** | — | Initial | Initial, After creep, After load | The condition the value holds in. After creep or load the initial stringing is worked back from it (about 10 solves of the section, once: 0.1–1 s), so the initial tension and the loads on the structures are higher than the value given ([Stringing given at a final condition](../theory/sagtension.md#stringing-given-at-a-final-condition)). |
 | **horizontal tension** / **sag** / **catenary constant**, **at** | kN / m / m, °C | 20 kN; 20 °C (new) | any (a positive value solves) | The value and the temperature it holds at, in still air with the strings plumb. A higher tension (a smaller sag, a larger constant): smaller sags everywhere, more clearance to the ground, higher loads on the structures. |
@@ -365,25 +365,36 @@ Escape cancels every one of these windows.
 
 ## Go to structure
 
-![The Go to structure window: a list of the structures with their types, Go and Cancel](../images/tools/tool-goto.png)
+![The Go to structure window: the search field (search: number, type or route), the list of the structures with their types and routes, Go and Cancel](../images/tools/tool-goto.png)
 
 **What it is for.** Go to structure brings the views to a structure you
-choose from a list, and selects it. It changes nothing.
+find by its number, type or route, or choose from a list, and selects it.
+It changes nothing.
 
 **How to use it**
 
 1. Press **G** (or hold the tool, slot 4 of the default hotbar, and
    click in the 3D view; or Edit › Go to structure…). The window opens
-   on the structure clicked or selected, else on the line's first one.
-2. Choose the structure in the list (each with its type).
+   on the structure clicked or selected, else on the line's first one,
+   the keyboard in its search field.
+2. Type the structure's number (*T112*, or part of it: *112*), its type
+   (*DA 40*) or, in a project of several routes, its route: the list keeps
+   what matches, the structure whose number is what you typed first, and
+   the first match is chosen. Or choose the structure in the list.
 3. **Go** (Enter): it is selected, the 3D camera comes within 150 m of
    it and the plan is centred on it. **Cancel** (Escape) closes the
    window.
 
+**Decision (2026-12-11):** "also the go to tool should have a search
+option where we can enter a pylon number in addition to the current list
+in case projects get too big" — a search field above the list, filtering
+it as you type.
+
 | Control | Default | Allowed | What it does |
 |---|---|---|---|
 | **User guide ↗** | — | — | This section. |
-| the structure list (each with its type) | the structure clicked or selected, else the line's first | the line's structures | The structure to go to. |
+| **search** (*search: number, type or route*) | empty: every structure listed | any text | Keeps in the list the structures whose number, type or route (with several routes) contains it, upper or lower case alike; the first match is chosen. *n structure(s) match* below it; *No structure matches "…"* in red when none does — **Go** and Enter are then greyed out. |
+| the structure list (each with its type; with several routes, its routes) | the structure clicked or selected, else the line's first (with a search: its first match) | the structures matching the search | The structure to go to. |
 | **Go** (Enter) | — | — | Selects it; the 3D camera comes within 150 m of it, the plan is centred on it. Nothing in the line changes. |
 | **Cancel** (Escape) | — | — | Closes the window. |
 

@@ -675,7 +675,7 @@ impl PlanView {
         let line = &model.line;
         let cull = Cull::new(rect, c, scale, 20.0);
         // Each section in each of its display cases, coloured and
-        // coded as Line › Sections › Display options say.
+        // coded as Project › Sections › Display options say.
         // (Only what is in view; a far view's points crowded into a
         // pixel drawn once.)
         let shapes = model.shapes_shown_ref(case);

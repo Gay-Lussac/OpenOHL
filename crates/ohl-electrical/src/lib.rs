@@ -113,7 +113,7 @@ pub fn run(
     }
     if !line.sections.iter().any(|s| s.system.is_some()) {
         notes.push(
-            "no section carries a system's phase: assign the systems (Line › Sections › Electrical systems) to get circuits"
+            "no section carries a system's phase: assign the systems (Project › Sections › Electrical systems) to get circuits"
                 .into(),
         );
     }

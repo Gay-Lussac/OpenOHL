@@ -595,7 +595,7 @@ impl Line {
         let named = r.named();
         let Some(state) = &r.state else {
             return Some(instead(format!(
-                "{named} not solved yet: structures as drawn (Line › Criteria › Calculation \
+                "{named} not solved yet: structures as drawn (Project › Criteria › Calculation \
                  options: Solve)"
             )));
         };
@@ -651,7 +651,7 @@ impl Line {
                 }
             }
             ReferenceStatus::Stale(why) => instead(format!(
-                "{named} out of date ({why}): structures as drawn — solve it again (Line › \
+                "{named} out of date ({why}): structures as drawn — solve it again (Project › \
                  Criteria › Calculation options)"
             )),
             ReferenceStatus::SetAside(why) => {

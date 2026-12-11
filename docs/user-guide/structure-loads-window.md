@@ -46,7 +46,7 @@ folds out the method and a drawing of the loads at a structure point.
 
 ## 2 Load cases
 
-The load case file of the project (Line › Structures › **Load cases…**,
+The load case file of the project (Project › Structures › **Load cases…**,
 with the **Load cases library…** button) and every case in it, with:
 
 - its weather case;
@@ -57,7 +57,7 @@ with the **Load cases library…** button) and every case in it, with:
   [Load cases library](load-case-library.md)), the structures a case goes
   to in its *Applies to* or in the groups;
 - its **state**: *computed on Run*; *not computable: no weather case "…"
-  in the project* (in the error colour — add the weather case in Line ›
+  in the project* (in the error colour — add the weather case in Project ›
   Criteria › Weather cases, or with the library's **Add the default
   cases…**, which adds the default weather cases the default load cases
   name, see below); *taken by no structure* (e.g. the 60 N/m ice of the
@@ -70,7 +70,7 @@ at once, without opening the project again (reported 2026-11-15).
 
 ## 3 Structure groups
 
-The groups of Line › Structures › [Load cases per group](load-cases-per-group.md),
+The groups of Project › Structures › [Load cases per group](load-cases-per-group.md),
 each with:
 
 - a **run** tick (ticked by default): unticked, the structures it holds
@@ -145,7 +145,7 @@ previous results stay.
 
 The footer's **Structures flexible (level 3)** (built, in active
 development) follows the line's [structures in the wire
-solve](calculation-level.md) (Line › Criteria › Calculation options:
+solve](calculation-level.md) (Project › Criteria › Calculation options:
 ticked when the line says *linear stiffness*); ticked or unticked here
 it sets this window's runs only — kept with the project's setup, its
 hover saying the line's choice — until ticked back to the line's. It

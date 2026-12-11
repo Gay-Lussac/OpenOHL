@@ -4,7 +4,7 @@
 
 //! **Weather case groups** (decided 2026-10-25): a name, a description and
 //! a few weather cases, kept in the weather case file beside the cases
-//! (`[[group]]`, [`ohl_weather::CaseGroup`]); made in Line › Criteria › Weather
+//! (`[[group]]`, [`ohl_weather::CaseGroup`]); made in Project › Criteria › Weather
 //! case groups…, picked as one in the checks' case lists (a group's button adds its cases). Since
 //! 2026-11-03 groups are only that: named lists of cases for picking
 //! several at once. The structures' and sections' groups (and the checks'
@@ -169,7 +169,7 @@ pub fn with_groups(text: &str, groups: &[CaseGroup]) -> Result<String, String> {
     Ok(out)
 }
 
-/// Line › Criteria › Weather case groups…: the groups as edited.
+/// Project › Criteria › Weather case groups…: the groups as edited.
 #[derive(Debug, Default)]
 pub struct GroupsWindow {
     /// Shown.

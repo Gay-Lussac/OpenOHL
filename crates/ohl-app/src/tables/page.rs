@@ -1601,7 +1601,7 @@ fn weather_cases_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
                         crate::menu::file_label(model, p)
                     ),
                     None if weather_path(model).is_some() => "The project uses a default case (15 °C): add cases here (+ Add row), Apply keeps them in the project".into(),
-                    None => "The model uses a default case (15 °C): make a case file in Line › Criteria › Weather cases library and choose Use for the model".into(),
+                    None => "The model uses a default case (15 °C): make a case file in Project › Criteria › Weather cases library and choose Use for the model".into(),
                 })
                 .small()
                 .weak(),
