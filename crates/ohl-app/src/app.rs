@@ -31,7 +31,7 @@ pub(crate) mod stop_hosting;
 mod structure_edit;
 mod tool_use;
 mod viewer;
-mod windows;
+pub(crate) mod windows;
 pub(crate) use clearance_panel::*;
 pub(crate) use edits::*;
 use menu_bar::*;
@@ -210,6 +210,9 @@ pub struct Ready {
     pub xsections: crate::xsection::CrossSections,
     /// The "Go to structure" window, when open: the structure chosen.
     pub goto: Option<String>,
+    /// Its search: a structure's number, type or route, typed
+    /// (decided 2026-12-11: projects too big for the list alone).
+    pub goto_search: String,
     /// What the last edit did (or why it was not done: `true`).
     pub status: Option<(String, bool)>,
     /// A deletion waiting for its confirmation: what it takes with it, and
@@ -528,6 +531,7 @@ impl Ready {
             profile: ProfileView::default(),
             xsections: crate::xsection::CrossSections::default(),
             goto: None,
+            goto_search: String::new(),
             status: None,
             confirm: None,
             editor: None,

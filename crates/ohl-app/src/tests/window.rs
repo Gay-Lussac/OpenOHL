@@ -565,4 +565,80 @@ fn g_goes_to_a_structure() {
         assert_eq!(cam.target, f);
         assert!(cam.distance <= 150.0);
     }
+    // The search (decided 2026-12-11): the keyboard is in it; a number
+    // typed and Enter goes to it; no match is said and Enter goes nowhere.
+    key(&mut harness, egui::Key::G);
+    harness.run();
+    harness.get_by_label("Go to structure");
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::Text("t4".into()));
+    harness.run();
+    harness.run();
+    assert_eq!(harness.state_mut().ready().unwrap().goto_search, "t4");
+    assert_eq!(
+        harness.state_mut().ready().unwrap().goto.as_deref(),
+        Some("T4")
+    );
+    key(&mut harness, egui::Key::Enter);
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.goto.is_none());
+    assert_eq!(r.selection, Selection::Structure("T4".into()));
+    key(&mut harness, egui::Key::G);
+    harness.run();
+    harness
+        .input_mut()
+        .events
+        .push(egui::Event::Text("zz9".into()));
+    harness.run();
+    harness.run();
+    assert!(
+        harness
+            .query_by_label("No structure matches \"zz9\"")
+            .is_some()
+    );
+    key(&mut harness, egui::Key::Enter);
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.goto.is_some(), "no match: Enter goes nowhere");
+    assert_eq!(r.selection, Selection::Structure("T4".into()));
+}
+
+/// The Go to window's search (decided 2026-12-11): a structure's number,
+/// type or route, anywhere, case-insensitive; the exact number first; the
+/// routes shown when the project has several.
+#[test]
+fn go_to_searches_numbers_types_and_routes() {
+    use crate::app::windows::goto_matches;
+    let structures = [
+        ("T1", Some("DA 40")),
+        ("T10", Some("TA 30")),
+        ("T11", None),
+        ("P1", Some("Portal")),
+    ];
+    let routes: std::collections::BTreeMap<String, Vec<String>> = [
+        ("T1", vec!["north"]),
+        ("T10", vec!["north", "south"]),
+        ("T11", vec!["south"]),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.into_iter().map(String::from).collect()))
+    .collect();
+    let ids = |show: bool, search: &str| -> Vec<String> {
+        goto_matches(structures.iter().copied(), &routes, show, search)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
+    };
+    assert_eq!(ids(true, "").len(), 4);
+    assert_eq!(ids(true, "t1"), ["T1", "T10", "T11"]);
+    assert_eq!(ids(true, "T10"), ["T10"]);
+    assert_eq!(ids(true, "1"), ["T1", "T10", "T11", "P1"]);
+    assert_eq!(ids(true, "p1"), ["P1"], "the exact number first");
+    assert_eq!(ids(true, "portal"), ["P1"]);
+    assert_eq!(ids(true, "SOUTH"), ["T10", "T11"]);
+    assert!(ids(false, "south").is_empty(), "routes only when shown");
+    assert!(ids(true, "zz").is_empty());
+    let labels = goto_matches(structures.iter().copied(), &routes, true, "t10");
+    assert_eq!(labels[0].1, "T10  (TA 30)  · routes north, south");
 }
