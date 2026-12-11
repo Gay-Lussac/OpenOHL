@@ -11,6 +11,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ohl_core::units::UnitSystem;
 
 mod analysis_run;
+mod bench_route_merge;
 mod clearance_run;
 mod code_run;
 mod cost_run;
