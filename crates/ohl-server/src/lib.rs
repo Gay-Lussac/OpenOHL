@@ -578,6 +578,27 @@ pub fn execute_checked(
     })
 }
 
+/// [`execute_checked`] giving, on success, what the session's unit
+/// replaced in memory ([`ohl_session::Held`]): the network server puts it
+/// back when its own unit's commit fails (O17, C3's question 17).
+pub fn execute_checked_held(
+    session: &mut Session,
+    user: &str,
+    line: &str,
+    op: &Op,
+    check: impl FnOnce(&mut Session, &Applied) -> Result<(), SessionError>,
+) -> Result<(Option<Applied>, ohl_session::Held), SessionError> {
+    session.atomically_held(|s| {
+        s.with_line(line, |s| {
+            let applied = run(s, user, op)?;
+            if let Some(a) = &applied {
+                check(s, a)?;
+            }
+            Ok(applied)
+        })
+    })
+}
+
 fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, SessionError> {
     Ok(match op {
         Op::Do { command } => Some(session.apply(user, command.clone())?),

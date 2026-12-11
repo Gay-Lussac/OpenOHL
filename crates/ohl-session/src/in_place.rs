@@ -190,6 +190,78 @@ pub(crate) fn revert(
     }
 }
 
+impl Session {
+    /// Puts back what the command of journal `j` changed in the line worked
+    /// on (O17, C3's question 17): [`revert`], then the wind sides kept
+    /// brought back by the update an edit makes (the line's objects as the
+    /// command left them taken as "before"), and the index by place
+    /// brought back for the objects it changed — the same as the project
+    /// read again, at the cost of the command (tested against a whole
+    /// reading, `in_place_tests`).
+    pub(crate) fn put_back_journal(&mut self, j: Journal) {
+        let changed: Vec<(Kind, String)> = j.objects.iter().map(|(k, _)| k.clone()).collect();
+        let mut sides = self.sides.take();
+        // The line's objects as the command left them, and the sections
+        // whose ends may move (as the command found them).
+        let mut after: Vec<(Of, String, Was)> = Vec::new();
+        let mut moved: BTreeSet<String> = BTreeSet::new();
+        let moved_by =
+            |moved: &mut BTreeSet<String>, index: &LineIndex, items: &[(Of, String, Was)]| {
+                for (of, id, _) in items {
+                    match of {
+                        Of::Section => {
+                            moved.insert(id.clone());
+                        }
+                        Of::Structure => moved
+                            .extend(index.referrers_of(Of::Structure, id, Of::Section).cloned()),
+                        _ => {}
+                    }
+                }
+            };
+        if sides.is_some() && !j.items.is_empty() {
+            let index = self.index.get_or_insert_with(|| LineIndex::of(&self.line));
+            after = j
+                .items
+                .iter()
+                .map(|(of, id, _)| {
+                    let at = index.position(*of, id);
+                    (
+                        *of,
+                        id.clone(),
+                        at.and_then(|k| index.get(&self.line, *of, id).map(|x| (x, k))),
+                    )
+                })
+                .collect();
+            moved_by(&mut moved, index, &after);
+        }
+        let touched_sides = j.sides || !j.items.is_empty();
+        revert(
+            &mut self.objects,
+            &mut self.line,
+            &mut self.index,
+            &mut self.spatial,
+            j,
+        );
+        if let Some(kept) = &mut sides
+            && touched_sides
+            && !after.is_empty()
+        {
+            let index = self.index.get_or_insert_with(|| LineIndex::of(&self.line));
+            moved_by(&mut moved, index, &after);
+            kept.update(
+                &self.line,
+                index,
+                &moved,
+                after
+                    .iter()
+                    .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+            );
+        }
+        self.sides = sides;
+        self.places_changed(&changed);
+    }
+}
+
 /// The next place among the objects of `kind` (after the last).
 pub(crate) fn next_ord(objects: &Objects, kind: Kind) -> i64 {
     objects
