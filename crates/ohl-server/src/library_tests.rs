@@ -430,3 +430,166 @@ fn country_libraries_on_the_server() {
     assert!(e.contains("built"), "{e}");
     drop(server);
 }
+
+/// The wire file of the pins test: Drake (the line's wire) of diameter
+/// `drake`, the spare wire (used by nothing) of diameter `spare`, and
+/// `extra` more wires used by nothing.
+fn wires(drake: &str, spare: &str, extra: usize) -> String {
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../libraries/cables/acsr-examples.ohlw"),
+    )
+    .unwrap();
+    let at = text.find("[[cable]]").unwrap();
+    let entry = &text[at..];
+    let mut out = format!("{}{}", &text[..at], entry.replace("1.108 in", drake));
+    out.push_str(&format!(
+        "\n{}",
+        entry
+            .replace(DRAKE, "spare-wire")
+            .replace("1.108 in", spare)
+    ));
+    for k in 0..extra {
+        out.push_str(&format!(
+            "\n{}",
+            entry.replace(DRAKE, &format!("extra-{k}"))
+        ));
+    }
+    out
+}
+
+/// O17, C3's question 20: Update library pins changing no library entry
+/// in use goes in place (the model's tiles, results, exports and
+/// restricted views kept; the libraries' files read again when next
+/// needed), one changing an entry in use at large as before — random
+/// releases (the spare wire changed, a wire added, the line's own wire
+/// changed), some made to fail at their commit (put back), and after each
+/// the model as the server keeps it compared with the model read again
+/// (`Probe::Compare`: the objects, the line, the uses, the places).
+#[test]
+fn library_pins_in_place_as_the_model_read_again() {
+    let Some(t) = test_network("pins-in-place", 120) else {
+        return;
+    };
+    let a = t.codes[0].clone();
+    let net = Network::connect(&t.url).unwrap();
+    let (mut drake, mut spare, mut extra) = (1108, 1108, 0usize);
+    let file = |drake: u32, spare: u32, extra: usize| {
+        wires(
+            &format!("{}.{:03} in", drake / 1000, drake % 1000),
+            &format!("{}.{:03} in", spare / 1000, spare % 1000),
+            extra,
+        )
+    };
+    let release = |tag: &str, text: String| {
+        lib(
+            &net,
+            "admin",
+            L::PutFile {
+                kind: "cables".into(),
+                file: "acsr.ohlw".into(),
+                text,
+                emergency: true,
+            },
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        lib(
+            &net,
+            "admin",
+            L::Release {
+                kind: "cables".into(),
+                tag: tag.into(),
+                notes: String::new(),
+            },
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    };
+    release("P0", file(drake, spare, extra));
+    let server = Server::start_network(local("abcd2352"), net_options(&t.url)).unwrap();
+    let bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let pins = Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: None,
+    };
+    let stats = || -> serde_json::Value {
+        serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap()).unwrap()
+    };
+    let mut id = 1;
+    ask(&bob, id, &a, "main", pins.clone()).unwrap();
+    server
+        .probe(crate::network::Probe::Compare(a.clone()))
+        .unwrap_or_else(|e| panic!("the first pins: {e}"));
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    let mut next = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    // The line's own wire changed since the pins last moved.
+    let mut in_use_changed = false;
+    let (mut in_place, mut at_large, mut not_kept) = (0, 0, 0);
+    for k in 1..=16 {
+        match next(4) {
+            0 => {
+                drake += 1;
+                in_use_changed = true;
+            }
+            1 => spare += 1,
+            _ => extra += 1,
+        }
+        release(&format!("P{k}"), file(drake, spare, extra));
+        let fail = next(4) == 0;
+        if fail {
+            server.probe(crate::network::Probe::FailNextCommit).unwrap();
+        }
+        let libs_before = stats()["libs_rev"][&a].as_u64().unwrap();
+        id += 1;
+        let r = ask(&bob, id, &a, "main", pins.clone());
+        server
+            .probe(crate::network::Probe::Compare(a.clone()))
+            .unwrap_or_else(|e| panic!("step {k} (failed: {fail}): {e}"));
+        let s = stats();
+        let went: Vec<bool> = serde_json::from_value(s["pins_in_place"].clone()).unwrap();
+        if fail {
+            assert!(
+                matches!(&r, Err(e) if e.contains("not kept")),
+                "step {k}: {r:?}"
+            );
+            let put: Vec<bool> = serde_json::from_value(s["not_kept_put_back"].clone()).unwrap();
+            assert_eq!(put.last(), Some(&true), "step {k}: put back");
+            not_kept += 1;
+            continue;
+        }
+        r.unwrap_or_else(|e| panic!("step {k}: {e}"));
+        assert_eq!(
+            went.last(),
+            Some(&!in_use_changed),
+            "step {k}: in place only when no entry in use changed"
+        );
+        assert!(
+            s["libs_rev"][&a].as_u64().unwrap() > libs_before,
+            "step {k}: the libraries' files read again when next needed"
+        );
+        // In place: no tile of the model made stale; at large: every one.
+        let tiles = s["last_change_tiles"].as_u64().unwrap();
+        assert_eq!(tiles == 0, !in_use_changed, "step {k}: {tiles} tiles");
+        if in_use_changed {
+            at_large += 1;
+        } else {
+            in_place += 1;
+        }
+        in_use_changed = false;
+    }
+    eprintln!("{in_place} in place, {at_large} at large, {not_kept} not kept (put back)");
+    assert!(in_place >= 3 && at_large >= 1 && not_kept >= 1);
+    drop(bob);
+    server.stop();
+    drop(t);
+}

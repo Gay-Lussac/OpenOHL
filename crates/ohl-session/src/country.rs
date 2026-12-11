@@ -117,6 +117,34 @@ pub fn entries(file: &str, text: &str) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
+/// The version of what library file `file` holding `text` says outside
+/// its entries ([`entries`]): its format, its version, any setting of the
+/// file as a whole — SHA-256 of the file's values written canonically with
+/// its lists of entries left out. A file that is one entry has nothing
+/// outside it (the version of nothing). The engine reads a file's entries
+/// with what it says outside them, so a change there may change every
+/// entry of the file (O17, C3's question 20: Update library pins in place).
+pub fn outside_entries(file: &str, text: &str) -> Result<String, String> {
+    let mut table: toml::Table =
+        toml::from_str(text).map_err(|e| format!("{file}: not TOML: {e}"))?;
+    let nothing = || version_of(&toml::Value::Table(toml::Table::new()));
+    if let Some(toml::Value::String(_)) = table.get("id") {
+        return Ok(nothing());
+    }
+    let lists: Vec<String> = table
+        .iter()
+        .filter(|(_, v)| named_list(v).is_some())
+        .map(|(k, _)| k.clone())
+        .collect();
+    if lists.is_empty() {
+        return Ok(nothing());
+    }
+    for k in &lists {
+        table.remove(k);
+    }
+    Ok(version_of(&toml::Value::Table(table)))
+}
+
 /// A file name without its extension.
 pub fn stem(file: &str) -> &str {
     file.rsplit_once('.').map_or(file, |(s, _)| s)
@@ -464,6 +492,26 @@ diameter = "12 mm"
         let c = entries("x.ohlw", &changed).unwrap();
         assert_ne!(a[0].version, c[0].version);
         assert_eq!(a[1].version, c[1].version);
+    }
+
+    /// What a file says outside its entries: its format and version, not
+    /// its entries nor its layout; nothing for a file that is one entry.
+    #[test]
+    fn what_a_file_says_outside_its_entries() {
+        let a = outside_entries("x.ohlw", CABLES).unwrap();
+        let entry_changed = CABLES.replace("r = 1.5", "r = 1.6");
+        assert_eq!(a, outside_entries("x.ohlw", &entry_changed).unwrap());
+        let added = format!("{CABLES}\n[[cable]]\nid = \"c\"\ndiameter = \"9 mm\"\n");
+        assert_eq!(a, outside_entries("x.ohlw", &added).unwrap());
+        let format = CABLES.replace("version = 1", "version = 2");
+        assert_ne!(a, outside_entries("x.ohlw", &format).unwrap());
+        let one = "id = \"T1\"\nname = \"T\"\n";
+        let other = "id = \"T1\"\nname = \"U\"\n";
+        assert_eq!(
+            outside_entries("t.ohls", one).unwrap(),
+            outside_entries("t.ohls", other).unwrap()
+        );
+        assert!(outside_entries("x", "not = = toml").is_err());
     }
 
     #[test]

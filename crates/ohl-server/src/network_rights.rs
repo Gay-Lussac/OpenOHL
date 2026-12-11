@@ -426,6 +426,102 @@ pub(crate) fn uses_changed(
     out
 }
 
+/// O17, C3's question 20: the library kinds whose entries only sections
+/// and jumpers name, by id — their wires and their span points' and
+/// spreads' objects. Nothing else names them: a structure type names its
+/// insulators, steel sections and bolts (uses the use index does not
+/// see), weather and load cases are the line's as a whole.
+pub(crate) const SECTION_KINDS: [&str; 2] = ["cables", "objects"];
+
+/// O17, C3's question 20: whether Update library pins making `changes`
+/// (kind, file, text — none: removed) in `s`'s main branch changes **no
+/// library entry in use** (`uses`: what each element uses), so that it
+/// goes in place rather than as a change of the libraries at large:
+///
+/// - every file it puts, replaces or removes is of a kind of
+///   [`SECTION_KINDS`], and the kind holds files before and after (none
+///   left, the engine would read the shipped library instead);
+/// - in each such file the entries in use are the same, id and version
+///   ([`ohl_session::country::entries`]), before and after — none added to
+///   it, none taken from it — and where it holds one, what the file says
+///   outside its entries too ([`ohl_session::country::outside_entries`]).
+///
+/// Every section and jumper then reads its entries as before: nothing
+/// solved, drawn or checked changes. A file that cannot be read: no.
+pub(crate) fn pins_change_nothing_in_use(
+    s: &Session,
+    uses: &UsesCache,
+    changes: &[(String, String, Option<String>)],
+) -> bool {
+    use ohl_session::country::{entries, outside_entries};
+    if changes.is_empty()
+        || !changes
+            .iter()
+            .all(|(kind, _, _)| SECTION_KINDS.contains(&kind.as_str()))
+    {
+        return false;
+    }
+    let mut in_use: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+    for used in uses.values() {
+        for (kind, id) in used {
+            if SECTION_KINDS.contains(kind) {
+                in_use.entry(kind).or_default().insert(id.as_str());
+            }
+        }
+    }
+    let none = BTreeSet::new();
+    let kinds: BTreeSet<&str> = changes.iter().map(|(k, _, _)| k.as_str()).collect();
+    for kind in kinds {
+        let Ok(files) = s.library_files(kind) else {
+            return false;
+        };
+        let mut after: BTreeMap<&str, Option<&str>> = files
+            .iter()
+            .map(|(f, t)| (f.as_str(), Some(t.as_str())))
+            .collect();
+        for (k, f, t) in changes {
+            if k == kind {
+                after.insert(f.as_str(), t.as_deref());
+            }
+        }
+        if files.is_empty() || after.values().all(Option::is_none) {
+            return false;
+        }
+        let used = in_use.get(kind).unwrap_or(&none);
+        // A file's entries in use (id, version) and, when it holds one,
+        // what it says outside its entries.
+        let read = |file: &str, text: Option<&str>| -> Option<(Vec<(String, String)>, String)> {
+            let Some(text) = text else {
+                return Some((Vec::new(), String::new()));
+            };
+            let mut mine: Vec<(String, String)> = entries(file, text)
+                .ok()?
+                .into_iter()
+                .filter(|e| used.contains(e.id.as_str()))
+                .map(|e| (e.id, e.version))
+                .collect();
+            mine.sort();
+            let outside = if mine.is_empty() {
+                String::new()
+            } else {
+                outside_entries(file, text).ok()?
+            };
+            Some((mine, outside))
+        };
+        for (k, f, t) in changes {
+            if k != kind {
+                continue;
+            }
+            let was = files.iter().find(|(g, _)| g == f).map(|(_, x)| x.as_str());
+            match (read(f, was), read(f, t.as_deref())) {
+                (Some(a), Some(b)) if a == b => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
 /// Phase 11 (the questions of phase 7, decided conservatively):
 /// the rule of `op` on project line `branch` of a model, branches over a
 /// working set considered — **a commit needs edit only on what it
