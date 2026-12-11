@@ -26,7 +26,53 @@ pub(super) fn goto_key(ctx: &egui::Context, r: &mut Ready) {
             _ => None,
         };
         r.goto = current.or_else(|| r.model.line.structures.first().map(|s| s.id.clone()));
+        r.goto_search.clear();
     }
+}
+
+/// The structures the Go to window lists for `search` (decided
+/// 2026-12-11): each structure (`id`, its type) whose number, type or one
+/// of its `routes` contains the search, case-insensitive (all when it is
+/// empty), in the line's order — the one whose number is the search first.
+/// Each as `(id, label)`: the number, its type, and with `show_routes` its
+/// routes.
+pub(crate) fn goto_matches<'a>(
+    structures: impl Iterator<Item = (&'a str, Option<&'a str>)>,
+    routes: &std::collections::BTreeMap<String, Vec<String>>,
+    show_routes: bool,
+    search: &str,
+) -> Vec<(String, String)> {
+    let search = search.trim().to_lowercase();
+    let mut exact = Vec::new();
+    let mut out = Vec::new();
+    for (id, kind) in structures {
+        let on: &[String] = routes.get(id).map_or(&[], Vec::as_slice);
+        let hit = search.is_empty()
+            || id.to_lowercase().contains(&search)
+            || kind.is_some_and(|t| t.to_lowercase().contains(&search))
+            || (show_routes && on.iter().any(|x| x.to_lowercase().contains(&search)));
+        if !hit {
+            continue;
+        }
+        let mut label = match kind {
+            Some(t) => format!("{id}  ({t})"),
+            None => id.to_owned(),
+        };
+        if show_routes && !on.is_empty() {
+            label.push_str(&format!(
+                "  · {} {}",
+                if on.len() == 1 { "route" } else { "routes" },
+                on.join(", ")
+            ));
+        }
+        if !search.is_empty() && id.to_lowercase() == search {
+            exact.push((id.to_owned(), label));
+        } else {
+            out.push((id.to_owned(), label));
+        }
+    }
+    exact.extend(out);
+    exact
 }
 
 /// When a tool window opens (Go to, Move, a deletion's confirmation): it
@@ -184,41 +230,91 @@ pub(super) fn cut_window(ctx: &egui::Context, r: &mut Ready) {
     }
 }
 
-/// The Go to window: Enter goes, Escape closes.
+/// The Go to window: a search (a structure's number, type or route; the
+/// keyboard is in it when the window opens), the list of what matches,
+/// Enter goes to the structure chosen (the first match), Escape closes.
 pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
     let Some(mut chosen) = r.goto.clone() else {
         return;
     };
+    let mut search = std::mem::take(&mut r.goto_search);
     let mut go = false;
     let mut close = false;
+    let routes = r.model.routes_of();
+    let show_routes = r.model.line.routes.len() > 1;
+    let matches = |search: &str| {
+        goto_matches(
+            r.model
+                .line
+                .structures
+                .iter()
+                .map(|s| (s.id.as_str(), s.structure_type.as_deref())),
+            &routes.structures,
+            show_routes,
+            search,
+        )
+    };
+    let mut found = matches(&search);
     tool_window(r, "goto", "Go to structure").show(ctx, |ui| {
         crate::tool_ui::intro_of(
             ui,
-            "Choose a structure: the views turn to it and it is selected.",
-            "G opens this window too. The list shows each structure with its type.",
+            "Type a structure's number (or part of it), its type or its route, or choose it in \
+             the list: the views turn to it and it is selected.",
+            "G opens this window too; Enter goes to the structure chosen (the first match). The \
+             list shows each structure with its type, and its routes when the project has \
+             several.",
             crate::tools::Tool::GoTo,
         );
+        let field = ui.add(
+            egui::TextEdit::singleline(&mut search)
+                .hint_text(if show_routes {
+                    "search: number, type or route"
+                } else {
+                    "search: number or type"
+                })
+                .desired_width(220.0),
+        );
+        // The keyboard is in the search while nothing else has it (the
+        // window just opened).
+        if ctx.memory(|m| m.focused().is_none()) {
+            field.request_focus();
+        }
+        if field.changed() {
+            found = matches(&search);
+            if let Some((id, _)) = found.first() {
+                chosen = id.clone();
+            }
+        }
+        let none = !search.trim().is_empty() && found.is_empty();
+        if none {
+            crate::menu::error_label(ui, &format!("No structure matches \"{}\"", search.trim()));
+        } else if !search.trim().is_empty() {
+            ui.label(
+                egui::RichText::new(format!("{} structure(s) match", found.len()))
+                    .small()
+                    .weak(),
+            );
+        }
         egui::ComboBox::from_id_salt("goto-structure")
             .selected_text(&chosen)
             .width(220.0)
             .height(400.0)
             .show_ui(ui, |ui| {
-                for s in &r.model.line.structures {
-                    let text = match &s.structure_type {
-                        Some(t) => format!("{}  ({t})", s.id),
-                        None => s.id.clone(),
-                    };
-                    ui.selectable_value(&mut chosen, s.id.clone(), text);
+                for (id, text) in &found {
+                    ui.selectable_value(&mut chosen, id.clone(), text);
                 }
             });
-        match crate::tool_ui::buttons(ui, "Go", true, None, crate::tool_ui::Keys::Both) {
+        match crate::tool_ui::buttons(ui, "Go", !none, None, crate::tool_ui::Keys::Both) {
             Some(crate::tool_ui::Pressed::Action) => go = true,
             Some(crate::tool_ui::Pressed::Cancel) => close = true,
             None => {}
         }
     });
+    let none = !search.trim().is_empty() && found.is_empty();
     go |= ctx.input(|i| i.key_pressed(egui::Key::Enter));
+    go &= !none;
     close |= ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    r.goto_search = search;
     if go {
         r.go_to_structure(&chosen);
         r.goto = None;
