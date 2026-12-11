@@ -27,8 +27,8 @@
 //!   approvals (approved, rejected, lapsed) and what was done on it.
 //!
 //! Every change is a project operation (`ohl_server::Op`), applied in the
-//! project file; joined to a server the page only reads (the server's part
-//! comes with R4 and R5). What it shows is read again when the project
+//! project file; joined to a server the page only reads (the server serves
+//! them since R5; its pages are R6b's). What it shows is read again when the project
 //! changes, never per frame.
 
 use std::collections::{BTreeMap, BTreeSet};

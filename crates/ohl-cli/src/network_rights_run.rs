@@ -48,6 +48,11 @@ pub struct ScopeArgs {
     /// A library entry (with --library-file).
     #[arg(long)]
     pub library_entry: Option<String>,
+    /// A branch over routes (O17): the scope's targets on that branch
+    /// only, given route by route (with --route; by its maker or the
+    /// route's admins).
+    #[arg(long)]
+    pub branch: Option<String>,
 }
 
 impl ScopeArgs {
@@ -67,9 +72,7 @@ impl ScopeArgs {
             library_kind: self.library_kind.clone(),
             library_file: self.library_file.clone(),
             library_entry: self.library_entry.clone(),
-            // Rights on a branch over routes come to a network with its
-            // branches over routes (O17, R5).
-            branch: None,
+            branch: self.branch.clone(),
         };
         s.check()?;
         Ok(s)

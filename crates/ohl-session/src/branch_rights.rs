@@ -253,7 +253,9 @@ impl Session {
         user: &str,
         line: &str,
     ) -> Result<Option<Membership>, SessionError> {
-        if line == MAIN {
+        // On a network's server the network's rights decided it before
+        // (R5): the server's objects on the branch too.
+        if line == MAIN || self.branch_rules_outside().is_some() {
             return Ok(None);
         }
         let Some(b) = self.route_branches()?.remove(line) else {
@@ -640,7 +642,14 @@ impl Session {
     /// (the main is protected), approved, rejected, lapsed.
     pub fn route_approvals(&self, name: &str) -> Result<Vec<ApprovalState>, SessionError> {
         self.route_branch(name)?;
-        let needed = self.find_ref(MAIN)?.is_some_and(|r| r.protected);
+        // On a network (R5): the built or protected routes; else the main
+        // protected.
+        let guarded = self.branch_rules_outside();
+        let protected = self.find_ref(MAIN)?.is_some_and(|r| r.protected);
+        let needed = |route: &str| match &guarded {
+            Some(g) => g.contains(route) || (route.is_empty() && !g.is_empty()),
+            None => protected,
+        };
         let trees = self.branch_route_trees(name)?;
         let kept = self.kept_approvals()?.remove(name).unwrap_or_default();
         Ok(trees
@@ -648,7 +657,7 @@ impl Session {
             .map(|(route, tree)| {
                 let mut st = ApprovalState {
                     route: route.clone(),
-                    needed,
+                    needed: needed(route),
                     ..ApprovalState::default()
                 };
                 // The latest decision of each user on the route.
@@ -752,7 +761,14 @@ impl Session {
         let review = self.review(id)?;
         let role = self.role(user)?;
         let named = review.reviewers.iter().any(|r| r == user);
-        if role == Some(Role::Viewer) || role.is_none() || !(named || role == Some(Role::Admin)) {
+        // On a network (R5) the server decided it (review on the route on
+        // the branch, never the maker).
+        let outside = self.branch_rules_outside().is_some();
+        if !outside
+            && (role == Some(Role::Viewer)
+                || role.is_none()
+                || !(named || role == Some(Role::Admin)))
+        {
             return Err(refused(format!(
                 "{user} is not a reviewer of branch \"{name}\" (reviewers: {}; admins)",
                 if review.reviewers.is_empty() {
@@ -841,6 +857,11 @@ impl Session {
         name: &str,
         routes: &BTreeSet<String>,
     ) -> Result<bool, SessionError> {
+        // On a network (R5) the server checked each built or protected
+        // route's approval (or its route admin merging) before: approved.
+        if self.branch_rules_outside().is_some() {
+            return Ok(true);
+        }
         let protected = self.find_ref(MAIN)?.is_some_and(|r| r.protected);
         if !protected || self.role(user)? == Some(Role::Admin) {
             return Ok(false);

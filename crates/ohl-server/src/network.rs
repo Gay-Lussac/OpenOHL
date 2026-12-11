@@ -68,7 +68,7 @@ use ohl_store_pg::stream::{StreamRow, interest_of, interest_of_line, tile_key, t
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
-use crate::network_rights::{self as nr, Compiled, ModelRoles, Places};
+use crate::network_rights::{self as nr, Compiled, Guarded, ModelRoles, Places};
 
 // Phase 10: scoped computations (a child module: it reads the
 // authority's models and tile index).
@@ -678,6 +678,8 @@ pub(crate) struct NetHost {
     /// route parts resolved (per model revision), the lines of regions.
     rights: RightsData,
     compiled: Compiled,
+    /// O17, R5: each model's built or protected routes (its sessions').
+    guarded: Guarded,
     parts: HashMap<nr::PartKey, (u64, nr::Members)>,
     regions: BTreeMap<String, BTreeSet<String>>,
     /// Phase 9: the libraries' locks, requests and withdrawn entries as
@@ -809,6 +811,7 @@ impl NetHost {
             born: started,
             idle_todo: std::collections::VecDeque::new(),
             idle_inflight: None,
+            guarded: Arc::new(std::sync::RwLock::new(nr::guarded_of(&rights))),
             rights,
             compiled: Compiled::default(),
             parts: HashMap::new(),
@@ -949,6 +952,7 @@ impl NetHost {
             session.set_role_source(Some(Arc::new(ModelRoles {
                 line: row_id.clone(),
                 rights: self.compiled.clone(),
+                guarded: self.guarded.clone(),
             })));
             let places = Places::of_session(&mut session);
             let uses = nr::uses_cache(&session);
@@ -1289,6 +1293,10 @@ impl NetHost {
         };
         let old: HashMap<String, Arc<UserRights>> = std::mem::take(&mut *self.compiled_mut());
         self.rights = data;
+        *self
+            .guarded
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = nr::guarded_of(&self.rights);
         // Phase 13: an invitation reissued lets its user's connection go.
         let generations = match self.net.invitation_generations() {
             Ok(g) => g,
@@ -2693,17 +2701,31 @@ impl NetHost {
         if !self.models.contains_key(code) {
             return Err(format!("the network has no line {code}"));
         }
+        // O17, R5: a branch over routes merged on main, brought in on
+        // itself, whichever line it is asked from.
+        let line_owned = nr::line_of(&op, line).to_owned();
+        let line = line_owned.as_str();
         let rights = self.rights_of(user);
         let checking = Instant::now();
         // Phase 11: the rule considering branches over a working set.
         let (need, member) = nr::need_on(&op, line, &self.models[code].session);
         let early = member
             .as_ref()
-            .map_or(Ok(()), |m| {
-                nr::check_member(&self.rights, &self.models[code].session, m, user)
+            .map_or(Ok(()), |m| match m {
+                // O17, R5: by the rights on the branch over routes.
+                nr::Member::RouteBranch(name) => nr::check_route_branch(
+                    &rights,
+                    code,
+                    &self.models[code].session,
+                    &self.models[code].places,
+                    name,
+                    &nr::BranchAct::Work,
+                ),
+                m => nr::check_member(&self.rights, &self.models[code].session, m, user),
             })
             .and_then(|()| {
-                nr::check_need_with(&rights, code, &op, &self.models[code].session, need.clone())
+                let m = &self.models[code];
+                nr::check_need_with(&rights, code, &op, &m.session, &m.places, need.clone())
             })
             .and_then(|()| match (&need, &op) {
                 (nr::Need::WorkingSet, Op::CreateWorkingSetBranch { routes, .. }) => {
@@ -2718,6 +2740,56 @@ impl NetHost {
             self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
             return Err(format!("refused: {why}"));
         }
+        // O17, R5: a merge of a branch over routes changes a built or
+        // protected route on main without its route admin only where the
+        // route's part was approved by somebody else who may approve it now.
+        let approved: BTreeSet<String> = match &op {
+            Op::MergeRouteBranch { name, .. } => {
+                let users: BTreeSet<String> = self.models[code]
+                    .session
+                    .route_approvals(name)
+                    .map(|v| v.into_iter().flat_map(|a| a.approved).collect())
+                    .unwrap_or_default();
+                let of: HashMap<String, Arc<UserRights>> = users
+                    .into_iter()
+                    .map(|u| {
+                        let r = self.rights_of(&u);
+                        (u, r)
+                    })
+                    .collect();
+                match nr::approved_routes(&self.models[code].session, code, name, user, &mut |u| {
+                    of.get(u)
+                        .cloned()
+                        .unwrap_or_else(|| Arc::new(UserRights::none(u)))
+                }) {
+                    Ok(a) => a,
+                    Err(why) => {
+                        self.audit_refused(
+                            user,
+                            &format!("{code}/{line}: {}", op.describe()),
+                            &why,
+                        );
+                        return Err(format!("refused: {why}"));
+                    }
+                }
+            }
+            _ => BTreeSet::new(),
+        };
+        // O17, R5: the objects of a branch over routes decided on it (its
+        // merge's on main).
+        let on_record = if line != ohl_session::versions::MAIN {
+            nr::branch_record(&self.models[code].session, line)
+        } else {
+            None
+        };
+        let on_branch = on_record
+            .as_ref()
+            .map(|(maker, routes)| ohl_session::rights::BranchRef {
+                line: code,
+                name: line,
+                maker,
+                routes,
+            });
         // Phase 11, decision on question 1 of phase 7: a designer of a
         // part of a route makes new objects inside the part as it is after
         // the command — their parts worked out again then.
@@ -2797,7 +2869,7 @@ impl NetHost {
         };
         if let Some(recorded_line) = recorded_line {
             let recorded = session.atomically(|s| {
-                nr::check_recorded(&rights, code, s, &recorded_line, places)
+                nr::check_recorded(&rights, code, s, &recorded_line, places, on_branch.as_ref())
                     .map_err(ohl_session::SessionError::Refused)
             });
             if let Err(e) = recorded {
@@ -2841,13 +2913,14 @@ impl NetHost {
         // C2: a built or protected route's objects change on main only by
         // its route admin or through an approved review (its merge), and
         // Update library pins is decided by its own rule.
-        let guarded = if line == ohl_session::versions::MAIN
+        let mut guarded = if line == ohl_session::versions::MAIN
             && !matches!(op, Op::MergeReview { .. } | Op::LibraryPins { .. })
         {
             data.guarded_routes(code)
         } else {
             BTreeMap::new()
         };
+        guarded.retain(|r, _| !approved.contains(*r));
         if matches!(op, Op::SetSetting { .. })
             && let Err(why) = nr::check_guarded_settings(&rights, code, places, &guarded)
         {
@@ -2912,6 +2985,7 @@ impl NetHost {
                     &objects,
                     Some(&check),
                     (!parts.is_empty()).then_some(&again as &dyn Fn(&mut Session) -> _),
+                    on_branch.as_ref(),
                 )
                 .and_then(|()| {
                     nr::check_guarded_routes(&rights, code, s, places, &objects, &guarded)
@@ -2982,6 +3056,17 @@ impl NetHost {
         };
         self.position = change.at;
         self.stats.last_change_tiles = change.tiles.len();
+        // O17, R5: every act on a branch over routes in the network's audit.
+        if let Some(name) = route_branch_named(op)
+            && let Err(e) = self.net.audit(
+                user,
+                "route_branch",
+                &format!("{code}/{name}"),
+                &op.describe(),
+            )
+        {
+            log(&format!("the audit: {e}"));
+        }
         if matches!(op, Op::LibraryPins { .. }) {
             self.stats.pins_in_place.push(pins_in_place);
         }
@@ -3733,6 +3818,7 @@ impl NetHost {
                     m.session.set_role_source(Some(Arc::new(ModelRoles {
                         line: code.to_owned(),
                         rights: self.compiled.clone(),
+                        guarded: self.guarded.clone(),
                     })));
                     m.places = Places::of_session(&mut m.session);
                     m.uses = nr::uses_cache(&m.session);
@@ -5032,5 +5118,23 @@ impl Host for NetHost {
 
     fn stop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.copies);
+    }
+}
+
+/// O17, R5: the branch over routes an operation acts on (audited).
+fn route_branch_named(op: &Op) -> Option<&str> {
+    match op {
+        Op::CreateRouteBranch { name, .. }
+        | Op::WidenRouteBranch { name, .. }
+        | Op::NarrowRouteBranch { name, .. }
+        | Op::SetRouteBranchState { name, .. }
+        | Op::CloseStage { name, .. }
+        | Op::MergeRouteBranch { name, .. }
+        | Op::BringInRouteBranch { name, .. }
+        | Op::SubmitRouteBranch { name, .. }
+        | Op::DecideRouteApproval { name, .. } => Some(name),
+        Op::TagRoute { route, .. } => Some(route),
+        Op::TakeSnapshot { name, .. } => Some(name),
+        _ => None,
     }
 }

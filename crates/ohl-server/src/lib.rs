@@ -372,8 +372,8 @@ pub enum Op {
     },
     /// **Name a route's revision** (O17, route histories): tag `name` of
     /// route `route` (`""`: the model's own history) at route revision
-    /// `at` (default: the route's main). A project file's (a network's
-    /// server refuses it until R5).
+    /// `at` (default: the route's main). On a network's server (R5): by
+    /// who may edit the route whole.
     TagRoute {
         /// The route.
         route: String,
@@ -2442,6 +2442,8 @@ mod plugin_tests;
 mod points_tests;
 #[cfg(all(test, feature = "network"))]
 mod rights_tests;
+#[cfg(all(test, feature = "network"))]
+mod route_branch_tests;
 #[cfg(all(test, feature = "network"))]
 mod routes_tests;
 #[cfg(all(test, feature = "network"))]

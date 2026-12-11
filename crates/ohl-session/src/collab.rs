@@ -545,12 +545,16 @@ impl Session {
         // Reviewers decide: designers or admins, never the author (a
         // viewer — e.g. added on joining with the general invitation —
         // approves nothing; security review 2026-10-26, M1).
+        // O17, R5: on a network a branch over routes' parts are approved by
+        // who has review on each route on it (the rights, decided by the
+        // server): a checker reviews there.
+        let by_rights = self.branch_rules_outside().is_some() && self.route_branch(branch).is_ok();
         for r in reviewers {
             match self.role(r)? {
                 None => {
                     return Err(refused(format!("reviewer {r}: not a user of the project")));
                 }
-                Some(role) if role < Role::Designer => {
+                Some(role) if role < Role::Designer && !by_rights => {
                     return Err(refused(format!(
                         "reviewer {r} is a {}: reviewers are designers or admins",
                         role.as_str()
