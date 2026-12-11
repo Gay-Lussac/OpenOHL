@@ -292,6 +292,10 @@ pub fn bill_of_materials_ordered(
     hardware: &cost::Hardware,
     order: &cost::Order,
 ) -> Bom {
+    // C3's question 24: each section's and jumper's wire as its route's
+    // library set reads it (a route's release its own line in the bill).
+    let read = line.reading_wires();
+    let line = &*read;
     let mut notes = Vec::new();
 
     let mut structures: BTreeMap<(Option<String>, Option<String>), Vec<String>> = BTreeMap::new();

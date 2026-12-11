@@ -1,0 +1,357 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A route's wires read by id beside the solve (O17, C3's question 24):
+//! each reader family — the structure loads, the thermal ratings (sections
+//! and circuits), the bill of materials, the wire clearances, the tables —
+//! reads a section's wire as its route's library set reads it. One set on
+//! every route reads as the line alone with the route's release, bit for
+//! bit; a route on a heavier wire reads that wire on its own sections and
+//! the model's on the others. Also question 26: a structure on routes of
+//! different type versions resolved under each.
+
+use super::*;
+use ohl_line::route_libraries::{RouteLibraries, RouteLibrary};
+
+/// The model's wire of the first section and a route's release of it:
+/// the same entry 25 % heavier and 20 % thicker, read under a qualified
+/// id (`ENTRY__route1`) from a file of its own put into the model's
+/// library, as a route's library set is.
+fn wires(m: &mut model::Model) -> (String, String) {
+    let own = m.line.sections[0].cable.clone();
+    let dir = root().join("libraries/cables");
+    let (file, one) = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| {
+            let p = e.ok()?.path();
+            let name = p.file_name()?.to_str()?.to_owned();
+            let text = std::fs::read_to_string(&p).ok()?;
+            let one = ohl_session::country::only_entry(&name, &text, &own).ok()?;
+            Some((name, one))
+        })
+        .next()
+        .expect("the wire's file");
+    let scaled = |l: &str, key: &str, f: f64| -> Option<String> {
+        let rest = l.trim_start().strip_prefix(key)?.strip_prefix(" = \"")?;
+        let (num, unit) = rest.split_once(' ')?;
+        let v: f64 = num.parse().ok()?;
+        Some(format!("{key} = \"{} {unit}", v * f))
+    };
+    let heavier: String = one
+        .lines()
+        .map(|l| {
+            scaled(l, "mass_per_length", 1.25)
+                .or_else(|| scaled(l, "diameter", 1.2))
+                .unwrap_or_else(|| l.to_owned())
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let heavy = format!("{own}__route1");
+    let text = ohl_session::country::renamed_entry(&file, &heavier, &own, &heavy).unwrap();
+    m.library
+        .add_toml(std::path::Path::new("route1.ohlw"), &text)
+        .unwrap();
+    let (a, b) = (m.library.get(&own).unwrap(), m.library.get(&heavy).unwrap());
+    assert!(b.weight().si() > a.weight().si(), "the release is heavier");
+    (own, heavy)
+}
+
+/// `line` with one library set holding `heavy` for `own`, taken by
+/// `routes` (`None`: by every route and the sections on none).
+fn with_set(
+    line: &ohl_line::Line,
+    own: &str,
+    heavy: &str,
+    routes: Option<Vec<String>>,
+) -> ohl_line::Line {
+    let mut l = line.clone();
+    let every = routes.is_none();
+    l.route_libraries = std::sync::Arc::new(RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: routes.unwrap_or_default(),
+            entries: [(
+                "cables".to_owned(),
+                [(own.to_owned(), heavy.to_owned())].into(),
+            )]
+            .into(),
+            words: String::new(),
+        }],
+        own: usize::from(every),
+        ..RouteLibraries::default()
+    });
+    l
+}
+
+/// `line` read alone with the release: `own` replaced by `heavy`.
+fn alone(line: &ohl_line::Line, own: &str, heavy: &str) -> ohl_line::Line {
+    let mut l = line.clone();
+    for s in &mut l.sections {
+        if s.cable == own {
+            s.cable = heavy.to_owned();
+        }
+    }
+    for j in &mut l.jumpers {
+        if j.cable == own {
+            j.cable = heavy.to_owned();
+        }
+    }
+    l
+}
+
+/// The default load cases, each on the model's weather cases in turn.
+fn load_cases(weather: &[ohl_weather::WeatherCase]) -> Vec<ohl_loads::LoadCase> {
+    let mut out = ohl_loads::default_load_cases().cases;
+    for (k, c) in out.iter_mut().enumerate() {
+        c.weather = weather[k % weather.len()].name.clone();
+    }
+    out
+}
+
+fn dbg<T: std::fmt::Debug>(v: &T) -> String {
+    format!("{v:?}")
+}
+
+/// Each family's output on `line`, as text.
+fn families(m: &mut model::Model, line: &ohl_line::Line) -> Vec<(&'static str, String)> {
+    let weather: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let loads = ohl_loads::structure_loads(
+        line,
+        &m.library,
+        &weather,
+        &load_cases(&weather),
+        &ohl_loads::default_budget(),
+    );
+    let ambient = [ohl_thermal::Ambient::still("still", 35.0)];
+    let heat = ohl_thermal::sections::section_temperatures(
+        line,
+        &m.library,
+        ohl_thermal::Method::default(),
+        &ambient,
+        ohl_thermal::sections::Current::Given(600.0),
+        None,
+    );
+    let currents = ohl_electrical::magnetic::thermal_currents(
+        line,
+        &m.library,
+        ohl_thermal::Method::default(),
+        &ambient[0],
+        80.0,
+        &line.defaults,
+    );
+    let bom = ohl_bom::bill_of_materials(line, &m.library, &ohl_bom::cost::Hardware::default());
+    let saved = std::mem::replace(&mut m.line, line.clone());
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"between wires\"\ntarget = \"same_line\"\nradial = 400.0\n",
+    )
+    .unwrap()
+    .rules;
+    let clearances = crate::clearance::run(&crate::clearance::Input {
+        solved: None,
+        ..super::clearances::clearance_input(m, rules)
+    })
+    .map(|r| r.findings);
+    m.line = saved;
+    vec![
+        ("structure loads", dbg(&loads)),
+        ("thermal ratings of the sections", dbg(&heat)),
+        ("thermal ratings of the circuits", dbg(&currents)),
+        ("bill of materials", dbg(&bom.cables)),
+        ("wire clearances", dbg(&clearances)),
+        ("tables (wire ids)", dbg(&line.route_wires().sections)),
+    ]
+}
+
+#[test]
+fn one_set_on_every_route_reads_as_the_line_alone_with_its_release() {
+    let mut m = synthetic();
+    let (own, heavy) = wires(&mut m);
+    // No set: every reader as before (the line itself, borrowed).
+    assert!(matches!(
+        m.line.reading_wires(),
+        std::borrow::Cow::Borrowed(_)
+    ));
+    let line = m.line.clone();
+    let base = families(&mut m, &line);
+    let set = families(&mut m, &with_set(&line, &own, &heavy, None));
+    let read_alone = families(&mut m, &alone(&line, &own, &heavy));
+    for ((what, a), (_, b)) in set.iter().zip(&read_alone) {
+        assert_eq!(
+            a, b,
+            "{what}: one set on every route as the line read alone with it"
+        );
+    }
+    for ((what, a), (_, b)) in set.iter().zip(&base) {
+        if *what != "wire clearances" {
+            assert_ne!(a, b, "{what}: the heavier wire is read");
+        }
+    }
+}
+
+#[test]
+fn a_route_on_a_heavier_wire_reads_it_on_its_sections() {
+    let mut m = synthetic();
+    let (own, heavy) = wires(&mut m);
+    assert!(m.line.routes.len() >= 2, "the example has two routes");
+    let route = m.line.routes[1].id.clone();
+    let line = with_set(&m.line, &own, &heavy, Some(vec![route.clone()]));
+    let sets = line.parameter_sets();
+    let on: Vec<bool> = (0..line.sections.len())
+        .map(|k| sets.sets[sets.governing(k)].1.contains(&route))
+        .collect();
+    assert!(on.iter().any(|&x| x) && on.iter().any(|&x| !x));
+    let w = line.route_wires();
+    let read_alone = alone(&m.line, &own, &heavy);
+    for (k, s) in m.line.sections.iter().enumerate() {
+        let want = if on[k] {
+            &read_alone.sections[k].cable
+        } else {
+            &s.cable
+        };
+        assert_eq!(&w.sections[k], want, "section {}", s.id);
+    }
+    // The thermal ratings per section: the route's on its sections, the
+    // model's elsewhere.
+    let ambient = [ohl_thermal::Ambient::still("still", 35.0)];
+    let heat = |l: &ohl_line::Line| {
+        ohl_thermal::sections::section_temperatures(
+            l,
+            &m.library,
+            ohl_thermal::Method::default(),
+            &ambient,
+            ohl_thermal::sections::Current::Given(600.0),
+            None,
+        )
+    };
+    let (mixed, model_only, heavy_only) = (heat(&line), heat(&m.line), heat(&read_alone));
+    for k in 0..mixed.len() {
+        let want = if on[k] {
+            &heavy_only[k]
+        } else {
+            &model_only[k]
+        };
+        assert_eq!(dbg(&mixed[k]), dbg(want), "section {}", mixed[k].section);
+    }
+    // The bill of materials: the release a line of its own.
+    let bom = ohl_bom::bill_of_materials(&line, &m.library, &ohl_bom::cost::Hardware::default());
+    assert!(bom.cables.iter().any(|c| c.cable == heavy));
+    assert!(bom.cables.iter().any(|c| c.cable == own));
+    // The structure loads at a structure where only the route's sections
+    // hang: those of the line read alone with the release.
+    let weather: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let cases = load_cases(&weather);
+    let budget = ohl_loads::default_budget();
+    let loads = |l: &ohl_line::Line| {
+        ohl_loads::structure_loads(l, &m.library, &weather, &cases, &budget).unwrap()
+    };
+    let (mixed, heavy_only, model_only) = (loads(&line), loads(&read_alone), loads(&m.line));
+    let only_route: std::collections::BTreeSet<String> = line
+        .structures
+        .iter()
+        .map(|s| s.id.clone())
+        .filter(|t| {
+            let at: Vec<usize> = (0..line.sections.len())
+                .filter(|&k| line.sections[k].points.iter().any(|p| p.structure == *t))
+                .collect();
+            !at.is_empty() && at.iter().all(|&k| on[k])
+        })
+        .collect();
+    assert!(!only_route.is_empty());
+    let at = |r: &[ohl_loads::CaseLoads], t: &str| -> String {
+        dbg(&r
+            .iter()
+            .map(|c| {
+                c.loads
+                    .iter()
+                    .filter(|l| l.structure == t)
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>())
+    };
+    for t in &only_route {
+        assert_eq!(at(&mixed, t), at(&heavy_only, t), "structure {t}");
+        assert_ne!(at(&mixed, t), at(&model_only, t), "structure {t}");
+    }
+}
+
+#[test]
+fn a_structure_on_routes_of_two_versions_takes_each_sets_own() {
+    // A structure shared by two routes naming an insulator assembly the
+    // second route's set holds a version of its own of (question 26).
+    let m = synthetic();
+    let line = &m.line;
+    let of = line.structure_routes();
+    let t = line
+        .structures
+        .iter()
+        .find(|s| of.get(&s.id).is_some_and(|r| r.len() >= 2) && !s.strings.is_empty())
+        .expect("a structure on two routes");
+    let routes = of[&t.id].clone();
+    let mut l = line.clone();
+    for s in &mut l.structures {
+        if s.id == t.id {
+            s.strings[0].insulator = Some("assembly".into());
+        }
+    }
+    let mut longer = l.structure(&t.id).unwrap().clone();
+    longer.strings[0].length += 0.5;
+    let entries = [(
+        "insulators".to_owned(),
+        [("assembly".to_owned(), "assembly__v2".to_owned())].into(),
+    )]
+    .into();
+    let unresolved = RouteLibraries {
+        sets: vec![RouteLibrary {
+            routes: vec![routes[1].clone()],
+            entries,
+            words: String::new(),
+        }],
+        ..RouteLibraries::default()
+    };
+    l.route_libraries = std::sync::Arc::new(unresolved.clone());
+    let several = l.structures_of_several_versions(&of);
+    assert_eq!(several.len(), 1, "{several:?}");
+    // Not resolved under each: said NOT ON THE SAFE SIDE.
+    let notes = l.route_library_notes();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains(&t.id))
+    );
+    // Resolved under each (as `Line::resolve_with` keeps them): each
+    // set's solve takes its own version, the notes say so (no longer NOT
+    // ON THE SAFE SIDE).
+    let own = l.structure(&t.id).unwrap().clone();
+    l.route_libraries = std::sync::Arc::new(RouteLibraries {
+        resolved: [
+            (0, [(t.id.clone(), own.clone())].into()),
+            (1, [(t.id.clone(), longer.clone())].into()),
+        ]
+        .into(),
+        ..unresolved
+    });
+    let notes = l.route_library_notes();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.starts_with("Structure ") && n.contains(&t.id))
+    );
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.contains(&t.id) && n.starts_with("NOT ON THE SAFE SIDE"))
+    );
+    let sets = l.parameter_sets();
+    for (p, _) in &sets.sets {
+        let under = l.with_parameters(p);
+        let want = if p.library == 1 { &longer } else { &own };
+        assert_eq!(under.structure(&t.id).unwrap(), want, "set {}", p.library);
+    }
+    // The structure loads' envelope takes it under each set.
+    let variants = crate::route_parameters::load_variants(&l);
+    assert!(
+        variants
+            .iter()
+            .any(|(_, v, at)| at.contains(&t.id) && v.structure(&t.id).unwrap() == &longer)
+    );
+}

@@ -259,7 +259,7 @@ impl Order {
     /// else the defaults, each on its own; none when neither is given
     /// (nothing added).
     pub fn allowance(&self, cable: &str) -> Option<Allowance> {
-        let own = self.cables.iter().find(|c| c.id == cable);
+        let own = self.own(cable);
         let tail = own.and_then(|c| c.tail).or(self.tail);
         let percent = own
             .and_then(|c| c.allowance_percent)
@@ -273,9 +273,7 @@ impl Order {
     /// The overlap of the two halves of wire type `cable`'s jumpers, m:
     /// its own, else the default; none: one piece.
     pub fn jumper_overlap(&self, cable: &str) -> Option<f64> {
-        self.cables
-            .iter()
-            .find(|c| c.id == cable)
+        self.own(cable)
             .and_then(|c| c.jumper_overlap)
             .or(self.jumper_overlap)
             .map(|l| l.si())
@@ -283,11 +281,20 @@ impl Order {
 
     /// The drum length this file gives wire type `cable`, m.
     pub fn max_length(&self, cable: &str) -> Option<f64> {
-        self.cables
-            .iter()
-            .find(|c| c.id == cable)
-            .and_then(|c| c.max_length)
-            .map(|l| l.si())
+        self.own(cable).and_then(|c| c.max_length).map(|l| l.si())
+    }
+
+    /// Wire type `cable`'s own entry; a route's release of it (its
+    /// qualified id, C3's question 24) takes the model's entry where the
+    /// file names no entry of its own for it
+    /// ([`ohl_line::route_libraries::entry_of`]).
+    fn own(&self, cable: &str) -> Option<&OrderCable> {
+        self.cables.iter().find(|c| c.id == cable).or_else(|| {
+            let entry = ohl_line::route_libraries::entry_of(cable);
+            (entry != cable)
+                .then(|| self.cables.iter().find(|c| c.id == entry))
+                .flatten()
+        })
     }
 
     fn check(&self) -> Result<(), String> {
@@ -493,7 +500,14 @@ impl CostData {
 
     /// The prices of a cable.
     pub fn cable(&self, id: &str) -> Option<&CablePrice> {
-        self.cables.iter().find(|c| c.id == id)
+        // A route's release of a wire (C3's question 24): the model's
+        // price where the file names none of its own.
+        self.cables.iter().find(|c| c.id == id).or_else(|| {
+            let entry = ohl_line::route_libraries::entry_of(id);
+            (entry != id)
+                .then(|| self.cables.iter().find(|c| c.id == entry))
+                .flatten()
+        })
     }
 }
 

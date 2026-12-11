@@ -97,16 +97,36 @@ pub fn load_variants(
         return Vec::new();
     }
     let mut out = Vec::new();
+    // C3's question 26: the structures on routes whose library sets hold
+    // different versions of their type or insulators, under each.
+    let versions: Vec<(String, std::collections::BTreeSet<usize>)> =
+        if line.route_libraries.resolved.is_empty() {
+            Vec::new()
+        } else {
+            line.structures_of_several_versions(&line.structure_routes())
+                .into_iter()
+                .map(|(k, s)| (line.structures[k].id.clone(), s))
+                .collect()
+        };
     for i in 0..sets.sets.len() {
-        if !(0..line.sections.len()).any(|k| sets.own[k].contains(&i) && sets.governing(k) != i) {
+        let library = sets.sets[i].0.library;
+        let structures: Vec<&String> = versions
+            .iter()
+            .filter(|(_, s)| s.contains(&library))
+            .map(|(id, _)| id)
+            .collect();
+        if structures.is_empty()
+            && !(0..line.sections.len()).any(|k| sets.own[k].contains(&i) && sets.governing(k) != i)
+        {
             continue;
         }
         let variant = line.preferring(&sets, i);
         let theirs = variant.parameter_sets();
-        let at: std::collections::BTreeSet<String> = (0..line.sections.len())
+        let mut at: std::collections::BTreeSet<String> = (0..line.sections.len())
             .filter(|&k| theirs.sets[theirs.governing(k)].0 != sets.sets[sets.governing(k)].0)
             .flat_map(|k| ohl_loads::section_structures(line, &line.sections[k].id))
             .collect();
+        at.extend(structures.into_iter().cloned());
         if !at.is_empty() {
             out.push((sets.words(i), variant, at));
         }

@@ -1402,9 +1402,13 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
                 .iter()
                 .find(|s| s.id == w.section)
                 .ok_or("section not found")?;
+            // C3's question 24: the wire as its route's library set reads it.
+            let wire = line
+                .section_wire(&section.id)
+                .unwrap_or_else(|| section.cable.clone());
             let cable = library
-                .get(&section.cable)
-                .ok_or_else(|| format!("wire type {} not in the library", section.cable))?;
+                .get(&wire)
+                .ok_or_else(|| format!("wire type {wire} not in the library"))?;
             // Exit clause: about 6 section solves are usual.
             let budget = Budget::new().max_iterations(60);
             ohl_clearance::wirefit::estimate_temperature(

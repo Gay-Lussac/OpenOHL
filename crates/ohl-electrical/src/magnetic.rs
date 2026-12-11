@@ -1059,7 +1059,10 @@ pub fn thermal_currents(
     let phases = line.section_phases().map_err(|e| e.to_string())?;
     let mut least: BTreeMap<String, (f64, String)> = BTreeMap::new();
     let mut order = Vec::new();
-    for s in &line.sections {
+    // C3's question 24: each version of a section's wire its routes'
+    // library sets hold, the least rating kept (the safe side).
+    let wires = line.route_wires();
+    for (s, each) in line.sections.iter().zip(&wires.section_each) {
         let Some(Some((ks, _))) = phases.get(&s.id) else {
             continue;
         };
@@ -1072,21 +1075,25 @@ pub fn thermal_currents(
         } else {
             key.circuit.clone()
         };
-        let cable = library
-            .get(&s.cable)
-            .ok_or_else(|| format!("section {}: wire type {} not in the library", s.id, s.cable))?;
-        let conductor = ohl_thermal::Conductor::from_cable(cable)
-            .map_err(|e| format!("section {}: {e}", s.id))?
-            .with_defaults(defaults);
-        let b = ohl_thermal::ampacity(method, &conductor, ambient, max_temperature_c)
-            .map_err(|e| format!("section {}: {e}", s.id))?;
-        let amps = b.current * f64::from(s.bundle.max(1));
         if !order.contains(&label) {
             order.push(label.clone());
         }
-        let e = least.entry(label).or_insert((f64::INFINITY, String::new()));
-        if amps < e.0 {
-            *e = (amps, s.id.clone());
+        for id in each {
+            let cable = library
+                .get(id)
+                .ok_or_else(|| format!("section {}: wire type {id} not in the library", s.id))?;
+            let conductor = ohl_thermal::Conductor::from_cable(cable)
+                .map_err(|e| format!("section {}: {e}", s.id))?
+                .with_defaults(defaults);
+            let b = ohl_thermal::ampacity(method, &conductor, ambient, max_temperature_c)
+                .map_err(|e| format!("section {}: {e}", s.id))?;
+            let amps = b.current * f64::from(s.bundle.max(1));
+            let e = least
+                .entry(label.clone())
+                .or_insert((f64::INFINITY, String::new()));
+            if amps < e.0 {
+                *e = (amps, s.id.clone());
+            }
         }
     }
     Ok(order

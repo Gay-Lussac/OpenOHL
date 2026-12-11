@@ -92,6 +92,10 @@ pub fn section_temperatures(
     current: Current,
     only: Option<&BTreeSet<String>>,
 ) -> Vec<SectionHeat> {
+    // C3's question 24: each section's wire as its route's library set
+    // reads it ([`ohl_line::Line::reading_wires`]).
+    let read = line.reading_wires();
+    let line = &*read;
     let phases = line.section_phases().unwrap_or_default();
     line.sections
         .iter()
@@ -145,6 +149,15 @@ pub fn section_temperatures(
 /// ([`ohl_line::bimetallic_notes`], 2026-11-11: their hot sag is not the
 /// largest of the models). Empty: no section carries current.
 pub fn not_safe_notes(line: &Line, library: &Library) -> Vec<String> {
+    let mut notes = not_safe_notes_read(&line.reading_wires(), library);
+    // C3's question 24: sections on routes whose library sets hold
+    // different versions of their wire, rated under the governing one.
+    notes.extend(line.route_wire_note("the thermal ratings"));
+    notes
+}
+
+/// [`not_safe_notes`] of a line as its readers read it.
+fn not_safe_notes_read(line: &Line, library: &Library) -> Vec<String> {
     let potentials = line.potentials().unwrap_or_default();
     let live: Vec<&ohl_line::Section> = line
         .sections
