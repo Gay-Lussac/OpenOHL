@@ -576,6 +576,13 @@ struct Stats {
     /// again), ms, and whether it was put back from its journal.
     fail_next_commit: bool,
     not_kept: Vec<(f64, bool)>,
+    /// O17, C3's question 20: each Update library pins planned, the time
+    /// its plan held the authority (ms), and each carried out, whether in
+    /// place.
+    pins_plan_ms: Vec<f64>,
+    pins_in_place: Vec<bool>,
+    /// The tiles the last command applied made stale.
+    last_change_tiles: usize,
     applied_ms: Vec<f64>,
     built_ms: Vec<f64>,
     served_from_cache_us: Vec<f64>,
@@ -2586,6 +2593,7 @@ impl NetHost {
         if line != ohl_session::versions::MAIN {
             return Err("refused: library pins are of the main branch".into());
         }
+        let planning = Instant::now();
         let m = self
             .models
             .get_mut(code)
@@ -2626,6 +2634,10 @@ impl NetHost {
             self.audit_refused(rights.user(), &format!("{code}: library pins"), &why);
             return Err(format!("refused: {why}"));
         }
+        keep(
+            &mut self.stats.pins_plan_ms,
+            planning.elapsed().as_secs_f64() * 1e3,
+        );
         if !plan.moves() {
             return Err(format!("nothing to update: {}", plan.describe()));
         }
@@ -2714,6 +2726,17 @@ impl NetHost {
             None
         };
         let mut check_us = checking.elapsed().as_secs_f64() * 1e6;
+        // O17, C3's question 20 (decided 2026-12-11): Update library pins
+        // that changes no library entry in use goes in place — the model's
+        // tiles, its results, the exports being written and the restricted
+        // clients' views kept (decided on the files as they are before).
+        let pins_in_place = match &op {
+            Op::LibraryPins { changes, .. } if line == ohl_session::versions::MAIN => {
+                let m = &self.models[code];
+                nr::pins_change_nothing_in_use(&m.session, &m.uses, changes)
+            }
+            _ => false,
+        };
         self.net.begin_unit().map_err(|e| e.to_string())?;
         let lib = self.lib.clone();
         let pins = matches!(op, Op::LibraryPins { .. });
@@ -2881,7 +2904,15 @@ impl NetHost {
         };
         check_us += objects_us;
         keep(&mut self.stats.rights_check_us, check_us);
-        let written = self.written(user, code, line, op, applied.as_ref(), before);
+        let written = self.written(
+            user,
+            code,
+            line,
+            op,
+            applied.as_ref(),
+            before,
+            pins_in_place,
+        );
         let (change, touch) = match written.and_then(|w| {
             if std::mem::take(&mut self.stats.fail_next_commit) {
                 return Err("a commit made to fail (a measure or a test)".into());
@@ -2896,7 +2927,7 @@ impl NetHost {
                 // from the session's journal of the unit; the model read
                 // again only after a command the whole way.
                 let t = Instant::now();
-                let put = self.put_back(code, line, op, applied.as_ref(), held);
+                let put = self.put_back(code, line, op, applied.as_ref(), held, pins_in_place);
                 log(&format!(
                     "{} on line {code}: not kept ({e}); {}",
                     op.describe(),
@@ -2916,6 +2947,10 @@ impl NetHost {
             }
         };
         self.position = change.at;
+        self.stats.last_change_tiles = change.tiles.len();
+        if matches!(op, Op::LibraryPins { .. }) {
+            self.stats.pins_in_place.push(pins_in_place);
+        }
         // The partial replicas of this model: their rows first.
         // A library file (applied, not given back), a merge or a line
         // rolled back (main changed whatever the line acted on) say not
@@ -2933,6 +2968,7 @@ impl NetHost {
                     | Op::DeleteLine { .. }
             );
         let library_op = line == main
+            && !pins_in_place
             && matches!(
                 op,
                 Op::PutLibrary { .. } | Op::DeleteLibrary { .. } | Op::LibraryPins { .. }
@@ -3142,7 +3178,10 @@ impl NetHost {
     /// What an applied command touched, written with it (inside its
     /// transaction): the routes and references of what changed in the
     /// main branch, the tile index and revisions, the log's interest, the
-    /// stream row. Returns the change and its touch.
+    /// stream row. Returns the change and its touch. `pins_in_place`:
+    /// Update library pins changing no library entry in use (O17, C3's
+    /// question 20), not a change of the libraries at large.
+    #[allow(clippy::too_many_arguments)]
     fn written(
         &mut self,
         user: &str,
@@ -3151,6 +3190,7 @@ impl NetHost {
         op: &Op,
         applied: Option<&ohl_session::Applied>,
         before: Position,
+        pins_in_place: bool,
     ) -> Result<(Change, Touch), String> {
         let e = |e: ohl_store_pg::NetError| e.to_string();
         let main = ohl_session::versions::MAIN;
@@ -3166,12 +3206,16 @@ impl NetHost {
             }
         };
         let first = logged.then_some(before.seq + 1);
-        // What changed of the main branch.
-        let library = matches!(op,
+        // What changed of the main branch: the libraries a package reads
+        // (their revision moves on: read again when next needed), at large
+        // but for Update library pins changing no entry in use (C3's
+        // question 20: no section, jumper or structure reads otherwise).
+        let scene_files = matches!(op,
             Op::PutLibrary { kind, .. } | Op::DeleteLibrary { kind, .. }
                 if crate::web::SCENE_LIBRARIES.contains(&kind.as_str()))
             || matches!(op, Op::LibraryPins { changes, .. }
                 if changes.iter().any(|(k, _, _)| crate::web::SCENE_LIBRARIES.contains(&k.as_str())));
+        let library = scene_files && !pins_in_place;
         // Phase 9: the pins moved with the files, in the same unit.
         if let Op::LibraryPins { pins, .. } = op {
             self.net.set_pins(code, pins).map_err(e)?;
@@ -3329,7 +3373,7 @@ impl NetHost {
         if main_changed {
             m.rev += 1;
         }
-        if library {
+        if scene_files {
             m.libs_rev += 1;
         }
         for t in &touched {
@@ -3559,7 +3603,8 @@ impl NetHost {
     /// made again for the objects it changed — their uses, places, tiles
     /// (made stale) and route places — as reading the model again would.
     /// False: not possible (a command the whole way, a change at large):
-    /// the model is to be read again.
+    /// the model is to be read again. `pins_in_place`: as for
+    /// [`NetHost::written`].
     fn put_back(
         &mut self,
         code: &str,
@@ -3567,6 +3612,7 @@ impl NetHost {
         op: &Op,
         applied: Option<&ohl_session::Applied>,
         held: ohl_session::Held,
+        pins_in_place: bool,
     ) -> bool {
         let main = ohl_session::versions::MAIN;
         let plain = matches!(
@@ -3619,7 +3665,7 @@ impl NetHost {
                 touched.extend(self.place(code, *kind, id));
             }
         }
-        if library {
+        if library && !pins_in_place {
             touched.extend(self.model_tiles(code));
         }
         for t in touched {
@@ -4197,6 +4243,15 @@ impl NetHost {
                 // (Apart: the macro's recursion limit.)
                 stats["not_kept_ms"] = self.stats.not_kept.iter().map(|x| x.0).collect();
                 stats["not_kept_put_back"] = self.stats.not_kept.iter().map(|x| x.1).collect();
+                stats["pins_plan_ms"] = serde_json::json!(self.stats.pins_plan_ms);
+                stats["pins_in_place"] = serde_json::json!(self.stats.pins_in_place);
+                stats["last_change_tiles"] = serde_json::json!(self.stats.last_change_tiles);
+                stats["libs_rev"] = self
+                    .models
+                    .iter()
+                    .map(|(c, m)| (c.clone(), serde_json::json!(m.libs_rev)))
+                    .collect::<serde_json::Map<String, serde_json::Value>>()
+                    .into();
                 Ok(stats.to_string())
             }
             Probe::Area(b) => {

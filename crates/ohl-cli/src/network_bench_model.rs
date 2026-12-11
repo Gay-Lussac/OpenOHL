@@ -28,6 +28,13 @@
 //!    time the authority held for it, then the model compared with the
 //!    model read again).
 //!
+//!    Then Update library pins (C3's question 20, 2026-12-11): the
+//!    network's wire file released and the model's pins moved to it, then
+//!    releases changing no entry the model uses (in place) and releases
+//!    changing its wire (at large), the time the plan and the carrying
+//!    out held the authority for each, then the model compared with the
+//!    model read again.
+//!
 //! 3. With `--routes` (C2, 2026-12-10): what routes in place of lines
 //!    cost — a user given *designer* on every route of the model, one
 //!    route-scoped assignment each (as the migration makes a line's), moving
@@ -37,7 +44,8 @@
 //!    the designer's move refused; the protection taken off at the end.
 //!
 //! Edits the network (log entries; the circuit and the structures as they
-//! were at the end; with `--routes`, a user `bench-routes` and its
+//! were at the end; the wire library's file and releases, the model pinned
+//! to the last; with `--routes`, a user `bench-routes` and its
 //! assignments). Every wait is bounded.
 
 use std::time::{Duration, Instant};
@@ -89,12 +97,17 @@ fn history(net: &Network, code: &str, rounds: usize) -> Result<(Vec<f64>, usize)
 
 /// Sends `command` on `code`'s main line as `id`; the answer's time, ms.
 fn request(j: &mut Joined, id: u64, code: &str, command: Command) -> Result<f64, String> {
+    request_op(j, id, code, Op::Do { command })
+}
+
+/// Sends `op` on `code`'s main line as `id`; the answer's time, ms.
+fn request_op(j: &mut Joined, id: u64, code: &str, op: Op) -> Result<f64, String> {
     let t = Instant::now();
     j.link
         .send(ClientMsg::RequestOn {
             id,
             model: code.to_owned(),
-            op: Op::Do { command },
+            op,
             line: "main".into(),
         })
         .map_err(err)?;
@@ -353,6 +366,8 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         .map(|_| "the same as read again".to_owned())
         .unwrap_or_else(|e| format!("DIFFERS: {e}"));
     let compare_s = t.elapsed().as_secs_f64();
+    eprintln!("bench-model: library pins");
+    let pins = library_pins(&server, &mut j, &mut id, b, &code, rounds)?;
     let route_rules = if b.routes {
         Some(route_rules(
             &server,
@@ -398,9 +413,163 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         "not_kept_put_back": put_back,
         "not_kept_compared": compared,
         "not_kept_compare_s": (compare_s * 1000.0).round() / 1000.0,
+        "library_pins": pins,
         "routes": routes.len(),
         "sections_on_several_routes": on_several,
         "route_rules": route_rules,
+    }))
+}
+
+/// The shipped wire file (one wire, Drake, which the synthetic country's
+/// sections take).
+const CABLES: &str = include_str!("../../../libraries/cables/acsr-examples.ohlw");
+const DRAKE: &str = "acsr-drake-26-7";
+
+/// One Update library pins of the bench: the time it was answered, the
+/// time its plan and its carrying out held the authority (ms), whether in
+/// place (C3's question 20); none: nothing to update.
+fn update_pins(
+    server: &ohl_server::server::Server,
+    j: &mut Joined,
+    id: &mut u64,
+    code: &str,
+) -> Result<Option<[f64; 4]>, String> {
+    *id += 1;
+    let answered = match request_op(
+        j,
+        *id,
+        code,
+        Op::UpdateLibraryPins {
+            kinds: vec!["cables".into()],
+            release: None,
+        },
+    ) {
+        Ok(t) => t,
+        Err(e) if e.contains("nothing to update") => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let stats: Value =
+        serde_json::from_str(&server.probe(ohl_server::network::Probe::Stats)?).map_err(err)?;
+    let last = |key: &str| stats[key].as_array().and_then(|a| a.last()).cloned();
+    let plan = last("pins_plan_ms").and_then(|v| v.as_f64());
+    let held = last("applied_ms").and_then(|v| v.as_f64());
+    let in_place = last("pins_in_place").and_then(|v| v.as_bool());
+    match (plan, held, in_place) {
+        (Some(p), Some(h), Some(i)) => Ok(Some([answered, p, h, if i { 1.0 } else { 0.0 }])),
+        _ => Err("Update library pins: no stats".into()),
+    }
+}
+
+/// C3's question 20 (decided 2026-12-11): Update library pins on the
+/// model, as its network admin. The network's wire file (the shipped one)
+/// put and released and the model's pins moved to it (the first: the
+/// model's files of before replaced, at large); then `rounds` releases
+/// adding a wire nothing uses (in place) and `2 × rounds` changing the
+/// wire the line takes (Drake's diameter and back: at large), each taken
+/// by Update library pins; then the model compared with the model read
+/// again. Edits the network's library (releases tagged `bm<time>-<n>`).
+fn library_pins(
+    server: &ohl_server::server::Server,
+    j: &mut Joined,
+    id: &mut u64,
+    b: &ModelBench,
+    code: &str,
+    rounds: usize,
+) -> Result<Value, String> {
+    use ohl_store_pg::library::LibraryCommand as L;
+    let net = Network::connect(&b.database).map_err(err)?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let at = CABLES
+        .find("[[cable]]")
+        .ok_or("no wire in the shipped file")?;
+    let entry = &CABLES[at..];
+    // The file: Drake of `diameter`, `spares` wires more nothing uses.
+    let file = |diameter: &str, spares: usize| {
+        let mut out = format!("{}{}", &CABLES[..at], entry.replace("1.108 in", diameter));
+        for k in 0..spares {
+            out.push_str(&format!(
+                "\n{}",
+                entry.replace(DRAKE, &format!("bench-spare-{stamp}-{k}"))
+            ));
+        }
+        out
+    };
+    let mut tag = 0;
+    let mut release = |text: String| -> Result<(), String> {
+        net.library_command(
+            &b.user,
+            &L::PutFile {
+                kind: "cables".into(),
+                file: "acsr-examples.ohlw".into(),
+                text,
+                emergency: true,
+            },
+        )
+        .map_err(err)?;
+        tag += 1;
+        match net.library_command(
+            &b.user,
+            &L::Release {
+                kind: "cables".into(),
+                tag: format!("bm{stamp}-{tag}"),
+                notes: "bench-model".into(),
+            },
+        ) {
+            Ok(_) => Ok(()),
+            Err(e) if e.to_string().contains("not changed") => Ok(()),
+            Err(e) => Err(err(e)),
+        }
+    };
+    let one = |x: Option<[f64; 4]>| match x {
+        Some([answered, plan, held, in_place]) => json!({
+            "answered_ms": answered,
+            "plan_ms": plan,
+            "held_ms": held,
+            "in_place": in_place > 0.5,
+        }),
+        None => json!("nothing to update"),
+    };
+    release(file("1.108 in", 0))?;
+    let first = update_pins(server, j, id, code)?;
+    let mut series =
+        |changes: &mut dyn FnMut(usize) -> String, n: usize| -> Result<[Vec<f64>; 4], String> {
+            let mut out: [Vec<f64>; 4] = Default::default();
+            for k in 0..n {
+                release(changes(k))?;
+                let x = update_pins(server, j, id, code)?.ok_or("nothing to update")?;
+                for (v, x) in out.iter_mut().zip(x) {
+                    v.push(x);
+                }
+            }
+            Ok(out)
+        };
+    let in_place = series(&mut |k| file("1.108 in", k + 1), rounds)?;
+    let at_large = series(
+        &mut |k| file(if k % 2 == 0 { "1.109 in" } else { "1.108 in" }, rounds),
+        2 * rounds,
+    )?;
+    let t = Instant::now();
+    let compared = server
+        .probe(ohl_server::network::Probe::Compare(code.to_owned()))
+        .map(|_| "the same as read again".to_owned())
+        .unwrap_or_else(|e| format!("DIFFERS: {e}"));
+    let compare_s = t.elapsed().as_secs_f64();
+    let part = |v: &[Vec<f64>; 4]| {
+        json!({
+            "answered_ms": summary(&v[0]),
+            "plan_ms": summary(&v[1]),
+            "held_ms": summary(&v[2]),
+            "in_place": v[3].iter().map(|x| *x > 0.5).collect::<Vec<_>>(),
+        })
+    };
+    Ok(json!({
+        "first": one(first),
+        "nothing_in_use_changed": part(&in_place),
+        "the_line_wire_changed": part(&at_large),
+        "compared": compared,
+        "compare_s": (compare_s * 1000.0).round() / 1000.0,
     }))
 }
 
