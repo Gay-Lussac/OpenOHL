@@ -4885,7 +4885,11 @@ keeps the same, with one weather case, and in the parameters
 the wind) — both checks since 2026-11-01 also `calculation` when the
 window's *Wires by* is set (as the vegetation's); each pair adds `pressure` (the wind on each conductor, Pa)
 and `side` (`left` / `right`) and `wires` (the two conductors' points
-as measured, each at its wind, to draw the pair), its sag, l_k and
+as measured, each at its wind, to draw the pair; since 2026-12-11 the
+distance in the span keeps `wires` too — the subconductor of each
+conductor its worst station is on, in the pair's case as the check
+solved it — for the pairs kept, below z or within 1 m of it: about
+3.5 kB a pair on the synthetic line, additive, left out when empty), its sag, l_k and
 length below 0, its `k` none (written `[null, null]`: serde_json writes
 a NaN so). A pair's numbers `null` are read as none (NaN; `sag`, `lk`,
 `beta`, `k`, `c` — 2026-11-04: before, such a report was refused when

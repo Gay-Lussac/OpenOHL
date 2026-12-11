@@ -8,6 +8,69 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: a distance between conductors drawn on the wires it was measured between)
+
+**Decision (2026-12-11):** "for [a plugin's check] the distance between
+phases, the displayed case might not be the same as the one used in the
+calculations. Can you make sure that when results are shown the
+displayed weather case is the one actually used for the computations
+this way the distances are showing on the lines in case of non respect
+of the norm", then "I'm not talking about unequal winds this one is fine
+but the distance between conductors it should work similarly as the
+unequal winds check".
+*Built (2026-12-11):* the distance in the span keeps, for each pair a
+saved report keeps (below z or within 1 m of it), the two wires it was
+measured between: the subconductor of each conductor its worst station
+is on, as the check solved the case (with *Wires by* and *Use local
+conditions* as set). A row clicked draws them labelled *circuit phase in
+case*, the line between them, as under unequal wind; the pair's sections
+are still drawn in the case beside them. A case no longer among the
+model's (a saved report, a case renamed since) is said. **Show all not
+met** (on by default, in both distance windows) draws every pair below z
+at once while the results are shown: thin wires, the red line, its label
+where it is long enough on the screen. Display only: no distance,
+required distance or verdict changes (a test compares the wires kept
+with the conductors solved again and the worst station's points on
+them). Cost: about 3.5 kB a pair kept (144 points) on the synthetic
+line; the tick builds its list in 0.5 ms for 1 000 pairs, 5 ms for
+10 000; a 3D frame with 1 000 pairs below z all in view takes 8 ms more,
+with 10 000 about 78 ms (pairs out of view are skipped; the measuring
+is in [performance](performance.md#show-all-not-met-2026-12-11)). `ohl_clearance::phase_distance::subconductors`
+is public for it (no change in what it computes).
+
+## 2026-12-11 (built: the tables' columns widened by hand)
+
+**Decision (2026-12-11):** "also in all the tables i would like to be
+able to change the width of the columns as you would be able to do in
+excel", then "it's just a visual thing".
+*Built (2026-12-11):* in every table of the Project menus, the border at
+the right of a column's header is dragged to change the column's width
+(a resize cursor on it; 24 px at the least); double-clicked, the column
+has its own width again. The widths are kept per table in the
+application's memory (`ohl_app::tables::column_widths`), saved with its
+settings; the project, the rows and every result are untouched, and a
+frame costs the same (the widths are read once per page). A typed
+cell's hover now gives its whole text before what the column holds; a
+read-only cell already showed its start cut with … and the whole text on
+hover. The check windows' result lists size their columns to their
+contents and are left as they are.
+
+## 2026-12-11 (built: a conductor path's row selects the whole path)
+
+**Decision (2026-12-11):** "in the conductor paths table there is a
+button to select a path and bring the view to it but it only highlights
+one section where it should highlight the whole path".
+*Built (2026-12-11):* **⤴** on a Conductor paths row selects every span
+of the path's sections and its jumpers (before: the first section's
+first span); on a Circuits row, those of every path of the circuit.
+Every one is highlighted on every copy drawn, as several objects
+selected by hand; the views are centred on them all and zoomed out as
+far as needed to show them (the plan and the 3D view; a check result
+about several spans now does the same). Shift+⤴ adds them to the
+selection, Cmd/Ctrl+⤴ takes them out again. What a row selects is worked
+out when it is clicked, not kept with the rows. The other tables whose
+**⤴** selects one part of a group are listed in the roadmap.
+
 ## 2026-12-11 (built: the code made easier to read, duplicates shared)
 
 **Decision (2026-12-11):** "start a review of the code that makes it more
