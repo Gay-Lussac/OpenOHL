@@ -12452,7 +12452,8 @@ or three, L four or more. The phases, in order:
       recommended. Part 1 built under C3 above; question 6's library kinds
       enforced by default are part 2 (C3's question 12).
 - [ ] **Versions per route (plan 2026-12-09)** — a plan, approved
-  2026-12-09 (decision at item 13); nothing built yet. Asked (2026-12-09): "i was just thinking
+  2026-12-09 (decision at item 13); R1 to R4 built 2026-12-11, in active
+  development, not approved yet (item 11). Asked (2026-12-09): "i was just thinking
   that the versionning for models should be reworked. it should be per
   Route and then each route might have multipple branches for the work
   being done to it and if it touches multiple routes then one branch
@@ -13056,9 +13057,84 @@ or three, L four or more. The phases, in order:
             a common failure count in the plugin interface's reports? —
             **Recommended:** ask with the next plugin-interface change
             (core); until then *result not read*, never *passing*.
-      - [ ] R4 Rights on branches (M): the branch scope and target, the
+      - [x] R4 Rights on branches (M): the branch scope and target, the
         cap, widening, approvals per route, audit, property tests, the
-        security review's section.
+        security review's section. **Built 2026-12-11** (in active
+        development, not approved yet; [decision log](docs/development/decisions.md#2026-12-11-built-r4-of-the-versions-per-route-rights-on-branches-o17),
+        [user guide](docs/user-guide/versions.md#rights-on-branches-over-routes),
+        [security review](docs/development/server-security-review.md#rights-on-branches-over-routes-o17-r4-2026-12-11)).
+        **The network's one function** (`ohl_session::rights`): a scope
+        may name a branch (and a route); `Target::OnBranch` (a target asked
+        on a branch) and `Target::Branch` (see, work, give rights); a grant
+        on a branch capped by its giver's rights compiled with it (a cycle,
+        an unknown giver or more than four givers: nothing); the maker's own
+        grants and the admins' (`manage_rights`) on a branch; a grant on a
+        branch never on main nor another branch; `may_give_on_branch`,
+        `may_approve`, `approvals_needed`. The network's store refuses a
+        scope on a branch until R5 (no column). **A project file**
+        (`ohl_session::branch_rights`): the maker, admins and members (users
+        given a grant on the branch) work on it, nobody else; a grant names
+        the branch and its routes; a member's command decided by their
+        grants on the branch and its objects' routes before and after it,
+        capped by the giver's rights at each use; widening extends no grant
+        (listed, extended one by one); approvals per route into a protected
+        main, kept with the branch head's route tree (a later commit lapses
+        only the routes whose part changed), never by the maker nor the one
+        merging, a rejection holds the merge, an admin merges alone; every
+        act audited. `ohl project grant --branch --route`, `ohl project
+        route-branch members|extend|submit|approve|reject|approvals|audit`;
+        the Routes page's fourth part, **Members and rights**; four more
+        project operations (refused on a network's server with R2's nine
+        until R5). No format step (three `ols_meta` notes). Two properties
+        over random data: no user writes outside their rights (random
+        grants, roles, widenings, commands, commits, submissions, approvals
+        and merges against an oracle) and grants on a branch stay on their
+        branch (the network's function: nothing on main or another branch,
+        never more than a giver, widening changes nothing, a deny wins).
+        Measured at 12 000 pylons ([performance](docs/development/performance.md#versions-per-route-r4-rights-on-branches-2026-12-11)):
+        a member's command 21 ms p50 against its maker's 6.4 ms (one
+        structure moved); the network's one function asked on a branch
+        110 ns against 36 ns on main.
+        With it, R3's **question 32** revisited with the rights: the model's
+        own history stays in every merge group (see question 34).
+        **Decision (2026-12-11):** "Unless it's very critical go ahead
+        with recommendations" — R3's questions 29 to 33 as recommended: 29
+        the page made whole in 105 ms accepted (measured again in R8), 30
+        its update after a command in 1.5 ms accepted, 31 routes read live
+        leave their work to the next commit, 32 the model's own history in
+        every merge group kept until R4 (revisited with R4: question 34),
+        33 *result not read* until the next plugin-interface change.
+        **Open questions (R4, 2026-12-11)**, each with a recommendation:
+        34. The model's own history (library files, the line's settings)
+            in every merge group (R3's question 32): with rights on
+            branches, a library or setting change now needs a grant naming
+            `library` or `meta` and an approval of its own (route `model`)
+            into a protected main. Narrow the group to the routes whose
+            objects use a changed library entry? — **Recommended:** keep it
+            in every group (on the safe side): a line setting reaches every
+            route, and the approval of `model` already makes a reviewer
+            look at it once; narrowing waits for library sets per route
+            (C3's question 16).
+        35. A member's command runs twice in a project file (a trial taken
+            back to read its objects' routes after it, then the command):
+            21 ms p50 against 6.4 ms for its maker at 12 000 pylons.
+            Accept, or read the routes after from the command's
+            own result (an engine change of the session's apply)? —
+            **Recommended:** accept; only members pay it, and the server
+            (R5) reads routes from its index after the command.
+        36. Protection per route in a project file: today the main line is
+            protected as a whole and every route a branch changed needs its
+            approval. Protect routes one by one (a built route guarded, a
+            planned one not), as the network's built routes are? —
+            **Recommended:** not in a project file; on a network it comes
+            with R5 (the guarded routes are the built ones,
+            `approvals_needed`).
+        37. An older build opening a project file ignores the rights on
+            branches (three notes): any designer there works on any branch
+            again. Mark the file so that older builds open it read-only (a
+            session schema step)? — **Recommended:** no step: a project
+            file's rights are as strong as the file (ADR-0005), and the
+            builds before R4 are pre-releases; said in the data model.
       - [ ] R5 On the server (M): the network schema step, protocol
         messages additive, the authority's refs per route, replicas, the
         map overlay; then C4 on route revisions.
