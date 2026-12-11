@@ -741,3 +741,148 @@ fn older_clients_messages_keep_their_form() {
     let new = serde_json::to_string(&ClientMsg::RouteBranches { model: "CH".into() }).unwrap();
     assert_eq!(new, r#"{"type":"route_branches","model":"CH"}"#);
 }
+
+/// R5's measures (`OHL_R5_BENCH_PYLONS=12000 … --ignored`, the synthetic
+/// country as one model, through the server): a commit of one route on
+/// main, a branch over a route made, 20 structures moved and committed on
+/// it and merged (three rounds), the branches and the overlay asked, and
+/// a replica of the route catching up after a merge (joining again with
+/// its file). Printed as one JSON line.
+#[test]
+#[ignore]
+fn measured_on_the_server() {
+    let pylons: usize = std::env::var("OHL_R5_BENCH_PYLONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(400);
+    let t = std::time::Instant::now();
+    let Some((cluster, url)) = one_model("r5bench", pylons) else {
+        return;
+    };
+    let import_s = t.elapsed().as_secs_f64();
+    let m = model(&url, "CH");
+    let r1 = m.routes[0].clone();
+    let mine: Vec<(String, [f64; 3])> = m
+        .structures
+        .iter()
+        .filter(|(_, (r, _))| r.len() == 1 && r[0] == r1)
+        .map(|(id, (_, p))| (id.clone(), *p))
+        .collect();
+    let net = Network::connect(&url).unwrap();
+    add_user(&net, "ben", "designer", route_scope(&r1));
+    add_user(&net, "vic", "viewer", route_scope(&r1));
+    drop(net);
+    let server = Server::start_network(local("abcd2345"), net_options(&url)).unwrap();
+    let ben = join(&server, "ben");
+    let mut n = 0u64;
+    let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
+    let p50 = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let (mut commit, mut made, mut merged, mut overlay, mut listed) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for round in 0..3 {
+        let (id, p) = &mine[round];
+        ask(&ben, &mut n, MAIN, moved(id, [p[0] + 0.01, p[1], p[2]])).unwrap();
+        let t = std::time::Instant::now();
+        ask(
+            &ben,
+            &mut n,
+            MAIN,
+            Op::Commit {
+                message: format!("route {round}"),
+            },
+        )
+        .unwrap();
+        commit.push(ms(t));
+    }
+    // The replica of route 1, then let go.
+    let file = cluster.scratch().join("vic.ohl");
+    let spec = ohl_session::working_set::WorkingSetSpec {
+        name: String::new(),
+        model: "CH".into(),
+        picks: vec![ohl_session::working_set::Pick::Route { route: r1.clone() }],
+    };
+    let vjoin = |file: &std::path::Path| {
+        join_network(
+            &server.invitation_for("vic"),
+            "vic",
+            &NetJoin {
+                working_set: Some(spec.clone()),
+                file: Some(file.to_path_buf()),
+                ..NetJoin::default()
+            },
+            &mut |_| {},
+        )
+        .unwrap()
+    };
+    let t = std::time::Instant::now();
+    let vic = vjoin(&file);
+    let replica_first_ms = ms(t);
+    drop(vic);
+    for round in 0..3 {
+        let name = format!("work{round}");
+        let t = std::time::Instant::now();
+        ask(&ben, &mut n, MAIN, new_branch(&name, &[&r1])).unwrap();
+        made.push(ms(t));
+        for (id, p) in mine.iter().skip(3 + round * 20).take(20) {
+            ask(&ben, &mut n, &name, moved(id, [p[0] + 0.02, p[1], p[2]])).unwrap();
+        }
+        ask(
+            &ben,
+            &mut n,
+            &name,
+            Op::Commit {
+                message: "20 moved".into(),
+            },
+        )
+        .unwrap();
+        let t = std::time::Instant::now();
+        ben.link
+            .send(ClientMsg::BranchOverlay {
+                model: "CH".into(),
+                branch: name.clone(),
+            })
+            .unwrap();
+        pump(&ben, &mut Vec::new(), |m| {
+            matches!(m, ServerMsg::BranchOverlay { .. })
+        });
+        overlay.push(ms(t));
+        let t = std::time::Instant::now();
+        ben.link
+            .send(ClientMsg::RouteBranches { model: "CH".into() })
+            .unwrap();
+        pump(&ben, &mut Vec::new(), |m| {
+            matches!(m, ServerMsg::RouteBranches { .. })
+        });
+        listed.push(ms(t));
+        let t = std::time::Instant::now();
+        ask(&ben, &mut n, &name, merge(&name)).unwrap();
+        merged.push(ms(t));
+    }
+    // The replica joining again: what differs after three merges.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let t = std::time::Instant::now();
+    let vic = vjoin(&file);
+    let replica_again_ms = ms(t);
+    drop(vic);
+    println!(
+        "{}",
+        serde_json::json!({
+            "pylons": pylons,
+            "structures": m.structures.len(),
+            "route": r1,
+            "import_s": import_s,
+            "commit_one_route_ms": commit,
+            "commit_one_route_p50_ms": p50(commit.clone()),
+            "branch_made_ms": made,
+            "overlay_ms": overlay,
+            "branches_listed_ms": listed,
+            "merge_20_ms": merged,
+            "merge_20_p50_ms": p50(merged.clone()),
+            "replica_first_join_ms": replica_first_ms,
+            "replica_catch_up_after_3_merges_ms": replica_again_ms,
+        })
+    );
+}
