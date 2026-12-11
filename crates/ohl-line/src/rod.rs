@@ -52,6 +52,13 @@ enum Fallback {
 /// line).
 const STALL_TOLERANCE: f64 = 1e3;
 
+/// [`Rod::surely_stable`]'s penalty on leaving the constraints: the
+/// constraints' Gram matrix scaled to this many times the Hessian's norm
+/// (nought along the directions they allow, so any value keeps the check
+/// sound; a larger one finds more stable shapes so, at a little more
+/// rounding).
+const PENALTY: f64 = 10.0;
+
 /// How close the shapes with the strings as springs are solved, in times
 /// the tolerance: they only start the rigid solve.
 const SPRING_TOLERANCE: f64 = 1e4;
@@ -959,6 +966,11 @@ impl Rod {
         let stiffness_scale = (self.q.norm() * self.length() * self.mean_piece()
             + self.ei / self.mean_piece())
         .max(1e-9);
+        // Stable for sure (the usual case): as the check below finds it,
+        // the shape returned as it is — at a fraction of its cost.
+        if self.surely_stable(&d, lambda, &mu, &active, 1e-9 * stiffness_scale) {
+            return Ok((d, lambda, mu, active));
+        }
         for _ in 0..Self::LEAVE {
             let (lowest, along) = self.least_curvature(&d, lambda, &mu, &active);
             if lowest >= -1e-9 * stiffness_scale {
@@ -1025,6 +1037,51 @@ impl Rod {
                 Self::LEAVE
             ))
         }
+    }
+
+    /// Whether the equilibrium `d` is stable for sure by
+    /// [`Rod::stable`]'s measure — its least curvature
+    /// ([`Rod::least_curvature`]) not below −`allowed` — found without
+    /// its eigenvalues (O17's question 28, decided 2026-12-11): the
+    /// Lagrangian's Hessian H over every direction, plus a penalty on
+    /// leaving the constraints (ρ AᵀA, A the constraints' rows, ρ
+    /// [`PENALTY`] times ‖H‖ / ‖AᵀA‖), plus half of `allowed` is positive
+    /// definite (its Cholesky decomposition exists). Along the directions
+    /// the constraints allow (A z = 0) the penalty is nought, so H's
+    /// curvature there is above −`allowed`/2, its least too (the least
+    /// curvature over a subspace is that of the reduced matrix): the check
+    /// by eigenvalues finds it stable (the rounding of the two ways, of the
+    /// order of n ε ‖H‖, within `allowed`'s margin of a half; the results
+    /// compared before and after bit for bit). False otherwise (an unstable
+    /// shape, or a stable one the penalty does not make positive, as a
+    /// stiff rod pushed along its length): the check with its eigenvalues
+    /// decides, as before.
+    ///
+    /// Expected cost: one Cholesky decomposition of 2n × 2n (~(2n)³/6
+    /// operations) and AᵀA, against two symmetric eigen-decompositions of
+    /// that size.
+    fn surely_stable(
+        &self,
+        d: &[V],
+        lambda: V,
+        mu: &[f64],
+        active: &[(usize, usize)],
+        allowed: f64,
+    ) -> bool {
+        let n = self.n();
+        let j = self.jacobian(d, lambda, mu, active);
+        let h = j.view((0, 0), (2 * n, 2 * n)).into_owned();
+        let mut h = (&h + h.transpose()) * 0.5;
+        let a = j.view((2 * n, 0), (3 + active.len(), 2 * n)).into_owned();
+        let ata = a.transpose() * &a;
+        let (hn, an) = (h.norm(), ata.norm());
+        if an > 0.0 {
+            h += ata * (PENALTY * hn.max(allowed) / an);
+        }
+        for k in 0..2 * n {
+            h[(k, k)] += 0.5 * allowed;
+        }
+        h.iter().all(|x| x.is_finite()) && h.cholesky().is_some()
     }
 
     /// The least curvature of the energy at the equilibrium `d` in the
@@ -1158,10 +1215,9 @@ impl Rod {
             for k in 0..2 * n {
                 jac[(k, k)] += damping * diag.max(1e-12) + shift;
             }
-            let Some(step) = jac
-                .lu()
-                .solve(&(-&r))
-                .filter(|s| s.iter().all(|v| v.is_finite()))
+            // (Factored as the band it is, [`lu_solve`]: nalgebra's
+            // decomposition bit for bit.)
+            let Some(step) = lu_solve(&jac, &(-&r)).filter(|s| s.iter().all(|v| v.is_finite()))
             else {
                 if rough && merit.is_finite() {
                     break;
@@ -1241,12 +1297,203 @@ impl Rod {
     }
 }
 
+/// Solves `m x = b` by LU decomposition with partial pivoting, doing
+/// exactly the operations of nalgebra's `m.lu().solve(b)` but those that
+/// multiply by a zero (O17's question 28, decided 2026-12-11): the Newton
+/// steps' matrix is a band (each piece bends against its neighbours) with
+/// the far end's and the taut strings' rows and columns beside it, mostly
+/// zeros. Each entry gets the same updates in the same order, the
+/// products skipped being zeros, so every number of the result is the
+/// same bit for bit — but for the sign of a zero (−0 + 0 is +0). None as
+/// nalgebra's: a pivot of zero (a singular matrix). Where a number not
+/// finite comes in or up (where a skipped product of nought and infinity
+/// would not be nought), nalgebra's own solve is taken.
+///
+/// Expected cost: for each column, its rows and its pivot row's columns
+/// looked through and the products of their non-zero entries (a band of
+/// 2n + 3 + k unknowns: some 20 n² operations, against (2n)³ / 3 for the
+/// dense decomposition: 0.1 ms → ~10 µs at 40 pieces).
+fn lu_solve(m: &DMatrix<f64>, b: &DVector<f64>) -> Option<DVector<f64>> {
+    let dense = || m.clone().lu().solve(b);
+    let size = m.nrows();
+    if m.ncols() != size || b.len() != size {
+        return dense();
+    }
+    if !m.iter().chain(b.iter()).all(|x| x.is_finite()) {
+        return dense();
+    }
+    let mut a = m.clone();
+    let mut swaps: Vec<(usize, usize)> = Vec::new();
+    let mut rows: Vec<usize> = Vec::with_capacity(size);
+    let mut cols: Vec<usize> = Vec::with_capacity(size);
+    for i in 0..size {
+        // The pivot: the first entry of largest magnitude from row i down
+        // (nalgebra's `icamax`).
+        let mut piv = i;
+        let mut most = a[(i, i)].abs();
+        for r in i + 1..size {
+            let x = a[(r, i)].abs();
+            if x > most {
+                most = x;
+                piv = r;
+            }
+        }
+        let diag = a[(piv, i)];
+        if diag == 0.0 {
+            // No pivot in this column: left as it is (nalgebra's `continue`).
+            continue;
+        }
+        if piv != i {
+            swaps.push((i, piv));
+            a.swap_rows(i, piv);
+        }
+        let inv = 1.0 / diag;
+        rows.clear();
+        for r in i + 1..size {
+            if a[(r, i)] != 0.0 {
+                a[(r, i)] *= inv;
+                rows.push(r);
+            }
+        }
+        cols.clear();
+        for c in i + 1..size {
+            if a[(i, c)] != 0.0 {
+                cols.push(c);
+            }
+        }
+        for &c in &cols {
+            let u = a[(i, c)];
+            for &r in &rows {
+                let l = a[(r, i)];
+                a[(r, c)] += -u * l;
+            }
+        }
+    }
+    if !a.iter().all(|x| x.is_finite()) {
+        return dense();
+    }
+    // The right-hand side permuted, then the two triangles (as nalgebra's
+    // `solve_lower_triangular_with_diag_mut` and
+    // `solve_upper_triangular_mut`, every product made).
+    let mut x = b.clone();
+    for &(i, p) in &swaps {
+        x.swap_rows(i, p);
+    }
+    for i in 0..size.saturating_sub(1) {
+        let coeff = x[i] / 1.0;
+        for r in i + 1..size {
+            x[r] += -coeff * a[(r, i)];
+        }
+    }
+    for i in (0..size).rev() {
+        let diag = a[(i, i)];
+        if diag == 0.0 {
+            return None;
+        }
+        let coeff = x[i] / diag;
+        x[i] = coeff;
+        for r in 0..i {
+            x[r] += -coeff * a[(r, i)];
+        }
+    }
+    Some(x)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn budget() -> Budget {
         Budget::new().max_iterations(200)
+    }
+
+    /// The same numbers bit for bit, but for the sign of a zero.
+    fn same_bits(x: &DVector<f64>, y: &DVector<f64>) -> bool {
+        x.len() == y.len()
+            && x
+                .iter()
+                .zip(y.iter())
+                .all(|(a, b)| a.to_bits() == b.to_bits() || (*a == 0.0 && *b == 0.0))
+    }
+
+    /// [`lu_solve`] gives nalgebra's `lu().solve()` bit for bit: on
+    /// random bands with dense border rows and columns (the Newton steps'
+    /// shape, the pivots at times in the border), on random dense
+    /// matrices, with a column of zeros (singular: none both ways), with a
+    /// border of zeros on the diagonal (as the far end's rows), and on the
+    /// Jacobians of the rods of these tests along their solves.
+    #[test]
+    fn the_band_lu_solves_as_the_dense_one() {
+        let mut seed: u64 = 0x2812_2026;
+        let mut rand = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+        };
+        for case in 0..400 {
+            let n = 4 + case % 37;
+            let border = 3 + case % 4;
+            let size = n + border;
+            let width = 1 + case % 3;
+            let mut m = DMatrix::zeros(size, size);
+            for r in 0..size {
+                for c in 0..size {
+                    let band = r < n && c < n && r.abs_diff(c) <= width;
+                    let edge = (r >= n) != (c >= n);
+                    let dense = case % 5 == 4;
+                    if band || edge || dense {
+                        m[(r, c)] = rand() * if r == c { 10.0 } else { 1.0 };
+                    }
+                    // Border entries now and then the largest: their rows
+                    // become pivots.
+                    if edge && case % 3 == 1 {
+                        m[(r, c)] *= 100.0;
+                    }
+                }
+            }
+            if case % 11 == 7 {
+                for r in 0..size {
+                    m[(r, n / 2)] = 0.0;
+                }
+            }
+            let b = DVector::from_fn(size, |_, _| rand());
+            let ours = lu_solve(&m, &b);
+            let theirs = m.clone().lu().solve(&b);
+            match (&ours, &theirs) {
+                (Some(x), Some(y)) => assert!(same_bits(x, y), "case {case}"),
+                (None, None) => {}
+                _ => panic!("case {case}: {ours:?} {theirs:?}"),
+            }
+        }
+        // The rods' own Jacobians: the loop jumper (two holds of V
+        // strings, taut) from its start and solved, the gate jumper.
+        let start = loop_start();
+        let mut rods: Vec<(Rod, Vec<V>, Vec<(usize, usize)>)> = Vec::new();
+        for p in [0.0, 140.0, 300.0] {
+            let rod = loop_jumper(p);
+            let s = rod.solve(&start, &budget()).unwrap();
+            rods.push((rod.clone(), start.clone(), Vec::new()));
+            rods.push((rod, s.directions.clone(), s.active.clone()));
+        }
+        let gate = gate_jumper();
+        let s = gate
+            .solve_through_springs(&sagging_start(&gate), &budget())
+            .unwrap();
+        rods.push((gate, s.directions.clone(), s.active.clone()));
+        for (k, (rod, d, active)) in rods.iter().enumerate() {
+            let d: Vec<V> = d.iter().map(|x| x.normalize()).collect();
+            let (l, m) = rod.multipliers(&d, active);
+            let mut j = rod.jacobian(&d, l, &m, active);
+            let diag = (0..j.nrows()).map(|i| j[(i, i)].abs()).fold(0.0, f64::max);
+            for i in 0..2 * rod.n() {
+                j[(i, i)] += 1e-6 * diag;
+            }
+            let r = rod.residual(&d, l, &m, active);
+            let ours = lu_solve(&j, &(-&r)).unwrap();
+            let theirs = j.clone().lu().solve(&(-&r)).unwrap();
+            assert!(same_bits(&ours, &theirs), "rod {k}");
+        }
     }
 
     fn string(top: V, length: f64) -> RodString {
@@ -1872,6 +2119,76 @@ mod tests {
             // The far end where it is.
             assert!((s.points.last().unwrap() - rod.b).norm() < 1e-6);
         }
+    }
+
+    /// [`Rod::surely_stable`] never calls stable a shape the check by
+    /// eigenvalues ([`Rod::least_curvature`]) does not: on the loop
+    /// jumper's saddles and stable shapes from still air to 300 Pa and on
+    /// the gate jumper (its least curvature then at least −half the
+    /// allowance); the saddles are not; and most stable shapes are found
+    /// so (the check by eigenvalues not needed), those held by strings too
+    /// (the constraints' penalty, [`PENALTY`]).
+    #[test]
+    fn surely_stable_shapes_are_stable() {
+        let start = loop_start();
+        let (mut sure, mut shapes) = (0, 0);
+        let mut check = |rod: &Rod, d: &[V], l: V, m: &[f64], a: &[(usize, usize)]| {
+            let scale = (rod.q.norm() * rod.length() * rod.mean_piece()
+                + rod.ei / rod.mean_piece())
+            .max(1e-9);
+            let allowed = 1e-9 * scale;
+            let (lowest, _) = rod.least_curvature(d, l, m, a);
+            let quick = rod.surely_stable(d, l, m, a, allowed);
+            if quick {
+                assert!(lowest >= -0.5 * allowed, "{lowest} {allowed}");
+            }
+            shapes += 1;
+            sure += usize::from(quick);
+            quick
+        };
+        for p in [100.0, 130.0, 140.0, 150.0] {
+            let rod = loop_jumper(p);
+            let (d, l, m) = rod.newton_within(&start, &[], &budget(), 1.0, 1.0).unwrap();
+            let (d, l, m, a) = rod.settle(d, l, m, Vec::new(), &budget(), 1.0).unwrap();
+            assert!(!check(&rod, &d, l, &m, &a), "a saddle at {p} Pa");
+        }
+        for p in [0.0, 50.0, 100.0, 200.0, 300.0] {
+            let rod = loop_jumper(p);
+            let s = rod.solve(&start, &budget()).unwrap();
+            let (l, m) = rod.multipliers(&s.directions, &s.active);
+            check(&rod, &s.directions, l, &m, &s.active);
+        }
+        let rod = gate_jumper();
+        let s = rod
+            .solve_through_springs(&sagging_start(&rod), &budget())
+            .unwrap();
+        let (l, m) = rod.multipliers(&s.directions, &s.active);
+        check(&rod, &s.directions, l, &m, &s.active);
+        // A jumper as cut (no strings): hinged, clamped, stiff; still air
+        // and wind. The stiff one bowed by its clamps is pushed along its
+        // length (its pieces in compression): the Hessian over every
+        // direction is not positive there, though the shape is stable —
+        // the check by eigenvalues decides it, as before.
+        for (ei, q) in [
+            (0.0, V::new(0.0, 0.0, -15.0)),
+            (20.0, V::new(0.0, 0.0, -15.0)),
+            (200.0, V::new(0.0, 10.0, -15.0)),
+        ] {
+            let rod = Rod {
+                start: (ei > 0.0).then(|| V::new(1.0, 0.0, -0.5).normalize()),
+                end: (ei > 0.0).then(|| V::new(1.0, 0.0, 0.5).normalize()),
+                ..Rod::uniform(V::zeros(), V::new(4.0, 0.0, 0.0), 5.0, 30, q, ei)
+            };
+            let s = rod.solve(&sagging_start(&rod), &budget()).unwrap();
+            let (l, m) = rod.multipliers(&s.directions, &s.active);
+            let quick = check(&rod, &s.directions, l, &m, &s.active);
+            assert!(quick || ei > 100.0, "{ei} {q:?}");
+            let (lowest, _) = rod.least_curvature(&s.directions, l, &m, &s.active);
+            assert!(lowest > 0.0, "{ei}: stable");
+        }
+        // (9 of 13 on 2026-12-11: every stable shape here, none of the
+        // four saddles.)
+        assert!(sure >= 8, "{sure} of {shapes}");
     }
 
     /// The loop jumper has two stable shapes at every pressure up to
