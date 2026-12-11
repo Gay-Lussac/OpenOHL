@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the tables' columns hidden in a Columns menu)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — the open question of "the columns" in the tables'
+"copy, columns and paste" (decided next on 2026-11-14) taken as
+recommended. Every table has a **Columns** tick menu beside **Copy**: a
+column unticked is hidden (its header and cells not drawn), ticked again
+shown, **Show all** shows every one; the menu stays open while ticking,
+as every tick menu; the first column (the row's name) is always shown;
+*n hidden* is said beside the menu. Kept per table kind in the app's
+memory and saved with its settings, as the columns' widths dragged by
+hand. **Copy** takes the columns shown. Display only: a hidden column's
+values stay, **Paste…** fills it by its name and **Apply** applies it.
+Built, in active development, not approved yet
+([user guide](../user-guide/tables.md#working-in-a-table)). Still open
+in the roadmap: a selection of cells copied alone.
+
 ## 2026-12-11 (built: Add on span drawn before it is added)
 
 Built, in active development, not approved yet ([user guide](../user-guide/tools-wires.md#add-on-span)).
