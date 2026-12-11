@@ -1392,9 +1392,11 @@ fn afresh(
 /// still differ in: a jumper's cut length kept under a key without the
 /// other jumpers on its end sections, recommendation 2).
 ///
-/// A country of its own (the second seed): the kept cut lengths are
-/// shared by every test in the process, and another test's jumper edits
-/// on the same country would reach this one's through that key.
+/// A country of its own (the second seed): written when the kept cut
+/// lengths' key left the other jumpers out, so that another test's jumper
+/// edits on the same country reached this one's through it — no more
+/// since recommendation 2 (2026-12-11,
+/// [`a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts`]).
 #[test]
 #[ignore = "a trace (C3's question 21): --ignored --nocapture"]
 fn live_solve_after_a_parameter_change_with_the_sessions_sections() {
@@ -1611,4 +1613,44 @@ fn live_solve_afresh_times() {
             }
         }
     }
+}
+
+/// C3's question 21, recommendation 2 (decided 2026-12-11): a jumper's
+/// cut length is kept under a key holding the loads of the other jumpers
+/// on the sections at its ends, so what was solved before never changes a
+/// result. On the small branching country (every jumper given by its sag,
+/// the jumpers' estimated loads): after two jumpers' sags changed, the
+/// live solve brought up to date and a fresh solve (the memos of the line
+/// before still kept) equal a solve from scratch (every memo forgotten),
+/// bit for bit; the line before the edit solved again after it equals its
+/// own solve from scratch — as two tests on one country solving each
+/// other's lines in one process. Before, the other jumpers' cuts kept
+/// from the line before were taken again (up to 1.8·10⁻⁵ m off).
+#[test]
+fn a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts() {
+    let lib = cables();
+    let case = weather(0);
+    let base = branching_country(0);
+    let text_of = |line: &Line| text(line, &SolvedLine::solve(line, &lib, &case));
+    ohl_line::solve::forget_solves();
+    let base_scratch = text_of(&base);
+    let mut edited = base.clone();
+    // Two jumpers' sags, on different structures.
+    let n = edited.jumpers.len();
+    for k in [n / 3, 2 * n / 3] {
+        edited.jumpers[k].sag = Some(1.0);
+    }
+    let edited_fresh = text_of(&edited);
+    let mut live = SolvedLine::solve(&base, &lib, &case);
+    let dirty: Vec<String> = ohl_line::diff::sections_to_solve_again(&base, &edited)
+        .into_iter()
+        .collect();
+    live.update(&edited, &lib, &dirty);
+    let base_again = text_of(&base);
+    ohl_line::solve::forget_solves();
+    let edited_scratch = text_of(&edited);
+    assert!(edited_fresh == edited_scratch, "a fresh solve after the edit");
+    assert!(text(&edited, &live) == edited_scratch, "the live solve");
+    assert!(base_again == base_scratch, "the line before, solved again");
+    assert!(edited_scratch != base_scratch);
 }

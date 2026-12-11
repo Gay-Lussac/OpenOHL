@@ -116,20 +116,47 @@ pub fn end_loads<'a>(
     case: &WeatherCase,
     cable: impl Fn(&str) -> Option<&'a Cable>,
 ) -> crate::solve::JumperLoadMap {
-    use crate::solve::LoadAt;
-    let mut out = crate::solve::JumperLoadMap::new();
     if line.jumpers.is_empty() {
-        return out;
+        return crate::solve::JumperLoadMap::new();
     }
     // The routes, once for every jumper (their direction).
     let views = line.views();
     let holding = line.holding_in(&views);
-    // Jumpers hanging on other jumpers first (their loads go on those).
-    let order: Vec<usize> = match line.jumper_order() {
+    end_loads_over(
+        line,
+        case,
+        cable,
+        &end_loads_order(line),
+        Some((views.as_slice(), &*holding)),
+    )
+}
+
+/// The order [`end_loads`] takes the jumpers in: those hanging on other
+/// jumpers first (their loads go on those); the line's order when they
+/// hang on each other in a ring.
+fn end_loads_order(line: &Line) -> Vec<usize> {
+    match line.jumper_order() {
         Ok(levels) => levels.into_iter().rev().flatten().collect(),
         Err(_) => (0..line.jumpers.len()).collect(),
-    };
-    for k in order {
+    }
+}
+
+/// [`end_loads`] of the jumpers `order` alone (indices in the line's
+/// list, in [`end_loads_order`]'s order); `direction`: the line's route
+/// views and the structures they hold, to find each jumper's direction
+/// along the line (none: no direction, the case's wind across each
+/// jumper's chord — the same loads in still air, a wind of nought, but
+/// for the sign of a zero).
+fn end_loads_over<'a>(
+    line: &Line,
+    case: &WeatherCase,
+    cable: impl Fn(&str) -> Option<&'a Cable>,
+    order: &[usize],
+    direction: Option<(&[crate::route::AlignmentView], &crate::solve::Holding)>,
+) -> crate::solve::JumperLoadMap {
+    use crate::solve::LoadAt;
+    let mut out = crate::solve::JumperLoadMap::new();
+    for &k in order {
         let j = &line.jumpers[k];
         let Some(c) = cable(&j.cable) else {
             continue;
@@ -166,12 +193,14 @@ pub fn end_loads<'a>(
         // Per metre: its weight, ice and the wind across the line at its
         // middle (as the jumper is solved).
         let d = v(b) - v(a);
-        let along = line.jumper_direction_in(
-            &views,
-            &holding,
-            j,
-            [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])],
-        );
+        let along = direction.and_then(|(views, holding)| {
+            line.jumper_direction_in(
+                views,
+                holding,
+                j,
+                [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])],
+            )
+        });
         let q = wire_load_in_line_wind(case, c, d, along, &line.solver.wind);
         let bundle = f64::from(line.jumper_bundle(j).count.max(1));
         // The supports' places along it, from `from`.
@@ -3182,12 +3211,147 @@ pub(crate) fn forget_lengths() {
     }
 }
 
+/// Which jumpers' estimated loads ([`end_loads`]) may reach a section's
+/// clamps and span points: the jumpers by their ends (a section's wire
+/// point, a tap on a section's span, a tap on another jumper) and by the
+/// structures of their helping strings, and each jumper's place in
+/// [`end_loads`]' order. Made once per solve ([`crate::lookups`]); the
+/// cut lengths' key ([`design_key`], C3's question 21).
+#[derive(Debug, Default)]
+pub(crate) struct JumperReach {
+    /// The jumpers with an end at each wire point.
+    at_point: std::collections::HashMap<SectionPoint, Vec<usize>>,
+    /// The jumpers with an end on a span point of each section (by id).
+    on_span: std::collections::HashMap<String, Vec<usize>>,
+    /// The jumpers with helping strings on each structure (by id).
+    held_at: std::collections::HashMap<String, Vec<usize>>,
+    /// The jumpers with an end on a point of each jumper (by id).
+    hanging_on: std::collections::HashMap<String, Vec<usize>>,
+    /// Each jumper's place in [`end_loads_order`].
+    rank: Vec<usize>,
+}
+
+impl JumperReach {
+    /// The line's.
+    ///
+    /// Expected cost: linear in the jumpers (and their order, as
+    /// [`Line::jumper_order`]).
+    pub(crate) fn of(line: &Line) -> Self {
+        let mut reach = Self::default();
+        let add = |list: &mut Vec<usize>, k: usize| {
+            if list.last() != Some(&k) {
+                list.push(k);
+            }
+        };
+        for (k, j) in line.jumpers.iter().enumerate() {
+            for end in [&j.from, &j.to] {
+                match end {
+                    crate::JumperEnd::Wire(p) => add(reach.at_point.entry(p.clone()).or_default(), k),
+                    crate::JumperEnd::Tap {
+                        tap: crate::Tap::Span(r),
+                    } => add(reach.on_span.entry(r.section.clone()).or_default(), k),
+                    crate::JumperEnd::Tap {
+                        tap: crate::Tap::Jumper { jumper, .. },
+                    } => add(reach.hanging_on.entry(jumper.clone()).or_default(), k),
+                }
+            }
+            for c in j.supports() {
+                add(
+                    reach
+                        .held_at
+                        .entry(c.structure_id(j).to_owned())
+                        .or_default(),
+                    k,
+                );
+            }
+        }
+        reach.rank = vec![0; line.jumpers.len()];
+        for (place, k) in end_loads_order(line).into_iter().enumerate() {
+            reach.rank[k] = place;
+        }
+        reach
+    }
+
+    /// The jumpers whose estimated loads may reach the clamps and span
+    /// points of `sections`, in [`end_loads`]' order: those with an end
+    /// on them or helping strings on their structures, and every jumper
+    /// hanging on one of those (their loads go on to its ends). More than
+    /// reach them at times (a helping string on another wire of the
+    /// structure), never fewer.
+    fn reaching(&self, line: &Line, sections: &[&crate::Section]) -> Vec<usize> {
+        let mut found: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+        let mut next: Vec<usize> = Vec::new();
+        let mut take = |ks: Option<&Vec<usize>>, next: &mut Vec<usize>| {
+            for &k in ks.into_iter().flatten() {
+                if found.insert(k) {
+                    next.push(k);
+                }
+            }
+        };
+        for s in sections {
+            take(self.on_span.get(&s.id), &mut next);
+            for p in &s.points {
+                take(self.at_point.get(p), &mut next);
+                take(self.held_at.get(&p.structure), &mut next);
+            }
+        }
+        while let Some(k) = next.pop() {
+            take(self.hanging_on.get(&line.jumpers[k].id), &mut next);
+        }
+        let mut out: Vec<usize> = found.into_iter().collect();
+        out.sort_by_key(|&k| self.rank[k]);
+        out
+    }
+}
+
+/// The jumpers' estimated loads ([`end_loads`]) on the clamps and span
+/// points of `sections` in still-air case `case`, as each section's solve
+/// takes them ([`crate::jumper::end_loads_on`]: the jumpers of its own
+/// wire type, the wire's data as its solve has them), worked out from the
+/// jumpers that reach them alone ([`JumperReach`]), in the same order:
+/// the same sums — without the line's direction, which in still air adds
+/// a wind of nought (only the sign of a zero may differ).
+///
+/// Expected cost: the jumpers reaching them (a few); without a solve's
+/// lookups open, the line's jumpers gone through once more.
+fn loads_reaching(
+    line: &Line,
+    library: &ohl_cables::Library,
+    sections: &[&crate::Section],
+    case: &WeatherCase,
+) -> Vec<(crate::solve::LoadAt, [f64; 3])> {
+    use crate::solve::LoadAt;
+    let order = crate::lookups::with(line, |l| l.jumper_reach(line).reaching(line, sections))
+        .unwrap_or_else(|| JumperReach::of(line).reaching(line, sections));
+    let mut out = Vec::new();
+    for s in sections {
+        let Some(own) = library.get(&s.cable) else {
+            continue;
+        };
+        let own = line.bimetallic.apply(own);
+        let id = s.cable.as_str();
+        let loads = end_loads_over(line, case, |x| (x == id).then_some(&*own), &order, None);
+        out.extend(loads.into_iter().filter(|(at, _)| match at {
+            LoadAt::Clamp(p) => s.points.contains(p),
+            LoadAt::Span(r) => r.section == s.id,
+            LoadAt::Jumper(..) => false,
+        }));
+    }
+    out
+}
+
 /// Everything a jumper's cut depends on: the jumper; the sections at its
 /// ends, the structures they and the jumper hang on (without their stick
 /// drawing, for views only) and the cables (they are solved in its design
-/// case); the line's defaults (the jumpers' stiffness factor and exit
-/// angle, the insulators' stiffness), solver settings, creep-stretch and
-/// bimetallic settings and creep cases. Equal keys, equal cuts.
+/// case); the loads the jumpers hanging on those sections put on them in
+/// that case ([`loads_reaching`]: the other jumpers' too, C3's question
+/// 21, 2026-12-11 — before, a cut kept after another jumper on the same
+/// sections changed was taken again, up to 1.8·10⁻⁵ m off a fresh one);
+/// the line's defaults (the jumpers' stiffness factor and exit angle, the
+/// insulators' stiffness), solver settings, creep-stretch and bimetallic
+/// settings and creep cases. Equal keys, equal cuts: what was solved
+/// before (in the same process, another line, another test) does not
+/// change a cut.
 fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> String {
     let ends: Vec<&SectionPoint> = jumper.points().collect();
     let sections: Vec<&crate::Section> = line.sections_at_points(&ends);
@@ -3213,6 +3377,7 @@ fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> St
         .chain(sections.iter().map(|s| &s.cable))
         .map(|c| library.get(c))
         .collect();
+    let loads = loads_reaching(line, library, &sections, &design_case(jumper));
     format!(
         "{:?}",
         (
@@ -3220,6 +3385,7 @@ fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> St
             sections,
             structures,
             cables,
+            loads,
             &line.defaults,
             &line.solver,
             &line.creep_stretch,
@@ -3263,15 +3429,20 @@ fn design_shapes(
     library: &ohl_cables::Library,
     jumper: &Jumper,
 ) -> Result<Vec<SectionShape>, LineError> {
-    let case = WeatherCase::still(
-        "jumper design",
-        ohl_core::units::Temperature::from_celsius(jumper.temperature),
-    );
+    let case = design_case(jumper);
     let ends: Vec<&SectionPoint> = jumper.points().collect();
     line.sections_at_points(&ends)
         .into_iter()
         .map(|s| crate::solve::solve_one(line, s, library, &case))
         .collect()
+}
+
+/// A jumper's design case: still air at its temperature.
+fn design_case(jumper: &Jumper) -> WeatherCase {
+    WeatherCase::still(
+        "jumper design",
+        ohl_core::units::Temperature::from_celsius(jumper.temperature),
+    )
 }
 
 #[cfg(test)]
@@ -3834,6 +4005,103 @@ mod tests {
         let (kept2, fresh2) = kept_and_fresh(&line);
         assert_eq!(kept2, fresh2);
         assert!(kept2 != kept);
+    }
+
+    /// C3's question 21 (recommendation 2, decided 2026-12-11): a jumper's
+    /// cut is cut again when another jumper on the sections at its ends
+    /// changes (its estimated weight hangs on them in the design case):
+    /// the cut kept is always the one a solve from scratch makes. Before,
+    /// the key left the other jumpers out and the old cut was taken again.
+    #[test]
+    fn a_jumper_cut_follows_the_other_jumpers_on_its_sections() {
+        let mut line = crate::tests::example();
+        let mut other = line.jumpers[0].clone();
+        other.id = "beside".into();
+        other.sag = Some(other.sag.unwrap() * 2.0);
+        line.jumpers.push(other);
+        let (kept, fresh) = kept_and_fresh(&line);
+        assert_eq!(kept, fresh);
+        // The other jumper's sag (its length, so its weight) changed.
+        let k = line.jumpers.len() - 1;
+        line.jumpers[k].sag = Some(line.jumpers[k].sag.unwrap() * 3.0);
+        let (kept2, fresh2) = kept_and_fresh(&line);
+        assert_eq!(kept2, fresh2);
+        assert!(kept2 != kept, "{kept2} {kept}");
+        // And back: the first cut again, bit for bit.
+        line.jumpers[k].sag = Some(line.jumpers[0].sag.unwrap() * 2.0);
+        let (kept3, fresh3) = kept_and_fresh(&line);
+        assert_eq!(kept3, fresh3);
+        assert_eq!(kept3, kept);
+    }
+
+    /// The loads of the key ([`loads_reaching`]) are those the end
+    /// sections' solves take in the design case ([`end_loads_on`] of the
+    /// whole line, with the line's direction): on the example line with a
+    /// jumper added beside its first, with a jumper on a tap in a span
+    /// ([`tapped`]) and with one hanging on a tap on the first jumper; the
+    /// lookups' index of the jumpers reaching them gives the same as
+    /// without.
+    #[test]
+    fn the_key_holds_the_loads_the_design_solve_takes() {
+        let mut beside = crate::tests::example();
+        let mut other = beside.jumpers[0].clone();
+        other.id = "beside".into();
+        other.sag = Some(other.sag.unwrap() * 2.0);
+        beside.jumpers.push(other);
+        let mut hung = crate::tests::example();
+        let host = hung.jumpers[0].id.clone();
+        hung.jumpers[0].points.push(crate::JumperPoint {
+            label: "K".into(),
+            at: crate::JumperPlace::Fraction(0.5),
+            description: String::new(),
+            object: Some(crate::LineObject::clamp(20.0)),
+        });
+        let mut j = hung.jumpers[0].clone();
+        j.id = "JJ".into();
+        j.points.clear();
+        j.from = crate::JumperEnd::tap(crate::Tap::Jumper {
+            jumper: host,
+            point: "K".into(),
+        });
+        j.to = hung.jumpers[0].from.clone();
+        j.sag = None;
+        j.length = Some(2.0);
+        hung.jumpers.push(j);
+        for line in [beside, tapped().0, hung] {
+            same_loads_as_the_design_solve(&line);
+        }
+    }
+
+    /// [`the_key_holds_the_loads_the_design_solve_takes`] on `line`.
+    fn same_loads_as_the_design_solve(line: &Line) {
+        let lib = library();
+        for jumper in &line.jumpers {
+            let ends: Vec<&SectionPoint> = jumper.points().collect();
+            let sections = line.sections_at_points(&ends);
+            let case = design_case(jumper);
+            let key = loads_reaching(line, &lib, &sections, &case);
+            let indexed = crate::lookups::indexed(line, Some(&lib), || {
+                loads_reaching(line, &lib, &sections, &case)
+            });
+            assert_eq!(format!("{key:?}"), format!("{indexed:?}"));
+            assert!(!key.is_empty());
+            let mut taken = Vec::new();
+            for s in &sections {
+                let own = line.bimetallic.apply(lib.get(&s.cable).unwrap());
+                let all = end_loads_on(line, &case, &s.cable, &own);
+                taken.extend(all.iter().filter(|(at, _)| match at {
+                    crate::solve::LoadAt::Clamp(p) => s.points.contains(p),
+                    crate::solve::LoadAt::Span(r) => r.section == s.id,
+                    crate::solve::LoadAt::Jumper(..) => false,
+                }).map(|(at, f)| (at.clone(), *f)));
+            }
+            assert_eq!(key.len(), taken.len());
+            for ((a, f), (b, g)) in key.iter().zip(&taken) {
+                assert_eq!(a, b);
+                // The same numbers (a zero's sign aside: == holds).
+                assert!(f.iter().zip(g).all(|(x, y)| x == y), "{f:?} {g:?}");
+            }
+        }
     }
 
     #[test]
