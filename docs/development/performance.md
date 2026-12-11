@@ -2244,6 +2244,79 @@ runs).
   12 000-pylon runs (load 16–22) and quieter at 50 000 (load 11, then 4);
   the two runs of each size agree within 10 %.
 
+## Versions per route, R1: route histories (2026-12-11)
+
+R1 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r1-of-the-versions-per-route-route-histories-o17);
+built, in active development, not approved yet): what recording the
+route histories adds to a commit, and how long a project of before takes
+to have its route histories derived. Build profile `bench-fast`, Apple
+M-series, a throwaway PostgreSQL 17 cluster on 127.0.0.1; the machine
+shared with other builds and checks (its load given with each run).
+
+**A commit on the 12 000-pylon synthetic country** (`ohl synth country
+--lidar-density 0`, imported as one model, 109 088 objects), measured by
+
+```bash
+ohl network bench-versions --line CH --user synth --trees split --rounds 10
+```
+
+as the network's writer. The bench now also says the time each commit
+spent on its change of the route histories and the routes it made a
+route revision for, and moves a tower shared by two routes on main.
+
+| Measure | Counted whole at every commit (first build) | Counted again only where a change reaches (load 4–7) | The same, nodes kept between commits (load 13–18, fresh import, two runs) |
+|---|---|---|---|
+| **A commit of one route** (every structure of the first route moved 1 cm: 145 structures and their tied alignment points; route revisions on 16 routes, the route and the 15 sharing its towers): the commit, p50 | 515–689 ms | 153 ms | 272–322 ms |
+| … of it, the route histories, p50 | 400–475 ms | 76–78 ms | 80–87 ms |
+| … its status first (the commit's other work grows with the load) | 101–112 ms | 101–109 ms | 157–248 ms |
+| **A commit of a shared tower** (moved 3 cm; route revisions on its two routes): the commit, p50 | 399–435 ms | 34–35 ms | 60–73 ms |
+| … of it, the route histories, p50 | 338–348 ms | 14–15 ms | 21–27 ms |
+| The first commit after the model is opened (every route's trie made; of it, the route histories) | — | 1.2 s (1.1 s) | 1.7–1.8 s (1.4–1.5 s) |
+
+- **Extra tree entries of shared objects**: at main the route trees hold
+  159 356 entries for 109 088 objects: **50 268 extra** (an object on
+  two routes counted once more), counted in 1.5–5.0 s
+  (`Session::route_entries`). Their values are stored once.
+- The first count was whole at every commit: moving a structure moves
+  its tied alignment point, and an alignment point changed asked for a
+  whole count. The count now reaches only the structures within reach of
+  the alignment's pieces on either side of a point moved, the sections
+  through a structure whose routes moved and what hangs on them; a route
+  or an alignment changed still counts whole. Debug builds check every
+  count against a whole one (every test that commits).
+- What is left of the 80 ms (profiled): most of it making the 16 route
+  trees' changed nodes (each node's text made twice, for its hash and to
+  write it), then writing the change's 17 rows, the nodes and the routes'
+  mains, and finding what changed among the 109 088 objects. The target of the
+  plan (a commit of one route ≤ 0.10 s) is met by the route histories'
+  part on a quiet machine, not by the whole commit, whose own work took
+  75 ms quiet and up to 240 ms under this load (open question 19); a
+  shared tower's commit (≤ 0.2 s) is.
+
+**A project of before derived** (`bench_derivation_of_many_revisions`,
+`ohl synth country --pylons N --lidar-density 0`, 1 000 commits each
+moving a random structure 1 cm, then the project made one of session
+schema 7 and opened):
+
+```bash
+OHL_ROUTES_BENCH_FILE=country.ohl cargo test --profile bench-fast -p ohl-session \
+  bench_derivation -- --ignored --nocapture
+```
+
+| Desktop project | 1 000 commits made (of it, the route histories) | Derived when opened | Every revision rebuilt and compared | Entries at main (extra) |
+|---|---|---|---|---|
+| 300 pylons, 4 routes, counted whole | 39.9 s (6.5 s) | 27.0 s | 6.9 s | 3 534 (575) |
+| 300 pylons, 4 routes | 41.5 s (1.1 s) | **3.5 s** | 8.7 s | 3 534 (575) |
+| 1 000 pylons, 12 routes, counted whole | 104.1 s (18.3 s) | 76.8 s | 19.3 s | 10 397 (2 340) |
+| 1 000 pylons, 12 routes | 106.2 s (1.7 s) | **9.1 s** | 25.0 s | 10 397 (2 340) |
+
+The derivation keeps the line from state to state (the objects changed
+put in place, the line made again only when a route or an alignment
+changed or objects came or went) and counts the routes as a commit does;
+the rows derived are the ones the commits made, id for id (the bench
+asserts it). Load 13–19 during the runs counted whole and 18–19 during
+the others.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole
