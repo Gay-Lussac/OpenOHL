@@ -370,6 +370,100 @@ pub enum Op {
         /// Grant id.
         id: i64,
     },
+    /// **Name a route's revision** (O17, route histories): tag `name` of
+    /// route `route` (`""`: the model's own history) at route revision
+    /// `at` (default: the route's main). A project file's (a network's
+    /// server refuses it until R5).
+    TagRoute {
+        /// The route.
+        route: String,
+        /// Tag name.
+        name: String,
+        /// Route revision (an id, or `ROUTE:TAG`).
+        #[serde(default)]
+        at: Option<String>,
+        /// Note.
+        #[serde(default)]
+        note: String,
+    },
+    /// Admin: **a snapshot**, every route's main now (O17).
+    TakeSnapshot {
+        /// Name.
+        name: String,
+        /// Note.
+        #[serde(default)]
+        note: String,
+    },
+    /// **A branch over routes** (O17, R2): branch `name` covering
+    /// `routes`, made from `from` (`main`, a tag or revision, or another
+    /// branch over routes: a stage). Not selected.
+    CreateRouteBranch {
+        /// Name.
+        name: String,
+        /// The routes it covers.
+        routes: Vec<String>,
+        /// Made from.
+        from: String,
+        /// What the work is.
+        #[serde(default)]
+        description: String,
+    },
+    /// A branch over routes widened to `route` (its maker or an admin).
+    WidenRouteBranch {
+        /// The branch.
+        name: String,
+        /// The route.
+        route: String,
+    },
+    /// A branch over routes narrowed: `route` taken off (its maker or an
+    /// admin; refused when it changed the route).
+    NarrowRouteBranch {
+        /// The branch.
+        name: String,
+        /// The route.
+        route: String,
+    },
+    /// A branch over routes kept as a stage, open again or dropped (its
+    /// maker or an admin).
+    SetRouteBranchState {
+        /// The branch.
+        name: String,
+        /// Its state.
+        state: ohl_session::route_branches::BranchState,
+    },
+    /// A stage closed with tag `tag` at its head (built), and dropped.
+    CloseStage {
+        /// The branch.
+        name: String,
+        /// The tag.
+        tag: String,
+    },
+    /// A branch over routes merged into the mains of the routes it
+    /// changed: all at once (`routes` none) or a merge group. Carried out
+    /// on the main line, whichever line it is asked from.
+    MergeRouteBranch {
+        /// The branch.
+        name: String,
+        /// The merge group (none: all at once).
+        #[serde(default)]
+        routes: Option<Vec<String>>,
+        /// Message of the revision.
+        #[serde(default)]
+        message: Option<String>,
+        /// Conflicts settled.
+        #[serde(default)]
+        choices: Choices,
+    },
+    /// The mains' changes (a stage: its parent's) brought into a branch
+    /// over routes, its bases moved on. Carried out on the branch,
+    /// whichever line it is asked from.
+    BringInRouteBranch {
+        /// The branch.
+        name: String,
+        /// Conflicts settled.
+        #[serde(default)]
+        choices: Choices,
+    },
     /// **Update library pins** (a network's server, phase 9): the line's
     /// library files moved to the network's releases — every kind
     /// released (`kinds` empty) or those named, to the latest or to
@@ -462,7 +556,9 @@ impl Op {
             | Op::RollBackLine { .. }
             | Op::Merge { .. }
             | Op::Revert { .. }
-            | Op::MergeReview { .. } => None,
+            | Op::MergeReview { .. }
+            | Op::MergeRouteBranch { .. }
+            | Op::BringInRouteBranch { .. } => None,
             _ => Some(Vec::new()),
         }
     }
@@ -539,7 +635,43 @@ impl Op {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
+            Op::TagRoute { route, name, .. } => {
+                format!("tag {name} made on {}", route_words(route))
+            }
+            Op::TakeSnapshot { name, .. } => format!("snapshot {name} taken"),
+            Op::CreateRouteBranch {
+                name, routes, from, ..
+            } => format!(
+                "branch {name} over routes {} started from {from}",
+                routes.join(", ")
+            ),
+            Op::WidenRouteBranch { name, route } => {
+                format!("branch {name} widened to {}", route_words(route))
+            }
+            Op::NarrowRouteBranch { name, route } => {
+                format!("{} left out of branch {name}", route_words(route))
+            }
+            Op::SetRouteBranchState { name, state } => {
+                format!("branch {name} {}", state.as_str())
+            }
+            Op::CloseStage { name, tag } => format!("stage {name} closed with tag {tag}"),
+            Op::MergeRouteBranch { name, routes, .. } => match routes {
+                Some(r) => format!("{} of branch {name} merged", r.join(" + ")),
+                None => format!("branch {name} merged into the mains"),
+            },
+            Op::BringInRouteBranch { name, .. } => {
+                format!("the mains' changes brought into branch {name}")
+            }
         }
+    }
+}
+
+/// A route in words (`""`: the model's own history).
+fn route_words(route: &str) -> String {
+    if route.is_empty() {
+        "the model's own history".to_owned()
+    } else {
+        format!("route {route}")
     }
 }
 
@@ -772,6 +904,67 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
         Op::Revoke { id } => {
             session.revoke(user, *id)?;
             None
+        }
+        Op::TagRoute {
+            route,
+            name,
+            at,
+            note,
+        } => {
+            session.tag_route(user, route, name, at.as_deref(), note)?;
+            None
+        }
+        Op::TakeSnapshot { name, note } => {
+            session.take_snapshot(user, name, note)?;
+            None
+        }
+        Op::CreateRouteBranch {
+            name,
+            routes,
+            from,
+            description,
+        } => {
+            let routes = routes.iter().cloned().collect();
+            session.create_route_branch(user, name, &routes, from, description)?;
+            None
+        }
+        Op::WidenRouteBranch { name, route } => {
+            session.widen_route_branch(user, name, route)?;
+            None
+        }
+        Op::NarrowRouteBranch { name, route } => {
+            session.narrow_route_branch(user, name, route)?;
+            None
+        }
+        Op::SetRouteBranchState { name, state } => {
+            session.set_route_branch_state(user, name, *state)?;
+            None
+        }
+        Op::CloseStage { name, tag } => {
+            session.close_stage(user, name, tag)?;
+            None
+        }
+        // On the main line (what changed there told when it is the line
+        // asked from).
+        Op::MergeRouteBranch {
+            name,
+            routes,
+            message,
+            choices,
+        } => {
+            let asked = session.current_line().to_owned();
+            let group: Option<std::collections::BTreeSet<String>> =
+                routes.as_ref().map(|r| r.iter().cloned().collect());
+            let out = session.with_line(ohl_session::versions::MAIN, |s| {
+                s.merge_route_branch(user, name, group.as_ref(), message.as_deref(), choices)
+            })?;
+            out.applied.filter(|_| asked == ohl_session::versions::MAIN)
+        }
+        // On the branch (as above).
+        Op::BringInRouteBranch { name, choices } => {
+            let asked = session.current_line().to_owned();
+            let out = session.with_line(name, |s| s.bring_in_route_branch(user, name, choices))?;
+            out.applied.filter(|_| asked == *name)
         }
         Op::UpdateLibraryPins { .. } => {
             return Err(SessionError::Refused(

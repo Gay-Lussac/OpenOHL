@@ -1,0 +1,1385 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The **Routes** page of Versions › Revisions, tags and reviews (roadmap
+//! O17, *Versions per route*, R2's question 25): the route histories and
+//! the branches over routes, doing what `ohl project route-history`,
+//! `route-tag`, `snapshot`, `check-routes` and `route-branch` do, through
+//! the same session functions ([`ohl_session::route_histories`],
+//! [`ohl_session::route_branches`]).
+//!
+//! - **Route histories**: each route's main and tags (the model's own
+//!   history too); a route's revisions, newest first, with the objects
+//!   each changed and the edits in it on demand; a route's tag at a
+//!   revision; the snapshots (admins take one); every revision rebuilt
+//!   from its routes on demand.
+//! - **Branches over routes**: the branches with the routes they cover
+//!   and reach; a new one (from the mains, a tag or another branch: a
+//!   stage); the one chosen with what it changed route by route, its
+//!   merge groups and overlaps; widen, narrow, work on it, merge all at
+//!   once or by merge group and bring in (their conflicts settled as the
+//!   Merge page settles them), kept as a stage, open again, dropped,
+//!   closed with a tag; two branches compared.
+//!
+//! Every change is a project operation (`ohl_server::Op`), applied in the
+//! project file; joined to a server the page only reads (the server's part
+//! comes with R4 and R5). What it shows is read again when the project
+//! changes, never per frame.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use eframe::egui;
+use ohl_server::Op;
+use ohl_session::LogEntry;
+use ohl_session::route_branches::{BranchState, BranchWork, Overlap, Overlaps, RouteBranch};
+use ohl_session::route_histories::{
+    MODEL, RouteChange, RouteCheck, RouteRef, RouteRevision, Snapshot,
+};
+use ohl_session::versions::{MAIN, short};
+
+use crate::app::Ready;
+use crate::merge_conflicts::{Settling, Source};
+
+/// The most revisions of a route listed (the newest).
+const SHOWN: usize = 300;
+
+/// A route as the page names it (`""`: the model's own history).
+pub(crate) fn route_name(route: &str) -> String {
+    if route == MODEL {
+        "the model's own history".to_owned()
+    } else {
+        format!("route {route}")
+    }
+}
+
+/// Routes listed by name.
+fn list(routes: &BTreeSet<String>) -> String {
+    if routes.is_empty() {
+        return "no route".to_owned();
+    }
+    routes
+        .iter()
+        .map(|r| route_name(r))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn weak(ui: &mut egui::Ui, text: impl Into<String>) {
+    ui.label(egui::RichText::new(text.into()).small().weak());
+}
+
+fn error(ui: &mut egui::Ui, text: &str) {
+    crate::menu::error_label(ui, text);
+}
+
+fn when(time: &str) -> String {
+    time.get(..16).unwrap_or(time).replace('T', " ")
+}
+
+/// The two parts of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Part {
+    /// Each route's history, tags and snapshots.
+    #[default]
+    Histories,
+    /// The branches over routes.
+    Branches,
+}
+
+/// A branch over routes, as listed.
+struct Branch {
+    name: String,
+    record: RouteBranch,
+    work: Result<BranchWork, String>,
+}
+
+/// What the page shows, read again when the project changes.
+struct Data {
+    key: (u64, i64, u64),
+    /// Whether the project keeps route histories.
+    kept: bool,
+    /// The line's routes: id and name.
+    routes: Vec<(String, String)>,
+    /// The routes' mains and tags.
+    refs: Vec<RouteRef>,
+    snapshots: Vec<Snapshot>,
+    branches: Vec<Branch>,
+    /// What a branch is made from: the project lines' and tags' names.
+    starts: Vec<String>,
+    error: Option<String>,
+}
+
+fn read(s: &ohl_session::Session, key: (u64, i64, u64)) -> Data {
+    let mut error = None;
+    let mut keep = |e: ohl_session::SessionError| {
+        error.get_or_insert(e.to_string());
+    };
+    let refs = s.route_refs().unwrap_or_else(|e| {
+        keep(e);
+        Vec::new()
+    });
+    let snapshots = s.snapshots().unwrap_or_else(|e| {
+        keep(e);
+        Vec::new()
+    });
+    let records = s.route_branches().unwrap_or_else(|e| {
+        keep(e);
+        BTreeMap::new()
+    });
+    let branches = records
+        .into_iter()
+        .map(|(name, record)| Branch {
+            work: s.route_branch_work(&name).map_err(|e| e.to_string()),
+            name,
+            record,
+        })
+        .collect();
+    let starts = s
+        .refs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|x| x.revision.is_some())
+        .map(|x| x.name)
+        .collect();
+    Data {
+        key,
+        kept: s.route_histories_kept(),
+        routes: s
+            .line()
+            .routes
+            .iter()
+            .map(|r| (r.id.clone(), r.name.clone()))
+            .collect(),
+        refs,
+        snapshots,
+        branches,
+        starts,
+        error,
+    }
+}
+
+/// What the page asks of the window.
+#[derive(Debug, Default)]
+pub(crate) struct Asked {
+    /// A project line to work on.
+    pub switch_to: Option<String>,
+    /// Commit first was clicked.
+    pub commit_first: bool,
+    /// An object to select and bring the views to.
+    pub show: Option<crate::selection::Selection>,
+}
+
+/// Something read for a route or a branch: the project's state it was
+/// read at, the route or branch, what was read.
+type Read<T> = ((u64, i64, u64), String, Result<T, String>);
+
+/// A route revision's objects and edits, as read.
+type Details = Result<(Vec<RouteChange>, Vec<LogEntry>), String>;
+
+/// The Routes page's state.
+#[derive(Default)]
+pub(crate) struct RoutesPage {
+    pub(crate) part: Part,
+    data: Option<Data>,
+    /// The route whose history is shown, and that history.
+    route: Option<String>,
+    history: Option<Read<Vec<RouteRevision>>>,
+    /// A route revision's objects and edits.
+    details: Option<(String, Details)>,
+    /// A route's tag being made: route and route revision.
+    tag_at: Option<(String, String)>,
+    tag_name: String,
+    tag_note: String,
+    snapshot_name: String,
+    snapshot_note: String,
+    check: Option<Result<RouteCheck, String>>,
+    /// The branch chosen.
+    pub(crate) branch: Option<String>,
+    overlaps: Option<Read<Vec<Overlaps>>>,
+    new_name: String,
+    new_routes: BTreeSet<String>,
+    new_from: String,
+    new_description: String,
+    widen: String,
+    narrow: String,
+    close_tag: String,
+    compare_with: String,
+    comparison: Option<(String, Result<Vec<String>, String>)>,
+    /// A merge or bring in being settled.
+    pub(crate) settle: Option<Settling>,
+    merge_message: String,
+}
+
+impl RoutesPage {
+    /// Route `route`'s history shown (tests).
+    #[cfg(test)]
+    pub(crate) fn show_route(&mut self, route: &str) {
+        self.part = Part::Histories;
+        self.route = Some(route.to_owned());
+    }
+
+    /// Branch `name` chosen, its merge all at once previewed when `merge`
+    /// (tests).
+    #[cfg(test)]
+    pub(crate) fn show_branch(&mut self, name: &str, merge: bool) {
+        self.part = Part::Branches;
+        self.branch = Some(name.to_owned());
+        self.settle = merge.then(|| {
+            Settling::new(Source::RouteMerge {
+                branch: name.to_owned(),
+                routes: None,
+            })
+        });
+    }
+
+    /// The page (`can_edit`: the project file edited here; `admin`: an
+    /// admin's).
+    pub(crate) fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        key: (u64, i64, u64),
+        can_edit: bool,
+        admin: bool,
+        ops: &mut Vec<(String, Op)>,
+    ) -> Asked {
+        let mut asked = Asked::default();
+        let Some(s) = r.model.session() else {
+            return asked;
+        };
+        if self.data.as_ref().is_none_or(|d| d.key != key) {
+            self.data = Some(read(s, key));
+            self.comparison = None;
+        }
+        let Some(data) = self.data.take() else {
+            return asked;
+        };
+        let joined = r.model.remote.is_some();
+        let can_edit = can_edit && !joined;
+        weak(
+            ui,
+            "Each route keeps a history of its own beside the whole line's; a branch over routes \
+             is the work on some routes, merged back into their mains all at once or a group of \
+             routes at a time.",
+        );
+        if joined {
+            weak(
+                ui,
+                "Joined to a server: read only here (route tags, snapshots and branches over \
+                 routes are worked on in a project file for now).",
+            );
+        }
+        if !data.kept {
+            error(
+                ui,
+                "This project keeps no route histories (it was opened read-only, as written by an \
+                 earlier version): open it in this version to have them worked out.",
+            );
+        }
+        if let Some(e) = &data.error {
+            error(ui, e);
+        }
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.part, Part::Histories, "Route histories")
+                .on_hover_text("Each route's main, revisions and tags; the snapshots");
+            ui.selectable_value(&mut self.part, Part::Branches, "Branches over routes")
+                .on_hover_text(
+                    "The work on some routes: what each changed, merged back into the routes' \
+                     mains",
+                );
+        });
+        ui.separator();
+        match self.part {
+            Part::Histories => self.histories(ui, s, &data, key, can_edit, admin, ops),
+            Part::Branches => self.branches(ui, r, s, &data, key, can_edit, ops, &mut asked),
+        }
+        self.data = Some(data);
+        asked
+    }
+
+    // ---------------------------------------------------------------- //
+    // Route histories
+    // ---------------------------------------------------------------- //
+
+    #[allow(clippy::too_many_arguments)]
+    fn histories(
+        &mut self,
+        ui: &mut egui::Ui,
+        s: &ohl_session::Session,
+        data: &Data,
+        key: (u64, i64, u64),
+        can_edit: bool,
+        admin: bool,
+        ops: &mut Vec<(String, Op)>,
+    ) {
+        // Each route (the line's, then those only in the histories) and
+        // the model's own history.
+        let mut routes: Vec<(String, String)> = data.routes.clone();
+        for x in &data.refs {
+            if x.route != MODEL && !routes.iter().any(|(r, _)| *r == x.route) {
+                routes.push((x.route.clone(), "(not in the line now)".to_owned()));
+            }
+        }
+        routes.push((MODEL.to_owned(), "library files, settings".to_owned()));
+        ui.label(egui::RichText::new("Routes").strong());
+        egui::Grid::new("route-mains")
+            .striped(true)
+            .spacing(crate::check_help::GRID_SPACING)
+            .show(ui, |ui| {
+                for h in ["route", "", "main", "tags", ""] {
+                    ui.strong(h);
+                }
+                ui.end_row();
+                for (route, name) in &routes {
+                    let main = data
+                        .refs
+                        .iter()
+                        .find(|x| x.route == *route && x.kind == "branch" && x.name == MAIN);
+                    let tags: Vec<&str> = data
+                        .refs
+                        .iter()
+                        .filter(|x| x.route == *route && x.kind == "tag")
+                        .map(|x| x.name.as_str())
+                        .collect();
+                    let shown = self.route.as_deref() == Some(route.as_str());
+                    let label = if route == MODEL {
+                        "model".to_owned()
+                    } else {
+                        route.clone()
+                    };
+                    ui.label(if shown {
+                        egui::RichText::new(label).strong()
+                    } else {
+                        egui::RichText::new(label)
+                    });
+                    ui.label(name);
+                    ui.monospace(main.map(|m| short(&m.revision)).unwrap_or("—"));
+                    ui.label(tags.join(", "));
+                    if ui
+                        .small_button("History")
+                        .on_hover_text("Its revisions, newest first")
+                        .clicked()
+                    {
+                        self.route = Some(route.clone());
+                        self.details = None;
+                        self.tag_at = None;
+                    }
+                    ui.end_row();
+                }
+            });
+        if let Some(route) = self.route.clone() {
+            ui.add_space(4.0);
+            self.route_history(ui, s, data, key, &route, can_edit);
+        }
+        self.tag_ui(ui, ops);
+        ui.add_space(4.0);
+        self.snapshots(ui, data, can_edit, admin, ops);
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            if ui
+                .button("Check the route histories")
+                .on_hover_text(
+                    "Rebuilds every revision of the whole line from its route revisions and says \
+                     whether each equals it, to the bit (nothing is changed; on a big project it \
+                     takes a while)",
+                )
+                .clicked()
+            {
+                self.check = Some(s.check_route_histories().map_err(|e| e.to_string()));
+            }
+            match &self.check {
+                Some(Ok(c)) if c.problems.is_empty() => {
+                    ui.label(format!(
+                        "{} revision(s) rebuilt from {} route revision(s): each equal, to the bit",
+                        c.revisions, c.route_revisions
+                    ));
+                }
+                Some(Ok(c)) => {
+                    error(
+                        ui,
+                        &format!("{} problem(s): {}", c.problems.len(), c.problems.join("; ")),
+                    );
+                }
+                Some(Err(e)) => error(ui, e),
+                None => {}
+            }
+        });
+    }
+
+    /// Route `route`'s revisions, newest first; a revision's objects and
+    /// edits; Tag….
+    fn route_history(
+        &mut self,
+        ui: &mut egui::Ui,
+        s: &ohl_session::Session,
+        data: &Data,
+        key: (u64, i64, u64),
+        route: &str,
+        can_edit: bool,
+    ) {
+        if self
+            .history
+            .as_ref()
+            .is_none_or(|(k, r, _)| *k != key || r != route)
+        {
+            self.history = Some((
+                key,
+                route.to_owned(),
+                s.route_history(route).map_err(|e| e.to_string()),
+            ));
+        }
+        let Some((_, _, history)) = &self.history else {
+            return;
+        };
+        let history = match history {
+            Ok(h) => h.clone(),
+            Err(e) => {
+                error(ui, e);
+                return;
+            }
+        };
+        let all = history.len();
+        let name = route_name(route);
+        let title = if all > SHOWN {
+            format!("Revisions of {name} ({all}; the newest {SHOWN} shown)")
+        } else {
+            format!("Revisions of {name} ({all})")
+        };
+        ui.label(egui::RichText::new(title).strong());
+        if history.is_empty() {
+            weak(
+                ui,
+                "No revision yet: a commit changing its objects makes one.",
+            );
+            return;
+        }
+        let main = data
+            .refs
+            .iter()
+            .find(|x| x.route == route && x.kind == "branch" && x.name == MAIN)
+            .map(|x| x.revision.clone());
+        crate::check_help::list(
+            ui,
+            "route-revisions",
+            220.0,
+            egui::ScrollArea::vertical().id_salt("route-revisions"),
+            |ui| {
+                egui::Grid::new("route-revisions-grid")
+                    .striped(true)
+                    .spacing(crate::check_help::GRID_SPACING)
+                    .show(ui, |ui| {
+                        for rev in history.iter().take(SHOWN) {
+                            let tags: Vec<String> = data
+                                .refs
+                                .iter()
+                                .filter(|x| x.route == route && x.revision == rev.id)
+                                .map(|x| {
+                                    if x.kind == "branch" {
+                                        x.name.clone()
+                                    } else {
+                                        format!("tag: {}", x.name)
+                                    }
+                                })
+                                .collect();
+                            let mark = if rev.parents.len() > 1 { "◎" } else { "○" };
+                            let here = main.as_deref() == Some(rev.id.as_str());
+                            ui.label(if here {
+                                egui::RichText::new(mark).strong()
+                            } else {
+                                egui::RichText::new(mark).weak()
+                            })
+                            .on_hover_text(if rev.parents.len() > 1 {
+                                format!(
+                                    "◎ a merge: second parent {} (the branch's revision of the \
+                                     route)",
+                                    short(&rev.parents[1])
+                                )
+                            } else {
+                                format!("○ in revision {} of the whole line", short(&rev.revision))
+                            });
+                            ui.monospace(rev.short());
+                            ui.label(tags.join(", "));
+                            ui.label(when(&rev.time));
+                            ui.label(&rev.author);
+                            ui.label(&rev.message);
+                            ui.horizontal(|ui| {
+                                if ui
+                                    .small_button("Objects and edits")
+                                    .on_hover_text(
+                                        "What it changed on the route (added, joined, changed, \
+                                         left, deleted) and the edits it holds (operation log)",
+                                    )
+                                    .clicked()
+                                {
+                                    let read = s
+                                        .route_changes(&rev.id)
+                                        .and_then(|c| Ok((c, s.route_log(&rev.id)?)));
+                                    self.details =
+                                        Some((rev.id.clone(), read.map_err(|e| e.to_string())));
+                                }
+                                if ui
+                                    .add_enabled(can_edit, egui::Button::new("Tag…").small())
+                                    .on_hover_text(
+                                        "Names this revision of the route for good (issued for \
+                                         construction)",
+                                    )
+                                    .clicked()
+                                {
+                                    self.tag_at = Some((route.to_owned(), rev.id.clone()));
+                                }
+                            });
+                            ui.end_row();
+                        }
+                    });
+            },
+        );
+        let mut close = false;
+        if let Some((id, read)) = &self.details {
+            ui.group(|ui| {
+                ui.label(egui::RichText::new(format!("Route revision {}", short(id))).strong());
+                match read {
+                    Err(e) => error(ui, e),
+                    Ok((changes, log)) => {
+                        if changes.is_empty() {
+                            weak(ui, "No object of the route changed (library files only).");
+                        }
+                        let mut by: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+                        for c in changes {
+                            by.entry(c.what).or_default().push(format!(
+                                "{} {}",
+                                c.kind.as_str().replace('_', " "),
+                                c.id
+                            ));
+                        }
+                        for (what, objects) in by {
+                            ui.label(format!(
+                                "{what} ({}): {}",
+                                objects.len(),
+                                objects.join(", ")
+                            ));
+                        }
+                        ui.label(format!("{} edit(s):", log.len()));
+                        for e in log.iter().take(50) {
+                            let what = e.note.clone().unwrap_or_else(|| {
+                                e.objects
+                                    .iter()
+                                    .take(4)
+                                    .map(|(k, id)| format!("{} {id}", k.as_str()))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            });
+                            weak(
+                                ui,
+                                format!("#{} {} {} — {what}", e.seq, when(&e.time), e.user),
+                            );
+                        }
+                    }
+                }
+                if ui.small_button("Close").clicked() {
+                    close = true;
+                }
+            });
+        }
+        if close {
+            self.details = None;
+        }
+    }
+
+    /// The route's tag being made: name, note, Tag, Cancel.
+    fn tag_ui(&mut self, ui: &mut egui::Ui, ops: &mut Vec<(String, Op)>) {
+        let Some((route, at)) = self.tag_at.clone() else {
+            return;
+        };
+        ui.group(|ui| {
+            ui.label(format!(
+                "Tag revision {} of {}",
+                short(&at),
+                route_name(&route)
+            ));
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.tag_name)
+                        .hint_text("issued for construction")
+                        .desired_width(180.0),
+                );
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.tag_note)
+                        .hint_text("note")
+                        .desired_width(220.0),
+                );
+                if ui
+                    .add_enabled(!self.tag_name.trim().is_empty(), egui::Button::new("Tag"))
+                    .on_hover_text("Made by who may edit the route; read back as ROUTE:TAG")
+                    .on_disabled_hover_text("Name the tag first")
+                    .clicked()
+                {
+                    let name = std::mem::take(&mut self.tag_name);
+                    ops.push((
+                        format!("tag {name} of {} made", route_name(&route)),
+                        Op::TagRoute {
+                            route: route.clone(),
+                            name,
+                            at: Some(at.clone()),
+                            note: std::mem::take(&mut self.tag_note),
+                        },
+                    ));
+                    self.tag_at = None;
+                }
+                if ui.button("Cancel").clicked() {
+                    self.tag_at = None;
+                }
+            });
+        });
+    }
+
+    /// The snapshots; an admin takes one.
+    fn snapshots(
+        &mut self,
+        ui: &mut egui::Ui,
+        data: &Data,
+        can_edit: bool,
+        admin: bool,
+        ops: &mut Vec<(String, Op)>,
+    ) {
+        ui.label(egui::RichText::new(format!("Snapshots ({})", data.snapshots.len())).strong());
+        if data.snapshots.is_empty() {
+            weak(
+                ui,
+                "None yet: a snapshot names every route's main at one moment (a tag of the whole \
+                 line makes one of its name).",
+            );
+        } else {
+            egui::Grid::new("route-snapshots")
+                .striped(true)
+                .spacing(crate::check_help::GRID_SPACING)
+                .show(ui, |ui| {
+                    for x in &data.snapshots {
+                        ui.label(&x.name);
+                        ui.label(when(&x.time));
+                        ui.label(&x.user);
+                        ui.label(format!("{} route(s)", x.routes.len()))
+                            .on_hover_text(
+                                x.routes
+                                    .iter()
+                                    .map(|(r, id)| format!("{}: {}", route_name(r), short(id)))
+                                    .collect::<Vec<_>>()
+                                    .join("\n"),
+                            );
+                        ui.label(&x.note);
+                        ui.end_row();
+                    }
+                });
+        }
+        ui.add_enabled_ui(can_edit && admin, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.snapshot_name)
+                        .hint_text("before the works")
+                        .desired_width(180.0),
+                );
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.snapshot_note)
+                        .hint_text("note")
+                        .desired_width(220.0),
+                );
+                if ui
+                    .add_enabled(
+                        !self.snapshot_name.trim().is_empty(),
+                        egui::Button::new("Take a snapshot"),
+                    )
+                    .on_hover_text("Names every route's main now (admins)")
+                    .on_disabled_hover_text("Name the snapshot first")
+                    .clicked()
+                {
+                    let name = std::mem::take(&mut self.snapshot_name);
+                    ops.push((
+                        format!("snapshot {name} taken"),
+                        Op::TakeSnapshot {
+                            name,
+                            note: std::mem::take(&mut self.snapshot_note),
+                        },
+                    ));
+                }
+            });
+        })
+        .response
+        .on_disabled_hover_text("Admins take snapshots");
+    }
+
+    // ---------------------------------------------------------------- //
+    // Branches over routes
+    // ---------------------------------------------------------------- //
+
+    #[allow(clippy::too_many_arguments)]
+    fn branches(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        s: &ohl_session::Session,
+        data: &Data,
+        key: (u64, i64, u64),
+        can_edit: bool,
+        ops: &mut Vec<(String, Op)>,
+        asked: &mut Asked,
+    ) {
+        ui.label(
+            egui::RichText::new(format!("Branches over routes ({})", data.branches.len())).strong(),
+        );
+        if data.branches.is_empty() {
+            weak(ui, "None yet: make one below.");
+        } else {
+            egui::Grid::new("route-branches")
+                .striped(true)
+                .spacing(crate::check_help::GRID_SPACING)
+                .show(ui, |ui| {
+                    for h in ["branch", "state", "covers", "reaches", "by", "the work"] {
+                        ui.strong(h);
+                    }
+                    ui.end_row();
+                    for b in &data.branches {
+                        let chosen = self.branch.as_deref() == Some(b.name.as_str());
+                        let mut name = egui::RichText::new(&b.name);
+                        if chosen {
+                            name = name.strong();
+                        }
+                        if ui
+                            .selectable_label(chosen, name)
+                            .on_hover_text(
+                                "What it changed, route by route, and what to do with it",
+                            )
+                            .clicked()
+                        {
+                            self.branch = Some(b.name.clone());
+                            self.settle = None;
+                            self.comparison = None;
+                        }
+                        let mut state = b.record.state.as_str().to_owned();
+                        if let Some(p) = &b.record.parent {
+                            state.push_str(&format!(", a stage of {p}"));
+                        }
+                        ui.label(state);
+                        ui.label(list(&b.record.covered));
+                        ui.label(match &b.work {
+                            Ok(w) if !w.reached.is_empty() => list(&w.reached),
+                            Ok(_) => String::new(),
+                            Err(e) => e.clone(),
+                        });
+                        ui.label(&b.record.by);
+                        ui.label(&b.record.description);
+                        ui.end_row();
+                    }
+                });
+        }
+        ui.add_space(4.0);
+        self.new_branch(ui, data, can_edit, ops);
+        let Some(name) = self.branch.clone() else {
+            return;
+        };
+        let Some(b) = data.branches.iter().find(|b| b.name == name) else {
+            self.branch = None;
+            return;
+        };
+        ui.separator();
+        self.chosen(ui, r, s, data, b, key, can_edit, ops, asked);
+    }
+
+    /// A new branch: name, routes covered, made from, what the work is.
+    fn new_branch(
+        &mut self,
+        ui: &mut egui::Ui,
+        data: &Data,
+        can_edit: bool,
+        ops: &mut Vec<(String, Op)>,
+    ) {
+        if self.new_from.is_empty() {
+            MAIN.clone_into(&mut self.new_from);
+        }
+        ui.add_enabled_ui(can_edit && data.kept, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("New branch");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_name)
+                        .hint_text("works on route branch")
+                        .desired_width(170.0),
+                );
+                ui.label("covering");
+                for (route, name) in &data.routes {
+                    let mut on = self.new_routes.contains(route);
+                    if ui
+                        .checkbox(&mut on, route.as_str())
+                        .on_hover_text(if name.is_empty() { route } else { name })
+                        .changed()
+                    {
+                        if on {
+                            self.new_routes.insert(route.clone());
+                        } else {
+                            self.new_routes.remove(route);
+                        }
+                    }
+                }
+                ui.label("from");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_from)
+                        .hint_text(MAIN)
+                        .desired_width(110.0),
+                )
+                .on_hover_text(
+                    "main: the routes' mains now; a tag or revision; another branch over routes \
+                     (a stage of it: its last commit)",
+                );
+                egui::ComboBox::from_id_salt("route-branch-from")
+                    .selected_text("")
+                    .width(24.0)
+                    .show_ui(ui, |ui| {
+                        for x in data
+                            .starts
+                            .iter()
+                            .chain(data.branches.iter().map(|b| &b.name))
+                            .collect::<BTreeSet<_>>()
+                        {
+                            ui.selectable_value(&mut self.new_from, x.clone(), x.as_str());
+                        }
+                    });
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.new_description)
+                        .hint_text("what the work is")
+                        .desired_width(180.0),
+                );
+                let ready = !self.new_name.trim().is_empty() && !self.new_routes.is_empty();
+                if ui
+                    .add_enabled(ready, egui::Button::new("Make the branch"))
+                    .on_hover_text(
+                        "A project line of its own (only what it changes is kept), edited on the \
+                         routes it covers; you keep working on your line (Work on it, below)",
+                    )
+                    .on_disabled_hover_text("Name it and tick at least one route")
+                    .clicked()
+                {
+                    let name = std::mem::take(&mut self.new_name);
+                    ops.push((
+                        format!("branch {name} over routes made"),
+                        Op::CreateRouteBranch {
+                            name: name.clone(),
+                            routes: std::mem::take(&mut self.new_routes).into_iter().collect(),
+                            from: self.new_from.trim().to_owned(),
+                            description: std::mem::take(&mut self.new_description),
+                        },
+                    ));
+                    self.branch = Some(name);
+                }
+            });
+        });
+    }
+
+    /// The branch chosen: what it changed, its groups and overlaps, and
+    /// what to do with it.
+    #[allow(clippy::too_many_arguments)]
+    fn chosen(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        s: &ohl_session::Session,
+        data: &Data,
+        b: &Branch,
+        key: (u64, i64, u64),
+        can_edit: bool,
+        ops: &mut Vec<(String, Op)>,
+        asked: &mut Asked,
+    ) {
+        let name = b.name.as_str();
+        let rec = &b.record;
+        let current = s.current_line().to_owned();
+        let mut head = format!("Branch {name}: {} (by {}", rec.state.as_str(), rec.by);
+        if let Some(p) = &rec.parent {
+            head.push_str(&format!(", a stage of {p}"));
+        }
+        head.push(')');
+        if !rec.description.is_empty() {
+            head.push_str(&format!(" — {}", rec.description));
+        }
+        ui.label(egui::RichText::new(head).strong());
+        ui.label(format!(
+            "Covers {}; started at revision {}",
+            list(&rec.covered),
+            short(&rec.from)
+        ));
+        if !rec.merged.is_empty() {
+            ui.label(format!("Merged already: {}", list(&rec.merged)));
+        }
+        let work = match &b.work {
+            Ok(w) => w.clone(),
+            Err(e) => {
+                error(ui, e);
+                BranchWork::default()
+            }
+        };
+        if !work.reached.is_empty() {
+            ui.label(format!(
+                "Reaches {} (through towers it shares with them)",
+                list(&work.reached)
+            ));
+        }
+        if work.head.is_none() {
+            weak(ui, "Nothing committed on it yet: work on it, then commit.");
+        }
+        if work.uncommitted {
+            error(
+                ui,
+                &format!(
+                    "{name} has changes not committed (not counted here): commit them on it \
+                     first."
+                ),
+            );
+        }
+        if !work.routes.is_empty() {
+            egui::Grid::new("route-branch-work")
+                .striped(true)
+                .spacing(crate::check_help::GRID_SPACING)
+                .show(ui, |ui| {
+                    for h in ["route", "added", "changed", "deleted", "library files", ""] {
+                        ui.strong(h);
+                    }
+                    ui.end_row();
+                    for (route, w) in &work.routes {
+                        ui.label(route_name(route));
+                        ui.label(w.added.len().to_string());
+                        ui.label(w.changed.len().to_string());
+                        ui.label(w.deleted.len().to_string());
+                        ui.label(w.libraries.to_string());
+                        ui.label(if w.behind {
+                            "its main moved on: bring in"
+                        } else {
+                            ""
+                        });
+                        ui.end_row();
+                    }
+                });
+        }
+        for g in &work.groups {
+            ui.label(format!("Merge group: {}", list(g)));
+        }
+        // The overlaps with the other open branches.
+        if self
+            .overlaps
+            .as_ref()
+            .is_none_or(|(k, n, _)| *k != key || n != name)
+        {
+            self.overlaps = Some((
+                key,
+                name.to_owned(),
+                s.route_branch_overlaps(name).map_err(|e| e.to_string()),
+            ));
+        }
+        if let Some((_, _, o)) = &self.overlaps {
+            match o {
+                Err(e) => error(ui, e),
+                Ok(list) if list.is_empty() => {
+                    weak(ui, "No overlap with the other open branches.");
+                }
+                Ok(list) => {
+                    for o in list {
+                        ui.label(format!(
+                            "Overlaps with {}: {}",
+                            o.branch,
+                            o.overlaps
+                                .iter()
+                                .take(8)
+                                .map(overlap_text)
+                                .collect::<Vec<_>>()
+                                .join("; ")
+                        ))
+                        .on_hover_text(
+                            "Told, never blocking: whoever merges second brings in and settles",
+                        );
+                    }
+                }
+            }
+        }
+        ui.add_space(4.0);
+        let open = rec.state == BranchState::Open;
+        let maker = can_edit;
+        // Work on it; widen and narrow.
+        ui.horizontal_wrapped(|ui| {
+            if current != name
+                && ui
+                    .add_enabled(
+                        !matches!(rec.state, BranchState::Merged | BranchState::Dropped),
+                        egui::Button::new("Work on it"),
+                    )
+                    .on_hover_text("Your edits go to this branch from now on")
+                    .clicked()
+            {
+                asked.switch_to = Some(name.to_owned());
+            }
+            ui.add_enabled_ui(maker && open, |ui| {
+                route_combo(
+                    ui,
+                    "route-branch-widen",
+                    &mut self.widen,
+                    data.routes
+                        .iter()
+                        .map(|(r, _)| r)
+                        .filter(|r| !rec.covered.contains(*r)),
+                );
+                if ui
+                    .add_enabled(!self.widen.is_empty(), egui::Button::new("Widen"))
+                    .on_hover_text(
+                        "The branch covers this route too (its maker or an admin); bring in for \
+                         the main's changes since it started",
+                    )
+                    .on_disabled_hover_text("Choose a route first")
+                    .clicked()
+                {
+                    let route = std::mem::take(&mut self.widen);
+                    ops.push((
+                        format!("branch {name} widened to {}", route_name(&route)),
+                        Op::WidenRouteBranch {
+                            name: name.to_owned(),
+                            route,
+                        },
+                    ));
+                }
+                route_combo(
+                    ui,
+                    "route-branch-narrow",
+                    &mut self.narrow,
+                    rec.covered.iter(),
+                );
+                if ui
+                    .add_enabled(!self.narrow.is_empty(), egui::Button::new("Narrow"))
+                    .on_hover_text(
+                        "Takes the route off the branch (its maker or an admin): refused when \
+                         the branch changed it, and for its last route",
+                    )
+                    .on_disabled_hover_text("Choose a route first")
+                    .clicked()
+                {
+                    let route = std::mem::take(&mut self.narrow);
+                    ops.push((
+                        format!("branch {name} narrowed: {} taken off", route_name(&route)),
+                        Op::NarrowRouteBranch {
+                            name: name.to_owned(),
+                            route,
+                        },
+                    ));
+                }
+            });
+        });
+        // Merge all at once or by group; bring in.
+        let on_main = current == MAIN;
+        let can_merge = maker && open && work.head.is_some() && !work.routes.is_empty();
+        ui.horizontal_wrapped(|ui| {
+            let why = if !on_main {
+                "Merged into the mains from the main line: work on main first"
+            } else {
+                "An open branch with committed changes is merged"
+            };
+            if ui
+                .add_enabled(
+                    can_merge && on_main,
+                    egui::Button::new("Merge all at once…"),
+                )
+                .on_hover_text(
+                    "Shows what merging every route it changed would do, with the conflicts to \
+                     settle; then Merge",
+                )
+                .on_disabled_hover_text(why)
+                .clicked()
+            {
+                self.open_settle(Source::RouteMerge {
+                    branch: name.to_owned(),
+                    routes: None,
+                });
+            }
+            if work.groups.len() > 1 {
+                for g in &work.groups {
+                    let label = format!(
+                        "Merge {}…",
+                        g.iter()
+                            .map(|r| if r == MODEL { "model" } else { r.as_str() })
+                            .collect::<Vec<_>>()
+                            .join(" + ")
+                    );
+                    if ui
+                        .add_enabled(can_merge && on_main, egui::Button::new(label))
+                        .on_hover_text(
+                            "Merges this merge group alone (routes sharing an object it changed \
+                             go together); its routes leave the branch, the others stay open",
+                        )
+                        .on_disabled_hover_text(why)
+                        .clicked()
+                    {
+                        self.open_settle(Source::RouteMerge {
+                            branch: name.to_owned(),
+                            routes: Some(g.iter().cloned().collect()),
+                        });
+                    }
+                }
+            }
+            if !on_main
+                && ui
+                    .button("Work on main")
+                    .on_hover_text("A branch over routes is merged from the main line")
+                    .clicked()
+            {
+                asked.switch_to = Some(MAIN.to_owned());
+            }
+            if ui
+                .add_enabled(
+                    maker && open && current == name,
+                    egui::Button::new("Bring in…"),
+                )
+                .on_hover_text(
+                    "Shows what bringing the mains' changes in (a stage: its parent's) would do; \
+                     then Bring in: its routes start again from there",
+                )
+                .on_disabled_hover_text(if current == name {
+                    "An open branch brings in"
+                } else {
+                    "Brought in while you work on the branch: Work on it first"
+                })
+                .clicked()
+            {
+                self.open_settle(Source::RouteBringIn {
+                    branch: name.to_owned(),
+                });
+            }
+        });
+        // Its state: kept as a stage, open again, dropped, closed.
+        ui.add_enabled_ui(maker, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let mut state = |ui: &mut egui::Ui, to: BranchState, label: &str, hover: &str| {
+                    if rec.state != to
+                        && rec.state != BranchState::Merged
+                        && ui.button(label).on_hover_text(hover).clicked()
+                    {
+                        ops.push((
+                            format!("branch {name}: {}", to.as_str()),
+                            Op::SetRouteBranchState {
+                                name: name.to_owned(),
+                                state: to,
+                            },
+                        ));
+                    }
+                };
+                state(
+                    ui,
+                    BranchState::Stage,
+                    "Keep as a stage",
+                    "Compared and drawn, never merged (a temporary by-pass for the building \
+                     time); closed with a tag when built",
+                );
+                state(
+                    ui,
+                    BranchState::Open,
+                    "Open again",
+                    "Worked on and merged again",
+                );
+                state(
+                    ui,
+                    BranchState::Dropped,
+                    "Drop",
+                    "Not merged; its project line stays until it is deleted",
+                );
+                if rec.state == BranchState::Stage {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.close_tag)
+                            .hint_text("by-pass built")
+                            .desired_width(140.0),
+                    );
+                    if ui
+                        .add_enabled(
+                            !self.close_tag.trim().is_empty(),
+                            egui::Button::new("Close the stage"),
+                        )
+                        .on_hover_text("Tags its last revision with this name, then drops it")
+                        .on_disabled_hover_text("Name the tag first")
+                        .clicked()
+                    {
+                        ops.push((
+                            format!("stage {name} closed"),
+                            Op::CloseStage {
+                                name: name.to_owned(),
+                                tag: std::mem::take(&mut self.close_tag),
+                            },
+                        ));
+                    }
+                }
+            });
+        });
+        // Alternatives compared.
+        ui.horizontal(|ui| {
+            ui.label("Compare with");
+            egui::ComboBox::from_id_salt("route-branch-compare")
+                .selected_text(self.compare_with.clone())
+                .width(140.0)
+                .show_ui(ui, |ui| {
+                    for o in data.branches.iter().filter(|o| o.name != name) {
+                        ui.selectable_value(&mut self.compare_with, o.name.clone(), &o.name);
+                    }
+                });
+            if ui
+                .add_enabled(!self.compare_with.is_empty(), egui::Button::new("Compare"))
+                .on_hover_text(
+                    "The two branches' last revisions compared (alternatives for the same \
+                     stretch): what differs, and how many objects per route",
+                )
+                .on_disabled_hover_text("Choose the other branch first")
+                .clicked()
+            {
+                let other = self.compare_with.clone();
+                let out = s
+                    .compare_route_branches(name, &other)
+                    .map(|c| {
+                        let mut lines =
+                            vec![format!("{name} against {other}: {}", c.diff.summary())];
+                        for (route, n) in &c.routes {
+                            lines.push(format!("{}: {n} object(s) differ", route_name(route)));
+                        }
+                        lines
+                    })
+                    .map_err(|e| e.to_string());
+                self.comparison = Some((name.to_owned(), out));
+            }
+        });
+        if let Some((of, out)) = &self.comparison
+            && of == name
+        {
+            match out {
+                Ok(lines) => {
+                    for l in lines {
+                        ui.label(l);
+                    }
+                }
+                Err(e) => error(ui, e),
+            }
+        }
+        // A merge or bring in being settled.
+        self.settling(ui, r, can_edit, ops, asked);
+    }
+
+    fn open_settle(&mut self, source: Source) {
+        match &mut self.settle {
+            Some(st) => st.set_source(source),
+            None => self.settle = Some(Settling::new(source)),
+        }
+    }
+
+    /// The merge or bring in being settled: its plan, the conflicts, then
+    /// Merge (or Bring in) and Cancel.
+    fn settling(
+        &mut self,
+        ui: &mut egui::Ui,
+        r: &Ready,
+        can_edit: bool,
+        ops: &mut Vec<(String, Op)>,
+        asked: &mut Asked,
+    ) {
+        let Some(st) = &mut self.settle else {
+            return;
+        };
+        ui.separator();
+        let current = r.model.session().map(|s| s.current_line().to_owned());
+        let mut resp = crate::merge_conflicts::panel(ui, r, st);
+        if resp.show.is_some() {
+            asked.show = resp.show.take();
+        }
+        if resp.commit_first {
+            asked.commit_first = true;
+        }
+        let mut close = false;
+        ui.horizontal(|ui| {
+            if matches!(st.source, Source::RouteMerge { .. }) {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.merge_message)
+                        .hint_text("message (default: Merge branch …)")
+                        .desired_width(260.0),
+                )
+                .on_hover_text("The message of the revision, in the history");
+            }
+            if ui
+                .add_enabled(
+                    can_edit && resp.is_ready(),
+                    egui::Button::new(st.source.apply_label()),
+                )
+                .on_hover_text(st.source.apply_hover())
+                .on_disabled_hover_text(if can_edit {
+                    resp.why_not()
+                } else {
+                    "Read-only"
+                })
+                .clicked()
+            {
+                st.error = None;
+                let message = self.merge_message.trim();
+                ops.push(st.source.op(
+                    current.as_deref().unwrap_or(MAIN),
+                    &st.choices,
+                    (!message.is_empty()).then(|| message.to_owned()),
+                ));
+            }
+            if ui
+                .button("Cancel")
+                .on_hover_text("Nothing is changed; what you settled is dropped")
+                .clicked()
+            {
+                close = true;
+            }
+        });
+        if close {
+            self.settle = None;
+        }
+    }
+
+    /// The merge or bring in was made: its choices are done with.
+    pub(crate) fn settled(&mut self, refused: Option<String>) {
+        match (refused, self.settle.as_mut()) {
+            (Some(why), Some(st)) => st.refused(why),
+            _ => {
+                self.settle = None;
+                self.merge_message.clear();
+            }
+        }
+    }
+}
+
+/// A route chosen from `routes` (empty: none).
+fn route_combo<'a>(
+    ui: &mut egui::Ui,
+    id: &str,
+    text: &mut String,
+    routes: impl Iterator<Item = &'a String>,
+) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(if text.is_empty() {
+            "route".to_owned()
+        } else {
+            text.clone()
+        })
+        .width(110.0)
+        .show_ui(ui, |ui| {
+            for r in routes {
+                ui.selectable_value(text, r.clone(), r.as_str());
+            }
+        });
+}
+
+/// An overlap in words.
+fn overlap_text(o: &Overlap) -> String {
+    match o {
+        Overlap::Same((k, id)) => format!("both changed {} {id}", k.as_str().replace('_', " ")),
+        Overlap::Uses { deleted, by } => format!(
+            "{} {} deleted, {} {} names it",
+            deleted.0.as_str().replace('_', " "),
+            deleted.1,
+            by.0.as_str().replace('_', " "),
+            by.1
+        ),
+        Overlap::Near {
+            ours,
+            theirs,
+            distance,
+        } => format!("structures {ours} and {theirs} added {distance:.2} m apart"),
+    }
+}

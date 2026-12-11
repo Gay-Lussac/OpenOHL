@@ -57,14 +57,29 @@ pub enum Source {
         /// The revision.
         revision: String,
     },
+    /// A branch over routes into the mains of the routes it changed (O17,
+    /// R2), from the main line: all at once (`routes` none) or a merge
+    /// group (the Routes page).
+    RouteMerge {
+        /// The branch.
+        branch: String,
+        /// The merge group (none: all at once).
+        routes: Option<Vec<String>>,
+    },
+    /// The mains' changes (a stage: its parent's) brought into a branch
+    /// over routes, the line worked on; its bases moved on.
+    RouteBringIn {
+        /// The branch.
+        branch: String,
+    },
 }
 
 impl Source {
     /// The button that applies it.
     pub fn apply_label(&self) -> &'static str {
         match self {
-            Source::BringIn { .. } => "Bring in",
-            Source::Merge { .. } | Source::Review { .. } => "Merge",
+            Source::BringIn { .. } | Source::RouteBringIn { .. } => "Bring in",
+            Source::Merge { .. } | Source::Review { .. } | Source::RouteMerge { .. } => "Merge",
             Source::Revert { .. } => "Revert",
         }
     }
@@ -88,6 +103,20 @@ impl Source {
             Source::Revert { .. } => {
                 "Makes a new revision that undoes the revision's changes as listed; what was \
                  changed since is kept"
+            }
+            Source::RouteMerge { routes: None, .. } => {
+                "Merges the branch into the mains of every route it changed as listed: one \
+                 revision of the main line, with a revision of each route"
+            }
+            Source::RouteMerge {
+                routes: Some(_), ..
+            } => {
+                "Merges this merge group into the mains of its routes as listed: one revision of \
+                 the main line, with a revision of each route; its routes leave the branch"
+            }
+            Source::RouteBringIn { .. } => {
+                "Records both lines' uncommitted work first, then brings the changes in as \
+                 listed: a merge revision on the branch, its routes started again from there"
             }
         }
     }
@@ -125,6 +154,28 @@ impl Source {
                 Op::Revert {
                     revision: revision.clone(),
                     message,
+                    choices,
+                },
+            ),
+            Source::RouteMerge { branch, routes } => (
+                match routes {
+                    None => format!("branch {branch} merged into the mains"),
+                    Some(r) => format!(
+                        "routes {} of branch {branch} merged into their mains",
+                        r.join(", ")
+                    ),
+                },
+                Op::MergeRouteBranch {
+                    name: branch.clone(),
+                    routes: routes.clone(),
+                    message,
+                    choices,
+                },
+            ),
+            Source::RouteBringIn { branch } => (
+                format!("the mains' changes brought into {branch}"),
+                Op::BringInRouteBranch {
+                    name: branch.clone(),
                     choices,
                 },
             ),
@@ -796,9 +847,84 @@ fn revert(s: &Session, revision: &str, choices: &Choices) -> Result<Raw, String>
     })
 }
 
+/// [`Source::RouteMerge`]: the session's plan of the merge over routes
+/// (from the main line).
+fn route_merge(
+    s: &Session,
+    branch: &str,
+    routes: Option<&Vec<String>>,
+    choices: &Choices,
+) -> Result<Raw, String> {
+    let group: Option<std::collections::BTreeSet<String>> =
+        routes.map(|r| r.iter().cloned().collect());
+    let plan = s
+        .route_merge_plan(branch, group.as_ref(), choices)
+        .map_err(text)?;
+    let list = plan
+        .routes
+        .iter()
+        .map(|r| crate::versions_routes::route_name(r))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let suffix = if plan.all {
+        " (all at once)".to_owned()
+    } else {
+        format!(" ({list})")
+    };
+    let names = Names::lines(s, ohl_session::versions::MAIN, branch, true, &suffix);
+    Ok(Raw {
+        headline: format!(
+            "Into the mains of {list}: one revision of the main line, with a revision of each \
+             route{}.",
+            if plan.all {
+                ""
+            } else {
+                "; these routes leave the branch, the others stay open"
+            }
+        ),
+        names,
+        conflicts: plan.conflicts,
+        before: None,
+        nothing: false,
+        merged: Some((plan.merged, plan.changes)),
+        problem: plan.problem,
+        notes: plan.notes,
+        refusal: uncommitted(s)?,
+        here: true,
+    })
+}
+
+/// [`Source::RouteBringIn`]: the bring in of the mains (a stage: of its
+/// parent) into the branch worked on.
+fn route_bring_in(s: &Session, branch: &str, choices: &Choices) -> Result<Raw, String> {
+    if s.current_line() != branch {
+        return Err(format!("bring in on branch {branch}: work on it first"));
+    }
+    let b = s.route_branch(branch).map_err(text)?;
+    let all = s.route_branches().map_err(text)?;
+    let from = match &b.parent {
+        Some(p)
+            if all
+                .get(p)
+                .is_some_and(|x| x.state != ohl_session::route_branches::BranchState::Merged) =>
+        {
+            p.clone()
+        }
+        _ => ohl_session::versions::MAIN.to_owned(),
+    };
+    let mut raw = bring_in(s, &from, choices)?;
+    raw.headline = format!(
+        "The changes of {from} since the branch started (or last brought in) come in; its \
+         routes then start again from {from} as it is now."
+    );
+    Ok(raw)
+}
+
 /// The plan of `source` with `choices`; nothing is changed.
 pub fn work_out(source: &Source, s: &Session, choices: &Choices) -> Result<Plan, String> {
     let raw = match source {
+        Source::RouteMerge { branch, routes } => route_merge(s, branch, routes.as_ref(), choices)?,
+        Source::RouteBringIn { branch } => route_bring_in(s, branch, choices)?,
         Source::BringIn { from } => bring_in(s, from, choices)?,
         Source::Merge { other } => {
             let names = Names::lines(s, s.current_line(), other, true, "");

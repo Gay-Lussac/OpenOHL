@@ -51,6 +51,7 @@ mod plugins_hosting;
 mod project;
 mod project_windows;
 mod route_parameters;
+mod routes_page;
 mod session_edits;
 mod snap_marker;
 mod string_builder;

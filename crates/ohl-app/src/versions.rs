@@ -21,6 +21,9 @@
 //! - **Reviews**: submit a line, approve or reject, merge approved ones
 //!   (their conflicts settled in a window of their own, as a revert's).
 //! - **Rights** (admins): who may edit what.
+//! - **Routes** ([`crate::versions_routes`]): each route's history, tags
+//!   and the snapshots; the branches over routes, made, widened, merged
+//!   into the routes' mains and brought in.
 //!
 //! Every change is a project operation (`ohl_server::Op`): through the
 //! server when joined, so the replicas follow.
@@ -47,6 +50,7 @@ pub(crate) enum Page {
     Merge,
     Reviews,
     Rights,
+    Routes,
 }
 
 impl Page {
@@ -59,17 +63,19 @@ impl Page {
             Page::Merge => ("user-guide/versions", "the-merge-page"),
             Page::Reviews => ("user-guide/versions", "the-reviews-page"),
             Page::Rights => ("user-guide/versions", "the-rights-page"),
+            Page::Routes => ("user-guide/versions", "the-routes-page"),
         }
     }
 
     /// Every page, in the window's order (tests).
     #[cfg(test)]
-    pub(crate) const ALL: [Page; 5] = [
+    pub(crate) const ALL: [Page; 6] = [
         Page::History,
         Page::Changes,
         Page::Merge,
         Page::Reviews,
         Page::Rights,
+        Page::Routes,
     ];
 }
 
@@ -141,6 +147,8 @@ pub struct VersionsWindow {
     grant: Grant,
     grant_objects: String,
     grant_area: String,
+    /// The Routes page (route histories, branches over routes).
+    pub(crate) routes: crate::versions_routes::RoutesPage,
 }
 
 fn session(model: &Model) -> Option<&ohl_session::Session> {
@@ -254,10 +262,18 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                 Op::Revert { .. } | Op::MergeReview { .. } => Some(false),
                 _ => None,
             };
+            let route_settled = matches!(
+                op,
+                Op::MergeRouteBranch { .. } | Op::BringInRouteBranch { .. }
+            );
             r.project_op(&what, op);
             // A merge made: its choices are done with. Refused: they are
             // kept, and the window says why.
             let refused = r.status.as_ref().filter(|s| s.1).map(|s| s.0.clone());
+            if route_settled {
+                w.routes.settled(refused);
+                continue;
+            }
             let slot = match settled {
                 Some(true) => &mut w.merge,
                 Some(false) => &mut w.settle,
@@ -429,6 +445,7 @@ impl VersionsWindow {
                 (Page::Merge, "Merge"),
                 (Page::Reviews, "Reviews"),
                 (Page::Rights, "Rights"),
+                (Page::Routes, "Routes"),
             ] {
                 ui.selectable_value(&mut self.page, p, name);
             }
@@ -440,6 +457,18 @@ impl VersionsWindow {
             Page::Merge => self.merge_page(ui, r, &snap, can_edit, ops),
             Page::Reviews => self.reviews_page(ui, &r.model, &snap, can_edit, ops),
             Page::Rights => self.rights_page(ui, &snap, admin, ops),
+            Page::Routes => {
+                let asked = self.routes.ui(ui, r, key, can_edit, admin, ops);
+                if let Some(line) = asked.switch_to {
+                    self.switch_to = Some(line);
+                }
+                if asked.commit_first {
+                    self.open_commit();
+                }
+                if asked.show.is_some() {
+                    self.show = asked.show;
+                }
+            }
         }
         self.snapshot = Some(snap);
     }
