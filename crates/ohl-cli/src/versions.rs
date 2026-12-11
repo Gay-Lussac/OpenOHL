@@ -297,6 +297,62 @@ pub enum VersionCommand {
         #[arg(long, default_value = "")]
         note: String,
     },
+    /// Branches over routes (O17, R2): `list`; `new NAME --route A
+    /// [--route B] [--from main|TAG|BRANCH]` (from another branch: a
+    /// stage); `status NAME` (routes covered and reached, what changed per
+    /// route, merge groups, overlaps); `widen`/`narrow NAME --route R`;
+    /// `merge NAME [--route R…]` (into the mains, all at once or a merge
+    /// group); `bring-in NAME`; `compare NAME --other NAME2`; `stage`,
+    /// `open`, `drop NAME`; `close NAME --tag TAG` (a stage built).
+    RouteBranch {
+        /// Project file.
+        project: PathBuf,
+        /// What to do.
+        #[arg(value_parser = ["list", "new", "status", "widen", "narrow", "merge", "bring-in", "compare", "stage", "open", "drop", "close"])]
+        action: String,
+        /// The branch.
+        name: Option<String>,
+        /// Route (repeat for several).
+        #[arg(long = "route")]
+        routes: Vec<String>,
+        /// Made from (`main`, a tag or revision, or another branch).
+        #[arg(long, default_value = "main")]
+        from: String,
+        /// User name.
+        #[arg(long)]
+        user: Option<String>,
+        /// What the work is (new) or the merge's message (merge).
+        #[arg(long, default_value = "")]
+        message: String,
+        /// The other branch (compare).
+        #[arg(long)]
+        other: Option<String>,
+        /// The tag closing a stage (close).
+        #[arg(long)]
+        tag: Option<String>,
+    },
+    /// Measure R2 (O17): a branch over ROUTES routes with CHANGES
+    /// structures moved, merged into the mains (edits the project).
+    BenchRouteMerge {
+        /// Project file.
+        project: PathBuf,
+        /// User name.
+        #[arg(long)]
+        user: String,
+        /// Structures moved on the branch.
+        #[arg(long, default_value_t = 100)]
+        changes: usize,
+        /// Routes the branch covers.
+        #[arg(long, default_value_t = 3)]
+        routes: usize,
+        /// Rounds.
+        #[arg(long, default_value_t = 5)]
+        rounds: usize,
+        /// Flat trees, as a project file keeps them (default: split, as a
+        /// network's model).
+        #[arg(long)]
+        flat: bool,
+    },
     /// Check the route histories: every revision rebuilt from its route
     /// revisions equals it, to the bit.
     CheckRoutes {
@@ -331,6 +387,196 @@ fn open(path: &Path) -> Result<Session, String> {
 }
 
 /// A route as the output names it.
+/// `ohl project route-branch`.
+#[allow(clippy::too_many_arguments)]
+fn route_branch(
+    project: &Path,
+    action: &str,
+    name: Option<&str>,
+    routes: &[String],
+    from: &str,
+    user: Option<&str>,
+    message: &str,
+    other: Option<&str>,
+    tag: Option<&str>,
+) -> Result<(), String> {
+    use ohl_session::route_branches::BranchState;
+    let routes: std::collections::BTreeSet<String> = routes
+        .iter()
+        .map(|r| if r == "model" { String::new() } else { r.clone() })
+        .collect();
+    let user_of = |what: &str| user.ok_or(format!("--user is needed for {what}"));
+    let name_of = || name.ok_or(format!("{action}: name the branch"));
+    let one_route = || -> Result<String, String> {
+        match routes.iter().collect::<Vec<_>>()[..] {
+            [r] => Ok(r.clone()),
+            _ => Err(format!("{action}: give one --route")),
+        }
+    };
+    if action == "list" || action == "status" || action == "compare" {
+        let s = crate::project::open_read_only(project)?;
+        let all = s.route_branches().map_err(err)?;
+        if action == "list" {
+            if all.is_empty() {
+                println!("no branch over routes: ohl project route-branch FILE new NAME --route R");
+            }
+            for (n, b) in &all {
+                let work = s.route_branch_work(n).map_err(err)?;
+                println!(
+                    "{n}  {}  covers {}{}  by {}{}",
+                    b.state.as_str(),
+                    list(&b.covered),
+                    if work.reached.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", reaches {}", list(&work.reached))
+                    },
+                    b.by,
+                    b.parent
+                        .as_ref()
+                        .map(|p| format!(", a stage of {p}"))
+                        .unwrap_or_default()
+                );
+            }
+            return Ok(());
+        }
+        let n = name_of()?;
+        if action == "compare" {
+            let o = other.ok_or("compare: --other NAME")?;
+            let c = s.compare_route_branches(n, o).map_err(err)?;
+            println!("{n} against {o}: {}", c.diff.summary());
+            for (r, k) in &c.routes {
+                println!("  {}: {k} object(s) differ", route_name(r));
+            }
+            return Ok(());
+        }
+        let b = s.route_branch(n).map_err(err)?;
+        let work = s.route_branch_work(n).map_err(err)?;
+        println!(
+            "{n}: {} (by {}{})",
+            b.state.as_str(),
+            b.by,
+            if b.description.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", b.description)
+            }
+        );
+        println!("  covers {}", list(&b.covered));
+        if !work.reached.is_empty() {
+            println!("  reaches {}", list(&work.reached));
+        }
+        if !b.merged.is_empty() {
+            println!("  merged already: {}", list(&b.merged));
+        }
+        for (r, w) in &work.routes {
+            println!(
+                "  {}: {} added, {} changed, {} deleted{}{}",
+                route_name(r),
+                w.added.len(),
+                w.changed.len(),
+                w.deleted.len(),
+                if w.libraries > 0 {
+                    format!(", {} library file(s)", w.libraries)
+                } else {
+                    String::new()
+                },
+                if w.behind { " (its main moved on: bring in)" } else { "" }
+            );
+        }
+        for g in &work.groups {
+            println!("  merge group: {}", list(g));
+        }
+        if work.uncommitted {
+            println!("  changes not committed (not counted)");
+        }
+        for o in s.route_branch_overlaps(n).map_err(err)? {
+            println!("  overlaps with {}: {} object(s)", o.branch, o.overlaps.len());
+            for x in &o.overlaps {
+                println!("    {x:?}");
+            }
+        }
+        return Ok(());
+    }
+    let mut s = open(project)?;
+    let n = name_of()?;
+    match action {
+        "new" => {
+            let b = s
+                .create_route_branch(user_of("new")?, n, &routes, from, message)
+                .map_err(err)?;
+            println!(
+                "branch \"{n}\" over {} from {}{}",
+                list(&b.covered),
+                short(&b.from),
+                b.parent
+                    .map(|p| format!(" (a stage of {p})"))
+                    .unwrap_or_default()
+            );
+        }
+        "widen" => {
+            let r = one_route()?;
+            s.widen_route_branch(user_of("widen")?, n, &r).map_err(err)?;
+            println!("branch \"{n}\" widened to {}", route_name(&r));
+        }
+        "narrow" => {
+            let r = one_route()?;
+            s.narrow_route_branch(user_of("narrow")?, n, &r).map_err(err)?;
+            println!("branch \"{n}\" narrowed: {} taken off", route_name(&r));
+        }
+        "merge" => {
+            s.select_line(ohl_session::versions::MAIN).map_err(err)?;
+            let group = (!routes.is_empty()).then_some(&routes);
+            let m = (!message.trim().is_empty()).then_some(message);
+            let out = s
+                .merge_route_branch(user_of("merge")?, n, group, m, &Choices::new())
+                .map_err(err)?;
+            println!(
+                "merged {} into the mains of {}: revision {}{}",
+                n,
+                list(&out.routes),
+                out.revision.short(),
+                if out.all { " (the branch merged whole)" } else { "" }
+            );
+        }
+        "bring-in" => {
+            s.select_line(n).map_err(err)?;
+            s.bring_in_route_branch(user_of("bring-in")?, n, &Choices::new())
+                .map_err(err)?;
+            println!("brought the mains' changes into \"{n}\"");
+        }
+        "stage" | "open" | "drop" => {
+            let state = match action {
+                "stage" => BranchState::Stage,
+                "open" => BranchState::Open,
+                _ => BranchState::Dropped,
+            };
+            s.set_route_branch_state(user_of(action)?, n, state)
+                .map_err(err)?;
+            println!("branch \"{n}\": {}", state.as_str());
+        }
+        "close" => {
+            let t = tag.ok_or("close: --tag TAG")?;
+            s.close_stage(user_of("close")?, n, t).map_err(err)?;
+            println!("stage \"{n}\" closed with tag \"{t}\"");
+        }
+        _ => return Err(format!("unknown action {action}")),
+    }
+    Ok(())
+}
+
+/// Routes listed by name.
+fn list(routes: &std::collections::BTreeSet<String>) -> String {
+    if routes.is_empty() {
+        return "no route".to_owned();
+    }
+    routes
+        .iter()
+        .map(|r| route_name(r))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 fn route_name(route: &str) -> String {
     if route.is_empty() {
         "the model's own history".to_owned()
@@ -988,6 +1234,41 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 );
             }
         },
+        VersionCommand::RouteBranch {
+            project,
+            action,
+            name,
+            routes,
+            from,
+            user,
+            message,
+            other,
+            tag,
+        } => route_branch(
+            &project,
+            &action,
+            name.as_deref(),
+            &routes,
+            &from,
+            user.as_deref(),
+            &message,
+            other.as_deref(),
+            tag.as_deref(),
+        )?,
+        VersionCommand::BenchRouteMerge {
+            project,
+            user,
+            changes,
+            routes,
+            rounds,
+            flat,
+        } => {
+            let v = crate::bench_route_merge::run(&project, &user, changes, routes, rounds, flat)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+            );
+        }
         VersionCommand::CheckRoutes { project } => {
             let s = crate::project::open_read_only(&project)?;
             let c = s.check_route_histories().map_err(err)?;

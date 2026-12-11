@@ -1913,7 +1913,7 @@ impl Session {
         Ok(diff(&a, &b))
     }
 
-    fn require_clean(&self) -> Result<(), SessionError> {
+    pub(crate) fn require_clean(&self) -> Result<(), SessionError> {
         let status = self.status()?;
         if !status.changes.is_empty() {
             return Err(refused(format!(
@@ -2040,6 +2040,7 @@ impl Session {
                     message,
                     time: &time,
                     seq,
+                    routes_from: self.route_parents.as_ref(),
                 },
                 branch,
             )?;
