@@ -8,6 +8,69 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the tables' columns hidden in a Columns menu)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — the open question of "the columns" in the tables'
+"copy, columns and paste" (decided next on 2026-11-14) taken as
+recommended. Every table has a **Columns** tick menu beside **Copy**: a
+column unticked is hidden (its header and cells not drawn), ticked again
+shown, **Show all** shows every one; the menu stays open while ticking,
+as every tick menu; the first column (the row's name) is always shown;
+*n hidden* is said beside the menu. Kept per table kind in the app's
+memory and saved with its settings, as the columns' widths dragged by
+hand. **Copy** takes the columns shown. Display only: a hidden column's
+values stay, **Paste…** fills it by its name and **Apply** applies it.
+Built, in active development, not approved yet
+([user guide](../user-guide/tables.md#working-in-a-table)). Still open
+in the roadmap: a selection of cells copied alone.
+
+## 2026-12-11 (built: Add on span drawn before it is added)
+
+Built, in active development, not approved yet ([user guide](../user-guide/tools-wires.md#add-on-span)).
+
+**Decision (2026-12-11):** "also for the add on span tool
+i would like to have a preview of what i'm adding while choosing the
+option. it doesn't need to recompute the line but at least put a
+visual queue of what i'm doing and at the right place. for exmple
+adding a TAP clamp and i need to set it precisely at some point then
+knowing the effect of the length change for the position im putting in
+is important." — while the window is open (and a point's Edit window),
+what it would add is drawn where it goes on the wire as solved in the
+weather case shown: a light blue dot at each place with a line straight
+down to the ground in the 3D view (and the cuts), a ring in the plan
+and the profile, a spread's stretch; it follows the place typed or
+dragged, point / object / spread and the regular places (the first 200
+drawn). Under the fields, **Where it goes** gives for the place (the
+first and the last of two): the length along the wire from each end,
+the horizontal distance from each end, the station and the wire's
+height above the ground under it. **Display only:** nothing is solved
+again while choosing and the window says so; the wire is drawn without
+what is added, and the sag its weight adds there is solved when it is
+added (Apply). Open, with a recommendation, in the roadmap (Phase 3,
+points on the wires).
+
+## 2026-12-11 (built: Add jumper drawn as String wire)
+
+OHL-Design's Add jumper shows what was clicked while a jumper is laid out
+([user guide](../user-guide/tools-wires.md#add-jumper)). Built, in
+active development, not approved yet:
+
+- **Add jumper. Decision (2026-12-11):** "also for the add jumpers tool,
+  can it be set like for the add section (string cable) where the
+  clicked elements are put in yellow and a direct line is drawn from the
+  first to the second to the third and so on until it's set." — while a
+  jumper is laid out, its first end (a string's wire point, or a tap's
+  clamp where the wire is solved) and each suspension string it passes
+  through (its wire point) are drawn yellow in the 3D view and the
+  cross-section panels, with a straight yellow line from each to the
+  next in click order, as String wire draws its points; while the New
+  jumper window is open, its two ends and the line between them. Added
+  or given up, the yellow goes. **Backspace** takes the last click back
+  (the last suspension string, then the first end), as String wire's.
+  The line is the order of the clicks, not the jumper's shape (solved
+  when it is added).
+
 ## 2026-12-11 (built: O17's questions 30 and 31, the jumpers' cuts kept and the jumpers solved on their own)
 
 Questions 30 and 31 of *Versions per route* item 14 (ROADMAP O17;

@@ -338,6 +338,43 @@ fn tables_rendered_for_review() {
         )
         .unwrap();
         std::fs::write(dir.join(format!("{key}-controls.txt")), controls(&h, rect)).unwrap();
+        // The Structures table's Columns menu open, Type unticked
+        // (shown again after the picture).
+        if kind == TableKind::Structures {
+            let tick = |n: &egui_kittest::Node<'_>| {
+                n.accesskit_node().role() == egui::accesskit::Role::CheckBox
+            };
+            h.get_by_label("Columns").click();
+            h.run();
+            h.query_all_by_label("Type")
+                .find(tick)
+                .expect("a tick Type")
+                .click();
+            h.run_steps(4);
+            h.event(egui::Event::PointerGone);
+            h.run_steps(2);
+            let image = h.render().unwrap();
+            let menu = h
+                .query_all_by_label("Show all")
+                .next()
+                .map(|n| n.rect())
+                .expect("the menu open");
+            let around = rect.union(egui::Rect::from_min_size(
+                menu.min - egui::vec2(10.0, 10.0),
+                egui::vec2(220.0, (size.y - menu.top()).max(0.0)),
+            ));
+            let image = super::tool_shots::crop(&image, around, ppp);
+            crate::write_png(
+                &dir.join("structures-columns.png"),
+                image.width(),
+                image.height(),
+                image.as_raw(),
+            )
+            .unwrap();
+            h.get_by_label("Show all").click();
+            h.key_press(egui::Key::Escape);
+            h.run();
+        }
         // The Structures table's Paste… box, two rows pasted in it.
         if kind == TableKind::Structures {
             let r = h.state_mut().ready().unwrap();

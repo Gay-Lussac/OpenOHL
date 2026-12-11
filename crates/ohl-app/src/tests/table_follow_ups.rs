@@ -354,3 +354,89 @@ fn a_column_is_widened_by_dragging_its_border() {
     assert!(!widths(&h).contains_key("id"), "{:?}", widths(&h));
     assert!((id_and_type(&h).0.width() - own).abs() < 1.0);
 }
+
+/// A column hidden by hand (decided 2026-12-11, the tables' "copy, columns
+/// and paste"): untick it in the table's **Columns** menu — the menu stays
+/// open, its header and its cells go, **Copy** leaves it out, the values
+/// stay; remembered for the table (a table opened anew has it hidden);
+/// **Show all** brings every column back. The first column (the row's
+/// name) cannot be hidden.
+#[test]
+fn a_column_is_hidden_in_the_columns_menu() {
+    let model = synthetic_project("columns-hidden");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    let kind = TableKind::Structures;
+    h.state_mut()
+        .dock()
+        .push_to_focused_leaf(crate::app::Tab::Table(kind));
+    h.run();
+    let headers = |h: &Harness<'_, App>, name: &str| {
+        h.query_all_by_label(name)
+            .filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Button)
+            .count()
+    };
+    let copied = |h: &mut Harness<'_, App>| {
+        h.get_by_label("Copy").click();
+        h.step();
+        let text = h
+            .output()
+            .platform_output
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                egui::OutputCommand::CopyText(t) => Some(t.clone()),
+                _ => None,
+            })
+            .expect("copied");
+        h.run();
+        text
+    };
+    assert_eq!(headers(&h, "Type"), 1);
+    let n = h.state_mut().ready().unwrap().model.line.structures.len();
+    let before = copied(&mut h);
+    assert!(before.lines().next().unwrap().contains("type"));
+    assert_eq!(before.lines().count(), 1 + n);
+    h.get_by_label("Columns").click();
+    h.run();
+    let tick =
+        |n: &egui_kittest::Node<'_>| n.accesskit_node().role() == egui::accesskit::Role::CheckBox;
+    // The first column: always shown.
+    let id = h.query_all_by_label("Id").find(tick).expect("a tick Id");
+    assert!(id.accesskit_node().is_disabled());
+    h.query_all_by_label("Type")
+        .find(tick)
+        .expect("a tick Type")
+        .click();
+    h.run();
+    // The menu stays open; the header gone, said beside the menu.
+    h.get_by_label("Show all");
+    assert_eq!(headers(&h, "Type"), 0);
+    h.get_by_label("1 hidden");
+    assert!(crate::tables::hidden_columns(&h.ctx, kind).contains("type"));
+    // Closed (Escape): Copy leaves it out.
+    h.key_press(egui::Key::Escape);
+    h.run();
+    let text = copied(&mut h);
+    let names: Vec<&str> = text.lines().next().unwrap().split('\t').collect();
+    assert!(
+        !names.contains(&"type") && names.contains(&"id"),
+        "{names:?}"
+    );
+    // Every row copied.
+    assert_eq!(text.lines().count(), 1 + n);
+    // Opened anew: still hidden.
+    h.state_mut().ready().unwrap().tables.remove(&kind);
+    h.run();
+    h.run();
+    assert_eq!(headers(&h, "Type"), 0);
+    // Show all: back.
+    h.get_by_label("Columns").click();
+    h.run();
+    h.get_by_label("Show all").click();
+    h.run();
+    assert_eq!(headers(&h, "Type"), 1);
+    assert!(crate::tables::hidden_columns(&h.ctx, kind).is_empty());
+}
