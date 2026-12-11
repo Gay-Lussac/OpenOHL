@@ -1410,8 +1410,7 @@ mod tests {
     /// The same numbers bit for bit, but for the sign of a zero.
     fn same_bits(x: &DVector<f64>, y: &DVector<f64>) -> bool {
         x.len() == y.len()
-            && x
-                .iter()
+            && x.iter()
                 .zip(y.iter())
                 .all(|(a, b)| a.to_bits() == b.to_bits() || (*a == 0.0 && *b == 0.0))
     }
@@ -1469,7 +1468,9 @@ mod tests {
         // The rods' own Jacobians: the loop jumper (two holds of V
         // strings, taut) from its start and solved, the gate jumper.
         let start = loop_start();
-        let mut rods: Vec<(Rod, Vec<V>, Vec<(usize, usize)>)> = Vec::new();
+        // A rod, the directions at which its Jacobian is taken, its taut strings.
+        type Taken = (Rod, Vec<V>, Vec<(usize, usize)>);
+        let mut rods: Vec<Taken> = Vec::new();
         for p in [0.0, 140.0, 300.0] {
             let rod = loop_jumper(p);
             let s = rod.solve(&start, &budget()).unwrap();

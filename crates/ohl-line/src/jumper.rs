@@ -3246,7 +3246,9 @@ impl JumperReach {
         for (k, j) in line.jumpers.iter().enumerate() {
             for end in [&j.from, &j.to] {
                 match end {
-                    crate::JumperEnd::Wire(p) => add(reach.at_point.entry(p.clone()).or_default(), k),
+                    crate::JumperEnd::Wire(p) => {
+                        add(reach.at_point.entry(p.clone()).or_default(), k)
+                    }
                     crate::JumperEnd::Tap {
                         tap: crate::Tap::Span(r),
                     } => add(reach.on_span.entry(r.section.clone()).or_default(), k),
@@ -4089,11 +4091,15 @@ mod tests {
             for s in &sections {
                 let own = line.bimetallic.apply(lib.get(&s.cable).unwrap());
                 let all = end_loads_on(line, &case, &s.cable, &own);
-                taken.extend(all.iter().filter(|(at, _)| match at {
-                    crate::solve::LoadAt::Clamp(p) => s.points.contains(p),
-                    crate::solve::LoadAt::Span(r) => r.section == s.id,
-                    crate::solve::LoadAt::Jumper(..) => false,
-                }).map(|(at, f)| (at.clone(), *f)));
+                taken.extend(
+                    all.iter()
+                        .filter(|(at, _)| match at {
+                            crate::solve::LoadAt::Clamp(p) => s.points.contains(p),
+                            crate::solve::LoadAt::Span(r) => r.section == s.id,
+                            crate::solve::LoadAt::Jumper(..) => false,
+                        })
+                        .map(|(at, f)| (at.clone(), *f)),
+                );
             }
             assert_eq!(key.len(), taken.len());
             for ((a, f), (b, g)) in key.iter().zip(&taken) {
