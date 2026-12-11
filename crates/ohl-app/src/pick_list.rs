@@ -144,7 +144,7 @@ pub fn show(
         ));
         if clear
             && ui
-                .small_button("✕")
+                .small_button("×")
                 .on_hover_text("Clear the search")
                 .clicked()
         {

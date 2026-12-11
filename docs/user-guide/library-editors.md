@@ -43,7 +43,7 @@ on the left, and the String builder's **Assembly** take a **search**
 (decided 2026-12-11): every word typed (capitals or not) is looked for
 anywhere in an entry's id, name and the facts beside it, the list
 narrowing as you type; under it *k of n shown*, and a search matching
-nothing says *No … matches "…"*. **✕** clears it.
+nothing says *No … matches "…"*. **×** clears it.
 
 **The line worked on first.** The insulator assemblies, the structure
 types and the wire types list only those the line worked on uses (its
