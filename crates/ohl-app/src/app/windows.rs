@@ -287,7 +287,7 @@ pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
         }
         let none = !search.trim().is_empty() && found.is_empty();
         if none {
-            crate::menu::error_label(ui, &format!("No structure matches \"{}\"", search.trim()));
+            crate::menu::error_label(ui, format!("No structure matches \"{}\"", search.trim()));
         } else if !search.trim().is_empty() {
             ui.label(
                 egui::RichText::new(format!("{} structure(s) match", found.len()))
