@@ -8,6 +8,74 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R1 of the versions per route, route histories; O17)
+
+R1 of the plan *Versions per route* (approved 2026-12-09, see
+[below](#2026-12-09-plan-written-versions-per-route-o17-not-approved))
+built, in active development, not approved yet (ROADMAP O17, R1;
+[ADR-0013](../adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed),
+[data model](data-model.md#route-histories-schema-8-2026-12-11),
+[user guide](../user-guide/versions.md#route-histories)):
+
+- **Each route its own history** (questions 1–3): every revision of the
+  whole line is also one **change**, written in the same unit of work: a
+  **route revision** for each route whose objects differ from the
+  route's revision at the first parent (a merge: the route's revision on
+  each side as parents). A route revision's tree holds the route's
+  objects as a split tree (always split: a project file and a network's
+  model make the same ids); its id is the hash of the route, tree,
+  parents, author and message.
+- **Shared objects** (question 2): what is on a route is counted from the
+  revision's state alone, by the rules of shared towers (a structure on
+  the routes it names, those of its tied alignment points and of every
+  alignment within 5 m; a section on the routes all its structures share,
+  else on all of theirs; jumpers and spacers on their sections'), a
+  system or circuit on its sections', a structure group on its
+  structures', a circuit start on its structure's, an annotation on what
+  it is attached to. An object on several routes has an entry in each
+  route's tree (its value stored once), so one change changes it on all of
+  them. After a change only what it can move is counted again (a route,
+  an alignment or an alignment point changed: all); every count is
+  checked equal to a whole one in the tests.
+- **The model's own history** (question 3): route `""` (`model` on the
+  command line) — the objects on no route (the line's settings, the
+  performed checks' reports, a system with no section yet) and the
+  library files.
+- **Tags per route and network snapshots**: a route's tag names one of
+  its revisions, made by who may edit the route; a snapshot names every
+  route's main (admins); a tag of the whole line gives each route a tag
+  of its name and a snapshot of its name. Each route's `main` follows
+  the line's `main`.
+- **The log's routes**: worked out when asked, from the route trees
+  before and after (`Session::route_log`), not stored.
+- **Formats** (question 9): session schema 8 (four tables, additive; the
+  plan said 7, taken by C3 part 2a's settings objects on 2026-12-10) and
+  network schema 10 (the same tables per model, migration 10). A project
+  of before, a model of network schema 9 and a bundle brought in have the
+  changes of their revisions **derived** when opened, by the same rule;
+  tested on random edits (with a branch and a merge): the derived rows
+  equal the ones made live, id for id. The history of the whole line,
+  its branches, merges and reviews are unchanged (branches over routes
+  are R2).
+- **Rebuilt to the bit**: every revision's state equals the union of its
+  route revisions and the model's (`ohl project check-routes`), tested on
+  every commit of the random edits.
+- **Measured**: on the 12 000-pylon synthetic country the
+  route histories add 80–87 ms (p50) to the commit of one route (145
+  structures moved, route revisions on 16 routes; 400–475 ms when every
+  commit counted the routes whole) and 21–27 ms to that of a shared tower
+  (60–73 ms the whole commit; ≤ 0.2 s planned); the whole commit of one
+  route took 272–322 ms under load and 153 ms on a quieter machine, over
+  the planned 0.10 s (question 19); 50 268 extra tree entries for 109 088
+  objects; 1 000 revisions of a 1 000-pylon project derived in 9.1 s
+  (< 30 s planned)
+  ([performance](performance.md#versions-per-route-r1-route-histories-2026-12-11)).
+- **Open questions** (roadmap O17, R1): 17. network schema 10 taken by
+  R1, C4's step becomes 11; 18. a tag of the whole line deleted keeps
+  its routes' tags and its snapshot; 19. the commit of one route over
+  0.10 s at 12 000 pylons; 20. the first commit after opening a model
+  makes every route's trie (1.4–1.5 s).
+
 ## 2026-12-11 (built: C3 part 2c, a command not kept put back, the fields' envelope, the sets and parts kept; O17)
 
 C3's questions 17, 18 and 19 (taken as recommended on 2026-12-10, see
