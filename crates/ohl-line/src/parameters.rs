@@ -381,9 +381,7 @@ impl Line {
         let own = self.parameters();
         let libs = &self.route_libraries;
         self.routes.iter().any(|r| {
-            r.parameters
-                .as_ref()
-                .is_some_and(|p| p.differs_from(&own))
+            r.parameters.as_ref().is_some_and(|p| p.differs_from(&own))
                 || libs.of_route(&r.id) != own.library
         })
     }

@@ -1616,14 +1616,16 @@ fn live_solve_afresh_times() {
 /// `text` (one wire entry) with its mass per length 25 % larger.
 fn heavier(text: &str) -> String {
     text.lines()
-        .map(|l| match l.trim_start().strip_prefix("mass_per_length = \"") {
-            Some(rest) => {
-                let (num, unit) = rest.split_once(' ').expect("a value and a unit");
-                let v: f64 = num.parse().expect("a number");
-                format!("mass_per_length = \"{} {unit}", v * 1.25)
-            }
-            None => l.to_owned(),
-        })
+        .map(
+            |l| match l.trim_start().strip_prefix("mass_per_length = \"") {
+                Some(rest) => {
+                    let (num, unit) = rest.split_once(' ').expect("a value and a unit");
+                    let v: f64 = num.parse().expect("a number");
+                    format!("mass_per_length = \"{} {unit}", v * 1.25)
+                }
+                None => l.to_owned(),
+            },
+        )
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -1804,7 +1806,12 @@ fn bench_route_library_sets() {
     let mut two = line.clone();
     two.route_libraries = std::sync::Arc::new(RouteLibraries {
         sets: vec![RouteLibrary {
-            routes: line.routes.iter().step_by(2).map(|r| r.id.clone()).collect(),
+            routes: line
+                .routes
+                .iter()
+                .step_by(2)
+                .map(|r| r.id.clone())
+                .collect(),
             entries: [("cables".to_owned(), qualified)].into(),
             words: String::new(),
         }],
@@ -1813,7 +1820,11 @@ fn bench_route_library_sets() {
     let sets = two.parameter_sets();
     let parts = ohl_line::parameters::SetParts::new(&two, &sets);
     let sizes: Vec<usize> = (0..sets.sets.len())
-        .map(|i| parts.part(i).map_or(two.sections.len(), |p| p.line.sections.len()))
+        .map(|i| {
+            parts
+                .part(i)
+                .map_or(two.sections.len(), |p| p.line.sections.len())
+        })
         .collect();
     let t = Instant::now();
     let a = ohl_line::solve::solve_line(&line, &union, &case);
@@ -1865,7 +1876,7 @@ fn bench_route_library_sets_commit() {
         for _ in 0..20 {
             let id = ids[(k * 7919) % ids.len()].clone();
             let p = s.line().structure(&id).unwrap().position;
-            let dx = if k % 2 == 0 { 0.01 } else { -0.01 };
+            let dx = if k.is_multiple_of(2) { 0.01 } else { -0.01 };
             k += 1;
             let t = Instant::now();
             s.apply(
@@ -1887,7 +1898,13 @@ fn bench_route_library_sets_commit() {
     // once, naming those routes.
     let file = "acsr-examples.ohlw";
     let text = std::fs::read_to_string(root().join("libraries/cables").join(file)).unwrap();
-    let routes: Vec<String> = s.line().routes.iter().step_by(2).map(|r| r.id.clone()).collect();
+    let routes: Vec<String> = s
+        .line()
+        .routes
+        .iter()
+        .step_by(2)
+        .map(|r| r.id.clone())
+        .collect();
     let used: std::collections::BTreeSet<String> =
         s.line().sections.iter().map(|x| x.cable.clone()).collect();
     let mut entries = Vec::new();

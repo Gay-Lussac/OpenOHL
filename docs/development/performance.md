@@ -2198,6 +2198,26 @@ OHL_BENCH_PYLONS=50000 OHL_BENCH_ROUNDS=3 cargo test --profile bench-fast \
   solve keeping the sets and parts with the same live solve finding them
   again at each of 20 random edits (`route_parameter_sets_kept_equal_those_found_again`).
 
+## C3 part 2f: library sets per route (2026-12-11)
+
+Question 16 of C3 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-c3-part-2f-library-pins-and-library-sets-per-route-question-16-o17);
+built, in active development, not approved yet). Two measurements on
+the synthetic country of 12 000 pylons, build profile `bench-fast`
+(`cargo test -p ohl-synth --profile bench-fast -- --ignored --nocapture
+bench_route_library_sets`), the second set every other route on a
+release of heavier wires (each wire in use 25 % heavier,
+kept once, naming those routes):
+
+| | one library set | two library sets |
+|---|---|---|
+| A commit (a structure moved and committed, project file, median of 20) | 376 ms | 382 ms |
+| A solve of the whole line from scratch (one weather case) | 29.3 s | 27.7 s |
+
+- The synthetic country: 12 000 pylons, 147 routes, 50 936 sections, one wire in use (so one route entry). Two sets: the line split into the parts of each set (27 544 and 26 193 sections, 8 909 solved under both); 2 sections fail to solve with one set and 5 with two (the heavier wires; not traced here — on the test's small country each section's result, failed or not, is the line's read alone with its set's release).
+- **A commit costs the same** with two library sets (382 ms against 376 ms; the route entries are objects the commit does not touch). Putting the routes' entries (Update library pins of routes on a release of their own, the session's part) took 1.08 s, the line made again once (the whole way).
+- **The solve with two sets was not slower** here (27.7 s against 29.3 s): each set solves its own part in parallel, and the parts' couplings are smaller than the whole line's. One run each; the machine was shared with other builds (load 6–15), so the two differ within its noise. A section under several sets costs one solve more per set, as for parameters per route (part 2b).
+
 ## C3 part 2d: Update library pins in place (2026-12-11)
 
 Question 20 of C3 (roadmap O17;

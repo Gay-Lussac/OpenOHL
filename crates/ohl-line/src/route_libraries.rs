@@ -138,14 +138,20 @@ impl RouteLibraries {
             if qualified.contains(t.id.as_str()) || types.contains_key(&t.id) {
                 continue;
             }
-            let path = structures.path(&t.id).map(|p| p.to_path_buf()).unwrap_or_default();
+            let path = structures
+                .path(&t.id)
+                .map(|p| p.to_path_buf())
+                .unwrap_or_default();
             let _ = st.insert(&path, t.clone());
         }
         for (id, q) in types {
             if let Some(t) = structures.get(q) {
                 let mut t = t.clone();
                 t.id = id.clone();
-                let path = structures.path(q).map(|p| p.to_path_buf()).unwrap_or_default();
+                let path = structures
+                    .path(q)
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_default();
                 let _ = st.insert(&path, t);
             }
         }
@@ -154,14 +160,20 @@ impl RouteLibraries {
             if qualified.contains(a.id.as_str()) || assemblies.contains_key(&a.id) {
                 continue;
             }
-            let path = insulators.path(&a.id).map(|p| p.to_path_buf()).unwrap_or_default();
+            let path = insulators
+                .path(&a.id)
+                .map(|p| p.to_path_buf())
+                .unwrap_or_default();
             let _ = ins.insert(&path, a.clone());
         }
         for (id, q) in assemblies {
             if let Some(a) = insulators.get(q) {
                 let mut a = a.clone();
                 a.id = id.clone();
-                let path = insulators.path(q).map(|p| p.to_path_buf()).unwrap_or_default();
+                let path = insulators
+                    .path(q)
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_default();
                 let _ = ins.insert(&path, a);
             }
         }

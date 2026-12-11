@@ -958,13 +958,12 @@ fn release_files(
 type RoutePins = BTreeMap<String, BTreeMap<String, BTreeMap<String, String>>>;
 
 fn all_route_pins(c: &mut Conn) -> Result<RoutePins, postgres::Error> {
-    Ok(c
-        .query_opt(
-            "SELECT value FROM net_meta WHERE key = 'route_library_pins'",
-            &[],
-        )?
-        .and_then(|r| serde_json::from_str(&r.get::<_, String>(0)).ok())
-        .unwrap_or_default())
+    Ok(c.query_opt(
+        "SELECT value FROM net_meta WHERE key = 'route_library_pins'",
+        &[],
+    )?
+    .and_then(|r| serde_json::from_str(&r.get::<_, String>(0)).ok())
+    .unwrap_or_default())
 }
 
 /// The routes' library entries wanted for the routes' pins `pins` (route →
@@ -980,7 +979,10 @@ fn route_entry_changes(
     for (r, kinds) in pins {
         for (k, rel) in kinds {
             let files: Vec<(String, String)> = release_files(c, k, rel)?.into_iter().collect();
-            routes.entry(r.clone()).or_default().insert(k.clone(), files);
+            routes
+                .entry(r.clone())
+                .or_default()
+                .insert(k.clone(), files);
         }
     }
     let want = country::route_entries(model, &routes).map_err(refused)?;
@@ -2830,10 +2832,8 @@ pub fn plan_route_pins(
     out.entries = route_entry_changes(&mut c, session, &model, &all_after)?;
     // What changes in the route's set, per kind.
     let before_entries = session.route_library_entries();
-    let mut after_entries: BTreeMap<String, country::RouteEntry> = before_entries
-        .iter()
-        .map(|e| (e.id(), e.clone()))
-        .collect();
+    let mut after_entries: BTreeMap<String, country::RouteEntry> =
+        before_entries.iter().map(|e| (e.id(), e.clone())).collect();
     for (id, e) in &out.entries {
         match e {
             Some(e) => after_entries.insert(id.clone(), e.clone()),

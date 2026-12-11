@@ -617,10 +617,13 @@ fn library_route_sets_rendered_for_the_user_guide() {
     };
     assert_eq!(crate::files::user(), "tester", "made with USER=tester");
     let dir = PathBuf::from(dir);
-    let mut model = synthetic();
+    let mut model = super::session_edits::synthetic_project("library-route-sets");
     let routes: Vec<String> = model.line.routes.iter().map(|r| r.id.clone()).collect();
     let cable = model.line.sections[0].cable.clone();
-    let entry = |q: &str| -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>> {
+    let entry = |q: &str| -> std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, String>,
+    > {
         [(
             "cables".to_owned(),
             [(cable.clone(), format!("{cable}__{q}"))].into(),
