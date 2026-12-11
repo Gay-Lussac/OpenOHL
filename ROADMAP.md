@@ -12087,6 +12087,25 @@ or three, L four or more. The phases, in order:
           12 000 pylons and 28.9 s at 50 000 (one set 4.3 s and 17.9 s;
           what is left is taking each part's objects again, question 22)
           ([performance](docs/development/performance.md#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11)).
+        - **Part 2d built 2026-12-11** (in active development, not
+          approved yet; question 20, question 21 traced;
+          [decision log](docs/development/decisions.md#2026-12-11-built-c3-part-2d-update-library-pins-in-place-question-21-traced-o17)):
+          **Update library pins in place** where its files change no
+          library entry in use — only wires and span-point objects, the
+          entries in use and what their files say outside their entries
+          the same — the model's tiles, the whole-model results, the
+          exports being written, the working sets' rows and the restricted
+          clients' views kept (the libraries' revision still moves on: the
+          files are read again when next needed, as a later edit may take
+          a wire the release added); any other update at large as before;
+          tested against the model read again over random releases (some
+          made to fail at their commit, put back); in place it held the
+          authority 70 ms at 12 000 pylons and 0.29 s at 50 000 (its plan
+          53 ms and 0.23 s of it), at large 0.31–0.34 s and 2.4 s (C1:
+          2.2 s and 10 s)
+          ([performance](docs/development/performance.md#c3-part-2d-update-library-pins-in-place-2026-12-11)).
+          Question 21 traced (below): the jumpers' pull, not the
+          parameters.
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12128,7 +12147,11 @@ or three, L four or more. The phases, in order:
         **Decision (2026-12-10):** "Unless it's very critical go ahead with
         recommendations" — questions 17, 18 and 19 taken as recommended
         (part 2c, built 2026-12-11 but for Update library pins in place:
-        question 20); question 16 (an engine change) asked:
+        question 20); question 16 (an engine change) asked.
+        **Decision (2026-12-11):** "Unless it's very critical go ahead with
+        recommendations" — question 20 taken as recommended (part 2d,
+        built 2026-12-11); question 21 traced, its fix a change of the
+        solve (asked below):
         16. **Pins and library sets per route.** A model holds one set of
             library files today; routes pinned to different releases need
             a section to read its cables, structure types, insulators and
@@ -12171,16 +12194,24 @@ or three, L four or more. The phases, in order:
         jumper or a calculation option changed; profile the parts at
         50 000 pylons for what grows faster than the line (every result
         stays bit for bit; no change to the solve).
-        20. **Update library pins in place** (question 17's second half,
-        not built in part 2c). A release's pins that change no section's
-        library entry in use (every moving kind's entries in use
-        unchanged, known when the pins are planned) would not count as a
-        library change at large: the model's tiles, the libraries'
-        revision, the whole-model results, exports and restricted views
-        kept. **Recommended:** build it as its own small part with a
-        release step in `ohl network bench-model` (measured at 12 000 and
-        50 000 pylons against the 2 s target; 2.2 s and 10 s in C1),
-        tested against the model read again after the same pins.
+        20. **Update library pins in place** (question 17's second half).
+        A release's pins that change no section's library entry in use do
+        not count as a library change at large: the model's tiles, the
+        whole-model results, exports and restricted views kept; built as
+        its own small part with a release step in `ohl network
+        bench-model`, tested against the model read again after the same
+        pins. **Decision (2026-12-11):** taken as recommended; built in
+        part 2d (above). In place only where every file changed is of the
+        wires or the span-point objects (the kinds only sections and
+        jumpers name; a structure type names insulators, steel sections
+        and bolts the use index does not see, weather and load cases are
+        the line's as a whole) and, in each, the entries in use and what
+        the file says outside its entries are the same; the libraries'
+        revision moves on all the same (kept, a later edit taking a wire
+        the release added would be solved without it). Measured: in place 70 ms at 12 000 pylons
+        and 0.29 s at 50 000 against the 2 s target; at large 0.31–0.34 s
+        and 2.4 s (C1 measured 2.2 s and 10 s; at large still above the
+        target at 50 000, half of it the plan).
         21. **The live solve after a change of parameters.** After a
         route's own set, a calculation option or a jumper changes, the
         live solve brought up to date gives results that differ from a
@@ -12192,6 +12223,54 @@ or three, L four or more. The phases, in order:
         previous solve, such as the jumpers' last pulls, taken as the
         start) and, if so, start from the fresh state after such an edit
         so the live solve is bit for bit a fresh one, measuring the cost.
+        **Traced 2026-12-11** (part 2d; `live_solve_after_a_parameter_change_against_a_fresh_one`
+        in `ohl-synth`, run by hand: the small branching country, four
+        series of 12 random edits — a route's set, the jumpers' pull
+        option, a jumper's sag or length, moves — each compared with a
+        solve from scratch, every memo forgotten): neither the parameters
+        nor the sets kept are the cause; two causes in the solve:
+        - **The jumpers' pull.** Where the pull is taken (the calculation
+          option, a route's set carrying it, a jumper taut between its
+          clamps), `SolvedLine::update` starts the pull's passes from the
+          last pulls of the live solve and stops when they change less
+          than 0.5 N (or 10⁻⁴ of themselves); a fresh solve starts from the
+          estimate. Both end within the passes' tolerance of the
+          equilibrium, not at the same point, and the difference carries
+          on through later edits (moves too): 1.5·10⁻⁷ m after a route's
+          set changed, up to 4.4·10⁻⁵ m after moves and jumper edits with
+          jumpers given by their sag; with taut jumpers (a 2 m jumper over
+          a longer gap) metres — the known limitation of U11. Without the
+          pull every section was bit for bit (48 steps of 48).
+        - **A jumper's cut length kept between solves** (`jumper::cut_once`,
+          keyed by `design_key`): the key holds the jumper, the sections
+          at its ends, their structures, the wires and the line's
+          settings, not the other jumpers hanging on those sections,
+          whose estimated weight the design case's sections carry. After
+          one jumper's sag changed, a fresh solve in the same process
+          differed from one from scratch at another jumper on the same
+          structure by up to 1.8·10⁻⁵ m: even a fresh solve depends on what
+          was solved before it (the same in the checks' full solves).
+        **On the unsafe side:** at times — both ways, the live solve's low
+        points higher than the fresh solve's in a quarter to two thirds of
+        the spans that differ; at most 4.4·10⁻⁵ m without taut jumpers, far
+        below the results' rounding; with taut jumpers metres (U11). The
+        checks solve the line in full (`solve_line_memo`, never a case
+        brought up to date): only the cut lengths reach them, at the
+        10⁻⁵ m level; what is drawn from the cases kept (the 3D view, the
+        profile, the drawings) takes both. **Recommended:** (1) after a
+        route's set or a calculation option changes, the cases solved
+        afresh rather than brought up to date — no change of the solve,
+        and no cost measured (a fresh solve 1.05 s against an update of
+        1.17 s after a route's set changed, 0.94 s against 2.6 s after
+        the option changed, on the small country); (2) the cut length's
+        key to hold the other jumpers on the sections at its ends (a
+        change of the solve: its key only, no measurable cost); (3) the
+        pull after moves and jumper edits left as U11 has it (restarting
+        it from the estimate at every update would cost about a fresh
+        solve, 1.0 s against 0.3–0.4 s per edit here) unless a real line's
+        results need it. With (1) and (2) the live solve is bit for bit a
+        fresh one after every edit question 21 names where the pull is not
+        taken, and after a route's set or the option changed where it is.
         22. **The parts' objects kept too.** With the sets and parts kept,
         what a move with two sets still costs over one set is taking each
         part's objects again from the line (1.7 s at 12 000 pylons, 7.8 s

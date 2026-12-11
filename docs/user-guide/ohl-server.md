@@ -629,7 +629,7 @@ no new use; a **locked** kind takes no change until unlocked.
 |---|---|
 | *Line L's library files moved to the latest releases.*, **(?) more**, **User guide ↗** | A proposal first, nothing saved; **User guide ↗** opens this section. |
 | The proposal (a box that scrolls) | Per kind from which release to which, the files and entries that change, those the line uses, the routes that go out of date, the line's own files kept. *Nothing to update.* when the pins are the latest. *You may not: WHY* in red when your rights do not allow it. |
-| **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
+| **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). One that changes no entry the line uses (only wires and span-point objects nothing of the line takes) goes in place: what the line draws and its results are kept (built 2026-12-11, in active development). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
 | **Cancel** (Escape, or the window's ✕) | Nothing changes. |
 
 ## Plugins
