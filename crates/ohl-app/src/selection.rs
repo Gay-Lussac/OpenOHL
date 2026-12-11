@@ -100,6 +100,52 @@ pub fn all_selected<'a>(
         .filter(|s| **s != Selection::None)
 }
 
+/// Every span of `section`, in order.
+pub fn spans_of(section: &ohl_line::Section) -> impl Iterator<Item = Selection> + '_ {
+    (0..section.points.len().saturating_sub(1)).map(|span| Selection::Span {
+        section: section.id.clone(),
+        span,
+    })
+}
+
+/// The box around `targets` as drawn in weather case `case`: the ends
+/// and middles of spans (each section's shape found once), the focus of
+/// the others ([`Selection::focus`]); none when none is drawn.
+pub fn extent<'a>(
+    model: &Model,
+    case: usize,
+    targets: impl IntoIterator<Item = &'a Selection>,
+) -> Option<[[f64; 3]; 2]> {
+    let mut shapes: std::collections::HashMap<&str, Option<&ohl_line::solve::SectionShape>> =
+        std::collections::HashMap::new();
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    let mut add = |p: [f64; 3]| {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    };
+    for t in targets {
+        if let Selection::Span { section, span } = t {
+            let shape = *shapes
+                .entry(section.as_str())
+                .or_insert_with(|| model.shape(section, case));
+            if let Some(s) = shape.and_then(|s| s.spans.get(*span)) {
+                s.points
+                    .first()
+                    .into_iter()
+                    .chain(s.points.last())
+                    .for_each(|p| add(*p));
+                add(s.mid_point);
+            }
+        } else if let Some(p) = t.focus(model, case) {
+            add(p);
+        }
+    }
+    lo[0].is_finite().then_some([lo, hi])
+}
+
 /// Whether `x` is selected: the selection or one of the others.
 pub fn is_selected(selection: &Selection, model: &Model, x: &Selection) -> bool {
     *x != Selection::None && (selection == x || model.selected_also.contains(x))

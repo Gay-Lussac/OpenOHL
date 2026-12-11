@@ -636,6 +636,35 @@ impl TableKind {
         !self.fixed_rows() && !matches!(self, TableKind::Spacers | TableKind::SpanObjects)
     }
 
+    /// What ⤴ on `row` selects: its object; on a conductor path every
+    /// span of its sections and its jumpers, on a circuit those of all its
+    /// paths (decided 2026-12-11). Worked out on the click, not with the
+    /// rows.
+    pub fn row_targets(self, line: &ohl_line::Line, row: &Row) -> Vec<Selection> {
+        let of_circuit = |name: &str| -> BTreeSet<&str> {
+            line.sections
+                .iter()
+                .filter(|s| s.circuit_name == name)
+                .map(|s| s.id.as_str())
+                .collect()
+        };
+        ohl_line::lookups::indexed(line, None, || match self {
+            TableKind::ConductorPaths => path_targets(line, |c| circuit_key(c) == row.key),
+            TableKind::Circuits => {
+                let ids = row
+                    .cells
+                    .get(1)
+                    .filter(|n| !n.is_empty())
+                    .map(|n| of_circuit(n))
+                    .unwrap_or_default();
+                path_targets(line, |c| {
+                    c.sections.iter().any(|s| ids.contains(s.as_str()))
+                })
+            }
+            _ => vec![row.select.clone()],
+        })
+    }
+
     pub fn rows(self, model: &Model, case: usize) -> Vec<Row> {
         self.rows_counted(model, case).0
     }
