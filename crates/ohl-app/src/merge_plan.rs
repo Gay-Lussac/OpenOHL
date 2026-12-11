@@ -771,7 +771,7 @@ fn review(s: &Session, id: i64, choices: &Choices) -> Result<Raw, String> {
     let rv = s.review(id).map_err(text)?;
     if !s.is_line(&rv.target) {
         return Err(format!(
-            "project line {} (the review's target) does not exist any more",
+            "branch {} (the review's target) does not exist any more",
             rv.target
         ));
     }

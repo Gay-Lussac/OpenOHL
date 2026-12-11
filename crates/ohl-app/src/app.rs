@@ -303,7 +303,7 @@ pub struct Ready {
     pub display_window: Option<DisplayWindow>,
     /// A window of the Versions menu, when open.
     pub lines_window: Option<crate::project_lines::LinesWindow>,
-    /// Versions › Working tree.
+    /// Versions › History › By branch (the working tree).
     pub working_tree: crate::working_tree::TreeWindow,
     /// The "Survey data display options" window, when open: its changes
     /// (applied with its Apply button).

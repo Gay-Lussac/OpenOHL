@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Versions › Working tree: the history of the project lines
+//! Versions › History › By branch (the working tree): the history of the branches (project lines)
 //! drawn from left (oldest) to right (newest) — a lane per line, a dot per
 //! revision, where each line started from another and where lines were
 //! merged; the lines that exist, those deleted (grey), uncommitted work
@@ -345,7 +345,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             crate::help::guide_button(ui, "Working tree", HELP);
             ui.label(
                 egui::RichText::new(
-                    "The project lines through time, oldest on the left: a dot per revision, \
+                    "The branches through time, oldest on the left: a dot per revision, \
                      a lane per line (where it starts: the line it was made from); joined \
                      lanes are merges (changes brought in, reviews merged). An open dot: work \
                      not committed yet. Grey: revisions of lines deleted. Click a revision for \
@@ -407,7 +407,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                             hover.on_hover_text(format!(
                                 "{}{}{}",
                                 if l.is_main() {
-                                    "the main line".to_owned()
+                                    "main".to_owned()
                                 } else {
                                     format!(
                                         "made by {} on {}",
@@ -658,7 +658,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                         );
                         if ui
                             .add_enabled(!message.trim().is_empty(), egui::Button::new("Commit"))
-                            .on_hover_text("Records it as a revision of this line")
+                            .on_hover_text("Records it as a revision of this branch")
                             .clicked()
                         {
                             action = Some((
@@ -672,7 +672,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                 } else {
                     ui.label(
                         egui::RichText::new(
-                            "Committed by whoever works on the line (Versions › Project lines: \
+                            "Committed by whoever works on the line (Versions › Branches: \
                              work on it, then commit here); bringing in changes and \
                              submitting a review record it too.",
                         )
@@ -714,8 +714,12 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             ui.horizontal(|ui| {
                 if r.model.can_edit().is_ok()
                     && ui
-                        .button("New line from it…")
-                        .on_hover_text("A project line starting from this revision")
+                        .button("New branch from it…")
+                        .on_hover_text(
+                            "A branch starting from this revision: over the routes ticked on \
+                             the Routes page (your working set's at first), or covering every \
+                             route in a project without route histories",
+                        )
                         .clicked()
                 {
                     let words = format!(
@@ -733,7 +737,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                     .collect();
                 if !admin {
                     ui.label(
-                        egui::RichText::new("Rolling a line back: admins only.")
+                        egui::RichText::new("Rolling a branch back: admins only.")
                             .small()
                             .weak(),
                     );
@@ -745,7 +749,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                     .as_ref()
                     .map_or_else(|| current.clone(), |l| l.name.clone());
                 let (line, sure) = w.rollback.get_or_insert((own, false));
-                ui.label("Line to roll back:");
+                ui.label("Branch to roll back:");
                 egui::ComboBox::from_id_salt("rollback-line")
                     .selected_text(line.as_str())
                     .show_ui(ui, |ui| {
@@ -773,7 +777,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                     );
                     if ui.button("Roll back").clicked() {
                         action = Some((
-                            format!("project line {line} rolled back to {}", short(&id)),
+                            format!("branch {line} rolled back to {}", short(&id)),
                             Op::RollBackLine {
                                 line: line.clone(),
                                 revision: id.clone(),
@@ -791,7 +795,14 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     if let Some((line, text)) = describe {
         r.lines_window = Some(crate::project_lines::LinesWindow::Description { line, text });
     }
-    if let Some((from, words)) = new_line_from {
+    // A branch over routes from a revision (the Routes page's New branch),
+    // or without route histories the New branch window.
+    let mut v = std::mem::take(&mut r.versions);
+    let over_routes = new_line_from
+        .as_ref()
+        .is_some_and(|(from, _)| crate::versions_routes::open_new_branch(r, &mut v, from));
+    r.versions = v;
+    if let Some((from, words)) = new_line_from.filter(|_| !over_routes) {
         let names: Vec<String> = tree
             .lanes
             .iter()

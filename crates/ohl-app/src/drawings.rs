@@ -1397,7 +1397,7 @@ impl Input {
                 .find(|o| o.name == v.line)
                 .map(|o| o.line.clone())
                 .or_else(|| model.session()?.line_named(&v.line).ok().cloned())
-                .ok_or_else(|| format!("no project line \"{}\"", v.line))?;
+                .ok_or_else(|| format!("no branch \"{}\"", v.line))?;
             versions.push(Version {
                 name: v.line.clone(),
                 role: v.role.clone(),
@@ -4012,7 +4012,7 @@ impl Drawings {
 /// What the line width is (the export window and the profile view).
 pub const LINE_WIDTH_HELP: &str = "How far left and right of the alignment the line is shown, \
      in the drawings (the plan's half width) and in the profile view (one setting, kept with the \
-     project line): the ground at both edges, the survey and LiDAR points and the 3D drawings \
+     branch): the ground at both edges, the survey and LiDAR points and the 3D drawings \
      within it projected on the profile; structures beside the line (connections) only within \
      it, wires cut at it. Where sheets end does not depend on it";
 

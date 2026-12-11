@@ -324,7 +324,7 @@ impl Model {
                     && r.link.line != now
                 {
                     others.push(format!(
-                        "{user}: {} — you work on project line {now} now",
+                        "{user}: {} — you work on branch {now} now",
                         op.describe()
                     ));
                     r.link.line = now;
@@ -1587,8 +1587,8 @@ fn plugins_ui(ui: &mut egui::Ui, model: &mut Model) {
 /// (not the one worked on): why, and what to do.
 pub fn reverse_other_line_hover(line: &str) -> String {
     format!(
-        "An entry of project line \"{line}\": Reverse undoes an entry of the line you work on \
-         only (Versions › Project lines: work on \"{line}\" to reverse it)"
+        "An entry of branch \"{line}\": Reverse undoes an entry of the line you work on \
+         only (Versions › Branches: work on \"{line}\" to reverse it)"
     )
 }
 

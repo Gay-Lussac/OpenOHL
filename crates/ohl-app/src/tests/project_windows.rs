@@ -249,12 +249,12 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
             crate::versions::SETTLE_HELP,
         ),
         (
-            "Project lines",
+            "Branches",
             |h| h.state_mut().ready().unwrap().lines_window = Some(LinesWindow::Manage),
             LinesWindow::Manage.help().1,
         ),
         (
-            "New project line",
+            "New branch",
             |h| {
                 h.state_mut().ready().unwrap().lines_window = Some(LinesWindow::New {
                     name: "stage 2".into(),
@@ -262,7 +262,7 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
                     at: None,
                 })
             },
-            ("user-guide/project-lines", "the-new-project-line-window"),
+            ("user-guide/project-lines", "the-new-branch-window"),
         ),
         (
             "Bring in changes",
@@ -286,7 +286,7 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
             ("user-guide/project-lines", "the-submit-for-review-window"),
         ),
         (
-            "Rename project line",
+            "Rename branch",
             |h| {
                 let r = h.state_mut().ready().unwrap();
                 history(r);
@@ -298,7 +298,7 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
             ("user-guide/project-lines", "the-rename-and-delete-windows"),
         ),
         (
-            "Delete project line",
+            "Delete branch",
             |h| {
                 let r = h.state_mut().ready().unwrap();
                 history(r);
@@ -596,12 +596,12 @@ fn project_windows_rendered_for_review() {
             "Controls" => "Controls: 3D",
             "Revert a revision" | "Working tree" | "Plugin manager" | "Operation log" => title,
             "About" => "About OHL-Design",
-            "Project lines" => "Project lines",
-            "New project line" => "New project line",
+            "Branches" => "Branches",
+            "New branch" => "New branch",
             "Bring in changes" => "Bring changes into main",
             "Submit for review" => "Submit stage 1 for review",
-            "Rename project line" => "Rename project line stage 1",
-            "Delete project line" => "Delete project line stage 1?",
+            "Rename branch" => "Rename branch stage 1",
+            "Delete branch" => "Delete branch stage 1?",
             "Description" => "Description of main",
             t if t.ends_with(" page") || t == "Python console" => "",
             t => t,
@@ -702,6 +702,26 @@ fn project_windows_rendered_for_review() {
             "versions-routes-rights",
             crate::versions::TITLE,
         );
+    }
+    // The Versions menu on a branch over routes and the Project menu
+    // (O17 R6a): the whole application, the menu open.
+    if wanted("versions-menu-branches") {
+        let mut h = build("versions-menu-branches");
+        {
+            let r = h.state_mut().ready().unwrap();
+            super::routes_page::route_work(r);
+            r.switch_line("works on branch");
+        }
+        h.run_steps(8);
+        h.get_by_label("Versions").click();
+        h.run_steps(4);
+        save(&mut h, &dir, "versions-menu-branches", "");
+    }
+    if wanted("project-menu") {
+        let mut h = build("project-menu");
+        super::line_menu(&mut h, "Criteria");
+        h.run_steps(4);
+        save(&mut h, &dir, "project-menu", "");
     }
     // The Plugin manager's two questions.
     for (name, title) in [
