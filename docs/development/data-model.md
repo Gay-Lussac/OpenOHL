@@ -3774,7 +3774,7 @@ keeps them equal to what the exporter writes):
 |---|---|---|---|
 | Line file `*.ohl.json` | JSON, `ohl_line::Line` (serde; unknown fields refused) | one line | [Line files](../user-guide/line-file.md) |
 | OHL XML | XML, namespace `urn:openohl:ohl-line:1`, schema `docs/schema/ohl-line.xsd` | the same content as the line file, lossless round trip (`crates/ohl-io/src/ohlxml.rs`): objects are elements, plain values attributes named like the JSON keys, points `x`/`y`/`z` attributes | [OHL XML schema](../schema/ohl-line.md) |
-| Project file `*.ohl` | SQLite (ADR-0004), session schema 7 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
+| Project file `*.ohl` | SQLite (ADR-0004), session schema 8 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
 | Libraries | TOML directories | see above | — |
 | Plugin settings `settings.toml` (in the user's plugin folder, the line application's data folder `plugins/` — storage id "OLS CAD", kept from before OpenOHL) | TOML, `ohl_plugins::PluginSettings` (unknown fields refused) | `folders` (plugin folders used in place), `disabled` (plugin names turned off), since 2026-10-26 `allowed` (`[allowed."name@version"]`: `unsandboxed = true` for a Python plugin, `seconds`, `memory-mib` for a WebAssembly plugin's larger limits — what the user allowed in the plugin manager, `ohl_plugins::Consent`; written only when something is allowed, so a file without it reads as before); read and written by `ohl-design` and `ohl-structure` alike |
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
@@ -3787,7 +3787,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 
 | Opened by | Its tables | Schema number |
 |---|---|---|
-| `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note` | `ols_meta` `session_schema` = `6` (`ohl_session::SCHEMA_VERSION`) |
+| `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
 | `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 
@@ -3859,7 +3859,7 @@ themselves.
 `ohl-design`, `ohl-structure`, the `ohl project …` commands that change it,
 the server) does, in this order:
 
-1. A file whose `session_schema` is higher than 6 (or not a number) is
+1. A file whose `session_schema` is higher than 8 (or not a number) is
    **refused before anything in it changes**.
 2. `PRAGMA journal_mode = WAL`; `ols_meta`, `session_user`, `model_object`
    and `oplog` made when missing.
@@ -3870,13 +3870,13 @@ the server) does, in this order:
    added (`main`), an old `spatial_index` without `line` dropped (it is
    built again); schema 6 (`lines::migrate_tombstones`):
    `model_object.gone` added (0 for every row).
-4. `spatial_index`, `surface`, the `vc_*` tables and the edit grant and
-   review tables made when missing; older files: `vc_ref.description`
+4. `spatial_index`, `surface`, the `vc_*` tables (the route histories'
+   too, schema 8) and the edit grant and review tables made when missing; older files: `vc_ref.description`
    (within schema 3) and `vc_ref.base` (schema 6) added
    (`lines::migrate_descriptions`).
 5. `grid_size` written when missing (256 m, `Grid::DEFAULT_SIZE`; fixed
    for the project from then on).
-6. `session_schema` written (a new file) or raised to 6 (an older one).
+6. `session_schema` written (a new file) or raised to 8 (an older one).
    From then on **an older program refuses the file**, whatever was done
    in it.
 7. `versions::init`: the branch `main` and `vc_head` = `branch:main` when
@@ -3890,6 +3890,14 @@ the server) does, in this order:
    lines of schema 2 (`line_snapshot`) made editable lines, the table
    dropped; branches of schema 2 without a working state get their
    revision as base.
+10. Schema 8 (`Session::sync_route_histories`, O17's *Versions per
+   route*, R1): every revision without a change in `vc_change` (an older
+   project's whole history, revisions a bundle brought in) gets its
+   **route histories derived**, parents first, in one unit of work — the
+   same rows a commit makes ([below](#route-histories-schema-8-2026-12-11));
+   the routes' mains set to the line's `main`; every tag of the whole
+   line given a tag of its name on each route and a snapshot. A
+   read-only opening of an older file does it in the copy in memory.
 
 Each step looks for what it changes (a column, a table), so a file of an
 in-between build is upgraded too and a step already done does nothing.
@@ -3963,6 +3971,19 @@ vc_review     (id INTEGER PRIMARY KEY, branch TEXT NOT NULL, target TEXT NOT NUL
                note TEXT NOT NULL, reviewers TEXT NOT NULL, state TEXT NOT NULL)
 vc_review_note(seq INTEGER PRIMARY KEY, review INTEGER NOT NULL, user TEXT NOT NULL,
                time TEXT NOT NULL, verdict TEXT NOT NULL, comment TEXT NOT NULL)
+-- route histories (ROUTES_SCHEMA, session schema 8)
+vc_change     (id TEXT PRIMARY KEY, revision TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+               author TEXT NOT NULL, time TEXT NOT NULL, message TEXT NOT NULL,
+               seq INTEGER NOT NULL)
+vc_route_revision (id TEXT PRIMARY KEY, route TEXT NOT NULL, parents TEXT NOT NULL,
+               tree TEXT NOT NULL, change TEXT NOT NULL)
+INDEX vc_route_revision_change ON vc_route_revision (change)
+INDEX vc_route_revision_route ON vc_route_revision (route)
+vc_route_ref  (route TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
+               revision TEXT NOT NULL, user TEXT NOT NULL, time TEXT NOT NULL,
+               note TEXT NOT NULL DEFAULT '', PRIMARY KEY (route, name))
+vc_snapshot   (name TEXT PRIMARY KEY, id TEXT NOT NULL, routes TEXT NOT NULL, revision TEXT,
+               user TEXT NOT NULL, time TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')
 -- ohl-pointcloud
 pointcloud        (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, crs TEXT NOT NULL DEFAULT '',
                    scale REAL NOT NULL, chunk_size REAL NOT NULL, class_scheme TEXT,
@@ -4009,6 +4030,10 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
 | `edit_grant` | limits of a user's or a role's edits (kinds, objects, a plan area) | admins (`ohl project grant`, the Versions window's Rights page) | every command (`check_edit`) |
 | `vc_review` | a branch submitted for merging into another | `submit_review`, `decide_review`, `merge_review`; closed when its branch is deleted, renamed with it | the Versions window's Reviews page, `ohl project review` |
 | `vc_review_note` | the verdicts and comments of a review, in order | `decide_review` (`approve`, `reject`), `merge_review` (`merge`) | the same |
+| `vc_change` | one per revision: the route revisions it made together (schema 8) | `commit`, `merge`, `revert` (in the revision's unit of work); derived at opening for revisions without one | route histories, `ohl project route-history` |
+| `vc_route_revision` | a route's revision: its objects' split tree (route `''`: the model's own history) | the same | the same, `check-routes`, a route's tags |
+| `vc_route_ref` | each route's `main` (kind `branch`) and tags (kind `tag`) | a commit or merge on `main`, `Session::tag_route` (`ohl project route-tag`), a tag of the whole line | `ohl project route-history`, `ROUTE:TAG` names |
+| `vc_snapshot` | network snapshots: every route's revision at one moment | `Session::take_snapshot` (admins, `ohl project snapshot`), a tag of the whole line | `ohl project snapshot` |
 | `pointcloud` … `pointcloud_lod` | the point clouds (ADR-0007), shared by every line | `ohl pointcloud import`, `octree`, the app's import, `change_points` | the views, the LiDAR checks, `ohl pointcloud export` |
 | `background_*` | orthophotos as JPEG tile pyramids, DXF drawings; shared by every line, not logged | Terrain › Backgrounds (and moving the project into another coordinate system) | the views, the sheets (`[plan_background]`, `[key_map]`) |
 
@@ -4217,6 +4242,66 @@ One row per object of a project line — or, for a line kept as differences (sch
   **review** (`vc_review`) names a branch, its target and the revision
   submitted.
 - `vc_head` in `ols_meta` is the line the file opens on.
+- Since schema 8 each revision is also **one change of the route
+  histories** ([below](#route-histories-schema-8-2026-12-11)).
+
+#### Route histories (schema 8, 2026-12-11)
+
+O17's *Versions per route*, R1 (`ohl_session::route_histories`; built, in
+active development, not approved yet). Each route keeps a history of its
+own beside the history of the whole line:
+
+- **What is on a route** — counted from the revision's state alone, so a
+  revision made now and one derived later agree: the rules of shared
+  towers (a structure on the routes it names, those of its tied alignment
+  points and of every alignment within 5 m; a section on the routes all
+  its structures share, else on all of theirs; a jumper and a spacer on
+  their sections'); an electrical system on the routes of its sections; a
+  circuit on those of the sections naming it (`circuit_name`, by id or
+  name); a structure group on those of its structures; a circuit start
+  (`SET@STRUCTURE`) on its structure's; an annotation on those of the
+  structures and sections its anchors name. Anything else — the line's
+  settings (`meta`), performed checks' reports, a system or group with no
+  member — and the library files are in **the model's own history**
+  (route `''`).
+- A **route revision** (`vc_route_revision`) is the route's objects as a
+  **split tree** (tree version 2, as [a network's revisions](#the-tables-column-by-column);
+  in a project file too, so that a file and a network's model make the
+  same ids): each object's kind, id, place among its kind in the whole
+  line and value hash; the model's also its library files. `parents` its
+  route's revisions before (JSON; a merge: the route's revision at each
+  side when they differ). `id` = SHA-256 of the canonical JSON `{route,
+  tree, parents, author, message}`. An object on several routes has an
+  entry in each route's tree (its value stored once, `vc_blob`).
+- A **change** (`vc_change`) per revision of the whole line: `kind`
+  `commit` or `merge` (two parents), its revision's author, time, message
+  and `seq`, and a route revision for each route whose tree differs from
+  the route's revision at the revision's first parent (a route whose
+  objects all went: a revision with an empty tree). `id` = SHA-256 of
+  `{revision, kind, routes}`. Written in the revision's unit of work.
+- **A route's revision at a revision of the whole line**: that of the
+  nearest change on its first-parent chain recording the route. Each
+  route's `main` (`vc_route_ref`, kind `branch`) is its revision at the
+  line's `main`, moved by a commit or merge on `main` (a fast-forward
+  too).
+- **Tags per route** (`vc_route_ref`, kind `tag`): `Session::tag_route`,
+  by a designer whose working set, if any, holds the route; a name once
+  per route, not `main`, without `:`; read back as `ROUTE:TAG`. A
+  **network snapshot** (`vc_snapshot`): every route's `main` now, `routes`
+  a JSON map route → route revision (routes whose objects all went left
+  out), `id` = SHA-256 of `{routes}`; taken by an admin. A **tag of the
+  whole line** gives each route a tag of its name and a snapshot of its
+  name (made when the tag is, or at opening).
+- **Rebuilt to the bit**: the objects of a revision are the union of its
+  route revisions' trees, each object's entry the same on every route
+  holding it, and its library files the model's
+  (`Session::rebuild_revision`, `check_route_histories`, `ohl project
+  check-routes`).
+- **The log's routes** are worked out, not kept: a route revision's log
+  entries are those after its first parent's `seq` up to its own that
+  changed an object on the route before or after (`Session::route_log`).
+- The history of the whole line, its branches (project lines), merges and
+  reviews stay as they are; branches over routes are R2.
 
 #### What the session keeps in memory, and how a command changes it (2026-11-18, country server phase 3)
 
@@ -4868,9 +4953,9 @@ See [OHL-Structure](../user-guide/structure-app.md#libraries).
 
 ### Server database (PostgreSQL)
 
-**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9** ([ADR-0013](../adr/0013-country-server.md),
+**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9, 2026-12-11 schema 10** ([ADR-0013](../adr/0013-country-server.md),
 in active development, not approved yet): the crate `ohl-store-pg`,
-network schema 9 (schema 1: phase 4's tables; schema 2: what the server
+network schema 10 (schema 1: phase 4's tables; schema 2: what the server
 on the network keeps for its clients' interest — `object.routes`,
 `oplog.lines`, `oplog.tiles`, `stream`; schema 3, phase 6: saved working
 sets — `working_set.line_id`, `working_set.picks`; schema 4, phase 7:
@@ -4887,7 +4972,11 @@ and operations — `net_user.invitation`, `net_identity`, `net_backup`,
 nothing reads since 2026-11-20, deleted; schema 9, 2026-12-10, C2 of the
 one country-wide model: routes in place of lines — `route_setting`, the
 shipped role `line_admin` renamed `route_admin` with its assignments,
-the rights' revision moved on). A schema migration
+the rights' revision moved on; schema 10, 2026-12-11, R1 of the versions
+per route: the route histories — `vc_change`, `vc_route_revision`,
+`vc_route_ref`, `vc_snapshot`, each with `line_id`, as the project file
+keeps them, [above](#route-histories-schema-8-2026-12-11); a model's
+revisions of before get theirs derived when the model is next opened). A schema migration
 needs a backup newer than `backup_max_age_hours` recorded (`last_backup`,
 which every schema's `net_meta` holds), or an admin's
 `--i-have-a-backup` (in the audit). A country server keeps every model and model element of
@@ -4923,6 +5012,7 @@ kept; times given as the project file writes them,
 | — | `stream` | every change the server applied and broadcast, logged or not, at its position (schema 2) |
 | `spatial_index` | `spatial` | + a PostGIS geometry (GiST) beside the tile key (B-tree); since 2026-11-20 **the main line's rows only** (`Store::spatial_kept`: a branch's index is worked out in memory — nothing reads it from the database, and writing a whole model's index for each new branch was most of bringing a bundle back); rows of branches written before were not read and are deleted by network schema 8 (2026-11-21, a migration after a backup) |
 | `vc_blob` | `vc_blob`, `vc_blob_use` | a blob kept once for the network, each model's use of it noted |
+| `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | the same, + `line_id` (schema 10) | the route histories; `vc_change` and `vc_route_revision` also `n` (the order written) |
 | `vc_revision`, `vc_ref`, `vc_review`, `vc_review_note` | the same, + `line_id` | since phase 11 (2026-11-20) a model's revisions are written as split trees (a trie by the hash of kind and id, its nodes blobs; above); library reviews later |
 | `edit_grant` | `edit_grant`, + `line_id` | a project's edit grants as imported: still checked by the session beside the assignments (phase 7; turned into assignments at import later) |
 | `surface` (one blob per TIN) | `surface` (+ `line_id`); `surface_tile` | whole TINs as in the file; tiles per grid tile later |

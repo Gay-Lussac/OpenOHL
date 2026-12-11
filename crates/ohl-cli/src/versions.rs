@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl project commit|history|status|branch|checkout|tag|diff|merge|revert|
-//! review|grant|bundle`: version control and collaboration of a project
+//! review|grant|route-history|route-tag|snapshot|check-routes|bundle`: version control and collaboration of a project
 //! file (`ohl_session::versions`, `ohl_session::collab`).
 
 use std::path::{Path, PathBuf};
@@ -243,6 +243,66 @@ pub enum VersionCommand {
         #[arg(long, conflicts_with = "subject")]
         revoke: Option<i64>,
     },
+    /// The routes' histories (session schema 8): without ROUTE each
+    /// route's main and tags; with ROUTE its revisions, newest first, and
+    /// what each changed on the route ("" or `model`: the model's own
+    /// history — the line settings, the reports and the library files).
+    RouteHistory {
+        /// Project file.
+        project: PathBuf,
+        /// Route.
+        route: Option<String>,
+        /// At most this many.
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+        /// List each revision's objects (added, joined, changed, left,
+        /// deleted).
+        #[arg(long)]
+        objects: bool,
+        /// List each revision's operation log entries (the edits on the
+        /// route since its revision before).
+        #[arg(long)]
+        log: bool,
+    },
+    /// Name a route's revision for good, e.g. "issued for construction"
+    /// (made by who edits the route; default: the route's main).
+    RouteTag {
+        /// Project file.
+        project: PathBuf,
+        /// Route ("model": the model's own history).
+        route: String,
+        /// Tag name.
+        name: String,
+        /// User name.
+        #[arg(long)]
+        user: String,
+        /// The route revision (an id, or ROUTE:TAG).
+        #[arg(long)]
+        at: Option<String>,
+        /// Note.
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// List the network snapshots, or (admin) take one: every route's
+    /// main now.
+    Snapshot {
+        /// Project file.
+        project: PathBuf,
+        /// Snapshot name (none: list them).
+        name: Option<String>,
+        /// User name.
+        #[arg(long)]
+        user: Option<String>,
+        /// Note.
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// Check the route histories: every revision rebuilt from its route
+    /// revisions equals it, to the bit.
+    CheckRoutes {
+        /// Project file.
+        project: PathBuf,
+    },
     /// Offline work: write a branch with its history to a file, or read
     /// one back as a branch (then merge it).
     Bundle {
@@ -268,6 +328,15 @@ pub enum VersionCommand {
 
 fn open(path: &Path) -> Result<Session, String> {
     Session::open(path).map_err(|e| e.to_string())
+}
+
+/// A route as the output names it.
+fn route_name(route: &str) -> String {
+    if route.is_empty() {
+        "the model's own history".to_owned()
+    } else {
+        format!("route {route}")
+    }
 }
 
 fn err(e: SessionError) -> String {
@@ -773,6 +842,166 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                     g.time.get(..16).unwrap_or(&g.time)
                 );
             }
+        }
+        VersionCommand::RouteHistory {
+            project,
+            route,
+            limit,
+            objects,
+            log,
+        } => {
+            let s = crate::project::open_read_only(&project)?;
+            let refs = s.route_refs().map_err(err)?;
+            let Some(route) = route else {
+                if refs.is_empty() {
+                    println!("no route revision yet: ohl project commit");
+                }
+                let mut last = None;
+                for r in &refs {
+                    if last != Some(&r.route) {
+                        println!("{}", route_name(&r.route));
+                        last = Some(&r.route);
+                    }
+                    let what = if r.kind == "tag" { "tag " } else { "" };
+                    println!("  {what}{} {}", r.name, short(&r.revision));
+                }
+                return Ok(());
+            };
+            let route = if route == "model" {
+                String::new()
+            } else {
+                route
+            };
+            let history = s.route_history(&route).map_err(err)?;
+            if history.is_empty() {
+                return Err(format!("route \"{route}\" has no revision"));
+            }
+            for r in history.iter().take(limit) {
+                let labels: Vec<String> = refs
+                    .iter()
+                    .filter(|x| x.route == route && x.revision == r.id)
+                    .map(|x| {
+                        if x.kind == "tag" {
+                            format!("tag: {}", x.name)
+                        } else {
+                            x.name.clone()
+                        }
+                    })
+                    .collect();
+                println!(
+                    "{} {} (revision {}){}",
+                    if r.parents.len() > 1 { "M" } else { "*" },
+                    r.short(),
+                    short(&r.revision),
+                    if labels.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", labels.join(", "))
+                    }
+                );
+                println!("  {} {}  {}", r.time, r.author, r.message);
+                let changes = s.route_changes(&r.id).map_err(err)?;
+                if objects {
+                    for c in &changes {
+                        println!("    {} {} {}", c.what, c.kind.as_str(), c.id);
+                    }
+                } else if !log {
+                    let mut counts = std::collections::BTreeMap::new();
+                    for c in &changes {
+                        *counts.entry(c.what).or_insert(0usize) += 1;
+                    }
+                    let list: Vec<String> =
+                        counts.iter().map(|(w, n)| format!("{n} {w}")).collect();
+                    println!("    {}", list.join(", "));
+                }
+                if log {
+                    for e in s.route_log(&r.id).map_err(err)? {
+                        println!(
+                            "    #{} {} {} {}{}",
+                            e.seq,
+                            e.time,
+                            e.user,
+                            e.kind,
+                            e.note.map(|n| format!(": {n}")).unwrap_or_default()
+                        );
+                    }
+                }
+            }
+        }
+        VersionCommand::RouteTag {
+            project,
+            route,
+            name,
+            user,
+            at,
+            note,
+        } => {
+            let s = open(&project)?;
+            let route = if route == "model" {
+                String::new()
+            } else {
+                route
+            };
+            let r = s
+                .tag_route(&user, &route, &name, at.as_deref(), &note)
+                .map_err(err)?;
+            println!("tag \"{name}\" of {} at {}", route_name(&route), short(&r));
+        }
+        VersionCommand::Snapshot {
+            project,
+            name,
+            user,
+            note,
+        } => match name {
+            None => {
+                let s = crate::project::open_read_only(&project)?;
+                let list = s.snapshots().map_err(err)?;
+                if list.is_empty() {
+                    println!("no snapshot yet");
+                }
+                for x in list {
+                    println!(
+                        "{} {} ({} routes; {} {}){}",
+                        x.name,
+                        short(&x.id),
+                        x.routes.len(),
+                        x.time,
+                        x.user,
+                        if x.note.is_empty() {
+                            String::new()
+                        } else {
+                            format!(": {}", x.note)
+                        }
+                    );
+                }
+            }
+            Some(name) => {
+                let s = open(&project)?;
+                let x = s
+                    .take_snapshot(need(&user, "taking a snapshot")?, &name, &note)
+                    .map_err(err)?;
+                println!(
+                    "snapshot \"{}\" {}: {} routes",
+                    x.name,
+                    short(&x.id),
+                    x.routes.len()
+                );
+            }
+        },
+        VersionCommand::CheckRoutes { project } => {
+            let s = crate::project::open_read_only(&project)?;
+            let c = s.check_route_histories().map_err(err)?;
+            println!(
+                "{} revisions rebuilt from {} route revisions ({} extra tree entries of objects on several routes)",
+                c.revisions, c.route_revisions, c.extra_entries
+            );
+            if !c.problems.is_empty() {
+                for p in &c.problems {
+                    println!("  {p}");
+                }
+                return Err(format!("{} revisions differ", c.problems.len()));
+            }
+            println!("every revision equal to its route revisions, to the bit");
         }
         VersionCommand::Bundle {
             project,

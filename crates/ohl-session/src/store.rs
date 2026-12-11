@@ -152,6 +152,80 @@ pub struct RefRow {
     pub note: String,
 }
 
+/// A stored change ([`crate::route_histories`], session schema 8): the
+/// route revisions one commit or merge made together.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangeRow {
+    /// Id: SHA-256 of its revision, kind and route revisions.
+    pub id: String,
+    /// The revision of the whole line it records.
+    pub revision: String,
+    /// `commit` or `merge`.
+    pub kind: String,
+    /// Author.
+    pub author: String,
+    /// Time (UTC; the revision's).
+    pub time: String,
+    /// Message.
+    pub message: String,
+    /// Last log entry when it was made.
+    pub seq: i64,
+}
+
+/// A stored route revision ([`crate::route_histories`]): one route's
+/// objects (route `""`: the model's own history) at a change.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteRevisionRow {
+    /// Id: SHA-256 of route, tree, parents, author and message.
+    pub id: String,
+    /// The route (`""`: the model's own history).
+    pub route: String,
+    /// Parents, JSON (the route's revisions before).
+    pub parents: String,
+    /// Tree hash (a split tree, [`crate::trees`]).
+    pub tree: String,
+    /// The change it was made in.
+    pub change: String,
+}
+
+/// A stored ref of a route: its `main` (a branch) or a tag.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteRefRow {
+    /// The route (`""`: the model's own history).
+    pub route: String,
+    /// Name.
+    pub name: String,
+    /// `branch` or `tag`.
+    pub kind: String,
+    /// The route revision.
+    pub revision: String,
+    /// Who made it.
+    pub user: String,
+    /// When (empty: now, left to the store).
+    pub time: String,
+    /// Note.
+    pub note: String,
+}
+
+/// A stored network snapshot: every route's revision at one moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnapshotRow {
+    /// Name.
+    pub name: String,
+    /// Id: SHA-256 of its route revisions.
+    pub id: String,
+    /// Route revisions by route, JSON (`""`: the model's own history).
+    pub routes: String,
+    /// The revision of the whole line it was taken at, if any.
+    pub revision: Option<String>,
+    /// Who made it.
+    pub user: String,
+    /// When (empty: now, left to the store).
+    pub time: String,
+    /// Note.
+    pub note: String,
+}
+
 /// A stored edit grant (kinds, objects and area as JSON text).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GrantRow {
@@ -521,6 +595,66 @@ pub trait Store: Send {
     /// Removes ref `name`.
     fn delete_ref(&self, name: &str) -> Result<(), SessionError>;
 
+    // --- Route histories (session schema 8) ---------------------------------
+
+    /// Whether the store keeps route histories ([`crate::route_histories`]):
+    /// a project file does, a network's models do from network schema 10.
+    fn route_histories(&self) -> bool {
+        false
+    }
+    /// Stores change `change` with its route revisions.
+    fn put_change(
+        &self,
+        _change: &ChangeRow,
+        _revisions: &[RouteRevisionRow],
+    ) -> Result<(), SessionError> {
+        Err(no_route_histories())
+    }
+    /// The change recording revision `revision`.
+    fn change_of(&self, _revision: &str) -> Result<Option<ChangeRow>, SessionError> {
+        Ok(None)
+    }
+    /// Every change, oldest first.
+    fn changes(&self) -> Result<Vec<ChangeRow>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// The route revisions of change `change`, by route.
+    fn route_revisions_of(&self, _change: &str) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// Route revision `id`.
+    fn route_revision(&self, _id: &str) -> Result<Option<RouteRevisionRow>, SessionError> {
+        Ok(None)
+    }
+    /// The route revisions of `route` (every route: `None`), oldest first.
+    fn route_revisions(&self, _route: Option<&str>) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// The revisions no change records yet, oldest first.
+    fn revisions_without_change(&self) -> Result<Vec<String>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// The routes' refs, by route and name.
+    fn route_refs(&self) -> Result<Vec<RouteRefRow>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// Stores a route's ref (replacing one of its route and name).
+    fn put_route_ref(&self, _r: &RouteRefRow) -> Result<(), SessionError> {
+        Err(no_route_histories())
+    }
+    /// Removes a route's ref.
+    fn delete_route_ref(&self, _route: &str, _name: &str) -> Result<(), SessionError> {
+        Err(no_route_histories())
+    }
+    /// The network snapshots, by name.
+    fn snapshots(&self) -> Result<Vec<SnapshotRow>, SessionError> {
+        Ok(Vec::new())
+    }
+    /// Stores a network snapshot.
+    fn put_snapshot(&self, _s: &SnapshotRow) -> Result<(), SessionError> {
+        Err(no_route_histories())
+    }
+
     // --- Collaboration ----------------------------------------------------
 
     /// Every grant, by id.
@@ -611,6 +745,11 @@ pub trait Store: Send {
     fn sqlite(&self) -> Option<&rusqlite::Connection> {
         None
     }
+}
+
+/// The refusal of a store keeping no route histories.
+fn no_route_histories() -> SessionError {
+    SessionError::Store("this store keeps no route histories".into())
 }
 
 #[cfg(test)]

@@ -29,8 +29,9 @@ use ohl_session::points::PointChange;
 use ohl_session::spatial::Entry;
 use ohl_session::store::sqlite::SqliteStore;
 use ohl_session::store::{
-    EntryRow, GrantRow, LegacySnapshot, NewEntry, NewSurface, ObjectRow, RefRow, ReviewNoteRow,
-    ReviewRow, RevisionRow, Store, SurfaceRow,
+    ChangeRow, EntryRow, GrantRow, LegacySnapshot, NewEntry, NewSurface, ObjectRow, RefRow,
+    ReviewNoteRow, ReviewRow, RevisionRow, RouteRefRow, RouteRevisionRow, SnapshotRow, Store,
+    SurfaceRow,
 };
 use ohl_session::{Kind, SCHEMA_VERSION, SessionError};
 use postgres::Row;
@@ -101,6 +102,28 @@ fn revision_row(r: &Row) -> RevisionRow {
         message: r.get(4),
         tree: r.get(5),
         seq: r.get(6),
+    }
+}
+
+fn change_row(r: &Row) -> ChangeRow {
+    ChangeRow {
+        id: r.get(0),
+        revision: r.get(1),
+        kind: r.get(2),
+        author: r.get(3),
+        time: r.get(4),
+        message: r.get(5),
+        seq: r.get(6),
+    }
+}
+
+fn route_revision_row(r: &Row) -> RouteRevisionRow {
+    RouteRevisionRow {
+        id: r.get(0),
+        route: r.get(1),
+        parents: r.get(2),
+        tree: r.get(3),
+        change: r.get(4),
     }
 }
 
@@ -1172,6 +1195,197 @@ impl Store for PgStore {
         self.exec(
             "DELETE FROM vc_ref WHERE line_id = $1 AND name = $2",
             &[&self.line, &name],
+        )?;
+        Ok(())
+    }
+
+    fn route_histories(&self) -> bool {
+        true
+    }
+
+    fn put_change(
+        &self,
+        c: &ChangeRow,
+        revisions: &[RouteRevisionRow],
+    ) -> Result<(), SessionError> {
+        self.exec(
+            "INSERT INTO vc_change (line_id, id, revision, kind, author, time, message, seq)
+             VALUES ($1, $2, $3, $4, $5, CAST($6::text AS timestamptz), $7, $8)",
+            &[
+                &self.line,
+                &c.id,
+                &c.revision,
+                &c.kind,
+                &c.author,
+                &c.time,
+                &c.message,
+                &c.seq,
+            ],
+        )?;
+        for r in revisions {
+            self.exec(
+                "INSERT INTO vc_route_revision (line_id, id, route, parents, tree, change)
+                 VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+                &[&self.line, &r.id, &r.route, &r.parents, &r.tree, &r.change],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn change_of(&self, revision: &str) -> Result<Option<ChangeRow>, SessionError> {
+        Ok(self
+            .row(
+                "SELECT id, revision, kind, author, ohl_time(time), message, seq FROM vc_change
+                 WHERE line_id = $1 AND revision = $2",
+                &[&self.line, &revision],
+            )?
+            .map(|r| change_row(&r)))
+    }
+
+    fn changes(&self) -> Result<Vec<ChangeRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT id, revision, kind, author, ohl_time(time), message, seq FROM vc_change
+                 WHERE line_id = $1 ORDER BY n",
+                &[&self.line],
+            )?
+            .iter()
+            .map(change_row)
+            .collect())
+    }
+
+    fn route_revisions_of(&self, change: &str) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT id, route, parents, tree, change FROM vc_route_revision
+                 WHERE line_id = $1 AND change = $2 ORDER BY route",
+                &[&self.line, &change],
+            )?
+            .iter()
+            .map(route_revision_row)
+            .collect())
+    }
+
+    fn route_revision(&self, id: &str) -> Result<Option<RouteRevisionRow>, SessionError> {
+        Ok(self
+            .row(
+                "SELECT id, route, parents, tree, change FROM vc_route_revision
+                 WHERE line_id = $1 AND id = $2",
+                &[&self.line, &id],
+            )?
+            .map(|r| route_revision_row(&r)))
+    }
+
+    fn route_revisions(&self, route: Option<&str>) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT id, route, parents, tree, change FROM vc_route_revision
+                 WHERE line_id = $1 AND ($2::text IS NULL OR route = $2) ORDER BY n",
+                &[&self.line, &route],
+            )?
+            .iter()
+            .map(route_revision_row)
+            .collect())
+    }
+
+    fn revisions_without_change(&self) -> Result<Vec<String>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT r.id FROM vc_revision r WHERE r.line_id = $1 AND NOT EXISTS
+                 (SELECT 1 FROM vc_change c WHERE c.line_id = r.line_id AND c.revision = r.id)
+                 ORDER BY r.n",
+                &[&self.line],
+            )?
+            .iter()
+            .map(|r| r.get(0))
+            .collect())
+    }
+
+    fn route_refs(&self) -> Result<Vec<RouteRefRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT route, name, kind, revision, user_name, ohl_time(time), note
+                 FROM vc_route_ref WHERE line_id = $1 ORDER BY route, name",
+                &[&self.line],
+            )?
+            .iter()
+            .map(|r| RouteRefRow {
+                route: r.get(0),
+                name: r.get(1),
+                kind: r.get(2),
+                revision: r.get(3),
+                user: r.get(4),
+                time: r.get(5),
+                note: r.get(6),
+            })
+            .collect())
+    }
+
+    fn put_route_ref(&self, r: &RouteRefRow) -> Result<(), SessionError> {
+        self.exec(
+            "INSERT INTO vc_route_ref (line_id, route, name, kind, revision, user_name, time, note)
+             VALUES ($1, $2, $3, $4, $5, $6,
+                     COALESCE(CAST(NULLIF($7::text, '') AS timestamptz), clock_timestamp()), $8)
+             ON CONFLICT (line_id, route, name) DO UPDATE SET kind = excluded.kind,
+               revision = excluded.revision, user_name = excluded.user_name,
+               time = excluded.time, note = excluded.note",
+            &[
+                &self.line,
+                &r.route,
+                &r.name,
+                &r.kind,
+                &r.revision,
+                &r.user,
+                &r.time,
+                &r.note,
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn delete_route_ref(&self, route: &str, name: &str) -> Result<(), SessionError> {
+        self.exec(
+            "DELETE FROM vc_route_ref WHERE line_id = $1 AND route = $2 AND name = $3",
+            &[&self.line, &route, &name],
+        )?;
+        Ok(())
+    }
+
+    fn snapshots(&self) -> Result<Vec<SnapshotRow>, SessionError> {
+        Ok(self
+            .rows(
+                "SELECT name, id, routes, revision, user_name, ohl_time(time), note
+                 FROM vc_snapshot WHERE line_id = $1 ORDER BY name",
+                &[&self.line],
+            )?
+            .iter()
+            .map(|r| SnapshotRow {
+                name: r.get(0),
+                id: r.get(1),
+                routes: r.get(2),
+                revision: r.get(3),
+                user: r.get(4),
+                time: r.get(5),
+                note: r.get(6),
+            })
+            .collect())
+    }
+
+    fn put_snapshot(&self, s: &SnapshotRow) -> Result<(), SessionError> {
+        self.exec(
+            "INSERT INTO vc_snapshot (line_id, name, id, routes, revision, user_name, time, note)
+             VALUES ($1, $2, $3, $4, $5, $6,
+                     COALESCE(CAST(NULLIF($7::text, '') AS timestamptz), clock_timestamp()), $8)",
+            &[
+                &self.line,
+                &s.name,
+                &s.id,
+                &s.routes,
+                &s.revision,
+                &s.user,
+                &s.time,
+                &s.note,
+            ],
         )?;
         Ok(())
     }
