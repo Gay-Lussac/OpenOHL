@@ -376,7 +376,7 @@ impl TabViewer for Viewer<'_> {
                         r.go_to_all(s);
                     }
                     Some(crate::tables::TableAction::Apply(commands)) => {
-                        r.apply_table(kind, commands);
+                        r.apply_table(kind, *commands);
                     }
                     Some(crate::tables::TableAction::ShowCase(k))
                         if k < r.model.cases.len() && k != r.case =>
