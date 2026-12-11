@@ -12284,7 +12284,8 @@ or three, L four or more. The phases, in order:
         perimeter and full section of item 6, each route on its own
         parameters, the routes met as read-only neighbours, the standalone
         export recorded, the file imported as new branches (one per
-        project line) compared with main; network schema 10 (9 is C2's);
+        project line) compared with main; network schema 11 (9 is C2's,
+        10 the route histories', R1);
         protocol additive.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
@@ -12712,12 +12713,16 @@ or three, L four or more. The phases, in order:
        `--widen`, `--narrow`, `branch-summary`, `merge --route`, `ohl
        network branches`, `ohl network rights … --branch`.
   8. **Formats and migration.**
-     - **The desktop `.ohl`**: session schema 6 → 7, additive —
-       `vc_revision.route` (none: the file's history of before the step),
-       `vc_change`, `vc_ref` keyed by route and name, `vc_branch` (routes
-       covered, bases, parent, state), approvals per route beside
-       `vc_review`, the edit grants' branch. An older build refuses a file
-       of schema 7 ("newer than supported"), as at every step; a read-only
+     - **The desktop `.ohl`**: session schema 7 → 8 (the plan said 6 → 7;
+       C3 part 2a's settings objects took 7 on 2026-12-10), additive —
+       the route revisions (built in R1 as a table of their own,
+       `vc_route_revision`, beside `vc_revision`, whose walks of the whole
+       line's history stay as they are), `vc_change`, the routes' refs
+       (`vc_route_ref`, keyed by route and name), `vc_snapshot`;
+       `vc_branch` (routes covered, bases, parent, state), approvals per
+       route beside `vc_review`, the edit grants' branch (R2, R4). An older
+       build refuses a file of schema 8 ("newer than supported"), as at
+       every step; a read-only
        open of an older file upgrades a copy in memory, as today. The
        line file's version step of C3 (routes' own parameters) is apart;
        both are best in the same release.
@@ -12773,15 +12778,57 @@ or three, L four or more. The phases, in order:
   11. **Phases** (sizes as above; each checked, documented and approved
       before the next):
       - [ ] R0 Decisions (S): the questions below.
-      - [ ] R1 Route histories (L): route revisions, changes, the shared
+      - [x] R1 Route histories (L): route revisions, changes, the shared
         objects' rule, the model's history, tags per route, network
-        snapshots, the log's routes; desktop schema 7 and the derivation;
+        snapshots, the log's routes; desktop schema 8 and the derivation;
         both stores; the apps kept working. Tested: old states rebuilt to
         the bit, the shared-object property, every file of today opens.
         Measured: a commit of one route ≤ 0.10 s and of a shared tower
         (two routes) ≤ 0.2 s on the 12 000-pylon synthetic country; a
         desktop file of 1 000 revisions derived in < 30 s; the extra tree
         entries of shared objects counted.
+        **Built 2026-12-11** (in active development, not approved yet;
+        [ADR-0013](docs/adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed),
+        [decision log](docs/development/decisions.md#2026-12-11-built-r1-of-the-versions-per-route-route-histories-o17),
+        [user guide](docs/user-guide/versions.md#route-histories)):
+        `ohl_session::route_histories`; one change per revision of the
+        whole line, a route revision per route it changed (always split
+        trees), the routes counted from the state by the shared towers'
+        rules and only what a change can move counted again; route `""`
+        the model's own history; route mains, tags per route, snapshots;
+        the log's routes worked out when asked; session schema 8, network
+        schema 10 (migration 10); revisions of before derived when opened
+        (the same rows as live, tested); every revision rebuilt to the bit
+        (`ohl project check-routes`). CLI `route-history`, `route-tag`,
+        `snapshot`, `check-routes`. The desktop app's windows for route
+        histories come with R2. Measured
+        ([performance](docs/development/performance.md#versions-per-route-r1-route-histories-2026-12-11)):
+        at 12 000 pylons the route histories add 80–87 ms (p50) to the
+        commit of one route (145 structures, route revisions on 16
+        routes) and 21–27 ms to that of a shared tower (the whole commit
+        60–73 ms, ≤ 0.2 s met); the whole commit of one route 153 ms on a
+        quieter machine, 272–322 ms under load (0.10 s not met, question
+        19); 50 268 extra tree entries for 109 088 objects; 1 000
+        revisions of a 1 000-pylon project derived in 9.1 s (< 30 s met).
+        **Open questions (R1, 2026-12-11)**, each with a recommendation:
+        17. R1 took network schema 10 (migrations go in order and R1 comes
+            before C4 by question 15); C4's step becomes 11? —
+            **Recommended:** yes (C4's plan text already says 11).
+        18. A tag of the whole line deleted: its routes' tags and its
+            snapshot kept (they are records of a moment; deleting a
+            route's tag or a snapshot comes with R2's windows)? —
+            **Recommended:** keep them.
+        19. The commit of one route at 12 000 pylons is over the planned
+            0.10 s (153 ms quiet, of it 77 ms the route histories): the
+            route histories' part made faster next (a node's text made
+            once for its hash and its blob, and written without building
+            JSON values first — also for the line's own tree), measured on
+            a quiet machine, the target read as the route histories' part
+            meanwhile? — **Recommended:** yes, in R2's first part.
+        20. The first commit after a model is opened makes every route's
+            trie (1.4–1.5 s at 12 000 pylons): made when the model is
+            opened, in the background, instead? — **Recommended:** yes,
+            with R2 (whose pages read the route trees anyway).
       - [ ] R2 Branches over routes (L): covered and reached, bases per
         route, others read live, widen and narrow, commit, bring in, merge
         all at once and by group, stages and stages kept, alternatives
@@ -12816,7 +12863,7 @@ or three, L four or more. The phases, in order:
       branch reading other routes live sees their changes at once (said
       on its page); delegation through the cap read at each use (a cost
       of one more lookup, measured in R4); the desktop format step (older
-      builds refuse a file of schema 7).
+      builds refuse a file of schema 8).
   13. **Open questions** (asked 2026-12-09; the recommendation after the
       arrow):
       1. Route histories — each route its own main, revisions and tags —

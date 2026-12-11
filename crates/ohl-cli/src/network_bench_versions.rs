@@ -13,7 +13,12 @@
 //!    behind, the merge's plan and the merge;
 //! 3. **a merge at a shared tower** (a model whose routes share towers):
 //!    a branch over one route moving a tower another route uses, merged
-//!    into main (the other route marked out of date).
+//!    into main (the other route marked out of date);
+//! 4. **route histories** (session schema 8, O17's *Versions per route*,
+//!    R1): the commit of a shared tower moved on main (a route revision on
+//!    each of its routes), the time each commit spent on its change of the
+//!    route histories, and the route trees' entries at main (the extra
+//!    ones of objects on several routes counted).
 //!
 //! Edits the network (structures moved, revisions, branches).
 
@@ -83,21 +88,63 @@ fn measure(
         .map(|x| x.id.clone())
         .collect();
     // 1. A commit of one changed route.
-    let (mut status_ms, mut commit_ms) = (Vec::new(), Vec::new());
+    let (mut status_ms, mut commit_ms, mut routes_ms) = (Vec::new(), Vec::new(), Vec::new());
+    let mut route_revisions = Vec::new();
     for k in 0..rounds {
         let dx = if k % 2 == 0 { 0.01 } else { -0.01 };
         move_all(&mut s, user, &ids, dx)?;
         let t = Instant::now();
         let changes = s.status().map_err(err)?.changes.objects.len();
         status_ms.push(ms(t));
+        let before = s.route_histories_ms();
         let t = Instant::now();
-        s.commit(
-            user,
-            &format!("bench {tag}: route {route} moved ({changes})"),
-        )
-        .map_err(err)?;
+        let r = s
+            .commit(
+                user,
+                &format!("bench {tag}: route {route} moved ({changes})"),
+            )
+            .map_err(err)?;
         commit_ms.push(ms(t));
+        routes_ms.push(s.route_histories_ms() - before);
+        route_revisions.push(made_on(&s, &r.id)?);
     }
+    // 4. A commit of a shared tower moved on main (two routes or more).
+    let shared_main = {
+        let keys: Vec<(Kind, String)> = ids.iter().map(|i| (Kind::Structure, i.clone())).collect();
+        s.object_routes(&keys)
+            .into_iter()
+            .zip(ids.iter())
+            .find(|(r, _)| r.len() > 1)
+            .map(|(r, id)| (id.clone(), r))
+    };
+    let shared_commit = match &shared_main {
+        Some((id, routes)) => {
+            let (mut c, mut r, mut made) = (Vec::new(), Vec::new(), Vec::new());
+            for k in 0..rounds {
+                let dx = if k % 2 == 0 { 0.03 } else { -0.03 };
+                move_all(&mut s, user, std::slice::from_ref(id), dx)?;
+                let before = s.route_histories_ms();
+                let t = Instant::now();
+                let rev = s
+                    .commit(user, &format!("bench {tag}: shared tower {id} moved"))
+                    .map_err(err)?;
+                c.push(ms(t));
+                r.push(s.route_histories_ms() - before);
+                made.push(made_on(&s, &rev.id)?);
+            }
+            json!({
+                "tower": id,
+                "routes": routes,
+                "commit_ms": summary(&c),
+                "route_histories_ms": summary(&r),
+                "route_revisions": made,
+            })
+        }
+        None => Value::Null,
+    };
+    let t = Instant::now();
+    let (entries, extra) = s.route_entries("main").map_err(err)?;
+    let entries_ms = ms(t);
     // 2. A branch over the route.
     let branch = format!("bench-{tag}");
     s.create_line(user, &branch, "main").map_err(err)?;
@@ -181,6 +228,10 @@ fn measure(
         "first_commit_ms": first.then_some(first_ms),
         "status_ms": summary(&status_ms),
         "commit_route_ms": summary(&commit_ms),
+        "commit_route_histories_ms": summary(&routes_ms),
+        "commit_route_revisions": route_revisions,
+        "shared_tower_commit": shared_commit,
+        "route_entries": { "entries": entries, "extra": extra, "ms": entries_ms },
         "branch": {
             "diff_ms": diff_ms,
             "diff_objects": diff.objects.len(),
@@ -192,6 +243,19 @@ fn measure(
         },
         "shared_tower": tower,
     }))
+}
+
+/// The routes of the route revisions revision `rev` made.
+fn made_on(s: &Session, rev: &str) -> Result<Vec<String>, String> {
+    let Some(change) = s.store().change_of(rev).map_err(err)? else {
+        return Ok(Vec::new());
+    };
+    Ok(s.store()
+        .route_revisions_of(&change.id)
+        .map_err(err)?
+        .into_iter()
+        .map(|r| r.route)
+        .collect())
 }
 
 /// The measures on each of `lines` (default: the network's first), split

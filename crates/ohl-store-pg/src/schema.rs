@@ -15,7 +15,7 @@
 //! (`YYYY-MM-DDTHH:MM:SS.sssZ`, [`TIME`]).
 
 /// The newest schema this build knows.
-pub const SCHEMA: i32 = 9;
+pub const SCHEMA: i32 = 10;
 
 /// A time column as the project file writes it.
 pub const TIME: &str = "ohl_time";
@@ -475,6 +475,44 @@ UPDATE assignment SET role = 'route_admin' WHERE role = 'line_admin';
 DELETE FROM role WHERE name = 'line_admin';
 INSERT INTO net_meta (key, value) VALUES ('rights_rev', '1')
   ON CONFLICT (key) DO UPDATE SET value = (net_meta.value::bigint + 1)::text;
+"#,
+    ),
+    (
+        10,
+        "route histories (R1 of the versions per route, 2026-12-11)",
+        r#"
+-- Route histories (O17's versions per route, R1; the session's
+-- `route_histories`): each revision of a model recorded as one change of
+-- the routes it changed, a route revision per route (its objects' split
+-- tree; route '': the model's own history); the routes' mains and tags;
+-- network snapshots (every route's revision at one moment). A model's
+-- revisions of before have theirs derived when the model is next opened.
+CREATE TABLE vc_change (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  id text NOT NULL, n bigserial, revision text NOT NULL, kind text NOT NULL,
+  author text NOT NULL, time timestamptz NOT NULL, message text NOT NULL,
+  seq bigint NOT NULL,
+  PRIMARY KEY (line_id, id), UNIQUE (line_id, revision));
+CREATE TABLE vc_route_revision (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  id text NOT NULL, n bigserial, route text NOT NULL, parents text NOT NULL,
+  tree text NOT NULL, change text NOT NULL,
+  PRIMARY KEY (line_id, id));
+CREATE INDEX vc_route_revision_change ON vc_route_revision (line_id, change);
+CREATE INDEX vc_route_revision_route ON vc_route_revision (line_id, route);
+CREATE TABLE vc_route_ref (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  route text NOT NULL, name text NOT NULL, kind text NOT NULL,
+  revision text NOT NULL, user_name text NOT NULL,
+  time timestamptz NOT NULL DEFAULT clock_timestamp(),
+  note text NOT NULL DEFAULT '',
+  PRIMARY KEY (line_id, route, name));
+CREATE TABLE vc_snapshot (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  name text NOT NULL, id text NOT NULL, routes text NOT NULL, revision text,
+  user_name text NOT NULL, time timestamptz NOT NULL DEFAULT clock_timestamp(),
+  note text NOT NULL DEFAULT '',
+  PRIMARY KEY (line_id, name));
 "#,
     ),
 ];

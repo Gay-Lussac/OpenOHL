@@ -426,10 +426,28 @@ pub(crate) struct Stored<'a> {
 impl<'a> Stored<'a> {
     /// Reading blobs with `read` (by hexadecimal hash).
     pub(crate) fn new(read: &'a dyn Fn(&str) -> Result<String, SessionError>) -> Self {
-        Self {
-            read,
-            cache: HashMap::new(),
+        Self::with_cache(read, HashMap::new())
+    }
+
+    /// As [`Stored::new`], the nodes of `cache` known already.
+    pub(crate) fn with_cache(
+        read: &'a dyn Fn(&str) -> Result<String, SessionError>,
+        cache: HashMap<H, Node>,
+    ) -> Self {
+        Self { read, cache }
+    }
+
+    /// Node `h` of text `text` known (just written).
+    pub(crate) fn remember(&mut self, h: H, text: &str) -> Result<(), SessionError> {
+        if let std::collections::hash_map::Entry::Vacant(e) = self.cache.entry(h) {
+            e.insert(parse_node(text)?);
         }
+        Ok(())
+    }
+
+    /// The nodes known.
+    pub(crate) fn into_cache(self) -> HashMap<H, Node> {
+        self.cache
     }
 }
 
@@ -567,6 +585,49 @@ impl TreeIndex {
         self.update(objects);
     }
 
+    /// Puts object `key` at place `ord` with value hash `h`, its value
+    /// hash already known (a route's trie, [`crate::route_histories`]).
+    /// Whether anything changed.
+    pub(crate) fn put_entry(&mut self, key: &(Kind, String), ord: i64, h: H) -> bool {
+        let kh = key_hash(key.0, &key.1);
+        let k = (kh, key.0, key.1.clone());
+        if self.entries.get(&k) == Some(&(ord, h)) {
+            return false;
+        }
+        self.forget(&kh);
+        self.entries.insert(k, (ord, h));
+        true
+    }
+
+    /// Takes object `key` out (a route's trie). Whether it was there.
+    pub(crate) fn remove_entry(&mut self, key: &(Kind, String)) -> bool {
+        let kh = key_hash(key.0, &key.1);
+        if self.entries.remove(&(kh, key.0, key.1.clone())).is_none() {
+            return false;
+        }
+        self.forget(&kh);
+        true
+    }
+
+    /// The library files as `libraries` (text hashes; a route's trie
+    /// keeps none, the model's own history the project's).
+    pub(crate) fn set_library_hashes(&mut self, libraries: &BTreeMap<(String, String), H>) {
+        let none = Arc::new(Value::Null);
+        self.libraries = libraries
+            .iter()
+            .map(|(k, h)| (k.clone(), (Arc::clone(&none), *h)))
+            .collect();
+    }
+
+    /// Object `key`'s value hash, as the index last hashed it from the
+    /// JSON `value` (none: hashed from other JSON, or not hashed).
+    pub(crate) fn hash_of(&self, key: &(Kind, String), value: &Arc<Value>) -> Option<H> {
+        match self.memo.get(key) {
+            Some((v, _, h, _)) if Arc::ptr_eq(v, value) => Some(*h),
+            _ => None,
+        }
+    }
+
     /// The nodes on the path of key hash `kh` forgotten.
     fn forget(&mut self, kh: &H) {
         let mut p = Prefix::ROOT;
@@ -635,6 +696,15 @@ impl TreeIndex {
     /// The top node's hash (after [`TreeIndex::root`]).
     pub(crate) fn top(&mut self) -> Option<H> {
         self.node_hash(Prefix::ROOT)
+    }
+
+    /// The text hash of the library file whose object's JSON is `value`
+    /// (the same JSON, a pointer compared), as last hashed.
+    pub(crate) fn library_hash_of(&self, value: &Arc<Value>) -> Option<H> {
+        self.libraries
+            .values()
+            .find(|(v, _)| Arc::ptr_eq(v, value))
+            .map(|(_, h)| *h)
     }
 
     /// The library files: text hashes.

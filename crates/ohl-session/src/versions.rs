@@ -2026,6 +2026,24 @@ impl Session {
         if let Some(b) = branch {
             tx.set_branch_revision(b, &id)?;
         }
+        if tx.route_histories() {
+            let time = tx
+                .revision(&id)?
+                .map(|r| r.time)
+                .ok_or_else(|| store("a revision went while written"))?;
+            self.record_change(
+                &*tx,
+                &crate::route_histories::Whole {
+                    id: &id,
+                    parents: &parents,
+                    author: user,
+                    message,
+                    time: &time,
+                    seq,
+                },
+                branch,
+            )?;
+        }
         tx.commit()?;
         self.revision(&id)
     }
@@ -2094,6 +2112,8 @@ impl Session {
                 .ok_or_else(|| refused("no revision yet: commit first"))?,
         };
         self.conn.add_tag(&name, &rev, user, note.trim())?;
+        // A tag of its name on every route, and a snapshot.
+        self.sync_route_histories()?;
         Ok(rev)
     }
 
@@ -2698,6 +2718,8 @@ impl Session {
             let revision = match plan.kind {
                 MergeKind::FastForward => {
                     s.conn.set_branch_revision(&branch, &plan.theirs)?;
+                    // The routes' mains follow the line's (session schema 8).
+                    s.sync_route_histories()?;
                     None
                 }
                 _ => {
@@ -3004,6 +3026,8 @@ impl Session {
                 tx.set_ref_revision(&name, &bundle.head)?;
             }
             tx.commit()?;
+            // The route histories of the revisions brought in.
+            s.sync_route_histories()?;
             // The line's working state: the bundle's head.
             if existing.is_some() && s.is_line(&name) {
                 let state = s.revision_state(&bundle.head)?;

@@ -41,6 +41,10 @@ pub struct Copied {
     pub revisions: usize,
     /// Branches and tags.
     pub refs: usize,
+    /// Changes of the route histories (each with its route revisions).
+    pub changes: usize,
+    /// Routes' refs and network snapshots.
+    pub route_refs: usize,
     /// Grants.
     pub grants: usize,
     /// Reviews.
@@ -127,6 +131,23 @@ pub fn copy_all(
         };
         to.put_ref_row(&r, &description, base.as_deref())?;
         n.refs += 1;
+    }
+    // Route histories (session schema 8), when both keep them: a store
+    // keeping none has its histories derived when next opened.
+    if from.route_histories() && to.route_histories() {
+        for c in from.changes()? {
+            let revisions = from.route_revisions_of(&c.id)?;
+            to.put_change(&c, &revisions)?;
+            n.changes += 1;
+        }
+        for r in from.route_refs()? {
+            to.put_route_ref(&r)?;
+            n.route_refs += 1;
+        }
+        for s in from.snapshots()? {
+            to.put_snapshot(&s)?;
+            n.route_refs += 1;
+        }
     }
     for g in from.grants()? {
         to.put_grant_row(&g)?;

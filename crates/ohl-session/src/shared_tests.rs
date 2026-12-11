@@ -24,7 +24,7 @@ use crate::versions::{Choices, Side};
 use ohl_line::SectionPoint;
 use std::path::PathBuf;
 
-fn line() -> Line {
+pub(crate) fn line() -> Line {
     let mut line = Line::load(
         &Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../examples/synthetic-line/synthetic-line.ohl.json"),

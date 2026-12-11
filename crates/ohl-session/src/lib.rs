@@ -75,7 +75,13 @@ use serde_json::Value;
 use store::Store;
 use store::sqlite::SqliteStore;
 
-/// Schema version of the session tables: 7 keeps the line's systems,
+/// Schema version of the session tables: 8 keeps **route histories**
+/// beside the history of the whole line (`vc_change`, `vc_route_revision`,
+/// `vc_route_ref`, `vc_snapshot`; [`route_histories`], O17's *Versions
+/// per route*, R1): each revision recorded as one change of the routes it
+/// changed — an older program would not keep them up to date, so it
+/// refuses the project; the route histories of an older project are
+/// derived from its history when it opens. 7 keeps the line's systems,
 /// circuits, structure groups and circuit starts as objects, one per item
 /// (`setting_objects`, O17's C3) — an older program would not know the
 /// kinds, so it refuses the project; the rows of older projects are read
@@ -91,7 +97,7 @@ use store::sqlite::SqliteStore;
 /// changes when it opens (it has none). 4 keeps library files as objects
 /// of each project line (before, a `library_file` table shared by all
 /// lines).
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 /// Several deletions in one user's command (Delete selected with several
 /// objects, 2026-10-27) may take the same dependents (two structures, one
@@ -1175,6 +1181,11 @@ pub struct Session {
     /// Per project line, what its last tree kept to make the next one at
     /// the cost of what changed ([`trees::TreeIndex`]; split trees only).
     trees: std::sync::Mutex<std::collections::HashMap<String, trees::TreeIndex>>,
+    /// Per project line, its route tries as the last change left them
+    /// ([`route_histories::RouteTrees`]; session schema 8).
+    route_trees: std::sync::Mutex<std::collections::HashMap<String, route_histories::RouteTrees>>,
+    /// The time spent recording route histories, ms (measurements).
+    route_ms: std::sync::Mutex<f64>,
 }
 
 /// Where a session on a network takes its users' roles from (the
@@ -2025,6 +2036,8 @@ impl Session {
             approved_merge: false,
             split: false,
             trees: std::sync::Mutex::new(std::collections::HashMap::new()),
+            route_trees: std::sync::Mutex::new(std::collections::HashMap::new()),
+            route_ms: std::sync::Mutex::new(0.0),
         };
         session.split = session.conn.split_trees();
         session.load_lines(by_line, gone, placed, upgrade)?;
@@ -2035,6 +2048,9 @@ impl Session {
         }
         session.read_part()?;
         session.read_shared()?;
+        // The route histories of revisions without them (a project of
+        // before session schema 8, session schema 8: derived once).
+        session.sync_route_histories()?;
         // The reference index of the line worked on, made now: the first
         // edit then costs what it touches too.
         session.line_index();
@@ -4710,6 +4726,9 @@ pub mod reproject;
 pub mod rights;
 #[cfg(test)]
 mod rights_tests;
+pub mod route_histories;
+#[cfg(test)]
+mod route_histories_tests;
 pub(crate) mod setting_objects;
 pub mod shared;
 #[cfg(test)]

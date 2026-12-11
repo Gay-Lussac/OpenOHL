@@ -16,8 +16,9 @@ use ohl_core::grid::{Bounds, Grid, Tile};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
-    EntryRow, GrantRow, LegacySnapshot, NewEntry, NewSurface, ObjectRow, RefRow, ReviewNoteRow,
-    ReviewRow, RevisionRow, Store, SurfaceRow,
+    ChangeRow, EntryRow, GrantRow, LegacySnapshot, NewEntry, NewSurface, ObjectRow, RefRow,
+    ReviewNoteRow, ReviewRow, RevisionRow, RouteRefRow, RouteRevisionRow, SnapshotRow, Store,
+    SurfaceRow,
 };
 use crate::points::PointChange;
 use crate::spatial::Entry;
@@ -53,6 +54,27 @@ pub(crate) const VERSIONS_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS vc_blob (
         protected INTEGER NOT NULL DEFAULT 0, user TEXT NOT NULL,
         time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
         note TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', base TEXT);";
+
+/// The route histories' tables (session schema 8, [`crate::route_histories`]).
+pub(crate) const ROUTES_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS vc_change (
+        id TEXT PRIMARY KEY, revision TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+        author TEXT NOT NULL, time TEXT NOT NULL, message TEXT NOT NULL,
+        seq INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS vc_route_revision (
+        id TEXT PRIMARY KEY, route TEXT NOT NULL, parents TEXT NOT NULL,
+        tree TEXT NOT NULL, change TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS vc_route_revision_change ON vc_route_revision (change);
+    CREATE INDEX IF NOT EXISTS vc_route_revision_route ON vc_route_revision (route);
+    CREATE TABLE IF NOT EXISTS vc_route_ref (
+        route TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
+        revision TEXT NOT NULL, user TEXT NOT NULL,
+        time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        note TEXT NOT NULL DEFAULT '', PRIMARY KEY (route, name));
+    CREATE TABLE IF NOT EXISTS vc_snapshot (
+        name TEXT PRIMARY KEY, id TEXT NOT NULL, routes TEXT NOT NULL, revision TEXT,
+        user TEXT NOT NULL,
+        time TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        note TEXT NOT NULL DEFAULT '');";
 
 /// The edit grants' and reviews' tables.
 pub(crate) const COLLAB_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS edit_grant (
@@ -135,6 +157,28 @@ fn entry_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<EntryRow> {
         r.get(10)?,
         r.get(11)?,
     ))
+}
+
+fn change_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ChangeRow> {
+    Ok(ChangeRow {
+        id: r.get(0)?,
+        revision: r.get(1)?,
+        kind: r.get(2)?,
+        author: r.get(3)?,
+        time: r.get(4)?,
+        message: r.get(5)?,
+        seq: r.get(6)?,
+    })
+}
+
+fn route_revision_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RouteRevisionRow> {
+    Ok(RouteRevisionRow {
+        id: r.get(0)?,
+        route: r.get(1)?,
+        parents: r.get(2)?,
+        tree: r.get(3)?,
+        change: r.get(4)?,
+    })
 }
 
 fn revision_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RevisionRow> {
@@ -266,6 +310,7 @@ impl SqliteStore {
         conn.execute_batch(SURFACES_SCHEMA)?;
         conn.execute_batch(VERSIONS_SCHEMA)?;
         conn.execute_batch(COLLAB_SCHEMA)?;
+        conn.execute_batch(ROUTES_SCHEMA)?;
         if has_meta {
             self.migrate_descriptions()?;
         }
@@ -1229,6 +1274,143 @@ impl Store for SqliteStore {
     fn delete_ref(&self, name: &str) -> Result<(), SessionError> {
         self.conn
             .execute("DELETE FROM vc_ref WHERE name = ?1", params![name])?;
+        Ok(())
+    }
+
+    fn route_histories(&self) -> bool {
+        true
+    }
+
+    fn put_change(
+        &self,
+        c: &ChangeRow,
+        revisions: &[RouteRevisionRow],
+    ) -> Result<(), SessionError> {
+        self.conn.execute(
+            "INSERT INTO vc_change (id, revision, kind, author, time, message, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![c.id, c.revision, c.kind, c.author, c.time, c.message, c.seq],
+        )?;
+        let mut stmt = self.conn.prepare_cached(
+            "INSERT OR IGNORE INTO vc_route_revision (id, route, parents, tree, change) VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
+        for r in revisions {
+            stmt.execute(params![r.id, r.route, r.parents, r.tree, r.change])?;
+        }
+        Ok(())
+    }
+
+    fn change_of(&self, revision: &str) -> Result<Option<ChangeRow>, SessionError> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT id, revision, kind, author, time, message, seq FROM vc_change WHERE revision = ?1",
+            )?
+            .query_row(params![revision], change_row)
+            .optional()?)
+    }
+
+    fn changes(&self) -> Result<Vec<ChangeRow>, SessionError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, revision, kind, author, time, message, seq FROM vc_change ORDER BY rowid",
+        )?;
+        let rows = stmt.query_map([], change_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn route_revisions_of(&self, change: &str) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT id, route, parents, tree, change FROM vc_route_revision WHERE change = ?1 ORDER BY route",
+        )?;
+        let rows = stmt.query_map(params![change], route_revision_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn route_revision(&self, id: &str) -> Result<Option<RouteRevisionRow>, SessionError> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT id, route, parents, tree, change FROM vc_route_revision WHERE id = ?1",
+            )?
+            .query_row(params![id], route_revision_row)
+            .optional()?)
+    }
+
+    fn route_revisions(&self, route: Option<&str>) -> Result<Vec<RouteRevisionRow>, SessionError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, route, parents, tree, change FROM vc_route_revision
+             WHERE ?1 IS NULL OR route = ?1 ORDER BY rowid",
+        )?;
+        let rows = stmt.query_map(params![route], route_revision_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn revisions_without_change(&self) -> Result<Vec<String>, SessionError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id FROM vc_revision WHERE id NOT IN (SELECT revision FROM vc_change) ORDER BY rowid",
+        )?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn route_refs(&self) -> Result<Vec<RouteRefRow>, SessionError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT route, name, kind, revision, user, time, note FROM vc_route_ref ORDER BY route, name",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(RouteRefRow {
+                route: r.get(0)?,
+                name: r.get(1)?,
+                kind: r.get(2)?,
+                revision: r.get(3)?,
+                user: r.get(4)?,
+                time: r.get(5)?,
+                note: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn put_route_ref(&self, r: &RouteRefRow) -> Result<(), SessionError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO vc_route_ref (route, name, kind, revision, user, time, note)
+             VALUES (?1, ?2, ?3, ?4, ?5, COALESCE(NULLIF(?6, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?7)",
+            params![r.route, r.name, r.kind, r.revision, r.user, r.time, r.note],
+        )?;
+        Ok(())
+    }
+
+    fn delete_route_ref(&self, route: &str, name: &str) -> Result<(), SessionError> {
+        self.conn.execute(
+            "DELETE FROM vc_route_ref WHERE route = ?1 AND name = ?2",
+            params![route, name],
+        )?;
+        Ok(())
+    }
+
+    fn snapshots(&self) -> Result<Vec<SnapshotRow>, SessionError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT name, id, routes, revision, user, time, note FROM vc_snapshot ORDER BY name",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(SnapshotRow {
+                name: r.get(0)?,
+                id: r.get(1)?,
+                routes: r.get(2)?,
+                revision: r.get(3)?,
+                user: r.get(4)?,
+                time: r.get(5)?,
+                note: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn put_snapshot(&self, s: &SnapshotRow) -> Result<(), SessionError> {
+        self.conn.execute(
+            "INSERT INTO vc_snapshot (name, id, routes, revision, user, time, note)
+             VALUES (?1, ?2, ?3, ?4, ?5, COALESCE(NULLIF(?6, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), ?7)",
+            params![s.name, s.id, s.routes, s.revision, s.user, s.time, s.note],
+        )?;
         Ok(())
     }
 
