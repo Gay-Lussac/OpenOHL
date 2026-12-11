@@ -130,21 +130,65 @@ release, and a section on a route of another set as the whole line read
 alone with that route's release (tested on random routes of a branching
 synthetic country, `route_library_sets_solve_as_each_route_read_alone`).
 
+**What reads a wire by its id beside the solve** (C3's question 24,
+decided 2026-12-11: "go ahead for 24 and 26"; built, in active
+development, not approved yet) reads it as the section's route's set
+does: one function gives each section's wire under its **governing set**
+(the first of its own routes' sets) and each jumper's under the set of
+the structure at its first wire end (`Line::route_wires`); the readers
+take the line with those ids (`Line::reading_wires`, the line itself
+where no route takes wires of its own, so every result is as before bit
+for bit). The readers: the wind, ice and weight on the wires in the
+structure loads and the structures' usage, the jumpers' end loads there,
+the reference states' fingerprint, the thermal ratings (sections, the
+clearance limits and checks at a temperature, the circuits' currents of
+the magnetic field), the bill of materials and its drums and prices (a
+route's release its own line; a cost file's wire entry read for the
+release where the file names none of its own), the wire clearances (the
+rules' wire-type patterns matching the entry's id too), the fields'
+cross-sections and the wires of the electric field, the tables, the IFC
+export, the drawings' circuit list, the server's packages, the clip-in,
+the properties, measurements, curves, sagging tables, wire fits and
+bimetallic notes. A section on routes of several sets is read under each
+where the reader keeps the worst: the structure loads (each other set's
+variant, the larger usage kept, as for the parameters), the wire
+clearances (each set checked), the fields (each set's variant), the
+circuits' thermal currents (the least rating of the versions) and the
+bimetallic notes (every version); the thermal ratings of the sections
+take the governing set's version only:
+
+> **NOT ON THE SAFE SIDE** (said in the thermal rating window,
+> `Line::route_wire_note`) — *what is left out:* the other versions of the
+> wire of a section on routes whose sets hold different versions of it;
+> *why it can be unsafe:* another route's version may be thicker,
+> heavier or of a lower rating; *what makes it safe:* the routes meeting
+> there pinned alike (Update library pins of a route), or the section
+> read under each version.
+
 **Structures** take their type and their strings' insulator assemblies
 from the set of the first of their routes (in the line's order) whose
-set is not the model's: a structure is one tower, resolved once (its
-strings, attachment points and the wire points hanging from them).
+set is not the model's: a structure is one tower, drawn once. A
+structure on routes whose sets hold **different versions** of its type or
+of an insulator assembly it names is **resolved under each** of those
+sets as well (C3's question 26, decided 2026-12-11; built, in active
+development, not approved yet; `RouteLibraries::resolved`, made when the
+line is resolved): each set's solve takes the structure as its own set
+resolves it (strings, attachment points, the wire points hanging from
+them), so each set's sections hang from their own version and a section
+of several sets is solved under each, the worst kept as above; the
+structure loads compute such a structure again under each set's version
+(the larger usage kept). A line not resolved reads it under one set and
+says so NOT ON THE SAFE SIDE.
 
 > **NOT ON THE SAFE SIDE** (said where it happens, `Line::route_library_notes`)
-> — *what is left out:* a structure on routes whose library sets hold
-> different versions of its structure type or of an insulator assembly it
-> names is resolved under one of those versions only; *why it can be
-> unsafe:* the sections of the other route hang from strings and
-> attachment points of a version that is not theirs — a longer string or
-> a lower cross-arm in their release would bring the wires lower or
-> closer; *what makes it safe:* the routes meeting at the structure
-> pinned alike (Update library pins of a route), or the structure checked
-> under each version by hand.
+> — *what is left out:* a structure's own strength check reads its
+> structure type by its id from the model's library, also where a route's
+> set holds a version of its own (its strings, attachment points and the
+> pulls on it are the set's); *why it can be unsafe:* the route's version
+> of the type's members and capacity may be weaker; *what makes it
+> safe:* the routes pinned to the model's release of the structure types,
+> or those structures checked with the route's release (open question 32
+> of C3).
 
 **Conservative assumption:** the entries a route's release lacks but the
 model's files hold stay readable for the route; Update library pins of a
