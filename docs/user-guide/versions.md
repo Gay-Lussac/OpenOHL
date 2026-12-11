@@ -147,9 +147,9 @@ and deleted by admins (`--delete --confirm`).
 ## Route histories
 
 *Built 2026-12-11, in active development (not approved yet); the first
-part of the versions per route (roadmap O17). Branches over routes and the
-desktop app's windows for them come later; today the history of the whole
-line above works as before.*
+part of the versions per route (roadmap O17). Branches over routes are
+[below](#branches-over-routes); the desktop app's windows for both come
+later; the history of the whole line above works as before.*
 
 Each **route** of the project keeps a history of its own beside the
 history of the whole line. Every commit, merge or revert makes a **route
@@ -191,6 +191,78 @@ ohl project check-routes example.ohl                     # every revision rebuil
 A project written by an earlier version has its route histories worked
 out from its history when it is opened (once; opened read-only, in memory
 only); from then on an earlier version refuses the project.
+
+## Branches over routes
+
+*Built 2026-12-11, in active development (not approved yet); the second
+part of the versions per route (roadmap O17). On the command line only for
+now; the desktop app's windows come later.*
+
+A **branch over routes** is the work on some routes of the line: it names
+the **routes it covers** — where it is edited — and goes back into the
+**mains of those routes**, all at once or a group of routes at a time.
+It is a [project line](project-lines.md) of its own (only what it changes
+is kept) and a branch over that working set: an edit that would change
+another route's own objects is refused, a tower shared with another route
+may be changed (the other route is then **reached**: its main gets the
+change too when the branch is merged).
+
+```bash
+ohl project route-branch example.ohl new works-a --route main --user tester  # from the mains now
+ohl project route-branch example.ohl new works-a2 --route main --from works-a --user tester  # a stage of works-a
+ohl project route-branch example.ohl list
+ohl project route-branch example.ohl status works-a     # what it changed, route by route
+ohl project route-branch example.ohl widen works-a --route branch --user tester
+ohl project route-branch example.ohl narrow works-a --route branch --user tester
+ohl project route-branch example.ohl merge works-a --user tester                # all at once
+ohl project route-branch example.ohl merge works-a --route branch --user tester # one merge group
+ohl project route-branch example.ohl bring-in works-a --user tester
+ohl project route-branch example.ohl compare works-a --other works-b
+ohl project route-branch example.ohl stage by-pass --user tester    # kept as a stage, never merged
+ohl project route-branch example.ohl close by-pass --tag by-pass-built --user tester
+```
+
+Work on the branch as on any project line (`ohl project lines`, the
+desktop app's Project lines window), commit, then:
+
+- **status** lists, per route, the objects the branch **added, changed
+  and deleted** since it started (its committed revisions only), the
+  routes it **reaches**, whether a route's main moved on since (*bring
+  in*), its **merge groups** and its **overlaps** with the other open
+  branches: the same object changed by both, an object one deletes that
+  the other's changed objects name, structures each added within 1 m of
+  each other. Overlaps are told, never blocking: whoever merges second
+  brings in and settles.
+- **merge** (from the main line, its changes committed) merges the branch
+  into the mains three-way, route by route — base: the branch's start on
+  the route, ours: the route's main now, theirs: the branch — and writes
+  **one change**: a revision of the main line with a route revision on
+  every route it changes, each with the branch's route revision as its
+  second parent. Conflicts are settled as in [Merging and
+  conflicts](#merging-and-conflicts); a merged line that is not valid is
+  refused, nothing kept.
+- **merge --route** merges one **merge group**: routes are in one group
+  when an object the branch changed lies on both (a shared tower changed
+  goes with both its routes; the model's own history — library files,
+  the line's settings — with every route). The routes merged leave the
+  branch; the others stay open. Asking for one route of a group is
+  refused: the group goes together.
+- **bring-in** (working on the branch) brings the mains' changes in — a
+  merge of the main line into the branch — and starts the branch's routes
+  again from the mains now.
+- **A stage** (`new … --from BRANCH`) starts from another branch's
+  head, brings in from it and merges into it as a project line does
+  (`ohl project merge` while working on the parent); it goes into the
+  mains only once its parent is merged. **Kept as a stage** (`stage`), a
+  branch is compared and drawn but never merged (a temporary by-pass for
+  the building time); `close … --tag` tags it when built and drops it.
+- **compare** diffs two branches (alternatives for the same stretch) and
+  counts, per route, the objects that differ.
+
+Only the branch's maker or an admin widens, narrows, keeps, drops or
+closes it. The branches are kept in the project file as notes beside
+their project lines: no format step, and an earlier version opens the
+file with the branches as ordinary project lines.
 
 ## Reviews
 

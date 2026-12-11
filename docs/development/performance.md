@@ -2317,6 +2317,59 @@ the rows derived are the ones the commits made, id for id (the bench
 asserts it). Load 13–19 during the runs counted whole and 18–19 during
 the others.
 
+## Versions per route, R2: branches over routes, and R1's questions 19–20 (2026-12-11)
+
+R2 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r2-of-the-versions-per-route-branches-over-routes-o17);
+built, in active development, not approved yet). Build profile
+`bench-fast`, Apple M-series, a throwaway PostgreSQL 17 cluster on
+127.0.0.1, the 12 000-pylon synthetic country of R1 (`ohl synth country
+--pylons 12000 --extent-scale 4 --lidar-density 0`, 109 088 objects, 147
+routes); a quiet machine (load 2.5–4).
+
+**R1's questions 19 and 20** (decided 2026-12-11): the split trees' node
+texts written directly instead of through JSON values (the same bytes,
+tested), each node's text made once for its hash and its blob, and the
+route tries made when a model is opened. `ohl network bench-versions
+--line CH --user synth --trees split --rounds 10`, the program of before
+(the merge of R1) and the new one run in turn, twice each:
+
+| Measure (p50 of 10 commits; two runs) | Before | After |
+|---|---|---|
+| **A commit of one route** (145 structures moved 1 cm, route revisions on 16 routes) | 126.6 / 129.7 ms | **79.9 / 78.3 ms** |
+| … of it, the route histories | 58.7 / 61.7 ms | 25.5 / 24.6 ms |
+| … its status first | 98.3 / 97.7 ms | 85.7 / 85.6 ms |
+| The slowest of the ten (the first after the model is opened) | 1 093 / 1 086 ms | 96 / 96 ms |
+| A commit of a shared tower (two routes) | 27.8 / 27.6 ms | 27.0 / 27.3 ms |
+| The route tries made when the model opens (`index_route_trees`) | — | 0.64 / 0.66 s |
+
+The plan's target for the commit of one route (≤ 0.10 s) is met by the
+whole commit on a quiet machine.
+
+**A merge of a branch over three routes** (`ohl project bench-route-merge
+FILE --user synth --changes 100 --routes 3 --rounds 5`, on a copy of the
+country's project file): a branch over the three routes with the most
+structures made from main, 100 of their structures moved 1 cm and
+committed, 10 structures of a fourth route moved on main meanwhile, then
+the branch merged into the mains all at once (122 objects merged: the
+structures and their tied alignment points):
+
+| Measure (p50 of 5) | Split trees (as a network's model) | Flat trees (as a project file) |
+|---|---|---|
+| **The merge** (plan, working state, revision, route revisions) | **218 ms** | 3 106 ms |
+| … its plan | 71 ms | 1 021 ms |
+| The branch made | 966 ms | 2 290 ms |
+| The branch's first commit | 1 519 ms | 2 311 ms |
+
+- The plan's target (a merge of 100 changes over three routes ≤ 0.5 s) is
+  met with split trees. With flat trees most of the time is spent
+  hashing the whole state to know whether the branch's line has changes
+  not committed (`has_uncommitted`, profiled: 2.0 of 2.3 s sampled in the
+  plans) — a project file keeps flat trees (open question 22 of R2).
+- A new project line's first commit hashes every object of the line once
+  (its tree index is its own), the branch's making copies the revision's
+  state; both are costs of project lines of today, not of the route
+  histories (open question 23 of R2).
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole
