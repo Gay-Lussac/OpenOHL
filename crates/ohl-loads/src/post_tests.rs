@@ -268,6 +268,19 @@ fn a_jumper_on_a_post_reaches_its_base() {
     let posts = ohl_line::post::post_loads(&line, &lib, &w[0], &shapes);
     assert_eq!(posts.len(), 1);
     assert_eq!(posts[0].clamp_moment, m);
+    // With the line's lookups open (O17, item 14's question 31,
+    // 2026-12-11): the post's loads and the structure loads as with every
+    // lookup searched as before, bit for bit.
+    let searched =
+        ohl_line::lookups::searched(|| ohl_line::post::post_loads(&line, &lib, &w[0], &shapes));
+    assert!(format!("{posts:?}") == format!("{searched:?}"));
+    let loads = || {
+        format!(
+            "{:?}",
+            structure_loads(&line, &lib, &w, &cases, &default_budget())
+        )
+    };
+    assert!(loads() == ohl_line::lookups::searched(loads));
     assert!(posts[0].cantilever() > 0.0 && posts[0].compression() > 0.0);
     // In the structure loads: a moment of its own at A1, with the post's
     // lever.

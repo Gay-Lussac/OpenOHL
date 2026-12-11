@@ -670,6 +670,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             ui.separator();
             ui.strong("Memory (every project, this computer)");
             crate::memory_limit::ui(ui);
+            crate::memory_limit::cuts_ui(ui);
             });
             ui.separator();
             if let Err(why) = r.model.can_edit() {

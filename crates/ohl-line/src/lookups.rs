@@ -355,6 +355,26 @@ pub fn searched<R>(f: impl FnOnce() -> R) -> R {
     within(vec![Open::Off], f)
 }
 
+/// What is open on this thread, for threads its caller starts itself to
+/// take ([`carry`]; O17, item 14's question 31, 2026-12-11: the loads'
+/// reference solve's jumpers side by side).
+#[derive(Debug, Clone)]
+pub struct Carried(Vec<Open>);
+
+/// What is open on this thread now (the lookups opened by [`indexed`],
+/// or none to be opened within [`searched`]), for another thread to take
+/// with [`carry`].
+pub fn carried() -> Carried {
+    Carried(open())
+}
+
+/// Runs `f` with what another thread had open ([`carried`]): the same
+/// lookups (made once, shared), or none opened within it when it ran
+/// [`searched`].
+pub fn carry<R>(carried: Carried, f: impl FnOnce() -> R) -> R {
+    within(carried.0, f)
+}
+
 /// What is open on this thread (for a worker thread to take it:
 /// [`within`]).
 pub(crate) fn open() -> Vec<Open> {
