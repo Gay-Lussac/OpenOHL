@@ -3303,8 +3303,26 @@ struct LevelInfo {
 
 /// The loads at the structures' points from the line solved in `w`
 /// (`results`, one per section of `line`), for load case `case`;
-/// `span_of` the broken span the loads name.
+/// `span_of` the broken span the loads name. With the line's lookups open
+/// (O17, item 14's question 31, 2026-12-11): the jumpers solved here (on
+/// support clamps, at ends where no section ends, on posts) find their
+/// sections and their cuts' keys through them instead of searching the
+/// whole line; the same results.
 fn loads_of(
+    line: &Line,
+    library: &ohl_cables::Library,
+    w: &WeatherCase,
+    case: &LoadCase,
+    results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+    span_of: Option<[usize; 3]>,
+) -> Loads {
+    ohl_line::lookups::indexed(line, Some(library), || {
+        loads_of_open(line, library, w, case, results, span_of)
+    })
+}
+
+/// [`loads_of`] with the line's lookups open.
+fn loads_of_open(
     line: &Line,
     library: &ohl_cables::Library,
     w: &WeatherCase,

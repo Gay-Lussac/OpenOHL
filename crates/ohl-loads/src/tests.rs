@@ -1031,6 +1031,28 @@ fn jumper_support_strings_load_their_tops() {
         assert!(l.local[2] > 50.0 + 20.0, "{}: {:?}", c.case.name, l.local);
         assert!(l.local[2] < 50.0 + 400.0, "{}: {:?}", c.case.name, l.local);
     }
+    // The support clamps' jumper solved with the line's lookups open (O17,
+    // item 14's question 31, 2026-12-11): the loads as with every lookup
+    // searched as before, bit for bit — given by its length, and by its
+    // sag (cut, its key found through the lookups).
+    for by_sag in [false, true] {
+        if by_sag {
+            line.jumpers[0].length = None;
+            line.jumpers[0].sag = Some(0.8);
+        }
+        let all = || {
+            ohl_line::solve::forget_solves();
+            format!(
+                "{:?}",
+                structure_loads(&line, &library, &weather, &cases.cases, &budget)
+            )
+        };
+        let looked = all();
+        assert!(
+            looked == ohl_line::lookups::searched(all),
+            "by its sag: {by_sag}"
+        );
+    }
 }
 
 /// A placed structure standing on an extension with a body is checked on

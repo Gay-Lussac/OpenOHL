@@ -2196,3 +2196,199 @@ fn a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts() {
     assert!(base_again == base_scratch, "the line before, solved again");
     assert!(edited_scratch != base_scratch);
 }
+
+/// The jumpers solved one at a time as the loads' reference solve solves
+/// them (`ohl-loads`' `reference.rs`: chunks of jumpers on threads, each
+/// its own end's case) — with the line's lookups opened once and taken by
+/// each thread (O17, item 14's question 31, decided 2026-12-11) — or as
+/// before, every lookup searched through the line; each result's `Debug`
+/// text in the line's order.
+fn reference_jumpers(
+    line: &Line,
+    lib: &ohl_cables::Library,
+    case: &ohl_weather::WeatherCase,
+    shapes: &[ohl_line::solve::SectionShape],
+    jumpers: &[ohl_line::Jumper],
+    open: bool,
+) -> Vec<String> {
+    let run = || {
+        let carried = ohl_line::lookups::carried();
+        std::thread::scope(|scope| {
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+            let chunk = jumpers.len().div_ceil(threads.max(1)).max(1);
+            let handles: Vec<_> = jumpers
+                .chunks(chunk)
+                .map(|js| {
+                    let carried = carried.clone();
+                    scope.spawn(move || {
+                        ohl_line::lookups::carry(carried, || {
+                            js.iter()
+                                .map(|j| {
+                                    format!(
+                                        "{:?}",
+                                        ohl_line::jumper::solve_one_jumper(
+                                            line, lib, case, shapes, j
+                                        )
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|h| h.join().unwrap())
+                .collect()
+        })
+    };
+    if open {
+        ohl_line::lookups::indexed(line, Some(lib), run)
+    } else {
+        ohl_line::lookups::searched(run)
+    }
+}
+
+/// O17, item 14's question 31 (decided 2026-12-11): every jumper of a
+/// generated country solved on its own with the line's lookups open — as
+/// the loads' reference solve, the support clamps' loads and the posts'
+/// clamp moments now solve them — is the jumper solved with every lookup
+/// searched as before, bit for bit (a branching country of 100 pylons, its
+/// cuts kept and forgotten).
+#[test]
+fn jumpers_on_their_own_inside_the_lookups_as_searched() {
+    let lib = cables();
+    let case = weather(1);
+    let line = branching_country(1);
+    let shapes = SolvedLine::solve(&line, &lib, &case).shapes(&line);
+    let all = &line.jumpers;
+    let open = reference_jumpers(&line, &lib, &case, &shapes, all, true);
+    assert_eq!(open.len(), line.jumpers.len());
+    assert!(open == reference_jumpers(&line, &lib, &case, &shapes, all, false));
+    ohl_line::solve::forget_solves();
+    assert!(open == reference_jumpers(&line, &lib, &case, &shapes, all, true));
+}
+
+/// O17, item 14's question 31, measured: a synthetic country of
+/// `OHL_BENCH_PYLONS` pylons (2 000 by default, at the density of 12 000)
+/// solved in its first weather case, then every jumper (or
+/// `OHL_BENCH_JUMPERS` of them, spread over the line) solved on its own
+/// as the loads' reference solve solves them, side by side on threads —
+/// as before (every lookup searched through the line) and with the line's
+/// lookups opened once and taken by each thread; the times, per jumper
+/// and in all, and whether the results are the same bit for bit.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth \
+///   reference_jumpers_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark (item 14's question 31): --ignored --nocapture"]
+fn reference_jumpers_benchmark() {
+    let lib = cables();
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000);
+    let line = country(&Settings {
+        pylons,
+        extent_scale: (pylons as f64 / 12_000.0).sqrt(),
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let case = weather(0);
+    let t = Instant::now();
+    let shapes = SolvedLine::solve(&line, &lib, &case).shapes(&line);
+    eprintln!(
+        "country {pylons} pylons: {} sections, {} jumpers; first case {:.1} s",
+        line.sections.len(),
+        line.jumpers.len(),
+        t.elapsed().as_secs_f64()
+    );
+    // Every jumper, or `OHL_BENCH_JUMPERS` spread over the line (searched,
+    // each costs about 0.4 s at 2 000 pylons).
+    let sample: usize = std::env::var("OHL_BENCH_JUMPERS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(line.jumpers.len())
+        .clamp(1, line.jumpers.len().max(1));
+    let jumpers: Vec<ohl_line::Jumper> = line
+        .jumpers
+        .iter()
+        .step_by(line.jumpers.len() / sample)
+        .take(sample)
+        .cloned()
+        .collect();
+    let n = jumpers.len() as f64;
+    let mut out = Vec::new();
+    for (what, open) in [("as before (searched)", false), ("lookups open", true)] {
+        let t = Instant::now();
+        let r = reference_jumpers(&line, &lib, &case, &shapes, &jumpers, open);
+        let s = t.elapsed().as_secs_f64();
+        eprintln!(
+            "the reference's jumpers {what}: {n} jumpers {s:.1} s in all, {:.2} ms per jumper \
+             (threads side by side), digest {}",
+            s / n * 1e3,
+            digest(&r.concat())
+        );
+        out.push(r);
+    }
+    assert!(out[0] == out[1], "the same results");
+}
+
+/// O17, item 14's question 31, measured: the structure loads of a
+/// synthetic country of `OHL_BENCH_PYLONS` pylons (2 000 by default, at
+/// the density of 12 000) in one load case (its weather the first case):
+/// the jumpers solved there on their own (on support clamps, at ends
+/// where no section ends, on posts) with the line's lookups open since
+/// 2026-12-11; the time (the median of three) and the results' digest.
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth \
+///   structure_loads_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark (item 14's question 31): --ignored --nocapture"]
+fn structure_loads_benchmark() {
+    let lib = cables();
+    let pylons: usize = std::env::var("OHL_BENCH_PYLONS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000);
+    let line = country(&Settings {
+        pylons,
+        extent_scale: (pylons as f64 / 12_000.0).sqrt(),
+        ..Settings::default()
+    })
+    .unwrap()
+    .line;
+    let case = weather(0);
+    let mut lc = ohl_loads::default_load_cases().cases;
+    lc.truncate(1);
+    lc[0].weather = case.name.clone();
+    let budget = ohl_loads::default_budget();
+    let supported = line
+        .jumpers
+        .iter()
+        .filter(|j| !j.supports().is_empty())
+        .count();
+    let mut times = Vec::new();
+    let mut digests = Vec::new();
+    for _ in 0..3 {
+        let t = Instant::now();
+        let r = ohl_loads::structure_loads(&line, &lib, std::slice::from_ref(&case), &lc, &budget)
+            .unwrap();
+        times.push(t.elapsed().as_secs_f64());
+        digests.push(digest(&format!("{r:?}")));
+    }
+    eprintln!(
+        "country {pylons} pylons: {} sections, {} jumpers ({supported} on support clamps); \
+         structure loads (one case) {:.2} s (median of 3: {times:.2?}), digest {}",
+        line.sections.len(),
+        line.jumpers.len(),
+        median(&mut times.clone()),
+        digests[0]
+    );
+    assert!(digests.iter().all(|d| *d == digests[0]));
+}
