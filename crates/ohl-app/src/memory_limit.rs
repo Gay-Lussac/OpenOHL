@@ -92,10 +92,11 @@ pub fn cuts_ui(ui: &mut egui::Ui) {
 const CUTS_HELP: &str = "A jumper given by its sag is cut once (its length found in still \
     air) and the length kept until something it depends on changes. The memo keeps about \
     twice the jumpers of the largest line solved (at least 20 000), never more than this \
-    number; when full, the least recently used are dropped. Lower: less memory, and on a \
-    large model the cuts dropped are made again in the next weather case (a few ms per \
-    jumper). Never a different result: a cut made again is the same length. Kept for every \
-    project.";
+    number; when full, the least recently used are dropped. Lower: less memory (42–50 bytes \
+    per cut), and on a model with more jumpers than kept the cuts dropped are made again in \
+    the next weather case (measured: about 2.5–3 ms per jumper; a 2 000-pylon synthetic \
+    country's second case 4.4 s with its cuts kept, 21 s with every cut made again). Never a \
+    different result: a cut made again is the same length. Kept for every project.";
 
 /// The most that may be set, GB: [`SHARE`] of this computer's memory
 /// (64 GB when it could not be found out).

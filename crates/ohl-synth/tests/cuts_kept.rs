@@ -15,17 +15,6 @@ use ohl_line::incremental::SolvedLine;
 use ohl_line::jumper::{cuts_kept, set_cuts_most};
 use ohl_synth::{Settings, country};
 
-/// This process's resident memory, bytes (`ps`; none where it cannot be
-/// read).
-fn resident() -> Option<f64> {
-    let out = std::process::Command::new("ps")
-        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
-        .output()
-        .ok()?;
-    let kb: f64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
-    Some(kb * 1024.0)
-}
-
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -133,9 +122,8 @@ fn the_cuts_kept_change_no_result_at_any_limit() {
 /// solved in its first weather case from scratch (every memo forgotten:
 /// the jumpers cut), then in a second weather case (the cuts kept: none
 /// cut again), then that second case again from scratch; the times, the
-/// results' digests, the memo's counts and its memory (its table's size,
-/// and the resident memory the process gives back when the memo is
-/// emptied) against the bytes the keys' text would take.
+/// results' digests, the memo's counts and its memory (its table's size)
+/// against the bytes the keys' text would take.
 ///
 /// ```bash
 /// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
@@ -183,14 +171,6 @@ fn cuts_kept_benchmark() {
     ohl_line::solve::forget_solves();
     let (_, k1) = timed("first case from scratch", &first);
     let (d2, k2) = timed("second case, the cuts kept", &second);
-    // The memo's memory, measured: the resident memory the process gives
-    // back when it is emptied (the upper limit set to one; a table this
-    // large goes back to the system).
-    let before = resident();
-    set_cuts_most(Some(1));
-    let after = resident();
-    set_cuts_most(None);
-    let freed = before.zip(after).map_or(f64::NAN, |(b, a)| b - a);
     let texts: Vec<usize> = line
         .jumpers
         .iter()
@@ -200,14 +180,12 @@ fn cuts_kept_benchmark() {
         .collect();
     let text = texts.iter().sum::<usize>() as f64 / texts.len().max(1) as f64;
     eprintln!(
-        "the memo: {} cuts, its table about {} bytes ({:.1} per cut), {freed:.0} bytes given \
-         back when emptied ({:.1} per cut; {} bytes per entry and the table's spare room); a \
-         key's text {text:.0} bytes on average ({} sampled): {:.0} MB for the same cuts kept by \
+        "the memo: {} cuts, its table about {} bytes ({:.1} per cut: {} bytes per entry \
+         and the table's spare room); a key's text {text:.0} bytes on average ({} sampled): {:.0} MB for the same cuts kept by \
          their text",
         k2.entries,
         k2.bytes,
         k2.bytes as f64 / k2.entries.max(1) as f64,
-        freed / k2.entries.max(1) as f64,
         ohl_line::jumper::CUT_BYTES_PER_ENTRY,
         texts.len(),
         k2.entries as f64 * (text + 48.0) / 1e6

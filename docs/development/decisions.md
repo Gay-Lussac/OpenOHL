@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: O17's questions 30 and 31, the jumpers' cuts kept and the jumpers solved on their own)
+
+Questions 30 and 31 of *Versions per route* item 14 (ROADMAP O17;
+[performance](performance.md#o17s-questions-30-and-31-the-cuts-kept-and-the-jumpers-solved-on-their-own-2026-12-11)).
+Built, in active development, not approved yet:
+
+- **Question 30. Decision (2026-12-11):** "okay but still keep a limit
+  on the list that can be set to avoid overflows" — the jumpers' cut
+  lengths kept between solves
+  ([theory](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag)):
+  about twice the jumpers of the largest line solved (at least 20 000,
+  the limit before), never more than an upper limit set in
+  [Calculation options](../user-guide/calculation-options.md#memory-every-project-this-computer)
+  (Memory, for every project on this computer) or with
+  `--jumper-cuts-kept N` on the command line (1 000 000 by default);
+  when full, the least recently used eighth is dropped instead of every
+  cut forgotten at once. The keys are kept as 128-bit fingerprints of
+  their text, as the solves' memos keep theirs: a key's text is
+  71–73 kB on average, so the 20 000 cuts kept before took about 1.5 GB;
+  now 42–50 bytes per cut. The setting shows what is kept and its
+  memory and says it changes only the time. The same results bit for
+  bit at every limit, down to one (tested on a branching country in two
+  cases), the memo never above its limit. At 12 000 pylons the second
+  weather case takes 30.5 s with the cuts kept (139 s before); every case
+  from scratch takes as long as before (the key's text hashed at once:
+  fed piece by piece, 5 % longer).
+- **Question 31. Decision (2026-12-11):** "yes go ahead for 31 too" —
+  the jumpers solved on their own outside a whole solve find their
+  sections and their cuts' keys through the line's lookups instead of
+  searching the whole line: the loads' reference solve opens them once
+  around its jumpers and each of its threads takes them
+  (`ohl_line::lookups::carried` and `carry`), the structure loads open
+  them for each solved line's loads (support clamps, jumper ends where no
+  section ends, hinged posts), the posts' loads around their jumpers. The
+  same results bit for bit as with every lookup searched (tested). At
+  2 000 pylons the reference's 6 471 jumpers took 46 s instead of 333 s.
+
 ## 2026-12-11 (built: a distance between conductors drawn on the wires it was measured between)
 
 **Decision (2026-12-11):** "for [a plugin's check] the distance between

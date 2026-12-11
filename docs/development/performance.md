@@ -2464,6 +2464,71 @@ sitting; the 12 000-pylon solves of the benchmark earlier the same day.)
   made each time outside the lookups, is in the 417 ms, which the faster
   rod more than makes up.
 
+## O17's questions 30 and 31: the cuts kept and the jumpers solved on their own (2026-12-11)
+
+Questions 30 and 31 of *Versions per route* item 14 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-o17s-questions-30-and-31-the-jumpers-cuts-kept-and-the-jumpers-solved-on-their-own)):
+the jumpers' cut lengths kept within a limit that follows the line,
+under an upper limit that can be set, keyed by a 128-bit fingerprint
+(question 30); the jumpers solved on their own outside a whole solve
+inside the line's lookups (question 31). Measured with the build before
+(main a3d8e253) and after, both `bench-fast`, one after the other, each
+run started at a 1-minute load below 15:
+
+```bash
+# A country solved in its first case from scratch, a second case with
+# the cuts kept, that case again from scratch; the memo's size and keys.
+OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+  --test cuts_kept -- --ignored --nocapture
+# The reference's jumpers, searched as before and inside the lookups.
+OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth \
+  reference_jumpers_benchmark -- --ignored --nocapture
+# The structure loads of the country in one case (median of three).
+OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth \
+  structure_loads_benchmark -- --ignored --nocapture
+```
+
+| Measure | Before | After | Load (1 min) |
+|---|---|---|---|
+| 2 000 pylons (6 471 jumpers), first case from scratch | 21.3–21.4 s | 21.1–21.2 s | 4–12 |
+| 2 000 pylons, second case with the cuts kept | 4.4–4.5 s | 4.4 s | 4–12 |
+| 2 000 pylons, second case from scratch | 20.7 s | 20.7–20.9 s | 4–12 |
+| 12 000 pylons (43 041 jumpers), first case from scratch | 144.1 s | 143.0 s | 1–14 |
+| 12 000 pylons, second case with the cuts kept | 138.7 s | 30.5 s | 1–14 |
+| 12 000 pylons, second case from scratch | 141.4 s | 140.7 s | 1–14 |
+| The memo at 12 000 pylons | up to 20 000 keys of 73 kB on average (about 1.5 GB) | 43 041 cuts, 2.2 MB (50 bytes per cut) | |
+| 2 000 pylons, the reference's 6 471 jumpers side by side | 333–335 s (51.5–51.8 ms per jumper) | 46.3–46.4 s (7.2 ms per jumper) | 8–24 |
+| 2 000 pylons, the structure loads in one case (median of 3) | 2.33 s | 1.93–2.08 s | 3–12 |
+
+(Before: main a3d8e253 with the benchmark added; the reference's jumpers
+"before" are the same build with every lookup searched, as the reference
+solve searched them before. The machine was shared; each run waited for a
+1-minute load below 15 before it started, the load during the runs is
+given.)
+
+- **The same results.** Every digest is the same before and after: the
+  country's first and second cases at 2 000 pylons (`0fe4a8e06b36b2bc`,
+  `639ae0df5720fa59`) and 12 000 pylons (`1fbdf1a3712c8b6b`,
+  `3fbed2dac129b0ff`), the reference's jumpers (`4494cb13a9b4be52`), the
+  structure loads (`876a8a67af887a75`). No pinned digest or fingerprint
+  of the tests changed.
+- **The cuts kept** (question 30) now serve the 12 000-pylon country's
+  second weather case: 30.5 s instead of 139 s, no jumper cut again. At
+  2 000 pylons the 6 471 cuts were already within the 20 000 kept before:
+  nothing changes there. A cut made again costs about 2.5–3 ms of a
+  case's time (the cores side by side): the setting's help says so.
+- **The key's fingerprint** takes the memo from about 1.5 GB at its
+  fullest (20 000 keys of their text) to 2.2 MB for twice as many cuts.
+  Fed to the two hashes piece by piece as the `Debug` text is written, a
+  case took about 5 % longer than keeping the text (2 000 pylons: 22.5 s
+  against 21.3 s, twice); written into a buffer kept on the thread and
+  hashed at once, the time is as before.
+- **The jumpers solved on their own** (question 31): the reference's
+  jumpers 7.2 times faster at 2 000 pylons, 7.2 ms per jumper (side by
+  side) instead of 52 ms. The synthetic country's jumpers all run
+  between sections, so its structure loads solve none on their own: the
+  difference there is only the lookups made once.
+
 ## C3 part 2e: the cases solved afresh after a parameter change (2026-12-11)
 
 Question 21's recommendation 1 (roadmap O17, C3;
