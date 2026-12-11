@@ -51,6 +51,41 @@ use crate::merge_conflicts::{Settling, Source};
 /// The most revisions of a route listed (the newest).
 const SHOWN: usize = 300;
 
+/// The routes a new branch covers at first (O17 R6a, item 7: "the
+/// working set's by default"): the working set's, else the routes worked
+/// on (View › Working on), else none ticked.
+pub(crate) fn default_routes(r: &Ready) -> BTreeSet<String> {
+    r.model
+        .working_set()
+        .or_else(|| r.model.working_on().cloned())
+        .unwrap_or_default()
+}
+
+/// Whether branches over routes are made in this project: it keeps route
+/// histories and has routes.
+pub(crate) fn routes_kept(r: &Ready) -> bool {
+    r.model
+        .session()
+        .is_some_and(|s| s.route_histories_kept() && !s.line().routes.is_empty())
+}
+
+/// Versions › New branch… (and **New branch from it…** on a revision,
+/// `from`): the Routes page's New branch, its routes the working set's
+/// ([`default_routes`]). False when the project makes no branches over
+/// routes ([`routes_kept`]): the New branch window is asked instead.
+pub(crate) fn open_new_branch(
+    r: &Ready,
+    w: &mut crate::versions::VersionsWindow,
+    from: &str,
+) -> bool {
+    if !routes_kept(r) {
+        return false;
+    }
+    w.show_routes(Part::Branches);
+    w.routes.open_new(default_routes(r), from);
+    true
+}
+
 /// A route as the page names it (`""`: the model's own history).
 pub(crate) fn route_name(route: &str) -> String {
     if route == MODEL {
@@ -252,9 +287,58 @@ pub(crate) struct RoutesPage {
     give_routes: BTreeSet<String>,
     reviewers: String,
     approval_comment: String,
+    /// The New branch form is given the keyboard and scrolled to
+    /// (Versions › New branch…).
+    focus_new: bool,
+    /// The chosen branch's Widen is scrolled to (Versions › Widen to
+    /// route…).
+    focus_widen: bool,
 }
 
 impl RoutesPage {
+    /// The New branch form ready: its routes ticked, made from `from`
+    /// (Versions › New branch…, New branch from it… on a revision).
+    pub(crate) fn open_new(&mut self, routes: BTreeSet<String>, from: &str) {
+        self.part = Part::Branches;
+        self.new_routes = routes;
+        from.clone_into(&mut self.new_from);
+        self.focus_new = true;
+    }
+
+    /// Branch `name` chosen, part `part` shown (the Versions menu's entries
+    /// on the branch worked on).
+    pub(crate) fn open_branch(&mut self, name: &str, part: Part) {
+        if self.branch.as_deref() != Some(name) {
+            self.settle = None;
+            self.comparison = None;
+        }
+        self.part = part;
+        self.branch = Some(name.to_owned());
+    }
+
+    /// Versions › Widen to route…: branch `name` chosen, its Widen
+    /// scrolled to.
+    pub(crate) fn open_widen(&mut self, name: &str) {
+        self.open_branch(name, Part::Branches);
+        self.focus_widen = true;
+    }
+
+    /// Versions › Bring in changes… on a branch over routes: what bringing
+    /// the mains' changes in would do, shown before Bring in.
+    pub(crate) fn open_bring_in(&mut self, name: &str) {
+        self.open_branch(name, Part::Branches);
+        self.open_settle(Source::RouteBringIn {
+            branch: name.to_owned(),
+        });
+    }
+
+    /// The New branch form: the routes ticked and what it is made from
+    /// (tests).
+    #[cfg(test)]
+    pub(crate) fn new_form(&self) -> (&BTreeSet<String>, &str) {
+        (&self.new_routes, &self.new_from)
+    }
+
     /// Route `route`'s history shown (tests).
     #[cfg(test)]
     pub(crate) fn show_route(&mut self, route: &str) {
@@ -871,11 +955,15 @@ impl RoutesPage {
         ui.add_enabled_ui(can_edit && data.kept, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("New branch");
-                ui.add(
+                let field = ui.add(
                     egui::TextEdit::singleline(&mut self.new_name)
                         .hint_text("works on route branch")
                         .desired_width(170.0),
                 );
+                if std::mem::take(&mut self.focus_new) {
+                    field.request_focus();
+                    field.scroll_to_me(Some(egui::Align::Center));
+                }
                 ui.label("covering");
                 for (route, name) in &data.routes {
                     let mut on = self.new_routes.contains(route);
@@ -923,7 +1011,7 @@ impl RoutesPage {
                 if ui
                     .add_enabled(ready, egui::Button::new("Make the branch"))
                     .on_hover_text(
-                        "A project line of its own (only what it changes is kept), edited on the \
+                        "A branch of its own (only what it changes is kept), edited on the \
                          routes it covers; you keep working on your line (Work on it, below)",
                     )
                     .on_disabled_hover_text("Name it and tick at least one route")
@@ -1097,15 +1185,22 @@ impl RoutesPage {
                 asked.switch_to = Some(name.to_owned());
             }
             ui.add_enabled_ui(maker && open, |ui| {
-                route_combo(
-                    ui,
-                    "route-branch-widen",
-                    &mut self.widen,
-                    data.routes
-                        .iter()
-                        .map(|(r, _)| r)
-                        .filter(|r| !rec.covered.contains(*r)),
-                );
+                let combo = ui
+                    .scope(|ui| {
+                        route_combo(
+                            ui,
+                            "route-branch-widen",
+                            &mut self.widen,
+                            data.routes
+                                .iter()
+                                .map(|(r, _)| r)
+                                .filter(|r| !rec.covered.contains(*r)),
+                        )
+                    })
+                    .response;
+                if std::mem::take(&mut self.focus_widen) {
+                    combo.scroll_to_me(Some(egui::Align::Center));
+                }
                 if ui
                     .add_enabled(!self.widen.is_empty(), egui::Button::new("Widen"))
                     .on_hover_text(
@@ -1264,7 +1359,7 @@ impl RoutesPage {
                     ui,
                     BranchState::Dropped,
                     "Drop",
-                    "Not merged; its project line stays until it is deleted",
+                    "Not merged; its branch stays until it is deleted",
                 );
                 if rec.state == BranchState::Stage {
                     ui.add(

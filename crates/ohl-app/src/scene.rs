@@ -116,7 +116,7 @@ impl Layer {
             Layer::Structures => "Structures",
             Layer::Wires => "Wires (selected case)",
             Layer::OtherCases => "Wires (other cases)",
-            Layer::OtherLines => "Other project lines",
+            Layer::OtherLines => "Other branches",
             Layer::Context => "Context (network, a drawing)",
             Layer::Clearances => "Clearance violations",
             Layer::Draft => "Wire being strung",

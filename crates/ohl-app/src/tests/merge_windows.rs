@@ -129,8 +129,14 @@ fn the_merge_page_keeps_choices_through_a_refusal_and_drops_them_for_another_lin
     harness.run();
     harness.get_by_label("Merge").click();
     harness.run();
-    // The wording: project lines, not branches; nothing of ours/theirs.
-    assert_eq!(shown(&harness, "branch"), 0);
+    // The wording: branches (named since O17 R6a; the session's own
+    // messages, core, still say project line); nothing of ours/theirs.
+    assert!(
+        shown(
+            &harness,
+            "Brings the changes of a branch, a tag or a revision"
+        ) > 0
+    );
     harness.get_by_label("Preview").click();
     harness.run();
     harness.run();

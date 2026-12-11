@@ -167,7 +167,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                  and its branches. Look at what will be joined below, then Join.",
                 "A line branching (a Y or T connection) is one model, its shared towers one \
                  object each. Where it was split into several project files, the other file's \
-                 main project line comes in: its routes with their alignments, structures \
+                 main branch comes in: its routes with their alignments, structures \
                  (strings and wire points), sections, jumpers, spacers, electrical systems, \
                  circuits and structure groups. Ids clashing with this project's are renamed with \
                  the prefix. Library entries: the same reused, new ones added, one that differs \
@@ -258,7 +258,7 @@ fn setup_and_preview(ui: &mut egui::Ui, w: &mut JoinWindow, current: &str) {
                 .map_or(String::new(), |p| p.display().to_string()),
         );
     });
-    ui.label(format!("Joined into the project line {current}."));
+    ui.label(format!("Joined into the branch {current}."));
     // 2. The prefix.
     ui.add_space(4.0);
     ui.label(egui::RichText::new("2. Ids renamed").strong());
@@ -320,7 +320,7 @@ fn preview(ui: &mut egui::Ui, w: &mut JoinWindow, p: &JoinPlan) {
     tool_ui::heading(
         ui,
         "What will be joined",
-        "The other file's main project line as it is now (its uncommitted state too), after the \
+        "The other file's main branch as it is now (its uncommitted state too), after the \
          renaming. Nothing changes before Join.",
     );
     ui.label(format!(

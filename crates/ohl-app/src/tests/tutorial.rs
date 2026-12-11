@@ -1294,16 +1294,18 @@ fn the_tutorial_builds_a_first_line() {
     h.get_by_label("Open in OHL-Structure…");
     shot_right(&mut h, "open-in-ohl-structure", Some(610.0));
 
-    // Chapter 10: File › Save all (⌘S); Versions › Project lines… and
+    // Chapter 10: File › Save all (⌘S); Versions › Branches… and
     // Operation log…; File › Close, opened again (File › Open recent: the
     // same action): the line as built.
     press(&mut h, egui::Key::S, egui::Modifiers::COMMAND);
     click(&mut h, "Versions");
-    click(&mut h, "Project lines…");
-    shot_of(&mut h, "project-lines", "Project lines");
+    click(&mut h, "Branches…");
+    shot_of(&mut h, "project-lines", "Branches");
     h.state_mut().ready().unwrap().lines_window = None;
     h.run();
     click(&mut h, "Versions");
+    h.get_by_label_contains("History").hover();
+    h.run();
     click(&mut h, "Operation log…");
     assert!(h.state_mut().ready().unwrap().history_open);
     shot_of(&mut h, "operation-log", "Operation log");

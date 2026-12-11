@@ -45,7 +45,7 @@ pub(super) fn file_entries(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
             )
             .on_hover_text(
                 "Another program's project (a project plugin reads it) brought into this \
-                 project: into the line you work on or a new project line, its routes this \
+                 project: into the line you work on or a new branch, its routes this \
                  project's or new, what appears in both settled one by one",
             )
             .clicked()
@@ -573,7 +573,9 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         ui.separator();
         if ui
             .button("Spot structures…")
-            .on_hover_text("The least-cost structures along a route (proposal saved as a new line file)")
+            .on_hover_text(
+                "The least-cost structures along a route (proposal saved as a new line file)",
+            )
             .clicked()
         {
             r.spot.open(&r.model);
@@ -749,7 +751,7 @@ fn checks_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
     if ui
         .button("Performed checks…")
         .on_hover_text(
-            "The library of the checks saved on this project line: whether the line changed \
+            "The library of the checks saved on this branch: whether the line changed \
                  since, status, note; open one again, export, import",
         )
         .clicked()

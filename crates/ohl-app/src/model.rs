@@ -84,7 +84,7 @@ pub struct ViewPrefs {
     /// Backgrounds hidden (`image:<layer>`, `drawing:<name>`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub hidden_backgrounds: std::collections::BTreeSet<String>,
-    /// The project line this user works on (Versions › Project lines).
+    /// The project line this user works on (Versions › Branches).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<String>,
     /// The project lines shown next to it.
@@ -2709,7 +2709,7 @@ impl Model {
             self.reread_line()?;
         }
         Ok(format!(
-            "working on project line {name} now (read in {:.0?}; weather cases solving){live}",
+            "working on branch {name} now (read in {:.0?}; weather cases solving){live}",
             started.elapsed()
         ))
     }
@@ -2758,7 +2758,7 @@ impl Model {
                     let last = self.other_lines.pop().expect("just shown");
                     self.other_lines.insert(k.min(self.other_lines.len()), last);
                 }
-                Err(e) => log::warn!("project line {name}: {e}"),
+                Err(e) => log::warn!("branch {name}: {e}"),
             }
         }
     }
@@ -2875,7 +2875,7 @@ impl Model {
             .find(|c| self.other_lines.iter().all(|o| o.color != *c))
             .unwrap_or(OTHER_COLORS[self.other_lines.len() % OTHER_COLORS.len()]);
         let text = format!(
-            "project line \"{name}\" shown (read in {:.1?}): {} section(s), {} structure(s) \
+            "branch \"{name}\" shown (read in {:.1?}): {} section(s), {} structure(s) \
              differ from the line worked on{}; solving the cases shown{}",
             started.elapsed(),
             differs.sections.len(),
@@ -3016,7 +3016,7 @@ impl Model {
         let failed: usize = self.cases.iter().map(|c| c.failed.len()).sum();
         for name in others {
             if let Err(e) = self.show_line(&name) {
-                log::warn!("project line {name}: {e}");
+                log::warn!("branch {name}: {e}");
             }
         }
         let solved = self.cases.iter().filter(|c| c.ready).count();
@@ -3616,7 +3616,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             .is_some_and(|s| s.is_line(&name) && s.current_line() != name)
             && let Err(e) = model.show_line(&name)
         {
-            log::warn!("project line {name}: {e}");
+            log::warn!("branch {name}: {e}");
         }
     }
     Ok(model)

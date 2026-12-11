@@ -224,7 +224,7 @@ window's, above). Built, in active development (not approved yet).
    (`.json`; any name is read). The window opens on it; a file that is
    not a bundle is said in the status line (*not a bundle*), and no
    window opens.
-3. Check the name under **as project line**, then **Import**. The report
+3. Check the name under **as branch**, then **Import**. The report
    says what was added.
 4. Take its changes into the line you work on: **Versions › Bring in
    changes…**, from the imported line ([Project lines](project-lines.md)).
@@ -236,7 +236,7 @@ window's, above). Built, in active development (not approved yet).
 | **Import bundle: user guide ↗** | | | Opens this section. |
 | **✕** (top right) | | | Closes the window; nothing is imported. |
 | *FILE: project line NAME with N revision(s), up to REVISION.* | | | What the bundle holds: its line, how many revisions, its last one. |
-| **as project line** | text | the bundle's line name; when that is the line you work on, the first free *NAME (imported K)* | The project line the bundle's revisions end on here. **A new name** makes a new line at the bundle's last revision. **The name of a line of this project** moves that line forward to it — only when its last revision is in the bundle's history. |
+| **as branch** | text | the bundle's line name; when that is the line you work on, the first free *NAME (imported K)* | The project line the bundle's revisions end on here. **A new name** makes a new line at the bundle's last revision. **The name of a line of this project** moves that line forward to it — only when its last revision is in the bundle's history. |
 | **Import** | | | Imports (greyed while the name is empty). The bundle's contents are checked against their hashes first; then everything is written, or nothing. |
 | **Cancel** | | | Closes the window; nothing changes. |
 | The report (a box that scrolls) | | | *Project line NAME made at REVISION* (or *moved forward to*), *(the bundle of line B)*, how many revisions were new and how many the project had already, how long it took, and that **the line you work on is not changed**. Refused: the reason in red, with **Back** (to try another name) and **Close**. |

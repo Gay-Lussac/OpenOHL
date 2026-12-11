@@ -319,7 +319,11 @@ fn the_menus_are_grouped_by_task() {
         h.run();
     };
     let reach: [(&str, &str, &[&str]); 7] = [
-        ("Project", "Terrain", &["Backgrounds ⏵", "Coordinate system ⏵"]),
+        (
+            "Project",
+            "Terrain",
+            &["Backgrounds ⏵", "Coordinate system ⏵"],
+        ),
         (
             "Project",
             "Structures",
