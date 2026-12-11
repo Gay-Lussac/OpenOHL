@@ -14,6 +14,7 @@ use egui_dock::{DockState, NodeIndex, NodePath, TabViewer};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{Sheet, StructureApp};
+use ohl_ui::menus::shortened;
 
 /// Key of the arrangement in the window's storage: the name from before
 /// OpenOHL, kept so that the arrangement is not lost.
@@ -701,8 +702,8 @@ pub fn focused(dock: &mut DockState<Panel>) -> Option<Panel> {
 /// As OHL-Design's (`ohl_app::menu::options_menu`, kept apart: the
 /// structure application does not depend on the line application): one
 /// taller than [`MENU_HEIGHT`] of the screen when last shown scrolls; the
-/// button's text is kept short ([`MENU_TITLE`] characters), the whole on
-/// hover.
+/// button's text is kept short ([`ohl_ui::menus::MENU_TITLE`]
+/// characters), the whole on hover.
 pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -> R) {
     use egui::containers::menu::{MenuButton, MenuConfig, SubMenuButton, is_in_menu};
     let config = MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
@@ -742,21 +743,6 @@ pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egu
         response.on_hover_text(title);
     }
 }
-
-/// A tick menu button's text: at most [`MENU_TITLE`] characters, cut with
-/// "…".
-fn shortened(title: &str) -> String {
-    if title.chars().count() <= MENU_TITLE {
-        title.to_owned()
-    } else {
-        let mut s: String = title.chars().take(MENU_TITLE - 1).collect();
-        s.push('…');
-        s
-    }
-}
-
-/// The longest text a tick menu's button shows, characters.
-const MENU_TITLE: usize = 40;
 
 /// The most of the screen's height a tick menu takes (it scrolls beyond).
 const MENU_HEIGHT: f32 = 0.8;
