@@ -8,6 +8,73 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: C3 part 2c, a command not kept put back, the fields' envelope, the sets and parts kept; O17)
+
+C3's questions 17, 18 and 19 (taken as recommended on 2026-12-10, see
+[below](#2026-12-10-decided-c3s-questions-17-18-and-19-o17)) built, in
+active development, not approved yet (ROADMAP O17, C3;
+[theory](../theory/route-parameters.md),
+[user guide](../user-guide/route-parameters.md)):
+
+- **17. A command not kept, put back.** When the network server's commit
+  of a command fails after the session applied it, the session puts back
+  what the command changed from its journal of the unit
+  (`Session::atomically_held`, `Session::put_back`): the objects, the
+  line, its reference and spatial indexes, the wind sides kept (brought
+  back by the same update an edit makes) and the index by place; the
+  server then makes again what it keeps of the model for the objects
+  changed (their uses, places, tiles made stale, route places). The
+  model is read again from the database only after a command the whole
+  way or one that wrote a line's spatial index. Tested: random commands
+  with half their units not kept give the project read again (objects,
+  line, indexes, wind sides, log; 243 put back, 48 read again), and on
+  the server random moves, wind factors, an undo and a redo whose commit
+  is made to fail give the model read again (`Probe::Compare`).
+  Measured (`ohl network bench-model`): a command not kept holds the
+  authority 5.8–5.9 ms (p50) at 12 000 pylons and 35.0–35.5 ms at 50 000,
+  where reading the model again held 3.2 s and 14.6 s (4.0–7.5 s and
+  19–22 s in part 2a)
+  ([performance](performance.md#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11)).
+  **Update library pins in place is not built** (question 20).
+- **18. The fields' envelope per span.** Without a change of the field
+  engine: on a line whose sections take several sets, the electric and
+  magnetic fields are computed as before and once more per other set
+  (the line preferring that set: its wires where its routes carry it, its
+  electrical settings for every span; the weather case solved again under
+  it, `ohl_app::field_envelope`), over the same steps; per span, cut and
+  volume (and per given point) the largest of the field as before and
+  under each set of the span's own routes is kept, and the outputs taken
+  under another set are named (conservative). The part 1 and 2b notes go;
+  NOT ON THE SAFE SIDE stays, said with what is left out, why it can be
+  unsafe and what makes it safe, only where the sets' electrical
+  settings differ (each computation takes one set's for every span), where
+  a section is solved together with one of another set, and for a set the
+  field could not be computed under. A line of one set computes exactly as
+  before (nothing more runs; tested).
+- **19. The sets and parts kept.** The live solve keeps the parameter
+  sets and each set's exact sections with the line
+  (`ohl_line::parameters::Kept`), found again only when a fingerprint of
+  what they are made of changes (the line's parameters, the routes and
+  their sets, the structures' routes and wire sets, the sections' points,
+  the jumpers and spacers); each part's objects are taken again from the
+  line at each edit (what a part reads depends on where the structures
+  are). Profiled at 50 000 pylons on a quiet machine, nothing grows
+  faster than the line: the parts take 2.0 s at 12 000 pylons and 9.3 s
+  at 50 000, as part 2b's program does measured the same way (part 2b's
+  28.8 s was the machine's load); three searches over every item (each
+  section's alignments within 500 m, each spacer's sections, the
+  alignments near structures that name their routes) are found by place
+  or by a map all the same, the same answers, no measurable change at
+  587 alignments. Kept, an edit saves 0.6 s at 12 000 pylons and 2.9 s at
+  50 000; a move with two sets costs 6.8 s and 28.9 s (one set 4.3 s and
+  17.9 s), most of the difference taking each part's objects again
+  (question 22). Every result bit for bit: the live solve keeping them against the
+  same live solve finding them again over random edits (tested).
+- New questions 20 (Update library pins in place), 21 (the live solve
+  after a change of parameters against a fresh solve, up to about 10⁻⁷ m
+  apart) and 22 (each part's objects kept too) are asked (ROADMAP O17,
+  C3).
+
 ## 2026-12-10 (decided: equal legs within a tolerance in the frame analysis; the structure work on hold after it)
 
 - **Decision (2026-12-10):** "Yes go ahead but we'll put the structure

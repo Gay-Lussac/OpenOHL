@@ -833,6 +833,21 @@ tubes of the high levels around each conductor want 1 m or less.
 **Long volumes in parts** keep the memory low without changing a value:
 see [Cuts, volumes and what they are drawn with](#cuts-volumes-and-what-they-are-drawn-with).
 
+## Routes with parameters of their own
+
+*Built 2026-12-11, in active development, not approved yet* (ROADMAP
+O17, C3's question 18). On a line whose routes carry parameter sets of
+their own, the magnetic field is computed as above and once more per set the line's
+sections take (the line preferring that set: its wires where its routes
+carry it, its electrical settings for every span; the weather case
+solved again under it), and per span, cut and volume the largest of the
+field as before and under each set of the span's own routes is kept and
+named (**conservative**). What this still leaves out is said **NOT ON
+THE SAFE SIDE** in the results, each with what is left out, why it can
+be unsafe and what makes it safe: [Parameters per route — the
+fields](route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept).
+A line of one set computes exactly as before.
+
 ## Performance
 
 How the computation is made fast, with its measured times: [Performance](../development/performance.md#magnetic-field-performance).
