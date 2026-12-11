@@ -423,6 +423,8 @@ impl TabViewer for Viewer<'_> {
                     selected: &selected,
                     line_version: r.model.line_version,
                     read_only: read_only.as_deref(),
+                    work_routes: r.model.working_on(),
+                    other_lines: &r.model.other_lines,
                 };
                 // The hotbar's Link tool held: the structure screen's too.
                 page.workspace.link_held = r.hotbar.tool() == crate::tools::Tool::Link;
