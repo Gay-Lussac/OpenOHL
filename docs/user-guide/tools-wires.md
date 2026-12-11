@@ -110,8 +110,21 @@ strings you click, through suspension strings if you wish, or from a
 The window's fields are explained under [Edit on a
 jumper](tools-general.md#edit-on-a-jumper).
 
-**Keys.** **Escape**, or the first end clicked again, cancels a jumper
-being laid out.
+**What you see while laying it out.** As with [String wire](#string-wire),
+what you clicked is drawn in yellow in the 3D view (and the cross-section
+panels): its first end (the string's wire point, or the tap's clamp where
+the wire is solved), then each suspension string it passes through (its
+wire point), with a straight yellow line from each to the next in click
+order. While the **New jumper** window is open, its two ends and the line
+between them stay drawn; once it is added, or given up, the yellow goes.
+The line is only the order of the clicks: the jumper's shape is solved
+when it is added.
+
+![A jumper's two ends at a structure picked: each end yellow, a yellow line between them, the New jumper window beside](../images/tools/add-jumper-drawn.png)
+
+**Keys.** **Backspace** takes the last click back: the last suspension
+string, then the first end. **Escape**, or the first end clicked again,
+cancels a jumper being laid out.
 
 **Good to know**
 

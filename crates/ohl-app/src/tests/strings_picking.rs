@@ -1160,16 +1160,41 @@ fn a_jumper_is_laid_through_suspension_strings() {
         assert_eq!(r.model.line.jumpers.len(), n);
         assert_eq!(r.jumper_from.as_ref(), Some(&from));
     }
-    use_tool(
-        &mut harness,
-        Tool::AddJumper,
-        Selection::String {
-            structure: from.structure.clone(),
-            label: "S-JH".into(),
-        },
-        None,
-    );
+    let via = Selection::String {
+        structure: from.structure.clone(),
+        label: "S-JH".into(),
+    };
+    use_tool(&mut harness, Tool::AddJumper, via.clone(), None);
+    // Drawn as String wire's points: the first end, then the string's
+    // wire point, yellow, a line between (decided 2026-12-11).
+    let drawn = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().view3d.draft.clone();
+    let (first, through) = {
+        let line = &harness.state_mut().ready().unwrap().model.line;
+        (
+            line.wire_point(&from).unwrap().position,
+            line.structure(&from.structure)
+                .unwrap()
+                .wire("JH")
+                .unwrap()
+                .position,
+        )
+    };
+    assert_eq!(drawn(&mut harness), vec![first, through]);
+    // Backspace takes the string back, then the first end.
+    press(&mut harness, egui::Key::Backspace, egui::Modifiers::NONE);
+    assert_eq!(drawn(&mut harness), vec![first]);
+    assert!(harness.state_mut().ready().unwrap().jumper_from.is_some());
+    press(&mut harness, egui::Key::Backspace, egui::Modifiers::NONE);
+    assert!(drawn(&mut harness).is_empty());
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.jumper_from.is_none() && r.model.line.jumpers.len() == n);
+    }
+    use_tool(&mut harness, Tool::AddJumper, end(&from), None);
+    use_tool(&mut harness, Tool::AddJumper, via, None);
+    assert_eq!(drawn(&mut harness), vec![first, through]);
     use_tool(&mut harness, Tool::AddJumper, end(&to), None);
+    assert!(drawn(&mut harness).is_empty(), "set: no longer drawn");
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.model.line.jumpers.len(), n + 1, "{:?}", r.status);
     let j = r.model.line.jumpers.last().unwrap().clone();

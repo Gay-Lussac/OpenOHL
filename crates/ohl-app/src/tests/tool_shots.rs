@@ -384,3 +384,91 @@ fn tool_windows_rendered_for_review() {
         .unwrap();
     }
 }
+
+/// What the tools draw in the 3D view while they are used, as PNGs in
+/// `OHL_RENDER_PNG` (made as `USER=tester`; `OHL_RENDER_ONLY` as above):
+/// `add-jumper-drawn.png`, a jumper's two ends picked, drawn as String
+/// wire's points while its window is open (decided 2026-12-11). The 3D view cut out around what is drawn, the
+/// window beside it.
+#[test]
+fn tools_drawn_in_3d_rendered_for_review() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
+    type Open = fn(&mut Harness<'_, App>) -> (Vec<[f64; 3]>, f64, &'static str);
+    let shots: [(&str, Open); 1] = [
+        ("add-jumper-drawn", |h| {
+            use_tool(h, Tool::AddJumper, string_at("T5", 1), None);
+            use_tool(h, Tool::AddJumper, string_at("T5", 11), None);
+            let r = h.state_mut().ready().unwrap();
+            (r.view3d.draft.clone(), 26.0, "New jumper")
+        }),
+    ];
+    for (name, open) in shots {
+        if only
+            .as_deref()
+            .is_some_and(|o| !o.split(',').any(|x| x == name))
+        {
+            continue;
+        }
+        // On the survey: the ground under the wires.
+        let model = synthetic_project_on_ground(&format!("tool-shots-{name}"));
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1300.0, 900.0))
+            .wgpu()
+            .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
+        harness.run();
+        harness.state_mut().show_tab(crate::app::Tab::View3d);
+        harness.run();
+        let (around, distance, title) = open(&mut harness);
+        assert!(!around.is_empty(), "{name}: nothing drawn");
+        {
+            let r = harness.state_mut().ready().unwrap();
+            let n = around.len() as f64;
+            let centre = [0, 1, 2].map(|k| around.iter().map(|p| p[k]).sum::<f64>() / n);
+            // Looking across the line (at right angles to its first span).
+            let (a, b) = (
+                r.model.line.structures[0].position,
+                r.model.line.structures[1].position,
+            );
+            let along = (b[1] - a[1]).atan2(b[0] - a[0]);
+            let cam = r.view3d.camera.as_mut().expect("a camera");
+            cam.distance = distance;
+            cam.yaw = along - std::f64::consts::FRAC_PI_2;
+            cam.pitch = 0.25;
+            // What is drawn a quarter of the view left of its middle: the
+            // window opens over the right half.
+            let rect = r.view3d.rect.expect("the 3D view drawn");
+            let wide = 2.0 * distance * (cam.fov_y / 2.0).tan() * f64::from(rect.aspect_ratio());
+            let right = [-cam.yaw.sin(), cam.yaw.cos()];
+            cam.target = [
+                centre[0] + 0.25 * wide * right[0],
+                centre[1] + 0.25 * wide * right[1],
+                centre[2],
+            ];
+        }
+        for _ in 0..30 {
+            harness.step();
+        }
+        harness.run_steps(6);
+        let image = harness.render().unwrap();
+        let ppp = image.width() as f32 / 1300.0;
+        let view = harness
+            .state_mut()
+            .ready()
+            .unwrap()
+            .view3d
+            .rect
+            .expect("the 3D view drawn");
+        // The view and the window over it.
+        let rect = window_rect(&harness, title).map_or(view, |w| view.union(w));
+        let path = dir.join(format!("{name}.png"));
+        let cut = crop(&image, rect, ppp);
+        crate::write_png(&path, cut.width(), cut.height(), cut.as_raw()).unwrap();
+    }
+}

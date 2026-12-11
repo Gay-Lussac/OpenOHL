@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: Add jumper drawn as String wire)
+
+OHL-Design's Add jumper shows what was clicked while a jumper is laid out
+([user guide](../user-guide/tools-wires.md#add-jumper)). Built, in
+active development, not approved yet:
+
+- **Add jumper. Decision (2026-12-11):** "also for the add jumpers tool,
+  can it be set like for the add section (string cable) where the
+  clicked elements are put in yellow and a direct line is drawn from the
+  first to the second to the third and so on until it's set." — while a
+  jumper is laid out, its first end (a string's wire point, or a tap's
+  clamp where the wire is solved) and each suspension string it passes
+  through (its wire point) are drawn yellow in the 3D view and the
+  cross-section panels, with a straight yellow line from each to the
+  next in click order, as String wire draws its points; while the New
+  jumper window is open, its two ends and the line between them. Added
+  or given up, the yellow goes. **Backspace** takes the last click back
+  (the last suspension string, then the first end), as String wire's.
+  The line is the order of the clicks, not the jumper's shape (solved
+  when it is added).
+
 ## 2026-12-11 (built: O17's questions 30 and 31, the jumpers' cuts kept and the jumpers solved on their own)
 
 Questions 30 and 31 of *Versions per route* item 14 (ROADMAP O17;
