@@ -487,6 +487,10 @@ impl Model {
             | ServerMsg::CatchUp { .. }
             | ServerMsg::Extent { .. }
             | ServerMsg::RouteDetail { .. }
+            // Branches over routes on a network (R5): asked by a
+            // client's own branch page, not by this connection.
+            | ServerMsg::RouteBranches { .. }
+            | ServerMsg::BranchOverlay { .. }
             // OHL-Design asks no admin messages (OHL-Server does).
             | ServerMsg::Admin { .. } => None,
             // Phase 12: offline working sets exported and brought back —
