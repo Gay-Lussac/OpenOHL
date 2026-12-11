@@ -924,6 +924,33 @@ random grants, roles, widenings, commands, commits and merges. The
 security review's section:
 [server security review](../development/server-security-review.md#rights-on-branches-over-routes-o17-r4-2026-12-11).
 
+**R5 built 2026-12-11** (*On the server*; in active development, not
+approved yet; [decision log](../development/decisions.md#2026-12-11-built-r5-of-the-versions-per-route-on-the-server-o17)).
+**Network schema 11**: an assignment may name a branch (R4's scope,
+kept), and **the authority's refs per route** — `route_branch` and
+`route_branch_route`, each branch over routes' maker, state, parent and
+its base per route covered — written by the store in the unit that writes
+the session's record of the branches (kept in the model's settings as in
+a project file), filled by the migration. A network's server **serves**
+route tags, snapshots and every act on a branch over routes, decided by
+the one function before the act (made: each route seen with something
+editable; worked on, committed, brought in, submitted: edit on the
+branch; its record changed: manage rights on the branch; approved:
+review on the route on the branch, never the maker) and on every object
+after it in the same unit (on the branch with `Target::OnBranch`; a
+merge's on main, each built or protected route's part approved by
+somebody else who may still approve it, or its route admin merging);
+every act audited. The session takes these rules from the server
+(`RoleSource::branch_rules`) instead of a project file's grants. Grants
+on a branch are network assignments (`ohl network rights assign …
+--branch --route`). **Protocol 4 kept**: *RouteBranches* (the branches a
+user sees, with their refs per route and the routes waiting for an
+approval) and *BranchOverlay* (a branch's changed objects with their
+bounds, for a map; hidden ones counted) added; a replica of a route is
+told a branch's merge with its rows. Property-tested through the server.
+Security review:
+[branches over routes on the server](../development/server-security-review.md#branches-over-routes-on-the-server-o17-r5-2026-12-11).
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems
