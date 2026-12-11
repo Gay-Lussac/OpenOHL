@@ -1532,9 +1532,7 @@ fn live_solve_after_a_parameter_change_with_the_sessions_sections() {
 #[ignore = "a benchmark (C3's question 21): --ignored --nocapture"]
 fn live_solve_afresh_times() {
     let var = |name: &str| -> Option<usize> {
-        ohl_core::env::var(name)
-            .ok()
-            .and_then(|s| s.parse().ok())
+        ohl_core::env::var(name).ok().and_then(|s| s.parse().ok())
     };
     let pylons = var("OHL_BENCH_PYLONS");
     let rounds = var("OHL_BENCH_ROUNDS").unwrap_or(2);
