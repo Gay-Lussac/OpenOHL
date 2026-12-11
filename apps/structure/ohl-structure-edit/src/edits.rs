@@ -58,7 +58,7 @@ fn length(v: f64) -> Item {
 
 /// Rounded to 3 decimals, without a negative zero (a small negative
 /// value would otherwise be written as `-0` into the file).
-fn round3(v: f64) -> f64 {
+pub(crate) fn round3(v: f64) -> f64 {
     ohl_core::round::round_dp(v, 3)
 }
 

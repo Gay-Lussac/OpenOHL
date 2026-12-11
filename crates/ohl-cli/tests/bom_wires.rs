@@ -7,12 +7,10 @@
 //! the totals per wire type and role; `--csv` keeps its columns; with a
 //! cost file's `[order]` the order lengths and `--drums-csv`.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 #[test]
 fn ohl_bom_writes_the_wire_lengths_per_section() {

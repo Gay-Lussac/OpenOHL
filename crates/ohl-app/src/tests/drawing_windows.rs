@@ -14,7 +14,7 @@
 //! (`<name>-controls.txt`: role and label), to count them against the page
 //! (`OHL_RENDER_ONLY` a comma list of names). Made as `USER=tester`.
 
-use super::ground_windows::{anchors_of, controls, harness, opens};
+use super::ground_windows::{controls, harness, opens};
 use super::*;
 
 use crate::app::Tab;

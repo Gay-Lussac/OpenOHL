@@ -28,6 +28,14 @@ pub fn encode(bytes: &[u8]) -> String {
     out
 }
 
+/// `bytes` in base64url without padding (`-` and `_` for `+` and `/`).
+pub(crate) fn encode_url(bytes: &[u8]) -> String {
+    encode(bytes)
+        .trim_end_matches('=')
+        .replace('+', "-")
+        .replace('/', "_")
+}
+
 /// The bytes of base64 text `text` (refused: not base64).
 pub fn decode(text: &str) -> Result<Vec<u8>, String> {
     let value = |c: u8| -> Result<u32, String> {

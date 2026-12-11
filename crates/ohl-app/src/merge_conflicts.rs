@@ -30,6 +30,7 @@ use crate::app::Ready;
 pub use crate::merge_plan::{ConflictObject, Names, Plan, Refusal, Source, work_out};
 use crate::model::Model;
 use crate::selection::Selection;
+use crate::versions::weak;
 
 /// With at most this many objects in conflict their fields are shown at
 /// once; with more, each opens on a click.
@@ -183,10 +184,6 @@ impl Response {
             _ => "Nothing to apply",
         }
     }
-}
-
-fn weak(ui: &mut egui::Ui, text: impl Into<String>) {
-    ui.label(egui::RichText::new(text.into()).small().weak());
 }
 
 /// A merge being settled: its heading, a refusal and its way out, the

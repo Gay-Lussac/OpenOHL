@@ -24,11 +24,8 @@ use ohl_session::versions::MAIN;
 use ohl_session::{Command, Kind, Role, Session};
 use serde_json::{Value, json};
 
+use crate::bench_util::ms;
 use crate::network_bench::summary;
-
-fn ms(t: Instant) -> f64 {
-    t.elapsed().as_secs_f64() * 1e3
-}
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()

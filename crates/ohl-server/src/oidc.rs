@@ -37,6 +37,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::sign_in::check_url;
+use crate::sign_in::loopback_url as is_loopback_url;
 use jsonwebtoken::jwk::{AlgorithmParameters, Jwk, JwkSet};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use serde::Deserialize;
@@ -140,34 +142,6 @@ const ALGORITHMS: [Algorithm; 8] = [
 
 fn allowed(alg: Algorithm) -> bool {
     ALGORITHMS.contains(&alg) || alg == Algorithm::EdDSA
-}
-
-/// Whether `url` is on this computer (plain HTTP allowed: tests).
-fn is_loopback_url(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("http://") else {
-        return false;
-    };
-    let host = rest.split(['/', '?']).next().unwrap_or_default();
-    let host = match host.rsplit_once(':') {
-        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => h,
-        _ => host,
-    };
-    host == "localhost"
-        || host
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback())
-}
-
-fn check_url(what: &str, url: &str) -> Result<(), String> {
-    if url.starts_with("https://") || is_loopback_url(url) {
-        Ok(())
-    } else {
-        Err(format!(
-            "{what} {url}: HTTPS only (plain HTTP only on this computer)"
-        ))
-    }
 }
 
 #[derive(Deserialize)]
@@ -430,13 +404,7 @@ pub(crate) mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// Base64url without padding.
-    pub(crate) fn b64url(data: &[u8]) -> String {
-        crate::base64::encode(data)
-            .trim_end_matches('=')
-            .replace('+', "-")
-            .replace('/', "_")
-    }
+    pub(crate) use crate::base64::encode_url as b64url;
 
     /// A fake identity provider on this computer: its discovery document
     /// and its keys over plain HTTP (no network beyond the loopback), the

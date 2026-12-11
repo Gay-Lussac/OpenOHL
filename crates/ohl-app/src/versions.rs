@@ -160,7 +160,7 @@ fn session(model: &Model) -> Option<&ohl_session::Session> {
     }
 }
 
-fn weak(ui: &mut egui::Ui, text: impl Into<String>) {
+pub(crate) fn weak(ui: &mut egui::Ui, text: impl Into<String>) {
     ui.label(egui::RichText::new(text.into()).small().weak());
 }
 

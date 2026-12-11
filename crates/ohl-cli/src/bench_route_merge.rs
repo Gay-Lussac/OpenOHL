@@ -14,35 +14,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Instant;
 
+use ohl_session::Session;
 use ohl_session::versions::{Choices, MAIN};
-use ohl_session::{Command, Session};
 use serde_json::{Value, json};
 
+use crate::bench_util::{err, move_all, ms};
 use crate::network_bench::summary;
-
-fn ms(t: Instant) -> f64 {
-    t.elapsed().as_secs_f64() * 1e3
-}
-
-fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
-
-/// Every structure of `ids` moved by `dx` (one command).
-fn move_all(s: &mut Session, user: &str, ids: &[String], dx: f64) -> Result<(), String> {
-    let commands: Vec<Command> = ids
-        .iter()
-        .filter_map(|id| {
-            let p = s.line().structure(id)?.position;
-            Some(Command::MoveStructure {
-                id: id.clone(),
-                position: [p[0] + dx, p[1], p[2]],
-            })
-        })
-        .collect();
-    s.apply(user, Command::Batch { commands }).map_err(err)?;
-    Ok(())
-}
 
 /// Runs the measure: `changes` structures over `routes` routes, `rounds`
 /// times. The JSON result.

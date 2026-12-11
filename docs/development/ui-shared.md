@@ -14,6 +14,7 @@ OHL-Design (`crates/ohl-app`) and OHL-Structure
 |---|---|---|
 | `style` | Text sizes, solid scroll bars, value fields unlike buttons, the UI scale list and menu, sentence case and unit headers | Its storage key; OHL-Structure its 22 pt rows and right-aligned value fields (`field`, `num`, `num_label`) |
 | `link_question` | The question when an attachment point is linked to a joint it is not on (2026-11-16): its sentence with the distance, and the two choices — onto the joint (the default) or its position kept at an offset | Its window around it (title, (?) help, buttons); OHL-Design's Move attachment point adds this structure or the type |
+| `menus` | The tick menus' button text (2026-12-11): `shortened` to `MENU_TITLE` (40) characters, cut with "…" | Its `options_menu` (the two differ in how a submenu's button shows the whole title) |
 | `messages` | `message`, `error_label`, `ok_color`: long texts scroll in a box of fixed height | |
 | `notices` | Notices that fade, errors that stay | How often the window is drawn while one fades in its tests; OHL-Design the short sentences it makes of an edit's message (`plain`) |
 | `rows` | Long tables, only the rows in view | |
@@ -27,6 +28,10 @@ The two applications differed in three small ways, now one (2026-11-07): the
 box long errors scroll in is 160 points high in both (OHL-Structure's was 120),
 OHL-Structure's UI scale is stored as plain text as OHL-Design's (values kept
 before are still read), and `Table::header` writes sentence case in both.
+
+The build id both programs compare before OHL-Design starts OHL-Structure
+(`OHL_BUILD_ID`, the git commit) is made by one function, `tools/build_id.rs`,
+which both build scripts include (2026-12-11; before, a copy in each).
 
 ## What is left
 

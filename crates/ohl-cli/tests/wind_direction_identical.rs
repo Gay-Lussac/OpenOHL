@@ -17,12 +17,10 @@
 //! `OHL_REGRESSION_BIN=/path/to/ohl OHL_REGRESSION_PRINT=1 cargo test -p
 //! ohl-cli --test wind_direction_identical -- --nocapture`.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 /// The example's weather cases (a copy: the test keeps its own inputs).
 const WEATHER: &str = r#"format = "ohl-weather-cases"

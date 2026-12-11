@@ -26,35 +26,12 @@ use std::time::Instant;
 
 use ohl_session::shared::BranchScope;
 use ohl_session::versions::Choices;
-use ohl_session::{Command, Kind, Session};
+use ohl_session::{Kind, Session};
 use ohl_store_pg::Network;
 use serde_json::{Value, json};
 
+use crate::bench_util::{err, move_all, ms};
 use crate::network_bench::summary;
-
-fn ms(t: Instant) -> f64 {
-    t.elapsed().as_secs_f64() * 1e3
-}
-
-fn err(e: impl std::fmt::Display) -> String {
-    e.to_string()
-}
-
-/// Every structure of `ids` moved by `dx` (one command).
-fn move_all(s: &mut Session, user: &str, ids: &[String], dx: f64) -> Result<(), String> {
-    let commands: Vec<Command> = ids
-        .iter()
-        .filter_map(|id| {
-            let p = s.line().structure(id)?.position;
-            Some(Command::MoveStructure {
-                id: id.clone(),
-                position: [p[0] + dx, p[1], p[2]],
-            })
-        })
-        .collect();
-    s.apply(user, Command::Batch { commands }).map_err(err)?;
-    Ok(())
-}
 
 /// The measures on model `code` with split trees (`split`) or flat ones.
 fn measure(

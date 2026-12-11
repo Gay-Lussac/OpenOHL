@@ -6,20 +6,15 @@
 //! cloud: a tree 3 m below the middle of S1's first span.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 use ohl_clearance::RuleSet;
 use ohl_clearance::zone::{self, Measure, Zone};
 use ohl_core::budget::Budget;
 use ohl_weather::{WeatherCase, WeatherCases};
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn example(name: &str) -> PathBuf {
-    root().join("examples/synthetic-line").join(name)
-}
+mod common;
+use common::{example, ohl, root};
 
 /// A rule file with a vertical rule to class 5 (and the ground), in the
 /// maximum temperature case only, solved by finite elements.
@@ -103,13 +98,6 @@ fn setup(tag: &str) -> Setup {
         cloud: format!("{}#scan", file.display()),
         dir,
     }
-}
-
-fn ohl(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ohl"))
-        .args(args)
-        .output()
-        .unwrap()
 }
 
 fn text(p: &Path) -> String {

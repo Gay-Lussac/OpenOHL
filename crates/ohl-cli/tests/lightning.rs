@@ -6,12 +6,11 @@
 //! shielding wires in their own weather case (decided 2026-11-01: "pick
 //! different weather cases for the earth wires and the conductors").
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 /// Runs the angle rule of the example (`extra` lines added to the rule);
 /// the rows and cross-sections as JSON.

@@ -8,12 +8,11 @@
 //! clearance is kept; a distance no pair keeps gives status 1; a rule file
 //! without ice shedding rules is refused.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 fn run(rules: &Path, csv: Option<&Path>) -> std::process::Output {
     let ex = root().join("examples/synthetic-line");

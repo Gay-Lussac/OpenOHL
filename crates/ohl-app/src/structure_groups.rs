@@ -35,6 +35,7 @@ use ohl_line::{CaseSet, CaseSets, GroupRules, StructureGroup};
 use ohl_session::Command;
 
 use crate::check_help as help;
+use crate::load_case_form::first_ids;
 use crate::model::Model;
 
 /// The window's own page of the user guide.
@@ -1396,18 +1397,4 @@ impl GroupsWindow {
         }
         out
     }
-}
-
-/// The first ids of `ids` (ten at most, then how many more).
-fn first_ids(ids: &[String]) -> String {
-    let mut s = ids
-        .iter()
-        .take(10)
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(", ");
-    if ids.len() > 10 {
-        s.push_str(&format!(" and {} more", ids.len() - 10));
-    }
-    s
 }

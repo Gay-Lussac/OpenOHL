@@ -6,14 +6,10 @@
 //! printed, the CSVs written with a row per structure and alignment and
 //! per foot, the ground filled in; without a terrain, said and left empty.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
+mod common;
+use common::example;
 
 #[test]
 fn the_staking_table_from_the_command_line() {

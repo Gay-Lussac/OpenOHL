@@ -7,12 +7,10 @@
 //! rule by each section's own calculation and by the ruling span, each
 //! checked on the wires solved by its calculation.
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+mod common;
+use common::root;
 
 #[test]
 fn a_ground_rule_takes_its_own_calculation() {

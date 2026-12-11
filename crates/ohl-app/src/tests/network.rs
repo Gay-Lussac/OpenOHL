@@ -1420,7 +1420,7 @@ fn offline_files_neighbours_in_the_check_windows(
             r.magnetic_field.set_current(&c.label(), amps);
         }
         r.magnetic_field.others_amps = format!("{amps}");
-        r.magnetic_field.tick_sections(&r.model, &wanted);
+        r.magnetic_field.common.tick_sections(&r.model, &wanted);
         let case = r
             .model
             .cases
@@ -1612,7 +1612,7 @@ fn offline_files_neighbours_in_the_check_windows(
     // neighbours not read: the window alone) and with them.
     {
         let r = h.state_mut().ready().unwrap();
-        r.electric_field.tick_sections(&r.model, &wanted);
+        r.electric_field.common.tick_sections(&r.model, &wanted);
         // The network's ground and step (the tiled floor every 1 m over
         // the working set's spans takes minutes here).
         r.electric_field.use_plane_ground();

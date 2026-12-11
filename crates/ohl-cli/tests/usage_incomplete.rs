@@ -7,14 +7,10 @@
 //! `incomplete` column says which section and why, the other structures'
 //! rows leave it empty; the run says so (and fails for the section).
 
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn example(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/synthetic-line")
-        .join(name)
-}
+mod common;
+use common::example;
 
 #[test]
 fn usage_csv_marks_the_structures_of_a_section_not_solved() {
