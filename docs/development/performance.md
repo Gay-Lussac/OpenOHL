@@ -2198,6 +2198,52 @@ OHL_BENCH_PYLONS=50000 OHL_BENCH_ROUNDS=3 cargo test --profile bench-fast \
   solve keeping the sets and parts with the same live solve finding them
   again at each of 20 random edits (`route_parameter_sets_kept_equal_those_found_again`).
 
+## C3 part 2d: Update library pins in place (2026-12-11)
+
+Question 20 of C3 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-c3-part-2d-update-library-pins-in-place-question-21-traced-o17);
+built, in active development, not approved yet). `ohl network
+bench-model` now ends with Update library pins on the model, as its
+network admin: the shipped wire file put into the network's library and
+released, the model's pins moved to it (the first: the model, which
+had the shipped library, takes the file at large), then three releases
+each adding a wire nothing uses (in place) and six changing the diameter
+of the wire every section takes and back (at large), each taken by Update
+library pins through the server; then the model compared with the model
+read again. Measured as [part 2c](#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11)
+measured (`--rounds 3`, build profile `bench-fast`, the synthetic
+country imported as one model, a throwaway PostgreSQL 17 cluster, two
+runs).
+
+| Held by the authority (the plan + carrying it out), answered | 12 000 pylons | 50 000 pylons |
+|---|---|---|
+| **In place**: a wire nothing uses added (p50) | 53–54 + 15–16 ms, answered 70–71 ms | 228–229 + 59–60 ms, answered 288–290 ms |
+| At large: the wire every section takes changed (p50; max) | 258–275 + 53–56 ms, answered 312–340 ms; 354–381 ms | 1 209–1 230 + 1 217–1 223 ms, answered 2.43–2.44 s; 2.50–2.55 s |
+| The first: the model's shipped library replaced by the file (at large) | 257 + 57 ms, answered 316 ms | 1 227 + 256 ms, answered 1.49 s |
+| C1 (Update library pins, held) | 2.2 s | 9.9–10.0 s |
+
+- **In place** the authority is held 70 ms at 12 000 pylons and 0.29 s
+  at 50 000, under the 2 s target at both sizes; most of it is the plan
+  (it reads every object's uses of the libraries: 53 ms and 0.23 s).
+  Every release that changed no entry in use went in place, every one
+  changing the line's wire at large; the model compared the same as
+  read again in all four runs (the comparison itself 4.3–4.5 s and
+  20.0–20.5 s). In a second run the first update went in place too (the
+  file already the model's, only the spare wires of the run before
+  taken away).
+- **At large** an update now holds the authority 0.31–0.34 s at 12 000
+  pylons and 2.4 s at 50 000 (2.2 s and 10 s in C1, before the commands
+  went in place in the session): above the target at 50 000, half of it
+  the plan (1.2 s against 0.23 s in place: it also finds the routes of
+  every object using a changed entry, to mark them out of date), the
+  rest carrying it out at large (1.2 s against 0.06 s). Not profiled
+  further. What the authority's time does not show is the rest of the
+  change at large: every tile of the model made stale for the clients
+  viewing it, every result and export of the model out of date.
+- The machine was shared with another worktree's builds during the
+  12 000-pylon runs (load 16–22) and quieter at 50 000 (load 11, then 4);
+  the two runs of each size agree within 10 %.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole
