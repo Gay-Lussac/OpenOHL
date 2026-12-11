@@ -2372,6 +2372,53 @@ load 12–28.)
   way (a jumper's cut length kept under a key without the other jumpers on
   its end sections, question 21's recommendation 2).
 
+## Versions per route, R3: what this branch changes (2026-12-11)
+
+R3 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r3-of-the-versions-per-route-what-this-branch-changes-o17);
+built, in active development, not approved yet). Build profile
+`bench-fast`, Apple M-series, the 12 000-pylon synthetic country (`ohl
+synth country --pylons 12000 --extent-scale 4 --lidar-density 0`, 109 088
+objects, 147 routes), `ohl project bench-branch-page FILE --user synth
+--changes 1000 --routes 8 --rounds 5 [--flat]` on a copy of its project
+file: a branch over eight routes, 1 000 structures moved 1 cm and
+committed (1 206 objects on the page with the routes reached, 4 546
+sections whose wire changes, 1 072 structures whose loads change), a
+second open branch overlapping it; load 3.5–5.
+
+| Measure (p50 of 5; 40 for commands in a row) | Split trees | Flat trees | Target (O17 item 5) |
+|---|---|---|---|
+| **The page as kept**, read again | **1.5 ms** | 1.8 ms | < 50 ms: met |
+| The page made whole (committed work, nothing kept) | 105 ms | 110 ms | < 50 ms: **not met** |
+| … the same, 1 000 changes not committed | 609 ms | 702 ms | — |
+| **The page brought up to date after a command**, commands in a row | **1.5 ms** (p95 5.7) | 1.6 ms (p95 6.0) | < 1 ms: **not met** |
+| … the first command after the page was made whole | 6.9 ms | 7.2 ms | — |
+| One command (moving one structure) | 16 ms | 16 ms | — |
+| **The overlap index after a command** | **1.9 ms** | 2.0 ms | < 5 ms: met |
+| The routes not covered read live (one route behind, 13 objects) | 345 ms | 361 ms | — |
+| The checks compared (no report performed) | 200 ms | 572 ms | — |
+| The largest memory of the run | 2.6 GB | 3.1 GB | — |
+
+- The page is made whole only when the branch's record, head or log
+  moved otherwise than by a command (opening, commit, bring in, merge,
+  the routes read live): its committed part is its head's route trees
+  against the bases (18 ms here); the rest is the page put together
+  (sections and structures loaded, circuits, overlaps: 20 ms) and, while
+  work is not committed, the working state against the head (the
+  whole-state comparison of today, 0.5 s at this size).
+- After a command only the objects it changed are read again: their
+  values now, their values at the bases looked up in the base route
+  trees (the nodes on their paths; the trees' tops and the nodes read
+  are kept), their routes. The first command after the page was made
+  whole reads those nodes from the store.
+- The overlap index is changed object by object; the overlaps a page
+  shows are read from it.
+- The same rows as worked out whole (tested on random commands, undo and
+  commits: `the_page_is_the_branchs_rows_kept_per_command`), the overlap
+  index the same as the overlaps worked out when asked
+  (`the_overlap_index_is_the_overlaps_worked_out_when_asked`), a route
+  read live the same as a branch made fresh reads it
+  (`routes_not_covered_are_read_live_as_a_fresh_branch_reads_them`).
+
 ## Versions per route, R2's second part: questions 22 and 23 (2026-12-11)
 
 R2's questions 22 and 23 ([decision log](decisions.md#2026-12-11-built-r2s-second-part-the-routes-page-and-questions-2223-o17);

@@ -4059,7 +4059,9 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   (a line imported: cannot be undone), `library` (what the program does
   on its own with the library files: logged, not undone by Undo),
   `reproject` (the project moved into another coordinate system: cannot
-  be undone); `command` the command as applied (JSON, a `batch` of the
+  be undone), `live` (a branch over routes reading the routes it does
+  not cover from their mains, O17 R3, 2026-12-11: not undone by Undo);
+  `command` the command as applied (JSON, a `batch` of the
   primitive puts and deletes it expanded into), `inverse` the command that
   takes it back; `objects` `[[kind, id, version after], …]` (0: deleted);
   `sections` the section ids to solve again; `undoes` the entry an undo,
@@ -4368,6 +4370,34 @@ its rows over the revision it starts from, nothing else) with a record in
   heads brought in, `merged` emptied.
 - A file with this key opens in older builds as before (the key is
   ignored; the line is an ordinary project line).
+- **Routes read live** (R2's question 21, built with R3, 2026-12-11; no
+  format step): when the branch is worked on (`checkout`, the desktop
+  app's line switch) and before it brings in, each route it neither
+  covers, changed nor merged whose main moved on, and none of whose
+  objects changed on main lies on a route held at its base, is taken
+  from its main into the branch's working state — one `oplog` entry of
+  kind `live`, no revision — and its `bases` entry moves to the route's
+  main. The branch's next commit carries those objects; its work against
+  the moved base is then empty on that route. **What it changed** is read
+  object by object since R3: an object only joining or leaving a route
+  (its value the same at the bases and the head) is no change of it; the
+  route still counts as changed (its route revision changes).
+- **The page *What this branch changes*** (R3, `ohl_session::branch_page`)
+  is kept in memory only (per session: the objects differing from the
+  bases with their value hashes and routes, the overlap index); nothing
+  is stored. Its JSON (`ohl project branch-summary --json`) is
+  `BranchPage`: `branch`, `by`, `description`, `state`, `parent`?,
+  `from`, `head`?, `uncommitted`, `covered`, `reached`, `merged`,
+  `alignments`, `groups`, `reads` (`route`, `read`: `live`, `behind`,
+  `changed`, `merged`), `counts` (`kind`, `added`, `changed`, `deleted`,
+  `replaced`), `objects` (`kind`, `id`, `how`, `routes`), `replaced`
+  (`old`, `new`, `distance`, `sections`), `sections`, `structures`,
+  `libraries` (`kind`, `name`, `how`: `added`, `changed`, `removed`,
+  `renamed`, `was`?), `entries_used`, `shared` (`structure`, `routes`,
+  `reached`, `review`), `circuits` (`circuit`, `routes`, `sections`),
+  `overlaps` (`branch`, `objects`), `hidden`; with `--checks` also
+  `checks` (`report`, `title`, `main`?, `branch`?, `run_on_branch`,
+  `state`), with `--impact` also `impact` (text).
 - **Project operations** (R2's question 25, 2026-12-11; additive,
   protocol 4 kept; `ohl_server::Op`): `tag_route` (`route` — `''` the
   model's own history —, `name`, `at`?: a route revision or

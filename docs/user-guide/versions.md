@@ -266,6 +266,76 @@ closes it. The branches are kept in the project file as notes beside
 their project lines: no format step, and an earlier version opens the
 file with the branches as ordinary project lines.
 
+**The routes a branch does not cover are read live.** When you work on a
+branch (**Work on it**, `ohl project checkout`) and before it brings in,
+every route it neither covers nor changed whose main moved on since is
+taken from its main as it is now: the branch reads the network as it is,
+not as it was when the branch started. No revision is written: one entry
+of the operation log (kind *live*, which undo never takes back) changes
+the branch's working state, and that route starts again from its main
+now; the branch's next commit carries it. A route the branch changed
+(through a shared tower) stays as it was until you bring in; so does a
+route whose changed objects also lie on such a route.
+`ohl project route-branch example.ohl refresh works-a --user tester`
+does the same on demand.
+
+### What this branch changes
+
+*Built 2026-12-11, in active development (not approved yet); the third
+part of the versions per route (roadmap O17). On the command line and on
+the [Routes page](#the-routes-page) of the version window.*
+
+One page per branch over routes says what the work implies:
+
+```bash
+ohl project branch-summary example.ohl works-a              # as text
+ohl project branch-summary example.ohl works-a --json       # as JSON
+ohl project branch-summary example.ohl works-a --html works-a.html --checks
+ohl project branch-summary example.ohl works-a --impact --temperature 40
+```
+
+- **Routes**: covered, **reached** (changed without covering them,
+  through shared towers), merged already, the alignments touched, the
+  **merge groups**, and for each route it does not cover how it is read:
+  *live* (as its main is now), *its main moved on* (read live when the
+  branch is next worked on), *changed by the branch* (as it was until
+  brought in), *merged already*.
+- **Objects** added, changed, deleted and **replaced**, by kind; a
+  replacement is a new structure within 1 m of one the branch deleted
+  that the deleted one's sections now name (a rule of the page, not of
+  the file). An object only joining or leaving a route (an alignment
+  moved near it) is not counted as changed; the route is (merge groups,
+  routes reached).
+- **Wires and loads**: the sections whose wire changes (changed, or
+  through a structure changed) and the structures whose loads change (on
+  those sections, changed themselves, or in a changed structure group).
+- **Library**: the library files added (new to the network: a library
+  request each), changed, removed, or renamed (the same text under
+  another name), and the wire and structure types the changed objects
+  name.
+- **Shared towers and circuits**: each structure changed that lies on
+  several routes, the routes it reaches and whether their review is
+  needed (a route the branch does not cover); each circuit changed or
+  with sections changed, with its routes.
+- **Overlaps** with the other open branches: the same object changed, an
+  object one deletes that the other's changed objects name, structures
+  each added within 1 m. Told, never blocking.
+- **Checks** (`--checks`, worked out when asked): each performed check
+  (its report) of the main line against the branch's — *stale* (an object
+  the branch changed differs from what it ran on), *passing*, *failing*,
+  *newly failing*, *result not read* (the report keeps no count of
+  failures the page knows), *not on the branch*. Never *passing* by
+  default.
+- **Engineering impact** (`--impact`, worked out when asked): the
+  sections it touches solved before (its changed objects as at its
+  bases) and after, as for a diff ([engineering impact](#engineering-impact)).
+
+The page is worked out from the branch's own changes over its bases
+(nothing compared whole) and kept current with each command: the objects
+a command changed are read again, nothing else. A user who may not see
+some objects gets them counted (*3 objects you have no access to*), never
+named. The HTML file has no script and asks nothing from outside.
+
 ## Reviews
 
 ```bash
@@ -497,6 +567,24 @@ keeps no route histories: the page says so in red.
 | **Keep as a stage**, **Open again**, **Drop** | Its maker or an admin. A stage is compared and drawn but never merged (a temporary by-pass for the building time); a dropped branch keeps its project line until it is deleted. A merged branch stays merged. |
 | tag name (*by-pass built*), **Close the stage** | A stage built: its last revision tagged with that name, the branch dropped. |
 | **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. |
+| **What this branch changes…** | Opens the third part of the page, for this branch (below). |
+
+![The Routes page, its part What this branch changes: branch works on branch — the routes it covers and reaches and how route main is read; the objects by kind; the sections whose wire changes and the structures whose loads change; library; shared towers and circuits; its overlap with alternative; Compare the checks, Engineering impact and Save as HTML… (no check performed yet)](../images/project/versions-routes-changes.png)
+
+**What this branch changes** (the branch chosen; greyed out until one is)
+
+| Control | What it does, and what is kept |
+|---|---|
+| the heading, *Covers*, *Reaches*, *Merged already*, *Alignments touched*, *Merge group* | The routes, as [What this branch changes](#what-this-branch-changes) lists them; kept current with each command (nothing to press). |
+| *route …: live …* / *its main moved on …* / *changed by the branch …* / *merged already* | How each route the branch does not cover is read. A route behind its main is read live when you next **Work on it**. |
+| the table kind, added, changed, deleted, replaced; *n object(s) you have no access to*; *Structure … replaced by …* | Its objects by kind; the replacements found. |
+| **Show:** a button per structure changed (the first 24) | Selects the structure and brings the views to it on the line you work on. |
+| *n section(s) whose wire changes; m structure(s) whose loads change* | On hover: the first 40 of each. |
+| **Library**, **Shared towers and circuits**, **Overlaps with other open branches** | As the command line lists them. |
+| **Compare the checks** | The main line's performed checks against the branch's, in a table (report, check, main, branch, state). Worked out now; said to be stale after the next change. |
+| **Engineering impact** | The sections it touches solved before and after in the weather case shown (at most 200 sections, 10 s); stale after the next change. |
+| **Save as HTML…** | The page into one HTML file (with the checks if compared), where you choose. |
+| **Every object (n)** | Opens the list of every object with how it changed and its routes (the first 300; the HTML file lists all). |
 
 ### Merge a review and Revert a revision
 

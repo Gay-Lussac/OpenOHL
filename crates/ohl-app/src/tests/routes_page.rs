@@ -129,6 +129,24 @@ fn branches_over_routes_through_the_routes_page() {
     h.run_steps(8);
     h.get_by_label("issued for construction");
     h.get_by_label("Snapshots (1)");
+    // What the branch changes (R3): its page from the session, drawn.
+    let r = h.state_mut().ready().unwrap();
+    let page = r
+        .model
+        .session()
+        .unwrap()
+        .branch_page("works on branch")
+        .unwrap();
+    assert!(
+        page.objects.iter().any(|o| o.id == "T6"),
+        "{:?}",
+        page.objects
+    );
+    r.versions.routes.show_changes("works on branch");
+    h.run_steps(8);
+    h.get_by_label("Compare the checks").click();
+    h.run_steps(8);
+    h.get_by_label("Engineering impact");
     let r = h.state_mut().ready().unwrap();
     r.versions.routes.show_branch("works on branch", true);
     h.run_steps(8);

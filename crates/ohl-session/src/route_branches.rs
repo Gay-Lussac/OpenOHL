@@ -270,6 +270,17 @@ pub struct Overlaps {
     pub overlaps: Vec<Overlap>,
 }
 
+/// What [`Session::refresh_route_branch`] read live.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LiveRead {
+    /// The routes taken from their mains now.
+    pub live: BTreeSet<String>,
+    /// The objects taken.
+    pub objects: usize,
+    /// The routes behind their mains held at their base, with why.
+    pub held: BTreeMap<String, String>,
+}
+
 /// Two branches compared (alternatives).
 #[derive(Debug, Clone)]
 pub struct Comparison {
@@ -521,7 +532,10 @@ impl Session {
 
     /// The route trees of a branch's bases: per route, the base's tree
     /// (none: the route had no object then).
-    fn base_trees(&self, b: &RouteBranch) -> Result<BTreeMap<String, String>, SessionError> {
+    pub(crate) fn base_trees(
+        &self,
+        b: &RouteBranch,
+    ) -> Result<BTreeMap<String, String>, SessionError> {
         let mut out = BTreeMap::new();
         for (route, id) in &b.bases {
             out.insert(route.clone(), self.route_revision(id)?.tree);
@@ -541,7 +555,7 @@ impl Session {
 
     /// Per route of `routes`: what differs between tree `a` and tree `b`
     /// of the route (either missing: the empty tree).
-    fn route_diffs(
+    pub(crate) fn route_diffs(
         &self,
         routes: &BTreeSet<String>,
         a: &BTreeMap<String, String>,
@@ -983,6 +997,11 @@ impl Session {
         let at = self
             .branch_revision(&from)?
             .ok_or_else(|| refused(format!("\"{from}\" has no revision")))?;
+        // The routes it reads live brought to their mains first: their
+        // objects then agree with the mains' (no conflict on them).
+        if from == MAIN {
+            self.refresh_route_branch(user, name)?;
+        }
         let out = self.bring_in(user, &from, choices)?;
         let heads = self.heads_at(&*self.conn, &at, &Default::default())?;
         b.from = at;
@@ -991,6 +1010,116 @@ impl Session {
             b.merged.clear();
         }
         self.put_route_branch(name, b)?;
+        Ok(out)
+    }
+
+    /// Reads the routes branch `name` does not cover live (R2's question
+    /// 21, with R3): each route it neither covers, changed nor merged
+    /// whose main moved on since its base, and none of whose objects
+    /// changed there lies on a route held at its base, is taken from its
+    /// main as it is now into the branch's working state — one entry of
+    /// kind `live` in the log (not undone by undo), no revision — and its
+    /// base moves to its main's head. Called when the branch is worked on
+    /// ([`Session::checkout`]) and before it brings in. Returns the routes
+    /// read live now and those held at their base with why.
+    pub fn refresh_route_branch(
+        &mut self,
+        user: &str,
+        name: &str,
+    ) -> Result<LiveRead, SessionError> {
+        let mut out = LiveRead::default();
+        if !self.conn.route_histories() {
+            return Ok(out);
+        }
+        let mut b = self.route_branch(name)?;
+        if !matches!(b.state, BranchState::Open | BranchState::Stage) {
+            return Ok(out);
+        }
+        let Some(main) = self.branch_revision(MAIN)? else {
+            return Ok(out);
+        };
+        let mains = self.heads_at(&*self.conn, &main, &Default::default())?;
+        let changed = self.changed_routes_of(name, &b)?;
+        let all: BTreeSet<String> = mains.keys().chain(b.bases.keys()).cloned().collect();
+        let mut candidates: BTreeSet<String> = all
+            .iter()
+            .filter(|r| {
+                r.as_str() != MODEL
+                    && !b.covered.contains(*r)
+                    && !b.merged.contains(*r)
+                    && b.bases.get(*r) != mains.get(*r).map(|x| &x.0)
+            })
+            .cloned()
+            .collect();
+        for r in &candidates {
+            if changed.contains(r) {
+                out.held
+                    .insert(r.clone(), "changed by the branch".to_owned());
+            }
+        }
+        candidates.retain(|r| !changed.contains(r));
+        if candidates.is_empty() {
+            return Ok(out);
+        }
+        let bases = self.base_trees(&b)?;
+        let main_trees = crate::route_histories::tree_heads(&mains);
+        let diffs = self.route_diffs(&candidates, &bases, &main_trees)?;
+        // A route whose objects changed on main lie on a route held at its
+        // base too is held as well (its objects read one way only).
+        loop {
+            let held_routes: Vec<&String> =
+                all.iter().filter(|r| !candidates.contains(*r)).collect();
+            let wanted: BTreeSet<(Kind, String)> = candidates
+                .iter()
+                .flat_map(|r| diffs[r].objects.keys().cloned())
+                .collect();
+            let mut found: BTreeSet<(Kind, String)> = BTreeSet::new();
+            for r in held_routes {
+                for t in [bases.get(r), main_trees.get(r)].into_iter().flatten() {
+                    found.extend(self.stored_entries(t, &wanted)?.into_keys());
+                }
+            }
+            let before = candidates.len();
+            candidates.retain(|r| {
+                let shared = diffs[r].objects.keys().any(|k| found.contains(k));
+                if shared {
+                    out.held.insert(
+                        r.clone(),
+                        "shares objects with a route held at its base".to_owned(),
+                    );
+                }
+                !shared
+            });
+            if candidates.len() == before {
+                break;
+            }
+        }
+        if candidates.is_empty() {
+            return Ok(out);
+        }
+        let mut d = Differs::default();
+        for r in &candidates {
+            for (k, v) in &diffs[r].objects {
+                d.objects.insert(k.clone(), *v);
+            }
+        }
+        let keys: BTreeSet<(Kind, String)> = d.objects.keys().cloned().collect();
+        let (_, target) = self.partial_states(&d, None, None)?;
+        let list = candidates.iter().cloned().collect::<Vec<_>>().join(", ");
+        let note = format!("routes {list} read live from their mains");
+        self.with_line(name, |s| {
+            s.unit(|s| {
+                s.set_working_on_as(user, &target, &keys, &note, "live")?;
+                for r in &candidates {
+                    if let Some((id, _)) = mains.get(r) {
+                        b.bases.insert(r.clone(), id.clone());
+                    }
+                }
+                s.put_route_branch(name, b)
+            })
+        })?;
+        out.objects = keys.len();
+        out.live = candidates;
         Ok(out)
     }
 
@@ -1056,10 +1185,41 @@ impl Session {
             deleted: BTreeSet::new(),
             objects,
         };
-        for w in work.routes.values() {
-            c.added.extend(w.added.iter().cloned());
-            c.changed.extend(w.changed.iter().cloned());
-            c.deleted.extend(w.deleted.iter().cloned());
+        // Object by object (R3): an object only joining or leaving a
+        // route is no change of it; its values at the bases and at the
+        // head read from their route trees.
+        let keys: BTreeSet<(Kind, String)> = work
+            .routes
+            .values()
+            .flat_map(|w| w.keys().cloned())
+            .collect();
+        let Some(head) = &work.head else {
+            return Ok(c);
+        };
+        let b = self.route_branch(name)?;
+        let bases = self.base_trees(&b)?;
+        let heads = crate::route_histories::tree_heads(&self.heads_at(
+            &*self.conn,
+            head,
+            &Default::default(),
+        )?);
+        let at = |trees: &BTreeMap<String, String>| -> Result<crate::trees::Found, SessionError> {
+            let mut out = BTreeMap::new();
+            for (r, t) in trees {
+                if !b.merged.contains(r) {
+                    out.extend(self.stored_entries(t, &keys)?);
+                }
+            }
+            Ok(out)
+        };
+        let (was, now) = (at(&bases)?, at(&heads)?);
+        for k in keys {
+            match (was.get(&k), now.get(&k)) {
+                (None, Some(_)) => c.added.insert(k),
+                (Some(_), None) => c.deleted.insert(k),
+                (Some(x), Some(y)) if x != y => c.changed.insert(k),
+                _ => false,
+            };
         }
         Ok(c)
     }

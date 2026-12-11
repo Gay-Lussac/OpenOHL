@@ -184,7 +184,7 @@ pub(crate) type Members = HashMap<Key, BTreeSet<String>>;
 
 /// The routes of the sections of each electrical system and of each
 /// circuit (by circuit name), the sections' routes given by `section`.
-type BySystem = (
+pub(crate) type BySystem = (
     HashMap<String, BTreeSet<String>>,
     HashMap<String, BTreeSet<String>>,
 );
@@ -285,6 +285,28 @@ pub(crate) fn membership(
         out.insert((*kind, id.clone()), routes);
     }
     out
+}
+
+/// The routes of one object of `line` (`key`, value `o`) as [`membership`]
+/// counts them (empty: the model's own history); the systems' and
+/// circuits' routes made in `made` when first needed (R3's page).
+pub(crate) fn routes_of_object(
+    line: &Line,
+    key: &Key,
+    o: &Object,
+    route_of: &RouteOf<'_>,
+    made: &mut Option<std::rc::Rc<BySystem>>,
+) -> BTreeSet<String> {
+    if key.0 == Kind::Library {
+        return BTreeSet::new();
+    }
+    let mut systems = || {
+        made.get_or_insert_with(|| {
+            std::rc::Rc::new(by_system(line, &|id| route_of.of(Kind::Section, id)))
+        })
+        .clone()
+    };
+    object_routes(key.0, &key.1, o, route_of, &mut systems)
 }
 
 /// The structures and sections an annotation's anchors name.

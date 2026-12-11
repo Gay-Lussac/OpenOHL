@@ -12994,9 +12994,68 @@ or three, L four or more. The phases, in order:
             rights on branches and R5's server part: kept so? —
             **Recommended:** yes; R4 decides who may make, widen and merge
             a branch over routes, R5 sends them.
-      - [ ] R3 What this branch changes (M): the page from the rows, its
+        **Decision (2026-12-11):** "Unless it's very critical go ahead
+        with recommendations" — question 28 as recommended: the nine
+        operations stay refused on a network's server and the Routes page
+        only reads when joined, until R4 and R5.
+      - [x] R3 What this branch changes (M): the page from the rows, its
         updates, impact and checks on demand, HTML and JSON; the targets of
-        item 5.
+        item 5. **Built 2026-12-11** (in active development, not approved
+        yet; [decision log](docs/development/decisions.md#2026-12-11-built-r3-of-the-versions-per-route-what-this-branch-changes-o17),
+        [user guide](docs/user-guide/versions.md#what-this-branch-changes)):
+        `ohl_session::branch_page`; `ohl project branch-summary` (text,
+        `--json`, `--html`, `--checks`, `--impact`) and the third part of
+        the Routes page. Routes covered, reached and how each other route
+        is read; merge groups; objects added, changed, deleted, replaced
+        by kind; sections whose wire changes, structures whose loads
+        change; library files and the entries used; shared towers;
+        circuits; overlaps; the checks of main against the branch's
+        (stale, passing, failing, newly failing, result not read) and the
+        engineering impact when asked. Kept current per command (the
+        objects a command changed read again). With it: **21** the routes
+        not covered read live when the branch is worked on and before it
+        brings in (one log entry of kind `live`, bases moved on; a route
+        the branch changed stays at its base until brought in); **24** the
+        overlap index kept per command, equal to the overlaps worked out
+        when asked (tested on random edits); **27** the model's own
+        history kept in every merge group (on the safe side; the page now
+        names the library entries the changed objects use). What a branch
+        changed is read object by object (an object only joining or
+        leaving a route is no change of it). Measured at 12 000 pylons
+        ([performance](docs/development/performance.md#versions-per-route-r3-what-this-branch-changes-2026-12-11)):
+        the page kept 1.5 ms, made whole 105 ms (1 000 structures
+        committed; target 50 ms not met), brought up to date after a
+        command 1.5 ms p50 in a row (target 1 ms not met), the overlap
+        index 1.9 ms (target 5 ms met).
+        **Open questions (R3, 2026-12-11)**, each with a recommendation:
+        29. The page made whole takes 105 ms with 1 000 objects committed
+            (target 50 ms); it is made whole only on opening, commit,
+            bring in, merge and the live reading, and read kept in 1.5 ms
+            otherwise. Accept, or make its sections and structures part
+            lazy (shown on demand)? — **Recommended:** accept; measured
+            again in R8.
+        30. The page brought up to date after a command takes 1.5 ms (p50,
+            p95 5.7 ms; the command itself 16 ms); target 1 ms? —
+            **Recommended:** accept (under a tenth of the command); the
+            first command after the page was made whole reads the base
+            trees' nodes (7 ms).
+        31. Reading routes live changes the branch's working state (one
+            log entry, no revision): the branch then has changes not
+            committed, and a merge asks for a commit first. Keep (nothing
+            written for the designer), or commit the live reading as its
+            own revision? — **Recommended:** keep; the next commit carries
+            it, and Undo never takes it back.
+        32. The model's own history in every merge group (question 27,
+            kept): narrow it to the routes whose objects use a changed
+            library entry once R4's rights on branches are built? —
+            **Recommended:** keep until R4; a line setting reaches every
+            route, and a narrower group needs every object's library
+            references read on each merge.
+        33. A check report whose failures the page cannot count (a
+            plugin's own result format) is shown as *result not read*:
+            a common failure count in the plugin interface's reports? —
+            **Recommended:** ask with the next plugin-interface change
+            (core); until then *result not read*, never *passing*.
       - [ ] R4 Rights on branches (M): the branch scope and target, the
         cap, widening, approvals per route, audit, property tests, the
         security review's section.

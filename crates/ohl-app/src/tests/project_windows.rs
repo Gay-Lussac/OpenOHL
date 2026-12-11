@@ -663,6 +663,28 @@ fn project_windows_rendered_for_review() {
             crate::versions::TITLE,
         );
     }
+    // The Routes page's What this branch changes (R3): the branch's page,
+    // its checks compared.
+    if wanted("versions-routes-changes") {
+        let mut h = build("versions-routes-changes");
+        {
+            let r = h.state_mut().ready().unwrap();
+            super::routes_page::route_work(r);
+            r.versions.show_page(crate::versions::Page::Routes);
+            r.versions.routes.show_changes("works on branch");
+        }
+        h.run_steps(8);
+        if let Some(n) = h.query_by_label("Compare the checks") {
+            n.click();
+            h.run_steps(8);
+        }
+        save(
+            &mut h,
+            &dir,
+            "versions-routes-changes",
+            crate::versions::TITLE,
+        );
+    }
     // The Plugin manager's two questions.
     for (name, title) in [
         ("remove-plugin", "Remove the plugin?"),
