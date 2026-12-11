@@ -696,7 +696,11 @@ fn library_pins_per_route() {
         "the network keeps the route's pins"
     );
     let went: Vec<bool> = serde_json::from_value(stats()["pins_in_place"].clone()).unwrap();
-    assert_eq!(went.last(), Some(&false), "the wire in use changed: at large");
+    assert_eq!(
+        went.last(),
+        Some(&false),
+        "the wire in use changed: at large"
+    );
     let line = Session::open_on(Box::new(net.store(&a).unwrap()), &a)
         .unwrap()
         .export();
@@ -733,7 +737,11 @@ fn library_pins_per_route() {
         assert_eq!(e.len(), 1, "{e:?}");
         assert_eq!(e[0].entry, "spare-wire");
         let went: Vec<bool> = serde_json::from_value(stats()["pins_in_place"].clone()).unwrap();
-        assert_eq!(went.last(), Some(&true), "no entry in use changed: in place");
+        assert_eq!(
+            went.last(),
+            Some(&true),
+            "no entry in use changed: in place"
+        );
     } else {
         eprintln!("no model of two routes: the steps of two routes left out");
     }

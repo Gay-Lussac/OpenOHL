@@ -155,9 +155,7 @@ pub(crate) fn library_entry(v: &Value) -> Option<(String, String, String)> {
 
 /// The route library entries among `objects` ([`country::RouteEntry`]),
 /// in the order of their ids.
-fn route_entries_of(
-    objects: &BTreeMap<(Kind, String), Object>,
-) -> Vec<country::RouteEntry> {
+fn route_entries_of(objects: &BTreeMap<(Kind, String), Object>) -> Vec<country::RouteEntry> {
     objects
         .range((Kind::Library, country::ROUTE_ENTRY_PREFIX.to_owned())..)
         .take_while(|((k, id), _)| *k == Kind::Library && country::is_route_entry_id(id))
@@ -2975,10 +2973,10 @@ impl Session {
                 ..
             } if !country::is_route_entry_id(id)
                 && value
-                .get("kind")
-                .and_then(Value::as_str)
-                .zip(value.get("name").and_then(Value::as_str))
-                .is_none_or(|(k, n)| !safe_library_name(k, n)) =>
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .zip(value.get("name").and_then(Value::as_str))
+                    .is_none_or(|(k, n)| !safe_library_name(k, n)) =>
             {
                 return Err(refused("a library file needs a kind and a plain file name"));
             }

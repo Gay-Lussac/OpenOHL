@@ -530,6 +530,9 @@ pub fn renamed_entry(file: &str, text: &str, entry: &str, id: &str) -> Result<St
     Err(format!("{file} holds no entry {entry}"))
 }
 
+/// Library files by kind: kind → (file name, text).
+pub type FilesByKind = BTreeMap<String, Vec<(String, String)>>;
+
 /// The entries of the routes' library sets that differ from the model's
 /// (C3's question 16): for each route and each kind it is pinned to a
 /// release of its own (`routes`: route → kind → the release's files),
@@ -539,8 +542,8 @@ pub fn renamed_entry(file: &str, text: &str, entry: &str, id: &str) -> Result<St
 /// model's files hold at the same version is the model's (not stored
 /// again). In the order of their ids.
 pub fn route_entries(
-    model: &BTreeMap<String, Vec<(String, String)>>,
-    routes: &BTreeMap<String, BTreeMap<String, Vec<(String, String)>>>,
+    model: &FilesByKind,
+    routes: &BTreeMap<String, FilesByKind>,
 ) -> Result<Vec<RouteEntry>, String> {
     let mut out: BTreeMap<String, RouteEntry> = BTreeMap::new();
     for (route, kinds) in routes {
@@ -780,7 +783,8 @@ diameter = "12 mm"
             [("cables".to_owned(), vec![(file.clone(), CABLES.to_owned())])].into();
         // Release 2: a heavier, b the same, c new. Release 3: a as in 2, b
         // changed.
-        let r2 = CABLES.replace("10 mm", "11 mm") + "\n[[cable]]\nid = \"c\"\ndiameter = \"9 mm\"\n";
+        let r2 =
+            CABLES.replace("10 mm", "11 mm") + "\n[[cable]]\nid = \"c\"\ndiameter = \"9 mm\"\n";
         let r3 = CABLES.replace("10 mm", "11 mm").replace("12 mm", "14 mm");
         let pinned = |text: &str| -> BTreeMap<String, Vec<(String, String)>> {
             [("cables".to_owned(), vec![(file.clone(), text.to_owned())])].into()
@@ -809,7 +813,11 @@ diameter = "12 mm"
         );
         let sets = crate::route_libraries_from(&out);
         let held: Vec<Vec<String>> = sets.sets.iter().map(|s| s.routes.clone()).collect();
-        assert_eq!(held, vec![v(&["A", "B"]), v(&["C"])], "routes pinned alike: one set");
+        assert_eq!(
+            held,
+            vec![v(&["A", "B"]), v(&["C"])],
+            "routes pinned alike: one set"
+        );
         assert_eq!(sets.of_route("D"), 0, "a route on the model's release");
         assert_eq!(sets.sets[0].entries["cables"]["a"], out[0].qualified());
         // The engine's file: the entry under its qualified id, alone.

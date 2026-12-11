@@ -3774,7 +3774,7 @@ keeps them equal to what the exporter writes):
 |---|---|---|---|
 | Line file `*.ohl.json` | JSON, `ohl_line::Line` (serde; unknown fields refused) | one line | [Line files](../user-guide/line-file.md) |
 | OHL XML | XML, namespace `urn:openohl:ohl-line:1`, schema `docs/schema/ohl-line.xsd` | the same content as the line file, lossless round trip (`crates/ohl-io/src/ohlxml.rs`): objects are elements, plain values attributes named like the JSON keys, points `x`/`y`/`z` attributes | [OHL XML schema](../schema/ohl-line.md) |
-| Project file `*.ohl` | SQLite (ADR-0004), session schema 8 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
+| Project file `*.ohl` | SQLite (ADR-0004), session schema 9 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
 | Libraries | TOML directories | see above | — |
 | Plugin settings `settings.toml` (in the user's plugin folder, the line application's data folder `plugins/` — storage id "OLS CAD", kept from before OpenOHL) | TOML, `ohl_plugins::PluginSettings` (unknown fields refused) | `folders` (plugin folders used in place), `disabled` (plugin names turned off), since 2026-10-26 `allowed` (`[allowed."name@version"]`: `unsandboxed = true` for a Python plugin, `seconds`, `memory-mib` for a WebAssembly plugin's larger limits — what the user allowed in the plugin manager, `ohl_plugins::Consent`; written only when something is allowed, so a file without it reads as before); read and written by `ohl-design` and `ohl-structure` alike |
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
@@ -3859,7 +3859,7 @@ themselves.
 `ohl-design`, `ohl-structure`, the `ohl project …` commands that change it,
 the server) does, in this order:
 
-1. A file whose `session_schema` is higher than 8 (or not a number) is
+1. A file whose `session_schema` is higher than 9 (or not a number) is
    **refused before anything in it changes**.
 2. `PRAGMA journal_mode = WAL`; `ols_meta`, `session_user`, `model_object`
    and `oplog` made when missing.
@@ -3876,7 +3876,7 @@ the server) does, in this order:
    (`lines::migrate_descriptions`).
 5. `grid_size` written when missing (256 m, `Grid::DEFAULT_SIZE`; fixed
    for the project from then on).
-6. `session_schema` written (a new file) or raised to 8 (an older one).
+6. `session_schema` written (a new file) or raised to 9 (an older one).
    From then on **an older program refuses the file**, whatever was done
    in it.
 7. `versions::init`: the branch `main` and `vc_head` = `branch:main` when
@@ -4230,6 +4230,42 @@ One row per object of a project line — or, for a line kept as differences (sch
 
 `model_object` rows of kind `library`, id `kind/name`, JSON `{"id",
 "kind", "name", "text"}`: the project line's library files: `kind` `cables`, `structures`, `insulators`, `weather`, `loadcases`, `objects` (`project.ohlload`, the project's point and spread load types), `phase-distance` (an admin's copy of a `.ohlpd`), `rules` (`.ohlr`), `galloping` (`.ohlg`), `ambient` (`.ohlta`), `costs` (`.ohlcost`), `poles` (`.ohlp`), `femodels` (`.ohlfe`), `sections` (`.ohlsec`, the cross-section library), `bolts` (`.ohlb`, the bolt libraries; 2026-11-02), `field-plans` (`.ohlfp`, the [field plan templates](#field-plan-template); 2026-11-02; in `field-plans/` of the working copies; also the Buildings (fields) window's setup: project setting `app.building_fields.<line>` — JSON `plugin`, `preset`, `parameters`, `plan`, since 2026-11-03 `building_classes` / `ground_classes` (point cloud classes ticked; absent: the plugin's roles), `building_codes` / `ground_codes` (survey codes ticked); the keys of 2026-11-02 `currents`, `earth_wires`, `towers`, `ground`, `out` are no longer read), `sheet-templates` (`.ohlsheet`, the drawings' sheet templates with their images embedded; 2026-10-20), `plugin-preset-edits` (`<plugin>.toml`, format `ohl-plugin-preset-edits` version 1: `plugin`, `[[edit]]` `item` — `rules:<preset>`, `weather:<preset>`, `sheet:<template>` —, `path` (keys; an array-of-tables element `name=<its name>`, else `#k`), `original` and `value` (TOML values: the plugin's when changed, the project's), `note?`: the project's values of a plugin's presets, applied when the presets and the plugin's sheet templates are read, `crate::preset_edits` in the app; 2026-10-25), `loads` (`*.loads.csv`: values typed over a structure's load table in the structure application, per structure type and per placed structure, [below](#structure-load-cases-load_case-ohlslc)); each project line has its own (a new line starts with those of the line it is made from); changed as logged commands (`put_library_file`, `delete_library_file`: undone as any change; `keep_library_files`: what the program does on its own — files next to the project copied in when it opens, an older form converted — logged as `library`, not undone by Undo); by the "library" edit grant; revisions keep them apart (`State::libraries`). Schema 3 kept them in a `library_file(kind, name, time, user, text)` table shared by all lines: copied into every line when the project opens, the table dropped (schema 2 kept frozen lines in `line_snapshot`: made lines, the table dropped; new files have neither table). When the project opens, the app copies in the kinds it lacks from next to the project (never the shipped libraries; `poles`, `femodels`, `loads` from its structure folder; `sections` from the `Sections/` folder next to it, else the files next to it; `bolts` from `Bolts/` in its structure folder) and writes each line's files to a working folder (`poles`, `femodels`, `loads` next to the `structures`; `bolts` in `structures/Bolts/`, where `BoltLibrary::beside` finds them for OHL-Structure and the structure checks — `ohl_app::model::library_folder`, the CLI's `PROJECT_LIBRARY_KINDS` alike; `sections` in its own folder), which it reads from then on; File › Export › Libraries writes the same folders (bolts in `structures/Bolts/`). Bolt libraries imported in OHL-Structure into `Bolts/` beside a working structure file are stored back (`structure_app::LIBRARY_EXTENSIONS` has `ohlb`; that folder is watched).
+
+#### A route's library entries (session schema 9, 2026-12-11)
+
+O17, C3's question 16 (built 2026-12-11, in active development, not
+approved yet): a route of a country server's model may be pinned to
+releases of its own of the wires, structure types and insulator
+assemblies (`ohl_session::country::ROUTE_KINDS`; the other kinds stay the
+model's, every route alike). Its **library set** is the model's library
+files with the entries of its releases that differ laid over them. Each
+entry that differs is kept **once** — whichever routes hold it at that
+version — as a `model_object` row of kind `library`:
+
+| Field | Meaning |
+|---|---|
+| id | `route:KIND/FILE#ENTRY@VERSION16` (`country::route_entry_id`) |
+| `kind`, `file`, `entry`, `version` | the library kind, the release's file it is in, its id and its version (`country::version_of`, SHA-256 of its values written canonically) |
+| `text` | a file holding that entry alone (`country::only_entry` of the release's file: its header kept) |
+| `routes` | the routes whose set holds it, sorted |
+
+An entry a route's release holds at the model's version is not stored
+(the model's file holds it). The rows carry no `name`: they are never
+read as library files (`Session::library_files`, the library windows,
+the use index). Routes holding the same entries make one set (routes
+pinned alike share it; `ohl_session::route_libraries_from`). The engine
+reads each entry under a **qualified id** `ENTRY__VERSION12`
+(`country::qualified_id`) from a file of its own named
+`STEM__VERSION12.EXT` beside the model's files
+(`Session::engine_library_files`: OHL-Design's working copies, the
+command line's, the server's packages), and the line knows which route
+takes which entries (`Line::route_libraries`, not stored in the line
+file: made from these rows when the line is read). The rows change only
+with the pins (`Session::library_pins_update_with`, one log entry of kind
+`library_pins`; a user's command putting or deleting one is refused) and
+always the whole way (the line made again). **An older program refuses
+a project of schema 9** — it would solve those routes with the model's
+entries; nothing in an older project changes when it opens (it has none).
 
 #### How project lines, revisions and the log fit together
 
@@ -5317,6 +5353,7 @@ lib_request    (id bigserial PRIMARY KEY, kind text, file text, -- file: the net
                 line_id text REFERENCES line, branch text,   -- where its requester uses it
                 released text)                               -- the release it came in
 line.library_pins                                            -- kind → release (jsonb)
+net_meta 'route_library_pins'                                -- model → route → kind → release (JSON; C3's question 16, no schema step)
 line.built                                                   -- pinned; moved only by who
                                                              -- reviews the whole line
 net_meta library_rev                                         -- each library change adds one
@@ -5574,6 +5611,15 @@ nothing hidden, the users' presence and the soft locks (`peers`,
 and an error naming an object its user may not see is "refused: it
 touches objects you have no access to (ask a network admin)". A client
 whose rights changed gets a `notice` and is let go (it joins again).
+
+O17, C3's question 16 (2026-12-11; no protocol step, fields added and
+left out when empty): `update_library_pins` takes `route`? (that route's
+own pins: its library set, the kinds a route pins only) and
+`library_pins` carries `route`? (its `pins` are then the route's after,
+whole) and `entries` (`[id, entry or null]`: the route library entries
+put or removed, [above](#a-routes-library-entries-session-schema-9-2026-12-11)).
+In place (question 20's rule) where the model's files changed change no
+entry in use and every route entry changed is a wire no element uses.
 
 Phase 9 (2026-11-20): two operations (`op`, in `request_on` and
 `change`), no new message — `update_library_pins` (`kinds`, `release`?:

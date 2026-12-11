@@ -2616,10 +2616,17 @@ impl NetHost {
             .ok_or_else(|| format!("the network has no line {code}"))?;
         let kinds = (!kinds.is_empty()).then_some(kinds);
         let plan = match route {
-            Some(r) => {
-                ohl_store_pg::library::plan_route_pins(&self.net, &mut m.session, code, r, kinds, release)
+            Some(r) => ohl_store_pg::library::plan_route_pins(
+                &self.net,
+                &mut m.session,
+                code,
+                r,
+                kinds,
+                release,
+            ),
+            None => {
+                ohl_store_pg::library::plan_pins(&self.net, &mut m.session, code, kinds, release)
             }
-            None => ohl_store_pg::library::plan_pins(&self.net, &mut m.session, code, kinds, release),
         }
         .map_err(|e| e.to_string())?;
         // C2: a built route's pins move only by whoever may review it

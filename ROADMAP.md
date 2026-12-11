@@ -12036,7 +12036,7 @@ or three, L four or more. The phases, in order:
             route whose own set holds another value of it
             (`Session::with_locked_followed`; tested on the server).
         - **Not built yet**: pins and library sets per route (new question
-          16 below), the model read again after a command not kept and
+          16 below; built in part 2f), the model read again after a command not kept and
           Update library pins as a route's (new question 17), the fields'
           envelope (new question 18; 9 needs nothing built).
         - **Part 2b built 2026-12-10** (in active development, not
@@ -12117,6 +12117,45 @@ or three, L four or more. The phases, in order:
           but recommendation 2's; not kept, the program as before
           (question 23); a trace and a benchmark in `ohl-synth`
           ([performance](docs/development/performance.md#c3-part-2e-the-cases-solved-afresh-after-a-parameter-change-2026-12-11)).
+        - **Part 2f built 2026-12-11** (in active development, not
+          approved yet; question 16;
+          [theory](docs/theory/route-parameters.md#library-sets-per-route),
+          [user guide](docs/user-guide/library-editors.md#library-sets-per-route),
+          [decision log](docs/development/decisions.md#2026-12-11-built-c3-part-2f-library-pins-and-library-sets-per-route-question-16-o17)):
+          **library pins per route** — a route pinned to releases of its
+          own of the wires, structure types and insulator assemblies
+          (`ohl network library update-pins --line CODE --route ROUTE`, the
+          server's Update library pins asked for one route; the network
+          keeps the routes' pins, `net_meta` `route_library_pins`, no
+          network schema step; a kind pinned to the model's release takes
+          the model's again; the other kinds stay the model's, refused);
+          its **library set** the model's files with the entries of its
+          releases that differ laid over them, each such entry kept
+          **once** as a `library` object naming its routes (**session
+          schema 9**; routes pinned alike share one set; the model's pins
+          moving lay the pinned routes' entries over its files again);
+          in place under question 20's rule where every entry changed is
+          a wire no element uses. **The solvers and check windows**: a
+          route's library set is part of its parameter set, so each set is
+          solved on its part of the line and a section of several sets
+          under each, the checks keeping the worst, as for the parameters;
+          under a set its sections and jumpers read their wires under the
+          set's qualified ids (`ENTRY__VERSION12`, files beside the
+          model's); a structure takes its type and insulator assemblies
+          from the set of its first route that differs (NOT ON THE SAFE
+          SIDE where its routes' sets hold different versions of them, and
+          where a route's wires are read by id beside the solve: questions
+          24 and 26). **The library windows** (the same menu): the wire,
+          insulator and structure type pages list the routes' own entries
+          under the files, a route chosen there, an entry several routes
+          share on one line naming them. Tested: a set no route takes and
+          one set on every route solve as the line read alone with the
+          model's or the route's release, bit for bit; random routes on a
+          set of heavier wires solve each section as the whole line read
+          alone with its governing set's release; the entries kept once
+          and shared by routes pinned alike (session, and on the server
+          with the model compared with the model read again after each
+          step). Measured: at 12 000 pylons a commit 382 ms with two library sets against 376 ms with one, the routes' entries put in 1.08 s, a whole solve 27.7 s against 29.3 s (each set on its part, 8 909 of 50 936 sections under both; one run on a shared machine) ([performance](docs/development/performance.md#c3-part-2f-library-sets-per-route-2026-12-11)).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12180,6 +12219,15 @@ or three, L four or more. The phases, in order:
             own part after part 2b: until then Update library pins stays
             the model's (every route pinned alike, one library set), as
             today: it only keeps routes from differing.
+            **Decision (2026-12-11):** "Yes but it should be reachable from
+            the same menu and shared entries should be only one line." —
+            taken as recommended with two conditions: **the same menu** (a
+            route's library set reached from the library windows of today,
+            the route chosen there, not from a separate place) and
+            **shared entries one line** (an entry several routes' sets
+            share, the same id and version, shown and stored once, naming
+            the routes that use it; only entries that differ appear per
+            route). Built in part 2f (above).
         17. **The model read again after a command not kept and Update
             library pins** (C1's question 3: 2.4 s and 2.2 s held at 12 000
             pylons): a command kept in memory but not in the database (its
@@ -12326,6 +12374,44 @@ or three, L four or more. The phases, in order:
         **Decision (2026-12-11):** "Unless it's very critical go ahead
         with recommendations" — question 23 taken as recommended: the
         cases stay brought up to date (nothing to build).
+        24. **A route's wires read by id beside the solve** (part 2f).
+        The solves take a route's own wires (each set's sections and
+        jumpers read under the set's qualified ids), but what reads a
+        wire's values by its id from the model's line — the wind and ice
+        on the wires in the structure loads, thermal ratings, the bill of
+        materials, the tables, the section's properties — takes the
+        model's version (NOT ON THE SAFE SIDE note in the structure loads
+        and the wire clearances where a route's set holds wires).
+        **Recommended:** one function giving a section's and a jumper's
+        wire as its governing set reads it (`Line::section_cable`), taken
+        by those readers (about 40 places, no change of a result where
+        every route takes the model's library), tested per reader against
+        the line read alone with the route's release.
+        25. **Cases and the other kinds per route.** A route pins only
+        the wires, structure types and insulator assemblies; the weather
+        and load cases, rules and the other kinds stay the model's (a
+        route's pins refuse them). Taking a route's weather and load cases
+        needs the case a check window chooses taken per set (by name and
+        file, its mirror and the section's own groups kept) and the load
+        cases per structure's set. **Recommended:** keep them the model's
+        until a real network pins cases per route; then the weather cases
+        first, as their own part.
+        26. **A structure on routes of different type versions.** A
+        structure on routes whose sets hold different versions of its type
+        or of an insulator assembly it names is resolved under the set of
+        its first route that differs (NOT ON THE SAFE SIDE, named in the
+        checks' notes). **Recommended:** resolve such a structure under
+        each version in the set's own solve (each set's part resolving
+        its structures with the set's libraries, the worst kept as for the
+        parameters), measured on a network where it happens; until then
+        the note.
+        27. **The routes' pins in OHL-Server's admin window.** Its library
+        pins view plans and moves the model's pins only; a route's pins
+        move through the command line and the server's
+        `update_library_pins` with a route. **Recommended:** a route
+        chooser in that view (the plan for one route, the routes' pins
+        listed with the model's, an entry several routes share on one
+        line), as a small part of its own.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own

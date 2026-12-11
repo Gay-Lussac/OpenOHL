@@ -54,7 +54,9 @@ pub fn route_entry_lines(
     }
     out.into_iter()
         .map(|((id, q), routes)| {
-            let version = q.rsplit_once("__").map_or(String::new(), |(_, v)| v.to_owned());
+            let version = q
+                .rsplit_once("__")
+                .map_or(String::new(), |(_, v)| v.to_owned());
             (id, version, routes)
         })
         .collect()
@@ -82,12 +84,12 @@ fn route_sets_ui(
     let all = route_entry_lines(line, k, None);
     let own: usize = libs.sets.iter().map(|s| s.routes.len()).sum();
     egui::CollapsingHeader::new(format!(
-        "Library sets per route — {own} route{} pinned to releases of {} own, {} entr{} of {kind}          apart from the files above",
+        "Library sets per route — {own} route{} pinned to releases of {} own, {} {} \
+         apart from the files above",
         if own == 1 { "" } else { "s" },
         if own == 1 { "its" } else { "their" },
         all.len(),
-        if all.len() == 1 { "y" } else { "ies" },
-        kind = kind.library_name().to_lowercase()
+        if all.len() == 1 { "entry" } else { "entries" },
     ))
     .id_salt(("route-sets", k))
     .default_open(true)
@@ -117,7 +119,11 @@ fn route_sets_ui(
                 });
             ohl_ui::tool_window::question(
                 ui,
-                "A route pinned to releases of its own (Update library pins of a route, on                  the network's server) reads the entries listed here instead of the model's of                  the same id; every other entry it reads from the files above. An entry several                  routes hold at the same version is one line naming them. The model's files                  are edited above; a route's entries move only with its pins.",
+                "A route pinned to releases of its own (Update library pins of a route, on \
+                 the network's server) reads the entries listed here instead of the model's of \
+                 the same id; every other entry it reads from the files above. An entry several \
+                 routes hold at the same version is one line naming them. The model's files \
+                 are edited above; a route's entries move only with its pins.",
             );
         });
         let lines = route_entry_lines(line, k, route.as_deref());
@@ -155,9 +161,8 @@ pub fn is_route_entry_file(path: &Path) -> bool {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    stem.rsplit_once("__").is_some_and(|(_, v)| {
-        v.len() == 12 && v.bytes().all(|b| b.is_ascii_hexdigit())
-    })
+    stem.rsplit_once("__")
+        .is_some_and(|(_, v)| v.len() == 12 && v.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// A kind of library.
