@@ -951,8 +951,23 @@ pub fn hinged_post_loads(
 /// The loads on every fixed post of `line` in weather case `case`, the
 /// sections solved there as `shapes`; jumpers ending at a post's top are
 /// solved for their clamp moments (and, where no section ends there, their
-/// end forces) with `library`'s cables.
+/// end forces) with `library`'s cables. With the line's lookups open (O17,
+/// item 14's question 31, 2026-12-11: each jumper's sections and its cut's
+/// key found through them, not searched through the whole line; the same
+/// results).
 pub fn post_loads(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+) -> Vec<PostLoad> {
+    crate::lookups::indexed(line, Some(library), || {
+        post_loads_open(line, library, case, shapes)
+    })
+}
+
+/// [`post_loads`] with the lookups open.
+fn post_loads_open(
     line: &Line,
     library: &ohl_cables::Library,
     case: &WeatherCase,
