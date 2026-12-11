@@ -8,6 +8,54 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: the code made easier to read, duplicates shared)
+
+**Decision (2026-12-11):** "start a review of the code that makes it more
+readable and removes duplicated functions if any. just to have the work
+made easier", then "go ahead with duplicates removal" and "the quality of
+the code and it's speed of execution still matter more than producing it
+at an excessive rate".
+*Built (2026-12-11):* behaviour-preserving only: no result, file, text
+shown or plugin interface changed (the validation benchmarks the same
+apart from their times, the bill of materials byte for byte, every test
+of the crates touched passing in the same number, the docs pictures
+rendered the same). Where two copies differed in anything — a string, a
+folder name, a check — both stay.
+
+- The command line's tests share `crates/ohl-cli/tests/common/mod.rs`
+  (the root, the example line's files, running `ohl`); OHL-Design's
+  window tests share `gpu`, the controls list and the user-guide checks
+  in `crates/ohl-app/src/tests.rs`; the session's tests
+  `own_structure` in `shared_tests.rs`.
+- Large inline tests moved to their own files beside the code
+  (`ohl-drawing/src/lib_tests.rs`, `ohl-io/src/import_into_tests.rs`
+  and `codes_tests.rs`, `ohl-structures/src/structures_tests.rs`,
+  `ohl-app/src/ground_lines_unit_tests.rs`).
+- Local copies of `ohl_core::geometry::vec3::dist` (the same formula,
+  bit for bit) and of the structure editor's `round3` call the one
+  helper; the two KML writers share one escape (`ohl-io`'s `xml::text`,
+  which escapes four characters; `xml::escape` escapes more and stays).
+- `ohl-ui` holds the tick menus' shortened button text
+  (`ohl_ui::menus`); both applications include one build-id function
+  (`tools/build_id.rs`) ([UI shared](ui-shared.md)).
+- The field windows share `tick_sections` (tests); OHL-Design's version
+  windows one `weak` label, the load case and group windows one
+  `first_ids`.
+- The benchmarks of the command line share `bench_util` (`ms`, `err`,
+  `move_all`); OHL-Server's sign-in, OpenID and test provider one
+  base64url (`base64::encode_url`), one loopback check, one URL check
+  and one fragment escape.
+
+Not done, for a decision: the code plugins' checks written alike in
+asce10 and sia263 work on each plugin's own types (a bolt group, a
+member's design data) and call code-specific checks, so sharing them
+needs traits over both codes; their WebAssembly bindings stay in each
+plugin. The bill of materials, spotting and staking windows' background
+runs behave differently from `Job` (a new run replaces one under way),
+so they stay. Helpers a new `ohl-core` function would serve (trimmed
+numbers, base64, TOML quoting, finding OHL-Structure) and the paused
+joint layout and member sizing are left as they are.
+
 ## 2026-12-11 (built: the tables' copy and paste with a spreadsheet)
 
 The order decided 2026-11-14 puts the tables' copy, columns and paste
