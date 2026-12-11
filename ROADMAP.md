@@ -36,7 +36,7 @@ Guiding principles:
 - [Next, in order](#next-in-order-decided-2026-11-19): the order decided 2026-11-19 across both applications
 - [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
 - [Part B — OHL-Structure (the structures)](#part-b--ohl-structure-the-structures): open O4, O7, O8, O10, O12, O19–O21, O44, O45, O49; U1, U2, U4–U6 (done: O5, O6); structure analysis, structures in their own axes, structure–line interaction
-- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
+- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
 
 The phases below record what is built. Phases map to GitHub milestones;
 each bullet becomes one or more issues labelled by module (`module:*`).
@@ -13820,6 +13820,52 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    security case can write `subconductors = k` (format documented). The
    dynamic impact of a subconductor letting go stays the code's factor.
    **Recommendation:** nothing to do now.
+> **Comment:**
+
+### O50. A terrain and orthophoto background for the server (not built)
+**Decision (2026-12-11):** "okay let's not do it now but add it to the
+roadmap." — a plan only; nothing is downloaded or built until it is taken up.
+
+The lines shown in their real surroundings in OHL-Server's map and 3D view
+(and, as an option, in OHL-Design): the national bare-ground height model
+draped with the national orthophoto, in tiles at several levels of detail
+so that only what is looked at is loaded. Both are open data (commercial
+use allowed, the source named). Figures from the producer's product
+sheets (Swiss federal topography office, swissALTI3D and SWISSIMAGE):
+
+| Data | Whole country |
+|---|---|
+| Height model, 0.5 m grid (GeoTIFF) | 800 GB |
+| Height model, 2 m grid (GeoTIFF) | 50.5 GB |
+| Height model, 1 m grid (resampled; estimate) | about 200 GB |
+| Orthophoto, 10 cm (25 cm in the Alps), download | 60 MB/km², about 2.6 TB (estimate; about 3.5 TB with the levels) |
+| Orthophoto, 2 m pixels, download | 0.2 MB/km², about 9 GB (estimate) |
+
+Height accuracy of the 0.5 m grid: ±30 cm (1σ) below 2000 m from the new
+laser scans, ±50 cm from stereo correlation; updated on a 6-year cycle,
+the orthophoto on a 3-year cycle.
+
+- **Stored on the server (recommended):** the 2 m height model and 2 m
+  orthophoto everywhere (about 60 GB), full detail (0.5 m height, 10 cm
+  image) only in a corridor around the lines (a 1 km wide strip along
+  about 6 700 km of lines: about 125 GB height + 400 GB image) — about
+  0.6 TB in all, cut into a tile pyramid; works without the internet.
+- **Streamed (option):** the producer's quantized-mesh terrain service and
+  its image tiles — no storage, but every user online and the view
+  depending on an outside service (and the requests leaving the network).
+- **Everything at full detail:** about 0.8 TB height + 3.5 TB image —
+  possible, but heavy to store and to keep up to date.
+
+To build: a download tool the administrator starts (corridor chosen from
+the routes, resumed when broken), the tile pyramid (height + image, levels
+of detail), the server serving the tiles, the drape in the 3D view and the
+map, and the update cycle (a new release replaces tiles by date). The
+height model here is a background only: clearances keep reading the
+project's own ground (TIN, LiDAR, surveyed points).
+
+> **Open questions:** stored, streamed, or both (stored recommended, the
+> stream as an option for users online)? The corridor's width (1 km
+> recommended)? Also in OHL-Design, or the server only first?
 > **Comment:**
 
 ## Proposed stages (to discuss)
