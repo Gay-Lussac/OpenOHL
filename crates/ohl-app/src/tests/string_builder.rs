@@ -6,6 +6,7 @@
 //! torus").
 
 use super::*;
+use egui_kittest::kittest::NodeT;
 
 /// The typed example with type-02's strings (T2's) of the example's
 /// INVENTED assembly with volumes (its length and weight those of the
@@ -227,4 +228,122 @@ fn the_string_builder_builds_a_grading_ring_the_check_measures() {
         assert!(started.elapsed().as_secs() < 120, "no report in 120 s");
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+}
+
+/// The Insulator assemblies library lists the assemblies the line worked
+/// on uses (decided 2026-12-11: "the librry should be limited to the
+/// currently worked on line"): the one no line uses only by search,
+/// greyed, after the line's, saying so — and it opens; a pick while the
+/// file open has changes asks first and loses nothing.
+#[test]
+fn the_library_lists_the_line_s_assemblies_and_finds_the_others_by_search() {
+    use crate::library::{LibraryKind, LineUses};
+    use crate::pick_list::shown;
+    let model = project_with_assemblies("library-search");
+    let uses = LineUses::of(&model.line, None, &[]);
+    assert!(uses.current[&LibraryKind::Insulators].contains("invented-i-volumes"));
+    assert_eq!(
+        uses.other(LibraryKind::Insulators, "invented-i-volumes"),
+        None
+    );
+    assert_eq!(
+        uses.other(LibraryKind::Insulators, "invented-ii-volumes")
+            .as_deref(),
+        Some("used by no line open")
+    );
+    // Routes worked on that hold none of T2's strings: every use is
+    // another route's; a project line shown beside reading it named too.
+    let routes = model.line.routes_of("T2");
+    assert!(!routes.is_empty());
+    let worked: std::collections::BTreeSet<String> = ["no-such-route".to_owned()].into();
+    let elsewhere = LineUses::of(&model.line, Some(&worked), &[]);
+    let by_routes: Vec<String> = routes.iter().map(|r| format!("route {r}")).collect();
+    assert_eq!(
+        elsewhere.other(LibraryKind::Insulators, "invented-i-volumes"),
+        Some(format!("used by {}", by_routes.join(", ")))
+    );
+    let beside = LineUses::of(&model.line, Some(&worked), &[("as built", &model.line)]);
+    assert!(
+        beside
+            .other(LibraryKind::Insulators, "invented-i-volumes")
+            .unwrap()
+            .starts_with("used by line as built, route ")
+    );
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    h.state_mut().ready().unwrap().open_page =
+        Some((crate::app::Tab::Library(LibraryKind::Insulators), None));
+    h.run();
+    h.run();
+    let entries = {
+        let r = h.state_mut().ready().unwrap();
+        let sources = r.model.sources.clone();
+        let page = r.libraries.get_mut(&LibraryKind::Insulators).unwrap();
+        page.file_entries(&sources)
+    };
+    let at = |id: &str| entries.iter().position(|e| e.id == id).unwrap();
+    let (i, ii) = (at("invented-i-volumes"), at("invented-ii-volumes"));
+    assert_eq!(entries[ii].other.as_deref(), Some("used by no line open"));
+    assert!(entries[i].detail.contains("suspension"), "{:?}", entries[i]);
+    assert_eq!(shown("", &entries), (vec![i], vec![]));
+    assert_eq!(shown("volumes", &entries), (vec![i], vec![ii]));
+    assert_eq!(shown("DOUBLE", &entries), (vec![], vec![ii]));
+    // The picker opened, the search typed: the other entry greyed after
+    // "— other lines —", clicked: opened.
+    {
+        let r = h.state_mut().ready().unwrap();
+        let page = r.libraries.get_mut(&LibraryKind::Insulators).unwrap();
+        if !page
+            .file
+            .as_ref()
+            .unwrap()
+            .ends_with("invented-i-volumes.ohli")
+        {
+            page.pick_file(i);
+        }
+        page.search_files = "invented".into();
+    }
+    h.run();
+    // The file picker (showing the file open).
+    h.query_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| {
+            n.accesskit_node()
+                .value()
+                .is_some_and(|v| v.starts_with("invented-i-volumes —"))
+        })
+        .unwrap()
+        .click();
+    h.run();
+    h.get_by_label("— other lines —");
+    h.get_by_label_contains("invented-ii-volumes —").click();
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let page = r.libraries.get_mut(&LibraryKind::Insulators).unwrap();
+        let open = page.file.clone().unwrap();
+        assert!(open.ends_with("invented-ii-volumes.ohli"), "{open:?}");
+        assert!(page.pending.is_none());
+        // A change not saved, then the other one picked: asked first,
+        // the changes kept.
+        let text = page.text().unwrap();
+        page.replace_text_for_test(&text.replace("(example)", "(example, renamed)"));
+        assert!(page.dirty());
+        page.pick_file(i);
+        assert!(page.pending.is_some());
+        assert!(page.dirty(), "nothing lost while asked");
+    }
+    h.run();
+    h.get_by_label("Stay").click();
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    let page = r.libraries.get(&LibraryKind::Insulators).unwrap();
+    assert!(page.pending.is_none() && page.dirty());
+    assert!(
+        page.file
+            .as_ref()
+            .unwrap()
+            .ends_with("invented-ii-volumes.ohli")
+    );
 }

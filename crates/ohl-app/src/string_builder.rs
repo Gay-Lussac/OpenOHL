@@ -351,6 +351,14 @@ pub struct StringBuilder {
     add_kind: ShapeKind,
     /// The last save's outcome, or why not.
     pub message: Option<(String, bool)>,
+    /// The search of the assembly picker (decided 2026-12-11).
+    pub search: String,
+    /// An assembly picked while the one shown has changes not saved:
+    /// asked first (discard them, or stay).
+    pub pending: Option<String>,
+    /// What the line worked on reads ([`crate::library::LineUses`]), with
+    /// the line's version and the routes worked on it was worked out for.
+    uses: Option<((u64, Vec<String>), crate::library::LineUses)>,
 }
 
 impl Default for StringBuilder {
@@ -362,6 +370,9 @@ impl Default for StringBuilder {
             selected: None,
             add_kind: ShapeKind::Sphere,
             message: None,
+            search: String::new(),
+            pending: None,
+            uses: None,
         }
     }
 }
@@ -376,7 +387,65 @@ impl StringBuilder {
             self.draft = None;
             self.selected = None;
             self.message = None;
+            self.pending = None;
         }
+    }
+
+    /// An assembly picked in the picker: shown, or asked first when the
+    /// one shown has changes not saved.
+    fn pick(&mut self, id: &str) {
+        if id == self.assembly {
+            return;
+        }
+        if self.draft.as_ref().is_some_and(Draft::changed) {
+            self.pending = Some(id.to_owned());
+        } else {
+            self.open_on(id);
+        }
+    }
+
+    /// The assemblies as the picker lists them: `id — name`, the kind and
+    /// the length; those the line worked on does not read said so (found
+    /// by the search only). [`crate::library::LineUses`] is worked out
+    /// again only when the line or the routes worked on changed.
+    fn entries(
+        &mut self,
+        model: &Model,
+        library: &ohl_structures::InsulatorLibrary,
+    ) -> Vec<(String, crate::pick_list::Entry)> {
+        let key = (
+            model.line_version,
+            model
+                .working_on()
+                .map(|w| w.iter().cloned().collect())
+                .unwrap_or_default(),
+        );
+        if self.uses.as_ref().is_none_or(|(k, _)| *k != key) {
+            let others: Vec<(&str, &ohl_line::Line)> = model
+                .other_lines
+                .iter()
+                .map(|o| (o.name.as_str(), &o.line))
+                .collect();
+            let uses = crate::library::LineUses::of(&model.line, model.working_on(), &others);
+            self.uses = Some((key, uses));
+        }
+        let uses = self.uses.as_ref().map(|(_, u)| u);
+        library
+            .iter()
+            .map(|a| {
+                (
+                    a.id.clone(),
+                    crate::pick_list::Entry {
+                        id: a.id.clone(),
+                        label: format!("{} — {}", a.id, a.name),
+                        detail: format!("{:?}, {:.3} m", a.kind, a.length.si()).to_lowercase(),
+                        other: uses
+                            .and_then(|u| u.other(crate::library::LibraryKind::Insulators, &a.id)),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect()
     }
 
     /// The draft of the assembly shown, taken from the library when there
@@ -597,6 +666,7 @@ impl StringBuilder {
             );
             return;
         };
+        let listed = self.entries(model, library);
         ui.horizontal(|ui| {
             ui.label("Assembly");
             let shown = self.draft.as_ref().map_or(String::new(), |d| {
@@ -604,17 +674,25 @@ impl StringBuilder {
                     .get(&d.id)
                     .map_or(d.id.clone(), |a| format!("{} — {}", a.id, a.name))
             });
-            egui::ComboBox::from_id_salt("string-builder-assembly")
-                .selected_text(shown)
-                .width(320.0)
-                .show_ui(ui, |ui| {
-                    for a in library.iter() {
-                        let label = format!("{} — {}", a.id, a.name);
-                        if ui.selectable_label(a.id == self.assembly, label).clicked() {
-                            self.open_on(&a.id.clone());
-                        }
-                    }
-                });
+            // A drop-down with a search at its top (decided 2026-12-11).
+            let entries: Vec<crate::pick_list::Entry> =
+                listed.iter().map(|(_, e)| e.clone()).collect();
+            let picked = listed.iter().position(|(id, _)| *id == self.assembly);
+            if let Some(k) = crate::pick_list::picker(
+                ui,
+                "string-builder-assembly",
+                &mut self.search,
+                crate::pick_list::Words {
+                    one: "assembly",
+                    many: "assemblies",
+                },
+                &entries,
+                picked,
+                &shown,
+            ) {
+                let id = listed[k].0.clone();
+                self.pick(&id);
+            }
             if self.draft.as_ref().is_some_and(Draft::changed) {
                 ui.label(
                     egui::RichText::new("(changed)")
@@ -623,6 +701,30 @@ impl StringBuilder {
                 );
             }
         });
+        if let Some(to) = self.pending.clone() {
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!("The changes to {} are not saved.", self.assembly),
+                );
+                if ui
+                    .button(format!("Discard them, open {to}"))
+                    .on_hover_text(
+                        "The changes here dropped (Save to the library first to keep them)",
+                    )
+                    .clicked()
+                {
+                    self.open_on(&to);
+                }
+                if ui
+                    .button("Stay")
+                    .on_hover_text("The assembly shown stays, with its changes")
+                    .clicked()
+                {
+                    self.pending = None;
+                }
+            });
+        }
         // An assembly picked from the list: its draft this frame.
         self.follow(model);
         let Some(length) = self.draft.as_ref().map(|d| d.length) else {

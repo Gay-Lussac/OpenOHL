@@ -104,6 +104,7 @@ mod offline_neighbours;
 mod own_case;
 mod perf;
 mod phase_distance;
+mod pick_list;
 mod placed_editor;
 mod placed_strings;
 mod placement;

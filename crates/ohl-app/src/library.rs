@@ -165,6 +165,125 @@ pub fn is_route_entry_file(path: &Path) -> bool {
         .is_some_and(|(_, v)| v.len() == 12 && v.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+/// What the line worked on reads of the wires, the insulator assemblies
+/// and the structure types, and who else reads the rest (decided
+/// 2026-12-11: "the librry should be limited to the currently worked on
+/// line"): worked out once per change of the line, of the routes worked on
+/// or of the project lines shown beside, not per frame.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct LineUses {
+    /// The ids the line worked on reads, per kind.
+    pub current: std::collections::BTreeMap<LibraryKind, std::collections::BTreeSet<String>>,
+    /// The ids read elsewhere only, per kind: by whom ("route B", "line
+    /// as built").
+    pub others: std::collections::BTreeMap<
+        LibraryKind,
+        std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    >,
+}
+
+impl LineUses {
+    /// The uses of `line`'s structures (their types, their strings'
+    /// assemblies), sections and jumpers (their wires): an object on a
+    /// route worked on (`worked`; none: every route) is the line worked
+    /// on's, as the views' scope takes it (an object on no route then is
+    /// not); the others are said by route; `others`: project lines shown
+    /// beside, by name.
+    pub fn of(
+        line: &ohl_line::Line,
+        worked: Option<&std::collections::BTreeSet<String>>,
+        others: &[(&str, &ohl_line::Line)],
+    ) -> Self {
+        let mut out = Self::default();
+        let structure_routes = line.structure_routes();
+        let (section_routes, jumper_routes) = line.wire_routes();
+        let none = Vec::new();
+        let mut put = |kind: LibraryKind, id: &str, routes: &Vec<String>, who: Option<&str>| {
+            let mine = who.is_none() && worked.is_none_or(|w| routes.iter().any(|r| w.contains(r)));
+            if mine {
+                out.current.entry(kind).or_default().insert(id.to_owned());
+                return;
+            }
+            let by = out
+                .others
+                .entry(kind)
+                .or_default()
+                .entry(id.to_owned())
+                .or_default();
+            match who {
+                Some(name) => {
+                    by.insert(format!("line {name}"));
+                }
+                None if routes.is_empty() => {
+                    by.insert("no route".to_owned());
+                }
+                None => by.extend(routes.iter().map(|r| format!("route {r}"))),
+            }
+        };
+        let mut walk = |l: &ohl_line::Line, who: Option<&str>| {
+            let own = who.is_none();
+            for s in &l.structures {
+                let routes = if own {
+                    structure_routes.get(&s.id).unwrap_or(&none)
+                } else {
+                    &none
+                };
+                if let Some(t) = &s.structure_type {
+                    put(LibraryKind::StructureTypes, t, routes, who);
+                }
+                for st in &s.strings {
+                    if let Some(a) = &st.insulator {
+                        put(LibraryKind::Insulators, a, routes, who);
+                    }
+                }
+            }
+            for x in &l.sections {
+                let routes = if own {
+                    section_routes.get(&x.id).unwrap_or(&none)
+                } else {
+                    &none
+                };
+                put(LibraryKind::Cables, &x.cable, routes, who);
+            }
+            for j in &l.jumpers {
+                let routes = if own {
+                    jumper_routes.get(&j.id).unwrap_or(&none)
+                } else {
+                    &none
+                };
+                put(LibraryKind::Cables, &j.cable, routes, who);
+            }
+        };
+        walk(line, None);
+        for (name, l) in others {
+            walk(l, Some(name));
+        }
+        // An id the line worked on reads is the line's, whoever else reads
+        // it.
+        for (kind, by) in &mut out.others {
+            if let Some(cur) = out.current.get(kind) {
+                by.retain(|id, _| !cur.contains(id));
+            }
+        }
+        out
+    }
+
+    /// `id` of `kind` read by the line worked on: none; else who reads it,
+    /// in words (an entry no line open reads said so).
+    pub fn other(&self, kind: LibraryKind, id: &str) -> Option<String> {
+        if self.current.get(&kind).is_some_and(|c| c.contains(id)) {
+            return None;
+        }
+        Some(match self.others.get(&kind).and_then(|o| o.get(id)) {
+            Some(by) if !by.is_empty() => {
+                let by: Vec<&str> = by.iter().map(String::as_str).collect();
+                format!("used by {}", by.join(", "))
+            }
+            _ => "used by no line open".to_owned(),
+        })
+    }
+}
+
 /// A kind of library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LibraryKind {
@@ -816,6 +935,17 @@ impl LibraryKind {
         }
     }
 
+    /// The table of the same entries, where there is one (the insulator
+    /// assemblies, the weather cases; the wires, the structure types and
+    /// the load cases have none).
+    pub fn table(self) -> Option<crate::tables::TableKind> {
+        match self {
+            LibraryKind::Insulators => Some(crate::tables::TableKind::Insulators),
+            LibraryKind::WeatherCases => Some(crate::tables::TableKind::WeatherCases),
+            LibraryKind::Cables | LibraryKind::StructureTypes | LibraryKind::LoadCases => None,
+        }
+    }
+
     /// Its files: the file, or the files of the directory.
     pub fn files(self, sources: &Sources) -> Vec<PathBuf> {
         let at = self.location(sources);
@@ -1075,7 +1205,23 @@ pub struct LibraryPage {
     /// The route whose library set is listed (O17, C3's question 16;
     /// none: every route's entries of their own).
     pub route_set: Option<String>,
+    /// The search above the list of files (decided 2026-12-11).
+    pub search_files: String,
+    /// The search above the list of a file's items.
+    pub search_items: String,
+    /// A file picked in the list while the one open has changes not
+    /// saved: asked first (save, discard or stay).
+    pub pending: Option<PathBuf>,
+    /// Each file's line in the list, read once (a file saved is read
+    /// again).
+    entries: HashMap<PathBuf, crate::pick_list::Entry>,
+    /// What the line worked on reads, with what it was worked out for
+    /// (the line's version, the routes worked on, the lines beside).
+    uses: Option<(UsesKey, LineUses)>,
 }
+
+/// What [`LineUses`] was worked out for.
+type UsesKey = (u64, Vec<String>, Vec<(String, u64)>);
 
 /// What the pylon workspace of the structure types page needs from the
 /// application.
@@ -1098,6 +1244,11 @@ pub struct PageContext<'a> {
     pub line_version: u64,
     /// Why the line cannot be changed, if it cannot.
     pub read_only: Option<&'a str>,
+    /// The routes worked on (none: every route).
+    pub work_routes: Option<&'a std::collections::BTreeSet<String>>,
+    /// The project lines shown beside the line worked on (their uses
+    /// named in the lists).
+    pub other_lines: &'a [crate::model::OtherLine],
 }
 
 /// What the page asks of the application.
@@ -1158,6 +1309,11 @@ impl LibraryPage {
             form_on: true,
             form: Default::default(),
             route_set: None,
+            search_files: String::new(),
+            search_items: String::new(),
+            pending: None,
+            entries: HashMap::new(),
+            uses: None,
         };
         let first = match kind {
             LibraryKind::WeatherCases => sources.weather.clone(),
@@ -1174,6 +1330,7 @@ impl LibraryPage {
     /// Opens `path` (unsaved changes are dropped).
     pub fn open(&mut self, path: &Path) {
         self.buffers.clear();
+        self.pending = None;
         // A new pylon: nothing picked, the view fitted to it.
         let on = self.workspace.on;
         self.workspace = Default::default();
@@ -1207,6 +1364,13 @@ impl LibraryPage {
                 self.error = Some(format!("{}: {e}", path.display()));
             }
         }
+    }
+
+    /// The file's text replaced as if typed (tests).
+    #[cfg(test)]
+    pub fn replace_text_for_test(&mut self, text: &str) {
+        self.edited.replace(Some(text.parse().expect("TOML")));
+        self.check();
     }
 
     /// The text as edited.
@@ -1276,6 +1440,8 @@ impl LibraryPage {
         }
         std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
         self.edited.set_saved(text);
+        // Its line in the list read again.
+        self.entries.remove(&path);
         Ok(path)
     }
 
@@ -1408,16 +1574,22 @@ impl LibraryPage {
         self.open(path);
     }
 
-    /// The items of a several-per-file kind: (label, index).
-    fn items(&self) -> Vec<String> {
+    /// The items of a several-per-file kind, as listed: `id — name`, a
+    /// fact (a wire's diameter, a weather case's temperature).
+    fn items(&self) -> Vec<crate::pick_list::Entry> {
         let Some(key) = self.kind.items_key() else {
             return Vec::new();
+        };
+        let fact = match self.kind {
+            LibraryKind::Cables => "diameter",
+            LibraryKind::WeatherCases => "temperature",
+            _ => "weather",
         };
         self.edited
             .doc()
             .and_then(|d| d.get(key))
             .and_then(Item::as_array_of_tables)
-            .map(|a| a.iter().map(label_of).collect())
+            .map(|a| a.iter().map(|t| item_entry(t, fact)).collect())
             .unwrap_or_default()
     }
 
@@ -1486,43 +1658,205 @@ impl LibraryPage {
         self.check();
     }
 
-    /// The page.
+    /// The page: the file picked (a drop-down with a search, decided
+    /// 2026-12-11), its buttons, what the model reads, its fields.
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
         sources: &Sources,
         cx: PageContext<'_>,
     ) -> Option<PageAction> {
+        self.refresh_uses(&cx);
+        self.page_ui(ui, sources, cx)
+    }
+
+    /// [`LineUses`] worked out again when the line, the routes worked on or
+    /// the lines beside changed (none without a line: every entry listed).
+    fn refresh_uses(&mut self, cx: &PageContext<'_>) {
+        let Some(line) = cx.line else {
+            self.uses = None;
+            return;
+        };
+        let key: UsesKey = (
+            cx.line_version,
+            cx.work_routes
+                .map(|w| w.iter().cloned().collect())
+                .unwrap_or_default(),
+            cx.other_lines
+                .iter()
+                .map(|o| (o.name.clone(), o.serial))
+                .collect(),
+        );
+        if self.uses.as_ref().is_some_and(|(k, _)| *k == key) {
+            return;
+        }
+        let others: Vec<(&str, &ohl_line::Line)> = cx
+            .other_lines
+            .iter()
+            .map(|o| (o.name.as_str(), &o.line))
+            .collect();
+        self.uses = Some((key, LineUses::of(line, cx.work_routes, &others)));
+    }
+
+    /// Who reads `id` when the line worked on does not (none: it does, or
+    /// no line).
+    fn other_use(&self, id: &str) -> Option<String> {
+        let (_, uses) = self.uses.as_ref()?;
+        uses.other(self.kind, id)
+    }
+
+    /// Each file's line in the list: for a kind of one entry per file its
+    /// `id — name` and a fact or two, else the file's name and its count
+    /// of items; the file the model reads said; a file of an entry the
+    /// line worked on does not read marked so.
+    pub(crate) fn file_entries(&mut self, sources: &Sources) -> Vec<crate::pick_list::Entry> {
+        let kind = self.kind;
+        let several = kind.items_key().is_some();
+        let files = self.files.clone();
+        files
+            .iter()
+            .map(|f| {
+                let mut e = self
+                    .entries
+                    .entry(f.clone())
+                    .or_insert_with(|| file_entry(kind, f))
+                    .clone();
+                if several && !self.standalone && kind.in_use(sources, f) {
+                    e.detail = if e.detail.is_empty() {
+                        "read by the model".into()
+                    } else {
+                        format!("{}, read by the model", e.detail)
+                    };
+                }
+                e.marked = self.file.as_deref() == Some(f.as_path()) && self.dirty();
+                if !several && !e.id.is_empty() {
+                    e.other = self.other_use(&e.id);
+                }
+                e
+            })
+            .collect()
+    }
+
+    /// The words of the file list.
+    fn file_words(&self) -> crate::pick_list::Words {
+        let (one, many) = match self.kind {
+            LibraryKind::Cables => ("wire file", "wire files"),
+            LibraryKind::Insulators => ("assembly", "assemblies"),
+            LibraryKind::StructureTypes => ("structure type", "structure types"),
+            LibraryKind::WeatherCases => ("weather case file", "weather case files"),
+            LibraryKind::LoadCases => ("load case file", "load case files"),
+        };
+        crate::pick_list::Words { one, many }
+    }
+
+    /// A file picked in a list: opened, or asked first when the one open
+    /// has changes not saved.
+    pub(crate) fn pick_file(&mut self, k: usize) {
+        let Some(f) = self.files.get(k).cloned() else {
+            return;
+        };
+        if self.file.as_ref() == Some(&f) {
+            return;
+        }
+        if self.dirty() {
+            self.pending = Some(f);
+        } else {
+            self.open(&f);
+        }
+    }
+
+    /// The file picker: a drop-down with the search at its top (decided
+    /// 2026-12-11: "okay just add the serach bar for the assemblies").
+    fn files_picker(&mut self, ui: &mut egui::Ui, sources: &Sources) {
+        let entries = self.file_entries(sources);
+        let picked = self
+            .file
+            .as_ref()
+            .and_then(|f| self.files.iter().position(|x| x == f));
+        let shown = picked
+            .and_then(|k| entries.get(k))
+            .map_or("choose a file…".to_owned(), |e| e.label.clone());
+        let words = self.file_words();
+        if let Some(k) = crate::pick_list::picker(
+            ui,
+            ("library-files", self.kind),
+            &mut self.search_files,
+            words,
+            &entries,
+            picked,
+            &shown,
+        ) {
+            self.pick_file(k);
+        }
+    }
+
+    /// Another file picked while the one open has changes not saved: save
+    /// them first, discard them, or stay.
+    fn pending_ui(&mut self, ui: &mut egui::Ui) -> Option<PageAction> {
         let mut action = None;
+        let name = |p: &Path| {
+            p.file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().into_owned())
+        };
+        if let Some(to) = self.pending.clone() {
+            let open = self.file.as_deref().map_or(String::new(), name);
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!("The changes to {open} are not saved."),
+            );
+            ui.horizontal_wrapped(|ui| {
+                let other = name(&to);
+                if ui
+                    .add_enabled(
+                        self.error.is_none(),
+                        egui::Button::new(format!("Save, then open {other}")),
+                    )
+                    .on_disabled_hover_text("The file does not read: see the error")
+                    .clicked()
+                {
+                    match self.save() {
+                        Ok(p) => {
+                            action = Some(PageAction::Saved(p));
+                            self.open(&to);
+                        }
+                        Err(e) => self.message = Some((e, true)),
+                    }
+                }
+                if ui
+                    .button("Discard them")
+                    .on_hover_text(format!("The changes dropped, {other} opened"))
+                    .clicked()
+                {
+                    self.open(&to);
+                }
+                if ui
+                    .button("Stay")
+                    .on_hover_text(format!("{open} stays open with its changes"))
+                    .clicked()
+                {
+                    self.pending = None;
+                }
+            });
+            ui.separator();
+        }
+        action
+    }
+
+    /// The file open: its buttons, what the model reads, its fields.
+    fn page_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        sources: &Sources,
+        cx: PageContext<'_>,
+    ) -> Option<PageAction> {
+        let mut action = self.pending_ui(ui);
         let kind = self.kind;
         ui.horizontal_wrapped(|ui| {
             if let Some(said) = crate::help::guide_button(ui, &kind.library_name(), kind.help()) {
                 self.message = Some(said);
             }
             ui.separator();
-            let name = |p: &Path| {
-                p.file_name()
-                    .map_or(String::new(), |n| n.to_string_lossy().into_owned())
-            };
-            let mut chosen = self.file.clone();
-            ui.add_enabled_ui(!self.dirty(), |ui| {
-                egui::ComboBox::from_id_salt(("library-file", kind))
-                    .selected_text(chosen.as_deref().map_or("choose a file…".into(), name))
-                    .width(220.0)
-                    .show_ui(ui, |ui| {
-                        for f in &self.files {
-                            ui.selectable_value(&mut chosen, Some(f.clone()), name(f))
-                                .on_hover_text(f.display().to_string());
-                        }
-                    });
-            })
-            .response
-            .on_disabled_hover_text("Save or discard the changes first");
-            if chosen != self.file
-                && let Some(f) = chosen
-            {
-                self.open(&f);
-            }
+            self.files_picker(ui, sources);
             let dirty = self.dirty();
             let can_save = dirty && self.error.is_none();
             if ui
@@ -1617,6 +1951,19 @@ impl LibraryPage {
                     Ok(_) => (format!("written to {}", to.display()), false),
                     Err(e) => (format!("{}: {e}", to.display()), true),
                 });
+            }
+            if let Some(table) = kind.table()
+                && !self.standalone
+                && ui
+                    .button(format!("{} table…", table.title()))
+                    .on_hover_text(format!(
+                        "Opens the {} table: every entry the model reads, one row each, \
+                         edited as a table",
+                        table.title().to_lowercase()
+                    ))
+                    .clicked()
+            {
+                crate::menu::request_page(ui.ctx(), crate::app::Tab::Table(table));
             }
             if let Some(f) = &self.file
                 && !self.standalone
@@ -1842,12 +2189,39 @@ impl LibraryPage {
                                 self.remove_item();
                             }
                         });
-                        egui::ScrollArea::vertical().show(ui, |ui| {
-                            for (k, l) in items.iter().enumerate() {
-                                if ui.selectable_label(k == self.item, l).clicked() {
-                                    self.item = k;
-                                    self.buffers.clear();
-                                }
+                        let (one, many) = match kind {
+                            LibraryKind::Cables => ("wire type", "wire types"),
+                            _ => ("case", "cases"),
+                        };
+                        let entries: Vec<crate::pick_list::Entry> = items
+                            .iter()
+                            .map(|it| crate::pick_list::Entry {
+                                other: if kind == LibraryKind::Cables {
+                                    self.other_use(&it.id)
+                                } else {
+                                    None
+                                },
+                                ..it.clone()
+                            })
+                            .collect();
+                        // The list below the file's own fields gets what
+                        // is left: at most two thirds here.
+                        let height = if kind.fields("").is_empty() {
+                            ui.available_height()
+                        } else {
+                            ui.available_height() * 0.66
+                        };
+                        ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
+                            if let Some(k) = crate::pick_list::show(
+                                ui,
+                                ("library-items", kind),
+                                &mut self.search_items,
+                                crate::pick_list::Words { one, many },
+                                &entries,
+                                Some(self.item),
+                            ) {
+                                self.item = k;
+                                self.buffers.clear();
                             }
                         });
                         // The file's own fields (name of a set of cases…).
@@ -2009,6 +2383,97 @@ fn label_of(t: &Table) -> String {
         .find_map(|k| t.get(k).and_then(Item::as_str))
         .unwrap_or("(no id)")
         .to_owned()
+}
+
+/// An item's line in its list: `id — name` (or the one given), its id,
+/// the value of `fact` as written.
+fn item_entry(t: &Table, fact: &str) -> crate::pick_list::Entry {
+    let s = |k: &str| t.get(k).and_then(Item::as_str).map(str::to_owned);
+    let id = label_of(t);
+    let label = match (s("id"), s("name")) {
+        (Some(i), Some(n)) if i != n => format!("{i} — {n}"),
+        _ => id.clone(),
+    };
+    crate::pick_list::Entry {
+        label,
+        detail: t
+            .get(fact)
+            .and_then(Item::as_value)
+            .map(repr)
+            .unwrap_or_default(),
+        id,
+        ..Default::default()
+    }
+}
+
+/// A library file's line in the list of files, read from the file: for an
+/// insulator assembly or a structure type its `id — name` and a fact or
+/// two (its kind and length; its count of attachment points), else the
+/// file's name and its count of items. A file that does not read says so.
+fn file_entry(kind: LibraryKind, path: &Path) -> crate::pick_list::Entry {
+    let file = path
+        .file_name()
+        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let hover = path.display().to_string();
+    let doc = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| t.parse::<DocumentMut>().ok());
+    let Some(doc) = doc else {
+        return crate::pick_list::Entry {
+            label: file,
+            detail: "does not read".into(),
+            hover,
+            ..Default::default()
+        };
+    };
+    let s = |k: &str| doc.get(k).and_then(Item::as_str).map(str::to_owned);
+    match kind.items_key() {
+        Some(key) => {
+            let n = doc
+                .get(key)
+                .and_then(Item::as_array_of_tables)
+                .map_or(0, ArrayOfTables::len);
+            let what = match kind {
+                LibraryKind::Cables => ("wire type", "wire types"),
+                _ => ("case", "cases"),
+            };
+            crate::pick_list::Entry {
+                label: file,
+                detail: format!("{n} {}", if n == 1 { what.0 } else { what.1 }),
+                hover,
+                ..Default::default()
+            }
+        }
+        None => {
+            let id = s("id").unwrap_or_default();
+            let label = match (id.is_empty(), s("name")) {
+                (true, _) => file.clone(),
+                (false, Some(n)) if n != id => format!("{id} — {n}"),
+                (false, _) => id.clone(),
+            };
+            let detail = match kind {
+                LibraryKind::Insulators => [s("kind"), s("length")]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                _ => {
+                    let n = doc
+                        .get("point")
+                        .and_then(Item::as_array_of_tables)
+                        .map_or(0, ArrayOfTables::len);
+                    format!("{n} attachment point{}", if n == 1 { "" } else { "s" })
+                }
+            };
+            crate::pick_list::Entry {
+                label,
+                detail,
+                hover: format!("{hover}\n{file}"),
+                id,
+                ..Default::default()
+            }
+        }
+    }
 }
 
 /// A value as typed (no surrounding spaces or comments).
@@ -3055,7 +3520,8 @@ mod tests {
             .unwrap();
         assert_eq!(page.files, vec![dir.join("my-wires.ohlw")]);
         page.add_item(true);
-        assert_eq!(page.items(), vec!["my-wires", "my-wires-1"]);
+        let ids: Vec<String> = page.items().into_iter().map(|e| e.id).collect();
+        assert_eq!(ids, vec!["my-wires", "my-wires-1"]);
         assert!(page.error.is_none(), "{:?}", page.error);
         page.save().unwrap();
         let lib = ohl_cables::Library::load(&dir).unwrap();
