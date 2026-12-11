@@ -2587,7 +2587,7 @@ impl Session {
         if !self.is_line(target) {
             self.resolve_revision(target)?;
             return Err(refused(format!(
-                "\"{target}\" is a revision, not a project line: make a line from it to work on it"
+                "\"{target}\" is a revision, not a branch: make a line from it to work on it"
             )));
         }
         self.select_line(target)?;
@@ -2893,7 +2893,7 @@ impl Session {
         let plan = self.merge_plan(other, choices)?;
         if plan.kind == MergeKind::UpToDate {
             return Err(refused(format!(
-                "project line \"{branch}\" already contains {other} (changes of it that were \
+                "branch \"{branch}\" already contains {other} (changes of it that were \
                  reverted since come back by reverting that revert)"
             )));
         }
@@ -3190,7 +3190,7 @@ impl Session {
                     && self.with_line(&name, |s| Ok(!s.status()?.changes.is_empty()))?
                 {
                     return Err(refused(format!(
-                        "project line \"{name}\" has uncommitted changes: import under another name and bring it in"
+                        "branch \"{name}\" has uncommitted changes: import under another name and bring it in"
                     )));
                 }
                 self.check_branch_write(user, &name, false)?;

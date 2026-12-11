@@ -62,6 +62,8 @@ ohl-pointcloud.workspace = true
 ohl-lidar.workspace = true
 ohl-store-pg = { workspace = true, features = ["testing"] }
 ohl-synth.workspace = true
+# O17, R5: the route branch tests read the database rows directly.
+postgres = "0.19"
 
 [lints]
 workspace = true

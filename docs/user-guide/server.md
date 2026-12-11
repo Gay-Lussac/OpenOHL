@@ -673,6 +673,38 @@ connected owners told; on a protected main such a move waits for a
 review. Someone who may edit every route of the line and follows no
 working set edits as before.
 
+### Branches over routes on a network (O17, R5, in active development)
+
+The work on a model of a network can be done on **branches over routes**
+as in a project file ([Versions: the Routes page](versions.md#the-routes-page)):
+a branch names the routes it covers, is worked on, committed, brought
+in, submitted, approved route by route and merged into the routes'
+mains. On a network the server decides every act by the network's
+rights ([rights on branches over routes](versions.md#rights-on-branches-over-routes)):
+
+| Act | Who |
+|---|---|
+| Make a branch over routes | who sees each route and may edit something on it |
+| Work on it (commands, commit, bring in, submit) | its maker, its members (a grant on the branch) and its routes' admins; the objects as the grants on the branch allow, on that branch only |
+| Widen, narrow, keep as a stage, open, drop, close with a tag | its maker and its routes' admins (widening: something editable on the new route; closing: edit on each route, which gets the tag) |
+| Approve or reject a route's part | review on the route on the branch (a *checker* given on the branch by a route admin, or the route admin); never its maker |
+| Merge it | who works on it, with edit on main of what the merge changes; each built or protected route's part approved by somebody else, else its route admin merges |
+| Tag a route | who edits the route whole |
+| Take a network snapshot | network admins |
+
+A grant on a branch is a network assignment, given route by route by
+the branch's maker or the route's admins:
+`ohl network rights assign --to user:cleo --role designer --line CH --route R7 --branch work --user ben`
+(see [the network commands](network-commands.md)); it is taken away with
+`ohl network rights unassign`. A branch widened to a route extends no
+grant: give it again on the new route. Every act is in the network's
+audit (action `route_branch`).
+
+The server tells a client the branches it may see with each one's base
+per route and the routes waiting for an approval, and a branch's changed
+objects with where they are for a map (objects the user may not see are
+counted, never named). OHL-Server's pages for them come later (R6b).
+
 ### Offline working sets (phase 12, in active development)
 
 *Built 2026-11-20, in active development, not approved yet

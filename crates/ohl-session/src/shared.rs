@@ -1080,10 +1080,10 @@ impl Session {
         let r = self
             .find_ref(line)?
             .filter(|r| self.is_line(&r.name))
-            .ok_or_else(|| refused(format!("no project line \"{line}\"")))?;
+            .ok_or_else(|| refused(format!("no branch \"{line}\"")))?;
         if r.user != user && self.role(user)? != Some(crate::Role::Admin) {
             return Err(refused(format!(
-                "project line \"{line}\" is {}'s: only they or an admin give it a working set",
+                "branch \"{line}\" is {}'s: only they or an admin give it a working set",
                 r.user
             )));
         }
@@ -1696,8 +1696,8 @@ impl Session {
         {
             let routes: Vec<String> = out.notices.keys().cloned().collect();
             return Err(refused(format!(
-                "this changes {} ({}) on project line \"{}\", which is protected: it needs a \
-                 review by its owners — make the change on a project line of your own and \
+                "this changes {} ({}) on branch \"{}\", which is protected: it needs a \
+                 review by its owners — make the change on a branch of your own and \
                  submit it for review into \"{}\"",
                 routes_word(&routes),
                 out.notices.values().cloned().collect::<Vec<_>>().join("; "),

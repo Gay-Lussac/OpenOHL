@@ -372,8 +372,8 @@ pub enum Op {
     },
     /// **Name a route's revision** (O17, route histories): tag `name` of
     /// route `route` (`""`: the model's own history) at route revision
-    /// `at` (default: the route's main). A project file's (a network's
-    /// server refuses it until R5).
+    /// `at` (default: the route's main). On a network's server (R5): by
+    /// who may edit the route whole.
     TagRoute {
         /// The route.
         route: String,
@@ -1316,6 +1316,23 @@ pub enum ClientMsg {
         /// The route.
         route: String,
     },
+    /// O17, R5: the branches over routes of a model the user may see, with
+    /// their refs per route ([`ServerMsg::RouteBranches`]; a network's
+    /// server). Additive: an older client never sends it.
+    RouteBranches {
+        /// The model.
+        model: String,
+    },
+    /// O17, R5: what branch over routes `branch` changes, for a map's
+    /// overlay ([`ServerMsg::BranchOverlay`]): its objects added, changed
+    /// and deleted with where they are, those the user may not see
+    /// counted, never named.
+    BranchOverlay {
+        /// The model.
+        model: String,
+        /// The branch.
+        branch: String,
+    },
     /// Phase 10: a check on a working set, its neighbours pulled in by the
     /// check's reach and computed on the server (answered with
     /// [`ServerMsg::CheckResult`] of the same id; later, once, with
@@ -1765,6 +1782,23 @@ pub enum ServerMsg {
         /// The route, or why not.
         result: Result<RouteDetail, String>,
     },
+    /// O17, R5: the branches over routes, for [`ClientMsg::RouteBranches`].
+    RouteBranches {
+        /// The model.
+        model: String,
+        /// Those the user may see, or why not.
+        result: Result<Vec<RouteBranchRow>, String>,
+    },
+    /// O17, R5: a branch's changes for a map, for
+    /// [`ClientMsg::BranchOverlay`].
+    BranchOverlay {
+        /// The model.
+        model: String,
+        /// The branch.
+        branch: String,
+        /// Its changes, or why not.
+        result: Result<BranchOverlay, String>,
+    },
     /// Phase 10: a scoped check's result, for [`ClientMsg::Check`] of the
     /// same id.
     CheckResult {
@@ -1836,6 +1870,76 @@ pub struct SceneWire {
     /// Why it did not solve.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+/// O17, R5: a branch over routes as a network's server tells it — its
+/// record and its refs per route (the base of each route it covers).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RouteBranchRow {
+    /// Its name.
+    pub name: String,
+    /// Who made it.
+    pub maker: String,
+    /// Where it stands (open, kept as a stage, merged, dropped).
+    pub state: String,
+    /// The branch it was made from (a stage).
+    #[serde(default)]
+    pub parent: Option<String>,
+    /// What the work is.
+    #[serde(default)]
+    pub description: String,
+    /// Each route it covers: its base (the route revision it starts
+    /// from) and whether it was merged already.
+    pub routes: Vec<RouteRef>,
+    /// The routes whose part waits for an approval (built or protected,
+    /// not yet approved by somebody else, or rejected).
+    #[serde(default)]
+    pub waiting: Vec<String>,
+}
+
+/// O17, R5: a branch's ref on one route.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RouteRef {
+    /// The route.
+    pub route: String,
+    /// The route revision it is based on (none: the route had no object
+    /// then).
+    #[serde(default)]
+    pub base: Option<String>,
+    /// Merged into the route's main already.
+    #[serde(default)]
+    pub merged: bool,
+}
+
+/// O17, R5: what a branch over routes changes, placed for a map.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct BranchOverlay {
+    /// The routes it covers.
+    pub covered: Vec<String>,
+    /// The routes it reaches (through shared towers).
+    pub reached: Vec<String>,
+    /// The objects it changed that the user may see.
+    pub objects: Vec<OverlayObject>,
+    /// Those the user may not see (counted, never named).
+    pub hidden: usize,
+}
+
+/// O17, R5: one object a branch changed, where it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OverlayObject {
+    /// Its kind.
+    pub kind: String,
+    /// Its id.
+    pub id: String,
+    /// How: added, changed, deleted, replaced.
+    pub how: String,
+    /// Its bounds `[x0, y0, x1, y1]` (on the branch; on main for one
+    /// deleted), when it has a place.
+    #[serde(default)]
+    pub bounds: Option<[f64; 4]>,
+    /// The routes it is on.
+    #[serde(default)]
+    pub routes: Vec<String>,
 }
 
 /// A span's wire, solved.
@@ -2442,6 +2546,8 @@ mod plugin_tests;
 mod points_tests;
 #[cfg(all(test, feature = "network"))]
 mod rights_tests;
+#[cfg(all(test, feature = "network"))]
+mod route_branch_tests;
 #[cfg(all(test, feature = "network"))]
 mod routes_tests;
 #[cfg(all(test, feature = "network"))]

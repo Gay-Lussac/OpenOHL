@@ -15,7 +15,7 @@
 //! (`YYYY-MM-DDTHH:MM:SS.sssZ`, [`TIME`]).
 
 /// The newest schema this build knows.
-pub const SCHEMA: i32 = 10;
+pub const SCHEMA: i32 = 11;
 
 /// A time column as the project file writes it.
 pub const TIME: &str = "ohl_time";
@@ -513,6 +513,47 @@ CREATE TABLE vc_snapshot (
   user_name text NOT NULL, time timestamptz NOT NULL DEFAULT clock_timestamp(),
   note text NOT NULL DEFAULT '',
   PRIMARY KEY (line_id, name));
+"#,
+    ),
+    (
+        11,
+        "branches over routes on the server (R5 of the versions per route, 2026-12-11)",
+        r#"
+-- Rights on a branch over routes (O17, R4; kept from R5 on): an
+-- assignment naming a branch covers its targets on that branch only; it
+-- names the branch's model and one route (grants on a branch are given
+-- route by route, so widening the branch extends none).
+ALTER TABLE assignment ADD COLUMN branch text;
+ALTER TABLE assignment ADD CONSTRAINT assignment_branch_route
+  CHECK (branch IS NULL OR (line IS NOT NULL AND route IS NOT NULL));
+CREATE INDEX assignment_branch ON assignment (line, branch) WHERE branch IS NOT NULL;
+-- The authority's refs per route (R5): each branch over routes of a
+-- model (its record is the session's, line_meta 'route_branches', kept
+-- as the project file keeps it) with its maker, state and parent, and
+-- per route it covers the route revision it is based on — so the
+-- branches on a route, who made them and what they start from are read
+-- without the model. Written by the store in the same unit as the
+-- record; filled here from the records already kept.
+CREATE TABLE route_branch (
+  line_id text NOT NULL REFERENCES line ON DELETE CASCADE,
+  name text NOT NULL, maker text NOT NULL, state text NOT NULL,
+  parent text, from_revision text NOT NULL, description text NOT NULL DEFAULT '',
+  PRIMARY KEY (line_id, name));
+CREATE TABLE route_branch_route (
+  line_id text NOT NULL, branch text NOT NULL, route text NOT NULL,
+  base text, merged boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (line_id, branch, route),
+  FOREIGN KEY (line_id, branch) REFERENCES route_branch ON DELETE CASCADE);
+CREATE INDEX route_branch_route_route ON route_branch_route (route);
+INSERT INTO route_branch (line_id, name, maker, state, parent, from_revision, description)
+  SELECT m.line_id, b.key, b.value->>'by', b.value->>'state', b.value->>'parent',
+         b.value->>'from', COALESCE(b.value->>'description', '')
+  FROM line_meta m, jsonb_each(m.value::jsonb) b WHERE m.key = 'route_branches';
+INSERT INTO route_branch_route (line_id, branch, route, base, merged)
+  SELECT m.line_id, b.key, r.value #>> '{}', b.value->'bases'->>(r.value #>> '{}'),
+         COALESCE(b.value->'merged', '[]'::jsonb) ? (r.value #>> '{}')
+  FROM line_meta m, jsonb_each(m.value::jsonb) b, jsonb_array_elements(b.value->'covered') r
+  WHERE m.key = 'route_branches';
 "#,
     ),
 ];

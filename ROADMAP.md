@@ -12511,8 +12511,8 @@ or three, L four or more. The phases, in order:
         perimeter and full section of item 6, each route on its own
         parameters, the routes met as read-only neighbours, the standalone
         export recorded, the file imported as new branches (one per
-        project line) compared with main; network schema 11 (9 is C2's,
-        10 the route histories', R1);
+        project line) compared with main; network schema 12 (9 is C2's,
+        10 the route histories', R1, 11 the branches over routes', R5);
         protocol additive.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
@@ -13316,9 +13316,78 @@ or three, L four or more. The phases, in order:
         37. No session schema step for the rights on branches: a project
             file's rights are as strong as the file (ADR-0005), and the
             builds before R4 are pre-releases; said in the data model.
-      - [ ] R5 On the server (M): the network schema step, protocol
+      - [x] R5 On the server (M): the network schema step, protocol
         messages additive, the authority's refs per route, replicas, the
-        map overlay; then C4 on route revisions.
+        map overlay; then C4 on route revisions. **Built 2026-12-11** (in
+        active development, not approved yet;
+        [decision log](docs/development/decisions.md#2026-12-11-built-r5-of-the-versions-per-route-on-the-server-o17),
+        [security review](docs/development/server-security-review.md#branches-over-routes-on-the-server-o17-r5-2026-12-11)).
+        **Network schema 11**: `assignment.branch` (R4's scope on a branch,
+        kept; given by the branch's maker or the route's admins, taken back
+        by its giver, the maker or the route's admins; `ohl network rights
+        assign … --branch NAME --route ROUTE`) and **the authority's refs
+        per route** — `route_branch` (maker, state, parent, the revision
+        the bases are taken at) and `route_branch_route` (per route
+        covered, its base and whether it was merged), written by the store
+        in the same unit as the session's record and filled by the
+        migration from the records already kept (tested on a network of
+        schema 10). **Served on a network's server** under R4's rights (R2's
+        question 28 lifted): route tags (who edits the route), snapshots
+        (network admins), branches over routes made (each route seen with
+        something its maker may edit), widened (manage rights on the branch
+        and something editable on the new route), narrowed, kept as a
+        stage, opened, dropped, closed (manage rights on the branch; a
+        tag needs edit on each route), worked on, committed, brought in and
+        submitted (edit on the branch: its maker, its members, its routes'
+        admins; the objects decided on the branch), approved per route
+        (review on the route on the branch, never its maker) and merged
+        (its objects decided on main; each built or protected route's part
+        approved by somebody else who may still approve it, else its route
+        admin merging); every act in the network's audit. A grant on a
+        branch is a network assignment: *Revoke on branch* and *Extend
+        branch grant* are refused there (given per route with `ohl network
+        rights`). The session takes the rights on branches from the server
+        (its project-file membership, reviewer and approval rules defer).
+        **Protocol 4 kept, two messages added**: *RouteBranches* (each
+        branch the user may see with its refs per route and the routes
+        waiting for an approval) and *BranchOverlay* (a branch's objects
+        added, changed and deleted with their bounds on the branch, for a
+        map; hidden ones counted). **Replicas**: a working set's replica of
+        a route is told a branch's merge with its rows. Tested: a scenario
+        on the server, a property over random commands, branches, grants,
+        approvals and merges by random users (no object changes outside its
+        user's rights, main and branch), the older messages' form. The
+        session's own messages say *branch* for project lines (R6a's
+        question 1). Measured at 12 000 pylons through the server (bench-fast, load 3–6, the synthetic country as one model, three rounds, p50): a commit of one route 36 ms; a branch over a route made 0.33 s; 20 structures moved on it merged 0.69 s; its overlay 0.10 s; the branches listed 0.3 ms (about 65 ms more per open branch where a route is built or protected: its approvals read); a replica of the route catching up after three merges 0.15 s (its first join 0.13 s). No before: these operations were refused on a server; the commit and the catch-up were not measured on the base build ([performance](docs/development/performance.md#versions-per-route-r5-on-the-server-2026-12-11)).
+        **Open questions (R5, 2026-12-11)**, each with a recommendation:
+        38. A checker reviews a branch's part only with a grant on the
+            branch (R4's one function: branch-less grants count on a branch
+            for its maker and the route admins only); the maker's grant of
+            *checker* gives nothing (capped by the maker's rights, which
+            hold no review). Give review on a branch to the route's own
+            checkers (a branch-less *checker* on the route counting for
+            approvals on every branch over it)? — **Recommended:** yes, a
+            core-free change of the one function (ohl-session), with R6b's
+            Branches page (who may approve shown).
+        39. A grant on a branch is given on a route it covers and has not
+            merged; a route it only reaches (through shared towers) needs
+            the branch widened first. Keep? — **Recommended:** keep (on the
+            safe side; a reached route's change goes through its approval).
+        40. The overlay and the branches' list are answers to a client's
+            question; a map refreshing them after each change of the branch
+            (a notice pushed to who looks at it)? — **Recommended:** with
+            R6b's map page (it decides what it shows).
+        **Question 34 decided (2026-12-11)** with R5: library objects stay
+        in the model's own history, joining every merge group. Counting
+        them on the routes they name changes the route trees of every
+        model holding route library entries (route revision ids differ
+        from those recorded, so R1's "the same rows, id for id" derivation
+        no longer holds for histories written before): a derivation step,
+        not a change R5 makes without a format step. Measured: the
+        synthetic country has no route library entries (every merge group
+        unchanged by it); a real project's count is local-only.
+        R4's question 34's recommendation kept (taken as recommended,
+        2026-12-11).
       - [ ] R6 The apps (M, with C9): item 7, the user guide, help pages,
         the data model. **Decision (2026-12-11):** "yes bring it forward
         right after R4 and also the Line tab should be removed and called
@@ -13340,10 +13409,13 @@ or three, L four or more. The phases, in order:
           History by route, change and branch, Tags… per route), the
           status bar *branch: X (routes)*, project lines called branches
           in the app, a user review's fixes, and Go to structure's search
-          (Decision 2026-12-11). Nothing stored changes. Open: the
-          session's own messages still say *project line* (core, with R5);
-          the Branches window and the Routes page's branch list are two
-          lists (one with R6b/C9).
+          (Decision 2026-12-11). Nothing stored changes.
+          **Decision (2026-12-11):** "Unless it's very critical go ahead
+          with recommendations" — R6a's three questions as recommended:
+          1. the session's own messages that still said *project line*
+             say *branch* (ohl-session, outside the core: **built with
+             R5**); 2. one branch list for the Branches window and the
+             Routes page waits for R6b/C9; 3. the window title stays.
         - [ ] R6b OHL-Server's pages of item 7 (with R5 and C9).
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).

@@ -948,3 +948,156 @@ fn schema_5_brought_to_6() {
     // The same export twice: refused (its revision is unique).
     assert!(net.record_offline_export(&e).is_err());
 }
+
+/// O17, R5: a network of schema 10 (as the main of 2026-12-11 made it),
+/// whose model holds branches over routes in its settings, brought to 11:
+/// the branches and their refs per route filled from the record, the
+/// assignments read with no branch; then grants on a branch given by its
+/// maker, refused to anyone else, and the refs kept with the record.
+#[test]
+fn schema_10_brought_to_11() {
+    let Some(cluster) = Cluster::start("schema10") else {
+        return;
+    };
+    cluster.create_db("old");
+    let url = cluster.url("old");
+    let record = r#"{"work":{"by":"ben","covered":["R1","R2"],"from":"abc","bases":{"R1":"b1"},"state":"open","merged":["R2"]},"stage":{"by":"ana","description":"a by-pass","covered":["R1"],"from":"abc","bases":{},"parent":"work","state":"stage"}}"#;
+    {
+        let mut c = postgres::Client::connect(&url, postgres::NoTls).unwrap();
+        c.batch_execute(
+            "CREATE TABLE net_schema (version integer PRIMARY KEY,
+                 time timestamptz NOT NULL DEFAULT clock_timestamp(), note text NOT NULL)",
+        )
+        .unwrap();
+        for (version, note, sql) in &ohl_store_pg::schema::MIGRATIONS[..10] {
+            c.batch_execute(sql).unwrap();
+            c.execute(
+                "INSERT INTO net_schema (version, note) VALUES ($1, $2)",
+                &[version, note],
+            )
+            .unwrap();
+        }
+        c.batch_execute(
+            "INSERT INTO line (id, name) VALUES ('A', 'a');
+             INSERT INTO net_user (name, display) VALUES ('ana', 'ana'), ('ben', 'ben'),
+                 ('cleo', 'cleo'), ('dan', 'dan');
+             INSERT INTO assignment (subject_kind, subject, role, scope_kind, by_user)
+                 VALUES ('user', 'ana', 'network_admin', 'network', 'ana');
+             INSERT INTO assignment (subject_kind, subject, role, scope_kind, line, by_user)
+                 VALUES ('user', 'ben', 'designer', 'line', 'A', 'ana'),
+                        ('user', 'dan', 'designer', 'line', 'A', 'ana');
+             INSERT INTO object (line_id, branch, kind, id, ord, version, json, routes)
+                 VALUES ('A', 'main', 'route', 'R1', 0, 1, '{}', ARRAY['R1']),
+                        ('A', 'main', 'route', 'R2', 1, 1, '{}', ARRAY['R2']);",
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO line_meta (line_id, key, value) VALUES ('A', 'route_branches', $1)",
+            &[&record],
+        )
+        .unwrap();
+    }
+    let (from, to) = Network::connect_as_is(&url)
+        .unwrap()
+        .migrate_now("ana", true)
+        .unwrap();
+    assert_eq!((from, to), (10, ohl_store_pg::schema::SCHEMA));
+    let rows = |url: &str| -> Vec<String> {
+        let mut c = postgres::Client::connect(url, postgres::NoTls).unwrap();
+        c.query(
+            "SELECT b.name, b.maker, b.state, COALESCE(b.parent, ''), b.description,
+                    COALESCE(r.route, ''), COALESCE(r.base, ''), COALESCE(r.merged, false)
+             FROM route_branch b LEFT JOIN route_branch_route r
+               ON r.line_id = b.line_id AND r.branch = b.name
+             ORDER BY 1, 6",
+            &[],
+        )
+        .unwrap()
+        .into_iter()
+        .map(|r| {
+            format!(
+                "{} {} {} {} {} {} {} {}",
+                r.get::<_, String>(0),
+                r.get::<_, String>(1),
+                r.get::<_, String>(2),
+                r.get::<_, String>(3),
+                r.get::<_, String>(4),
+                r.get::<_, String>(5),
+                r.get::<_, String>(6),
+                r.get::<_, bool>(7)
+            )
+        })
+        .collect()
+    };
+    let filled = rows(&url);
+    assert_eq!(
+        filled,
+        [
+            "stage ana stage work a by-pass R1  false",
+            "work ben open   R1 b1 false",
+            "work ben open   R2  true",
+        ]
+    );
+    let net = Network::connect_writer(&url).unwrap();
+    assert!(
+        net.rights()
+            .unwrap()
+            .assignments
+            .iter()
+            .all(|a| a.scope.branch.is_none())
+    );
+    // The same rows from the record written by the store.
+    let store = net.store("A").unwrap();
+    store.set_meta("route_branches", record).unwrap();
+    assert_eq!(rows(&url), filled);
+    // Grants on branch "work": by its maker (a designer of the model) on
+    // a route it covers and has not merged; not by another designer, not
+    // on a route merged.
+    use ohl_session::rights::{Scope, Subject};
+    use ohl_store_pg::rights::RightsCommand as R;
+    let on = |route: &str| Scope {
+        line: Some("A".into()),
+        route: Some(route.into()),
+        branch: Some("work".into()),
+        ..Scope::default()
+    };
+    let give = |who: &str, to: &str, route: &str| {
+        net.rights_command(
+            who,
+            &R::Assign {
+                subject: Subject::User(to.into()),
+                role: Some("designer".into()),
+                deny: false,
+                scope: on(route),
+                note: String::new(),
+            },
+        )
+        .map_err(|e| e.to_string())
+    };
+    give("ben", "cleo", "R1").unwrap();
+    let e = give("dan", "cleo", "R1").unwrap_err();
+    assert!(e.contains("may not give rights on branch work"), "{e}");
+    let e = give("ben", "cleo", "R2").unwrap_err();
+    assert!(e.contains("does not cover or reach route R2"), "{e}");
+    let data = net.rights().unwrap();
+    let a = data
+        .assignments
+        .iter()
+        .find(|a| a.scope.branch.as_deref() == Some("work"))
+        .unwrap();
+    assert_eq!(
+        (a.by.as_str(), a.scope.route.as_deref()),
+        ("ben", Some("R1"))
+    );
+    // Taken back by its giver; not by another designer.
+    let id = a.id;
+    let e = net
+        .rights_command("dan", &R::Unassign { id })
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("does not manage rights"), "{e}");
+    net.rights_command("ben", &R::Unassign { id }).unwrap();
+    // No record: no branch.
+    store.delete_meta("route_branches").unwrap();
+    assert!(rows(&url).is_empty());
+}

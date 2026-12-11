@@ -26,6 +26,7 @@ use std::path::Path;
 
 use ohl_core::grid::{Bounds, Grid, Tile};
 use ohl_session::points::PointChange;
+use ohl_session::route_branches::{BranchState, ROUTE_BRANCHES_KEY, RouteBranch};
 use ohl_session::spatial::Entry;
 use ohl_session::store::sqlite::SqliteStore;
 use ohl_session::store::{
@@ -166,6 +167,16 @@ const ENTRY: &str = "SELECT seq, ohl_time(time), user_name, kind, command, inver
                      sections, undoes, undone_by, note, branch FROM oplog \
                      WHERE line_id = $1 AND seq = $2";
 
+/// A branch state as `route_branch` keeps it (the record's words).
+fn state_word(s: BranchState) -> &'static str {
+    match s {
+        BranchState::Open => "open",
+        BranchState::Stage => "stage",
+        BranchState::Merged => "merged",
+        BranchState::Dropped => "dropped",
+    }
+}
+
 impl PgStore {
     pub(crate) fn new(conn: Shared, line: &str) -> Self {
         Self {
@@ -215,6 +226,44 @@ impl PgStore {
         params: &[&(dyn postgres::types::ToSql + Sync)],
     ) -> Result<Row, SessionError> {
         self.c().query_one(sql, params).map_err(err)
+    }
+
+    /// O17, R5 (network schema 11): the authority's refs per route —
+    /// `route_branch` and `route_branch_route` made again from the
+    /// session's record of its branches over routes (`value`; none: no
+    /// branch), in the same unit of work as the record. A record that does
+    /// not read is refused (it would leave the rows and the record apart).
+    fn keep_route_branches(&self, value: Option<&str>) -> Result<(), SessionError> {
+        let all: BTreeMap<String, RouteBranch> = match value {
+            Some(v) => serde_json::from_str(v).map_err(|e| {
+                SessionError::Store(format!("the branches over routes' record: {e}"))
+            })?,
+            None => BTreeMap::new(),
+        };
+        self.exec("DELETE FROM route_branch WHERE line_id = $1", &[&self.line])?;
+        for (name, b) in &all {
+            self.exec(
+                "INSERT INTO route_branch (line_id, name, maker, state, parent, from_revision,
+                     description) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                &[
+                    &self.line,
+                    name,
+                    &b.by,
+                    &state_word(b.state),
+                    &b.parent,
+                    &b.from,
+                    &b.description,
+                ],
+            )?;
+            for r in &b.covered {
+                self.exec(
+                    "INSERT INTO route_branch_route (line_id, branch, route, base, merged)
+                     VALUES ($1, $2, $3, $4, $5)",
+                    &[&self.line, name, r, &b.bases.get(r), &b.merged.contains(r)],
+                )?;
+            }
+        }
+        Ok(())
     }
 
     /// Writes the model as a project file at `path` (must not exist):
@@ -392,6 +441,9 @@ impl Store for PgStore {
              ON CONFLICT (line_id, key) DO UPDATE SET value = excluded.value",
             &[&self.line, &key, &value],
         )?;
+        if key == ROUTE_BRANCHES_KEY {
+            self.keep_route_branches(Some(value))?;
+        }
         Ok(())
     }
 
@@ -400,6 +452,9 @@ impl Store for PgStore {
             "DELETE FROM line_meta WHERE line_id = $1 AND key = $2",
             &[&self.line, &key],
         )?;
+        if key == ROUTE_BRANCHES_KEY {
+            self.keep_route_branches(None)?;
+        }
         Ok(())
     }
 

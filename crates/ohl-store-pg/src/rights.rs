@@ -38,8 +38,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use ohl_session::Kind;
 use ohl_session::rights::{
-    Assignment, NoModels, Permission, Perms, Resolve, RightsData, RouteSettings, Scope, Subject,
-    Target, role_alias,
+    Assignment, BranchRef, NoModels, Permission, Perms, Resolve, RightsData, RouteSettings, Scope,
+    Subject, Target, may_give_on_branch, role_alias,
 };
 
 use crate::{NetError, Network, WRITER_LOCK, lock};
@@ -97,12 +97,34 @@ pub(crate) fn read(c: &mut crate::Conn) -> Result<RightsData, postgres::Error> {
     for r in c.query("SELECT grp, member FROM net_member", &[])? {
         d.groups.entry(r.get(0)).or_default().insert(r.get(1));
     }
-    for r in c.query(
-        "SELECT id, subject_kind, subject, role, deny, line, route, from_structure, to_structure,
-             region, kind, object, lib_kind, lib_file, lib_entry, by_user, note
-         FROM assignment ORDER BY id",
-        &[],
-    )? {
+    // Schema 11 (O17, R5): an assignment's branch; a database of before
+    // (a backup taken before its migration reads the rights) has none.
+    let has_branch: bool = c
+        .query_one(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema() AND table_name = 'assignment'
+                   AND column_name = 'branch')",
+            &[],
+        )?
+        .get(0);
+    let rows = if has_branch {
+        c.query(
+            "SELECT id, subject_kind, subject, role, deny, line, route, from_structure,
+                 to_structure, region, kind, object, lib_kind, lib_file, lib_entry, by_user, note,
+                 branch
+             FROM assignment ORDER BY id",
+            &[],
+        )?
+    } else {
+        c.query(
+            "SELECT id, subject_kind, subject, role, deny, line, route, from_structure,
+                 to_structure, region, kind, object, lib_kind, lib_file, lib_entry, by_user, note,
+                 NULL::text
+             FROM assignment ORDER BY id",
+            &[],
+        )?
+    };
+    for r in rows {
         let kind: String = r.get(1);
         let name: String = r.get(2);
         let subject = if kind == "group" {
@@ -130,9 +152,8 @@ pub(crate) fn read(c: &mut crate::Conn) -> Result<RightsData, postgres::Error> {
                 library_kind: r.get(12),
                 library_file: r.get(13),
                 library_entry: r.get(14),
-                // O17, R4: assignments on a branch are kept from R5's
-                // network schema step on.
-                branch: None,
+                // O17, R4: kept from network schema 11 (R5) on.
+                branch: r.get(17),
             },
             by: r.get(15),
             note: r.get(16),
@@ -597,16 +618,29 @@ impl Network {
                         }
                     };
                     scope.check().map_err(refused)?;
-                    if scope.branch.is_some() {
-                        return Err(refused(
-                            "rights on a branch over routes come to a network's server with its \
-                             branches over routes (O17, R5); on a project file: ohl project \
-                             grant --branch",
-                        ));
-                    }
                     let scope = self.complete_scope(&mut c, scope)?;
+                    // O17, R5: a grant on a branch over routes is given by
+                    // its maker or who manages rights on the route named
+                    // (R4's rule); capped by its giver's rights at each use,
+                    // so not bounded here by what they hold.
+                    let on_branch = match &scope.branch {
+                        Some(name) if !*deny => {
+                            let line = scope.line.clone().unwrap_or_default();
+                            let (maker, routes) = branch_of(&mut c, &line, name)?;
+                            let b = BranchRef {
+                                line: &line,
+                                name,
+                                maker: &maker,
+                                routes: &routes,
+                            };
+                            may_give_on_branch(&me, &b, &scope).map_err(refused)?;
+                            true
+                        }
+                        _ => false,
+                    };
                     if *deny {
                         admin_only("set a deny")?;
+                    } else if on_branch {
                     } else if !me.manages(&scope) {
                         return Err(refused(format!(
                             "{actor} does not manage rights on {}",
@@ -614,7 +648,7 @@ impl Network {
                         )));
                     }
                     // No one gives more than they hold there.
-                    if !network_admin && !mine_holds(&data, actor, &scope, perms) {
+                    if !network_admin && !on_branch && !mine_holds(&data, actor, &scope, perms) {
                         return Err(refused(format!(
                             "{actor} may give only permissions held on {} ({} asked)",
                             scope.describe(),
@@ -630,9 +664,9 @@ impl Network {
                         .query_one(
                             "INSERT INTO assignment (subject_kind, subject, role, deny, scope_kind,
                                  line, route, from_structure, to_structure, area, region, kind,
-                                 object, lib_kind, lib_file, lib_entry, by_user, note)
+                                 object, lib_kind, lib_file, lib_entry, by_user, note, branch)
                              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, ST_GeomFromText($10),
-                                 $11, $12, $13, $14, $15, $16, $17, $18)
+                                 $11, $12, $13, $14, $15, $16, $17, $18, $19)
                              RETURNING id",
                             &[
                                 &subject.kind(),
@@ -653,6 +687,7 @@ impl Network {
                                 &scope.library_entry,
                                 &actor,
                                 note,
+                                &scope.branch,
                             ],
                         )?
                         .get(0);
@@ -676,8 +711,26 @@ impl Network {
                     let Some(a) = data.assignments.iter().find(|a| a.id == *id) else {
                         return Err(refused(format!("no assignment #{id}")));
                     };
+                    // O17, R5: a grant on a branch taken back by its giver,
+                    // the branch's maker or who manages rights on its route.
+                    let on_branch = match (&a.scope.branch, &a.scope.line) {
+                        (Some(name), Some(line)) if !a.deny => {
+                            a.by == actor || {
+                                let (maker, routes) = branch_of(&mut c, line, name)?;
+                                let b = BranchRef {
+                                    line,
+                                    name,
+                                    maker: &maker,
+                                    routes: &routes,
+                                };
+                                may_give_on_branch(&me, &b, &a.scope).is_ok()
+                            }
+                        }
+                        _ => false,
+                    };
                     if a.deny {
                         admin_only("take a deny away")?;
+                    } else if on_branch {
                     } else if !me.manages(&a.scope) {
                         return Err(refused(format!(
                             "{actor} does not manage rights on {}",
@@ -1215,6 +1268,34 @@ fn audit_time(t: &str, until: bool) -> Result<Option<String>, NetError> {
 
 /// Whether `actor` holds every permission of `perms` by grants whose
 /// scopes hold `scope` (no one gives more than they hold).
+/// O17, R5: branch over routes `name` of model `line` as the rights read
+/// it — its maker and the routes it covers (`route_branch`, schema 11).
+/// A route it only reaches is not one a grant is given on until the
+/// branch is widened to it (on the safe side).
+fn branch_of(
+    c: &mut crate::Conn,
+    line: &str,
+    name: &str,
+) -> Result<(String, Vec<String>), NetError> {
+    let maker: String = c
+        .query_opt(
+            "SELECT maker FROM route_branch WHERE line_id = $1 AND name = $2 AND state = 'open'",
+            &[&line, &name],
+        )?
+        .map(|r| r.get(0))
+        .ok_or_else(|| refused(format!("no open branch over routes {name} on line {line}")))?;
+    let routes = c
+        .query(
+            "SELECT route FROM route_branch_route
+             WHERE line_id = $1 AND branch = $2 AND NOT merged ORDER BY route",
+            &[&line, &name],
+        )?
+        .into_iter()
+        .map(|r| r.get(0))
+        .collect();
+    Ok((maker, routes))
+}
+
 fn mine_holds(data: &RightsData, actor: &str, scope: &Scope, perms: Perms) -> bool {
     let mut held = Perms::NONE;
     for a in data.assignments_of(actor) {

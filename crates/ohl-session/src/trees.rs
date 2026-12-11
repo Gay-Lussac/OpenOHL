@@ -1060,7 +1060,7 @@ impl crate::Session {
         self.others
             .get(name)
             .map(|s| &s.objects)
-            .ok_or_else(|| crate::refused(format!("no project line \"{name}\"")))
+            .ok_or_else(|| crate::refused(format!("no branch \"{name}\"")))
     }
 
     pub(crate) fn trees_lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, TreeIndex>> {
@@ -1119,7 +1119,7 @@ impl crate::Session {
     pub(crate) fn differs(&self, a: Side<'_>, b: Side<'_>) -> Result<Differs, SessionError> {
         if let (Side::Line(_), Side::Line(_)) = (a, b) {
             return Err(SessionError::Store(
-                "two project lines' trees are compared through a revision".into(),
+                "two branches' trees are compared through a revision".into(),
             ));
         }
         let read = |h: &str| self.read_blob(h);

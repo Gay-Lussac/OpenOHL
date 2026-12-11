@@ -5156,9 +5156,9 @@ See [OHL-Structure](../user-guide/structure-app.md#libraries).
 
 ### Server database (PostgreSQL)
 
-**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9, 2026-12-11 schema 10** ([ADR-0013](../adr/0013-country-server.md),
+**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9, 2026-12-11 schemas 10 and 11** ([ADR-0013](../adr/0013-country-server.md),
 in active development, not approved yet): the crate `ohl-store-pg`,
-network schema 10 (schema 1: phase 4's tables; schema 2: what the server
+network schema 11 (schema 1: phase 4's tables; schema 2: what the server
 on the network keeps for its clients' interest — `object.routes`,
 `oplog.lines`, `oplog.tiles`, `stream`; schema 3, phase 6: saved working
 sets — `working_set.line_id`, `working_set.picks`; schema 4, phase 7:
@@ -5179,7 +5179,16 @@ the rights' revision moved on; schema 10, 2026-12-11, R1 of the versions
 per route: the route histories — `vc_change`, `vc_route_revision`,
 `vc_route_ref`, `vc_snapshot`, each with `line_id`, as the project file
 keeps them, [above](#route-histories-schema-8-2026-12-11); a model's
-revisions of before get theirs derived when the model is next opened). A schema migration
+revisions of before get theirs derived when the model is next opened;
+schema 11, 2026-12-11, R5: `assignment.branch` — an assignment on a
+branch over routes, naming its line and one route (a check) — and the
+authority's refs per route, `route_branch` (`line_id`, `name`, `maker`,
+`state` open/stage/merged/dropped, `parent`, `from_revision`,
+`description`) and `route_branch_route` (`line_id`, `branch`, `route`,
+`base`, `merged`; indexed by route), written by the store whenever the
+session writes its record of branches over routes (`line_meta`
+`route_branches`, as a project file's `ols_meta` keeps it) in the same
+unit, and filled by the migration from the records already kept). A schema migration
 needs a backup newer than `backup_max_age_hours` recorded (`last_backup`,
 which every schema's `net_meta` holds), or an admin's
 `--i-have-a-backup` (in the audit). A country server keeps every model and model element of
@@ -5216,6 +5225,8 @@ kept; times given as the project file writes them,
 | `spatial_index` | `spatial` | + a PostGIS geometry (GiST) beside the tile key (B-tree); since 2026-11-20 **the main line's rows only** (`Store::spatial_kept`: a branch's index is worked out in memory — nothing reads it from the database, and writing a whole model's index for each new branch was most of bringing a bundle back); rows of branches written before were not read and are deleted by network schema 8 (2026-11-21, a migration after a backup) |
 | `vc_blob` | `vc_blob`, `vc_blob_use` | a blob kept once for the network, each model's use of it noted |
 | `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | the same, + `line_id` (schema 10) | the route histories; `vc_change` and `vc_route_revision` also `n` (the order written) |
+| `ols_meta` `route_branches` (JSON) | `line_meta` `route_branches`, and `route_branch` + `route_branch_route` (schema 11) | the branches over routes: the record as the session writes it, and its rows per branch and per route covered (maker, state, parent, base, merged) kept with it |
+| `ols_meta` `branch_grants` (a grant naming a branch) | `assignment` with `branch` (schema 11) | grants on a branch over routes: on a network the network's assignments, per route |
 | `vc_revision`, `vc_ref`, `vc_review`, `vc_review_note` | the same, + `line_id` | since phase 11 (2026-11-20) a model's revisions are written as split trees (a trie by the hash of kind and id, its nodes blobs; above); library reviews later |
 | `edit_grant` | `edit_grant`, + `line_id` | a project's edit grants as imported: still checked by the session beside the assignments (phase 7; turned into assignments at import later) |
 | `surface` (one blob per TIN) | `surface` (+ `line_id`); `surface_tile` | whole TINs as in the file; tiles per grid tile later |
