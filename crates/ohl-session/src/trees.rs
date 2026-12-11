@@ -1551,8 +1551,18 @@ mod tests {
     #[test]
     fn node_texts_written_directly_are_the_same() {
         let ids = [
-            "T1", "", "a\"b", "back\\slash", "tab\there", "nl\n", "\u{1}x", "é-ü", "塔",
-            "\u{7f}", "/", "<&>",
+            "T1",
+            "",
+            "a\"b",
+            "back\\slash",
+            "tab\there",
+            "nl\n",
+            "\u{1}x",
+            "é-ü",
+            "塔",
+            "\u{7f}",
+            "/",
+            "<&>",
         ];
         let kinds = [
             Kind::Structure,
@@ -1587,7 +1597,10 @@ mod tests {
         }
         assert_eq!(inner_text(&children), inner_text_of_values(&children));
         let mut libraries = BTreeMap::new();
-        assert_eq!(root_text(None, &libraries), root_text_of_values(None, &libraries));
+        assert_eq!(
+            root_text(None, &libraries),
+            root_text_of_values(None, &libraries)
+        );
         libraries.insert(("cables".to_owned(), "a\"b.toml".to_owned()), sha("1"));
         libraries.insert(("weather".to_owned(), "é.toml".to_owned()), sha("2"));
         let top = sha("top");

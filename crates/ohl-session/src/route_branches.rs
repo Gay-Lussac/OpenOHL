@@ -324,7 +324,12 @@ impl Session {
     }
 
     /// Who may change route branch `name`'s record: its maker or an admin.
-    fn check_branch_maker(&self, user: &str, name: &str, b: &RouteBranch) -> Result<(), SessionError> {
+    fn check_branch_maker(
+        &self,
+        user: &str,
+        name: &str,
+        b: &RouteBranch,
+    ) -> Result<(), SessionError> {
         if b.by != user && self.role(user)? != Some(Role::Admin) {
             return Err(refused(format!(
                 "branch \"{name}\" is {}'s: only they or an admin change it",
@@ -361,7 +366,10 @@ impl Session {
         let (rev, parent) = match all.get(from) {
             Some(p) => {
                 if p.state != BranchState::Open && p.state != BranchState::Stage {
-                    return Err(refused(format!("branch \"{from}\" is {}", p.state.as_str())));
+                    return Err(refused(format!(
+                        "branch \"{from}\" is {}",
+                        p.state.as_str()
+                    )));
                 }
                 if self.has_uncommitted(from)? {
                     return Err(refused(format!(
@@ -449,7 +457,12 @@ impl Session {
         self.put_route_branch(name, b)
     }
 
-    fn set_route_scope(&mut self, user: &str, name: &str, b: &RouteBranch) -> Result<(), SessionError> {
+    fn set_route_scope(
+        &mut self,
+        user: &str,
+        name: &str,
+        b: &RouteBranch,
+    ) -> Result<(), SessionError> {
         let scope = crate::shared::BranchScope {
             by: b.by.clone(),
             routes: b.covered.clone(),
@@ -665,7 +678,9 @@ impl Session {
             .ok_or_else(|| refused("the main line has no revision"))?;
         let changed = work.changed_routes();
         if changed.is_empty() {
-            return Err(refused(format!("branch \"{name}\" changed nothing to merge")));
+            return Err(refused(format!(
+                "branch \"{name}\" changed nothing to merge"
+            )));
         }
         let group: BTreeSet<String> = match routes {
             None => changed.clone(),
@@ -869,7 +884,10 @@ impl Session {
             return Err(refused(format!("the merged line is not valid: {p}")));
         }
         let list = plan.routes.iter().cloned().collect::<Vec<_>>().join(", ");
-        let note = format!("merge branch {name} ({}) into the mains of {list}", short(&plan.theirs));
+        let note = format!(
+            "merge branch {name} ({}) into the mains of {list}",
+            short(&plan.theirs)
+        );
         let message = message
             .map(str::trim)
             .filter(|m| !m.is_empty())
