@@ -611,6 +611,10 @@ pub fn check(
     extras: &mut ViewerExtras,
     env: &mut ohl_clearance::Envelope,
 ) -> Result<CaseWires, String> {
+    // C3's question 24: each section's and jumper's wire as its route's
+    // library set reads it ([`ohl_line::Line::reading_wires`]).
+    let read = line.reading_wires();
+    let line = &*read;
     let rules = &p.rules;
     let mut wires = wires_of(line, shapes, jumpers);
     // The routes and alignments chosen only (decided 2026-10-27).

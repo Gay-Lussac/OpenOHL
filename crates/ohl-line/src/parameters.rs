@@ -411,14 +411,23 @@ impl Line {
                 .and_then(|s| s.entries.get("cables"))
                 .cloned()
                 .unwrap_or_default();
+            // A set's qualified id (a line as its readers read it,
+            // [`Line::reading_wires`], C3's question 24) read back first.
+            let libs = &self.route_libraries;
             for s in &mut line.sections {
-                if let Some(q) = cables.get(&s.cable) {
-                    s.cable = q.clone();
+                let id = libs.model_wire(&s.cable);
+                let to =
+                    (cables.get(id).cloned()).or_else(|| (id != s.cable).then(|| id.to_owned()));
+                if let Some(to) = to {
+                    s.cable = to;
                 }
             }
             for j in &mut line.jumpers {
-                if let Some(q) = cables.get(&j.cable) {
-                    j.cable = q.clone();
+                let id = libs.model_wire(&j.cable);
+                let to =
+                    (cables.get(id).cloned()).or_else(|| (id != j.cable).then(|| id.to_owned()));
+                if let Some(to) = to {
+                    j.cable = to;
                 }
             }
             // Every route takes the set (the sets kept, their routes
@@ -437,7 +446,17 @@ impl Line {
                     .collect(),
                 own: p.library,
                 model_routes: Vec::new(),
+                resolved: BTreeMap::new(),
             });
+            // C3's question 26: the structures on routes of several
+            // versions as this set resolves them.
+            if let Some(own) = self.route_libraries.resolved.get(&p.library) {
+                for s in &mut line.structures {
+                    if let Some(v) = own.get(&s.id) {
+                        *s = v.clone();
+                    }
+                }
+            }
         }
         line
     }
@@ -466,6 +485,16 @@ impl Line {
                     match k.checked_sub(1).and_then(|x| libs.sets.get_mut(x)) {
                         Some(s) => s.routes.push(r.id.clone()),
                         None => libs.model_routes.push(r.id.clone()),
+                    }
+                }
+                // C3's question 26: the structures on routes of several
+                // versions drawn and loaded as set `i` resolves them (each
+                // set's solve still takes its own, [`Line::with_parameters`]).
+                if let Some(own) = self.route_libraries.resolved.get(&p.library) {
+                    for s in &mut line.structures {
+                        if let Some(v) = own.get(&s.id) {
+                            *s = v.clone();
+                        }
                     }
                 }
             }

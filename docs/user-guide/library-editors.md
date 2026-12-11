@@ -98,10 +98,21 @@ file list, in the same window (nothing to open elsewhere):
 Every other entry a route reads from the model's files listed above. The
 model's files are edited on the page as before; a route's own entries
 move only with its pins (the files the engine reads them from are not
-listed as files of the page). A structure on routes whose sets hold
-different versions of its type or of one of its insulator assemblies is
-named **NOT ON THE SAFE SIDE** in the checks' notes (resolved under one
-version only).
+listed as files of the page).
+
+Every result reads a section's wire as its route's set holds it — the
+solves, the structure loads, the thermal ratings, the bill of materials
+(a route's release on a line of its own, its id `ENTRY__VERSION`), the
+wire clearances, the fields, the tables, the exports and the properties
+of a picked span or jumper. A section on routes whose sets hold different
+versions of its wire is taken under each where the window keeps the worst;
+the thermal rating window takes its governing route's version and says so
+**NOT ON THE SAFE SIDE** in its notes. A structure on routes whose sets
+hold different versions of its type or of one of its insulator assemblies
+is resolved under each: each route's sections hang from their own
+version, and the structure loads take each (its notes say so). Its own
+strength check still reads the model's version of its type, named
+**NOT ON THE SAFE SIDE** in the structure loads' notes.
 
 ![The wire library page with two routes pinned to a newer release](../images/library-route-sets.png)
 

@@ -108,7 +108,10 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
                 if b.count > 1 {
                     set(row, 8, b.spacing.map_or(String::new(), |v| f(v, 3)));
                 }
-                if let Some(c) = model.library.get(&j.cable) {
+                // C3's question 24: its wire as its route's library set
+                // reads it.
+                let wire = line.jumper_wire(&j.id).unwrap_or_else(|| j.cable.clone());
+                if let Some(c) = model.library.get(&wire) {
                     set(
                         row,
                         9,

@@ -114,11 +114,14 @@ pub fn ui(ui: &mut egui::Ui, model: &Model, id: &str, stringing_temperature: f64
                     waves: panel.waves,
                     transit_below_back: panel.transit,
                 };
-                panel.result = Some(match model.library.get(&section.cable) {
-                    None => Err(format!(
-                        "wire type {} not in the wire library",
-                        section.cable
-                    )),
+                // C3's question 24: the wire as its route's library set
+                // reads it.
+                let id = model
+                    .line
+                    .section_wire(&section.id)
+                    .unwrap_or_else(|| section.cable.clone());
+                panel.result = Some(match model.library.get(&id) {
+                    None => Err(format!("wire type {id} not in the wire library")),
                     Some(cable) => sagging_table(
                         &model.line,
                         section,

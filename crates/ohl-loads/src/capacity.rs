@@ -560,6 +560,10 @@ pub fn usage_with_progress(
     results: &[CaseLoads],
     progress: &Progress<'_>,
 ) -> Option<Vec<CaseUsage>> {
+    // C3's question 24: the wires' weight and ice as their routes' library
+    // sets read them.
+    let read = line.reading_wires();
+    let line = &*read;
     let mut analyses = crate::analysis::Analyses::load(types, sections);
     // Members checked by a plugin (a structure file's `[analysis]
     // capacity = "plugin:…"`): a first pass solves those structures in

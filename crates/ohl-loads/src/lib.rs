@@ -2227,6 +2227,10 @@ pub fn structure_loads_at(
     budget: &Budget,
     level: Option<&LoadsSetup>,
 ) -> Vec<Result<CaseLoads, String>> {
+    // C3's question 24: each section's and jumper's wire as its route's
+    // library set reads it (the line itself without routes' own wires).
+    let read = line.reading_wires();
+    let line = &*read;
     // A set of wind directions: one case per direction; some
     // subconductors broken: one case per reading.
     let cases = &expand_cases(cases, line);

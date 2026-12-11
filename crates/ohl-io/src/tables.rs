@@ -183,7 +183,10 @@ pub fn sections(model: &ExportModel) -> Table {
             "stringing_condition",
         ],
     );
-    for s in &model.line.sections {
+    // C3's question 24: each section's wire as its route's library set
+    // reads it.
+    let wires = model.line.route_wires();
+    for (s, wire) in model.line.sections.iter().zip(&wires.sections) {
         let (kind, tension, sag, constant) = match &s.stringing {
             Stringing::Tension {
                 horizontal_tension, ..
@@ -196,7 +199,7 @@ pub fn sections(model: &ExportModel) -> Table {
         };
         t.rows.push(vec![
             s.id.as_str().into(),
-            s.cable.as_str().into(),
+            wire.as_str().into(),
             s.circuit_name.as_str().into(),
             s.phase_label.as_str().into(),
             s.system.as_deref().into(),

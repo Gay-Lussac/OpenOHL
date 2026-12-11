@@ -2198,6 +2198,44 @@ OHL_BENCH_PYLONS=50000 OHL_BENCH_ROUNDS=3 cargo test --profile bench-fast \
   solve keeping the sets and parts with the same live solve finding them
   again at each of 20 random edits (`route_parameter_sets_kept_equal_those_found_again`).
 
+## C3 part 2g: a route's wires read by id and structures under each version (2026-12-11)
+
+Questions 24 and 26 of C3 (roadmap O17;
+[decision log](decisions.md#2026-12-11-built-c3-part-2g-a-routes-wires-read-by-id-and-structures-under-each-version-questions-24-and-26-o17);
+built, in active development, not approved yet). Measured with the
+benchmark of [part 2f](#c3-part-2f-library-sets-per-route-2026-12-11)
+(`cargo test -p ohl-synth --profile bench-fast -- --ignored --nocapture
+bench_route_library_sets`), now also timing the readers' line and the
+structure loads: the synthetic country of 12 000 pylons, the second set
+every other route on a release of heavier wires; the structure loads
+with one load case (the default cases' first, on the benchmark's
+weather case).
+
+| | one library set | two library sets |
+|---|---|---|
+| A solve of the whole line from scratch (one weather case) | 31.1 s | 28.0 s |
+| The structure loads (one load case) | 69.7 s (103 173 loads) | 54.3 s (103 163 loads) |
+| The readers' line (`Line::reading_wires`: the sets found, the line copied, 24 204 sections renamed) | none (the line itself) | 0.59 s |
+
+- **One set costs nothing**: the readers take the line itself (no copy,
+  no sets found), so every result and its time are as before.
+- **With two sets the structure loads were faster** (54.3 s against
+  69.7 s), as the solve: each set solves its own part, the parts in
+  parallel. The ten loads fewer belong to the three sections more that
+  do not solve on the heavier wires (5 against 2, as in part 2f).
+- **The readers' line costs 0.59 s** with two sets, once per reader run
+  (the structure loads, the thermal ratings, the bill of materials, a
+  clearance check); a reader reading one section (a picked span's
+  properties, a measurement) works the line's sets out too. Fast enough
+  beside the solves it goes with; kept per line if a reader is found
+  run often.
+- A structure on routes of different type versions is resolved once per
+  set it is on (a whole resolve per such set, only where such structures
+  are); the synthetic country has none (its routes differ only in their
+  wires), so this was not measured here.
+- One run each, load 8.5 at the start and 14 at the end (other builds on
+  the machine): differences of a few per cent are noise.
+
 ## C3 part 2f: library sets per route (2026-12-11)
 
 Question 16 of C3 (roadmap O17;
