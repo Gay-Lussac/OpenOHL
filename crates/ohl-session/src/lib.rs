@@ -1257,6 +1257,9 @@ pub struct Session {
     /// the rules of shared towers (`Some(None)`: none — changes made and
     /// checked elsewhere; `None`: the line's or the user's as usual).
     merge_routes: Option<Option<BTreeSet<String>>>,
+    /// While a member of the branch over routes worked on applies a
+    /// command: their grants on it (O17, R4; [`branch_rights`]).
+    member_grants: Option<Vec<branch_rights::BranchGrantEntry>>,
     /// While a branch over routes is merged by group: per route, the
     /// branch's route revision, a second parent of the route's revision
     /// ([`route_branches`]).
@@ -2130,6 +2133,7 @@ impl Session {
             role_source: None,
             branch_scopes: BTreeMap::new(),
             merge_routes: None,
+            member_grants: None,
             route_parents: None,
             command_routes: None,
             approved_merge: false,
@@ -4186,10 +4190,80 @@ impl Session {
         import: bool,
         cascade: bool,
     ) -> Result<Applied, SessionError> {
-        let applied = self.apply_as_marked(user, command, entry_kind, undoes, import, cascade)?;
+        // A member of the branch over routes worked on (O17, R4): by their
+        // grants on it; a user who may not work on it refused.
+        let member = if import || !matches!(entry_kind, "do" | "undo" | "redo" | "rollback") {
+            None
+        } else {
+            self.member_grants_here(user)?
+        };
+        let applied = match member {
+            None => self.apply_as_marked(user, command, entry_kind, undoes, import, cascade)?,
+            Some(grants) => {
+                self.apply_as_member(user, grants, command, entry_kind, undoes, cascade)?
+            }
+        };
         // The branch pages kept current (R3): the objects it changed marked.
         self.note_applied(&applied);
         Ok(applied)
+    }
+
+    /// [`Session::apply_as_marked`] for a member of the branch over routes
+    /// worked on: the objects the command changes, their kinds, objects
+    /// and areas decided by the member's grants as it runs; their routes
+    /// before and after it — read from a trial taken back — on the routes
+    /// of those grants (O17, R4).
+    fn apply_as_member(
+        &mut self,
+        user: &str,
+        grants: Vec<branch_rights::BranchGrantEntry>,
+        command: Command,
+        entry_kind: &str,
+        undoes: Option<i64>,
+        cascade: bool,
+    ) -> Result<Applied, SessionError> {
+        self.member_grants = Some(grants.clone());
+        // The command's objects and their routes after it.
+        type Seen = (Vec<(Kind, String)>, Vec<BTreeSet<String>>);
+        let mut seen: Option<Seen> = None;
+        // The place index and the wind sides kept as they are: a unit taken
+        // back drops them (it put back the line they were made of), and
+        // making them whole again costs far more than the command.
+        let places = self.places.clone();
+        let sides = self.sides.clone();
+        let trial = self.unit(|s| {
+            let a = s.apply_as_marked(user, command.clone(), entry_kind, undoes, false, cascade)?;
+            let after = s.routes_now_of(&a.objects);
+            seen = Some((a.objects, after));
+            Err(refused("trial"))
+        });
+        if self.places.is_none() {
+            self.places = places;
+        }
+        if self.sides.is_none() {
+            self.sides = sides;
+        }
+        let out = match (trial, seen) {
+            (_, Some((keys, after))) => {
+                let before = self.routes_now_of(&keys);
+                let routes: Vec<BTreeSet<String>> = before
+                    .into_iter()
+                    .zip(after)
+                    .map(|(mut b, a)| {
+                        b.extend(a);
+                        b
+                    })
+                    .collect();
+                self.check_member_routes(user, &grants, &keys, &routes)
+                    .and_then(|()| {
+                        self.apply_as_marked(user, command, entry_kind, undoes, false, cascade)
+                    })
+            }
+            (Err(e), None) => Err(e),
+            (Ok(()), None) => unreachable!("the trial is always taken back"),
+        };
+        self.member_grants = None;
+        out
     }
 
     fn apply_as_marked(
@@ -4880,6 +4954,9 @@ pub mod annotations;
 pub mod branch_page;
 #[cfg(test)]
 mod branch_page_tests;
+pub mod branch_rights;
+#[cfg(test)]
+mod branch_rights_tests;
 pub mod collab;
 pub mod country;
 pub mod impact;

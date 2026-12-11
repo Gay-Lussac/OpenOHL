@@ -8,6 +8,72 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R4 of the versions per route, rights on branches; O17)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R3's questions 29 to 33 as recommended: the page made
+whole in 105 ms accepted (measured again in R8); its update after a
+command in 1.5 ms accepted; routes read live leave their work to the next
+commit (one log entry, no revision); the model's own history kept in
+every merge group until R4 (revisited with R4's rights: question 34 of
+the roadmap, kept); *result not read* for a plugin's own report until the
+next plugin-interface change.
+
+Built, in active development, not approved yet (ROADMAP O17, R4):
+
+- **Rights on branches over routes in a project file**
+  ([user guide](../user-guide/versions.md#rights-on-branches-over-routes),
+  `ohl_session::branch_rights`): a branch over routes is worked on —
+  commands, Undo and Redo, commits, bringing in, submitting, merging — by
+  its maker, the admins and its members only. A **member** is given a
+  grant on the branch, on routes it names (none named: those it covers);
+  their commands are decided by those grants (kinds, objects, area) and by
+  the routes of every object the command changes, before and after it (a
+  section on several routes needs a grant on each; settings and library
+  files only by `meta` or `library`). A grant on a branch never counts
+  elsewhere, and a member's grants of the project do not count on it.
+  **Capped by its giver** at each use: given by an admin, no cap; by the
+  maker while a designer, the maker's own grants; by anybody else,
+  nothing. **Widening extends no grant**: those not given on the new
+  route are listed and extended one by one.
+- **Approvals per route**: into a protected main, every route the branch
+  changed (`model` for library files and settings) needs an approval of
+  the branch's present part on it, by a named reviewer or an admin, never
+  its maker nor the one merging; an approval is kept with the branch
+  head's route tree and lapses only when that route's part changes; a
+  rejection holds the merge; an admin merges alone (decided 2026-10-26 for
+  every review). The review is a review into main whose notes repeat each
+  decision.
+- **Audit**: every act on a branch over routes (made, widened, narrowed,
+  granted, extended, revoked, submitted, approved, rejected, merged, kept,
+  opened, dropped, closed), with who and when.
+- **The network's one function** (`ohl_session::rights`): a scope may
+  name a branch (with a route); targets on a branch and a branch's own
+  acts; each grant on a branch capped by its giver's rights compiled with
+  it (a cycle, an unknown giver or more than four givers along the chain
+  give nothing); the maker's own grants and the admins' on a branch; who
+  gives, who approves, which routes need approval. Its store refuses a
+  scope on a branch until R5 (no column yet).
+- **On the command line and on the Routes page**: `ohl project grant
+  --branch --route`, `ohl project route-branch
+  members|extend|submit|approve|reject|approvals|audit`; the Routes page's
+  part **Members and rights**. Four more project operations, refused with
+  R2's nine on a network's server until R5. No format step: three notes
+  of the project file ([data model](data-model.md#rights-on-branches-over-routes-no-format-step-2026-12-11)).
+- **Tested** by two properties over random data — no user writes outside
+  their rights (random grants, roles, widenings, commands, commits,
+  submissions, approvals and merges, against an oracle), and grants on a
+  branch stay on their branch on a network (nothing on main or another
+  branch, never more than one of the givers, widening changes nothing, a
+  deny wins) — and the cases of the [security
+  review](server-security-review.md#rights-on-branches-over-routes-o17-r4-2026-12-11).
+- **Measured** at 12 000 pylons ([performance](performance.md#versions-per-route-r4-rights-on-branches-2026-12-11)):
+  a member's command 21 ms against its maker's 6.4 ms; the network's one
+  function on a branch 110 ns against 36 ns on main. The trial a member's
+  command runs first keeps the place index and the wind sides as they are
+  (taken back, the unit would have dropped them: 0.3 to 2 s to make them
+  again on the next command).
+
 ## 2026-12-11 (built: R3 of the versions per route, what this branch changes; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

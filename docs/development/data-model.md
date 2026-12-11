@@ -4434,6 +4434,54 @@ its rows over the revision it starts from, nothing else) with a record in
   `overlaps` (`branch`, `objects`), `hidden`; with `--checks` also
   `checks` (`report`, `title`, `main`?, `branch`?, `run_on_branch`,
   `state`), with `--impact` also `impact` (text).
+
+#### Rights on branches over routes (no format step, 2026-12-11)
+
+O17's *Versions per route*, R4 (`ohl_session::branch_rights`, and the
+network's side in `ohl_session::rights`; built, in active development,
+not approved yet). Three more `ols_meta` keys (JSON) of a project file:
+
+```text
+branch_grants:      {"next": n,                 -- the last grant's number
+                     "grants": [{"id": n, "by": giver, "time": UTC,
+                                 "grant": Grant}]}       -- Grant with "branch" and "routes"
+route_approvals:    {BRANCH: [{"route": route ("" the model's own history),
+                               "tree": the branch head's route tree when decided,
+                               "user", "time", "approve": bool,
+                               "comment" (optional)}, …]}
+route_branch_audit: [{"time", "user", "branch", "act", "detail" (optional)}, …]
+```
+
+- **`Grant`** (the edit grants' JSON, also in `Op::Grant`) gains two
+  optional fields: `branch` (a branch over routes: the grant counts on it
+  only, kept in `branch_grants`, never in `edit_grant`) and `routes` (the
+  routes it is given on; filled with the branch's covered routes when
+  given without). A grant without `branch` is as before and may not name
+  routes.
+- **Members**: a user is a member of a branch when a grant in
+  `branch_grants` names the branch and them (or `role:ROLE` of their
+  role). Its numbers are its own (taken back by branch and number).
+- **Approvals**: the latest decision of each user per (branch, route)
+  counts; it holds while `tree` equals the branch head's tree of that
+  route now (route histories, [schema 8](#route-histories-schema-8-2026-12-11)),
+  else it has **lapsed**. Needed on every route the branch changed when
+  the main line is protected. The review itself is a `vc_review` row
+  (branch into `main`) whose notes (`vc_review_note`) repeat each decision
+  with its routes; its state is `approved` once every route needing it is,
+  `rejected` while one is, `merged` when the branch is merged whole.
+- **Audit acts**: `made`, `widened`, `narrowed`, `granted`, `extended`,
+  `revoked`, `submitted`, `approved`, `rejected`, `merged`, `kept as a
+  stage`, `open`, `dropped`, `closed`.
+- An older build ignores the three keys (and so the rights on branches:
+  every designer works on every branch there, as before R4) and refuses a
+  `Grant` with `branch` in an operation (unknown field).
+- **On a network** (session functions the server will call from R5):
+  `Scope` gains `branch` (a scope on a branch names a route; a library
+  scope never names a branch), `Target` gains `Branch` (a branch's own
+  acts) and `OnBranch` (a target asked on a branch; `BranchRef`: model,
+  name, maker, routes). The network's `assignment` table has no column
+  for it yet: its store refuses a scope with a branch until R5's network
+  schema step.
 - **Project operations** (R2's question 25, 2026-12-11; additive,
   protocol 4 kept; `ohl_server::Op`): `tag_route` (`route` — `''` the
   model's own history —, `name`, `at`?: a route revision or

@@ -336,6 +336,79 @@ a command changed are read again, nothing else. A user who may not see
 some objects gets them counted (*3 objects you have no access to*), never
 named. The HTML file has no script and asks nothing from outside.
 
+### Rights on branches over routes
+
+*Built 2026-12-11, in active development (not approved yet); the fourth
+part of the versions per route (roadmap O17). On the command line and on
+the [Routes page](#the-routes-page) of the version window, in a project
+file; on a network's server they come with its branches over routes
+(R5).*
+
+The project's three roles and its [grants](#who-may-edit-what) stay.
+What a branch over routes adds:
+
+- **Who works on it** — its commands, Undo and Redo, commits, bringing
+  in, submitting and merging it: its **maker**, the project's **admins**
+  and its **members**, the users given a grant on it. A designer who is
+  none of them does not edit someone else's branch (*branch "works-a" is
+  ben's: cat may not work on it*); they still see it and its page.
+- **A grant on a branch** names the branch and the **routes** it is
+  given on (none named: the routes the branch covers then), besides the
+  kinds, objects and area of every grant. Its member may change, **on
+  that branch only**, the objects it covers that lie on one of its routes
+  — before and after the change; a section, jumper or spacer on several
+  routes only with a grant on each of them; the line's settings and
+  library files only by a grant naming `meta` or `library`. It never
+  counts on main or on another branch, and the member's own grants of
+  the project do not count on the branch.
+- **Capped by its giver**, read at each use: a grant given by an admin
+  is limited by nothing more; one given by the branch's maker by what
+  the maker may edit (their own grants) while they are a designer — the
+  maker's rights narrowed, or the maker made a viewer, and the member
+  loses as much at their next command.
+- **Who gives and takes back**: the branch's maker or an admin; a grant
+  is taken back by them or by its giver.
+- **Widened**, a branch extends no grant: a member given route A gets
+  nothing on route B by the widening. The grants not given on the new
+  route are listed (`members`), and each one ticked is extended
+  (`extend`) by the maker or an admin.
+
+```bash
+ohl project grant example.ohl --by ben --subject cat --branch works-a --route branch --kind structure
+ohl project grant example.ohl --branch works-a                      # the grants on it
+ohl project grant example.ohl --by ben --branch works-a --revoke 1
+ohl project route-branch example.ohl members works-a                # maker, members, grants not given on a route
+ohl project route-branch example.ohl extend works-a --grant 2 --route main --user ben
+```
+
+**Approvals per route.** Into a **protected** main, a branch over routes
+is merged only once **each route it changed** has been approved as it is
+now, by somebody else than its maker and than the one merging (four
+eyes); a rejection holds the merge. Its maker, a member or an admin
+submits it, naming its reviewers (designers or admins, never its maker);
+a named reviewer or an admin approves or rejects a route, or every route
+still waiting for them. An approval is kept with the branch's last
+revision of that route: a later commit **lapses only the approvals of
+the routes whose part changed** (a shared tower changed lapses both its
+routes). An admin merges alone, approved or not (decided 2026-10-26, as
+for every review).
+
+```bash
+ohl project route-branch example.ohl submit works-a --reviewer rita --message "T6 for the road" --user ben
+ohl project route-branch example.ohl approvals works-a     # per route: waiting, approved, rejected, lapsed
+ohl project route-branch example.ohl approve works-a --route branch --message "clearances fine" --user rita
+ohl project route-branch example.ohl reject works-a --message "too close" --user rita   # every route still waiting
+ohl project route-branch example.ohl merge works-a --user ben
+```
+
+**What was done on it** is kept: made, widened, narrowed, grants given,
+extended and taken back, submitted, approved and rejected per route,
+merged (whole or a group), kept as a stage, opened, dropped and closed —
+with who and when (`ohl project route-branch example.ohl audit
+[works-a]`); the approvals are in the review's notes too. Kept in the
+project file as notes (no format step): an earlier version opens the
+file and ignores them.
+
 ## Reviews
 
 ```bash
@@ -348,7 +421,9 @@ ohl project review example.ohl --user rita --approve 2 --note "fine"
 ohl project review example.ohl --user rita --merge 2      # into main, whatever line rita works on
 ```
 
-Reviewers named in the review and admins approve or reject; a reviewer is
+A branch over routes is reviewed **route by route** ([Rights on branches
+over routes](#rights-on-branches-over-routes)). Reviewers named in the
+review and admins approve or reject; a reviewer is
 a designer or an admin, never the review's author (a viewer — e.g. someone
 who joined a server with the general invitation — is refused as a reviewer
 and decides nothing; since 2026-10-26). An approved review is merged by its
@@ -378,7 +453,9 @@ changes, also what a deletion takes along, before and after the change (an
 object's plan bounds must lie inside the area). Users without grants edit
 what their role allows; admins are never limited. The session checks every
 command, so a server refuses the same. Users with grants cannot merge,
-bring in changes or revert, which replace the working state at large.
+bring in changes or revert, which replace the working state at large. A
+grant may name a branch over routes (`--branch`): it then counts on that
+branch only ([Rights on branches over routes](#rights-on-branches-over-routes)).
 
 ## Offline work
 
@@ -519,7 +596,7 @@ writes into the project file is said in its row. It needs a project file
 
 | Control | What it does |
 |---|---|
-| the grants (id, who, what, note), **Revoke** (admins) | Users without grants edit what their role allows; a user or role with grants edits only what one of them covers; admins are never limited ([Who may edit what](#who-may-edit-what)). |
+| the grants (id, who, what, note), **Revoke** (admins) | Users without grants edit what their role allows; a user or role with grants edits only what one of them covers; admins are never limited ([Who may edit what](#who-may-edit-what)). The grants on branches over routes are on the Routes page, part **Members and rights**. |
 | **Who** (a user, *role:viewer*, *role:designer*), **kinds** (meta, route, alignment, alignment_point, structure, section, jumper, library), objects (*T12, structure:T13*; empty: any), area (*X,Y; X,Y; X,Y*; empty: anywhere), note, **Grant** (admins) | Makes a grant. An area that does not read is said in red and **Grant** is greyed out. |
 
 #### The Routes page
@@ -569,6 +646,9 @@ keeps no route histories: the page says so in red.
 | **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. |
 | **What this branch changes…** | Opens the third part of the page, for this branch (below). |
 
+The page's fourth part, **Members and rights**, is greyed out until a
+branch is chosen too.
+
 ![The Routes page, its part What this branch changes: branch works on branch — the routes it covers and reaches and how route main is read; the objects by kind; the sections whose wire changes and the structures whose loads change; library; shared towers and circuits; its overlap with alternative; Compare the checks, Engineering impact and Save as HTML… (no check performed yet)](../images/project/versions-routes-changes.png)
 
 **What this branch changes** (the branch chosen; greyed out until one is)
@@ -585,6 +665,20 @@ keeps no route histories: the page says so in red.
 | **Engineering impact** | The sections it touches solved before and after in the weather case shown (at most 200 sections, 10 s); stale after the next change. |
 | **Save as HTML…** | The page into one HTML file (with the checks if compared), where you choose. |
 | **Every object (n)** | Opens the list of every object with how it changed and its routes (the first 300; the HTML file lists all). |
+
+![The Routes page, its part Members and rights: branch works on branch made by tester, covering route branch; tester an admin; Members (1) — contractor may edit structure on branch works on branch (route branch), given by tester, Take back; Give a user edit of every kind on route branch; Review and approvals per route — route branch approved by checker; Submitted: review #1, reviewers checker, Comment; What was done on it (4): approved, submitted, granted, made](../images/project/versions-routes-rights.png)
+
+**Members and rights** (the branch chosen; greyed out until one is)
+
+| Control | What it does, and what is kept |
+|---|---|
+| the heading, *You … made it* / *are an admin* / *are a member: …* / *are no member* | How you stand to the branch: its maker and admins work on it and give rights on it; a member works on it by their grants; anybody else sees it but does not edit it ([Rights on branches over routes](#rights-on-branches-over-routes)). |
+| **Members** (*n*: #, member, may edit, given by and when), **Take back** | The grants on the branch. **Take back** (its giver, the maker or an admin) removes one; its member then edits nothing more by it. |
+| *#n … is not given on route …*, **Extend** | After a widening: a grant not given on a route the branch covers now. **Extend** (the maker or an admin) gives it there too; until then its member edits nothing of that route. |
+| **Give** user ▾ **edit of** every kind / structures / sections / jumpers / alignment points **on** the routes to tick, **Give** | The maker or an admin: a grant on this branch only, on the routes ticked (none ticked: every route it covers now), capped by what the giver may edit. Greyed out for others and for a merged or dropped branch. |
+| **Review and approvals per route**: route, state (*no approval needed*, *waiting*, *approved*, *rejected*), approved by, rejected by, lapsed, **Approve**, **Reject** | Each route the branch changed. Into a protected main every route needs an approval as it is now; *lapsed* names who decided before the route's part changed since. **Approve**/**Reject** (a named reviewer or an admin, never its maker; with the comment below) once it is submitted. |
+| **Reviewers** (names, comma separated), **Submit for review** | Its maker, a member or an admin, its changes committed: a review into main naming its reviewers. Then *Submitted: review #n, reviewers …* and the **Comment** field for the decisions. |
+| **What was done on it** (*n*) | Every act on the branch, newest first, with who and when. |
 
 ### Merge a review and Revert a revision
 

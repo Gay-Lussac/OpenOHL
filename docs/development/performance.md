@@ -2392,6 +2392,40 @@ load 12–28.)
   way (a jumper's cut length kept under a key without the other jumpers on
   its end sections, question 21's recommendation 2).
 
+## Versions per route, R4: rights on branches (2026-12-11)
+
+R4 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r4-of-the-versions-per-route-rights-on-branches-o17);
+built, in active development, not approved yet). Build profile
+`bench-fast`, Apple M-series, the 12 000-pylon synthetic country (`ohl
+synth country --pylons 12000 --extent-scale 4 --lidar-density 0`, 147
+routes), `ohl project bench-branch-rights FILE --user synth --rounds 20`
+on a fresh copy of its project file each run (three runs): a branch over
+the largest route (160 structures) made by a designer, a second designer
+given a grant on it by the maker; one structure of that route moved per
+command, by the maker and by the member in turn. The machine was shared
+(load 170 to 280).
+
+| Measure (p50 of 20; p95) | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| The maker's command (their own rights, as before R4) | 6.2 ms (26) | 6.4 ms (15) | 6.7 ms (15) |
+| **A member's command** (their grants on the branch) | 48 ms (71) | **21 ms** (38) | 22 ms (37) |
+| The network's one function, an object on main (per call) | 36 ns | 36 ns | 36 ns |
+| **The same asked on a branch** by a member (the giver's cap) | 110 ns | 110 ns | 109 ns |
+| Compiling a member's rights (one grant on a branch, its giver's rights compiled with it) | 0.004 ms | 0.003 ms | 0.004 ms |
+
+- A member's command in a project file runs first as a trial in a unit
+  taken back (to read the routes of the objects it changes after it),
+  then as the command: twice the command, plus the routes before and
+  after (from the place index) and the grants. The unit taken back drops
+  what is kept in memory beside the line (the place index, the wind
+  sides): both are kept through the trial, as they were before it (else
+  0.3 to 2 s to make them again at the next command; found by this
+  measure; tested by the property test with the session's own check of
+  what it keeps).
+- The cap on the network: the giver's rights are compiled with the
+  grant and asked again for each target (three times the time of a
+  target on main, still a tenth of a microsecond).
+
 ## Versions per route, R3: what this branch changes (2026-12-11)
 
 R3 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r3-of-the-versions-per-route-what-this-branch-changes-o17);

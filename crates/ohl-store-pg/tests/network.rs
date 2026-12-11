@@ -270,6 +270,7 @@ fn project(dir: &Path) -> PathBuf {
             objects: Vec::new(),
             area: None,
             note: "structures".into(),
+            ..Default::default()
         },
     )
     .unwrap();

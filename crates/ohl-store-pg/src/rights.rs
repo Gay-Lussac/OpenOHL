@@ -130,6 +130,9 @@ pub(crate) fn read(c: &mut crate::Conn) -> Result<RightsData, postgres::Error> {
                 library_kind: r.get(12),
                 library_file: r.get(13),
                 library_entry: r.get(14),
+                // O17, R4: assignments on a branch are kept from R5's
+                // network schema step on.
+                branch: None,
             },
             by: r.get(15),
             note: r.get(16),
@@ -594,6 +597,13 @@ impl Network {
                         }
                     };
                     scope.check().map_err(refused)?;
+                    if scope.branch.is_some() {
+                        return Err(refused(
+                            "rights on a branch over routes come to a network's server with its \
+                             branches over routes (O17, R5); on a project file: ohl project \
+                             grant --branch",
+                        ));
+                    }
                     let scope = self.complete_scope(&mut c, scope)?;
                     if *deny {
                         admin_only("set a deny")?;

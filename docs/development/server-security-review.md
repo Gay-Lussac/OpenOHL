@@ -245,6 +245,33 @@ or the connection ends (a server stopped meanwhile leaves its copies
 folder to the IT, as for offline working sets). Who may edit a shared
 tower tells a line admin which users have rights on their own line.
 
+## Rights on branches over routes (O17, R4, 2026-12-11)
+
+*In active development, not approved yet.* What R4 adds to the rights'
+one function (`ohl_session::rights`) and to a project file's rights
+(`ohl_session::branch_rights`), reviewed before any real data reaches a
+branch over routes on a network (R5). Tests: `branch_rights_tests.rs`
+(two properties over random data and the cases below) and the app's
+`tests/routes_page.rs`.
+
+| Threat | What prevents it |
+|---|---|
+| A grant on a branch used on main or on another branch | A scope naming a branch covers only `Target::OnBranch` of that branch (`Compiled::covers`); on main only grants of no branch are picked. Property: removing every assignment on a branch changes no decision on main nor on a branch none names. In a project file the member's grants are read only while the line worked on is that branch. |
+| A delegate holding more than who gave | Each grant on a branch carries its giver's rights compiled with it and counts only where they allow the same (`cap`); a cycle of givers, an unknown giver or more than four givers along the chain give nothing. Property: whatever a member may do on a branch by such a grant, one of its givers may do too. In a project file: given by an admin, no cap; by the maker, the maker's own grants while a designer; by anybody else, nothing — read at each command. |
+| A widening extending a contractor's rights to another route | Grants on a branch name their routes (a network's scope a route; a project file's grant its `routes`, filled when given); the branch's routes are never read to decide an object. Property: widening changes no decision on the branch's objects. The grants not given on the new route are listed and extended one by one by who may give there. |
+| A designer of the route editing someone else's branch | A project file refuses commands, commits, bringing in, submitting and merging by a user who is not its maker, an admin or a member (`check_branch_work`); on a network, the maker's own grants and the admins' (`manage_rights`) apply, a designer's of no branch do not. |
+| Approving one's own work; an approval outliving a change | The maker never approves (`may_approve`, `decide_route_approval`); the merger's own approval does not count; an approval is kept with the branch head's tree of its route and lapses when that part changes; a rejection holds the merge. An admin merges alone, as for every review (decided 2026-10-26). |
+| A member's change reaching an object of another route through a cascade | The objects a command changes are decided after expansion (deletions with what they take along); their routes read before and after the command (a trial in a unit taken back, then the command again); a section, jumper or spacer on several routes needs a grant on each. Settings and library files only by a grant naming `meta` or `library`. |
+| Names of hidden objects leaking through the page or a refusal | On a network the branch's page stays filtered by the one function (R3: counted, never named); a branch is seen by whoever sees something of one of its routes (question 10 of the plan), its objects as their rights let. A project file has no hidden objects. |
+| Rights on branches set on a network before its server can keep them | The network store refuses an assignment naming a branch (no column until R5's schema step); the four new operations and the nine of R2 are refused by a network's server (`Need::Refused`). |
+
+**Accepted**: in a project file the rights are as strong as the file —
+whoever holds the file can edit its notes (as every right of a project
+file since ADR-0005; a server holding the file enforces them). An older
+build ignores the notes: every designer works on every branch there, as
+before R4. A member's command runs twice (once to read its objects'
+routes after it, taken back); see the decision log for its time.
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

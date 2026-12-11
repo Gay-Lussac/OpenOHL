@@ -464,6 +464,51 @@ pub enum Op {
         #[serde(default)]
         choices: Choices,
     },
+    /// A grant on a branch over routes taken back (O17, R4): by its giver,
+    /// the branch's maker or an admin. (Given with [`Op::Grant`], its
+    /// branch named.)
+    RevokeOnBranch {
+        /// The branch.
+        name: String,
+        /// The grant.
+        id: i64,
+    },
+    /// A grant on a branch over routes extended to `route` after the
+    /// branch was widened (its maker or an admin ticks it; R4).
+    ExtendBranchGrant {
+        /// The branch.
+        name: String,
+        /// The grant.
+        id: i64,
+        /// The route.
+        route: String,
+    },
+    /// A branch over routes submitted for review into the main line,
+    /// naming its reviewers (R4: the routes needing approval follow).
+    SubmitRouteBranch {
+        /// The branch.
+        name: String,
+        /// Its reviewers.
+        #[serde(default)]
+        reviewers: Vec<String>,
+        /// What it is about.
+        #[serde(default)]
+        note: String,
+    },
+    /// A branch over routes' part on `route` (none: on every route still
+    /// waiting for the user) approved or rejected (R4).
+    DecideRouteApproval {
+        /// The branch.
+        name: String,
+        /// The route (none: every route).
+        #[serde(default)]
+        route: Option<String>,
+        /// Approved (else rejected).
+        approve: bool,
+        /// Comment.
+        #[serde(default)]
+        comment: String,
+    },
     /// **Update library pins** (a network's server, phase 9): the line's
     /// library files moved to the network's releases — every kind
     /// released (`kinds` empty) or those named, to the latest or to
@@ -680,6 +725,26 @@ impl Op {
             Op::BringInRouteBranch { name, .. } => {
                 format!("the mains' changes brought into branch {name}")
             }
+            Op::RevokeOnBranch { name, id } => format!("grant {id} on branch {name} revoked"),
+            Op::ExtendBranchGrant { name, id, route } => format!(
+                "grant {id} on branch {name} extended to {}",
+                route_words(route)
+            ),
+            Op::SubmitRouteBranch { name, .. } => {
+                format!("branch {name} submitted for review")
+            }
+            Op::DecideRouteApproval {
+                name,
+                route,
+                approve,
+                ..
+            } => format!(
+                "branch {name} {} on {}",
+                if *approve { "approved" } else { "rejected" },
+                route
+                    .as_deref()
+                    .map_or_else(|| "every route".to_owned(), route_words)
+            ),
         }
     }
 }
@@ -983,6 +1048,31 @@ fn run(session: &mut Session, user: &str, op: &Op) -> Result<Option<Applied>, Se
             let asked = session.current_line().to_owned();
             let out = session.with_line(name, |s| s.bring_in_route_branch(user, name, choices))?;
             out.applied.filter(|_| asked == *name)
+        }
+        Op::RevokeOnBranch { name, id } => {
+            session.revoke_on_branch(user, name, *id)?;
+            None
+        }
+        Op::ExtendBranchGrant { name, id, route } => {
+            session.extend_branch_grant(user, name, *id, route)?;
+            None
+        }
+        Op::SubmitRouteBranch {
+            name,
+            reviewers,
+            note,
+        } => {
+            session.submit_route_branch(user, name, reviewers, note)?;
+            None
+        }
+        Op::DecideRouteApproval {
+            name,
+            route,
+            approve,
+            comment,
+        } => {
+            session.decide_route_approval(user, name, route.as_deref(), *approve, comment)?;
+            None
         }
         Op::UpdateLibraryPins { .. } => {
             return Err(SessionError::Refused(
