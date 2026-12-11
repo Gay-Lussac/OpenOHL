@@ -49,9 +49,14 @@ use ohl_wirefe::{CableElement, CableProperties, Model, Node, TrussElement, defau
 
 use crate::rod::{Rod, RodHold, RodShape, RodString};
 
+mod cuts;
 mod riser;
 use crate::solve::{SectionShape, p, v, wire_load_in_line_wind};
 use crate::{Jumper, Line, LineError, Point, SectionPoint};
+pub use cuts::{
+    CUT_BYTES_PER_ENTRY, CUTS_AT_LEAST, CUTS_MOST, CUTS_PER_JUMPER, CutsKept, cuts_kept,
+    cuts_memory, cuts_most, set_cuts_most,
+};
 
 /// Lengths of a still-air jumper for its sag between two points, kept by
 /// their exact inputs (an estimate made again after every edit, the same
@@ -3188,22 +3193,10 @@ pub fn solve_one_jumper_in(
     })
 }
 
-/// Cut lengths of the jumpers given by their sag, kept between solves (and
-/// weather cases) by what they depend on ([`design_key`]).
-static CUTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, f64>>> =
-    std::sync::OnceLock::new();
-
-/// Lengths kept at most (then forgotten all at once).
-const MAX_CUTS: usize = 20_000;
-
 /// Forgets the jumpers' cut lengths and still-air sag lengths kept
 /// between solves ([`crate::solve::forget_solves`]: a solve from scratch).
 pub(crate) fn forget_lengths() {
-    if let Some(kept) = CUTS.get()
-        && let Ok(mut m) = kept.lock()
-    {
-        m.clear();
-    }
+    cuts::forget();
     if let Some(kept) = SAG_LENGTHS.get()
         && let Ok(mut m) = kept.lock()
     {
@@ -3353,8 +3346,38 @@ fn loads_reaching(
 /// insulators' stiffness), solver settings, creep-stretch and bimetallic
 /// settings and creep cases. Equal keys, equal cuts: what was solved
 /// before (in the same process, another line, another test) does not
-/// change a cut.
-fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> String {
+/// change a cut. Kept as the 128-bit fingerprint of that text (item 14's
+/// question 30, 2026-12-11: the text itself took tens of kilobytes per
+/// cut), as the solves' memos keep theirs.
+fn design_key(
+    line: &Line,
+    library: &ohl_cables::Library,
+    jumper: &Jumper,
+) -> crate::solve::MemoKey {
+    with_design_key(line, library, jumper, |k| crate::solve::memo_key(&[k]))
+}
+
+/// The bytes of a jumper's cut key's text ([`design_key`]): a measure of
+/// what keeping the text would take (item 14's question 30).
+#[doc(hidden)]
+pub fn cut_key_text_bytes(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> usize {
+    with_design_key(line, library, jumper, |k| format!("{k:?}").len())
+}
+
+/// Whether the cut of `jumper` (given by its sag) is kept, for the tests
+/// and measurements (item 14's question 30); its last use unchanged.
+#[doc(hidden)]
+pub fn cut_is_kept(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> bool {
+    cuts::is_kept(&design_key(line, library, jumper))
+}
+
+/// `f` of everything a jumper's cut depends on ([`design_key`]).
+fn with_design_key<R>(
+    line: &Line,
+    library: &ohl_cables::Library,
+    jumper: &Jumper,
+    f: impl FnOnce(&dyn std::fmt::Debug) -> R,
+) -> R {
     let ends: Vec<&SectionPoint> = jumper.points().collect();
     let sections: Vec<&crate::Section> = line.sections_at_points(&ends);
     let mut ids: std::collections::BTreeSet<&str> = sections
@@ -3380,29 +3403,27 @@ fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> St
         .map(|c| library.get(c))
         .collect();
     let loads = loads_reaching(line, library, &sections, &design_case(jumper));
-    format!(
-        "{:?}",
-        (
-            jumper,
-            sections,
-            structures,
-            cables,
-            loads,
-            &line.defaults,
-            &line.solver,
-            &line.creep_stretch,
-            &line.bimetallic,
-            &line.condition_cases
-        )
-    )
+    f(&(
+        jumper,
+        sections,
+        structures,
+        cables,
+        loads,
+        &line.defaults,
+        &line.solver,
+        &line.creep_stretch,
+        &line.bimetallic,
+        &line.condition_cases,
+    ))
 }
 
 /// The cut length of a jumper given by its sag: sagged once in its design
 /// case (still air at its temperature, the sections at its ends solved
 /// there), then kept until something it depends on changes.
 ///
-/// Expected cost: a lookup when kept; else the end sections' solves and
-/// ~5–15 rod solves (a few ms).
+/// Expected cost: the key's fingerprint and a lookup when kept; else the
+/// end sections' solves and ~5–15 rod solves (a few ms). Kept within a
+/// limit that follows the line ([`cuts`], item 14's question 30).
 fn cut_once(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3410,18 +3431,12 @@ fn cut_once(
     cable: &Cable,
 ) -> Result<f64, LineError> {
     let key = design_key(line, library, jumper);
-    let cuts = CUTS.get_or_init(Default::default);
-    if let Some(l) = cuts.lock().ok().and_then(|m| m.get(&key).copied()) {
+    if let Some(l) = cuts::recall(&key) {
         return Ok(l);
     }
     let design = design_shapes(line, library, jumper)?;
     let l = cut_length(line, jumper, &design, cable)?;
-    if let Ok(mut m) = cuts.lock() {
-        if m.len() >= MAX_CUTS {
-            m.clear();
-        }
-        m.insert(key, l);
-    }
+    cuts::keep(key, l, line.jumpers.len());
     Ok(l)
 }
 

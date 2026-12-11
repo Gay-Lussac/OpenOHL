@@ -63,6 +63,13 @@ mod zones_run;
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
+    /// The most jumper cut lengths kept between weather cases (O17, item
+    /// 14's question 30): about twice the line's jumpers are kept, never
+    /// more than this (default 1 000 000, about 70 MB at most); the least
+    /// recently used dropped when full. Changes the time only, never the
+    /// results.
+    #[arg(long, global = true, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
+    jumper_cuts_kept: Option<u64>,
 }
 
 #[derive(Subcommand)]
@@ -1282,6 +1289,10 @@ pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, Stri
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    ohl_line::jumper::set_cuts_most(
+        cli.jumper_cuts_kept
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX)),
+    );
     // The plugins' extra time or memory allowed in the applications' plugin
     // manager holds here too.
     if let Err(e) = ohl_plugins::load_shared_consents() {
