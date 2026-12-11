@@ -51,6 +51,7 @@
 //! # groups = ["body-leg"]    # only members of these groups (default: all)
 //! ```
 
+use crate::edits::round3;
 use ohl_core::units::Length;
 use ohl_structures::StructureType;
 use serde::Deserialize;
@@ -658,10 +659,6 @@ impl Generator {
         }
         t
     }
-}
-
-fn round3(v: f64) -> f64 {
-    ohl_core::round::round_dp(v, 3)
 }
 
 /// The mirror planes of a symmetry.

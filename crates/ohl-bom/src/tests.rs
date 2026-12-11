@@ -97,7 +97,7 @@ fn synthetic_line_lengths() {
     for p in section.points.windows(2) {
         let a = line.wire_point(&p[0]).unwrap().position;
         let b = line.wire_point(&p[1]).unwrap().position;
-        let c = distance(a, b);
+        let c = dist(a, b);
         let d = w * c * c / (8.0 * h);
         hand += (c + 8.0 * d * d / (3.0 * c)) * (1.0 - h / ea);
     }
@@ -118,7 +118,7 @@ fn synthetic_line_lengths() {
     assert!((conductor.length_m - sum).abs() < 1e-9);
     let jumper = bom.cables.iter().find(|c| c.role == "jumper").unwrap();
     let j = &line.jumpers[0];
-    let chord = distance(
+    let chord = dist(
         line.wire_point(j.from.point().unwrap()).unwrap().position,
         line.wire_point(j.to.point().unwrap()).unwrap().position,
     );

@@ -47,6 +47,7 @@ use std::f64::consts::PI;
 use std::sync::atomic::Ordering;
 
 use nalgebra::{Complex, DVector};
+use ohl_core::geometry::vec3::dist;
 use ohl_core::text::csv_field;
 use ohl_line::electrical::SystemKind;
 use serde::{Deserialize, Serialize};
@@ -2284,10 +2285,6 @@ fn floor_panels(
         }
     }
     out
-}
-
-fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
 /// The pieces of `steel` standing on the floor of `panels` (their middle

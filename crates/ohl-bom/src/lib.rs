@@ -46,6 +46,7 @@ pub mod structure;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use ohl_core::geometry::vec3::dist;
 use ohl_core::text::csv_field;
 use ohl_line::{InsulatorString, Line, Stringing, Structure};
 use serde::Serialize;
@@ -233,10 +234,6 @@ pub struct Bom {
     pub drums: Option<drums::DrumProposal>,
 }
 
-fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
-}
-
 /// Name of a string in the bill: its insulator assembly, else `string
 /// <kind> <length>` (kind: strain for strain strings and those not
 /// hanging below their top, else suspension).
@@ -246,7 +243,7 @@ fn insulator_name(s: &Structure, string: &InsulatorString) -> Option<String> {
     }
     let top = s.node(&string.top)?.position();
     let wire = s.wire(&string.wire)?.position;
-    let length = distance(top, wire);
+    let length = dist(top, wire);
     let d = [wire[0] - top[0], wire[1] - top[1], wire[2] - top[2]];
     let kind = if string.strain || !(d[2] < 0.0 && d[0].hypot(d[1]) < -d[2]) {
         "strain"
@@ -384,7 +381,7 @@ pub fn bill_of_materials_ordered(
             s.points
                 .windows(2)
                 .map(|w| match (line.wire_point(&w[0]), line.wire_point(&w[1])) {
-                    (Some(a), Some(b)) => distance(a.position, b.position),
+                    (Some(a), Some(b)) => dist(a.position, b.position),
                     _ => 0.0,
                 })
                 .collect()
@@ -458,7 +455,7 @@ pub fn bill_of_materials_ordered(
         let (length, method) = match (j.length, ends) {
             (Some(l), _) => (l, "given"),
             (None, (Some(a), Some(b))) => (
-                parabolic_length(distance(a, b), j.sag.unwrap_or(0.0)),
+                parabolic_length(dist(a, b), j.sag.unwrap_or(0.0)),
                 "chord and sag",
             ),
             _ => {
