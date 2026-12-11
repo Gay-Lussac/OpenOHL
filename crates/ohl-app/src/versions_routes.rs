@@ -47,6 +47,7 @@ use ohl_session::versions::{MAIN, short};
 
 use crate::app::Ready;
 use crate::merge_conflicts::{Settling, Source};
+use crate::versions::weak;
 
 /// The most revisions of a route listed (the newest).
 const SHOWN: usize = 300;
@@ -105,10 +106,6 @@ fn list(routes: &BTreeSet<String>) -> String {
         .map(|r| route_name(r))
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-fn weak(ui: &mut egui::Ui, text: impl Into<String>) {
-    ui.label(egui::RichText::new(text.into()).small().weak());
 }
 
 fn error(ui: &mut egui::Ui, text: &str) {
