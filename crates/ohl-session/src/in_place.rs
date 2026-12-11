@@ -273,7 +273,7 @@ pub(crate) fn next_ord(objects: &Objects, kind: Kind) -> i64 {
 }
 
 /// Parses `value` as a line object of kind `of`.
-fn parse(of: Of, value: &Value) -> Result<Item, serde_json::Error> {
+pub(crate) fn parse(of: Of, value: &Value) -> Result<Item, serde_json::Error> {
     let v = value.clone();
     Ok(match of {
         Of::Route => Item::Route(serde_json::from_value(v)?),
