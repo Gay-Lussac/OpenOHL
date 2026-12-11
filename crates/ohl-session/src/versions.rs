@@ -49,7 +49,7 @@
 //! ols_meta('vc_head')                                -- branch:NAME, the line the file opens on
 //! ```
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::sync::Arc;
 
 use ohl_line::Line;
@@ -58,7 +58,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::store::{RevisionRow, Store};
-use crate::{Applied, Command, Kind, Object, Role, Session, SessionError, json, line_of, refused};
+use crate::{Applied, Command, Kind, Object, Role, Session, SessionError, line_of, refused};
 
 /// The first branch of every project.
 pub const MAIN: &str = "main";
@@ -529,10 +529,12 @@ pub const BUNDLE_FILE_FORMAT: &str = "ohl-bundle";
 /// Newest bundle version read.
 pub const BUNDLE_FILE_VERSION: u32 = 1;
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-struct Tree {
-    objects: Vec<(Kind, String, i64, String)>,
-    libraries: Vec<(String, String, String)>,
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Tree {
+    /// The objects: kind, id, place, value hash.
+    pub(crate) objects: Vec<(Kind, String, i64, String)>,
+    /// The library files: kind, name, text hash.
+    pub(crate) libraries: Vec<(String, String, String)>,
 }
 
 /// JSON with the keys of every object sorted: the text hashed.
@@ -577,7 +579,7 @@ pub fn hash(text: &str) -> String {
 }
 
 /// The tree of a state and the blobs it needs (hash → text).
-fn tree_of(state: &State) -> (Tree, BTreeMap<String, String>) {
+pub(crate) fn tree_of(state: &State) -> (Tree, BTreeMap<String, String>) {
     let mut blobs = BTreeMap::new();
     let mut tree = Tree::default();
     for ((kind, id), (ord, value)) in &state.objects {
@@ -594,11 +596,57 @@ fn tree_of(state: &State) -> (Tree, BTreeMap<String, String>) {
     (tree, blobs)
 }
 
-fn tree_text(tree: &Tree) -> String {
-    canonical(&json(tree))
+/// A flat tree's text as [`canonical`] writes its JSON (kept to test
+/// [`tree_text`] against).
+#[cfg(test)]
+pub(crate) fn tree_text_of_json(tree: &Tree) -> String {
+    canonical(&crate::json(tree))
+}
+
+/// A JSON string, escaped as [`canonical`] writes it.
+fn push_json(out: &mut String, s: &str) {
+    out.push_str(&Value::String(s.to_owned()).to_string());
+}
+
+/// A flat tree's text, written directly: the same bytes as [`canonical`]
+/// of its JSON (`{"libraries":[…],"objects":[…]}`, tested), without the
+/// JSON values in between (R2's question 22).
+pub(crate) fn tree_text(tree: &Tree) -> String {
+    let mut out = String::with_capacity(32 + tree.objects.len() * 112);
+    out.push_str("{\"libraries\":[");
+    for (k, (kind, name, h)) in tree.libraries.iter().enumerate() {
+        if k > 0 {
+            out.push(',');
+        }
+        out.push('[');
+        push_json(&mut out, kind);
+        out.push(',');
+        push_json(&mut out, name);
+        out.push(',');
+        push_json(&mut out, h);
+        out.push(']');
+    }
+    out.push_str("],\"objects\":[");
+    for (k, (kind, id, ord, h)) in tree.objects.iter().enumerate() {
+        if k > 0 {
+            out.push(',');
+        }
+        out.push('[');
+        push_json(&mut out, kind.as_str());
+        out.push(',');
+        push_json(&mut out, id);
+        out.push(',');
+        out.push_str(&ord.to_string());
+        out.push(',');
+        push_json(&mut out, h);
+        out.push(']');
+    }
+    out.push_str("]}");
+    out
 }
 
 /// The hash of `state`'s tree: a revision's `tree` when equal.
+#[cfg(test)]
 pub(crate) fn state_hash(state: &State) -> String {
     hash(&tree_text(&tree_of(state).0))
 }
@@ -1843,7 +1891,19 @@ impl Session {
                     diff(&a, &b)
                 }
             }
-            Some(id) => self.diff_to(id, &self.working_state()?)?,
+            // Flat trees: the line's flat tree made from its tree index
+            // (what changed hashed again), compared with the head's.
+            Some(id) => {
+                let rev = self.revision(id)?;
+                let current = self.current.clone();
+                if self.line_flat_hash(&current)? == rev.tree {
+                    self.mark_line_stored(&current, &rev.tree);
+                    Diff::default()
+                } else {
+                    let (_, now, _) = self.line_flat_tree(&current)?;
+                    self.diff_to_tree(&rev, &self.working_state()?, &now)?
+                }
+            }
             None => diff(&State::default(), &self.working_state()?),
         };
         Ok(Status {
@@ -1862,6 +1922,17 @@ impl Session {
         if hash(&tree_text(&now)) == rev.tree {
             return Ok(Diff::default());
         }
+        self.diff_to_tree(&rev, state, &now)
+    }
+
+    /// [`Session::diff_to`] with `state`'s tree `now` given (made from a
+    /// line's tree index).
+    fn diff_to_tree(
+        &self,
+        rev: &Revision,
+        state: &State,
+        now: &Tree,
+    ) -> Result<Diff, SessionError> {
         let then = self.stored_tree(&rev.tree)?;
         let read = |h: &str| self.read_blob(h);
         let mut nodes = crate::trees::Stored::new(&read);
@@ -1976,12 +2047,15 @@ impl Session {
             return Err(refused("a revision needs a message"));
         }
         let first = parents.first().map(|p| self.revision(p)).transpose()?;
+        let current = self.current.clone();
         let (tree_hash, flat) = if self.split {
-            (self.line_tree(&self.current.clone())?.0, None)
+            (self.line_tree(&current)?.0, None)
         } else {
-            let (tree, blobs) = tree_of(&self.working_state()?);
-            let text = tree_text(&tree);
-            (hash(&text), Some((text, blobs)))
+            // Made from the line's tree index; only the objects the first
+            // parent's tree does not list are written (R2's question 22).
+            let (h, tree, text) = self.line_flat_tree(&current)?;
+            let blobs = self.new_flat_blobs(&current, &tree, first.as_ref())?;
+            (h, Some((text, blobs)))
         };
         if let ([_], Some(parent)) = (&parents[..], &first)
             && self.current_is(parent, &tree_hash)?
@@ -2000,8 +2074,7 @@ impl Session {
         let tx = crate::Step::begin(&*self.conn)?;
         match &flat {
             Some((text, blobs)) => {
-                let mut all: Vec<(String, String)> =
-                    blobs.iter().map(|(h, t)| (h.clone(), t.clone())).collect();
+                let mut all: Vec<(String, String)> = blobs.clone();
                 all.push((tree_hash.clone(), text.clone()));
                 Self::write_blobs(&*tx, &all)?;
             }
@@ -2046,7 +2119,114 @@ impl Session {
             )?;
         }
         tx.commit()?;
+        if flat.is_some() {
+            // (Its blobs stored with it: known by its tree's hash, so a
+            // revision undone with its unit is never taken for stored.)
+            self.mark_line_stored(&current, &tree_hash);
+        }
         self.revision(&id)
+    }
+
+    /// Project line `name`'s flat tree's hash, made from its tree index
+    /// (the objects whose JSON changed since hashed again; kept until one
+    /// changes): equal to the hash of its state's tree as
+    /// [`tree_of`] makes it (tested).
+    pub(crate) fn line_flat_hash(&self, name: &str) -> Result<String, SessionError> {
+        let objects = self.line_objects_named(name)?;
+        {
+            let mut trees = self.trees_lock();
+            let index = trees.entry(name.to_owned()).or_default();
+            index.update_all(objects);
+            if let Some(h) = index.flat() {
+                return Ok(h.to_owned());
+            }
+        }
+        Ok(self.line_flat_tree(name)?.0)
+    }
+
+    /// Project line `name`'s flat tree from its tree index: its hash, the
+    /// tree and its text (the same as [`tree_of`] and [`tree_text`] of its
+    /// state, tested).
+    pub(crate) fn line_flat_tree(
+        &self,
+        name: &str,
+    ) -> Result<(String, Tree, String), SessionError> {
+        let objects = self.line_objects_named(name)?;
+        let mut trees = self.trees_lock();
+        let index = trees.entry(name.to_owned()).or_default();
+        index.update_all(objects);
+        let mut tree = Tree::default();
+        for (key, o) in objects {
+            if key.0 == Kind::Library {
+                continue;
+            }
+            let h = index.hash_of(key, &o.value).ok_or_else(|| {
+                SessionError::Store(format!("{} {} not indexed", key.0.as_str(), key.1))
+            })?;
+            tree.objects
+                .push((key.0, key.1.clone(), o.ord, crate::trees::hex(&h)));
+        }
+        for ((kind, file), h) in index.library_hashes() {
+            tree.libraries.push((kind, file, crate::trees::hex(&h)));
+        }
+        let text = tree_text(&tree);
+        let h = hash(&text);
+        index.set_flat(&h);
+        Ok((h, tree, text))
+    }
+
+    /// Project line `name`'s objects as indexed are those of stored flat
+    /// tree `tree` (its blobs stored).
+    pub(crate) fn mark_line_stored(&self, name: &str, tree: &str) {
+        if let Some(index) = self.trees_lock().get_mut(name) {
+            index.mark_stored(tree);
+        }
+    }
+
+    /// The blobs of flat tree `tree` (project line `name`'s, from its tree
+    /// index) that the first parent's tree does not list — every one
+    /// without a parent or with a split one — and the library files'
+    /// texts.
+    fn new_flat_blobs(
+        &self,
+        name: &str,
+        tree: &Tree,
+        first: Option<&Revision>,
+    ) -> Result<Vec<(String, String)>, SessionError> {
+        let known = first.and_then(|p| {
+            self.trees_lock()
+                .get(name)
+                .and_then(|i| i.stored_hashes(&p.tree))
+        });
+        let stored: Option<Arc<HashSet<crate::trees::H>>> = match (known, first) {
+            (Some(k), _) => Some(k),
+            (None, Some(p)) => match self.stored_tree(&p.tree)? {
+                crate::trees::TreeBlob::Flat { objects, .. } => Some(Arc::new(
+                    objects.into_iter().map(|(_, _, _, h)| h).collect(),
+                )),
+                crate::trees::TreeBlob::Split { .. } => None,
+            },
+            (None, None) => None,
+        };
+        let objects = self.line_objects_named(name)?;
+        let mut out = Vec::new();
+        for (kind, id, _, h) in &tree.objects {
+            let new = match &stored {
+                Some(set) => crate::trees::unhex(h).is_none_or(|x| !set.contains(&x)),
+                None => true,
+            };
+            if new && let Some(o) = objects.get(&(*kind, id.clone())) {
+                out.push((h.clone(), canonical(&o.value)));
+            }
+        }
+        for (key, o) in objects {
+            if key.0 == Kind::Library
+                && let Some((_, _, text)) = crate::library_entry(&o.value)
+            {
+                out.push((hash(&text), text));
+            }
+        }
+        Ok(out)
     }
 
     /// Records the working state as a revision on the current branch.

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::collab::{Grant, ReviewState};
-use crate::versions::{Change, Choices, Head, MergeKind, Side, diff};
+use crate::versions::{Change, Choices, Head, MAIN, MergeKind, Side, diff};
 use std::path::PathBuf;
 
 fn example() -> Line {
@@ -1197,4 +1197,139 @@ fn labelled_parts_merge_part_by_part() {
     let plan = s.merge_plan("alt", &Choices::new()).unwrap();
     let keys: Vec<&str> = plan.conflicts.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(keys, ["structure:T7/points"]);
+}
+
+/// R2's question 22: a flat tree written directly is the text of its
+/// JSON, to the byte — every kind, odd ids, places and library files.
+#[test]
+fn flat_tree_text_is_its_jsons() {
+    use crate::versions::{Tree, tree_text, tree_text_of_json};
+    let kinds = [
+        Kind::Meta,
+        Kind::Route,
+        Kind::Alignment,
+        Kind::AlignmentPoint,
+        Kind::Structure,
+        Kind::Section,
+        Kind::Jumper,
+        Kind::Report,
+        Kind::Spacer,
+        Kind::Library,
+        Kind::PointCloud,
+        Kind::Annotation,
+        Kind::System,
+        Kind::Circuit,
+        Kind::StructureGroup,
+        Kind::CircuitStart,
+    ];
+    let ids = [
+        "T1",
+        "",
+        "a \"quoted\" id",
+        "back\\slash",
+        "tab\there",
+        "ü/é 中",
+        "\u{1}x",
+        "line\nbreak",
+    ];
+    let mut tree = Tree::default();
+    assert_eq!(tree_text(&tree), tree_text_of_json(&tree));
+    for (k, kind) in kinds.iter().enumerate() {
+        for (j, id) in ids.iter().enumerate() {
+            let ord = (k as i64 - 5) * 1_000_003 + j as i64;
+            tree.objects
+                .push((*kind, (*id).to_owned(), ord, crate::versions::hash(id)));
+        }
+        assert_eq!(tree_text(&tree), tree_text_of_json(&tree));
+    }
+    tree.libraries.push((
+        "cables".into(),
+        "a \"b\".ohlc".into(),
+        crate::versions::hash("x"),
+    ));
+    tree.libraries
+        .push(("weather".into(), "ü\\n".into(), crate::versions::hash("y")));
+    assert_eq!(tree_text(&tree), tree_text_of_json(&tree));
+}
+
+/// R2's questions 22 and 23 on a project file (flat trees): the flat tree
+/// made from the line's tree index is the state's (the same hash, the
+/// same tree), commits give the revisions the state's tree gives (the same
+/// ids) with every blob they list stored, uncommitted changes are found
+/// after edits and undos, and a line made from a revision the main line
+/// is at shares its JSON and its index.
+#[test]
+fn flat_trees_through_the_index_are_the_states() {
+    use crate::versions::{revision_id, state_hash, tree_of, tree_text_of_json};
+    let (path, mut s) = project("flat-index");
+    assert!(!s.split);
+    let check = |s: &Session| {
+        let current = s.current_line().to_owned();
+        let state = s.working_state().unwrap();
+        let (h, tree, text) = s.line_flat_tree(&current).unwrap();
+        let (want, _) = tree_of(&state);
+        assert_eq!(tree, want);
+        assert_eq!(text, tree_text_of_json(&want));
+        assert_eq!(h, state_hash(&state));
+        assert_eq!(s.line_flat_hash(&current).unwrap(), h);
+    };
+    let commit = |s: &mut Session, user: &str, message: &str| {
+        let state = s.working_state().unwrap();
+        let parents: Vec<String> = s.head_revision().unwrap().into_iter().collect();
+        let rev = s.commit(user, message).unwrap();
+        assert_eq!(rev.tree, state_hash(&state));
+        assert_eq!(rev.id, revision_id(&rev.tree, &parents, user, message));
+        // Every blob the tree lists is stored.
+        let (tree, blobs) = tree_of(&state);
+        assert_eq!(s.read_blob(&rev.tree).unwrap(), tree_text_of_json(&tree));
+        for (h, text) in blobs {
+            assert_eq!(s.read_blob(&h).unwrap(), text);
+        }
+        rev
+    };
+    check(&s);
+    let first = commit(&mut s, "ana", "as imported");
+    assert!(!s.has_uncommitted(MAIN).unwrap());
+    shift(&mut s, "ana", "T4", 1.5).unwrap();
+    check(&s);
+    assert!(s.has_uncommitted(MAIN).unwrap());
+    assert_eq!(s.status().unwrap().changes.objects.len(), 1);
+    s.undo("ana").unwrap();
+    check(&s);
+    assert!(!s.has_uncommitted(MAIN).unwrap());
+    assert!(s.status().unwrap().changes.is_empty());
+    s.redo("ana").unwrap();
+    shift(&mut s, "ana", "T5", -0.5).unwrap();
+    s.put_library_file("ana", "cables", "extra.ohlc", "[]")
+        .unwrap();
+    check(&s);
+    let second = commit(&mut s, "ana", "T4 and T5 moved, a library file");
+    assert_eq!(second.parents, vec![first.id.clone()]);
+    assert!(s.status().unwrap().changes.is_empty());
+    // A line from the revision main is at: main's JSON and tree index.
+    s.create_line("ana", "phase 1", &second.id).unwrap();
+    {
+        let main = s.line_objects_named(MAIN).unwrap();
+        let other = s.line_objects_named("phase 1").unwrap();
+        let key = (Kind::Structure, "T4".to_owned());
+        assert!(Arc::ptr_eq(&main[&key].value, &other[&key].value));
+        assert!(s.trees_lock().contains_key("phase 1"));
+    }
+    assert!(!s.has_uncommitted("phase 1").unwrap());
+    s.select_line("phase 1").unwrap();
+    shift(&mut s, "ana", "T6", 2.0).unwrap();
+    check(&s);
+    let third = commit(&mut s, "ana", "T6 moved on phase 1");
+    assert_eq!(third.parents, vec![second.id.clone()]);
+    // Back on main: its own state, unchanged.
+    s.select_line(MAIN).unwrap();
+    check(&s);
+    assert!(!s.has_uncommitted(MAIN).unwrap());
+    assert!(!s.has_uncommitted("phase 1").unwrap());
+    // A session opened again reads the same (nothing kept but the file).
+    drop(s);
+    let s = Session::open(&path).unwrap();
+    check(&s);
+    assert!(!s.has_uncommitted(MAIN).unwrap());
+    assert!(!s.has_uncommitted("phase 1").unwrap());
 }

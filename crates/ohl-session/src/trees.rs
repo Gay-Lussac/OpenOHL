@@ -48,7 +48,7 @@
 //! revision ids are kept), and a model's flat revisions of before (its
 //! import) stay its history, compared with split ones object by object.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -581,7 +581,13 @@ type Memo = (Arc<Value>, i64, H, H);
 /// What the session keeps of a project line's tree: each object's value
 /// hash (with the JSON it was taken from: shared, never copied) and the
 /// hashes of the trie's nodes, so that the next tree costs what changed.
-#[derive(Debug, Default)]
+///
+/// A project file's flat trees are made from it too (R2's question 22,
+/// 2026-12-11): the flat tree's hash, kept until an object changes, and
+/// the value hashes a stored flat tree lists, so that a commit writes only
+/// the objects new to it ([`crate::Session::has_uncommitted`] and a commit
+/// then cost what changed, as with split trees).
+#[derive(Debug, Default, Clone)]
 pub(crate) struct TreeIndex {
     /// Per object: its JSON as hashed, its place, its value and key hashes.
     memo: HashMap<(Kind, String), Memo>,
@@ -596,6 +602,12 @@ pub(crate) struct TreeIndex {
     /// written ([`TreeIndex::new_nodes`] takes them): a node's text made
     /// once for its hash and its blob (R1's question 19).
     texts: HashMap<Prefix, String>,
+    /// The flat tree's hash of the objects as indexed (none: something
+    /// changed since it was made).
+    flat: Option<String>,
+    /// A stored flat tree (its hash) and the value hashes it lists: their
+    /// blobs are stored (shared by the copies of the index).
+    stored: Option<(String, Arc<HashSet<H>>)>,
 }
 
 impl TreeIndex {
@@ -628,6 +640,17 @@ impl TreeIndex {
                 Some((v, _, h, _)) if Arc::ptr_eq(v, &o.value) => *h,
                 _ => sha(&canonical(&o.value)),
             };
+            // The same place and hash (its JSON only made again): no node
+            // to make again.
+            if let Some((_, ord, h, kh)) = self.memo.get(key)
+                && *ord == o.ord
+                && *h == value_hash
+            {
+                let kh = *kh;
+                self.memo
+                    .insert(key.clone(), (Arc::clone(&o.value), o.ord, value_hash, kh));
+                continue;
+            }
             let kh = key_hash(key.0, &key.1);
             self.forget(&kh);
             self.entries
@@ -649,7 +672,66 @@ impl TreeIndex {
                 }
             }
         }
+        let same = libraries.len() == self.libraries.len()
+            && libraries
+                .iter()
+                .zip(self.libraries.iter())
+                .all(|((a, (_, x)), (b, (_, y)))| a == b && x == y);
+        if !same {
+            self.flat = None;
+        }
         self.libraries = libraries;
+    }
+
+    /// Brings the index to `objects`: the first time (nothing indexed yet)
+    /// every object hashed on the machine's threads, then as
+    /// [`TreeIndex::update`] (the same index).
+    pub(crate) fn update_all(&mut self, objects: &BTreeMap<(Kind, String), Object>) {
+        if self.memo.is_empty() && objects.len() >= PARALLEL_FROM {
+            let threads = std::thread::available_parallelism().map_or(1, usize::from);
+            self.update_on_threads(objects, threads);
+        } else {
+            self.update(objects);
+        }
+    }
+
+    /// The flat tree's hash of the objects as indexed, when it was made
+    /// since the last change.
+    pub(crate) fn flat(&self) -> Option<&str> {
+        self.flat.as_deref()
+    }
+
+    /// The flat tree's hash of the objects as indexed now.
+    pub(crate) fn set_flat(&mut self, hash: &str) {
+        self.flat = Some(hash.to_owned());
+    }
+
+    /// The objects as indexed are those of the stored flat tree `tree`
+    /// (its hash): their blobs are stored.
+    pub(crate) fn mark_stored(&mut self, tree: &str) {
+        if self.stored.as_ref().is_some_and(|(t, _)| t == tree) {
+            return;
+        }
+        let hashes: HashSet<H> = self.memo.values().map(|(_, _, h, _)| *h).collect();
+        self.stored = Some((tree.to_owned(), Arc::new(hashes)));
+    }
+
+    /// The value hashes listed by stored flat tree `tree` (its hash), when
+    /// the index knows them.
+    pub(crate) fn stored_hashes(&self, tree: &str) -> Option<Arc<HashSet<H>>> {
+        self.stored
+            .as_ref()
+            .filter(|(t, _)| t == tree)
+            .map(|(_, h)| Arc::clone(h))
+    }
+
+    /// A copy for a project line made from this one (its JSON shared: only
+    /// what it changes is hashed again — R2's question 23); no node text
+    /// kept for writing.
+    pub(crate) fn copy(&self) -> Self {
+        let mut out = self.clone();
+        out.texts = HashMap::new();
+        out
     }
 
     /// Brings the index to `objects` as [`TreeIndex::update`] does, the
@@ -725,6 +807,7 @@ impl TreeIndex {
     /// The library files as `libraries` (text hashes; a route's trie
     /// keeps none, the model's own history the project's).
     pub(crate) fn set_library_hashes(&mut self, libraries: &BTreeMap<(String, String), H>) {
+        self.flat = None;
         let none = Arc::new(Value::Null);
         self.libraries = libraries
             .iter()
@@ -741,8 +824,10 @@ impl TreeIndex {
         }
     }
 
-    /// The nodes on the path of key hash `kh` forgotten.
+    /// The nodes on the path of key hash `kh` forgotten (and the flat
+    /// tree's hash).
     fn forget(&mut self, kh: &H) {
+        self.flat = None;
         let mut p = Prefix::ROOT;
         loop {
             self.nodes.remove(&p);
