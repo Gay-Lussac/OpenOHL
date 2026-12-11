@@ -836,6 +836,31 @@ check-routes`). The log's routes are worked out from the route trees.
 The whole line's history, branches, merges and reviews are unchanged:
 branches over routes are R2. Session schema 8, network schema 10.
 
+**R2 built 2026-12-11** (branches over routes, on the desktop; in active
+development, not approved yet; [decision log](../development/decisions.md#2026-12-11-built-r2-of-the-versions-per-route-branches-over-routes-o17)):
+`ohl_session::route_branches`. A branch over routes is a project line
+(its rows over the revision it starts from) with a record — routes
+covered, a base per route (each route's head at the revision it starts
+from), a parent (a stage), a state — kept in the project's settings (no
+format step); its line is a branch over the covered routes' working set,
+so the shared towers' rules decide its edits. What it changed, the routes
+it reaches and its merge groups are read from the route histories alone
+(its head's route trees against its bases). It is **merged into the
+mains** three-way per route, the objects that differ on either side of
+the group's routes read alone and merged by the merge engine of whole
+states, validated whole, written as one change whose route revisions
+each have the branch's route revision as second parent — **all at once**
+(the whole line's revision with two parents) or **by merge group** (one
+parent; the group's routes leave the branch). Tested against today's
+merge of the whole line (the oracle) on random edits: the same state or
+the same conflicts; group by group ends where all at once does. Bring
+in, stages (into the mains only after their parent), stages kept (closed
+with a tag), alternatives compared and overlaps (the same object, a
+deleted object named, structures added within 1 m) are built; a branch
+reads the routes it does not cover as at its start until brought in (the
+merge reads the mains now); the overlaps are worked out when asked, not
+kept in an index; the desktop app's windows come later.
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems

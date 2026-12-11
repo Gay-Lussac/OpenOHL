@@ -8,6 +8,83 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R2 of the versions per route, branches over routes; O17)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R1's open questions 17–20
+([below](#2026-12-11-built-r1-of-the-versions-per-route-route-histories-o17))
+as recommended: 17. C4's network schema step becomes 11 (R1 took 10);
+18. a tag of the whole line deleted keeps its routes' tags and its
+snapshot; 19. the route histories' part of a commit made faster; 20. the
+route tries made when a model is opened.
+
+R1's questions 19–20 and R2 of the plan *Versions per route* built, in
+active development, not approved yet (ROADMAP O17, R2;
+[ADR-0013](../adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed),
+[data model](data-model.md#branches-over-routes-no-format-step-2026-12-11),
+[user guide](../user-guide/versions.md#branches-over-routes),
+[performance](performance.md#versions-per-route-r2-branches-over-routes-and-r1s-questions-1920-2026-12-11)):
+
+- **Question 19**: the split trees' node texts are written directly
+  instead of through JSON values — the same bytes, tested against the
+  texts of before with escapes and other scripts, so every tree and
+  revision keeps its id — and each node's text is made once for its hash
+  and its blob (the line's own tree too). At 12 000 pylons the commit of
+  one route takes 78–80 ms (p50, quiet machine; 127–130 ms before), its
+  route histories 25 ms (59–62 ms): the planned 0.10 s is met.
+- **Question 20**: `Session::index_route_trees` makes the route tries
+  when a network's server opens a model or reads it again (0.64–0.66 s at
+  12 000 pylons); the first commit after opening takes 96 ms (1.09 s
+  before).
+- **Branches over routes** (`ohl_session::route_branches`): a branch is a
+  project line (its rows over the revision it starts from) with a record
+  in the project's settings — the routes it covers, a base per route
+  (each route's head at that revision), a parent (a stage), its state —
+  so no format step. Its line is a branch over the covered routes'
+  working set: the rules of shared towers decide its edits.
+- **What it changed**, the routes it **reaches** (changed through a shared
+  tower without covering them) and its **merge groups** (routes sharing a
+  changed object; the model's own history with every route, question 27)
+  are read from the route histories alone: its head's route trees
+  against its bases.
+- **Merged into the mains** from the main line, three-way per route (base:
+  the branch's start on the route; ours: the route's main now; theirs:
+  the branch), the objects that differ on either side of the group's
+  routes and of the model's own history read alone (an object only
+  joining or leaving a route is no change), merged by the merge engine of
+  whole states with the shared towers' connection conflicts, laid over
+  the main line and validated as a command is — one change: a revision of
+  the main line (two parents when the branch is merged whole, one for a
+  merge group) whose route revisions each have the branch's route
+  revision as second parent. A group merged leaves the branch.
+- **Bring in** (the main line merged into the branch, its bases moved
+  on), **stages** (made from another branch, into the mains only once
+  their parent is merged), **stages kept** (never merged, closed with a
+  tag), **alternatives** compared by route and **overlaps** with the
+  other open branches (the same object, a deleted object the other
+  names, structures added within 1 m; told, never blocking) are built.
+  Only the maker or an admin widens, narrows, keeps, drops or closes a
+  branch.
+- **The oracle**: on 1 000 random seeds (flat and split trees; random
+  edits on the branch over one route or both, and on main) the merge over
+  routes gives the merged state today's merge of the whole line gives, or
+  the same conflicts, or is refused where it is (8 seeds); merging group
+  by group (102 seeds) ends in the same state as all at once. The
+  branch's line keeps only rows.
+- **Measured**: 100 structures moved over three routes merged into the
+  mains in 218 ms (p50; split trees as a network's model; ≤ 0.5 s
+  planned); with a project file's flat trees 3.1 s (question 22).
+- **Command line**: `ohl project route-branch` (list, new, status, widen,
+  narrow, merge, bring-in, compare, stage, open, drop, close) and `ohl
+  project bench-route-merge`.
+- **Open questions** (roadmap O17, R2): 21. the other routes read live in
+  the branch's working state; 22. the check for changes not committed
+  through the split tree index in a project file; 23. a new line's tree
+  index started from its parent's; 24. the overlap index kept per
+  command; 25. the desktop app's windows for route histories and
+  branches; 26. a group merge's route parents not derivable from the
+  whole line's history; 27. the model's own history in every merge group.
+
 ## 2026-12-11 (built: C3 part 2d, Update library pins in place; question 21 traced; O17)
 
 - **Decision (2026-12-11):** "Unless it's very critical go ahead with
