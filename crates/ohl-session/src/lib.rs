@@ -1201,6 +1201,24 @@ pub(crate) enum Kept {
     Journal(in_place::Journal),
 }
 
+/// What a unit of work that succeeded replaced in memory
+/// ([`Session::atomically_held`]), to put back should a larger unit of the
+/// store it is part of fail ([`Session::put_back`]); dropped: nothing kept.
+pub struct Held(UnitKept);
+
+impl Held {
+    /// Whether every command of the unit was applied in place (it can be
+    /// put back from their journals; else the project is read again).
+    pub fn in_place(&self) -> bool {
+        self.0.indexed.is_empty()
+            && self
+                .0
+                .replaced
+                .iter()
+                .all(|(_, k)| matches!(k, Kept::Journal(_)))
+    }
+}
+
 /// What a unit of work keeps to undo itself in memory ([`Session::unit`]):
 /// the states its commands replaced (moved here, not copied), oldest
 /// first, and the lines whose spatial index it wrote to the file.
@@ -2086,6 +2104,17 @@ impl Session {
         f: impl FnOnce(&mut Self) -> Result<T, SessionError>,
     ) -> Result<T, SessionError> {
         self.unit(f)
+    }
+
+    /// [`Session::atomically`], giving on success what the unit replaced in
+    /// memory: should the store's larger unit it is part of not be kept
+    /// (the network server's commit failing), [`Session::put_back`] puts
+    /// the session back as it was (O17, C3's question 17).
+    pub fn atomically_held<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<T, SessionError>,
+    ) -> Result<(T, Held), SessionError> {
+        self.unit_holding(f)
     }
 
     /// Whether object `kind`/`id` exists in the line worked on (a library
@@ -3843,8 +3872,18 @@ impl Session {
         &mut self,
         f: impl FnOnce(&mut Self) -> Result<T, SessionError>,
     ) -> Result<T, SessionError> {
+        self.unit_holding(f).map(|(v, _)| v)
+    }
+
+    /// [`Session::unit`], giving on success what its commands replaced in
+    /// memory ([`Held`]; empty for a unit inside a unit, which its outer
+    /// unit keeps).
+    fn unit_holding<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<T, SessionError>,
+    ) -> Result<(T, Held), SessionError> {
         if self.unit.is_some() {
-            return f(self);
+            return f(self).map(|v| (v, Held(UnitKept::default())));
         }
         self.conn.savepoint("ohl_unit")?;
         self.unit = Some(UnitKept::default());
@@ -3854,7 +3893,11 @@ impl Session {
             self.conn.release("ohl_unit")?;
             Ok(v)
         });
-        if out.is_err() {
+        let failed = match out {
+            Ok(v) => return Ok((v, Held(kept))),
+            Err(e) => e,
+        };
+        {
             // (After a failed RELEASE the savepoint is still there.)
             let _ = self.conn.roll_back_to("ohl_unit");
             for (name, kept) in kept.replaced.into_iter().rev() {
@@ -3904,7 +3947,48 @@ impl Session {
                 }
             }
         }
-        out
+        Err(failed)
+    }
+
+    /// Puts back in memory what a unit of work that succeeded here but was
+    /// not kept by the store it is part of (the network server's unit: its
+    /// commit failed, and rolled back) changed (O17, C3's question 17,
+    /// decided 2026-12-10): each command applied in place undone from its
+    /// journal, newest first — the objects, the line, its reference and
+    /// spatial indexes, the wind sides kept (brought back by the same
+    /// update as an edit's) and the index by place — the same state as the
+    /// project read again from the store, at the cost of what the unit
+    /// changed. `Err(held)`, nothing changed: the unit holds a command
+    /// applied the whole way, or wrote a line's spatial index to the store
+    /// — the project is to be read again.
+    pub fn put_back(&mut self, held: Held) -> Result<(), Held> {
+        let kept = held.0;
+        let journals_only = kept.indexed.is_empty()
+            && kept.replaced.iter().all(|(name, k)| {
+                matches!(k, Kept::Journal(_))
+                    && (*name == self.current || self.others.contains_key(name))
+            });
+        if !journals_only {
+            return Err(Held(kept));
+        }
+        for (name, kept) in kept.replaced.into_iter().rev() {
+            let Kept::Journal(j) = kept else {
+                unreachable!("checked above")
+            };
+            if name == self.current {
+                self.put_back_journal(j);
+            } else if let Some(other) = self.others.get_mut(&name) {
+                other.places = None;
+                in_place::revert(
+                    &mut other.objects,
+                    &mut other.line,
+                    &mut other.index,
+                    &mut other.spatial,
+                    j,
+                );
+            }
+        }
+        Ok(())
     }
 
     /// Applies `command` (validated, atomic), logs it as `entry_kind`.

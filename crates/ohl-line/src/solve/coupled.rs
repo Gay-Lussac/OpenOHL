@@ -512,7 +512,13 @@ pub const COUPLING_PASSES: usize = 30;
 pub fn spacer_groups(line: &Line) -> Vec<Vec<usize>> {
     let n = line.sections.len();
     let mut parent: Vec<usize> = (0..n).collect();
-    let index = |id: &str| line.sections.iter().position(|s| s.id == id);
+    // The first section of each id, by a map (O17, C3's question 19: the
+    // same as the first found by a search of every section, per spacer).
+    let mut first: std::collections::HashMap<&str, usize> = Default::default();
+    for (k, s) in line.sections.iter().enumerate() {
+        first.entry(s.id.as_str()).or_insert(k);
+    }
+    let index = |id: &str| first.get(id).copied();
     for s in &line.spacers {
         if let (Some(a), Some(b)) = (index(&s.a.section), index(&s.b.section)) {
             let (x, y) = (find(&mut parent, a), find(&mut parent, b));

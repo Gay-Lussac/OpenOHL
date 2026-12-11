@@ -1652,7 +1652,14 @@ impl Line {
     /// The routes of every structure: those it gives itself, else those of
     /// the alignments it is on. A structure on no alignment has none.
     pub fn structure_routes(&self) -> std::collections::BTreeMap<String, Vec<String>> {
-        let near = self.near_alignments();
+        // The alignments near only when a structure has no routes of its
+        // own (O17, C3's question 19: the same answer, without a pass over
+        // every alignment when each structure names its routes).
+        let near = if self.structures.iter().any(|s| s.routes.is_empty()) {
+            self.near_alignments()
+        } else {
+            std::collections::BTreeMap::new()
+        };
         let mut out = std::collections::BTreeMap::new();
         for s in &self.structures {
             let mut routes: Vec<String> = if !s.routes.is_empty() {

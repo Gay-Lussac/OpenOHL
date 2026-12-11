@@ -520,6 +520,13 @@ and [what is left out](../theory/magnetic-field.md#what-is-left-out);
 each **not on the safe side** says what is left out, why it can be
 unsafe and what makes it safe:
 
+- **Routes with parameters of their own**: the field is computed again
+  under each set of the routes and the largest kept per span, cut and
+  volume; where routes of different electrical settings both reach a span,
+  or a section is solved together with one of another route's set, the
+  result says **NOT ON THE SAFE SIDE** with what is left out ([Parameters
+  per route](route-parameters.md#which-parameters-a-section-takes)).
+
 - **Balanced currents** (the default) hold no net current: the result
   says **NOT ON THE SAFE SIDE far from the line** — a net current's field
   falls off only as 1/d and governs there. Give the currents per phase
