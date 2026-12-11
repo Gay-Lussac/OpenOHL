@@ -12106,6 +12106,17 @@ or three, L four or more. The phases, in order:
           ([performance](docs/development/performance.md#c3-part-2d-update-library-pins-in-place-2026-12-11)).
           Question 21 traced (below): the jumpers' pull, not the
           parameters.
+        - **Part 2e measured 2026-12-11** (question 21's recommendation 1;
+          [decision log](docs/development/decisions.md#2026-12-11-measured-c3-part-2e-the-cases-solved-afresh-after-a-parameter-change-not-kept-o17)):
+          the cases solved afresh after a route's own set or a calculation
+          option changed, built outside the solve and measured: 33 to 40
+          times the time brought up to date after a route's set at 12 000
+          pylons (221–264 s against 6.6–6.8 s), 1.4 to 1.6 times after an
+          option (221–277 s against 155–173 s), with no difference from a
+          solve from scratch seen on the session's path brought up to date
+          but recommendation 2's; not kept, the program as before
+          (question 23); a trace and a benchmark in `ohl-synth`
+          ([performance](docs/development/performance.md#c3-part-2e-the-cases-solved-afresh-after-a-parameter-change-2026-12-11)).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12151,7 +12162,11 @@ or three, L four or more. The phases, in order:
         **Decision (2026-12-11):** "Unless it's very critical go ahead with
         recommendations" — question 20 taken as recommended (part 2d,
         built 2026-12-11); question 21 traced, its fix a change of the
-        solve (asked below):
+        solve (asked below).
+        **Decision (2026-12-11):** "Unless it's very critical go ahead with
+        recommendations" — question 21's recommendation 1 taken (part 2e:
+        built, measured clearly slower, not kept; question 23 asked), its
+        recommendation 2 (a change of the solve) asked:
         16. **Pins and library sets per route.** A model holds one set of
             library files today; routes pinned to different releases need
             a section to read its cables, structure types, insulators and
@@ -12271,6 +12286,11 @@ or three, L four or more. The phases, in order:
         results need it. With (1) and (2) the live solve is bit for bit a
         fresh one after every edit question 21 names where the pull is not
         taken, and after a route's set or the option changed where it is.
+        **Decision (2026-12-11):** "Unless it's very critical go ahead with
+        recommendations" — recommendation 1 taken; built in part 2e,
+        measured clearly slower and not kept (question 23).
+        Recommendation 2, a change of the solve, is asked; 3 stays as U11
+        has it.
         22. **The parts' objects kept too.** With the sets and parts kept,
         what a move with two sets still costs over one set is taking each
         part's objects again from the line (1.7 s at 12 000 pylons, 7.8 s
@@ -12279,6 +12299,30 @@ or three, L four or more. The phases, in order:
         sets and bring it up to date with the objects an edit changed
         (what it reads found again only around them), tested bit for bit
         against the part taken again, if a real network's edits need it.
+        23. **The cases solved afresh after a parameter change: clearly
+        slower.** Question 21's recommendation 1, built in part 2e outside
+        the solve (the session's live solve, OHL-Design's cases kept up to
+        date, the lines shown beside, the ground lines), measured before
+        keeping it: after a route's own set changed, afresh took
+        221–264 s at 12 000 pylons against 6.6–6.8 s brought up to date
+        (the session solves again only the sets whose part changed, a set
+        newly taken from its start, as a fresh solve does; 3 times on the
+        small country); after a calculation option changed, 221–277 s
+        against 155–173 s (every section is solved again either way;
+        afresh also solves every jumper again and finds the sets and parts
+        again). Brought up to date with the sections the session solves
+        again (part 2d's trace took every section), the live solve was bit
+        for bit a solve from scratch after every parameter change of the
+        trace `live_solve_after_a_parameter_change_with_the_sessions_sections`
+        but after a jumper's sag had changed, where a fresh solve differs
+        the same way (recommendation 2's cause). Not kept: the program is
+        as before. **Recommended:** keep bringing the cases up to date;
+        the differences left are recommendation 2's (asked) and U11's (the
+        pull after moves and jumper edits); should a real line show a
+        difference after a parameter change, a change of the solve
+        instead: the pull's passes of the sections solved again after a
+        parameter change started from the estimate, as a fresh solve
+        starts them (no section or jumper solved more than today).
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
