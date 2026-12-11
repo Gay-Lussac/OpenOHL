@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R5 of the versions per route, on the server, O17)
+
+*Built, in active development (not approved yet).* **Decision
+(2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R5 built as the roadmap's item 11 says it, R6a's
+three questions and R4's question 34 as recommended:
+
+- **Network schema 11**: an assignment may name a branch over routes
+  (R4's scope on a branch, given by its maker or the route's admins on a
+  route it covers and has not merged; taken back by its giver, the maker
+  or the route's admins). **The authority's refs per route**:
+  `route_branch` and `route_branch_route` (each branch's maker, state,
+  parent and, per route covered, its base and whether it was merged),
+  written by the store with the session's record, filled by the
+  migration. C4 takes network schema 12.
+- **On the server**: route tags, snapshots and branches over routes made,
+  widened, narrowed, kept as a stage, closed, worked on, brought in,
+  submitted, approved per route and merged — decided by the network's one
+  function on the branch (R4), every act audited; a branch's merge needs
+  its objects' edit on main and each built or protected route's part
+  approved by somebody else who may still approve it. Grants on a branch
+  are network assignments (`ohl network rights assign … --branch NAME
+  --route ROUTE`); *Revoke on branch* and *Extend branch grant* are
+  refused on a network.
+- **Protocol 4 kept**: *RouteBranches* and *BranchOverlay* added (answers
+  to a client's question only); a replica of a route is told a merge's
+  rows.
+- **R6a's questions**: 1. the session's own messages say *branch* for
+  project lines (ohl-session, outside the core); 2. one branch list with
+  R6b/C9; 3. the window title stays.
+- **R4's question 34**: library objects stay in the model's own history
+  (every merge group): counting them on their routes changes recorded
+  route revision ids, a derivation step not made here.
+- Measured: [performance](performance.md#versions-per-route-r5-on-the-server-2026-12-11).
+  New open questions 38–40 in the roadmap.
+
 ## 2026-12-11 (built: the tables' columns hidden in a Columns menu)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with
