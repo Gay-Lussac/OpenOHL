@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: a conductor path's row selects the whole path)
+
+**Decision (2026-12-11):** "in the conductor paths table there is a
+button to select a path and bring the view to it but it only highlights
+one section where it should highlight the whole path".
+*Built (2026-12-11):* **⤴** on a Conductor paths row selects every span
+of the path's sections and its jumpers (before: the first section's
+first span); on a Circuits row, those of every path of the circuit.
+Every one is highlighted on every copy drawn, as several objects
+selected by hand; the views are centred on them all and zoomed out as
+far as needed to show them (the plan and the 3D view; a check result
+about several spans now does the same). Shift+⤴ adds them to the
+selection, Cmd/Ctrl+⤴ takes them out again. What a row selects is worked
+out when it is clicked, not kept with the rows. The other tables whose
+**⤴** selects one part of a group are listed in the roadmap.
+
 ## 2026-12-11 (built: the code made easier to read, duplicates shared)
 
 **Decision (2026-12-11):** "start a review of the code that makes it more

@@ -410,8 +410,9 @@ pub enum ColorCell {
 pub enum TableAction {
     /// Make these changes.
     Apply(Changes),
-    /// Select this object.
-    Select(Selection),
+    /// Select these objects (one, or a conductor path's or circuit's
+    /// spans and jumpers: [`TableKind::row_targets`]).
+    Select(Vec<Selection>),
     /// Show weather case `k`.
     ShowCase(usize),
     /// Replace structure `id` (Replace structure, [`crate::replace`]).
@@ -1870,7 +1871,7 @@ fn go_button(ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, row: &Row) {
     if go.clicked() {
         asks.action = Some(match kind {
             TableKind::WeatherCases => TableAction::ShowCase(row.key.parse().unwrap_or(0)),
-            _ => TableAction::Select(row.select.clone()),
+            _ => TableAction::Select(kind.row_targets(&model.line, row)),
         });
     }
 }

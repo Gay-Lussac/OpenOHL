@@ -1750,8 +1750,9 @@ impl Ready {
     }
 
     /// Selects every one of `targets` (a check's result row about several
-    /// objects: a circuit's or a section's spans), the views brought to
-    /// the first; nothing when empty.
+    /// objects: a circuit's or a section's spans; a table's conductor path
+    /// or circuit), the views brought to the first and widened to show
+    /// them all (decided 2026-12-11); nothing when empty.
     pub fn go_to_all(&mut self, targets: Vec<Selection>) {
         let mut it = targets.into_iter();
         let Some(first) = it.next() else {
@@ -1759,6 +1760,36 @@ impl Ready {
         };
         self.go_to(first);
         self.model.selected_also = it.collect();
+        if self.model.selected_also.is_empty() {
+            return;
+        }
+        let all = crate::selection::all_selected(&self.selection, &self.model);
+        if let Some([lo, hi]) = crate::selection::extent(&self.model, self.case, all) {
+            let centre = [0, 1, 2].map(|k| 0.5 * (lo[k] + hi[k]));
+            if let Some(cam) = self.view3d.camera.as_mut() {
+                cam.target = centre;
+                cam.distance = cam
+                    .distance
+                    .max(1.1 * ohl_core::geometry::vec3::dist(lo, hi));
+            }
+            self.plan.frame(lo, hi);
+        }
+    }
+
+    /// Shift (`toggle` false: adds) or Cmd/Ctrl (`toggle`) + a table row's
+    /// ⤴ about several objects ([`Ready::select_more`] for one): all
+    /// added, or all taken out when Cmd/Ctrl and the first is selected.
+    pub fn select_more_all(&mut self, picked: Vec<Selection>, toggle: bool) {
+        let out = toggle
+            && picked
+                .first()
+                .is_some_and(|p| crate::selection::is_selected(&self.selection, &self.model, p));
+        // In reverse: the first ends as the selection.
+        for p in picked.into_iter().rev() {
+            if out == crate::selection::is_selected(&self.selection, &self.model, &p) {
+                self.select_more(p, out);
+            }
+        }
     }
 
     /// Makes a table's changes: the sections' display cases, the session

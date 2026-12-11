@@ -370,10 +370,10 @@ impl TabViewer for Viewer<'_> {
                 match page_action {
                     // Shift (adds) or Cmd/Ctrl (toggles) + ⤴: more than one.
                     Some(crate::tables::TableAction::Select(s)) if m.shift || m.command => {
-                        r.select_more(s, m.command && !m.shift);
+                        r.select_more_all(s, m.command && !m.shift);
                     }
                     Some(crate::tables::TableAction::Select(s)) => {
-                        r.go_to(s);
+                        r.go_to_all(s);
                     }
                     Some(crate::tables::TableAction::Apply(commands)) => {
                         r.apply_table(kind, commands);

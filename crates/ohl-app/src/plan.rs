@@ -424,6 +424,19 @@ impl PlanView {
         self.centre = Some([p[0], p[1]]);
     }
 
+    /// Centres the view on the box `lo`–`hi`, zoomed out as far as it
+    /// needs to show it whole (in the size it was last drawn).
+    pub fn frame(&mut self, lo: [f64; 3], hi: [f64; 3]) {
+        self.centre = Some([0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])]);
+        if let Some(r) = self.drawn {
+            let fit = (f64::from(r.width()) / ((hi[0] - lo[0]) * 1.1).max(1.0))
+                .min(f64::from(r.height()) / ((hi[1] - lo[1]) * 1.1).max(1.0));
+            if self.scale > fit {
+                self.scale = fit;
+            }
+        }
+    }
+
     /// Shows the view (with the sheet preview's `sheets` when it is on);
     /// `buttons`: the select and tool buttons
     /// ([`crate::controls::click_buttons`]).

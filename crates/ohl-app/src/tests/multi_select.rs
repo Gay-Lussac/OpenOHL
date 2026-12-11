@@ -140,6 +140,123 @@ fn shift_click_in_a_table_adds() {
     assert!(selected(&mut h).1.is_empty());
 }
 
+/// ⤴ on a Conductor paths row selects the whole path — every span of
+/// its sections and its jumpers — and on a Circuits row those of all its
+/// paths (decided 2026-12-11: before, the first section's first span
+/// only); the views are widened to show them all; Shift+⤴ adds a path,
+/// Cmd/Ctrl+⤴ on it takes it out again.
+#[test]
+fn a_path_row_selects_the_whole_path() {
+    let model = synthetic_project("multi-select-path");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    h.state_mut().show_tab(crate::app::Tab::Plan);
+    h.run();
+    let all = |h: &mut Harness<'_, App>| {
+        let (s, mut also) = selected(h);
+        also.insert(0, s);
+        also
+    };
+    // What each path is: its sections' spans and its jumpers.
+    let (paths, circuits) = {
+        let r = h.state_mut().ready().unwrap();
+        let line = &r.model.line;
+        let want = |c: &ohl_line::electrical::Circuit| -> Vec<Selection> {
+            c.sections
+                .iter()
+                .flat_map(|id| {
+                    let n = line.section_by_id(id).unwrap().points.len() - 1;
+                    (0..n).map(|span| Selection::Span {
+                        section: id.clone(),
+                        span,
+                    })
+                })
+                .chain(c.jumpers.iter().map(|j| Selection::Jumper(j.clone())))
+                .collect()
+        };
+        let paths: Vec<Vec<Selection>> = ohl_line::electrical::circuits(line)
+            .iter()
+            .map(want)
+            .collect();
+        let circuits: Vec<String> = line.circuits.iter().map(|c| c.name.clone()).collect();
+        (paths, circuits)
+    };
+    let p1 = &paths[0];
+    assert!(p1.len() > 2, "{p1:?}");
+    assert!(
+        paths
+            .iter()
+            .any(|p| p.iter().any(|s| matches!(s, Selection::Jumper(_)))),
+        "a path with a jumper"
+    );
+    h.state_mut()
+        .dock()
+        .push_to_focused_leaf(crate::app::Tab::Table(
+            crate::tables::TableKind::ConductorPaths,
+        ));
+    h.run();
+    h.get_all_by_label("⤴").next().unwrap().click();
+    h.run();
+    assert_eq!(&all(&mut h), p1);
+    // Every one of them highlighted; the plan shows them all.
+    {
+        let r = h.state_mut().ready().unwrap();
+        for s in p1 {
+            assert!(crate::selection::is_selected(&r.selection, &r.model, s));
+        }
+        let [lo, hi] = crate::selection::extent(&r.model, r.case, p1.iter()).unwrap();
+        let c = r.plan.centre().unwrap();
+        assert!((c[0] - 0.5 * (lo[0] + hi[0])).abs() < 1e-6, "{c:?}");
+        assert!((c[1] - 0.5 * (lo[1] + hi[1])).abs() < 1e-6, "{c:?}");
+        let drawn = r.plan.drawn.unwrap();
+        let shown = f64::from(drawn.width()) / r.plan.scale();
+        assert!(shown >= hi[0] - lo[0], "{shown} m shown");
+        if let Some(cam) = r.view3d.camera.as_ref() {
+            assert!(cam.distance >= ohl_core::geometry::vec3::dist(lo, hi));
+        }
+    }
+    // Shift+⤴ on the second path adds it; Cmd/Ctrl+⤴ takes it out again.
+    for (modifiers, n) in [
+        (egui::Modifiers::SHIFT, p1.len() + paths[1].len()),
+        (egui::Modifiers::COMMAND, p1.len()),
+    ] {
+        h.input_mut()
+            .events
+            .push(egui::Event::ModifiersChanged(modifiers));
+        h.get_all_by_label("⤴").nth(1).unwrap().click();
+        h.run();
+        h.input_mut()
+            .events
+            .push(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+        h.run();
+        assert_eq!(all(&mut h).len(), n, "{modifiers:?}");
+    }
+    // A circuit's row: every path of it.
+    assert!(!circuits.is_empty());
+    h.state_mut()
+        .dock()
+        .push_to_focused_leaf(crate::app::Tab::Table(crate::tables::TableKind::Circuits));
+    h.run();
+    h.get_all_by_label("⤴").next().unwrap().click();
+    h.run();
+    let got = all(&mut h);
+    let line = h.state_mut().ready().unwrap().model.line.clone();
+    let want: Vec<Selection> = ohl_line::electrical::circuits(&line)
+        .iter()
+        .zip(&paths)
+        .filter(|(c, _)| {
+            c.sections
+                .iter()
+                .any(|id| line.section_by_id(id).unwrap().circuit_name == circuits[0])
+        })
+        .flat_map(|(_, p)| p.iter().cloned())
+        .collect();
+    assert!(want.len() > p1.len(), "{} paths' worth", want.len());
+    assert_eq!(got, want);
+}
+
 /// Delete selected with several: one command for all (one undo brings
 /// them back), with the confirmation of what they take with them.
 #[test]

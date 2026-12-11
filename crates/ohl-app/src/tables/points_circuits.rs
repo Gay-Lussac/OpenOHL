@@ -111,6 +111,31 @@ pub(super) fn circuit_rows(line: &ohl_line::Line) -> Vec<Row> {
         .collect()
 }
 
+/// What ⤴ on a Conductor paths or a Circuits row selects (decided
+/// 2026-12-11: the whole path, not its first section): every span of the
+/// sections of the conductor paths `of` takes, and their jumpers, path
+/// after path.
+pub(super) fn path_targets(
+    line: &ohl_line::Line,
+    of: impl Fn(&ohl_line::electrical::Circuit) -> bool,
+) -> Vec<Selection> {
+    let mut out = Vec::new();
+    for c in ohl_line::electrical::circuits(line)
+        .iter()
+        .filter(|c| of(c))
+    {
+        for id in &c.sections {
+            out.extend(
+                line.section_by_id(id)
+                    .into_iter()
+                    .flat_map(crate::selection::spans_of),
+            );
+        }
+        out.extend(c.jumpers.iter().cloned().map(Selection::Jumper));
+    }
+    out
+}
+
 /// The ends of a circuit's row: its starts and its ends cells.
 pub(super) fn circuit_ends(cells: &[String]) -> Vec<String> {
     cells[4]
