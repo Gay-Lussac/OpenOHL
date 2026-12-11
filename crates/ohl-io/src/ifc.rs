@@ -311,11 +311,9 @@ pub fn document(model: &ExportModel, options: &Options) -> Result<String, String
                     string(&format!("{} {}", w.circuit, w.phase))
                 ),
             );
-            let cable = line
-                .sections
-                .iter()
-                .find(|s| s.id == w.section)
-                .map(|s| s.cable.as_str());
+            // C3's question 24: the wire as its route's library set reads it.
+            let wire = line.section_wire(&w.section);
+            let cable = wire.as_deref();
             f.properties(
                 &e,
                 "OHL_Wire",

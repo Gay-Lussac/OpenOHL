@@ -74,6 +74,52 @@ Built, in active development, not approved yet (ROADMAP O17, R4):
   (taken back, the unit would have dropped them: 0.3 to 2 s to make them
   again on the next command).
 
+## 2026-12-11 (built: C3 part 2g, a route's wires read by id and structures under each version, questions 24 and 26; O17)
+
+**Decision (2026-12-11):** "go ahead for 24 and 26" — C3's questions 24
+and 26 taken as recommended. **Decision (2026-12-11):** "Unless it's very
+critical go ahead with recommendations" (the standing decision of
+2026-12-06) — questions 25 and 27 taken as recommended: the weather and
+load cases and the other kinds stay the model's until a real network
+needs them per route (25, nothing to build); a route chooser in
+OHL-Server's admin library pins view, a small part of its own (27, not
+built yet).
+
+Built, in active development, not approved yet (ROADMAP O17, C3 part 2g;
+[theory](../theory/route-parameters.md#library-sets-per-route)):
+
+- **Question 24, a route's wires read by id beside the solve**: one
+  function gives each section's wire under its governing set and each
+  jumper's under the set of the structure at its first wire end
+  (`Line::route_wires`); every reader of a wire by its id outside the
+  solve takes the line with those ids (`Line::reading_wires`, the line
+  itself where no route takes wires of its own: every result as before,
+  bit for bit) — the structure loads and usage, the thermal ratings and
+  the circuits' currents, the bill of materials, the wire clearances, the
+  fields, the tables, the IFC export, the drawings, the server's
+  packages, the clip-in and the app's properties, measurements, curves,
+  sagging tables, wire fits and bimetallic notes. A section on routes of
+  several versions of its wire is read under each where the reader keeps
+  the worst; the sections' thermal ratings take the governing set's
+  version, NOT ON THE SAFE SIDE (open question 33).
+- **Question 26, a structure on routes of different type versions**:
+  resolved under each of its routes' sets when the line is resolved, each
+  set's solve taking its own version and the structure loads computing it
+  again under each (the larger usage kept). A structure's own strength
+  check still reads its type by id from the model's library, NOT ON THE
+  SAFE SIDE (open question 32).
+- Tested: one set on every route reads as the line alone with the
+  route's release in every reader family, bit for bit; a route on a
+  heavier wire gives that wire's values on its sections and the model's
+  elsewhere; a structure on routes of two versions takes each set's own.
+- Measured: at 12 000 pylons a whole solve 31.1 s with one library set
+  against 28.0 s with two, the structure loads (one load case) 69.7 s
+  against 54.3 s, the readers' line made in 0.59 s
+  ([performance](performance.md#c3-part-2g-a-routes-wires-read-by-id-and-structures-under-each-version-2026-12-11)).
+- Open questions 32–33 (ROADMAP O17, C3): a structure's strength check
+  under a route's type version; the sections' thermal ratings under each
+  version of their wire.
+
 ## 2026-12-11 (built: R3 of the versions per route, what this branch changes; O17)
 
 **Decision (2026-12-11):** "Unless it's very critical go ahead with

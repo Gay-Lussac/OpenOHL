@@ -561,9 +561,11 @@ pub fn pick_of(model: &Model, case: usize, anchor: &Anchor) -> Option<Pick> {
         if axes.is_empty() {
             axes = vec![at];
         }
+        // C3's question 24: the wire as its route's library set reads it.
+        let id = model.line.section_wire(&sec.id)?;
         let radius = model
             .library
-            .get(&sec.cable)
+            .get(&id)
             .map_or(0.0, |c| 0.5 * c.diameter.si());
         Some(OnWire { axes, radius })
     };

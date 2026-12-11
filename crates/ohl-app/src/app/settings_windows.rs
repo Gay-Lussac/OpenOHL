@@ -40,8 +40,11 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
     // The line's bimetallic cables: those following this choice, those
     // with their own.
     let (mut follow, mut own) = (Vec::new(), Vec::new());
-    for s in &r.model.line.sections {
-        if let Some(c) = r.model.library.get(&s.cable).filter(|c| c.core.is_some()) {
+    // C3's question 24: each section's wire as its route's library set
+    // reads it.
+    let wires = r.model.line.route_wires();
+    for w in &wires.sections {
+        if let Some(c) = r.model.library.get(w).filter(|c| c.core.is_some()) {
             let list = if c.bimetallic_behavior.is_some() {
                 &mut own
             } else {

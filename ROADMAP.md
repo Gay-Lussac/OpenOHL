@@ -12156,6 +12156,52 @@ or three, L four or more. The phases, in order:
           and shared by routes pinned alike (session, and on the server
           with the model compared with the model read again after each
           step). Measured: at 12 000 pylons a commit 382 ms with two library sets against 376 ms with one, the routes' entries put in 1.08 s, a whole solve 27.7 s against 29.3 s (each set on its part, 8 909 of 50 936 sections under both; one run on a shared machine) ([performance](docs/development/performance.md#c3-part-2f-library-sets-per-route-2026-12-11)).
+        - **Part 2g built 2026-12-11** (in active development, not
+          approved yet; questions 24 and 26;
+          [theory](docs/theory/route-parameters.md#library-sets-per-route),
+          [decision log](docs/development/decisions.md#2026-12-11-built-c3-part-2g-a-routes-wires-read-by-id-and-structures-under-each-version-questions-24-and-26-o17)):
+          **a route's wires read by id beside the solve** (question 24) —
+          one function gives each section's wire under its governing set
+          and each jumper's under the set of the structure at its first
+          wire end (`Line::route_wires`), and every reader of a wire by
+          its id outside the solve takes the line with those ids
+          (`Line::reading_wires`; the line itself, bit for bit, where no
+          route takes wires of its own): the structure loads and the
+          structures' usage, the reference states' fingerprint, the
+          thermal ratings, the circuits' thermal currents, the bill of
+          materials (a cost file's wire entry read for a route's release
+          naming none of its own), the wire clearances (rules' wire-type
+          patterns matching the entry's id), the fields' cross-sections
+          and the electric field's wires, the tables, the IFC export, the
+          drawings, the server's packages, the clip-in, the properties,
+          measurements, curves, sagging tables, wire fits and bimetallic
+          notes (33 reader places in 11 crates, the app and the command line among them, listed in the
+          theory). A section on routes of several versions of its wire is
+          read under each where the reader keeps the worst (the structure
+          loads' and the fields' variants, each set's clearance check, the
+          circuits' least rating, every version's bimetallic note); the
+          sections' thermal ratings take the governing set's and say so
+          NOT ON THE SAFE SIDE (question 33). **A structure on routes of
+          different type versions** (question 26): resolved under each of
+          its routes' sets when the line is resolved
+          (`RouteLibraries::resolved`), each set's solve taking its own
+          version and the structure loads computing it again under each
+          (the larger usage kept); Q16's notes for the wires and for such
+          structures removed; left NOT ON THE SAFE SIDE: a structure's own
+          strength check reads its type by id from the model's library
+          (question 32). Tested (`ohl-app` `tests::route_wires`): one set
+          on every route reads as the line alone with the route's release
+          in every family, bit for bit; a route on a heavier wire gives
+          that wire's values on its sections and the model's elsewhere
+          (thermal ratings per section, the bill of materials, the
+          structure loads at structures where only its sections hang); a
+          structure on routes of two versions takes each set's own in each
+          set's solve and in the loads' variants. Measured:
+          at 12 000 pylons a whole solve 31.1 s with one library set
+          against 28.0 s with two, the structure loads (one load case)
+          69.7 s against 54.3 s, the readers' line 0.59 s (one run on a
+          shared machine, load 8.5–14)
+          ([performance](docs/development/performance.md#c3-part-2g-a-routes-wires-read-by-id-and-structures-under-each-version-2026-12-11)).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12404,7 +12450,9 @@ or three, L four or more. The phases, in order:
         wire as its governing set reads it (`Line::section_cable`), taken
         by those readers (about 40 places, no change of a result where
         every route takes the model's library), tested per reader against
-        the line read alone with the route's release.
+        the line read alone with the route's release. **Decision
+        (2026-12-11):** "go ahead for 24 and 26" — taken as recommended;
+        built in part 2g (above).
         25. **Cases and the other kinds per route.** A route pins only
         the wires, structure types and insulator assemblies; the weather
         and load cases, rules and the other kinds stay the model's (a
@@ -12413,7 +12461,10 @@ or three, L four or more. The phases, in order:
         file, its mirror and the section's own groups kept) and the load
         cases per structure's set. **Recommended:** keep them the model's
         until a real network pins cases per route; then the weather cases
-        first, as their own part.
+        first, as their own part. **Decision (2026-12-11):** "Unless it's
+        very critical go ahead with recommendations" (2026-12-06) — taken
+        as recommended: the cases and the other kinds stay the model's
+        until a real network needs them per route (nothing to build).
         26. **A structure on routes of different type versions.** A
         structure on routes whose sets hold different versions of its type
         or of an insulator assembly it names is resolved under the set of
@@ -12422,14 +12473,38 @@ or three, L four or more. The phases, in order:
         each version in the set's own solve (each set's part resolving
         its structures with the set's libraries, the worst kept as for the
         parameters), measured on a network where it happens; until then
-        the note.
+        the note. **Decision (2026-12-11):** "go ahead for 24 and 26" —
+        taken as recommended; built in part 2g (above), the structure's
+        own strength check left to question 32.
         27. **The routes' pins in OHL-Server's admin window.** Its library
         pins view plans and moves the model's pins only; a route's pins
         move through the command line and the server's
         `update_library_pins` with a route. **Recommended:** a route
         chooser in that view (the plan for one route, the routes' pins
         listed with the model's, an entry several routes share on one
-        line), as a small part of its own.
+        line), as a small part of its own. **Decision (2026-12-11):**
+        "Unless it's very critical go ahead with recommendations"
+        (2026-12-06) — taken as recommended: a small part of its own (not
+        built yet).
+        32. **A structure's strength check under a route's type version**
+        (part 2g). The structures' usage (`ohl_loads::capacity`) reads a
+        structure's type by its id from the model's structure library,
+        also where a route's set holds a version of its own of the type
+        (its strings, attachment points and pulls are the set's): NOT ON
+        THE SAFE SIDE note where a route's set holds structure types.
+        **Recommended:** the usage reading each structure's type from its
+        set's view (`RouteLibraries::structure_libraries`) and, for a
+        structure on routes of several versions, each version in the
+        loads' variants (the larger usage kept), with the plugins' checks
+        given the same type (no plugin interface change: the type passed
+        as today).
+        33. **The sections' thermal ratings under each version of their
+        wire** (part 2g). A section on routes whose sets hold different
+        versions of its wire is rated with its governing set's version
+        (NOT ON THE SAFE SIDE note in the window); the circuits' currents
+        already take the least. **Recommended:** rate such a section
+        under each version and keep the hottest temperature and the
+        lowest rating, named with its route.
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own

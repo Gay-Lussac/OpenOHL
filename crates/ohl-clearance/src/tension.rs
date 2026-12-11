@@ -92,10 +92,12 @@ impl TensionTargets {
     /// Whether section `s` of a line is a target.
     pub fn takes(&self, s: &ohl_line::Section) -> bool {
         let types = self.wire_types.is_empty()
-            || self
-                .wire_types
-                .iter()
-                .any(|p| ohl_core::pattern::matches(p, &s.cable));
+            || self.wire_types.iter().any(|p| {
+                // A route's release of the wire (C3's question 24): its
+                // entry's id matches too.
+                ohl_core::pattern::matches(p, &s.cable)
+                    || ohl_core::pattern::matches(p, ohl_line::route_libraries::entry_of(&s.cable))
+            });
         let systems = self.systems.is_empty()
             || self.systems.iter().any(|x| match &s.system {
                 Some(id) => id == x,

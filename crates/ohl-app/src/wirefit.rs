@@ -416,7 +416,8 @@ impl WireFitWindow {
                 if estimate
                     && let Some(Ok(f)) = &fit
                     && let Some(section) = line.sections.iter().find(|s| s.id == w.section)
-                    && let Some(cable) = library.get(&section.cable)
+                    && let Some(id) = line.section_wire(&section.id)
+                    && let Some(cable) = library.get(&id)
                 {
                     // Exit clause: about 6 section solves are usual.
                     let budget = ohl_core::budget::Budget::new().max_iterations(60);

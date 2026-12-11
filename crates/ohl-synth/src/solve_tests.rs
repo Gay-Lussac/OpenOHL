@@ -1846,6 +1846,35 @@ fn bench_route_library_sets() {
         failed(&b),
         sets.several().len()
     );
+    // C3's question 24: the readers' line (each section's wire as its
+    // route's set reads it) and the structure loads (one load case, its
+    // weather this case), one set against two.
+    let t = Instant::now();
+    let read = two.reading_wires();
+    let read_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let renamed = read
+        .sections
+        .iter()
+        .zip(&two.sections)
+        .filter(|(a, b)| a.cable != b.cable)
+        .count();
+    drop(read);
+    let mut lc = ohl_loads::default_load_cases().cases;
+    lc.truncate(1);
+    lc[0].weather = case.name.clone();
+    let budget = ohl_loads::default_budget();
+    let loads = |l: &ohl_line::Line| -> (f64, usize) {
+        let t = Instant::now();
+        let r = ohl_loads::structure_loads(l, &union, std::slice::from_ref(&case), &lc, &budget);
+        let n = r.map_or(0, |v| v.iter().map(|c| c.loads.len()).sum());
+        (t.elapsed().as_secs_f64(), n)
+    };
+    let (l1, n1) = loads(&line);
+    let (l2, n2) = loads(&two);
+    eprintln!(
+        "readers' line with two sets {read_ms:.1} ms ({renamed} sections on the heavier wires); \
+         structure loads (one case): one set {l1:.1} s ({n1} loads), two sets {l2:.1} s ({n2} loads)"
+    );
 }
 
 /// O17, C3's question 16, measured: a commit (a structure moved and

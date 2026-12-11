@@ -39,18 +39,23 @@ const NAMED_SECTIONS: usize = 10;
 /// Empty: no section with a bimetallic wire type of `library`.
 pub fn bimetallic_notes(line: &Line, library: &ohl_cables::Library) -> Vec<String> {
     let mut by_wire: BTreeMap<&str, (BimetallicUse, Vec<&str>)> = BTreeMap::new();
-    for section in &line.sections {
-        let Some(cable) = library.get(&section.cable) else {
-            continue;
-        };
-        let Some(model) = line.bimetallic.apply(cable).bimetallic_model() else {
-            continue;
-        };
-        by_wire
-            .entry(section.cable.as_str())
-            .or_insert((model, Vec::new()))
-            .1
-            .push(section.id.as_str());
+    // C3's question 24: each version of a section's wire its routes'
+    // library sets hold.
+    let wires = line.route_wires();
+    for (section, each) in line.sections.iter().zip(&wires.section_each) {
+        for wire in each {
+            let Some(cable) = library.get(wire) else {
+                continue;
+            };
+            let Some(model) = line.bimetallic.apply(cable).bimetallic_model() else {
+                continue;
+            };
+            by_wire
+                .entry(wire.as_str())
+                .or_insert((model, Vec::new()))
+                .1
+                .push(section.id.as_str());
+        }
     }
     by_wire
         .into_iter()

@@ -240,6 +240,10 @@ struct Resolved {
     /// The line's settings (everything but its elements).
     settings: Key,
     notes: Vec<String>,
+    /// Each section's wire as its route's library set reads it (C3's
+    /// question 24, [`ohl_line::Line::route_wires`]); none where no route
+    /// takes wires of its own.
+    wires: Option<Vec<String>>,
 }
 
 /// A section's spans in the context case, or why it did not solve.
@@ -901,6 +905,10 @@ fn indexed(line: Arc<Line>, notes: Vec<String>) -> Resolved {
         alignment_bounds,
         settings: settings_key(&line),
         notes,
+        wires: line
+            .route_libraries
+            .has_wires()
+            .then(|| line.route_wires().sections),
         line,
     }
 }
@@ -915,6 +923,23 @@ fn shape(
     case: &ohl_weather::WeatherCase,
     caches: &Caches,
 ) -> Solved {
+    // C3's question 24: the section with its wire as its route's library
+    // set reads it.
+    let renamed;
+    let section = match r
+        .wires
+        .as_ref()
+        .and_then(|w| r.sections.get(&section.id).and_then(|&k| w.get(k)))
+    {
+        Some(w) if *w != section.cable => {
+            renamed = ohl_line::Section {
+                cable: w.clone(),
+                ..section.clone()
+            };
+            &renamed
+        }
+        _ => section,
+    };
     // What the solve reads, and nothing else: its key.
     let sub = sub_line(r, section);
     let cable = libs.cables.get(&section.cable);

@@ -1152,11 +1152,13 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             "from its section"
         }
     };
+    // C3's question 24: its wire as its route's library set reads it.
+    let wire = line.jumper_wire(&j.id).unwrap_or_else(|| j.cable.clone());
     grid(
         ui,
         "jumper",
         &[
-            ("wire type", j.cable.clone()),
+            ("wire type", wire.clone()),
             (
                 "section",
                 section.map_or("—".into(), |s| {
@@ -1191,7 +1193,7 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             ),
             (
                 "bending stiffness",
-                match (j.bending_stiffness, model.library.get(&j.cable)) {
+                match (j.bending_stiffness, model.library.get(&wire)) {
                     (Some(0.0), _) => "0 (hinged ends)".into(),
                     (Some(e), _) => format!("{e:.1} N·m² (set on the jumper)"),
                     (None, Some(c)) => format!(
@@ -1394,7 +1396,12 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
         ui,
         "span",
         &[
-            ("wire type", sec.cable.clone()),
+            // C3's question 24: as its route's library set reads it.
+            (
+                "wire type",
+                line.section_wire(&sec.id)
+                    .unwrap_or_else(|| sec.cable.clone()),
+            ),
             (
                 "circuit / phase",
                 format!("{} {}", sec.circuit_name, sec.phase_label),

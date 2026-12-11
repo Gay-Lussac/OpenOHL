@@ -214,9 +214,12 @@ impl LightningRule {
         if self.shields.is_empty() {
             s.system.is_none()
         } else {
-            self.shields
-                .iter()
-                .any(|p| ohl_core::pattern::matches(p, &s.cable))
+            self.shields.iter().any(|p| {
+                // A route's release of the wire (C3's question 24): its
+                // entry's id matches too.
+                ohl_core::pattern::matches(p, &s.cable)
+                    || ohl_core::pattern::matches(p, ohl_line::route_libraries::entry_of(&s.cable))
+            })
         }
     }
 

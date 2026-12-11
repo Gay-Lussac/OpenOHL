@@ -46,14 +46,17 @@ impl ImportedProject {
         }
         let mut done = 0;
         let line = self.line.clone();
-        for s in &mut self.line.sections {
+        // C3's question 24: each section clipped in with its wire as its
+        // route's library set reads it.
+        let wires = line.route_wires();
+        for (s, wire) in self.line.sections.iter_mut().zip(&wires.sections) {
             if s.stringing.clipped() {
                 continue;
             }
-            let Some(cable) = library.get(&s.cable) else {
+            let Some(cable) = library.get(wire) else {
                 failed.push(format!(
-                    "{}: wire type {} not in the wire library",
-                    s.id, s.cable
+                    "{}: wire type {wire} not in the wire library",
+                    s.id
                 ));
                 continue;
             };

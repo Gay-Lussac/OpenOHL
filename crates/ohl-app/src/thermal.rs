@@ -778,13 +778,17 @@ impl ThermalWindow {
         model: &'a Model,
     ) -> Vec<(&'a ohl_line::Section, Result<Conductor, String>)> {
         let ids = self.scope.sections_of(&model.line);
+        // C3's question 24: each section's wire as its route's library set
+        // reads it.
+        let wires = model.line.route_wires();
         model
             .line
             .sections
             .iter()
-            .filter(|s| ids.contains(&s.id))
-            .map(|s| {
-                let c = ohl_thermal::sections::conductor_of(&model.line, &model.library, &s.cable);
+            .zip(&wires.sections)
+            .filter(|(s, _)| ids.contains(&s.id))
+            .map(|(s, w)| {
+                let c = ohl_thermal::sections::conductor_of(&model.line, &model.library, w);
                 (s, c)
             })
             .collect()
