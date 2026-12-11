@@ -818,6 +818,18 @@ pub(crate) struct Whole<'a> {
     pub(crate) message: &'a str,
     pub(crate) time: &'a str,
     pub(crate) seq: i64,
+    /// Per route, a second parent of its route revision when the whole
+    /// line's revision has none: a branch over routes merged by group
+    /// ([`crate::route_branches`]).
+    pub(crate) routes_from: Option<&'a BTreeMap<String, String>>,
+}
+
+/// Per route, its tree, from the heads.
+pub(crate) fn tree_heads(heads: &Heads) -> BTreeMap<String, String> {
+    heads
+        .iter()
+        .map(|(r, (_, tree))| (r.clone(), tree.clone()))
+        .collect()
 }
 
 impl Session {
@@ -926,6 +938,12 @@ impl Session {
                 && head.is_none_or(|(id, _)| *id != other.0)
             {
                 parents.push(other.0.clone());
+            }
+            if second.is_none()
+                && let Some(other) = whole.routes_from.and_then(|f| f.get(&route))
+                && head.is_none_or(|(id, _)| id != other)
+            {
+                parents.push(other.clone());
             }
             let id = route_revision_id(&route, &tree, &parents, whole.author, whole.message);
             // The nodes new to this route's tree (the objects' blobs are
@@ -1054,11 +1072,59 @@ impl Session {
         branch: Option<&str>,
     ) -> Result<(), SessionError> {
         let started = std::time::Instant::now();
+        let mut all = self.routes_lock();
+        let trees = all.entry(self.current.clone()).or_default();
+        self.advance_route_trees(trees)?;
+        let heads = self.write_change(tx, trees, whole, &HashMap::new())?;
+        if branch == Some(MAIN) {
+            Self::write_mains(tx, &heads, whole.author)?;
+        }
+        *self
+            .route_ms
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) +=
+            started.elapsed().as_secs_f64() * 1e3;
+        Ok(())
+    }
+
+    /// The route tries of the line worked on made now (R1's question 20,
+    /// taken as recommended 2026-12-11): its objects' routes counted,
+    /// every route's trie and top node made and the route heads at the
+    /// line's revision read, so that the first commit after a model
+    /// opens costs what changed instead of every route's trie. A
+    /// network's server calls it when it opens a model, beside
+    /// [`Session::index_trees`]. Returns the routes indexed (none: the
+    /// store keeps no route histories, or the trees are flat).
+    pub fn index_route_trees(&self) -> Result<usize, SessionError> {
+        if !self.conn.route_histories() || !self.split {
+            return Ok(0);
+        }
+        let head = self.branch_revision(&self.current)?;
+        let mut all = self.routes_lock();
+        let trees = all.entry(self.current.clone()).or_default();
+        self.advance_route_trees(trees)?;
+        for t in trees.tries.values_mut() {
+            let (root, _) = t.root();
+            let top = t.top();
+            t.drop_texts();
+            trees.tops.insert(hex(&root), top);
+        }
+        if let Some(rev) = head
+            && trees.heads.as_ref().is_none_or(|(at, _)| *at != rev)
+            && self.conn.change_of(&rev)?.is_some()
+        {
+            let heads = self.heads_at(&*self.conn, &rev, &HashMap::new())?;
+            trees.heads = Some((rev, heads));
+        }
+        Ok(trees.tries.len())
+    }
+
+    /// Brings `trees` (the route tries of the line worked on) to its
+    /// objects: the routes counted again where a change can move them.
+    fn advance_route_trees(&self, trees: &mut RouteTrees) -> Result<(), SessionError> {
         let mut libraries = BTreeMap::new();
         let line_trees = self.trees_lock();
         let index = line_trees.get(&self.current);
-        let mut all = self.routes_lock();
-        let trees = all.entry(self.current.clone()).or_default();
         // The library files' hashes: the line's tree index's, else hashed.
         for (_, o) in self
             .objects
@@ -1079,16 +1145,6 @@ impl Session {
             },
             &libraries,
         )?;
-        drop(line_trees);
-        let heads = self.write_change(tx, trees, whole, &HashMap::new())?;
-        if branch == Some(MAIN) {
-            Self::write_mains(tx, &heads, whole.author)?;
-        }
-        *self
-            .route_ms
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) +=
-            started.elapsed().as_secs_f64() * 1e3;
         Ok(())
     }
 
@@ -1285,6 +1341,7 @@ impl Session {
                     message: &row.message,
                     time: &row.time,
                     seq: row.seq,
+                    routes_from: None,
                 },
                 &known,
             )?;

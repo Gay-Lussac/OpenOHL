@@ -909,8 +909,12 @@ impl NetHost {
                 .map_err(|x| format!("line {row_id}: {x}"))?;
             // C1's question 6 (2026-12-10): the split tree's index made
             // now, on the start's own threads, not on the authority's
-            // first export or commit.
+            // first export or commit; R1's question 20 (2026-12-11): the
+            // route tries too.
             session.index_trees(index_threads());
+            session
+                .index_route_trees()
+                .map_err(|x| format!("line {row_id}: {x}"))?;
             // Imported before the server kept them (schema 2): counted once.
             if self.net.interest_missing(&row_id).map_err(e)? {
                 let interest = interest_of_line(&mut session);
@@ -3686,6 +3690,9 @@ impl NetHost {
         match read {
             Ok(session) => {
                 session.index_trees(index_threads());
+                if let Err(e) = session.index_route_trees() {
+                    eprintln!("model {code}: route tries not made when read again: {e}");
+                }
                 let before = self.model_tiles(code);
                 if let Some(m) = self.models.get_mut(code) {
                     m.session = session;

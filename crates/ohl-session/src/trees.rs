@@ -172,16 +172,124 @@ pub(crate) enum Node {
     Inner(Box<[Option<H>; 16]>),
 }
 
-/// A leaf's text.
+/// Writes `s` as a JSON string, as [`canonical`] writes it (serde_json's
+/// escapes; a text with nothing to escape copied as it is).
+fn push_json_str(out: &mut String, s: &str) {
+    if s.bytes().all(|b| b >= 0x20 && b != b'"' && b != b'\\') {
+        out.push('"');
+        out.push_str(s);
+        out.push('"');
+    } else {
+        out.push_str(&Value::String(s.to_owned()).to_string());
+    }
+}
+
+/// Writes hash `h` in hex, quoted.
+fn push_hex(out: &mut String, h: &H) {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    out.push('"');
+    for b in h {
+        out.push(char::from(DIGITS[usize::from(b >> 4)]));
+        out.push(char::from(DIGITS[usize::from(b & 15)]));
+    }
+    out.push('"');
+}
+
+/// A leaf's text: the canonical JSON `{"e":[[kind,id,ord,hash],…]}`,
+/// written directly (no JSON values built first; roadmap O17, R1's
+/// question 19). The same text as before (checked in the tests).
 fn leaf_text<'a>(entries: impl Iterator<Item = (Kind, &'a str, i64, &'a H)>) -> String {
+    let mut out = String::with_capacity(4096);
+    let mut kinds: Vec<(Kind, String)> = Vec::new();
+    out.push_str("{\"e\":[");
+    for (n, (k, id, ord, h)) in entries.enumerate() {
+        if n > 0 {
+            out.push(',');
+        }
+        out.push('[');
+        match kinds.iter().find(|(x, _)| *x == k) {
+            Some((_, j)) => out.push_str(j),
+            None => {
+                let j = serde_json::to_string(&k).expect("a kind serialises");
+                out.push_str(&j);
+                kinds.push((k, j));
+            }
+        }
+        out.push(',');
+        push_json_str(&mut out, id);
+        out.push(',');
+        out.push_str(&ord.to_string());
+        out.push(',');
+        push_hex(&mut out, h);
+        out.push(']');
+    }
+    out.push_str("]}");
+    out
+}
+
+/// An inner node's text: `{"c":[[digit,hash],…]}`, written directly.
+fn inner_text(children: &[Option<H>; 16]) -> String {
+    let mut out = String::with_capacity(16 * 72 + 8);
+    out.push_str("{\"c\":[");
+    let mut first = true;
+    for (d, h) in children.iter().enumerate() {
+        let Some(h) = h else { continue };
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        out.push_str("[\"");
+        out.push(char::from_digit(d as u32, 16).expect("a digit"));
+        out.push_str("\",");
+        push_hex(&mut out, h);
+        out.push(']');
+    }
+    out.push_str("]}");
+    out
+}
+
+/// A root's text: the top node (`None`: no object) and the library files
+/// (`{"libraries":[[kind,name,hash],…],"objects":hash|null,"v":2}`,
+/// written directly).
+pub(crate) fn root_text(objects: Option<&H>, libraries: &BTreeMap<(String, String), H>) -> String {
+    let mut out = String::with_capacity(128 + 100 * libraries.len());
+    out.push_str("{\"libraries\":[");
+    for (n, ((k, name), h)) in libraries.iter().enumerate() {
+        if n > 0 {
+            out.push(',');
+        }
+        out.push('[');
+        push_json_str(&mut out, k);
+        out.push(',');
+        push_json_str(&mut out, name);
+        out.push(',');
+        push_hex(&mut out, h);
+        out.push(']');
+    }
+    out.push_str("],\"objects\":");
+    match objects {
+        Some(h) => push_hex(&mut out, h),
+        None => out.push_str("null"),
+    }
+    out.push_str(",\"v\":");
+    out.push_str(&VERSION.to_string());
+    out.push('}');
+    out
+}
+
+/// A leaf's text made through JSON values (as before R1's question 19):
+/// the texts written directly are checked against it.
+#[cfg(test)]
+fn leaf_text_of_values<'a>(entries: impl Iterator<Item = (Kind, &'a str, i64, &'a H)>) -> String {
     let list: Vec<Value> = entries
         .map(|(k, id, ord, h)| serde_json::json!([k, id, ord, hex(h)]))
         .collect();
     canonical(&serde_json::json!({ "e": list }))
 }
 
-/// An inner node's text.
-fn inner_text(children: &[Option<H>; 16]) -> String {
+/// An inner node's text made through JSON values (as before).
+#[cfg(test)]
+fn inner_text_of_values(children: &[Option<H>; 16]) -> String {
     let list: Vec<Value> = children
         .iter()
         .enumerate()
@@ -190,8 +298,9 @@ fn inner_text(children: &[Option<H>; 16]) -> String {
     canonical(&serde_json::json!({ "c": list }))
 }
 
-/// A root's text: the top node (`None`: no object) and the library files.
-pub(crate) fn root_text(objects: Option<&H>, libraries: &BTreeMap<(String, String), H>) -> String {
+/// A root's text made through JSON values (as before).
+#[cfg(test)]
+fn root_text_of_values(objects: Option<&H>, libraries: &BTreeMap<(String, String), H>) -> String {
     let libs: Vec<Value> = libraries
         .iter()
         .map(|((k, n), h)| serde_json::json!([k, n, hex(h)]))
@@ -483,6 +592,10 @@ pub(crate) struct TreeIndex {
     nodes: HashMap<Prefix, H>,
     /// Library files: their object's JSON and the text's hash.
     libraries: BTreeMap<(String, String), (Arc<Value>, H)>,
+    /// The texts of the nodes whose hashes were made since they were last
+    /// written ([`TreeIndex::new_nodes`] takes them): a node's text made
+    /// once for its hash and its blob (R1's question 19).
+    texts: HashMap<Prefix, String>,
 }
 
 impl TreeIndex {
@@ -633,6 +746,7 @@ impl TreeIndex {
         let mut p = Prefix::ROOT;
         loop {
             self.nodes.remove(&p);
+            self.texts.remove(&p);
             if p.deepest() {
                 break;
             }
@@ -662,7 +776,14 @@ impl TreeIndex {
         let text = self.node_text(p)?;
         let h = sha(&text);
         self.nodes.insert(p, h);
+        self.texts.insert(p, text);
         Some(h)
+    }
+
+    /// The node texts kept for [`TreeIndex::new_nodes`] dropped (a tree
+    /// made but not written: the index made when a model opens).
+    pub(crate) fn drop_texts(&mut self) {
+        self.texts = HashMap::new();
     }
 
     /// The text of the node at `p` (its children's hashes made first).
@@ -728,11 +849,20 @@ impl TreeIndex {
             return Ok(());
         };
         if parent == Some(&h) {
+            if p.len == 0 {
+                self.drop_texts();
+            }
             return Ok(());
         }
-        let text = self.node_text(p).expect("a node is here");
+        let text = match self.texts.remove(&p) {
+            Some(t) => t,
+            None => self.node_text(p).expect("a node is here"),
+        };
         out.push((h, text));
         if self.is_leaf(p) {
+            if p.len == 0 {
+                self.drop_texts();
+            }
             return Ok(());
         }
         let parent_children = match parent {
@@ -745,6 +875,10 @@ impl TreeIndex {
         for d in 0..16u8 {
             let ph = parent_children.as_ref().and_then(|c| c[usize::from(d)]);
             self.new_nodes(stored, p.child(d), ph.as_ref(), out)?;
+        }
+        if p.len == 0 {
+            // (The texts not taken: nodes made again equal to the parent's.)
+            self.drop_texts();
         }
         Ok(())
     }
@@ -862,6 +996,7 @@ impl crate::Session {
         let index = trees.entry(self.current.clone()).or_default();
         index.update_on_threads(&self.objects, threads.max(1));
         index.root();
+        index.drop_texts();
         index.memo.len()
     }
 
@@ -978,6 +1113,63 @@ impl crate::Session {
                 let eb = lists.pop().expect("two");
                 let ea = lists.pop().expect("two");
                 compare_entries(ea, eb, &mut out.objects);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The entries (place, value hash) of objects `keys` in stored tree
+    /// `tree` (those it holds): a split tree read along each key's path
+    /// only.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn stored_entries(
+        &self,
+        tree: &str,
+        keys: &std::collections::BTreeSet<(Kind, String)>,
+    ) -> Result<BTreeMap<(Kind, String), (i64, H)>, SessionError> {
+        let mut out = BTreeMap::new();
+        match self.stored_tree(tree)? {
+            TreeBlob::Flat { objects, .. } => {
+                for (k, id, ord, h) in objects {
+                    let key = (k, id);
+                    if keys.contains(&key) {
+                        out.insert(key, (ord, h));
+                    }
+                }
+            }
+            TreeBlob::Split { objects: None, .. } => {}
+            TreeBlob::Split {
+                objects: Some(top), ..
+            } => {
+                let read = |h: &str| self.read_blob(h);
+                let mut stored = Stored::new(&read);
+                for key in keys {
+                    let kh = key_hash(key.0, &key.1);
+                    let (mut p, mut h) = (Prefix::ROOT, top);
+                    loop {
+                        match stored.node(p, &h)? {
+                            Node::Leaf(entries) => {
+                                if let Some((_, _, ord, vh)) = entries
+                                    .into_iter()
+                                    .find(|(k, id, _, _)| *k == key.0 && *id == key.1)
+                                {
+                                    out.insert(key.clone(), (ord, vh));
+                                }
+                                break;
+                            }
+                            Node::Inner(children) => {
+                                let d = nibble(&kh, usize::from(p.len));
+                                match children[usize::from(d)] {
+                                    Some(c) => {
+                                        p = p.child(d);
+                                        h = c;
+                                    }
+                                    None => break,
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         Ok(out)
@@ -1350,5 +1542,114 @@ mod tests {
         assert!(p.low() <= h);
         let q = Prefix::ROOT.child((nibble(&h, 0) + 1) % 16);
         assert!(!q.holds(&h));
+    }
+
+    /// R1's question 19: the node texts written directly are the texts
+    /// made through JSON values before, byte for byte (ids with quotes,
+    /// backslashes, control characters and other scripts included), so
+    /// that every tree and revision keeps its id.
+    #[test]
+    fn node_texts_written_directly_are_the_same() {
+        let ids = [
+            "T1", "", "a\"b", "back\\slash", "tab\there", "nl\n", "\u{1}x", "é-ü", "塔",
+            "\u{7f}", "/", "<&>",
+        ];
+        let kinds = [
+            Kind::Structure,
+            Kind::Section,
+            Kind::AlignmentPoint,
+            Kind::StructureGroup,
+            Kind::CircuitStart,
+            Kind::Meta,
+        ];
+        let entries: Vec<(Kind, String, i64, H)> = ids
+            .iter()
+            .enumerate()
+            .map(|(n, id)| {
+                (
+                    kinds[n % kinds.len()],
+                    (*id).to_owned(),
+                    n as i64 * 7 - 20,
+                    sha(id),
+                )
+            })
+            .collect();
+        let it = || entries.iter().map(|(k, id, o, h)| (*k, id.as_str(), *o, h));
+        assert_eq!(leaf_text(it()), leaf_text_of_values(it()));
+        assert_eq!(
+            leaf_text(std::iter::empty()),
+            leaf_text_of_values(std::iter::empty())
+        );
+        let mut children = [None; 16];
+        assert_eq!(inner_text(&children), inner_text_of_values(&children));
+        for d in [0usize, 3, 10, 15] {
+            children[d] = Some(sha(&d.to_string()));
+        }
+        assert_eq!(inner_text(&children), inner_text_of_values(&children));
+        let mut libraries = BTreeMap::new();
+        assert_eq!(root_text(None, &libraries), root_text_of_values(None, &libraries));
+        libraries.insert(("cables".to_owned(), "a\"b.toml".to_owned()), sha("1"));
+        libraries.insert(("weather".to_owned(), "é.toml".to_owned()), sha("2"));
+        let top = sha("top");
+        assert_eq!(
+            root_text(Some(&top), &libraries),
+            root_text_of_values(Some(&top), &libraries)
+        );
+    }
+
+    /// The nodes a tree writes keep their texts from the hashes' making
+    /// (made once): each text hashes to its node's hash and equals the text
+    /// made again, after objects added, changed and removed.
+    #[test]
+    fn written_nodes_are_their_hashes_texts() {
+        let read = |_: &str| -> Result<String, SessionError> { Err(bad("not stored")) };
+        let mut index = TreeIndex::default();
+        index.update(&objects(600, "a"));
+        index.root();
+        let mut nodes = Vec::new();
+        index
+            .new_nodes(&mut Stored::new(&read), Prefix::ROOT, None, &mut nodes)
+            .expect("nothing read");
+        assert!(nodes.len() > 1);
+        assert!(index.texts.is_empty());
+        let mut seen: HashMap<H, String> = HashMap::new();
+        for (h, text) in &nodes {
+            assert_eq!(sha(text), *h);
+            seen.insert(*h, text.clone());
+        }
+        let mut b = objects(650, "a");
+        b.insert(
+            (Kind::Structure, "T3".to_owned()),
+            Object {
+                ord: 3,
+                version: 1,
+                value: Arc::new(serde_json::json!({"id": "T3", "moved": true})),
+            },
+        );
+        b.remove(&(Kind::Structure, "T9".to_owned()));
+        let top_before = index.top();
+        index.update(&b);
+        index.root();
+        let read_seen = |h: &str| -> Result<String, SessionError> {
+            unhex(h)
+                .and_then(|h| seen.get(&h).cloned())
+                .ok_or_else(|| bad("not stored"))
+        };
+        let mut again = Vec::new();
+        index
+            .new_nodes(
+                &mut Stored::new(&read_seen),
+                Prefix::ROOT,
+                top_before.as_ref(),
+                &mut again,
+            )
+            .expect("the parent's nodes read");
+        assert!(!again.is_empty() && again.len() < nodes.len());
+        let mut fresh = TreeIndex::default();
+        fresh.update(&b);
+        for (h, text) in &again {
+            assert_eq!(sha(text), *h);
+        }
+        assert_eq!(fresh.root().0, index.root().0);
     }
 }

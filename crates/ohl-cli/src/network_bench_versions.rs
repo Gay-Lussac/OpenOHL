@@ -69,6 +69,14 @@ fn measure(
     let mut s = Session::open_on(Box::new(net.store(code).map_err(err)?), code).map_err(err)?;
     let open_ms = ms(t);
     s.set_split_trees(split);
+    // As a network's server opens a model (C1's question 6, R1's
+    // question 20): the trees' and the route tries' indexes made first.
+    let t = Instant::now();
+    s.index_trees(4);
+    let index_ms = ms(t);
+    let t = Instant::now();
+    s.index_route_trees().map_err(err)?;
+    let route_index_ms = ms(t);
     let objects = s.object_keys().count();
     // The first revision of this kind (every object hashed).
     let t = Instant::now();
@@ -225,6 +233,8 @@ fn measure(
         "route": route,
         "route_structures": ids.len(),
         "open_ms": open_ms,
+        "index_ms": index_ms,
+        "route_index_ms": route_index_ms,
         "first_commit_ms": first.then_some(first_ms),
         "status_ms": summary(&status_ms),
         "commit_route_ms": summary(&commit_ms),
