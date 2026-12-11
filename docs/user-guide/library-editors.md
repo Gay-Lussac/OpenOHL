@@ -22,11 +22,12 @@ The same on every library page, left to right along the top.
 | Control | Default | What it does |
 |---|---|---|
 | ***Library*: user guide ↗** | — | Opens this library's section of this page. |
-| the **file** list | the file the model reads | The library's files (in a project: the project's own; else the files given, next to the line, or the default folders). Choosing one opens it. Greyed out while there are changes: **Save** or **Discard** first. *choose a file…* when none is open. |
+| the **file** picker | the file the model reads | The library's files (in a project: the project's own; else the files given, next to the line, or the default folders), one line each: an insulator assembly or a structure type by its `id — name` with its kind and length or its count of attachment points, a file of several by its name with its count of wire types or cases (*read by the model* on the one it reads). A **search** at the top of the list, ready to type when it opens, filters as you type (see *Finding an entry* below). Choosing one opens it. With changes not saved, choosing another asks first: **Save, then open …**, **Discard them** or **Stay**. *choose a file…* when none is open. |
 | **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
 | **Discard** (with changes) | — | Drops the changes: the file as saved. ***** unsaved** beside it; a page with changes shows * on its tab and does not close. |
 | **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project. While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
 | **New file…** | — | A new file from a template, under the name chosen (in a project: in the project). |
+| **Insulator assemblies table…**, **Weather cases table…** (those two pages) | — | Opens the table of the same entries ([Tables](tables.md)): every assembly or weather case of the model, one row each, edited as a table. The wires, the structure types and the load cases have no table of their own. |
 | **Export…** (without changes) | — | Writes a copy of the file open where you choose: to share it, or to compare it with other data. **File › Export › Libraries…** writes them all. |
 | **Use for the model** (a file the model does not read yet) | — | The model reads this file: the wire library or the weather or load case file itself; the folder of an insulator or structure type file. The model is solved again. A wire library without every wire type the line uses is refused (the wire types missing are named) and the model keeps its own. |
 | the line under the buttons | — | What the model reads (*the project's own files (kept in the project; Export… to share one)*, else the folder), and that values are written with their units. |
@@ -34,6 +35,30 @@ The same on every library page, left to right along the top.
 | each **field** | as written in the file | Shown as written, with its units (`"28.1 mm"`, `"55 GPa"`, `"-5 °C"`); numbers and lists as TOML (`23e-6`, `["clearance", "loads"]`). A table of fields (a wire's `outer`, `core`) is edited inline. Hover the name for what it means. |
 | **🗑** beside a field | — | Removes the field. Greyed out for the fields the item or its model needs. |
 | **add a field…** | — | Offers the fields of that kind not yet given, each with an example and its meaning. |
+
+### Finding an entry
+
+The file picker of every page, the list of a file's wire types or cases
+on the left, and the String builder's **Assembly** take a **search**
+(decided 2026-12-11): every word typed (capitals or not) is looked for
+anywhere in an entry's id, name and the facts beside it, the list
+narrowing as you type; under it *k of n shown*, and a search matching
+nothing says *No … matches "…"*. **✕** clears it.
+
+**The line worked on first.** The insulator assemblies, the structure
+types and the wire types list only those the line worked on uses (its
+structures' types, their strings' assemblies, its sections' and jumpers'
+wires; with **View › Working on** set to some routes, those on the routes
+worked on). The others — used only by other routes, by a project line
+shown beside, or by none — are found by the search only: listed
+**greyed, after** the line's under *— other lines —*, each saying who
+uses it (*used by route B*, *used by line as built*, *used by no line
+open*), and opened like the others. The count then says *n of the line's
+…; other lines only by search*. What the line uses is worked out again
+after each change of the line, not each time the list is drawn. A file
+opened alone (no line) lists everything.
+
+![The Insulator assemblies library's file picker opened, a search typed: the line's assemblies that match, then under — other lines — an assembly no line open uses, greyed](../images/structures/library-insulators-search.png)
 
 The file is checked as you type with the library's own reader; the error
 is shown under the line and **Save** waits until the file reads. Comments

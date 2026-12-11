@@ -116,6 +116,8 @@ impl StructureDesk {
                 selected: &[],
                 line_version: 0,
                 read_only: None,
+                work_routes: None,
+                other_lines: &[],
             };
             // A file saved or opened from the page: this one is shown.
             let action = self.page.ui(ui, &self.sources, cx);
