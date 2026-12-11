@@ -12289,8 +12289,26 @@ or three, L four or more. The phases, in order:
         **Decision (2026-12-11):** "Unless it's very critical go ahead with
         recommendations" — recommendation 1 taken; built in part 2e,
         measured clearly slower and not kept (question 23).
-        Recommendation 2, a change of the solve, is asked; 3 stays as U11
-        has it.
+        Recommendation 3 stays as U11 has it.
+        **Decision (2026-12-11):** "Go ahead for 28 29 and 21" —
+        recommendation 2 taken, built the same day (in active development,
+        not approved yet): a jumper's cut length is kept under a key that
+        also holds the estimated loads the jumpers hanging on the sections
+        at its ends put on them in its design case, the other jumpers'
+        included (worked out from the jumpers reaching those sections
+        alone, in the order the whole line's estimate adds them: the same
+        sums the design solve takes, tested), so a kept cut is always the
+        one a fresh solve makes, whatever was solved before in the same
+        process ([theory](docs/theory/jumpers.md#cutting-a-jumper-given-by-its-sag)). Part
+        2d's trace: a fresh solve equals one from scratch at every step;
+        part 2e's trace: afresh bit for bit at 7 of 7 parameter steps (6
+        before); brought up to date 6 of 7. The one left, after a jumper's
+        sag changed (1.03·10⁻⁵ m on the sections, as before), is believed
+        to be the live solve's pull carried from earlier edits
+        (recommendation 3, U11), not verified on that step: part 2d's
+        trace with jumpers' sag edits and the pull not taken is bit for bit
+        at every step. Two tests on one country no longer reach each
+        other's results.
         22. **The parts' objects kept too.** With the sets and parts kept,
         what a move with two sets still costs over one set is taking each
         part's objects again from the line (1.7 s at 12 000 pylons, 7.8 s
@@ -13233,6 +13251,77 @@ or three, L four or more. The phases, in order:
           directions, tested equal)? → yes: a core change of the same kind
           as question 27's, small; every edit then makes the styles again
           in well under a second.
+      **Decision (2026-12-11):** "Go ahead for 28 29 and 21" — questions
+      28 and 29 taken as recommended (and C3's question 21,
+      recommendation 2, above); built the same day, in active development,
+      not approved yet
+      ([theory](docs/theory/jumpers.md#stable-shapes-and-the-shape-it-keeps-as-the-wind-rises),
+      [decision log](docs/development/decisions.md#2026-12-11-built-o17s-questions-28-and-29-and-c3s-question-21-recommendation-2),
+      [performance](docs/development/performance.md#o17s-questions-28-and-29-the-jumpers-rod-solve-and-the-circuits-lookups-2026-12-11)):
+      - 28: the rod's Newton steps solved by an LU decomposition doing
+        exactly the dense one's operations (nalgebra's, its partial
+        pivoting kept) but those multiplying by a zero — the matrix is a
+        band with the far end's and the taut strings' rows beside it; the
+        stability check first tries a Cholesky decomposition (the
+        Lagrangian's Hessian plus a penalty on leaving the constraints
+        plus half the allowance), which, where it exists, finds the shape
+        stable as the eigenvalue check would; where it does not, the
+        eigenvalue check decides as before. The "stability check once on
+        the length found" was not built: it would have left the other
+        lengths' shapes unchecked, and every check is kept. The results
+        are the same bit for bit (digests of every result on the five
+        example lines in all their cases, of the synthetic country's first
+        case at 2 000 and 12 000 pylons and of the app's lists and views
+        at 2 000; the validation report the same but for its timings): no
+        pinned constant changed. Measured one after the other
+        (`opening_solve_benchmark`, load 6–38): the first weather case of
+        the 2 000-pylon country from scratch 26–28 s (62–67 s with the
+        build before), with the cuts kept 5.6 s (10.6 s); at 12 000
+        pylons 307 s from scratch (348–400 s before, earlier the same day
+        under a load of 10–30), and the country opened in the app in
+        235 s (load 10–77; 4–8 minutes as the question says).
+      - 29: `electrical::circuits`, `directions` and the conductor paths
+        find the sections by id, the jumpers joining two wire points by
+        their first point and each attachment's place in its circuit
+        through indices made once (the first section of an id, the line's
+        order kept), with the line's lookups open; the same circuits,
+        directions and paths as the searches of before (tested on the
+        example lines with chosen starts, a twin jumper, a jumper on a
+        tap, a duplicate section id and no jumpers, and on a country of
+        300 pylons). Measured at 12 000 pylons (the app's
+        `working_on_benchmark`, four rounds): the wires' styles 0.67–0.72 s
+        (load 10–77) where the build before took 98–173 s in the same
+        sitting under a load of about 180 (25–31 s on a quieter machine,
+        as the question says); every list's and view's digest the same.
+      New questions (asked 2026-12-11; the recommendation after the
+      arrow):
+      30. The jumpers' cut lengths kept between solves are at most 20 000
+          (`jumper::MAX_CUTS`, then all forgotten at once), fewer than the
+          43 041 jumpers of the 12 000-pylon country: the kept cuts are
+          forgotten during a whole country's solve, and its second solve
+          with the cuts kept takes about as long as one from scratch
+          (328–381 s against 307–400 s from scratch, the machine shared; at
+          2 000 pylons, 6 471
+          jumpers, 5.6 s against 26–28 s). Make the limit follow the line (at least twice its
+          jumpers), with the memory of the keys measured, or keep the cuts
+          under a digest of the key's text (a core change)? → yes: the
+          limit at least twice the line's jumpers, the keys' memory
+          measured at 12 000 and 50 000 pylons and said; a digest of the
+          key (128 bits) only if that memory is too much.
+      31. The jumpers solved outside a solve's lookups — in `ohl-loads`
+          (`reference.rs` per jumper in threads, `lib.rs` for the support
+          clamps) and `ohl_line::post` (the clamp moments) — call
+          `jumper::solve_one_jumper` on its own, which looks up the
+          sections and, since question 21's recommendation 2, the jumpers
+          reaching its end sections over the whole line each time: 0.42 s
+          per jumper at 2 000 pylons against 12 ms inside a solve's
+          lookups (10 jumpers, load 6–29; the build before: 1.6 s against
+          33 ms, the reach index added but the rod faster).
+          Open the line's lookups once around those loops (per thread),
+          the same results, tested equal (a change in `ohl-loads` and
+          `post.rs`)? → yes: nothing changes on a scoped line; on a whole
+          country it is the difference between minutes and hours for a
+          structure's loads by the reference method.
   15. **A branch from an area of work** (asked 2026-12-09: "Also on the
       server I would like to be able to define an area of work to create a
       new branch an it would stop at the nearest tension pylons outside of
