@@ -378,6 +378,12 @@ pub struct Scope {
     /// A library entry (with its file).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library_entry: Option<String>,
+    /// A branch over routes (O17, R4): the scope covers its targets **on
+    /// that branch only** — never on main or another branch — and names a
+    /// route (grants on a branch are given route by route, so widening the
+    /// branch never extends one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
 }
 
 impl Scope {
@@ -436,6 +442,7 @@ impl Scope {
             ("library kind", &self.library_kind),
             ("library file", &self.library_file),
             ("library entry", &self.library_entry),
+            ("branch", &self.branch),
         ] {
             if empty(v) {
                 return Err(format!("a scope's {name} cannot be empty"));
@@ -452,6 +459,20 @@ impl Scope {
         }
         if self.library_file.is_some() && self.library_kind.is_none() {
             return Err("a library file needs its kind".into());
+        }
+        if self.branch.is_some() {
+            if self.route.is_none() {
+                return Err(
+                    "a scope on a branch names a route (grants on a branch are given route by \
+                     route)"
+                        .into(),
+                );
+            }
+            if self.library_kind.is_some() || self.kind.as_deref() == Some("library") {
+                return Err(
+                    "a scope on a branch covers objects of its routes, not libraries".into(),
+                );
+            }
         }
         let library = self.library_kind.is_some();
         if library && (self.route.is_some() || self.region.is_some() || self.object.is_some()) {
@@ -516,6 +537,9 @@ impl Scope {
         if let Some(l) = &self.line {
             parts.push(format!("line {l}"));
         }
+        if let Some(b) = &self.branch {
+            parts.push(format!("on branch {b}"));
+        }
         if parts.is_empty() {
             "the network".into()
         } else {
@@ -538,6 +562,7 @@ impl Scope {
             || !within(&self.library_file, &inner.library_file)
             || !within(&self.library_entry, &inner.library_entry)
             || !within(&self.route, &inner.route)
+            || !within(&self.branch, &inner.branch)
         {
             return false;
         }
@@ -602,6 +627,20 @@ pub struct Placement<'a> {
     pub routes: &'a [String],
 }
 
+/// A branch over routes as the rights read it (O17, R4): its model, its
+/// name, its maker and its routes (those it covers and those it reaches).
+#[derive(Debug, Clone, Copy)]
+pub struct BranchRef<'a> {
+    /// The model (line) it is on.
+    pub line: &'a str,
+    /// Its name.
+    pub name: &'a str,
+    /// Who made it.
+    pub maker: &'a str,
+    /// The routes it covers and reaches.
+    pub routes: &'a [String],
+}
+
 /// What a permission is asked on.
 #[derive(Debug, Clone, Copy)]
 pub enum Target<'a> {
@@ -640,6 +679,19 @@ pub enum Target<'a> {
         file: &'a str,
         /// An entry of it (none: the file).
         entry: Option<&'a str>,
+    },
+    /// A branch over routes' own acts (O17, R4): see it and its page
+    /// (`see`), work on it (`edit`: commands, commits, bringing in,
+    /// submitting), give and take its members' rights, widen, narrow,
+    /// keep as a stage or drop it (`manage_rights`).
+    Branch(BranchRef<'a>),
+    /// A target asked **on a branch** over routes (O17, R4) — an object of
+    /// it, or a route whole (its approval) — rather than on main.
+    OnBranch {
+        /// The branch.
+        branch: BranchRef<'a>,
+        /// What is asked on it.
+        target: &'a Target<'a>,
     },
     /// The network's own library of a kind (phase 9: country libraries),
     /// a file of it or an entry of that file — kept once for the whole
@@ -801,6 +853,23 @@ impl RightsData {
 
     /// The rights of `user`, compiled (scopes resolved with `resolve`).
     pub fn compile(&self, user: &str, resolve: &dyn Resolve) -> UserRights {
+        self.compile_in(
+            user,
+            resolve,
+            &mut vec![user.to_owned()],
+            &mut BTreeMap::new(),
+        )
+    }
+
+    /// [`RightsData::compile`] along a chain of givers (`chain`: who gave
+    /// to whom so far, `givers`: the givers' rights compiled once).
+    fn compile_in(
+        &self,
+        user: &str,
+        resolve: &dyn Resolve,
+        chain: &mut Vec<String>,
+        givers: &mut BTreeMap<String, Arc<UserRights>>,
+    ) -> UserRights {
         let mut out = UserRights {
             user: user.to_owned(),
             active: self.active(user),
@@ -846,9 +915,29 @@ impl RightsData {
                     None => resolve.region_lines(r),
                 })
             };
+            // O17, R4: a grant on a branch is capped by the rights of who
+            // gave it, compiled with it (a delegate loses what the giver
+            // loses: the rights are compiled again at each change of
+            // them). A giver met again along the chain (a cycle), too far
+            // along it, or unknown gives nothing (on the safe side).
+            let cap = (!a.deny && s.branch.is_some()).then(|| {
+                let by = a.by.as_str();
+                if by.is_empty() || chain.iter().any(|c| c == by) || chain.len() >= MAX_GIVERS {
+                    return Arc::new(UserRights::none(by));
+                }
+                if let Some(r) = givers.get(by) {
+                    return r.clone();
+                }
+                chain.push(by.to_owned());
+                let r = Arc::new(self.compile_in(by, resolve, chain, givers));
+                chain.pop();
+                givers.insert(by.to_owned(), r.clone());
+                r
+            });
             let c = Compiled {
                 id: a.id,
                 perms,
+                cap,
                 scope: s.clone(),
                 region_box: s.region.as_ref().and_then(|r| {
                     let pts: Vec<[f64; 3]> = r.iter().map(|p| [p[0], p[1], 0.0]).collect();
@@ -867,11 +956,18 @@ impl RightsData {
     }
 }
 
+/// How many givers a grant on a branch may pass through (the maker or a
+/// route admin gives, a delegate given `manage_rights` on the branch may
+/// give on, and so on): beyond, nothing (on the safe side).
+pub const MAX_GIVERS: usize = 4;
+
 /// An assignment ready to decide with.
 #[derive(Debug, Clone)]
 struct Compiled {
     id: i64,
     perms: Perms,
+    /// A grant on a branch: the rights of who gave it (O17, R4).
+    cap: Option<Arc<UserRights>>,
     scope: Scope,
     region_box: Option<Bounds>,
     /// A route's part: its objects.
@@ -919,9 +1015,57 @@ impl Compiled {
             && self.lines.as_ref().is_some_and(|l| l.contains(line))
     }
 
+    /// Whether this scope covers `t`: a scope on a branch covers targets
+    /// on that branch only, any other targets on main and — as granted by
+    /// the branch rules of [`UserRights::allows`] — on every branch.
     fn covers(&self, t: &Target, p: Permission, deny: bool) -> bool {
+        match t {
+            Target::OnBranch { branch, target } => {
+                self.scope
+                    .branch
+                    .as_deref()
+                    .is_none_or(|n| n == branch.name)
+                    && self.covers_main(target, p, deny)
+            }
+            Target::Branch(b) => self.covers_branch(b, p, deny),
+            _ => self.scope.branch.is_none() && self.covers_main(t, p, deny),
+        }
+    }
+
+    /// A branch's own acts (O17, R4): a grant on the branch covers them
+    /// with its permissions; any other grant lets see it when it may hold
+    /// something of one of its routes, and its route and network admins
+    /// (`manage_rights` on one of its routes whole) act on it; a deny
+    /// that may touch one of its routes (or names the branch) denies.
+    fn covers_branch(&self, b: &BranchRef, p: Permission, deny: bool) -> bool {
+        let s = &self.scope;
+        if !self.line_ok(Some(b.line)) {
+            return false;
+        }
+        let route_ok = s
+            .route
+            .as_deref()
+            .is_none_or(|r| b.routes.iter().any(|x| x == r));
+        match &s.branch {
+            Some(n) => n == b.name && route_ok,
+            None if deny => route_ok,
+            None if p == Permission::See => route_ok && self.may_touch_line(b.line, false),
+            None => {
+                route_ok
+                    && self.perms.contains(Permission::ManageRights)
+                    && s.from_structure.is_none()
+                    && s.region.is_none()
+                    && s.kind.is_none()
+                    && s.object.is_none()
+                    && s.library_kind.is_none()
+            }
+        }
+    }
+
+    fn covers_main(&self, t: &Target, p: Permission, deny: bool) -> bool {
         let s = &self.scope;
         match t {
+            Target::Branch(_) | Target::OnBranch { .. } => false,
             Target::Network => s.is_network(),
             // The network's own library (phase 9): scopes of no line, no
             // place and no object kind but `library`; a grant naming a
@@ -1106,6 +1250,7 @@ impl UserRights {
         self.raw(p, t) && self.also.as_ref().is_none_or(|o| o.allows(p, t))
     }
 
+    /// Without the "see" rule and the one seen as.
     fn raw(&self, p: Permission, t: &Target) -> bool {
         self.active
             && self.granted(p, t)
@@ -1115,12 +1260,54 @@ impl UserRights {
                 .any(|d| d.perms.contains(p) && d.covers(t, p, true))
     }
 
-    /// A grant of `p` covers `t` — for a section, jumper or spacer on
-    /// several routes and any permission but `see`, on **each** of its
-    /// routes (C2, the one country-wide model's item 5): for every route,
-    /// a grant whose scope names no route or that route, covering the
-    /// object as if it were on that route only.
+    /// A grant of `p` covers `t`. **On a branch** over routes (O17, R4):
+    /// the user's grants on that branch, each capped by its giver's
+    /// rights there; the maker's own grants (of no branch); and the
+    /// grants of route and network admins (with `manage_rights`) on what
+    /// they cover. Elsewhere: the grants of no branch.
     fn granted(&self, p: Permission, t: &Target) -> bool {
+        match t {
+            Target::OnBranch { branch: b, target } => {
+                let maker = self.user == b.maker;
+                self.granted_by(p, target, |g| match &g.scope.branch {
+                    None => maker || g.perms.contains(Permission::ManageRights),
+                    Some(n) => n == b.name && g.cap.as_ref().is_some_and(|c| c.allows(p, t)),
+                })
+            }
+            Target::Branch(b) => {
+                // Its maker: every act but reviewing (never their own),
+                // while they hold the permission (`edit` for giving
+                // rights on it) somewhere on its model.
+                let need = if p == Permission::ManageRights {
+                    Permission::Edit
+                } else {
+                    p
+                };
+                (self.user == b.maker
+                    && !matches!(p, Permission::Review | Permission::Lock)
+                    && self.grants.iter().any(|g| {
+                        g.scope.branch.is_none()
+                            && g.perms.contains(need)
+                            && g.may_touch_line(b.line, false)
+                    }))
+                    || self.grants.iter().any(|g| {
+                        g.perms.contains(p)
+                            && g.covers_branch(b, p, false)
+                            && (g.scope.branch.is_none()
+                                || g.cap.as_ref().is_some_and(|c| c.allows(p, t)))
+                    })
+            }
+            _ => self.granted_by(p, t, |g| g.scope.branch.is_none()),
+        }
+    }
+
+    /// A grant picked by `pick` of `p` covers `t` (not on a branch) — for
+    /// a section, jumper or spacer on several routes and any permission
+    /// but `see`, on **each** of its routes (C2, the one country-wide
+    /// model's item 5): for every route, a grant whose scope names no
+    /// route or that route, covering the object as if it were on that
+    /// route only.
+    fn granted_by(&self, p: Permission, t: &Target, pick: impl Fn(&Compiled) -> bool) -> bool {
         match t {
             Target::Object { line, kind, id, at }
                 if p != Permission::See && at.routes.len() > 1 && ON_EACH_ROUTE.contains(kind) =>
@@ -1138,14 +1325,15 @@ impl UserRights {
                     self.grants.iter().any(|g| {
                         g.perms.contains(p)
                             && g.scope.route.as_deref().is_none_or(|x| x == r)
-                            && g.covers(&alone, p, false)
+                            && g.covers_main(&alone, p, false)
+                            && pick(g)
                     })
                 })
             }
             _ => self
                 .grants
                 .iter()
-                .any(|g| g.perms.contains(p) && g.covers(t, p, false)),
+                .any(|g| g.perms.contains(p) && g.covers_main(t, p, false) && pick(g)),
         }
     }
 
@@ -1337,6 +1525,121 @@ impl UserRights {
     }
 }
 
+/// O17, R4: may `giver` give an assignment of `scope` on branch `b`? The
+/// scope names the branch, its model and one of its routes; its giver is
+/// the branch's maker (who gives roles up to their own rights: the grant
+/// is capped by them at each use) or someone managing rights on that
+/// route whole (its route admins and the network admins, uncapped in
+/// effect: their rights there hold everything).
+pub fn may_give_on_branch(giver: &UserRights, b: &BranchRef, scope: &Scope) -> Result<(), String> {
+    scope.check()?;
+    if scope.branch.as_deref() != Some(b.name) {
+        return Err(format!("the scope is not one on branch {}", b.name));
+    }
+    if scope.line.as_deref() != Some(b.line) {
+        return Err(format!(
+            "a scope on branch {} names its model {}",
+            b.name, b.line
+        ));
+    }
+    let route = scope.route.as_deref().unwrap_or_default();
+    if !b.routes.iter().any(|r| r == route) {
+        return Err(format!(
+            "branch {} does not cover or reach route {route}",
+            b.name
+        ));
+    }
+    let maker =
+        giver.user() == b.maker && giver.allows(Permission::ManageRights, &Target::Branch(*b));
+    let whole = Target::Route {
+        line: b.line,
+        route,
+    };
+    if maker || giver.allows(Permission::ManageRights, &whole) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} may not give rights on branch {}: its maker and the route admins of route \
+             {route} do",
+            giver.user(),
+            b.name
+        ))
+    }
+}
+
+/// O17, R4: the routes of `changed` (those a branch of model `line`
+/// changed, covered or reached) that need an approval before it is merged:
+/// the built or protected ones.
+pub fn approvals_needed(
+    data: &RightsData,
+    line: &str,
+    changed: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let guarded = data.guarded_routes(line);
+    changed
+        .iter()
+        .filter(|r| guarded.contains_key(r.as_str()))
+        .cloned()
+        .collect()
+}
+
+/// O17, R4: may `rights` approve (or reject) branch `b`'s part on
+/// `route`? `review` on that route whole, on the branch (a checker given
+/// on it, a route admin, a network admin) — never the branch's maker
+/// (four eyes).
+pub fn may_approve(rights: &UserRights, b: &BranchRef, route: &str) -> Result<(), String> {
+    if rights.user() == b.maker {
+        return Err(format!(
+            "{} made branch {}: another user approves it",
+            rights.user(),
+            b.name
+        ));
+    }
+    let whole = Target::Route {
+        line: b.line,
+        route,
+    };
+    let on = Target::OnBranch {
+        branch: *b,
+        target: &whole,
+    };
+    if rights.allows(Permission::Review, &on) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} may not approve route {route} of branch {}: it needs review on the route",
+            rights.user(),
+            b.name
+        ))
+    }
+}
+
+impl RightsData {
+    /// O17, R4: the grants on branch `branch` of model `line` whose
+    /// subject has no grant of the same role naming `route` — those the
+    /// one widening the branch to it is asked about (a widening never
+    /// extends a grant).
+    pub fn branch_grants_without(&self, line: &str, branch: &str, route: &str) -> Vec<&Assignment> {
+        let on_branch = |a: &&Assignment| {
+            !a.deny
+                && a.scope.branch.as_deref() == Some(branch)
+                && a.scope.line.as_deref() == Some(line)
+        };
+        let named: BTreeSet<(&Subject, Option<&str>)> = self
+            .assignments
+            .iter()
+            .filter(on_branch)
+            .filter(|a| a.scope.route.as_deref() == Some(route))
+            .map(|a| (&a.subject, a.role.as_deref()))
+            .collect();
+        self.assignments
+            .iter()
+            .filter(on_branch)
+            .filter(|a| !named.contains(&(&a.subject, a.role.as_deref())))
+            .collect()
+    }
+}
+
 /// Whether two scopes may hold a common target (safe side: yes unless a
 /// constraint plainly differs).
 fn scopes_may_meet(a: &Scope, b: &Scope) -> bool {
@@ -1348,7 +1651,8 @@ fn scopes_may_meet(a: &Scope, b: &Scope) -> bool {
         || apart(&a.object, &b.object)
         || apart(&a.route, &b.route)
         || apart(&a.library_kind, &b.library_kind)
-        || apart(&a.library_file, &b.library_file))
+        || apart(&a.library_file, &b.library_file)
+        || apart(&a.branch, &b.branch))
 }
 
 /// The rectangle `b` lies wholly inside polygon `poly`: its corners

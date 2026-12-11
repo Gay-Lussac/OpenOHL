@@ -242,6 +242,14 @@ pub enum VersionCommand {
         /// Remove grant ID.
         #[arg(long, conflicts_with = "subject")]
         revoke: Option<i64>,
+        /// A grant on this branch over routes only (O17, R4; by its maker
+        /// or an admin): with `--revoke`, a grant of that branch.
+        #[arg(long)]
+        branch: Option<String>,
+        /// With `--branch`: a route it is given on (repeatable; none: the
+        /// routes the branch covers).
+        #[arg(long = "route")]
+        routes: Vec<String>,
     },
     /// The routes' histories (session schema 8): without ROUTE each
     /// route's main and tags; with ROUTE its revisions, newest first, and
@@ -303,12 +311,17 @@ pub enum VersionCommand {
     /// route, merge groups, overlaps); `widen`/`narrow NAME --route R`;
     /// `merge NAME [--route R…]` (into the mains, all at once or a merge
     /// group); `bring-in NAME`; `compare NAME --other NAME2`; `stage`,
-    /// `open`, `drop NAME`; `close NAME --tag TAG` (a stage built).
+    /// `open`, `drop NAME`; `close NAME --tag TAG` (a stage built). Rights
+    /// on it (R4): `members NAME` (its maker, the grants on it, who is
+    /// asked about a route after a widening); `extend NAME --grant ID
+    /// --route R` (a grant ticked after a widening); `submit NAME
+    /// --reviewer U…`; `approve`/`reject NAME [--route R]`; `approvals
+    /// NAME`; `audit [NAME]`.
     RouteBranch {
         /// Project file.
         project: PathBuf,
         /// What to do.
-        #[arg(value_parser = ["list", "new", "status", "widen", "narrow", "merge", "bring-in", "compare", "stage", "open", "drop", "close"])]
+        #[arg(value_parser = ["list", "new", "status", "widen", "narrow", "merge", "bring-in", "compare", "stage", "open", "drop", "close", "members", "extend", "submit", "approve", "reject", "approvals", "audit"])]
         action: String,
         /// The branch.
         name: Option<String>,
@@ -330,6 +343,12 @@ pub enum VersionCommand {
         /// The tag closing a stage (close).
         #[arg(long)]
         tag: Option<String>,
+        /// A reviewer (submit; repeatable).
+        #[arg(long = "reviewer")]
+        reviewers: Vec<String>,
+        /// A grant on the branch (extend).
+        #[arg(long)]
+        grant: Option<i64>,
     },
     /// Measure R2 (O17): a branch over ROUTES routes with CHANGES
     /// structures moved, merged into the mains (edits the project).
@@ -422,6 +441,20 @@ pub enum VersionCommand {
         /// network's model).
         #[arg(long)]
         flat: bool,
+    },
+    /// Measure R4 (O17): a member's command on a branch over routes
+    /// against its maker's, and the network's one function asked on a
+    /// branch against on main (edits the project: users, a branch, a
+    /// grant).
+    BenchBranchRights {
+        /// Project file.
+        project: PathBuf,
+        /// User name (an admin of the project).
+        #[arg(long)]
+        user: String,
+        /// Rounds.
+        #[arg(long, default_value_t = 20)]
+        rounds: usize,
     },
     /// Check the route histories: every revision rebuilt from its route
     /// revisions equals it, to the bit.
@@ -666,6 +699,184 @@ fn route_branch(
             let t = tag.ok_or("close: --tag TAG")?;
             s.close_stage(user_of("close")?, n, t).map_err(err)?;
             println!("stage \"{n}\" closed with tag \"{t}\"");
+        }
+        _ => return Err(format!("unknown action {action}")),
+    }
+    Ok(())
+}
+
+/// `ohl project route-branch` — rights on a branch over routes (O17, R4).
+#[allow(clippy::too_many_arguments)]
+fn route_branch_rights(
+    project: &Path,
+    action: &str,
+    name: Option<&str>,
+    routes: &[String],
+    user: Option<&str>,
+    message: &str,
+    reviewers: &[String],
+    grant: Option<i64>,
+) -> Result<(), String> {
+    use ohl_session::branch_rights::route_words;
+    // `model`: the model's own history.
+    let routes: Vec<String> = routes
+        .iter()
+        .map(|r| {
+            if r == "model" {
+                String::new()
+            } else {
+                r.clone()
+            }
+        })
+        .collect();
+    let user_of = |what: &str| user.ok_or(format!("--user is needed for {what}"));
+    if action == "audit" {
+        let s = crate::project::open_read_only(project)?;
+        let all = s.route_branch_audit(name).map_err(err)?;
+        if all.is_empty() {
+            println!("nothing done on a branch over routes yet");
+        }
+        for a in all {
+            println!(
+                "{}  {:<10} {:<10} {}{}",
+                a.time.get(..16).unwrap_or(&a.time),
+                a.user,
+                a.branch,
+                a.act,
+                if a.detail.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {}", a.detail)
+                }
+            );
+        }
+        return Ok(());
+    }
+    let n = name.ok_or(format!("{action}: name the branch"))?;
+    let one_route = || -> Result<Option<String>, String> {
+        match routes.iter().collect::<Vec<_>>()[..] {
+            [] => Ok(None),
+            [r] => Ok(Some(r.clone())),
+            _ => Err(format!("{action}: give one --route")),
+        }
+    };
+    if action == "members" || action == "approvals" {
+        let s = crate::project::open_read_only(project)?;
+        let b = s.route_branch(n).map_err(err)?;
+        if action == "members" {
+            println!("\"{n}\": made by {}; admins work on it too", b.by);
+            let grants = s.branch_grants(Some(n)).map_err(err)?;
+            if grants.is_empty() {
+                println!(
+                    "  no member: ohl project grant FILE --by {} --subject USER --branch {n}",
+                    b.by
+                );
+            }
+            for g in &grants {
+                println!(
+                    "  #{} {} may edit {} (given by {})",
+                    g.id,
+                    g.grant.subject,
+                    g.grant.describe(),
+                    g.by
+                );
+            }
+            for r in &b.covered {
+                let asked = s.branch_grants_without(n, r).map_err(err)?;
+                if !asked.is_empty() {
+                    let who: Vec<String> = asked
+                        .iter()
+                        .map(|g| format!("#{} {}", g.id, g.grant.subject))
+                        .collect();
+                    println!(
+                        "  not given on {} (extend after the widening?): {}",
+                        route_words(r),
+                        who.join(", ")
+                    );
+                }
+            }
+        } else {
+            let states = s.route_approvals(n).map_err(err)?;
+            if states.is_empty() {
+                println!("\"{n}\" changed no route yet");
+            }
+            for a in states {
+                println!(
+                    "  {:<28} {}{}{}{}",
+                    route_words(&a.route),
+                    if !a.needed {
+                        "no approval needed (main not protected)"
+                    } else if !a.rejected.is_empty() {
+                        "rejected"
+                    } else if !a.approved.is_empty() {
+                        "approved"
+                    } else {
+                        "waiting for an approval"
+                    },
+                    if a.approved.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; approved by {}", a.approved.join(", "))
+                    },
+                    if a.rejected.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; rejected by {}", a.rejected.join(", "))
+                    },
+                    if a.lapsed.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; lapsed (changed since): {}", a.lapsed.join(", "))
+                    }
+                );
+            }
+        }
+        return Ok(());
+    }
+    let mut s = open(project)?;
+    match action {
+        "extend" => {
+            let r = one_route()?.ok_or("extend: give the --route")?;
+            let id = grant.ok_or("extend: give the --grant ID")?;
+            s.extend_branch_grant(user_of("extend")?, n, id, &r)
+                .map_err(err)?;
+            println!("grant #{id} on \"{n}\" extended to {}", route_words(&r));
+        }
+        "submit" => {
+            let (id, needed) = s
+                .submit_route_branch(user_of("submit")?, n, reviewers, message)
+                .map_err(err)?;
+            let list: Vec<String> = needed.iter().map(|r| route_words(r)).collect();
+            println!(
+                "\"{n}\" submitted for review #{id}{}",
+                if list.is_empty() {
+                    String::new()
+                } else {
+                    format!("; approvals needed on {}", list.join(", "))
+                }
+            );
+        }
+        "approve" | "reject" => {
+            let r = one_route()?;
+            let decided = s
+                .decide_route_approval(
+                    user_of(action)?,
+                    n,
+                    r.as_deref(),
+                    action == "approve",
+                    message,
+                )
+                .map_err(err)?;
+            let list: Vec<String> = decided.iter().map(|r| route_words(r)).collect();
+            println!(
+                "\"{n}\": {} {}",
+                if action == "approve" {
+                    "approved"
+                } else {
+                    "rejected"
+                },
+                list.join(", ")
+            );
         }
         _ => return Err(format!("unknown action {action}")),
     }
@@ -1306,10 +1517,16 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             area,
             note,
             revoke,
+            branch,
+            routes,
         } => {
             let s = open(&project)?;
             if let Some(id) = revoke {
-                let g = s.revoke(need(&by, "grant")?, id).map_err(err)?;
+                let g = match &branch {
+                    Some(b) => s.revoke_on_branch(need(&by, "grant")?, b, id),
+                    None => s.revoke(need(&by, "grant")?, id),
+                }
+                .map_err(err)?;
                 println!("grant {id} of {} revoked", g.subject);
                 return Ok(());
             }
@@ -1321,14 +1538,27 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                     objects,
                     area,
                     note,
+                    branch,
+                    routes,
                 };
                 let id = s.grant(need(&by, "grant")?, &g).map_err(err)?;
                 println!("grant {id}: {} may edit {}", g.subject, g.describe());
                 return Ok(());
             }
             let grants = s.grants().map_err(err)?;
-            if grants.is_empty() {
+            let on_branches = s.branch_grants(branch.as_deref()).map_err(err)?;
+            if grants.is_empty() && on_branches.is_empty() {
                 println!("no grants: every user edits what their role allows");
+            }
+            for g in &on_branches {
+                println!(
+                    "{:>4}  {:<20} {}  (by {}, {})",
+                    g.id,
+                    g.grant.subject,
+                    g.grant.describe(),
+                    g.by,
+                    g.time.get(..16).unwrap_or(&g.time)
+                );
             }
             for g in grants {
                 println!(
@@ -1496,17 +1726,37 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             message,
             other,
             tag,
-        } => route_branch(
-            &project,
-            &action,
-            name.as_deref(),
-            &routes,
-            &from,
-            user.as_deref(),
-            &message,
-            other.as_deref(),
-            tag.as_deref(),
-        )?,
+            reviewers,
+            grant,
+        } => {
+            if matches!(
+                action.as_str(),
+                "members" | "extend" | "submit" | "approve" | "reject" | "approvals" | "audit"
+            ) {
+                route_branch_rights(
+                    &project,
+                    &action,
+                    name.as_deref(),
+                    &routes,
+                    user.as_deref(),
+                    &message,
+                    &reviewers,
+                    grant,
+                )?
+            } else {
+                route_branch(
+                    &project,
+                    &action,
+                    name.as_deref(),
+                    &routes,
+                    &from,
+                    user.as_deref(),
+                    &message,
+                    other.as_deref(),
+                    tag.as_deref(),
+                )?
+            }
+        }
         VersionCommand::BenchRouteMerge {
             project,
             user,
@@ -1560,6 +1810,17 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             flat,
         } => {
             let v = crate::bench_branch_page::run(&project, &user, changes, routes, rounds, flat)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+            );
+        }
+        VersionCommand::BenchBranchRights {
+            project,
+            user,
+            rounds,
+        } => {
+            let v = crate::bench_branch_rights::run(&project, &user, rounds)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?

@@ -29,6 +29,8 @@ use ohl_session::working_set::WorkingSetSpec;
 
 /// What the connection gives the application.
 #[derive(Debug, Clone, PartialEq)]
+// Moved once through the inbox; nearly every one is a message.
+#[allow(clippy::large_enum_variant)]
 pub enum Incoming {
     /// A message of the server.
     Msg(ServerMsg),

@@ -67,6 +67,9 @@ impl ScopeArgs {
             library_kind: self.library_kind.clone(),
             library_file: self.library_file.clone(),
             library_entry: self.library_entry.clone(),
+            // Rights on a branch over routes come to a network with its
+            // branches over routes (O17, R5).
+            branch: None,
         };
         s.check()?;
         Ok(s)

@@ -2234,6 +2234,8 @@ impl Session {
         self.require(user, Role::Designer)?;
         let branch = self.current_branch()?;
         self.check_branch_write(user, &branch, false)?;
+        // On a branch over routes: its maker, a member or an admin (R4).
+        self.check_branch_work(user, &branch)?;
         if !self.has_line() {
             return Err(refused("the project holds no line yet"));
         }
