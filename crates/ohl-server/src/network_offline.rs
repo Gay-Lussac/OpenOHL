@@ -325,7 +325,15 @@ impl NetHost {
                 return Err(e.to_string());
             }
         };
-        let written = self.written(nr::SERVER_AUTHOR, code, MAIN, &op, applied.as_ref(), before);
+        let written = self.written(
+            nr::SERVER_AUTHOR,
+            code,
+            MAIN,
+            &op,
+            applied.as_ref(),
+            before,
+            false,
+        );
         let (change, touch) = match written.and_then(|w| {
             self.net.commit_unit().map_err(|e| e.to_string())?;
             Ok(w)
