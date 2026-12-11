@@ -410,7 +410,10 @@ fn the_operation_log_names_each_entrys_line() {
     let own = entries.len() - other;
     assert!(other > 0 && own > 0, "{entries:?}");
     h.run_steps(4);
-    assert!(h.query_all_by_label("line").count() >= 1, "the line column");
+    assert!(
+        h.query_all_by_label("branch").count() >= 1,
+        "the branch column"
+    );
     assert!(h.query_all_by_label("main").count() >= other);
     assert!(h.query_all_by_label("stage 1").count() >= own);
     let reverse: Vec<bool> = h
@@ -716,6 +719,17 @@ fn project_windows_rendered_for_review() {
         h.get_by_label("Versions").click();
         h.run_steps(4);
         save(&mut h, &dir, "versions-menu-branches", "");
+    }
+    // The Branches window with branches over routes (R6a).
+    if wanted("branches-over-routes") {
+        let mut h = build("branches-over-routes");
+        {
+            let r = h.state_mut().ready().unwrap();
+            super::routes_page::route_work(r);
+            r.lines_window = Some(crate::project_lines::LinesWindow::Manage);
+        }
+        h.run_steps(8);
+        save(&mut h, &dir, "branches-over-routes", "Branches");
     }
     if wanted("project-menu") {
         let mut h = build("project-menu");

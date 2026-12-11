@@ -13238,7 +13238,18 @@ or three, L four or more. The phases, in order:
           branches over routes (item 7). **Built 2026-12-11** (in active
           development, not approved yet;
           [decision log](docs/development/decisions.md#2026-12-11-built-r6a-of-the-versions-per-route-what-users-see-in-ohl-design-o17)):
-          R6A_BUILT
+          the menu Project (named Line before; engineering words kept);
+          the Versions menu reading *Working on: branch X (routes A, B) ·
+          N uncommitted changes* with one entry per action (Branches…,
+          New branch…, Widen to route…, What this branch changes…, Bring
+          in changes…, Submit for review…, Merge…, Members and rights…,
+          History by route, change and branch, Tags… per route), the
+          status bar *branch: X (routes)*, project lines called branches
+          in the app, a user review's fixes, and Go to structure's search
+          (Decision 2026-12-11). Nothing stored changes. Open: the
+          session's own messages still say *project line* (core, with R5);
+          the Branches window and the Routes page's branch list are two
+          lists (one with R6b/C9).
         - [ ] R6b OHL-Server's pages of item 7 (with R5 and C9).
       - [ ] R7 The network's migration (M, in C8).
       - [ ] R8 Measured again (S, in C10).

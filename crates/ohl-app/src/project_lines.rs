@@ -785,7 +785,8 @@ fn manage_ui(
          branches over routes (the work on some routes, merged back into their mains) and the \
          lines made before them (covering every route). Each is edited on its own: your edits go \
          to the branch you work on, and Undo (⌘Z) undoes your edits on that branch. Others can \
-         be shown next to it, in their colour.",
+         be shown next to it, in their colour. A new branch: Versions › New branch…; what is done \
+         with the branch you work on: the Versions menu.",
     );
     if r.model.remote.is_some() {
         ui.label(
@@ -886,9 +887,7 @@ fn manage_row(
             ui.label(if l.is_main() { "main" } else { "open" });
         }
     }
-    ui.label(if l.is_main() {
-        "main".to_owned()
-    } else if l.user.is_empty() {
+    ui.label(if l.is_main() || l.user.is_empty() {
         "—".to_owned()
     } else {
         l.user.clone()

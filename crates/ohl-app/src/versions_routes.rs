@@ -1012,7 +1012,7 @@ impl RoutesPage {
                     .add_enabled(ready, egui::Button::new("Make the branch"))
                     .on_hover_text(
                         "A branch of its own (only what it changes is kept), edited on the \
-                         routes it covers; you keep working on your line (Work on it, below)",
+                         routes it covers; you keep working on your branch (Work on it, below)",
                     )
                     .on_disabled_hover_text("Name it and tick at least one route")
                     .clicked()
@@ -1250,7 +1250,7 @@ impl RoutesPage {
         let can_merge = maker && open && work.head.is_some() && !work.routes.is_empty();
         ui.horizontal_wrapped(|ui| {
             let why = if !on_main {
-                "Merged into the mains from the main line: work on main first"
+                "Merged into the mains while you work on main: Work on main first (beside), then Merge"
             } else {
                 "An open branch with committed changes is merged"
             };
@@ -1299,7 +1299,7 @@ impl RoutesPage {
             if !on_main
                 && ui
                     .button("Work on main")
-                    .on_hover_text("A branch over routes is merged from the main line")
+                    .on_hover_text("A branch over routes is merged while you work on main")
                     .clicked()
             {
                 asked.switch_to = Some(MAIN.to_owned());
@@ -1781,7 +1781,7 @@ impl RoutesPage {
                     if ui
                         .button("Compare the checks")
                         .on_hover_text(
-                            "The main line's performed checks against the branch's: stale, \
+                            "Main's performed checks against the branch's: stale, \
                              passing, failing, newly failing",
                         )
                         .clicked()
