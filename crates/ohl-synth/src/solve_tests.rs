@@ -1131,3 +1131,219 @@ fn route_parameter_sets_kept_equal_those_found_again() {
     eprintln!("kept through {kept_steps} moves, found again after {found_steps} other edits");
     assert!(kept_steps >= 4 && found_steps >= 4);
 }
+
+/// The largest difference between two solves of `line`, m (clamps, spans'
+/// low and middle points; jumpers' low points and sags), and how many spans' low points lie
+/// higher in `a` than in `b` (less sag: the unsafe side for a clearance
+/// below the wire) and lower.
+fn solve_difference(line: &Line, a: &SolvedLine, b: &SolvedLine) -> (f64, f64, usize, usize) {
+    let mut most: f64 = 0.0;
+    let mut jumpers: f64 = 0.0;
+    let (mut higher, mut lower) = (0, 0);
+    let d = |p: &[f64; 3], q: &[f64; 3]| (0..3).map(|k| (p[k] - q[k]).abs()).fold(0.0, f64::max);
+    for ((_, x), (_, y)) in a.results(line).iter().zip(b.results(line)) {
+        let (Ok(x), Ok(y)) = (x, y) else { continue };
+        for (p, q) in x.clamps.iter().zip(&y.clamps) {
+            most = most.max(d(p, q));
+        }
+        // (Not the polylines' points: their number may differ.)
+        for (s, t) in x.spans.iter().zip(&y.spans) {
+            most = most.max(d(&s.low_point, &t.low_point));
+            most = most.max(d(&s.mid_point, &t.mid_point));
+            if s.low_point[2] > t.low_point[2] {
+                higher += 1;
+            } else if s.low_point[2] < t.low_point[2] {
+                lower += 1;
+            }
+        }
+    }
+    for ((_, x), (_, y)) in a.jumper_results(line).iter().zip(b.jumper_results(line)) {
+        let (Ok(x), Ok(y)) = (x, y) else { continue };
+        jumpers = jumpers.max(d(&x.low_point, &y.low_point));
+        jumpers = jumpers.max((x.sag - y.sag).abs());
+    }
+    (most, jumpers, higher, lower)
+}
+
+/// The first section or jumper whose result differs between `a` and `b`.
+fn first_differing(line: &Line, a: &SolvedLine, b: &SolvedLine) -> Option<String> {
+    for ((id, x), (_, y)) in a.results(line).iter().zip(b.results(line)) {
+        if format!("{x:?}") != format!("{y:?}") {
+            return Some(format!("section {id}"));
+        }
+    }
+    for ((id, x), (_, y)) in a.jumper_results(line).iter().zip(b.jumper_results(line)) {
+        if format!("{x:?}") != format!("{y:?}") {
+            return Some(format!("jumper {id}"));
+        }
+    }
+    None
+}
+
+/// O17 C3's question 21, a trace: the live solve brought up to date after
+/// a route's own set, a calculation option or a jumper changed, against a
+/// fresh solve of the same line (and one with every memo forgotten), on
+/// the small branching country of the kept-sets test; with the jumpers'
+/// pull in the sets taken and without it (`OHL_TRACE_PULL=0`).
+#[test]
+#[ignore = "a trace (C3's question 21): --ignored --nocapture"]
+fn live_solve_after_a_parameter_change_against_a_fresh_one() {
+    let with_pull = std::env::var("OHL_TRACE_PULL").map_or(true, |v| v != "0");
+    // The jumper edit: its length set and taken off (default), or its sag.
+    let by_sag = std::env::var("OHL_TRACE_JUMPER").is_ok_and(|v| v == "sag");
+    // Without the routes' own sets (`OHL_TRACE_SETS=0`): the line's
+    // insulator stiffness changed in their place.
+    let sets = std::env::var("OHL_TRACE_SETS").map_or(true, |v| v != "0");
+    let lib = cables();
+    let case = weather(0);
+    let base = (1..64u64)
+        .map(|seed| {
+            country(&Settings {
+                pylons: 100,
+                branching: 0.9,
+                seed,
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        })
+        .find(|l| l.routes.len() >= 3)
+        .expect("a seed of three routes");
+    let own = base.parameters();
+    let mut stiff = own.clone();
+    stiff.defaults.insulator_stiffness *= 0.25;
+    let mut pull = own.clone();
+    pull.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    let pool = if with_pull {
+        vec![own.clone(), stiff, pull]
+    } else {
+        vec![own.clone(), stiff.clone(), stiff]
+    };
+    let (mut live_s, mut fresh_s) = (0.0, 0.0);
+    // Per kind of edit: steps, the live update's and the fresh solve's
+    // seconds.
+    let mut per_edit = [(0usize, 0.0f64, 0.0f64); 5];
+    let mut worst: f64 = 0.0;
+    for seed in 1..=4u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let mut line = base.clone();
+        for (k, r) in line.routes.iter_mut().enumerate() {
+            r.parameters = (sets && k % 2 == 1).then(|| pool[1 + below(2)].clone());
+        }
+        let mut live = SolvedLine::solve(&line, &lib, &case);
+        for step in 0..12 {
+            let mut dirty: Vec<String> = Vec::new();
+            let mut edited: Option<usize> = None;
+            let op = below(5);
+            match op {
+                0 if !sets => {
+                    line.defaults.insulator_stiffness *= if below(2) == 0 { 0.5 } else { 2.0 };
+                }
+                0 => {
+                    let r = below(line.routes.len());
+                    line.routes[r].parameters = match below(3) {
+                        0 => None,
+                        _ => Some(pool[below(pool.len())].clone()),
+                    };
+                }
+                1 if with_pull => {
+                    line.solver.jumper_loads =
+                        if line.solver.jumper_loads == ohl_line::JumperLoads::Pull {
+                            ohl_line::JumperLoads::default()
+                        } else {
+                            ohl_line::JumperLoads::Pull
+                        };
+                }
+                1 => {
+                    line.defaults.insulator_stiffness *= if step % 2 == 0 { 0.5 } else { 2.0 };
+                }
+                2 if !line.jumpers.is_empty() => {
+                    let j = below(line.jumpers.len());
+                    edited = Some(j);
+                    if by_sag {
+                        line.jumpers[j].length = None;
+                        line.jumpers[j].sag = Some(match line.jumpers[j].sag {
+                            Some(s) if s < 1.2 => 1.5,
+                            _ => 1.0,
+                        });
+                    } else {
+                        line.jumpers[j].length = match line.jumpers[j].length {
+                            Some(_) => None,
+                            None => Some(2.0),
+                        };
+                    }
+                }
+                _ => {
+                    let k = below(line.structures.len());
+                    let id = line.structures[k].id.clone();
+                    line = moved(&line, &id);
+                    dirty = line
+                        .sections
+                        .iter()
+                        .filter(|s| s.points.iter().any(|p| p.structure == id))
+                        .map(|s| s.id.clone())
+                        .collect();
+                }
+            }
+            if dirty.is_empty() {
+                dirty = line.sections.iter().map(|s| s.id.clone()).collect();
+            }
+            let t = Instant::now();
+            live.update(&line, &lib, &dirty);
+            let updated = t.elapsed().as_secs_f64();
+            live_s += updated;
+            let t = Instant::now();
+            let fresh = SolvedLine::solve(&line, &lib, &case);
+            let solved = t.elapsed().as_secs_f64();
+            fresh_s += solved;
+            per_edit[op].0 += 1;
+            per_edit[op].1 += updated;
+            per_edit[op].2 += solved;
+            ohl_line::solve::forget_solves();
+            let scratch = SolvedLine::solve(&line, &lib, &case);
+            let memo_same = text(&line, &fresh) == text(&line, &scratch);
+            if !memo_same {
+                // Which result, and whether a jumper at the jumper edited.
+                let what = first_differing(&line, &fresh, &scratch).unwrap_or_default();
+                let near = edited.zip(what.strip_prefix("jumper ")).map(|(j, id)| {
+                    let e = &line.jumpers[j];
+                    let o = line.jumpers.iter().find(|x| x.id == id).unwrap();
+                    (e.id == o.id, o.points().any(|p| e.points().any(|q| q == p)))
+                });
+                eprintln!(
+                    "  fresh with memos differs from scratch at {what} \
+                     (the jumper edited {:?}: (itself, sharing a point))",
+                    near
+                );
+            }
+            let pulls = ohl_line::solve::needs_pull(&line)
+                || line.routes.iter().any(|r| {
+                    r.parameters
+                        .as_ref()
+                        .is_some_and(|p| p.solver.jumper_loads == ohl_line::JumperLoads::Pull)
+                });
+            let same = text(&line, &live) == text(&line, &scratch);
+            let (most, jumpers, higher, lower) = solve_difference(&line, &live, &scratch);
+            let first = first_differing(&line, &live, &scratch).unwrap_or_default();
+            worst = worst.max(most);
+            eprintln!(
+                "seed {seed} step {step:2} edit {op}: pull taken {pulls:5}, bit for bit {same:5}, \
+                 live vs scratch: sections {most:.2e} m, jumpers {jumpers:.2e} m \
+                 (first {first}), low points live higher {higher} lower {lower}; \
+                 fresh = forgotten memos {memo_same}"
+            );
+        }
+    }
+    eprintln!(
+        "pull {with_pull}: largest {worst:.2e} m; live updates {live_s:.2} s, fresh solves {fresh_s:.2} s"
+    );
+    for (op, (n, u, f)) in per_edit.iter().enumerate() {
+        eprintln!("edit {op}: {n} steps, live updates {u:.2} s, fresh solves {f:.2} s");
+    }
+}
