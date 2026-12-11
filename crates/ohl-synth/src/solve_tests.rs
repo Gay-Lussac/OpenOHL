@@ -1347,3 +1347,270 @@ fn live_solve_after_a_parameter_change_against_a_fresh_one() {
         eprintln!("edit {op}: {n} steps, live updates {u:.2} s, fresh solves {f:.2} s");
     }
 }
+
+/// A small branching country (100 pylons): the `nth` seed giving three
+/// routes or more (the first: the country of the traces of C3's questions
+/// 19 and 21).
+fn branching_country(nth: usize) -> Line {
+    (1..64u64)
+        .map(|seed| {
+            country(&Settings {
+                pylons: 100,
+                branching: 0.9,
+                seed,
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        })
+        .filter(|l| l.routes.len() >= 3)
+        .nth(nth)
+        .expect("a seed of three routes")
+}
+
+/// `line` solved afresh: [`SolvedLine::solve`], with what the update did.
+fn afresh(
+    line: &Line,
+    lib: &ohl_cables::Library,
+    case: &ohl_weather::WeatherCase,
+) -> (SolvedLine, ohl_line::incremental::Update) {
+    let mut solved = SolvedLine::empty(case);
+    let all: Vec<String> = line.sections.iter().map(|s| s.id.clone()).collect();
+    let u = solved.update(line, lib, &all);
+    (solved, u)
+}
+
+/// O17 C3's question 21, recommendation 1 (decision 2026-12-11; built in
+/// part 2e, measured, not kept: question 23), a trace: the live solve
+/// brought up to date with the sections the session solves again
+/// ([`ohl_line::diff::sections_to_solve_again`], not every section as the
+/// trace of part 2d took them) after a route's own set, a calculation
+/// option or the line's default values changed, against a solve from
+/// scratch (every memo forgotten); and a fresh solve against it. Moves at
+/// structures carrying jumpers between, the jumpers' pull taken; in the
+/// second round a jumper's sag changed before (what a fresh solve may
+/// still differ in: a jumper's cut length kept under a key without the
+/// other jumpers on its end sections, recommendation 2).
+///
+/// A country of its own (the second seed): the kept cut lengths are
+/// shared by every test in the process, and another test's jumper edits
+/// on the same country would reach this one's through that key.
+#[test]
+#[ignore = "a trace (C3's question 21): --ignored --nocapture"]
+fn live_solve_after_a_parameter_change_with_the_sessions_sections() {
+    let lib = cables();
+    let case = weather(0);
+    let base = branching_country(1);
+    let own = base.parameters();
+    let mut stiff = own.clone();
+    stiff.defaults.insulator_stiffness *= 0.25;
+    let mut pull = own.clone();
+    pull.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    let pool = [own.clone(), stiff, pull];
+    // The structures a jumper hangs on: the moves'.
+    let mut at_jumpers: Vec<String> = base
+        .jumpers
+        .iter()
+        .flat_map(|j| j.points().map(|p| p.structure.clone()))
+        .collect();
+    at_jumpers.sort();
+    at_jumpers.dedup();
+    let (mut steps, mut updated_same, mut fresh_same) = (0, 0, 0);
+    for sag in [false, true] {
+        let mut x: u64 = 0x5EED_0021;
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let mut line = base.clone();
+        for (k, r) in line.routes.iter_mut().enumerate() {
+            r.parameters = (k % 2 == 1).then(|| pool[1 + below(2)].clone());
+        }
+        line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+        ohl_line::solve::forget_solves();
+        let mut live = SolvedLine::solve(&line, &lib, &case);
+        let mut jumper_edited = false;
+        // 0 a route's set, 1 the pull, 2 a jumper's sag, 3 a move, 4 ice
+        // and wind per stretched or unstretched metre, 5 the strings'
+        // stiffness of the line.
+        let ops: &[usize] = if sag {
+            &[3, 4, 2, 3, 5, 3, 0]
+        } else {
+            &[3, 3, 0, 3, 3, 4, 3, 5, 1]
+        };
+        for (step, &op) in ops.iter().enumerate() {
+            let before = line.clone();
+            match op {
+                0 => {
+                    let r = 1 + 2 * below(line.routes.len() / 2);
+                    line.routes[r].parameters = match &line.routes[r].parameters {
+                        Some(p) if *p == pool[1] => Some(pool[2].clone()),
+                        _ => Some(pool[1].clone()),
+                    };
+                }
+                1 => {
+                    line.solver.jumper_loads =
+                        if line.solver.jumper_loads == ohl_line::JumperLoads::Pull {
+                            ohl_line::JumperLoads::default()
+                        } else {
+                            ohl_line::JumperLoads::Pull
+                        };
+                }
+                2 => {
+                    let j = below(line.jumpers.len());
+                    line.jumpers[j].length = None;
+                    line.jumpers[j].sag = Some(match line.jumpers[j].sag {
+                        Some(s) if s < 1.2 => 1.5,
+                        _ => 1.0,
+                    });
+                    jumper_edited = true;
+                }
+                4 => {
+                    line.solver.loads_per = match line.solver.loads_per {
+                        ohl_line::LoadsPer::Stretched => ohl_line::LoadsPer::Unstretched,
+                        _ => ohl_line::LoadsPer::Stretched,
+                    };
+                }
+                5 => line.defaults.insulator_stiffness *= 0.5,
+                _ => {
+                    let id = &at_jumpers[below(at_jumpers.len())];
+                    line = moved(&line, id);
+                }
+            }
+            let dirty: Vec<String> = ohl_line::diff::sections_to_solve_again(&before, &line)
+                .into_iter()
+                .collect();
+            live.update(&line, &lib, &dirty);
+            if matches!(op, 2 | 3) {
+                continue;
+            }
+            let (fresh, _) = afresh(&line, &lib, &case);
+            ohl_line::solve::forget_solves();
+            let scratch = SolvedLine::solve(&line, &lib, &case);
+            let same = text(&line, &live) == text(&line, &scratch);
+            let fresh_is = text(&line, &fresh) == text(&line, &scratch);
+            steps += 1;
+            updated_same += usize::from(same);
+            fresh_same += usize::from(fresh_is);
+            let (most, jumpers, _, _) = solve_difference(&line, &live, &scratch);
+            eprintln!(
+                "sag {sag} step {step} (edit {op}, {} sections to solve again): brought up to \
+                 date bit for bit as scratch {same} (sections {most:.2e} m, jumpers \
+                 {jumpers:.2e} m, first {}); afresh {fresh_is}; a jumper's sag edited before \
+                 {jumper_edited}",
+                dirty.len(),
+                first_differing(&line, &live, &scratch).unwrap_or_default()
+            );
+        }
+    }
+    eprintln!(
+        "bit for bit as scratch: brought up to date {updated_same}, afresh {fresh_same}, of \
+         {steps} parameter steps"
+    );
+}
+
+/// The time of the live solve after a route's own set and after a
+/// calculation option changed: brought up to date, and solved afresh
+/// (question 21's recommendation 1, built in part 2e and not kept:
+/// question 23), on the small branching country, or on the synthetic
+/// country of `OHL_BENCH_PYLONS` pylons; every other route a set of its
+/// own (the strings' stiffness a quarter of the line's), the jumpers' pull
+/// taken with `OHL_BENCH_PULL=1`. The route's set: the second route's
+/// stiffness changed again; the option: the ice and wind per unstretched
+/// metre. The sections to solve again as the session finds them; the memos
+/// kept as the application keeps them (`OHL_BENCH_ROUNDS` rounds, default
+/// 2: the first brought up to date first, the second afresh first, and so
+/// on).
+///
+/// ```bash
+/// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
+///   live_solve_afresh_times -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a benchmark (C3's question 21): --ignored --nocapture"]
+fn live_solve_afresh_times() {
+    let var = |name: &str| -> Option<usize> {
+        ohl_core::env::var(name)
+            .ok()
+            .and_then(|s| s.parse().ok())
+    };
+    let pylons = var("OHL_BENCH_PYLONS");
+    let rounds = var("OHL_BENCH_ROUNDS").unwrap_or(2);
+    let pull = var("OHL_BENCH_PULL") == Some(1);
+    let mut line = match pylons {
+        Some(pylons) => {
+            country(&Settings {
+                pylons,
+                extent_scale: if pylons > 12_000 {
+                    (pylons as f64 / 12_000.0).sqrt()
+                } else {
+                    1.0
+                },
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        }
+        None => branching_country(0),
+    };
+    let lib = cables();
+    let case = weather(0);
+    if pull {
+        line.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+    }
+    let mut stiff = line.parameters();
+    stiff.defaults.insulator_stiffness *= 0.25;
+    for (k, r) in line.routes.iter_mut().enumerate() {
+        if k % 2 == 1 {
+            r.parameters = Some(stiff.clone());
+        }
+    }
+    let t = Instant::now();
+    let live = SolvedLine::solve(&line, &lib, &case);
+    eprintln!(
+        "{} sections, {} routes, the pull taken {pull}: solved in {:.2} s",
+        line.sections.len(),
+        line.routes.len(),
+        t.elapsed().as_secs_f64()
+    );
+    let mut set = line.clone();
+    let mut other = stiff.clone();
+    other.defaults.insulator_stiffness *= 2.0;
+    set.routes[1].parameters = Some(other);
+    let mut option = line.clone();
+    option.solver.loads_per = ohl_line::LoadsPer::Unstretched;
+    for (name, after) in [("a route's set", &set), ("the option", &option)] {
+        let dirty: Vec<String> = ohl_line::diff::sections_to_solve_again(&line, after)
+            .into_iter()
+            .collect();
+        for round in 0..rounds {
+            for way in [round % 2, 1 - round % 2] {
+                if way == 0 {
+                    let mut s = live.clone();
+                    let t = Instant::now();
+                    let u = s.update(after, &lib, &dirty);
+                    eprintln!(
+                        "{name} ({} sections to solve again), round {round}: brought up to \
+                         date in {:.2} s ({} sections, {} jumpers solved)",
+                        dirty.len(),
+                        t.elapsed().as_secs_f64(),
+                        u.solved,
+                        u.jumpers
+                    );
+                } else {
+                    let t = Instant::now();
+                    let (_, u) = afresh(after, &lib, &case);
+                    eprintln!(
+                        "{name}, round {round}: afresh in {:.2} s ({} sections, {} jumpers \
+                         solved)",
+                        t.elapsed().as_secs_f64(),
+                        u.solved,
+                        u.jumpers
+                    );
+                }
+            }
+        }
+    }
+}
