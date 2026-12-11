@@ -1152,6 +1152,7 @@ pub fn to_xml(line: &Line) -> String {
         reference: _,
         feet_state: _,
         condition_cases: _,
+        route_libraries: _,
     } = line;
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<line");
     attr(&mut out, "xmlns", NAMESPACE);
@@ -1458,6 +1459,7 @@ fn write_parameters(out: &mut String, ind: &str, p: &ohl_line::parameters::Param
         solver,
         defaults,
         electrical,
+        library: _,
     } = p;
     let inner = format!("{ind}  ");
     out.push_str(ind);
@@ -1490,6 +1492,7 @@ fn read_parameters(e: &Element) -> Result<ohl_line::parameters::Parameters, Stri
         solver: read_solver(e.child("solver"))?,
         defaults: read_defaults(e.child("defaults"))?,
         electrical: read_electrical(e.child("electrical"))?,
+        library: 0,
     })
 }
 
@@ -2971,6 +2974,7 @@ pub fn from_element(root: &Element) -> Result<Line, String> {
         reference: None,
         feet_state: Default::default(),
         condition_cases: Default::default(),
+        route_libraries: Default::default(),
         spacers: root
             .children_named("spacer")
             .map(read_spacer)

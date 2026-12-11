@@ -392,6 +392,197 @@ pub fn only_entry(file: &str, text: &str, entry: &str) -> Result<String, String>
     Ok(doc.to_string())
 }
 
+/// The library kinds a **route** may be pinned to a release of its own
+/// (O17, C3's question 16, decided 2026-12-11): the kinds whose entries
+/// the elements name by id and the solvers read per route — a section's
+/// and a jumper's wire, a structure's type and its strings' insulator
+/// assemblies. The other kinds (weather and load cases, rules, …) stay
+/// the model's: every route alike.
+pub const ROUTE_KINDS: [&str; 3] = ["cables", "structures", "insulators"];
+
+/// The start of a route library entry's object id ([`RouteEntry`]).
+pub const ROUTE_ENTRY_PREFIX: &str = "route:";
+
+/// An entry of a route's library set that differs from the model's own
+/// library files (C3's question 16): stored **once** as a `library`
+/// object naming every route whose set holds it (routes pinned alike
+/// share it) — an entry the routes' sets share with the model is not
+/// stored again. The engine reads it under its qualified id
+/// ([`qualified_id`]) from a file of its own ([`RouteEntry::engine_file`]).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RouteEntry {
+    /// The library kind ([`ROUTE_KINDS`]).
+    pub kind: String,
+    /// The release's file it is in.
+    pub file: String,
+    /// Its id.
+    pub entry: String,
+    /// Its version ([`version_of`]).
+    pub version: String,
+    /// A file holding it alone ([`only_entry`] of the release's file).
+    pub text: String,
+    /// The routes whose library set holds it, sorted.
+    pub routes: Vec<String>,
+}
+
+impl RouteEntry {
+    /// Its object id: `route:KIND/FILE#ENTRY@VERSION16`.
+    pub fn id(&self) -> String {
+        route_entry_id(&self.kind, &self.file, &self.entry, &self.version)
+    }
+
+    /// Its object (`library` kind; no `name`: never read as a file).
+    pub fn value(&self) -> Value {
+        serde_json::json!({
+            "id": self.id(),
+            "kind": self.kind,
+            "file": self.file,
+            "entry": self.entry,
+            "version": self.version,
+            "text": self.text,
+            "routes": self.routes,
+        })
+    }
+
+    /// The route entry an object holds (`None`: a library file).
+    pub fn of_value(v: &Value) -> Option<Self> {
+        let routes = v.get("routes")?.as_array()?;
+        Some(Self {
+            kind: v.get("kind")?.as_str()?.to_owned(),
+            file: v.get("file")?.as_str()?.to_owned(),
+            entry: v.get("entry")?.as_str()?.to_owned(),
+            version: v.get("version")?.as_str()?.to_owned(),
+            text: v.get("text")?.as_str()?.to_owned(),
+            routes: routes
+                .iter()
+                .filter_map(|r| r.as_str().map(str::to_owned))
+                .collect(),
+        })
+    }
+
+    /// The id the engine reads it under ([`qualified_id`]).
+    pub fn qualified(&self) -> String {
+        qualified_id(&self.entry, &self.version)
+    }
+
+    /// The file the engine reads it from: its name (the release file's
+    /// stem with the version's first 12 characters, its extension kept)
+    /// and its text with the entry under its qualified id.
+    pub fn engine_file(&self) -> Result<(String, String), String> {
+        let short = &self.version[..self.version.len().min(12)];
+        let name = match self.file.rsplit_once('.') {
+            Some((stem, ext)) => format!("{stem}__{short}.{ext}"),
+            None => format!("{}__{short}", self.file),
+        };
+        let text = renamed_entry(&self.file, &self.text, &self.entry, &self.qualified())?;
+        Ok((name, text))
+    }
+}
+
+/// The object id of a route entry ([`RouteEntry::id`]).
+pub fn route_entry_id(kind: &str, file: &str, entry: &str, version: &str) -> String {
+    format!(
+        "{ROUTE_ENTRY_PREFIX}{kind}/{file}#{entry}@{}",
+        &version[..version.len().min(16)]
+    )
+}
+
+/// Whether a `library` object id is a route entry's ([`RouteEntry`]).
+pub fn is_route_entry_id(id: &str) -> bool {
+    id.starts_with(ROUTE_ENTRY_PREFIX)
+}
+
+/// The id the engine reads version `version` of entry `entry` of a
+/// route's library set under: `ENTRY__VERSION12` (letters, digits, `-`,
+/// `_`, as every library's ids).
+pub fn qualified_id(entry: &str, version: &str) -> String {
+    format!("{entry}__{}", &version[..version.len().min(12)])
+}
+
+/// `text` (library file `file`) holding entry `entry` with its id written
+/// as `id`: the file's own `id` for a file that is one entry, else the
+/// `id`, `name` or `label` of the entry's table.
+pub fn renamed_entry(file: &str, text: &str, entry: &str, id: &str) -> Result<String, String> {
+    let mut doc: DocumentMut = text.parse().map_err(|e| format!("{file}: {e}"))?;
+    if doc.get("id").and_then(Item::as_str) == Some(entry) {
+        doc["id"] = toml_edit::value(id);
+        return Ok(doc.to_string());
+    }
+    let lists: Vec<String> = doc.iter().map(|(k, _)| k.to_owned()).collect();
+    let mut found = false;
+    'lists: for list in lists {
+        let Some(arr) = doc.get_mut(&list).and_then(Item::as_array_of_tables_mut) else {
+            continue;
+        };
+        for t in arr.iter_mut() {
+            for key in ["id", "name", "label"] {
+                if t.get(key).and_then(Item::as_str) == Some(entry) {
+                    t[key] = toml_edit::value(id);
+                    found = true;
+                    break 'lists;
+                }
+            }
+        }
+    }
+    if found {
+        return Ok(doc.to_string());
+    }
+    Err(format!("{file} holds no entry {entry}"))
+}
+
+/// The entries of the routes' library sets that differ from the model's
+/// (C3's question 16): for each route and each kind it is pinned to a
+/// release of its own (`routes`: route → kind → the release's files),
+/// every entry of the release whose version is not the model's (`model`:
+/// kind → the model's files) — stored once for all the routes holding the
+/// same entry at the same version, each naming its routes; an entry the
+/// model's files hold at the same version is the model's (not stored
+/// again). In the order of their ids.
+pub fn route_entries(
+    model: &BTreeMap<String, Vec<(String, String)>>,
+    routes: &BTreeMap<String, BTreeMap<String, Vec<(String, String)>>>,
+) -> Result<Vec<RouteEntry>, String> {
+    let mut out: BTreeMap<String, RouteEntry> = BTreeMap::new();
+    for (route, kinds) in routes {
+        for (kind, files) in kinds {
+            let mut base: BTreeMap<String, String> = BTreeMap::new();
+            for (f, t) in model.get(kind).into_iter().flatten() {
+                for e in entries(f, t)? {
+                    base.insert(e.id, e.version);
+                }
+            }
+            for (f, t) in files {
+                for e in entries(f, t)? {
+                    if base.get(&e.id) == Some(&e.version) {
+                        continue;
+                    }
+                    let id = route_entry_id(kind, f, &e.id, &e.version);
+                    if !out.contains_key(&id) {
+                        let text = only_entry(f, t, &e.id)?;
+                        out.insert(
+                            id.clone(),
+                            RouteEntry {
+                                kind: kind.clone(),
+                                file: f.clone(),
+                                entry: e.id.clone(),
+                                version: e.version.clone(),
+                                text,
+                                routes: Vec::new(),
+                            },
+                        );
+                    }
+                    let slot = out.get_mut(&id).expect("just put");
+                    if !slot.routes.contains(route) {
+                        slot.routes.push(route.clone());
+                        slot.routes.sort();
+                    }
+                }
+            }
+        }
+    }
+    Ok(out.into_values().collect())
+}
+
 /// The last place of a table of `t` (and its tables) in its text.
 fn last_position(t: &toml_edit::Table) -> isize {
     let mut last = t.position().unwrap_or(0);
@@ -576,5 +767,61 @@ diameter = "12 mm"
         assert_eq!(e[0], entries("x.ohlw", CABLES).unwrap()[1]);
         assert!(b.contains("format = \"ohl-wire\""), "{b}");
         assert_eq!(only_entry("t.ohls", ohls, "T9").unwrap(), ohls);
+    }
+
+    /// O17, C3's question 16: the entries of the routes' library sets that
+    /// differ from the model's, each once naming its routes; routes pinned
+    /// alike share one set; a qualified file reads as the entry under its
+    /// qualified id.
+    #[test]
+    fn route_entries_once_and_routes_pinned_alike_share_a_set() {
+        let file = "x.ohlw".to_owned();
+        let model: BTreeMap<String, Vec<(String, String)>> =
+            [("cables".to_owned(), vec![(file.clone(), CABLES.to_owned())])].into();
+        // Release 2: a heavier, b the same, c new. Release 3: a as in 2, b
+        // changed.
+        let r2 = CABLES.replace("10 mm", "11 mm") + "\n[[cable]]\nid = \"c\"\ndiameter = \"9 mm\"\n";
+        let r3 = CABLES.replace("10 mm", "11 mm").replace("12 mm", "14 mm");
+        let pinned = |text: &str| -> BTreeMap<String, Vec<(String, String)>> {
+            [("cables".to_owned(), vec![(file.clone(), text.to_owned())])].into()
+        };
+        let routes: BTreeMap<String, BTreeMap<String, Vec<(String, String)>>> = [
+            ("A".to_owned(), pinned(&r2)),
+            ("B".to_owned(), pinned(&r2)),
+            ("C".to_owned(), pinned(&r3)),
+            ("D".to_owned(), pinned(CABLES)),
+        ]
+        .into();
+        let out = route_entries(&model, &routes).unwrap();
+        let named: Vec<(String, Vec<String>)> = out
+            .iter()
+            .map(|e| (e.entry.clone(), e.routes.clone()))
+            .collect();
+        let v = |s: &[&str]| s.iter().map(|x| (*x).to_owned()).collect::<Vec<String>>();
+        assert_eq!(
+            named,
+            vec![
+                ("a".to_owned(), v(&["A", "B", "C"])),
+                ("b".to_owned(), v(&["C"])),
+                ("c".to_owned(), v(&["A", "B"])),
+            ],
+            "the same entry and version once, naming its routes; the model's not again"
+        );
+        let sets = crate::route_libraries_from(&out);
+        let held: Vec<Vec<String>> = sets.sets.iter().map(|s| s.routes.clone()).collect();
+        assert_eq!(held, vec![v(&["A", "B"]), v(&["C"])], "routes pinned alike: one set");
+        assert_eq!(sets.of_route("D"), 0, "a route on the model's release");
+        assert_eq!(sets.sets[0].entries["cables"]["a"], out[0].qualified());
+        // The engine's file: the entry under its qualified id, alone.
+        let (name, text) = out[0].engine_file().unwrap();
+        assert!(name.starts_with("x__") && name.ends_with(".ohlw"), "{name}");
+        let e = entries(&name, &text).unwrap();
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].id, out[0].qualified());
+        // Its object reads back; never a library file.
+        let v = out[0].value();
+        assert_eq!(RouteEntry::of_value(&v).as_ref(), Some(&out[0]));
+        assert!(crate::library_entry(&v).is_none());
+        assert!(is_route_entry_id(&out[0].id()));
     }
 }

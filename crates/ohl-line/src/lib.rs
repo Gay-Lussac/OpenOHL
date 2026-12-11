@@ -50,6 +50,7 @@ pub mod lookups;
 pub mod objects;
 pub mod parameters;
 pub mod part;
+pub mod route_libraries;
 pub mod post;
 pub mod reference;
 pub mod reverse;
@@ -443,6 +444,12 @@ pub struct Line {
     /// line ([`crate::Line::set_weather_cases`]); not stored.
     #[serde(skip)]
     pub condition_cases: condition::ConditionCases,
+    /// The routes' own library sets (O17, C3's question 16;
+    /// [`route_libraries`]), given by the program reading the line from a
+    /// model whose routes are pinned to releases of their own; not stored
+    /// in the line file. Empty: every route takes the model's library.
+    #[serde(skip)]
+    pub route_libraries: std::sync::Arc<route_libraries::RouteLibraries>,
 }
 
 /// The vertical datum the heights of a project are in: a name (`LN02`,
@@ -4153,6 +4160,7 @@ impl Line {
             reference,
             feet_state,
             condition_cases,
+            route_libraries,
         } = self;
         Line {
             format: format.clone(),
@@ -4182,6 +4190,7 @@ impl Line {
             reference: reference.clone(),
             feet_state: feet_state.clone(),
             condition_cases: condition_cases.clone(),
+            route_libraries: route_libraries.clone(),
         }
     }
 

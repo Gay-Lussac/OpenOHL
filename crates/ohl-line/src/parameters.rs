@@ -70,6 +70,14 @@ pub struct Parameters {
         skip_serializing_if = "electrical::ElectricalSettings::is_default"
     )]
     pub electrical: electrical::ElectricalSettings,
+    /// The library set (C3's question 16; [`crate::route_libraries`]): 0
+    /// the model's library, `k` the line's
+    /// `route_libraries.sets[k - 1]`. Never stored (a route's pins are the
+    /// network's): set from the line's [`Line::route_libraries`] when the
+    /// sets are found, so that routes of different library sets are
+    /// different sets.
+    #[serde(skip)]
+    pub library: usize,
 }
 
 /// The names of the parameters, as the server's locks and the words name
@@ -83,6 +91,12 @@ pub const PARAMETER_NAMES: [&str; 5] = [
 ];
 
 impl Parameters {
+    /// Whether the criteria differ from `other`'s (the library set left
+    /// out: a stored set carries none).
+    pub fn differs_from(&self, other: &Self) -> bool {
+        !self.differing(other).is_empty()
+    }
+
     /// The names of the parameters that differ between `self` and `other`
     /// ([`PARAMETER_NAMES`]).
     pub fn differing(&self, other: &Self) -> Vec<&'static str> {
@@ -169,11 +183,21 @@ impl ParameterSets {
     /// Set `i` in words: "the line's parameters" or "route A's parameters"
     /// ("routes A, B's").
     pub fn words(&self, i: usize) -> String {
+        let what = match (self.sets.get(i), self.sets.first()) {
+            (Some((p, _)), Some((line, _))) if i > 0 && p.library != line.library => {
+                if p.differs_from(line) {
+                    "parameters and library set"
+                } else {
+                    "library set"
+                }
+            }
+            _ => "parameters",
+        };
         match self.sets.get(i) {
             None => String::new(),
             Some(_) if i == 0 => "the line's parameters".to_owned(),
-            Some((_, routes)) if routes.len() == 1 => format!("route {}'s parameters", routes[0]),
-            Some((_, routes)) => format!("routes {}'s parameters", routes.join(", ")),
+            Some((_, routes)) if routes.len() == 1 => format!("route {}'s {what}", routes[0]),
+            Some((_, routes)) => format!("routes {}'s {what}", routes.join(", ")),
         }
     }
 
@@ -189,11 +213,12 @@ impl ParameterSets {
         let mut sets: Vec<(Parameters, Vec<String>)> = vec![(own.clone(), Vec::new())];
         let mut set_of_route: BTreeMap<&str, usize> = BTreeMap::new();
         for r in &line.routes {
-            let p = r.parameters.as_ref().unwrap_or(&own);
-            let i = match sets.iter().position(|(q, _)| q == p) {
+            let mut p = r.parameters.clone().unwrap_or_else(|| own.clone());
+            p.library = line.route_libraries.of_route(&r.id);
+            let i = match sets.iter().position(|(q, _)| *q == p) {
                 Some(i) => i,
                 None => {
-                    sets.push((p.clone(), Vec::new()));
+                    sets.push((p, Vec::new()));
                     sets.len() - 1
                 }
             };
@@ -323,7 +348,8 @@ fn solved_together(line: &Line, flexible: bool) -> BTreeSet<(usize, usize)> {
 }
 
 impl Line {
-    /// The line's own parameters (its criteria; [`Parameters`]).
+    /// The line's own parameters (its criteria; [`Parameters`]), with the
+    /// library set its sections on no route of a set of its own take.
     pub fn parameters(&self) -> Parameters {
         Parameters {
             creep_stretch: self.creep_stretch.clone(),
@@ -331,25 +357,35 @@ impl Line {
             solver: self.solver,
             defaults: self.defaults,
             electrical: self.electrical,
+            library: self.route_libraries.own,
         }
     }
 
-    /// The parameters of route `id`: its own, else the line's.
+    /// The parameters of route `id`: its own, else the line's — with the
+    /// library set it takes ([`crate::route_libraries`]).
     pub fn route_parameters(&self, id: &str) -> Parameters {
-        self.routes
+        let mut p = self
+            .routes
             .iter()
             .find(|r| r.id == id)
             .and_then(|r| r.parameters.clone())
-            .unwrap_or_else(|| self.parameters())
+            .unwrap_or_else(|| self.parameters());
+        p.library = self.route_libraries.of_route(id);
+        p
     }
 
-    /// Some route carries parameters differing from the line's: its
-    /// sections are solved under them ([`ParameterSets`]).
+    /// Some route carries parameters differing from the line's, or takes
+    /// a library set of its own: its sections are solved under them
+    /// ([`ParameterSets`]).
     pub fn has_route_parameters(&self) -> bool {
         let own = self.parameters();
-        self.routes
-            .iter()
-            .any(|r| r.parameters.as_ref().is_some_and(|p| *p != own))
+        let libs = &self.route_libraries;
+        self.routes.iter().any(|r| {
+            r.parameters
+                .as_ref()
+                .is_some_and(|p| p.differs_from(&own))
+                || libs.of_route(&r.id) != own.library
+        })
     }
 
     /// Some route carries a set of its own (equal to the line's or not):
@@ -360,11 +396,50 @@ impl Line {
 
     /// This line with `p` as its criteria and no route carrying a set of
     /// its own: what a section taking `p` is solved and checked on.
+    ///
+    /// C3's question 16: under a library set of a route (`p.library`), its
+    /// sections and jumpers read their wires under the set's qualified ids
+    /// ([`crate::route_libraries`]) and every route takes the set.
     pub fn with_parameters(&self, p: &Parameters) -> Line {
         let mut line = self.clone();
         line.set_parameters(p);
         for r in &mut line.routes {
             r.parameters = None;
+        }
+        if !self.route_libraries.is_empty() {
+            let cables = self
+                .route_libraries
+                .set(p.library)
+                .and_then(|s| s.entries.get("cables"))
+                .cloned()
+                .unwrap_or_default();
+            for s in &mut line.sections {
+                if let Some(q) = cables.get(&s.cable) {
+                    s.cable = q.clone();
+                }
+            }
+            for j in &mut line.jumpers {
+                if let Some(q) = cables.get(&j.cable) {
+                    j.cable = q.clone();
+                }
+            }
+            // Every route takes the set (the sets kept, their routes
+            // emptied: the set's structure types and insulators still
+            // read by a resolve on this line).
+            line.route_libraries = std::sync::Arc::new(crate::route_libraries::RouteLibraries {
+                sets: self
+                    .route_libraries
+                    .sets
+                    .iter()
+                    .map(|s| crate::route_libraries::RouteLibrary {
+                        routes: Vec::new(),
+                        entries: s.entries.clone(),
+                        words: s.words.clone(),
+                    })
+                    .collect(),
+                own: p.library,
+                model_routes: Vec::new(),
+            });
         }
         line
     }
@@ -379,6 +454,23 @@ impl Line {
         let own = self.parameters();
         let mut line = self.clone();
         if let Some((p, _)) = sets.sets.get(i) {
+            // The routes keep the library sets they take (C3's question
+            // 16): those taking the line's own name it.
+            if !self.route_libraries.is_empty() {
+                let libs = std::sync::Arc::make_mut(&mut line.route_libraries);
+                for r in &self.routes {
+                    let k = self.route_libraries.of_route(&r.id);
+                    let named = libs.model_routes.contains(&r.id)
+                        || libs.sets.iter().any(|s| s.routes.contains(&r.id));
+                    if named {
+                        continue;
+                    }
+                    match k.checked_sub(1).and_then(|x| libs.sets.get_mut(x)) {
+                        Some(s) => s.routes.push(r.id.clone()),
+                        None => libs.model_routes.push(r.id.clone()),
+                    }
+                }
+            }
             line.set_parameters(p);
             for r in &mut line.routes {
                 if r.parameters.is_none() {
@@ -396,6 +488,9 @@ impl Line {
         self.solver = p.solver;
         self.defaults = p.defaults;
         self.electrical = p.electrical;
+        if self.route_libraries.own != p.library {
+            std::sync::Arc::make_mut(&mut self.route_libraries).own = p.library;
+        }
     }
 
     /// For each section, in order, the routes whose parameters it takes:
@@ -758,7 +853,14 @@ impl Kept {
         use std::hash::Hasher;
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let mut w = HashWrite(&mut h);
-        let _ = write!(w, "{:?}|{:?}|", line.parameters(), line.routes);
+        // C3's question 16: the routes' library sets too.
+        let _ = write!(
+            w,
+            "{:?}|{:?}|{:?}|",
+            line.parameters(),
+            line.routes,
+            line.route_libraries
+        );
         let unrouted = line.structures.iter().any(|s| s.routes.is_empty());
         for s in &line.structures {
             let _ = write!(w, "{}|{:?}|", s.id, s.routes);

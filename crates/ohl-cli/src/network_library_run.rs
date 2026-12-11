@@ -254,6 +254,11 @@ pub enum LibraryCommandArgs {
         /// The release (one kind; default: the latest).
         #[arg(long)]
         release: Option<String>,
+        /// One route's own pins (its library set; O17, C3's question 16):
+        /// cables, structures, insulators; a kind pinned to the line's
+        /// release takes the line's again. Needs --line.
+        #[arg(long, requires = "line")]
+        route: Option<String>,
         /// Show what would change, change nothing.
         #[arg(long)]
         dry_run: bool,
@@ -615,6 +620,7 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
             following,
             kind,
             release,
+            route,
             dry_run,
             database,
             user,
@@ -646,8 +652,18 @@ pub fn run(command: LibraryCommandArgs) -> Result<(), String> {
                     line: code.clone(),
                     rights: me.clone(),
                 })));
-                let plan = plan_pins(&net, &mut s, code, kinds, release.as_deref())
-                    .map_err(|e| format!("line {code}: {e}"))?;
+                let plan = match route.as_deref() {
+                    Some(r) => ohl_store_pg::library::plan_route_pins(
+                        &net,
+                        &mut s,
+                        code,
+                        r,
+                        kinds,
+                        release.as_deref(),
+                    ),
+                    None => plan_pins(&net, &mut s, code, kinds, release.as_deref()),
+                }
+                .map_err(|e| format!("line {code}: {e}"))?;
                 if dry_run {
                     print!("{}", plan.describe());
                     if let Err(why) = check_pin_rights(&me, &plan) {

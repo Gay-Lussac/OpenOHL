@@ -194,7 +194,9 @@ impl Model {
             };
             let (types, cache) = (self.types.as_ref(), &self.resolve_cache);
             let resolve = |s: &ohl_line::Structure| match types {
-                Some((t, i)) => ohl_line::library::resolve_structure(s, t, i, Some(cache)),
+                Some((t, i)) => {
+                    ohl_line::library::resolve_structure_in(stored, s, t, i, Some(cache))
+                }
                 None => Ok(s.clone()),
             };
             let result = crate::in_place::update(

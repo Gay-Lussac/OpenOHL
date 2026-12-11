@@ -129,6 +129,8 @@ fn country_libraries_on_the_server() {
             changes: vec![("cables".into(), "evil.ohlw".into(), Some("x = 1".into()))],
             stale: Default::default(),
             note: String::new(),
+            route: None,
+            entries: Vec::new(),
         },
     )
     .unwrap_err();
@@ -141,6 +143,7 @@ fn country_libraries_on_the_server() {
         Op::UpdateLibraryPins {
             kinds: Vec::new(),
             release: None,
+            route: None,
         },
     )
     .unwrap();
@@ -161,6 +164,7 @@ fn country_libraries_on_the_server() {
         Op::UpdateLibraryPins {
             kinds: Vec::new(),
             release: None,
+            route: None,
         },
     )
     .unwrap_err();
@@ -425,6 +429,7 @@ fn country_libraries_on_the_server() {
     let pins = Op::UpdateLibraryPins {
         kinds: vec!["cables".into()],
         release: None,
+        route: None,
     };
     let e = ask(&dora, 16, &a, "main", pins.clone()).unwrap_err();
     assert!(e.contains("built"), "{e}");
@@ -516,6 +521,7 @@ fn library_pins_in_place_as_the_model_read_again() {
     let pins = Op::UpdateLibraryPins {
         kinds: vec!["cables".into()],
         release: None,
+        route: None,
     };
     let stats = || -> serde_json::Value {
         serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap()).unwrap()
@@ -589,6 +595,163 @@ fn library_pins_in_place_as_the_model_read_again() {
     }
     eprintln!("{in_place} in place, {at_large} at large, {not_kept} not kept (put back)");
     assert!(in_place >= 3 && at_large >= 1 && not_kept >= 1);
+    drop(bob);
+    server.stop();
+    drop(t);
+}
+
+/// O17, C3's question 16: library pins per route. A route pinned to a
+/// release of its own keeps the entries that differ from the model's as
+/// route entries, each **once** naming its routes (two routes pinned
+/// alike share one); a route pinned to the model's release again takes
+/// the model's; the model's pins moving lay the pinned routes' entries
+/// over its files again; the network keeps the routes' pins; a route's
+/// release changing only an entry no element uses goes in place
+/// (question 20's rule). After each step the model as the server keeps
+/// it is compared with the model read again.
+#[test]
+fn library_pins_per_route() {
+    let Some(t) = test_network("pins-per-route", 160) else {
+        return;
+    };
+    let net = Network::connect(&t.url).unwrap();
+    // The model of the most routes.
+    let (a, routes) = t
+        .codes
+        .iter()
+        .map(|c| {
+            let s = Session::open_on(Box::new(net.store(c).unwrap()), c).unwrap();
+            let r: Vec<String> = s.line().routes.iter().map(|r| r.id.clone()).collect();
+            (c.clone(), r)
+        })
+        .max_by_key(|(_, r)| r.len())
+        .unwrap();
+    let file = |drake: &str, spare: &str| wires(drake, spare, 0);
+    let release = |tag: &str, text: String| {
+        lib(
+            &net,
+            "admin",
+            L::PutFile {
+                kind: "cables".into(),
+                file: "acsr.ohlw".into(),
+                text,
+                emergency: true,
+            },
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        lib(
+            &net,
+            "admin",
+            L::Release {
+                kind: "cables".into(),
+                tag: tag.into(),
+                notes: String::new(),
+            },
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    };
+    release("P0", file("1.108 in", "1.108 in"));
+    let server = Server::start_network(local("abcd2352"), net_options(&t.url)).unwrap();
+    let bob = join_network(
+        &server.invitation_for("bob"),
+        "bob",
+        &NetJoin::default(),
+        &mut |_| {},
+    )
+    .unwrap();
+    let pins = |route: Option<&str>, release: Option<&str>| Op::UpdateLibraryPins {
+        kinds: vec!["cables".into()],
+        release: release.map(str::to_owned),
+        route: route.map(str::to_owned),
+    };
+    let stats = || -> serde_json::Value {
+        serde_json::from_str(&server.probe(crate::network::Probe::Stats).unwrap()).unwrap()
+    };
+    let entries = || {
+        Session::open_on(Box::new(net.store(&a).unwrap()), &a)
+            .unwrap()
+            .route_library_entries()
+    };
+    let compare = |step: &str| {
+        server
+            .probe(crate::network::Probe::Compare(a.clone()))
+            .unwrap_or_else(|e| panic!("{step}: {e}"));
+    };
+    let mut id = 1;
+    ask(&bob, id, &a, "main", pins(None, None)).unwrap();
+    compare("the model's pins");
+    release("P1", file("1.109 in", "1.108 in"));
+    let r1 = routes[0].clone();
+    // Route 1 on P1: its wire differs from the model's (P0).
+    id += 1;
+    ask(&bob, id, &a, "main", pins(Some(&r1), None)).unwrap_or_else(|e| panic!("{e}"));
+    compare("route 1 on P1");
+    let e = entries();
+    assert_eq!(e.len(), 1, "{e:?}");
+    assert_eq!(e[0].entry, DRAKE);
+    assert_eq!(e[0].routes, vec![r1.clone()]);
+    assert_eq!(
+        net.route_pins(&a).unwrap()[&r1]["cables"],
+        "P1",
+        "the network keeps the route's pins"
+    );
+    let went: Vec<bool> = serde_json::from_value(stats()["pins_in_place"].clone()).unwrap();
+    assert_eq!(went.last(), Some(&false), "the wire in use changed: at large");
+    let line = Session::open_on(Box::new(net.store(&a).unwrap()), &a)
+        .unwrap()
+        .export();
+    assert_eq!(line.route_libraries.sets.len(), 1);
+    assert_eq!(line.route_libraries.of_route(&r1), 1);
+    if let Some(r2) = routes.get(1).cloned() {
+        // Route 2 pinned alike: the same entry, once, naming both.
+        id += 1;
+        ask(&bob, id, &a, "main", pins(Some(&r2), Some("P1"))).unwrap();
+        compare("route 2 on P1");
+        let e = entries();
+        assert_eq!(e.len(), 1, "stored once: {e:?}");
+        assert_eq!(e[0].routes, vec![r1.clone(), r2.clone()]);
+        // Route 1 back on the model's release: the entry names route 2.
+        id += 1;
+        ask(&bob, id, &a, "main", pins(Some(&r1), Some("P0"))).unwrap();
+        compare("route 1 on P0");
+        let e = entries();
+        assert_eq!(e[0].routes, vec![r2.clone()]);
+        assert!(!net.route_pins(&a).unwrap().contains_key(&r1));
+        // The model's pins on P1: route 2 (P1) is the model's again — no
+        // entry of its own left.
+        id += 1;
+        ask(&bob, id, &a, "main", pins(None, None)).unwrap();
+        compare("the model on P1");
+        assert!(entries().is_empty(), "{:?}", entries());
+        // A release changing only the spare wire (used by nothing): route
+        // 2 moves to it in place.
+        release("P2", file("1.109 in", "1.111 in"));
+        id += 1;
+        ask(&bob, id, &a, "main", pins(Some(&r2), None)).unwrap();
+        compare("route 2 on P2");
+        let e = entries();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert_eq!(e[0].entry, "spare-wire");
+        let went: Vec<bool> = serde_json::from_value(stats()["pins_in_place"].clone()).unwrap();
+        assert_eq!(went.last(), Some(&true), "no entry in use changed: in place");
+    } else {
+        eprintln!("no model of two routes: the steps of two routes left out");
+    }
+    // A kind a route may not pin.
+    id += 1;
+    let e = ask(
+        &bob,
+        id,
+        &a,
+        "main",
+        Op::UpdateLibraryPins {
+            kinds: vec!["weather".into()],
+            release: None,
+            route: Some(r1.clone()),
+        },
+    )
+    .unwrap_err();
+    assert!(e.contains("nothing to update"), "{e}");
     drop(bob);
     server.stop();
     drop(t);

@@ -1296,6 +1296,15 @@ fn project_libraries(
             continue;
         }
         let mut stored = session.library_files(kind).map_err(|e| e.to_string())?;
+        // C3's question 16: the routes' own entries, each in a file of its
+        // own under its qualified id, read with the model's files (not
+        // listed as files of the library windows: [`crate::library`]).
+        let route_files: Vec<(String, String)> = session
+            .engine_library_files(kind)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter(|f| !stored.contains(f))
+            .collect();
         if stored.is_empty() {
             // Its own empty library (saved files go into the project).
             if matches!(kind, "cables" | "structures" | "insulators") {
@@ -1343,7 +1352,7 @@ fn project_libraries(
         }
         let dir = work.join(library_folder(kind));
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        for (name, text) in &stored {
+        for (name, text) in stored.iter().chain(&route_files) {
             if !ohl_session::safe_file_name(name) {
                 return Err(format!("library file \"{name}\": not a plain file name"));
             }

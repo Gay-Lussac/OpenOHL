@@ -320,8 +320,29 @@ impl Line {
     ) -> Result<Line, LineError> {
         let mut line = self.clone();
         let mut kept = cache.and_then(|c| c.kept.lock().ok());
-        for s in &mut line.structures {
-            merge_type(s, structures, insulators, kept.as_deref_mut())?;
+        // C3's question 16: each structure under the library set of its
+        // routes ([`crate::route_libraries`]; not kept in the cache).
+        let of = (!self.route_libraries.sets.is_empty()).then(|| self.structure_routes());
+        let set_of: Vec<usize> = line
+            .structures
+            .iter()
+            .map(|s| of.as_ref().map_or(0, |o| self.structure_library(&s.id, o)))
+            .collect();
+        let mut views = BTreeMap::new();
+        for &k in &set_of {
+            if k != 0 && !views.contains_key(&k) {
+                views.insert(
+                    k,
+                    self.route_libraries
+                        .structure_libraries(k, structures, insulators),
+                );
+            }
+        }
+        for (s, &k) in line.structures.iter_mut().zip(&set_of) {
+            match views.get(&k) {
+                Some((st, ins)) => merge_type(s, st, ins, None)?,
+                None => merge_type(s, structures, insulators, kept.as_deref_mut())?,
+            }
         }
         // Structures no longer in the line forgotten.
         if let Some(m) = kept.as_deref_mut()
@@ -333,8 +354,11 @@ impl Line {
         }
         drop(kept);
 
-        for s in &mut line.structures {
-            library_strings(s, insulators);
+        for (s, &k) in line.structures.iter_mut().zip(&set_of) {
+            match views.get(&k) {
+                Some((_, ins)) => library_strings(s, ins),
+                None => library_strings(s, insulators),
+            }
         }
 
         // The strings' lengths and directions (the type's as placed), their
@@ -766,6 +790,38 @@ pub fn resolve_structure(
     s.take_string_geometry();
     s.place_wires().map_err(LineError::Invalid)?;
     Ok(s)
+}
+
+/// [`resolve_structure`] for structure `s` of `line`: under the library
+/// set of its routes ([`Line::structure_library`], C3's question 16; none
+/// kept in `cache` then), else as [`resolve_structure`].
+///
+/// # Errors
+///
+/// As [`resolve_structure`].
+pub fn resolve_structure_in(
+    line: &Line,
+    s: &crate::Structure,
+    structures: &StructureLibrary,
+    insulators: &InsulatorLibrary,
+    cache: Option<&ResolveCache>,
+) -> Result<crate::Structure, LineError> {
+    if line.route_libraries.sets.is_empty() {
+        return resolve_structure(s, structures, insulators, cache);
+    }
+    let mut on = line.clone();
+    match on.structures.iter_mut().find(|x| x.id == s.id) {
+        Some(x) => *x = s.clone(),
+        None => on.structures.push(s.clone()),
+    }
+    let k = on.structure_library(&s.id, &on.structure_routes());
+    if k == 0 {
+        return resolve_structure(s, structures, insulators, cache);
+    }
+    let (st, ins) = line
+        .route_libraries
+        .structure_libraries(k, structures, insulators);
+    resolve_structure(s, &st, &ins, None)
 }
 
 /// Structures merged with their types by [`Line::resolve_with`], kept by

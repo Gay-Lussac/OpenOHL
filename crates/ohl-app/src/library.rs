@@ -18,6 +18,148 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::model::Sources;
 
+/// The library kind's name of the routes' library sets (`cables`,
+/// `structures`, `insulators`; none: a kind every route takes as the
+/// model does).
+fn route_kind(kind: LibraryKind) -> Option<&'static str> {
+    match kind {
+        LibraryKind::Cables => Some("cables"),
+        LibraryKind::StructureTypes => Some("structures"),
+        LibraryKind::Insulators => Some("insulators"),
+        LibraryKind::WeatherCases | LibraryKind::LoadCases => None,
+    }
+}
+
+/// The lines of the routes' own entries of `kind` (O17, C3's question 16,
+/// decided 2026-12-11: "shared entries should be only one line"): each
+/// entry at one version once — its id, its version, the routes whose
+/// library sets hold it — in the order of their ids; `route`: only those
+/// that route's set holds.
+pub fn route_entry_lines(
+    line: &ohl_line::Line,
+    kind: &str,
+    route: Option<&str>,
+) -> Vec<(String, String, Vec<String>)> {
+    let mut out: std::collections::BTreeMap<(String, String), Vec<String>> = Default::default();
+    for set in &line.route_libraries.sets {
+        if route.is_some_and(|r| !set.routes.iter().any(|x| x == r)) {
+            continue;
+        }
+        for (id, q) in set.entries.get(kind).into_iter().flatten() {
+            let routes = out.entry((id.clone(), q.clone())).or_default();
+            routes.extend(set.routes.iter().cloned());
+            routes.sort();
+            routes.dedup();
+        }
+    }
+    out.into_iter()
+        .map(|((id, q), routes)| {
+            let version = q.rsplit_once("__").map_or(String::new(), |(_, v)| v.to_owned());
+            (id, version, routes)
+        })
+        .collect()
+}
+
+/// The library sets of the routes for `kind`, in the library window (O17,
+/// C3's question 16, decided 2026-12-11: "it should be reachable from the
+/// same menu"): the route chosen, the entries its set holds apart from
+/// the model's files listed above — each entry several routes share on
+/// one line naming them. Nothing shown when every route takes the model's
+/// library.
+fn route_sets_ui(
+    ui: &mut egui::Ui,
+    kind: LibraryKind,
+    line: &ohl_line::Line,
+    route: &mut Option<String>,
+) {
+    let Some(k) = route_kind(kind) else {
+        return;
+    };
+    let libs = &line.route_libraries;
+    if libs.sets.is_empty() {
+        return;
+    }
+    let all = route_entry_lines(line, k, None);
+    let own: usize = libs.sets.iter().map(|s| s.routes.len()).sum();
+    egui::CollapsingHeader::new(format!(
+        "Library sets per route — {own} route{} pinned to releases of {} own, {} entr{} of {kind}          apart from the files above",
+        if own == 1 { "" } else { "s" },
+        if own == 1 { "its" } else { "their" },
+        all.len(),
+        if all.len() == 1 { "y" } else { "ies" },
+        kind = kind.library_name().to_lowercase()
+    ))
+    .id_salt(("route-sets", k))
+    .default_open(true)
+    .show(ui, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Route:");
+            egui::ComboBox::from_id_salt(("route-set-route", k))
+                .selected_text(route.clone().unwrap_or_else(|| "every route".into()))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(route, None, "every route");
+                    for r in &line.routes {
+                        let set = libs.of_route(&r.id);
+                        ui.selectable_value(
+                            route,
+                            Some(r.id.clone()),
+                            format!(
+                                "{} — {}",
+                                r.id,
+                                if set == 0 {
+                                    "the model's library".to_owned()
+                                } else {
+                                    libs.words(set)
+                                }
+                            ),
+                        );
+                    }
+                });
+            ohl_ui::tool_window::question(
+                ui,
+                "A route pinned to releases of its own (Update library pins of a route, on                  the network's server) reads the entries listed here instead of the model's of                  the same id; every other entry it reads from the files above. An entry several                  routes hold at the same version is one line naming them. The model's files                  are edited above; a route's entries move only with its pins.",
+            );
+        });
+        let lines = route_entry_lines(line, k, route.as_deref());
+        if lines.is_empty() {
+            ui.label(
+                egui::RichText::new(match route {
+                    Some(r) => format!("Route {r} reads every entry from the model's files above."),
+                    None => "No entry of this kind differs from the model's.".to_owned(),
+                })
+                .weak(),
+            );
+            return;
+        }
+        egui::Grid::new(("route-set-grid", k))
+            .striped(true)
+            .show(ui, |ui| {
+                ui.strong("Entry");
+                ui.strong("Version");
+                ui.strong("Routes reading it");
+                ui.end_row();
+                for (id, version, routes) in &lines {
+                    ui.label(id);
+                    ui.monospace(version);
+                    ui.label(routes.join(", "));
+                    ui.end_row();
+                }
+            });
+    });
+}
+
+/// Whether `path` is the file of a route's own library entry the engine
+/// reads (`STEM__VERSION12.EXT`, [`ohl_session::country::RouteEntry`]).
+pub fn is_route_entry_file(path: &Path) -> bool {
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    stem.rsplit_once("__").is_some_and(|(_, v)| {
+        v.len() == 12 && v.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
 /// A kind of library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LibraryKind {
@@ -678,6 +820,9 @@ impl LibraryKind {
             at.parent().map(Path::to_path_buf).unwrap_or_default()
         };
         let mut out = ohl_core::files::files_with_extension(&dir, self.extension());
+        // C3's question 16: the files of the routes' own entries are the
+        // engine's (shown as entries per route, not edited as files).
+        out.retain(|p| !is_route_entry_file(p));
         if at.is_file() && !out.contains(&at) {
             out.insert(0, at);
         }
@@ -922,6 +1067,9 @@ pub struct LibraryPage {
     pub form_on: bool,
     /// Load cases: the form's state.
     pub form: crate::load_case_form::Form,
+    /// The route whose library set is listed (O17, C3's question 16;
+    /// none: every route's entries of their own).
+    pub route_set: Option<String>,
 }
 
 /// What the pylon workspace of the structure types page needs from the
@@ -1004,6 +1152,7 @@ impl LibraryPage {
             curve_temperature: None,
             form_on: true,
             form: Default::default(),
+            route_set: None,
         };
         let first = match kind {
             LibraryKind::WeatherCases => sources.weather.clone(),
@@ -1499,6 +1648,9 @@ impl LibraryPage {
             .small()
             .weak(),
         );
+        if let Some(line) = cx.line {
+            route_sets_ui(ui, kind, line, &mut self.route_set);
+        }
         let form = kind == LibraryKind::LoadCases && self.form_on;
         if let Some(e) = &self.error
             && !form
