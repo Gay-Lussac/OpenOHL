@@ -78,6 +78,26 @@ broken wire and the live solve after a move, and at 12 000 pylons. The
 live solve keeps each set's part solved and brings it up to date; a
 section newly exact in a set's part is solved there again.
 
+**The sets and parts kept between edits** (C3's question 19, decided
+2026-12-10): the live solve keeps the line's parameter sets and each
+set's exact sections with the line, found again only when something
+they are made of changed — a route and its own set, a structure's
+routes and the wire sets of its assemblies (where a structure names no
+route, where it and the alignments are), the line's own parameters (the
+calculation options among them), a section's points, a jumper or a
+spacer (`ohl_line::parameters::Kept`: a fingerprint of exactly those,
+compared at each edit). The part itself
+(what solving the exact sections reads: the alignments within 500 m
+depend on where the structures are) is taken again from the line at
+each edit, its alignments found through an index by place of their
+bounds rather than by every alignment for every section (the same
+alignments). Every result stays bit for bit (tested: the live solve
+keeping the sets and parts against the same live solve finding them
+again, over random edits; nothing of the solve changes). Measured: a
+move with two sets costs taking each part's objects again, 1.7 s at
+12 000 pylons and 7.8 s at 50 000
+([performance](../development/performance.md#c3-part-2c-a-command-not-kept-the-sets-and-parts-kept-2026-12-11)).
+
 **Cost:** about one solve of the whole line, plus the sections at the
 sets' borders once per set that reads them, and per solve the line's
 index and its sets (a pass over the line). A line of one set costs
@@ -141,14 +161,48 @@ modelled for), the envelope may miss the mixed state.
   > structure add up; *what makes it safe:* the same parameters on the
   > routes sharing those structures.
 
-- **Electric and magnetic fields:** taken under each section's governing
-  set only, said in the results with the sections named — **NOT ON THE
-  SAFE SIDE** (*left out:* the results under the other sets; *why it can
-  be unsafe:* another route's set may give larger sags there; *what makes
-  it safe:* the same parameters on those routes, or the wire clearances,
-  which check them under each set). The fields take the **line's
-  electrical settings** for every span, said NOT ON THE SAFE SIDE when a
-  route's differ (the envelope per span is C3's question 18, decided, not built yet).
+- **Electric and magnetic fields: the envelope per span** (C3's question
+  18, decided 2026-12-10; `ohl_app::field_envelope`), without a change of
+  the field engine (which takes one line's electrical settings for every
+  span): the field is computed as before (the line's electrical
+  settings, each section's governing set's wires) and **once more per
+  set the line's sections take** besides the line's — on the line
+  preferring that set (`Line::preferring`: its wires for every section
+  whose own routes carry it, its electrical settings for every span), the
+  case solved again under it. Then **per span, cut and volume** (and per
+  given point) the **largest** of the field as before and under each set
+  of the span's own routes is kept (a profile's and a grid's largest
+  value, a cut's largest value, a volume's share of its box at or above
+  its levels), and the outputs taken under another set are named in the
+  results' notes (**conservative**: the field as before is among those
+  compared, also where the line's own set is none of the span's routes').
+  A line of one set computes exactly as before (nothing more runs). Cost:
+  one solve of the case and one field computation more per set.
+  Still left out, each said in the results only where it can happen:
+  > **NOT ON THE SAFE SIDE** (where the sets' electrical settings differ)
+  > — *what is left out:* the field where wires of routes of different
+  > electrical settings both reach a span (routes running near each
+  > other, shared towers) with each route's wires under its own settings
+  > at once — each computation takes one set's for every span; *why it
+  > can be unsafe:* the field there adds up from both, each of which may
+  > be larger under its own route's settings; *what makes it safe:* the
+  > same electrical settings on the routes running near each other.
+
+  > **NOT ON THE SAFE SIDE** (where a section is solved together with a
+  > section of another route's set: a shared assembly, a spacer, a
+  > jumper) — *what is left out:* its wires under the other set (it is
+  > taken under its own routes' sets only); *why it can be unsafe:* they
+  > may sag lower or lie otherwise under it; *what makes it safe:* the
+  > same parameters on those routes, or the wire clearances, which check
+  > such sections under each set.
+
+  Each computation under another set runs exactly the steps (profiles,
+  cuts, volumes, points) that gave outputs as before, so each output is
+  compared with its own; a step failing under a set leaves that set out,
+  said **NOT ON THE SAFE SIDE** in the results (*left out:* every output
+  under that set; *why it can be unsafe:* the field may be larger under
+  its wires and electrical settings; *what makes it safe:* removing the
+  cause the note gives and computing again).
 - **The check windows' own settings** (C3's question 14, decided
   2026-12-10): the Clearances and Clearance zones windows take the
   default values' wind step, vertical band and search margin, and the

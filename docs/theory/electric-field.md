@@ -691,6 +691,21 @@ its own, a charge simulation round every subconductor: [Conductor surface
 gradient](surface-gradient.md). The charges above (one per bundle) give
 the field away from the wires, not at their surface.
 
+## Routes with parameters of their own
+
+*Built 2026-12-11, in active development, not approved yet* (ROADMAP
+O17, C3's question 18). On a line whose routes carry parameter sets of
+their own, the electric field is computed as above and once more per set the line's
+sections take (the line preferring that set: its wires where its routes
+carry it, its electrical settings for every span; the weather case
+solved again under it), and per span, cut and volume the largest of the
+field as before and under each set of the span's own routes is kept and
+named (**conservative**). What this still leaves out is said **NOT ON
+THE SAFE SIDE** in the results, each with what is left out, why it can
+be unsafe and what makes it safe: [Parameters per route — the
+fields](route-parameters.md#sections-on-routes-of-different-parameters-the-worst-kept).
+A line of one set computes exactly as before.
+
 ## The choices and why
 
 | Choice | Why | Effect on the result |

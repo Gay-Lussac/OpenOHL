@@ -68,11 +68,19 @@ first, then the routes' in their order), and:
   results say so, **NOT ON THE SAFE SIDE** (one of them under one
   route's parameters and another under another's at the same time is
   not computed);
-- the **electric and magnetic fields** say which sections are taken under
-  their own routes' set only — **NOT ON THE SAFE SIDE**, with what is
-  left out, why it can be unsafe and what makes it safe (the same
-  parameters on those routes); they also say when a route carries
-  **electrical settings** of its own, which they do not take yet;
+- the **electric and magnetic fields** are computed as before and again
+  under each other set of the routes (the line preferring that set: its
+  wires where its routes carry it, its **electrical settings** for every
+  span; the weather case solved again for it), and keep, per span, cut
+  and volume (and per given point), the **largest** of the field as
+  before and under each set of the span's own routes; the results' notes
+  name the outputs taken under another set. A run costs one more solve
+  and field computation per set. They still say, **NOT ON THE SAFE
+  SIDE**, where routes of different electrical settings may both reach a
+  span (each computation takes one set's settings for every span) and
+  where a section is solved together with one of another route's set
+  (its wires taken under its own routes' sets only), with what is left
+  out, why it can be unsafe and what makes it safe;
 - the **Clearances** and **Clearance zones** windows take their own
   settings among the default values — the wind step, the vertical band
   and the search margin, the zones' width and depth — as the **finest**
