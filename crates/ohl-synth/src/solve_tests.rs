@@ -1633,7 +1633,10 @@ fn digest(text: &str) -> String {
 /// as the one-model measures) solved in its first weather case from
 /// scratch (every memo forgotten: as when a model is opened; the jumpers
 /// cut), again with the memos kept (the cuts kept), and a third time from
-/// scratch; the first solve's digest. One line per figure.
+/// scratch; the first solve's digest. Then `OHL_BENCH_ALONE` jumpers
+/// (50 by default) solved one at a time on their own, inside and outside
+/// the line's lookups (`OHL_BENCH_ONLY_ALONE`: that alone). One line per
+/// figure.
 ///
 /// ```bash
 /// OHL_BENCH_PYLONS=12000 cargo test --profile bench-fast -p ohl-synth \
@@ -1644,11 +1647,26 @@ fn digest(text: &str) -> String {
 fn opening_solve_benchmark() {
     let lib = cables();
     let examples = [
-        ("examples/synthetic-line/synthetic-line.ohl.json", "examples/synthetic-line/weather-cases.ohlwc"),
-        ("examples/synthetic-line/synthetic-line-typed.ohl.json", "examples/synthetic-line/weather-cases.ohlwc"),
-        ("examples/synthetic-line/crossing-line.ohl.json", "examples/synthetic-line/weather-cases.ohlwc"),
-        ("examples/lightning/shielded-line.ohl.json", "examples/lightning/weather-cases.ohlwc"),
-        ("examples/electrical/double-circuit.ohl.json", "examples/synthetic-line/weather-cases.ohlwc"),
+        (
+            "examples/synthetic-line/synthetic-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/synthetic-line-typed.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/synthetic-line/crossing-line.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
+        (
+            "examples/lightning/shielded-line.ohl.json",
+            "examples/lightning/weather-cases.ohlwc",
+        ),
+        (
+            "examples/electrical/double-circuit.ohl.json",
+            "examples/synthetic-line/weather-cases.ohlwc",
+        ),
     ];
     for (file, cases) in examples {
         let t = Instant::now();
@@ -1689,7 +1707,13 @@ fn opening_solve_benchmark() {
         t.elapsed().as_secs_f64()
     );
     let case = weather(0);
-    for run in ["from scratch", "cuts kept", "from scratch again"] {
+    // (OHL_BENCH_ONLY_ALONE: the one jumper on its own alone, below.)
+    let runs = if std::env::var_os("OHL_BENCH_ONLY_ALONE").is_some() {
+        &[][..]
+    } else {
+        &["from scratch", "cuts kept", "from scratch again"][..]
+    };
+    for &run in runs {
         if run != "cuts kept" {
             ohl_line::solve::forget_solves();
         }
@@ -1708,7 +1732,15 @@ fn opening_solve_benchmark() {
     // the sections' search alone.
     let solved = SolvedLine::solve(&line, &lib, &case);
     let shapes = solved.shapes(&line);
-    let some: Vec<&ohl_line::Jumper> = line.jumpers.iter().step_by(line.jumpers.len().div_ceil(200).max(1)).collect();
+    let alone: usize = std::env::var("OHL_BENCH_ALONE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50);
+    let some: Vec<&ohl_line::Jumper> = line
+        .jumpers
+        .iter()
+        .step_by(line.jumpers.len().div_ceil(alone.max(1)).max(1))
+        .collect();
     let one = |j: &ohl_line::Jumper| {
         let _ = ohl_line::jumper::solve_one_jumper(&line, &lib, &case, &shapes, j);
     };
@@ -1800,7 +1832,10 @@ fn a_jumper_edit_leaves_no_trace_in_the_other_jumpers_cuts() {
     let base_again = text_of(&base);
     ohl_line::solve::forget_solves();
     let edited_scratch = text_of(&edited);
-    assert!(edited_fresh == edited_scratch, "a fresh solve after the edit");
+    assert!(
+        edited_fresh == edited_scratch,
+        "a fresh solve after the edit"
+    );
     assert!(text(&edited, &live) == edited_scratch, "the live solve");
     assert!(base_again == base_scratch, "the line before, solved again");
     assert!(edited_scratch != base_scratch);
