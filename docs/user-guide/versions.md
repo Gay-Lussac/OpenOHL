@@ -148,8 +148,9 @@ and deleted by admins (`--delete --confirm`).
 
 *Built 2026-12-11, in active development (not approved yet); the first
 part of the versions per route (roadmap O17). Branches over routes are
-[below](#branches-over-routes); the desktop app's windows for both come
-later; the history of the whole line above works as before.*
+[below](#branches-over-routes); in the desktop app both are on the
+[Routes page](#the-routes-page); the history of the whole line above
+works as before.*
 
 Each **route** of the project keeps a history of its own beside the
 history of the whole line. Every commit, merge or revert makes a **route
@@ -195,8 +196,9 @@ only); from then on an earlier version refuses the project.
 ## Branches over routes
 
 *Built 2026-12-11, in active development (not approved yet); the second
-part of the versions per route (roadmap O17). On the command line only for
-now; the desktop app's windows come later.*
+part of the versions per route (roadmap O17). On the command line and, in
+the desktop app, on the [Routes page](#the-routes-page) of the version
+window.*
 
 A **branch over routes** is the work on some routes of the line: it names
 the **routes it covers** — where it is edited — and goes back into the
@@ -381,6 +383,10 @@ one.
   window shows what the merge changes and the conflicts to settle, as the
   Merge page does.
 - **Rights** (admins): grants listed, revoked, made.
+- **Routes**: each route's history, its tags and the snapshots; the
+  branches over routes — made, widened and narrowed, merged into the
+  routes' mains all at once or by merge group, brought in, kept as a
+  stage, compared ([below](#the-routes-page)).
 
 Each project line has its own library files (a new line starts with
 those of the line it is made from): a library changed on one line leaves
@@ -397,7 +403,7 @@ again.
 **Revisions, tags and reviews: user guide ↗** (the section of the page
 shown), then where you are — *On project line* ***name*** *at* ***revision***
 (or *no revision yet*), *— nothing to commit* or *— uncommitted:* what —
-and **Refresh** (read the history again). Then the five pages. Nothing in
+and **Refresh** (read the history again). Then the six pages. Nothing in
 this window is computed but the **Engineering impact**; what each button
 writes into the project file is said in its row. It needs a project file
 (`.ohl`).
@@ -445,6 +451,52 @@ writes into the project file is said in its row. It needs a project file
 |---|---|
 | the grants (id, who, what, note), **Revoke** (admins) | Users without grants edit what their role allows; a user or role with grants edits only what one of them covers; admins are never limited ([Who may edit what](#who-may-edit-what)). |
 | **Who** (a user, *role:viewer*, *role:designer*), **kinds** (meta, route, alignment, alignment_point, structure, section, jumper, library), objects (*T12, structure:T13*; empty: any), area (*X,Y; X,Y; X,Y*; empty: anywhere), note, **Grant** (admins) | Makes a grant. An area that does not read is said in red and **Grant** is greyed out. |
+
+#### The Routes page
+
+*Built 2026-12-11, in active development (not approved yet).* What the
+command line's `route-history`, `route-tag`, `snapshot`, `check-routes`
+and `route-branch` do ([Route histories](#route-histories), [Branches
+over routes](#branches-over-routes)), in two parts chosen at the top of
+the page: **Route histories** and **Branches over routes**. Every button
+that changes the project is one operation of the project file (the
+operation log lists it); joined to a server the page only reads (route
+tags, snapshots and branches over routes are worked on in a project file
+for now). A project written by an earlier version and opened read-only
+keeps no route histories: the page says so in red.
+
+![The Routes page, its part Route histories: the routes main and branch and the model's own history, each with its main's revision, its tags and History; route main's revisions with Objects and edits and Tag…; the snapshots with the name and note fields and Take a snapshot; Check the route histories](../images/project/versions-the-routes-page.png)
+
+**Route histories**
+
+| Control | What it does, and what is kept |
+|---|---|
+| **Routes** (a row each: route, its name, its main's revision, its tags, **History**) | Every route of the line (a route only in the histories says *not in the line now*) and **model**, the model's own history (library files, the line's settings). **History** lists that route's revisions below. Nothing is changed. |
+| **Revisions of route *name*** (*n*; the newest 300 shown) | Newest first: ○ a route revision (on hover: the revision of the whole line it is in), ◎ a merge (on hover: its second parent, the branch's revision of the route), its tags, time, author, message. **Objects and edits**: what the revision changed on the route — *added*, *joined* (on the route now, on another before), *changed*, *left* (on other routes only now), *deleted* — and the edits it holds (the operation log's entries), in a box with **Close**. **Tag…**: the route's tag at that revision (below). |
+| the tag's name (*issued for construction*), note, **Tag**, **Cancel** | Names that revision of the route for good; read back as `ROUTE:TAG`. Made by who may edit the route (a designer, and only on the routes of their working set if they have one); refused for a name the route has already, `main`, or with a `:`. |
+| **Snapshots** (*n*: name, time, by, routes — each route's revision on hover — note) | A snapshot names every route's main at one moment; a tag of the whole line makes one of its name. |
+| name (*before the works*), note, **Take a snapshot** | Admins: every route's main now, under that name. Greyed out for others. |
+| **Check the route histories** | Rebuilds every revision of the whole line from its route revisions and says whether each one equals it, to the bit (*n revision(s) rebuilt from m route revision(s): each equal, to the bit*, or the problems in red). Nothing is changed; on a big project it takes a while. |
+
+![The Routes page, its part Branches over routes: the branches works on branch and alternative with their state, routes covered and maker; New branch with its name, the routes to tick, from and what the work is; branch works on branch chosen — what it changed on route branch, its overlap with alternative, Work on it, Widen, Narrow, Merge all at once…, Bring in…, Keep as a stage, Drop, Compare with; its merge previewed: no conflict, what it changes, Merge and Cancel](../images/project/versions-routes-branches.png)
+
+**Branches over routes**
+
+| Control | What it does, and what is kept |
+|---|---|
+| **Branches over routes** (*n*: a row each — branch, state, the routes it covers and reaches, by, what the work is) | Click a branch's name to choose it (below). Its state: *open*, *kept as a stage*, *merged* or *dropped*, and *a stage of …* when it was made from another branch. |
+| **New branch** name, the routes to tick, **from** (typed, or ▾: the project lines, tags and branches over routes), *what the work is*, **Make the branch** | Makes a branch over the routes ticked, from *main* (the routes' mains now), a tag or a revision, or another branch over routes (a stage of it: its last commit, which must have no uncommitted change). It is a project line of its own; you keep working on yours. Greyed out until it has a name and a route. |
+| the branch chosen: its heading, *Covers …; started at revision …*, *Merged already*, *Reaches …* | Who made it, what the work is, where it started (or was last brought in), the routes it changed without covering them (through towers it shares with them). *Changes not committed* in red: only committed work is counted and merged. |
+| the table route, added, changed, deleted, library files | What it changed on each route since it started, and *its main moved on: bring in* where the route's main has changed since. |
+| *Merge group: …*, *Overlaps with …* | Routes sharing an object it changed go together into the mains (the model's own history goes with every route). An overlap with another open branch — the same object changed, an object one deletes that the other's changed objects name, structures added within 1 m — is told, never blocking. |
+| **Work on it** | Your edits go to the branch from now on (edit it as any project line, then commit). |
+| route ▾ **Widen**, route ▾ **Narrow** | Its maker or an admin: the branch covers one more route, or one less (refused when it changed that route, and for its last one). |
+| **Merge all at once…**, **Merge *route + route*…** (one per merge group, when there are several) | From the main line (else greyed out, and **Work on main** is offered): shows the merge below — **Into the mains of …**, the conflicts to settle (*keep this line's* / *take branch's*, **Show**), what it changes in main, **Engineering impact**. |
+| the message field, **Merge**, **Cancel** | **Merge** (greyed out until every conflict is settled, main has no uncommitted change and the merged line is valid) writes **one change**: a revision of the main line and a revision of each route it changes, the branch's revision of the route as its second parent. All at once, the branch is *merged*; one group, its routes leave the branch and the others stay open. A refusal is said (*Not applied: …*) and your choices are kept. **Cancel** changes nothing. |
+| **Bring in…**, then **Bring in** | While you work on the branch: the mains' changes since it started (a stage: its parent's) come in, its conflicts settled as above; its routes then start again from there. |
+| **Keep as a stage**, **Open again**, **Drop** | Its maker or an admin. A stage is compared and drawn but never merged (a temporary by-pass for the building time); a dropped branch keeps its project line until it is deleted. A merged branch stays merged. |
+| tag name (*by-pass built*), **Close the stage** | A stage built: its last revision tagged with that name, the branch dropped. |
+| **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. |
 
 ### Merge a review and Revert a revision
 

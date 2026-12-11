@@ -12954,6 +12954,46 @@ or three, L four or more. The phases, in order:
             joins every merge group: a branch that changed it is merged
             all at once (on the safe side)? — **Recommended:** keep until
             R3 can tell which routes use a changed library entry.
+        **Decision (2026-12-11):** "Unless it's very critical go ahead
+        with recommendations" — questions 21–27 as recommended: 21 and 24
+        with R3; 22 and 23 next; 25 the next part; 26 accepted; 27 kept
+        until R3.
+        **Built 2026-12-11** (R2's second part; in active development, not
+        approved yet;
+        [decision log](docs/development/decisions.md#2026-12-11-built-r2s-second-part-the-routes-page-and-questions-2223-o17)):
+        25. The **Routes** page of the Versions window
+            ([user guide](docs/user-guide/versions.md#the-routes-page)):
+            route histories (each route's main, history, tags, the
+            objects and edits of a route revision, a route's tag, the
+            snapshots, the check) and branches over routes (made,
+            widened, narrowed, merged all at once or by group with the
+            conflicts settled as every merge's, brought in, kept as a
+            stage, closed with a tag, dropped, compared; what each
+            changed and reaches, its groups and overlaps), through nine
+            new project operations (additive, protocol 4 kept) calling the
+            functions the command line calls; on a network's server those
+            operations are refused until R4 and R5, and the page only
+            reads there.
+        22. The flat trees made from the line's tree index (each object's
+            value hash kept with its JSON; the text written directly,
+            the same bytes; its hash kept until an object changes; a
+            commit writes the blobs its parent's tree lacks): **Built 2026-12-11**: in a project file the merge of 100
+            changes over three routes at 12 000 pylons takes 0.46 s (p50,
+            two runs; 3.1–3.2 s before; the 0.5 s target met), its plan
+            73 ms (1.0 s), the largest memory 4.4 GB (7.9 GB); the same
+            trees, revisions and ids (tested).
+        23. A line made from a revision the main line is at shares its JSON
+            and starts from a copy of its tree index: **Built 2026-12-11**: the branch is made in 0.33 s (2.2–2.3 s
+            in a project file, 0.95 s with split trees before) and its
+            first commit takes 0.66 s with split trees (1.5 s before),
+            0.91 s in a project file (2.3–2.4 s).
+        **Open question (R2's second part, 2026-12-11)**, with a
+        recommendation:
+        28. The nine new project operations are refused by a network's
+            server (and the Routes page only reads when joined) until R4's
+            rights on branches and R5's server part: kept so? —
+            **Recommended:** yes; R4 decides who may make, widen and merge
+            a branch over routes, R5 sends them.
       - [ ] R3 What this branch changes (M): the page from the rows, its
         updates, impact and checks on demand, HTML and JSON; the targets of
         item 5.

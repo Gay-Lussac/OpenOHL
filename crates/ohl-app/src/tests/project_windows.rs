@@ -628,7 +628,12 @@ fn project_windows_rendered_for_review() {
         let mut h = build(&name);
         {
             let r = h.state_mut().ready().unwrap();
-            history(r);
+            if page == crate::versions::Page::Routes {
+                super::routes_page::route_work(r);
+                r.versions.routes.show_route("main");
+            } else {
+                history(r);
+            }
             r.versions.show_page(page);
         }
         h.run_steps(8);
@@ -639,6 +644,24 @@ fn project_windows_rendered_for_review() {
             h.run_steps(8);
         }
         save(&mut h, &dir, &name, crate::versions::TITLE);
+    }
+    // The Routes page's branches over routes: a branch chosen, its merge
+    // previewed.
+    if wanted("versions-routes-branches") {
+        let mut h = build("versions-routes-branches");
+        {
+            let r = h.state_mut().ready().unwrap();
+            super::routes_page::route_work(r);
+            r.versions.show_page(crate::versions::Page::Routes);
+            r.versions.routes.show_branch("works on branch", true);
+        }
+        h.run_steps(8);
+        save(
+            &mut h,
+            &dir,
+            "versions-routes-branches",
+            crate::versions::TITLE,
+        );
     }
     // The Plugin manager's two questions.
     for (name, title) in [

@@ -8,6 +8,70 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-11 (built: R2's second part, the Routes page and questions 22–23; O17)
+
+**Decision (2026-12-11):** "Unless it's very critical go ahead with
+recommendations" — R2's open questions 21–27
+([below](#2026-12-11-built-r2-of-the-versions-per-route-branches-over-routes-o17))
+as recommended: 21 (the routes a branch does not cover read live) and 24
+(the overlap index) with R3; 22 and 23 next; 25 (the desktop app's
+windows) the next part; 26 accepted (route histories derived again give
+a merge by group's route revisions one parent); 27 kept until R3 (the
+model's own history joins every merge group).
+
+Built, in active development, not approved yet (ROADMAP O17, R2):
+
+- **Question 25, the Routes page** of the Versions window
+  ([user guide](../user-guide/versions.md#the-routes-page)): two parts,
+  Route histories (each route's main, its revisions with their objects
+  and edits, a route's tag at any of its revisions, the snapshots and
+  Take a snapshot, Check the route histories) and Branches over routes
+  (the branches with their state, routes covered and reached; New
+  branch; for the branch chosen what it changed per route, its merge
+  groups and overlaps, Work on it, Widen, Narrow, Merge all at once or
+  by group, Bring in, Keep as a stage, Open again, Drop, Close the stage,
+  Compare). A merge and a bring-in are previewed and settled as every
+  merge in the app (the conflicts in readable terms, the choices kept
+  through a refusal). Every change is one of nine new project operations
+  (`tag_route`, `take_snapshot`, `create_route_branch`,
+  `widen_route_branch`, `narrow_route_branch`, `set_route_branch_state`,
+  `close_stage`, `merge_route_branch`, `bring_in_route_branch`; additive,
+  protocol 4 kept) calling the session functions the command line calls;
+  a network's server refuses them until rights on branches (R4) and its
+  own part (R5) are built, and joined to one the page only reads.
+- **Question 22**: the "changes not committed" check and the commit in a
+  project file made from the line's tree index, as with split trees (no
+  format change): each object's value hash kept with the JSON it was
+  taken from, the flat tree's text written directly (byte for byte the
+  canonical JSON of before, tested with escapes), its hash kept until an
+  object changes; a commit writes the blobs of the objects its first
+  parent's tree does not list. Tested: the trees, their hashes and texts,
+  the revisions' ids and the blobs stored are those of the states, after
+  edits, undo and redo, a library file, a new line and reopening. At
+  12 000 pylons in a project file a merge of 100 changes over three
+  routes takes 461–462 ms (p50 of 5, two runs; 3 105–3 183 ms before,
+  the 0.5 s target met), its plan 73 ms (1 009–1 040 ms), the largest
+  memory 4.4 GB (7.9 GB)
+  ([performance](performance.md#versions-per-route-r2s-second-part-questions-22-and-23-2026-12-11)).
+- **Question 23**: a line made from a revision the main line (or the line
+  worked on) is at, with no change not committed, shares that line's
+  JSON and starts from a copy of its tree index (it was made from the
+  revision's blobs, hashed again at its first commit). The branch over
+  routes made in 327–330 ms (2 213–2 287 ms in a project file, 946–958 ms
+  with split trees before); its first commit 658–664 ms with split trees
+  (1 477–1 499 ms), 907–919 ms in a project file (2 307–2 396 ms). The
+  first commit of a project, which writes every object, is as before
+  (4.0–4.5 s).
+
+**Open questions (R2's second part, 2026-12-11)**, each with a
+recommendation:
+
+28. The nine new project operations are refused by a network's server
+    (and the Routes page only reads when joined) until R4's rights on
+    branches and R5's server part: kept so? — **Recommended:** yes; R4
+    decides who may make, widen and merge a branch over routes, R5 sends
+    them.
+
 ## 2026-12-11 (measured: C3 part 2e, the cases solved afresh after a parameter change, not kept; O17)
 
 - **Decision (2026-12-11):** "Unless it's very critical go ahead with

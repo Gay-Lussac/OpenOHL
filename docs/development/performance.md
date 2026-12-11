@@ -2372,6 +2372,43 @@ load 12–28.)
   way (a jumper's cut length kept under a key without the other jumpers on
   its end sections, question 21's recommendation 2).
 
+## Versions per route, R2's second part: questions 22 and 23 (2026-12-11)
+
+R2's questions 22 and 23 ([decision log](decisions.md#2026-12-11-built-r2s-second-part-the-routes-page-and-questions-2223-o17);
+built, in active development, not approved yet): in a project file the
+"changes not committed" check and the commit made from the line's tree
+index (flat trees, the same bytes), and a line made from a revision the
+main line is at started from the main line's JSON and index. Build
+profile `bench-fast`, Apple M-series, the 12 000-pylon synthetic country
+of R1 (109 088 objects), `ohl project bench-route-merge FILE --user synth
+--rounds 5 [--flat]` on a copy of its project file (the merge of R2 as
+measured [below](#versions-per-route-r2-branches-over-routes-and-r1s-questions-1920-2026-12-11):
+a branch over three routes, 100 structures moved and committed, 10 of a
+fourth route moved on main, merged all at once, 122 objects merged). The
+program of before (R2's merge) and the new one run in turn, twice each,
+load 1.5–5:
+
+| Measure (p50 of 5; two runs) | Flat trees before | Flat trees after | Split trees before | Split trees after |
+|---|---|---|---|---|
+| **The merge** | 3 183 / 3 105 ms | **462 / 461 ms** | 216 / 217 ms | 220 / 219 ms |
+| … its plan | 1 040 / 1 009 ms | 73 / 73 ms | 71 / 72 ms | 73 / 73 ms |
+| The branch made | 2 287 / 2 213 ms | 330 / 327 ms | 958 / 946 ms | 330 / 329 ms |
+| **The branch's first commit** | 2 396 / 2 307 ms | 919 / 907 ms | 1 499 / 1 477 ms | **664 / 658 ms** |
+| The project's first commit (every object written) | 4 445 / 4 315 ms | 3 987 / 3 962 ms | 4 540 / 4 403 ms | 4 454 / 4 400 ms |
+| The largest memory of the run | 7.9 GB | 4.4 GB | 4.2 GB | 4.2 GB |
+
+- The plan's target for the merge (≤ 0.5 s) is met in a project file
+  too. Its plan no longer hashes the whole state: whether the branch's
+  line has changes not committed is the tree hash the index keeps.
+- The branch is made from the main line's JSON and index (no blob read,
+  nothing hashed); its first commit hashes only what it changed. What is
+  left of it is writing the tree (flat: the whole list; split: the nodes
+  that changed) and the route histories.
+- The same trees, revisions and ids as before (tested:
+  `flat_trees_through_the_index_are_the_states`,
+  `flat_tree_text_is_its_jsons`), and the merge over routes still gives
+  the whole line's merge on 1 000 random seeds with flat and split trees.
+
 ## Versions per route, R2: branches over routes, and R1's questions 19–20 (2026-12-11)
 
 R2 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r2-of-the-versions-per-route-branches-over-routes-o17);
