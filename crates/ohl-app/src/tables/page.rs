@@ -433,7 +433,7 @@ pub enum ColorCell {
 /// What a table asks of the application.
 pub enum TableAction {
     /// Make these changes.
-    Apply(Changes),
+    Apply(Box<Changes>),
     /// Select these objects (one, or a conductor path's or circuit's
     /// spans and jumpers: [`TableKind::row_targets`]).
     Select(Vec<Selection>),
@@ -1121,10 +1121,10 @@ impl TablePage {
                     match crate::editors::new_route(stored, &name, &name) {
                         Ok((what, command)) => {
                             self.new_route.clear();
-                            asks.action = Some(TableAction::Apply(Changes {
+                            asks.action = Some(TableAction::Apply(Box::new(Changes {
                                 commands: vec![(what, command)],
                                 ..Changes::default()
-                            }));
+                            })));
                         }
                         Err(e) => self.message = Some((e, true)),
                     }
@@ -1184,7 +1184,7 @@ impl TablePage {
         } = *cx;
         if asks.apply {
             match self.prepare(kind, model, case, asks.confirmed) {
-                Ok(Some(c)) => asks.action = Some(TableAction::Apply(c)),
+                Ok(Some(c)) => asks.action = Some(TableAction::Apply(Box::new(c))),
                 Ok(None) => {}
                 Err(e) => self.message = Some((e, true)),
             }
@@ -1947,10 +1947,10 @@ fn go_button(ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, row: &Row) {
                 .clicked()
             {
                 if let Ok(command) = crate::editors::reverse_command(stored, &row.key) {
-                    asks.action = Some(TableAction::Apply(Changes {
+                    asks.action = Some(TableAction::Apply(Box::new(Changes {
                         commands: vec![command],
                         ..Changes::default()
-                    }));
+                    })));
                 }
                 ui.close();
             }
