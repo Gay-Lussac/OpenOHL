@@ -32,6 +32,8 @@ pub struct PlanView {
     scale: f64,
     /// Clearance violations to mark (points on the wires).
     pub marks: Vec<[f64; 3]>,
+    /// What the On span window would add, where (display only).
+    pub ghost: crate::span_tool::Ghost,
     /// The check that found them is out of date: drawn dimmed.
     pub marks_stale: bool,
     /// What Checks › Vegetation found.
@@ -917,6 +919,29 @@ impl PlanView {
             crate::loads::paint_usage_legend(painter, rect, model.usage_out_of_date);
         }
         self.measure.paint(painter, &|p| Some(to_screen(p)), None);
+        paint_ghost(painter, &self.ghost, &|p| Some(to_screen(p)));
+    }
+}
+
+/// What the On span window would add, where (light blue): its places as
+/// rings, a spread's stretch; `to_screen` none: off this view.
+pub(crate) fn paint_ghost(
+    painter: &egui::Painter,
+    ghost: &crate::span_tool::Ghost,
+    to_screen: &dyn Fn([f64; 3]) -> Option<egui::Pos2>,
+) {
+    if ghost.is_empty() {
+        return;
+    }
+    let [r, g, b, _] = crate::scene::GHOST_COLOR;
+    let c = egui::Color32::from_rgb(r, g, b);
+    let stretch: Vec<egui::Pos2> = ghost.stretch.iter().filter_map(|p| to_screen(*p)).collect();
+    if stretch.len() > 1 {
+        painter.add(egui::Shape::line(stretch, egui::Stroke::new(4.0, c)));
+    }
+    for p in ghost.points.iter().filter_map(|p| to_screen(*p)) {
+        painter.circle_stroke(p, 7.0, egui::Stroke::new(2.5, c));
+        painter.circle_filled(p, 2.5, c);
     }
 }
 

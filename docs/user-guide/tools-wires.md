@@ -205,6 +205,40 @@ For an **object** ([The objects](../theory/line-objects.md#the-objects)):
 | **clamp length** (clamp (either)) | m | 0 | 0 – 5 | The length of the clamp: the wire is straight through it. |
 | **Apply** (Enter) / **Cancel** (Escape) | — | — | refused, with the reason, while a value is wrong | One step, however many points it adds. |
 
+**Where it goes — before it is added**
+
+While the window is open, what it would add is drawn where it goes, and
+moves as you type or drag its place, switch point / object / spread or
+tick regular spacing:
+
+- in the **3D view** (and the cross-section panels): a light blue dot on
+  the wire at each place, with a thin light blue line straight down to
+  the ground under it; a spread's stretch of the wire in light blue;
+- in the **plan** and the **profile**: a light blue ring at each place
+  (the profile: one alignment shown), a spread's stretch.
+
+At most the first 200 regular places are drawn. Under the fields,
+**Where it goes** says, for the place (*at*; *first* and *last*, or a
+spread's *start* and *end*):
+
+| Line | What it says |
+|---|---|
+| **along the wire** | The length of wire from the span's back end (the back structure's clamp; a jumper's first end) to the place, and from the place to the ahead end, m. |
+| **horizontally** | The horizontal distance from each end, m (as the place is given by *distance*). |
+| **st.** | The place's station, as the alignment shows it (a span whose structures stand on one alignment). |
+| **above the ground** | The wire's height above the ground straight under the place, m (where the ground is known). |
+
+**This is display only.** It is read off the wire as it is solved now, in
+the weather case shown, *without* what you are adding: nothing is solved
+again while you choose, and the window says so. The wire's shape with the
+object's weight, ice and wind there — the sag it adds under it, so the
+clearance there — is solved when it is added (**Apply**). To see that
+effect, add it, then [measure](tools-measure.md) there or look at the
+clearances (Undo takes it back). Where the wire is not solved in the case
+shown, nothing is drawn and the window says so.
+
+![The On span window's place drawn on the wire before it is added: a light blue dot on the span, a thin line down to the ground, and the window's Where it goes lines](../images/tools/on-span-drawn.png)
+
 **Good to know**
 
 - The objects are drawn on the wires by their shape; a bare point as a

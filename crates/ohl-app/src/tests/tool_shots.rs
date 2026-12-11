@@ -388,7 +388,9 @@ fn tool_windows_rendered_for_review() {
 /// What the tools draw in the 3D view while they are used, as PNGs in
 /// `OHL_RENDER_PNG` (made as `USER=tester`; `OHL_RENDER_ONLY` as above):
 /// `add-jumper-drawn.png`, a jumper's two ends picked, drawn as String
-/// wire's points while its window is open (decided 2026-12-11). The 3D view cut out around what is drawn, the
+/// wire's points while its window is open; `on-span-drawn.png`, the On
+/// span window's place drawn on the wire, a line down to the ground
+/// (decided 2026-12-11). The 3D view cut out around what is drawn, the
 /// window beside it.
 #[test]
 fn tools_drawn_in_3d_rendered_for_review() {
@@ -401,12 +403,35 @@ fn tools_drawn_in_3d_rendered_for_review() {
     let dir = PathBuf::from(dir);
     let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
     type Open = fn(&mut Harness<'_, App>) -> (Vec<[f64; 3]>, f64, &'static str);
-    let shots: [(&str, Open); 1] = [
+    let shots: [(&str, Open); 2] = [
         ("add-jumper-drawn", |h| {
             use_tool(h, Tool::AddJumper, string_at("T5", 1), None);
             use_tool(h, Tool::AddJumper, string_at("T5", 11), None);
             let r = h.state_mut().ready().unwrap();
             (r.view3d.draft.clone(), 26.0, "New jumper")
+        }),
+        ("on-span-drawn", |h| {
+            let points = {
+                let r = h.state_mut().ready().unwrap();
+                r.model.shape("S1", r.case).unwrap().spans[1].points.clone()
+            };
+            let on = crate::scene::at_fraction(&points, 0.35).unwrap();
+            let r = h.state_mut().ready().unwrap();
+            r.hotbar.hold(Tool::OnSpan);
+            r.use_tool(crate::selection::Use {
+                target: Selection::Span {
+                    section: "S1".into(),
+                    span: 1,
+                },
+                at: Some(on),
+                on: Some(on),
+            });
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let g = &r.view3d.ghost;
+            let mut around = g.points.clone();
+            around.extend(g.drops.iter().map(|d| d[1]));
+            (around, 45.0, "On span")
         }),
     ];
     for (name, open) in shots {

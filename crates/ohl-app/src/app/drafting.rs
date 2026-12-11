@@ -76,14 +76,33 @@ impl Ready {
         changed
     }
 
+    /// What the On span window would add, drawn where it goes (each frame:
+    /// its place typed or dragged, its window opened or closed; decided
+    /// 2026-12-11) in the 3D view, the plan and the profile — on the wire
+    /// as solved in the case shown, nothing solved again.
+    /// Whether it changed.
+    pub(super) fn sync_on_span_ghost(&mut self) -> bool {
+        let ghost = match &self.editor {
+            Some(crate::editors::Form::Span(f)) => f.ghost(&self.model, self.case),
+            _ => crate::span_tool::Ghost::default(),
+        };
+        let changed = ghost != self.view3d.ghost;
+        if changed {
+            self.view3d.ghost.clone_from(&ghost);
+            self.view3d.dirty.insert(Layer::Draft);
+            self.plan.ghost.clone_from(&ghost);
+            self.profile.ghost = ghost;
+        }
+        changed
+    }
+
     /// Add jumper, Backspace: the last suspension string clicked taken
     /// back, else its first end (the jumper given up).
     pub(super) fn jumper_back(&mut self) {
         if let Some((s, w)) = self.jumper_via.pop() {
-            let from = self
-                .jumper_from
-                .as_ref()
-                .map_or(String::new(), |p| format!(" from {} set {}", p.structure, p.set));
+            let from = self.jumper_from.as_ref().map_or(String::new(), |p| {
+                format!(" from {} set {}", p.structure, p.set)
+            });
             self.status = Some((
                 format!(
                     "Add jumper{from}: {s} {w} taken back — click the suspension strings it passes through, then the other end"

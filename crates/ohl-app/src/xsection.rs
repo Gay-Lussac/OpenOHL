@@ -947,6 +947,7 @@ fn take_overlays(view: &mut View3d, main: &View3d, layers: &HashSet<Layer>) {
     if layers.contains(&Layer::Draft) {
         view.draft.clone_from(&main.draft);
         view.removed.clone_from(&main.removed);
+        view.ghost.clone_from(&main.ghost);
     }
     if layers.contains(&Layer::GroundLines) {
         view.ground_lines.clone_from(&main.ground_lines);

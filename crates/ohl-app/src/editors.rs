@@ -627,7 +627,7 @@ impl Form {
             }
             Form::Alignment(f) => alignment_ui(ui, f, model),
             Form::Jumper(f) => jumper_ui(ui, f, model),
-            Form::Span(f) => crate::span_tool::span_ui(ui, f),
+            Form::Span(f) => crate::span_tool::span_ui(ui, f, model, case),
             Form::Spacer(f) => crate::span_tool::spacer_ui(ui, f, model),
             Form::Points(f) => crate::lidar_edit::points_ui(ui, f, model),
         }
