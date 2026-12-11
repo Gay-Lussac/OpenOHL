@@ -653,7 +653,7 @@ pub fn plan(
             .count();
         if others > 0 {
             left_in_file.push(format!(
-                "{others} other project line(s): only its main line is joined"
+                "{others} other branch(es): only its main line is joined"
             ));
         }
         let revisions = scratch.store().revisions()?.len();

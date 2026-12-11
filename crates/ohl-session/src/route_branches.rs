@@ -346,7 +346,10 @@ impl Session {
         name: &str,
         b: &RouteBranch,
     ) -> Result<(), SessionError> {
-        if b.by != user && self.role(user)? != Some(Role::Admin) {
+        // On a network (R5) the server decided it (manage rights on the
+        // branch: its maker, its routes' admins).
+        let outside = self.branch_rules_outside().is_some();
+        if !outside && b.by != user && self.role(user)? != Some(Role::Admin) {
             return Err(refused(format!(
                 "branch \"{name}\" is {}'s: only they or an admin change it",
                 b.by

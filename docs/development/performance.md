@@ -2584,6 +2584,35 @@ load 12–28.)
   way (a jumper's cut length kept under a key without the other jumpers on
   its end sections, question 21's recommendation 2).
 
+## Versions per route, R5: on the server (2026-12-11)
+
+*In active development, not approved yet.* Measured through a network's
+server (`cargo test --profile bench-fast -p ohl-server --features network
+route_branch_tests::measured_on_the_server -- --ignored`,
+`OHL_R5_BENCH_PYLONS=12000`): the 12 000-pylon synthetic country imported
+as one model (31 s) on a throwaway PostgreSQL cluster, a designer of its
+route with the most structures of its own and a viewer's replica of that
+route; load average 3–6 before timing; four runs, the last after the
+branches' list was made faster.
+
+| Measure | Time (p50 of 3) |
+|---|---|
+| A commit of one route on main (one structure moved) | 36 ms |
+| A branch over the route made | 0.33 s |
+| A branch's overlay (its changed objects placed) | 0.10 s |
+| The branches over routes listed (one to three branches) | 0.3 ms |
+| 20 structures moved on the branch, merged into the route's main | 0.69 s |
+| A replica of the route catching up after three merges (joining again) | 0.15 s |
+| The same replica's first join | 0.13 s |
+
+The branches' list first took 65, 130 and 198 ms for one, two and three
+branches: each branch's approvals were read (its route trees) although
+no route was built or protected; they are now read only where one is, at
+about 65 ms per open branch. No before: the operations on branches over
+routes were refused on a server until R5; the commit of one route and a
+replica's catch-up go through code R5 changed only in the rule looked up
+first, and were not measured on the base build.
+
 ## Versions per route, R4: rights on branches (2026-12-11)
 
 R4 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r4-of-the-versions-per-route-rights-on-branches-o17);

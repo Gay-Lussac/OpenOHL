@@ -272,6 +272,37 @@ build ignores the notes: every designer works on every branch there, as
 before R4. A member's command runs twice (once to read its objects'
 routes after it, taken back); see the decision log for its time.
 
+## Branches over routes on the server (O17, R5, 2026-12-11)
+
+*In active development, not approved yet.* A network's server serves
+the operations on branches over routes (R2's nine, R4's submission and
+approvals), decided by the network's one function before each act and on
+every object after it, in the same unit of work (refused: nothing stays).
+Tests: `crates/ohl-server/src/route_branch_tests.rs` (a scenario and a
+property over random commands, branches, grants, approvals and merges by
+random users through the server: no object of main or of a branch changes
+outside the rights of who asked) and `schema_10_brought_to_11`
+(`ohl-store-pg`).
+
+| Threat | Rule | Where |
+|---|---|---|
+| A designer of the route works on someone else's branch | edit on the branch (`Target::Branch`): its maker, its members, its routes' admins | `network_rights::check_route_branch` |
+| A member writes on main or on another branch | the objects of a command on a branch decided with `Target::OnBranch` (that branch only) | `network_rights::check_objects` (`on`) |
+| A grant on a branch given by anybody | its maker or who manages rights on the route named; on a route it covers and has not merged | `ohl_store_pg::rights` (`may_give_on_branch`) |
+| A merge bypasses a protected route | each built or protected route's part approved by somebody else than the maker and the one merging, who may still approve it now; else the route admin merges | `network_rights::approved_routes`, `check_guarded_routes` |
+| A merge's changes outside the merger's rights | its objects decided on main as edits of the merger | `network.rs` `apply` |
+| The generic merge used for a branch over routes | *Merge* or *Bring in* of a branch over routes into main refused (only its own merge) | `network_rights::need_on` |
+| The maker approves their own work | refused (four eyes) | `may_approve` |
+| A hidden branch or object named | a branch the user does not see: the fixed refusal; the overlay counts hidden objects, never names them | `check_route_branch`, `branch_overlay` |
+| An act on a branch not traced | every accepted act in the network's audit (`route_branch`), every refusal as before | `network.rs` |
+
+**Accepted**: a branch's record (its maker and routes) is the session's,
+kept in the model's settings as in a project file; the network's tables
+`route_branch` and `route_branch_route` are written from it in the same
+unit, so they never disagree. A route a branch only reaches has no grant
+on it until the branch is widened (question 39). A checker reviews on a
+branch only with a grant there (question 38).
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own
