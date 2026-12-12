@@ -46,7 +46,7 @@ Every table works the same way. Its controls, top to bottom:
 | **theory ↗** | The theory of the values the table holds (tables whose values no calculation takes beyond their links here have none). |
 | a column's **header** | Click: sort by it (again: descending, again: unsorted). Numbers sort by value, text in natural order (sec2 before sec10). Hover: what the column holds, as on this page. |
 | the **border at the right of a header** | Drag it (the cursor turns to a double arrow) to make the column wider or narrower, as in a spreadsheet; every row follows, 24 px at the least. Kept for that table while OHL-Design runs, and with its settings for the next time; double-click the border: the column's own width again. Only the drawing changes: nothing in the project or the results. A cell narrower than its text shows its start (… where it is cut); hover it for the whole text. |
-| **⤴** (first button of a row) | Selects the row's object and brings the views to it (a weather case: shows it). In Conductor paths: the whole path — every span of its sections and its jumpers; in Circuits: those of all its paths; the views widened to show them all. Shift+⤴ adds to the selection, Cmd/Ctrl+⤴ adds or takes out. Right-click on a structure's: **Replace structure…**, **Open … in OHL-Structure…**, **Cross-section here**; on an alignment's: **Reverse this alignment**. |
+| **⤴** (first button of a row) | Selects the row's object and brings the views to it (a weather case: shows it). In Conductor paths: the whole path — every span of its sections and its jumpers; in Circuits: those of all its paths; in Sections: every span of the section; in Strings: every wire point the string holds (a string hung from another's wire point holds both); in Alignments: every point of the alignment; the views widened to show them all (picture below). Shift+⤴ adds to the selection, Cmd/Ctrl+⤴ adds or takes out. Right-click on a structure's: **Replace structure…**, **Open … in OHL-Structure…**, **Cross-section here**; on an alignment's: **Reverse this alignment**. |
 | **🗑** (second button) | Marks the row for deletion (struck through; click again to keep it); a new row's 🗑 removes it. In Conductor paths: **⬌** reverses the path instead. |
 | a cell | Typed in; a cell with a known set of values is a **dropdown** (wire types, systems, assemblies, status, condition, kind…); some are **tick lists** (display cases, routes, starts: several at once). A structure's **type** cell is a button opening the [Structure picker](structure-picker.md). A **colour** cell is drawn in its colour; its striped button opens the [Colour tool](colour-tool.md), whose **OK** writes the colour in the cell. |
 | **This also changes …**, **Apply all that**, **Cancel** | Shown when the changes reach further than the rows changed: a deletion taking other objects with it (a structure's sections and jumpers…), a section's circuit, phase or system going on the other sections of its conductor path. **Apply all that** confirms, **Cancel** goes back. |
@@ -54,6 +54,10 @@ Every table works the same way. Its controls, top to bottom:
 ![The Structures table with its Columns menu open: Show all, then a tick per column, Id greyed (always shown), Type unticked and its column gone from the table, 1 hidden beside the menu](../images/tables/structures-columns.png)
 
 *The Columns menu: Type hidden.*
+
+![The window after ⤴ on the first row of the Sections table, the table closed: every span of section S1 highlighted from T1 to T5 in the 3D view and the profile, Properties saying 4 selected](../images/tables/sections-go-to.png)
+
+*⤴ on a Sections row: every span of the section selected.*
 
 **Pasting rows**
 

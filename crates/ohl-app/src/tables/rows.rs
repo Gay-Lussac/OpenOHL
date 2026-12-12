@@ -7,6 +7,16 @@
 
 use super::*;
 
+/// The sets of the wire points string `x` of `s` holds (through its
+/// wire's component), in order.
+pub(super) fn string_sets(s: &Structure, x: &ohl_line::InsulatorString) -> Vec<u32> {
+    s.component(&x.wire)
+        .wires
+        .iter()
+        .filter_map(|&i| s.wires[i].set)
+        .collect()
+}
+
 /// Shows the values used where an object leaves a value to its default
 /// (dimmed; left unset on Apply unless typed in): a section's electrical
 /// system from its conductor path and the weather cases it is drawn in, a
@@ -402,12 +412,7 @@ impl TableKind {
                     // of its strings).
                     let stored = model.stored_line().and_then(|l| l.structure(&s.id));
                     s.strings.iter().map(move |x| {
-                        let sets: Vec<u32> = s
-                            .component(&x.wire)
-                            .wires
-                            .iter()
-                            .filter_map(|&i| s.wires[i].set)
-                            .collect();
+                        let sets = string_sets(s, x);
                         let dead_end = if crate::kept::searched() {
                             line.is_dead_end(s, &x.wire)
                         } else {

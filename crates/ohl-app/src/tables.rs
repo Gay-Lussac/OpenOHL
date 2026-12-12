@@ -45,6 +45,7 @@ pub(crate) use columns::*;
 pub(crate) use library_tables::*;
 pub(crate) use page::*;
 use points_circuits::*;
+use rows::string_sets;
 #[cfg(test)]
 pub(crate) use rows::{dead_end_sets, is_dead_end};
 use span_objects::*;
@@ -638,8 +639,10 @@ impl TableKind {
 
     /// What ⤴ on `row` selects: its object; on a conductor path every
     /// span of its sections and its jumpers, on a circuit those of all its
-    /// paths (decided 2026-12-11). Worked out on the click, not with the
-    /// rows.
+    /// paths (decided 2026-12-11); on a section every span of it, on a
+    /// string every wire point it holds, on an alignment every point of it
+    /// (completing the same decision, 2026-12-12). Worked out on the click,
+    /// not with the rows; the row's own object when it is not found.
     pub fn row_targets(self, line: &ohl_line::Line, row: &Row) -> Vec<Selection> {
         let of_circuit = |name: &str| -> BTreeSet<&str> {
             line.sections
@@ -661,6 +664,38 @@ impl TableKind {
                     c.sections.iter().any(|s| ids.contains(s.as_str()))
                 })
             }
+            TableKind::Sections => line
+                .section_by_id(&row.key)
+                .map(|s| crate::selection::spans_of(s).collect())
+                .unwrap_or_else(|| vec![row.select.clone()]),
+            TableKind::Strings => row
+                .key
+                .split_once('\t')
+                .and_then(|(id, label)| {
+                    let s = line.structure(id)?;
+                    let sets = string_sets(s, s.string(label)?);
+                    let out: Vec<Selection> = sets
+                        .into_iter()
+                        .map(|set| Selection::Attachment {
+                            structure: s.id.clone(),
+                            set,
+                        })
+                        .collect();
+                    (!out.is_empty()).then_some(out)
+                })
+                .unwrap_or_else(|| vec![row.select.clone()]),
+            TableKind::Alignments => line
+                .alignments
+                .iter()
+                .find(|a| a.id == row.key)
+                .filter(|a| !a.points.is_empty())
+                .map(|a| {
+                    a.points
+                        .iter()
+                        .map(|p| Selection::AlignmentPoint { id: p.clone() })
+                        .collect()
+                })
+                .unwrap_or_else(|| vec![row.select.clone()]),
             _ => vec![row.select.clone()],
         })
     }
