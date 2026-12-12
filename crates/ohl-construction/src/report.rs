@@ -4,19 +4,20 @@
 
 //! A stringing chart ([`crate::chart`]) and a pull's clipping offsets
 //! ([`crate::pull`]) as CSV, as text (the command line) and as one
-//! printable HTML page — no external resources: styles inline, no
-//! scripts, no images, no fonts. Each says which state every column is
-//! in and what is not on the safe side.
+//! printable HTML page — the printable document of every report
+//! ([`ohl_document`]): no external resources. Each says which state every
+//! column is in and what is not on the safe side.
 
 use std::fmt::Write as _;
 
 use ohl_core::text::csv_field;
+use ohl_document::{esc, head, list};
 
 use crate::chart::{Chart, ChartState};
 use crate::pull::Pull;
 
 /// The warning on every report.
-pub const WARNING: &str = "Pre-alpha software: results must be verified by a qualified engineer.";
+pub use ohl_document::WARNING;
 
 /// How the chart's values are defined (said in every report).
 pub fn chart_definitions(chart: &Chart) -> Vec<String> {
@@ -72,7 +73,7 @@ pub fn chart_not_safe(chart: &Chart) -> Vec<String> {
 }
 
 /// Sheave friction, left out in the blocks.
-const FRICTION: &str = "NOT ON THE SAFE SIDE — sheave friction. Left out: the sheaves are \
+pub const FRICTION: &str = "NOT ON THE SAFE SIDE — sheave friction. Left out: the sheaves are \
     frictionless; real sheaves hold back a little of the tension, so it falls from the pulling \
     end through the section. Why it can be unsafe: a span far from the pulling end can be \
     sagged with less tension than the chart's, and hang lower after clipping in: less \
@@ -267,66 +268,6 @@ pub fn chart_text(chart: &Chart) -> String {
         let _ = writeln!(out, "\nStopped: the sections not made are left out.");
     }
     out
-}
-
-/// HTML-escaped `s`.
-fn esc(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => o.push_str("&amp;"),
-            '<' => o.push_str("&lt;"),
-            '>' => o.push_str("&gt;"),
-            '"' => o.push_str("&quot;"),
-            '\'' => o.push_str("&#39;"),
-            c => o.push(c),
-        }
-    }
-    o
-}
-
-const STYLE: &str = "body{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;\
-font-size:10pt;color:#111;background:#fff;margin:16px auto;max-width:1000px;padding:0 16px}\
-h1{font-size:16pt;margin:0 0 4px}h2{font-size:12pt;margin:18px 0 6px;border-bottom:1px solid #999}\
-h3{font-size:10.5pt;margin:12px 0 4px}\
-table{border-collapse:collapse;margin:4px 0 8px}\
-th,td{border:1px solid #bbb;padding:2px 6px;text-align:left;vertical-align:top}\
-th{background:#eee}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}\
-.warn{border:2px solid #b00;background:#fee;color:#600;padding:6px 10px;font-weight:bold;margin:8px 0}\
-.notsafe{color:#808}.note{color:#555}ul{margin:4px 0 8px 18px;padding:0}\
-@media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}\
-section{break-before:page}}";
-
-/// The page's head and title.
-fn head(h: &mut String, title: &str, what: &str, date: &str) {
-    let _ = write!(
-        h,
-        "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>{what} — {}</title><style>{STYLE}</style></head><body>\n",
-        esc(title)
-    );
-    let _ = writeln!(h, "<h1>{what} — {}</h1>", esc(title));
-    let _ = writeln!(
-        h,
-        "<p class=\"note\">{} · OpenOHL {}</p>",
-        esc(date),
-        ohl_core::VERSION
-    );
-    let _ = writeln!(h, "<p class=\"warn\">{}</p>", esc(WARNING));
-}
-
-/// A list of `items`, those starting with NOT ON THE SAFE SIDE marked.
-fn list(h: &mut String, items: &[String]) {
-    h.push_str("<ul>\n");
-    for i in items {
-        if i.starts_with("NOT ON THE SAFE SIDE") {
-            let _ = writeln!(h, "<li class=\"notsafe\">{}</li>", esc(i));
-        } else {
-            let _ = writeln!(h, "<li>{}</li>", esc(i));
-        }
-    }
-    h.push_str("</ul>\n");
 }
 
 /// The chart as one printable HTML page: the definitions and the states,
