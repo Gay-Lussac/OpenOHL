@@ -3342,11 +3342,34 @@ pub fn bundle_point(q: Point, a: Point, b: Point, offset: [f64; 2]) -> Point {
     [0, 1, 2].map(|k| q[k] + offset[0] * across[k] + offset[1] * up[k])
 }
 
+/// For each span of `new`, the spans of `old` it lies over, found by the
+/// old points at or next around its two ends: one (a span kept or turned,
+/// or a piece of one split by points put in it), several (spans joined
+/// where old points were taken out), none (its ends on no old points'
+/// run).
+fn old_spans_over(old: &[SectionPoint], new: &[SectionPoint]) -> Vec<Vec<usize>> {
+    let at: Vec<Option<usize>> = new
+        .iter()
+        .map(|p| old.iter().position(|o| o == p))
+        .collect();
+    (0..new.len().saturating_sub(1))
+        .map(|j| {
+            let before = at[..=j].iter().rev().find_map(|&o| o);
+            let after = at[j + 1..].iter().find_map(|&o| o);
+            match (before, after) {
+                (Some(a), Some(b)) if a != b => (a.min(b)..a.max(b)).collect(),
+                _ => Vec::new(),
+            }
+        })
+        .collect()
+}
+
 impl Section {
     /// The piece of this section from point `from` to point `to` (spans
     /// `from..to`), as section `id` (decided 2026-10-27: a section split
-    /// where an imported variant's stretch ends): its span points, spreads
-    /// and local winds of those spans (renumbered), its stringing — a
+    /// where an imported variant's stretch ends): its span points, spreads,
+    /// local winds, local ice and a load case's own weather
+    /// ([`Section::case_spans`]) of those spans (renumbered), its stringing — a
     /// clipped-in section's lengths of those spans, a sag given in a span
     /// outside the piece taken in the ruling span instead. A spread with an
     /// end outside the piece is left out. `None` when the range holds no
@@ -3376,13 +3399,24 @@ impl Section {
             .filter(|o| labels.contains(o.from.as_str()) && labels.contains(o.to.as_str()))
             .cloned()
             .collect();
-        x.wind_factors = self
-            .wind_factors
+        let piece_of = |list: &[SpanWind]| -> Vec<SpanWind> {
+            list.iter()
+                .filter(|w| spans.contains(&w.span))
+                .map(|w| SpanWind {
+                    span: w.span - from,
+                    ..*w
+                })
+                .collect()
+        };
+        x.wind_factors = piece_of(&self.wind_factors);
+        x.ice_factors = piece_of(&self.ice_factors);
+        x.case_spans = self
+            .case_spans
             .iter()
-            .filter(|w| spans.contains(&w.span))
-            .map(|w| SpanWind {
-                span: w.span - from,
-                ..*w
+            .filter(|c| spans.contains(&c.span))
+            .map(|c| CaseSpan {
+                span: c.span - from,
+                ..*c
             })
             .collect();
         x.stringing = match &self.stringing {
@@ -3420,6 +3454,9 @@ impl Section {
     /// them, when span points are on a span the new points no longer have
     /// (a structure put in it, taken out of it, or the section turned).
     /// Lengths of spans gone are left as they are (to be clipped again).
+    /// Local winds and local ice follow the ground: a span kept, turned or
+    /// split keeps its factor on each of its pieces, spans joined take the
+    /// largest of theirs (on the safe side).
     pub fn set_points(&mut self, points: Vec<SectionPoint>) -> Result<(), String> {
         let old = &self.points;
         let new_index = |k: usize| -> Option<usize> {
@@ -3463,18 +3500,47 @@ impl Section {
         for (p, m) in self.span_points.iter_mut().zip(spans) {
             p.span = m.expect("checked");
         }
-        // Local winds keep their span; a span gone (split or joined) takes
-        // the case's wind again.
-        self.wind_factors = self
-            .wind_factors
-            .iter()
-            .filter_map(|w| {
-                new_index(w.span).map(|span| SpanWind {
+        // Local winds and ice follow the ground they stand for: each new
+        // span takes the factor of the old span it lies in (kept, or one
+        // piece of a span split by a structure put in it), the largest of
+        // the old spans it covers when they were joined (on the safe side,
+        // as a span takes the worse of its two structures' local
+        // conditions); a span on no old span takes the case's.
+        let over = old_spans_over(old, &points);
+        let carried = |list: &[SpanWind]| -> Vec<SpanWind> {
+            if list.is_empty() {
+                return Vec::new();
+            }
+            let factor = |k: usize| list.iter().find(|w| w.span == k).map(|w| w.factor);
+            over.iter()
+                .enumerate()
+                .filter(|(_, ks)| ks.iter().any(|&k| factor(k).is_some()))
+                .map(|(span, ks)| SpanWind {
                     span,
-                    factor: w.factor,
+                    factor: ks
+                        .iter()
+                        .map(|&k| factor(k).unwrap_or(1.0))
+                        .fold(f64::NEG_INFINITY, f64::max),
                 })
-            })
-            .collect();
+                .collect()
+        };
+        self.wind_factors = carried(&self.wind_factors);
+        self.ice_factors = carried(&self.ice_factors);
+        // A load case's own weather (only on a solve's copy, never edited
+        // there): kept on a span kept or split, left out where spans were
+        // joined (its unbalance is between spans, no one value stands for
+        // two).
+        if !self.case_spans.is_empty() {
+            let own = |k: usize| self.case_spans.iter().find(|c| c.span == k).copied();
+            self.case_spans = over
+                .iter()
+                .enumerate()
+                .filter_map(|(span, ks)| match ks.as_slice() {
+                    [k] => own(*k).map(|c| CaseSpan { span, ..c }),
+                    _ => None,
+                })
+                .collect();
+        }
         if let (Stringing::Sag { span: Some(k), .. }, Some(m)) = (&mut self.stringing, sagged) {
             *k = m;
         }
@@ -5291,6 +5357,115 @@ mod tests {
         sec.set_points(p[1..].to_vec()).unwrap();
         assert!(matches!(&sec.stringing,
             Stringing::UnstressedLengths { lengths, .. } if lengths[0] == 101.0 && lengths.len() == n - 1));
+    }
+
+    /// A section's points changed: local winds and ice follow the ground —
+    /// a span split by a structure put in keeps its factors on both
+    /// pieces (a wind above 1 is not lost: on the safe side), spans joined
+    /// take the largest, a turned section keeps them on its spans.
+    #[test]
+    fn local_winds_and_ice_follow_their_spans_when_points_change() {
+        let mut sec = example().sections[0].clone();
+        // Span points on a span split or joined refuse the change (tested
+        // above); here only the factors.
+        sec.span_points.clear();
+        sec.spreads.clear();
+        let p = sec.points.clone();
+        assert!(p.len() >= 4, "the example's first section has 3 spans");
+        let f = |span, factor| SpanWind { span, factor };
+        sec.wind_factors = vec![f(1, 1.4)];
+        sec.ice_factors = vec![f(1, 2.0), f(2, 0.5)];
+        // A structure put into span 1: spans 1 and 2 are its pieces.
+        let new = SectionPoint {
+            structure: "NEW".into(),
+            set: 1,
+        };
+        let mut put = p.clone();
+        put.insert(2, new);
+        let mut split = sec.clone();
+        split.set_points(put).unwrap();
+        assert_eq!(split.wind_factors, vec![f(1, 1.4), f(2, 1.4)]);
+        assert_eq!(split.ice_factors, vec![f(1, 2.0), f(2, 2.0), f(3, 0.5)]);
+        assert_eq!(split.wind_factor(0), 1.0);
+        // Taken out again: the two pieces are one span with its factor.
+        split.set_points(p.clone()).unwrap();
+        assert_eq!(split.wind_factors, sec.wind_factors);
+        assert_eq!(split.ice_factors, sec.ice_factors);
+        // The structure between spans 1 and 2 taken out: one span, the
+        // largest of theirs.
+        let mut without = p.clone();
+        without.remove(2);
+        let mut joined = sec.clone();
+        joined.set_points(without).unwrap();
+        assert_eq!(joined.wind_factors, vec![f(1, 1.4)]);
+        assert_eq!(joined.ice_factors, vec![f(1, 2.0)]);
+        // Spans 0 and 1 joined: an unlisted span counts as 1.
+        let mut first = p.clone();
+        first.remove(1);
+        let mut joined = sec.clone();
+        joined.ice_factors = vec![f(1, 0.5)];
+        joined.set_points(first).unwrap();
+        assert_eq!(joined.ice_factors, vec![f(0, 1.0)]);
+        // Turned: span k is span n-1-k.
+        let n = p.len() - 1;
+        let mut turned = sec.clone();
+        turned
+            .set_points(p.iter().rev().cloned().collect())
+            .unwrap();
+        assert_eq!(turned.wind_factor(n - 2), 1.4);
+        assert_eq!(turned.ice_factor(n - 2), 2.0);
+        assert_eq!(turned.ice_factor(n - 3), 0.5);
+        // A load case's own weather: kept on the pieces of a split span,
+        // left out where spans are joined.
+        let own = CaseSpan {
+            span: 1,
+            ice: 1.5,
+            wind: 1.0,
+            weight: 0.0,
+        };
+        let mut case = sec.clone();
+        case.case_spans = vec![own];
+        let mut put = p.clone();
+        put.insert(
+            2,
+            SectionPoint {
+                structure: "NEW".into(),
+                set: 1,
+            },
+        );
+        case.set_points(put).unwrap();
+        assert_eq!(
+            case.case_spans.iter().map(|c| c.span).collect::<Vec<_>>(),
+            [1, 2]
+        );
+        let mut without = p.clone();
+        without.remove(2);
+        let mut case = sec.clone();
+        case.case_spans = vec![own];
+        case.set_points(without).unwrap();
+        assert!(case.case_spans.is_empty());
+    }
+
+    /// A piece of a section takes the local winds, ice and a load case's
+    /// own weather of its spans, renumbered.
+    #[test]
+    fn a_piece_takes_its_spans_local_factors() {
+        let mut sec = example().sections[0].clone();
+        let n = sec.points.len() - 1;
+        let f = |span, factor| SpanWind { span, factor };
+        sec.wind_factors = vec![f(0, 1.2), f(1, 1.4)];
+        sec.ice_factors = vec![f(0, 3.0), f(1, 2.0)];
+        sec.case_spans = vec![CaseSpan {
+            span: 1,
+            ice: 1.5,
+            wind: 1.0,
+            weight: 0.0,
+        }];
+        let p = sec.piece(1, n, "x").unwrap();
+        assert_eq!(p.wind_factors, vec![f(0, 1.4)]);
+        assert_eq!(p.ice_factors, vec![f(0, 2.0)]);
+        assert_eq!(p.case_spans.len(), 1);
+        assert_eq!(p.case_spans[0].span, 0);
     }
 
     /// Spread labels unique, a span point's distance within its span,

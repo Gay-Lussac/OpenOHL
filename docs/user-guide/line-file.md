@@ -208,7 +208,7 @@ A span not listed takes the case's wind (factor 1). Everywhere the case's wind a
 
 A factor below 1 lowers the wind, and with it the blowout, tensions, loads and clearances on those spans: every check whose results it lowers says **NOT ON THE SAFE SIDE (local wind)** in its notes, naming the spans (*S1 spans 2–3 × 0.7*). Give one only where a wind study of the site or the design code's terrain factor says so ([theory](../theory/wirefe.md#local-winds-per-span)).
 
-A span keeps its factor when structures are put in or taken out of the section elsewhere; a span split or joined takes the case's wind again. Written only when given: a line with local winds is written as version 9, without as before.
+A span keeps its factor when structures are put in or taken out of the section elsewhere; a span split by a structure put in keeps it on both pieces, and spans joined by a structure taken out take the largest of theirs (a span without one counting 1: on the safe side). Local ice (`ice_factors`) follows its spans the same way. Written only when given: a line with local winds is written as version 9, without as before.
 
 **In the application:** the Sections table's **local winds** column (`2–4: 1.2; 6: 0.7`: spans counted from 1, a run `a–b`, a factor each; empty: none), and a span's Properties (**Local wind ×** factor, on spans *a* to *b*, **Set**). Each change is one undo step. **From the command line:** `ohl project apply FILE.ohl --user NAME '{"op": "set_wind_factor", "section": "S1", "spans": [1, 3], "factor": 1.2}'` (spans 0 = first, as the file counts them; factor 1 takes them back to the case's wind); `ohl line` prints the local winds of each section in a case with wind.
 

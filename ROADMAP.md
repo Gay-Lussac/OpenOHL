@@ -972,6 +972,11 @@ sections; taking one out of a section, or deleting one, is not built.
 >    Recommended: in ohl_line, ice factors moved as the wind ones, and
 >    a split span's factors kept on both halves (small; tests in
 >    ohl-line).
+>    **Decision (2026-12-12):** "Yes please fix" — **fixed
+>    2026-12-12** (in active development, not approved yet): local
+>    winds and ice follow their spans (kept, turned, or split: on both
+>    pieces); spans joined take the largest (on the safe side); a piece
+>    renumbers its ice too ([decision log](docs/development/decisions.md)).
 
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
