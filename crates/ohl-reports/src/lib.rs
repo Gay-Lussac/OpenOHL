@@ -1,0 +1,98 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Reports of a line as documents (roadmap O34, part 1): post-processing
+//! of the line's own solves, no calculation of their own.
+//!
+//! - [`summary`]: the **line summary** — statistics, structures, the
+//!   attachment points, mid-span and low points of every span in a chosen
+//!   weather case with the ground under them, the sections with their
+//!   sagging data (the Sagging panel's), the wire lengths (the bill of
+//!   materials' cut lengths) and the circuits.
+//! - [`criteria`]: the **criteria report** — the weather cases, the
+//!   final conditions, the rule files (clearance, tension and other
+//!   rules, each file as written), the load cases and the settings.
+//! - [`heights`]: the **structure heights**, flagged above an optional
+//!   limit (aviation marking: the limit is given, never assumed).
+//! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
+//!   **shapefiles** (the line's coordinate system).
+//!
+//! Each is one printable document ([`ohl_document::Document`]) that says
+//! which state and which weather case every value is in, and what is NOT
+//! ON THE SAFE SIDE.
+
+pub mod criteria;
+pub mod gis;
+pub mod heights;
+pub mod summary;
+
+pub use ohl_construction::chart::Run;
+pub use ohl_document::{Document, WARNING};
+
+/// The ground the reports read heights from: a terrain surface and where
+/// it comes from, in words.
+#[derive(Clone, Copy)]
+pub struct Ground<'a> {
+    /// The surface.
+    pub terrain: &'a ohl_terrain::Terrain,
+    /// Where it comes from (`survey file …`, `surface …`).
+    pub words: &'a str,
+}
+
+impl Ground<'_> {
+    /// The ground's height at (x, y), if there is ground there.
+    pub fn at(&self, p: ohl_line::Point) -> Option<f64> {
+        self.terrain.height(p[0], p[1])
+    }
+}
+
+/// `v` with `d` decimals.
+pub(crate) fn fmt(v: f64, d: usize) -> String {
+    format!("{v:.d$}")
+}
+
+/// `v` with `d` decimals, or empty.
+pub(crate) fn opt(v: Option<f64>, d: usize) -> String {
+    v.map_or(String::new(), |v| fmt(v, d))
+}
+
+/// The line's name, else `fallback`.
+pub fn title_of(line: &ohl_line::Line, fallback: &str) -> String {
+    if line.name.trim().is_empty() {
+        fallback.to_owned()
+    } else {
+        line.name.clone()
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::path::{Path, PathBuf};
+
+    /// The repository's root.
+    pub fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// The example line with its weather cases and the shipped wire
+    /// library.
+    pub fn example() -> (
+        ohl_line::Line,
+        ohl_cables::Library,
+        Vec<ohl_weather::WeatherCase>,
+    ) {
+        let ex = root().join("examples/synthetic-line");
+        let mut line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+        let cases = ohl_weather::WeatherCases::load(&ex.join("weather-cases.ohlwc")).unwrap();
+        line.set_weather_cases(&cases.cases);
+        let library = ohl_cables::Library::load(&root().join("libraries/cables")).unwrap();
+        (line, library, cases.cases)
+    }
+
+    /// The example's survey as a terrain surface.
+    pub fn survey() -> ohl_terrain::Terrain {
+        ohl_terrain::Terrain::load(&root().join("examples/synthetic-line/synthetic-survey.csv"))
+            .unwrap()
+    }
+}
