@@ -34,6 +34,7 @@ impl Tool {
             Tool::GoTo => tool!("goto"),
             Tool::Edit => tool!("edit"),
             Tool::AddStructure => tool!("add-structure"),
+            Tool::Station => tool!("station"),
             Tool::AddString => tool!("add-string"),
             Tool::AddPost => tool!("add-post"),
             Tool::StringWire => tool!("string-wire"),
