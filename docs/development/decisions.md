@@ -8,6 +8,62 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the clearance report with a cross-section per finding, O34 part 2 / O24 item 3)
+
+Roadmap O24 item 3 asks for "A printable clearance report: per finding a
+cross-section at its place (the wire positions checked, the target, the
+required zone), beside the tables, the CSV and the drawings."
+**Decision (2026-11-10):** "To work on next." Part 1's questions were
+taken as recommended under **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": (a) the aviation height limit
+kept as an optional `[aviation]` table of the rule file (empty:
+unchecked; a design code's preset may write it; no number typed from
+memory); (b) no plugin interface change for it; (c) the wires' height
+above the ground for marking added to the structure heights; (d) one page
+for a whole country stays. No change of the line model, the solve, the
+plugin interface or the finite-element structures.
+
+*Built (2026-12-12)* ([user guide](../user-guide/reports.md#clearance-report)):
+
+- **The clearance report** (Plans & sheets › Reports… › Clearance report,
+  `ohl report clearances`): the findings of the last run of the Vertical
+  or Radial clearances window (the command line: the check `ohl zones`
+  runs) as they are — the same findings, distances and required values in
+  the same order (tested) —, the rules, the notes, and a cross-section at
+  each finding drawn to scale as an SVG in the page: the wires crossing
+  the plane square to the span through the wire point found, in the
+  finding's wind position, the wire point, the target, the ground the
+  rule checks, the required zone (a vertical rule's zone, a radial rule's
+  circle, a screen's band), on a swing arc the band, the distance written
+  against the required value. KML and shapefiles of the findings. The
+  cross-sections are kept by the check itself while its wires are solved
+  (`ohl_clearance::zone_cut`): nothing is solved again, no finding
+  changes. At most 1000 findings below a rule are drawn (the worst first;
+  every finding stays in the table), and every rule's lowest clearance.
+  A check out of date when the report is made is said NOT ON THE SAFE
+  SIDE.
+- **`[aviation]` in the rule file** (file version 3, written only when
+  given; older files read as before): `height_limit` and `source`. The
+  structure heights take the lowest limit of the project's rule files,
+  said with its file; the window's typed limit and `--height-limit`
+  override it, said.
+- **The wires' height above the ground** in the structure heights: per
+  span the wire at its highest above the ground in one weather case (by
+  default the coldest without wind and ice), sampled at every crossing of
+  the ground's triangles along the solved polyline (on or above the wire:
+  never less than its height), flagged above the limit. Its NOT ON THE
+  SAFE SIDE note *the wires are not in it* is kept only where the wires
+  are left out (no case or no ground); with them it says the one weather
+  case and state.
+
+Measured on the synthetic country (12 000 pylons, 102 104 spans, 5
+threads): the wires' heights 0.66 s; a vertical check with every span
+below (96 177 findings) keeps its 1000 cross-sections in 0.17 s of its
+79 s; the report's page 0.49 s (47 MB), its shapefiles 2.5 s
+([performance](performance.md#reports-o34-part-2-2026-12-12)).
+
+Open questions (in the roadmap under O34).
+
 ## 2026-12-12 (built: reports as documents, O34 part 1)
 
 Roadmap O34 asks for "A line summary (criteria, statistics, structures,
