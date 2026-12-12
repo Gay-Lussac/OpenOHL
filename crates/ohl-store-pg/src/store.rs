@@ -1262,7 +1262,7 @@ impl Store for PgStore {
         &self,
         c: &ChangeRow,
         revisions: &[RouteRevisionRow],
-    ) -> Result<(), SessionError> {
+    ) -> Result<usize, SessionError> {
         self.exec(
             "INSERT INTO vc_change (line_id, id, revision, kind, author, time, message, seq)
              VALUES ($1, $2, $3, $4, $5, CAST($6::text AS timestamptz), $7, $8)",
@@ -1277,14 +1277,15 @@ impl Store for PgStore {
                 &c.seq,
             ],
         )?;
+        let mut new = 0;
         for r in revisions {
-            self.exec(
+            new += self.exec(
                 "INSERT INTO vc_route_revision (line_id, id, route, parents, tree, change)
                  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
                 &[&self.line, &r.id, &r.route, &r.parents, &r.tree, &r.change],
             )?;
         }
-        Ok(())
+        Ok(usize::try_from(new).unwrap_or(usize::MAX))
     }
 
     fn change_of(&self, revision: &str) -> Result<Option<ChangeRow>, SessionError> {

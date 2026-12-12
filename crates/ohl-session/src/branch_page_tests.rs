@@ -10,6 +10,7 @@
 use super::*;
 use crate::branch_page::How;
 use crate::in_place_tests::Rng;
+use crate::route_histories::MODEL;
 use crate::shared_tests::own_structure;
 use crate::versions::{Choices, MAIN, State};
 use std::path::PathBuf;
@@ -486,4 +487,75 @@ fn objects_added_under_one_id_overlap_only_at_one_place() {
     // x and z: N1 and S9 at one place; N2 5 m apart.
     assert_eq!(same(&s, "x", "z"), routes(&["N1", "S9"]));
     assert_eq!(same(&s, "z", "x"), routes(&["N1", "S9"]));
+}
+
+/// Two branches made from one base by one user, each making the same
+/// change of a route under the same message (2026-12-12): each branch's
+/// change has its own route revision on the route (its id holds the
+/// revision of the whole line it records), so neither misses the route's
+/// change, the route histories rebuild every revision to the bit and the
+/// second branch merges its objects into the mains.
+#[test]
+fn the_same_change_on_two_branches_makes_two_route_revisions() {
+    for (dx, same_msg) in [(0.0, true), (0.0, false), (0.01, true)] {
+        let mut s = open(&format!("same-change-{dx}-{same_msg}"));
+        let mut heads = Vec::new();
+        for (name, d, of) in [("a", 0.0, "S1"), ("b", dx, "S3")] {
+            s.create_route_branch("ana", name, &routes(&["main", "branch"]), MAIN, "")
+                .unwrap();
+            s.select_line(name).unwrap();
+            let v = structure_as(&s, "T7", "N1", 30.0 + d);
+            put(&mut s, Kind::Structure, "N1", v);
+            let v = section_as(&s, of, "S9", "", "");
+            put(&mut s, Kind::Section, "S9", v);
+            let msg = if same_msg {
+                "added".to_owned()
+            } else {
+                format!("added on {name}")
+            };
+            s.commit("ana", &msg).unwrap();
+            heads.push(s.route_branch_work(name).unwrap().head.unwrap());
+            s.select_line(MAIN).unwrap();
+        }
+        let case = format!("dx {dx}, same message {same_msg}");
+        let a = s.route_branch_work("a").unwrap();
+        let b = s.route_branch_work("b").unwrap();
+        // N1 (near no alignment) in the model's own history on both, the
+        // same there when dx is 0; S9 on `main` on a, on `branch` on b.
+        let n1 = (Kind::Structure, "N1".to_owned());
+        let s9 = (Kind::Section, "S9".to_owned());
+        for (w, on) in [(&a, "main"), (&b, "branch")] {
+            let added = |route: &str| w.routes.get(route).map(|r| r.added.clone());
+            assert_eq!(added(MODEL), Some(vec![n1.clone()]), "{case}");
+            assert_eq!(added(on), Some(vec![s9.clone()]), "{case}");
+        }
+        // Every route revision its own change's.
+        let mut ids = BTreeSet::new();
+        for h in &heads {
+            for (route, id) in s.route_heads(h).unwrap() {
+                let r = s.route_revision(&id).unwrap();
+                if r.revision == *h {
+                    assert!(ids.insert(id), "{case}: {route} shared");
+                }
+            }
+        }
+        let check = s.check_route_histories().unwrap();
+        assert!(check.problems.is_empty(), "{case}: {:?}", check.problems);
+        for h in &heads {
+            let rebuilt = s.rebuild_revision(h).unwrap();
+            assert!(
+                rebuilt
+                    .objects
+                    .contains_key(&(Kind::Structure, "N1".to_owned())),
+                "{case}"
+            );
+        }
+        // The second branch merged: its objects in the mains.
+        s.merge_route_branch("ana", "b", None, Some("b in"), &Choices::default())
+            .unwrap();
+        assert!(s.line().structure("N1").is_some(), "{case}");
+        assert!(s.line().section_by_id("S9").is_some(), "{case}");
+        let check = s.check_route_histories().unwrap();
+        assert!(check.problems.is_empty(), "{case}: {:?}", check.problems);
+    }
 }

@@ -1840,9 +1840,11 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
                 for p in &c.problems {
                     println!("  {p}");
                 }
-                return Err(format!("{} revisions differ", c.problems.len()));
+                return Err(format!("{} problem(s) found", c.problems.len()));
             }
-            println!("every revision equal to its route revisions, to the bit");
+            println!(
+                "every revision equal to its route revisions, to the bit; every route revision's id its content's"
+            );
         }
         VersionCommand::Bundle {
             project,
