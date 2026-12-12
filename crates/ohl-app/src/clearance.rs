@@ -1195,10 +1195,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         .survey
         .as_ref()
         .map_or(&[][..], |s| s.split.targets.as_slice());
-    let survey_targets = survey
-        .iter()
-        .filter(|t| wanted.contains(&t.class))
-        .count();
+    let survey_targets = survey.iter().filter(|t| wanted.contains(&t.class)).count();
     points.extend(
         survey
             .iter()

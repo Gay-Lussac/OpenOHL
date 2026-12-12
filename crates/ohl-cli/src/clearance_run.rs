@@ -326,10 +326,11 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             // Its points sorted by the scheme's survey codes (O28): those
             // of a class without the ground role leave the terrain, the
             // coded ones are targets of the point rules of their class.
-            let text = std::fs::read_to_string(path)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let read = ohl_terrain::read_points(&text).map_err(|e| e.to_string())?;
-            let split = ohl_lidar::survey::split(&read, &scheme, o.ground_role);
+            drop(text);
+            let split = ohl_lidar::survey::split_owned(read, &scheme, o.ground_role);
             for n in split.notes() {
                 println!("  note: {n}");
             }

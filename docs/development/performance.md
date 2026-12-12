@@ -4100,6 +4100,29 @@ time, so the whole country stays usable. A pull of 50 sections (88
 structures): 0.12 s; finding how far a pull goes from a section: about
 80 ms (the line's conductor paths).
 
+## Survey codes (O28 part 1, 2026-12-12)
+
+The synthetic country has no survey file (its ground is built from
+LiDAR), so the survey codes change no run time there. Measured instead
+on an invented survey file of 10⁶ points (a 1.6 × 0.8 m grid, codes
+`GND` 97 %, `ROAD` 2 %, `XW` 1 %), `ohl line` on the example line with
+`--terrain` and `--clearance 7` (optimised dev build, load average 3 to
+4), the ground step as `ohl line` prints it and the peak memory:
+
+| Run | Ground step | Whole run (user) | Peak memory |
+|---|---|---|---|
+| Before (main b5c255b7: every point ground) | 1.4 s | 1.50–1.52 s | 359 MB |
+| No survey codes (the standard classes; every point ground, the codes listed) | 1.5 s | 1.55–1.57 s | 336 MB |
+| The example's codes (`survey-codes.ohlc`: 29 800 object targets, 10 000 out of the TIN, 970 200 coded ground points) | 1.5 s | 1.54–1.55 s | 390 MB |
+
+The sorting is one pass over the points, each distinct code matched
+against the entries once (`split_owned`), the points that stay ground
+kept in their own buffer (no copy: less memory than before, the file's
+text dropped before triangulating); a target holds its code shared
+(56 bytes a target). The desktop keeps the points read, to sort them
+again when the codes change (milliseconds for the example's 2 960
+points; about 0.1 s and the triangulation, about 1.4 s, for 10⁶).
+
 ## Reports (O34 part 3, 2026-12-12)
 
 The wire clearance report's cross-sections, on the same synthetic

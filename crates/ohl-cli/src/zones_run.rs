@@ -358,7 +358,7 @@ fn read_survey(
 ) -> Result<SurveySplit, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let points = ohl_terrain::read_points(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(ohl_lidar::survey::split(&points, scheme, "ground"))
+    Ok(ohl_lidar::survey::split_owned(points, scheme, "ground"))
 }
 
 /// The ground: survey points given, a surface named, the project's surface

@@ -307,7 +307,7 @@ fn survey_codes_ui(ui: &mut egui::Ui, model: &mut Model) -> bool {
             ui.end_row();
             for (k, e) in model.scheme.survey_codes.iter_mut().enumerate() {
                 changed |= ui
-                    .add(egui::TextEdit::singleline(&mut e.code).desired_width(90.0))
+                    .add_sized([110.0, 20.0], egui::TextEdit::singleline(&mut e.code))
                     .on_hover_text("The feature code: * any text, ? one character, any case")
                     .changed();
                 let shown = classes
@@ -345,7 +345,11 @@ fn survey_codes_ui(ui: &mut egui::Ui, model: &mut Model) -> bool {
                         "Not a ground class: the point leaves the terrain surface and is a \
                          target of the point rules of its class only"
                     });
-                if ui.small_button("✕").on_hover_text("Remove this code").clicked() {
+                if ui
+                    .small_button("Remove")
+                    .on_hover_text("Remove this code")
+                    .clicked()
+                {
                     remove = Some(k);
                 }
                 ui.end_row();

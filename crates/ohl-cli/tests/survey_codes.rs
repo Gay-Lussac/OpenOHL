@@ -92,7 +92,7 @@ fn a_coded_crossing_wire_is_a_target_not_a_bump() {
     // over the span rises by most of the 8 m), the point rule finds the
     // wire at the clearance the bump had.
     let (text, coded) = run(true);
-    assert!(text.contains("1 point(s) are targets"), "{text}");
+    assert!(text.contains("1 object point(s) are targets"), "{text}");
     assert!(
         text.contains("survey: 1 coded point(s) of the point rules' classes"),
         "{text}"

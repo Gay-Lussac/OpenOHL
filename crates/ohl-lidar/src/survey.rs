@@ -25,6 +25,7 @@
 //! triangulation.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use ohl_terrain::SurveyPoint;
 
@@ -38,8 +39,8 @@ pub struct SurveyTarget {
     pub xyz: [f64; 3],
     /// Its class (of the scheme).
     pub class: u8,
-    /// Its feature code as surveyed.
-    pub code: String,
+    /// Its feature code as surveyed (shared by the points of one code).
+    pub code: Arc<str>,
     /// The object height added, m.
     pub height: f64,
     /// Whether it left the terrain surface (its class has no ground role).
@@ -78,18 +79,24 @@ impl SurveySplit {
         let mut notes = Vec::new();
         if !self.targets.is_empty() {
             let mut by_class: BTreeMap<u8, usize> = BTreeMap::new();
-            for t in &self.targets {
+            for t in self.targets.iter().filter(|t| t.is_object()) {
                 *by_class.entry(t.class).or_default() += 1;
             }
             let classes: Vec<String> = by_class
                 .iter()
                 .map(|(c, n)| format!("class {c}: {n}"))
                 .collect();
+            let objects: usize = by_class.values().sum();
+            let ground = self.targets.len() - objects;
             notes.push(format!(
-                "survey codes: {} point(s) are targets of the point rules of their class ({}); \
-                 {} of them left the terrain surface",
-                self.targets.len(),
-                classes.join(", "),
+                "survey codes: {objects} object point(s) are targets of the point rules of their \
+                 class{}, {} of them left the terrain surface; {ground} coded ground point(s) \
+                 stay ground (targets of the rules of their ground class too)",
+                if classes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", classes.join(", "))
+                },
                 self.left()
             ));
         }
@@ -123,29 +130,56 @@ fn list(codes: &[(String, usize)]) -> String {
 /// with `ground_role` stay in the terrain surface. Without survey codes
 /// every point is ground, as before.
 pub fn split(points: &[SurveyPoint], scheme: &ClassScheme, ground_role: &str) -> SurveySplit {
+    split_owned(points.to_vec(), scheme, ground_role)
+}
+
+/// [`split`] taking the points: those that stay ground are kept in their
+/// buffer, not copied (a survey file of a million points: some 70 MB
+/// less at the peak). Each
+/// distinct code is matched against the entries once.
+pub fn split_owned(
+    points: Vec<SurveyPoint>,
+    scheme: &ClassScheme,
+    ground_role: &str,
+) -> SurveySplit {
     let mut out = SurveySplit::default();
     let mut unmapped: BTreeMap<String, usize> = BTreeMap::new();
-    for p in points {
+    // Per distinct code: its entry's class, height and whether it stays
+    // ground (none: not mapped).
+    #[allow(clippy::type_complexity)]
+    let mut taken: std::collections::HashMap<String, (Arc<str>, Option<(u8, f64, bool)>)> =
+        std::collections::HashMap::new();
+    // In place: the points that stay ground are kept in the same buffer.
+    let mut points = points;
+    points.retain(|p| {
         let code = p.code.trim();
-        let Some(sc) = scheme.survey_code(code) else {
+        let (shared, entry) = match taken.get(code) {
+            Some((c, e)) => (c.clone(), *e),
+            None => {
+                let e = scheme
+                    .survey_code(code)
+                    .map(|sc| (sc.class, sc.height, scheme.has_role(sc.class, ground_role)));
+                let c: Arc<str> = Arc::from(code);
+                taken.insert(code.to_owned(), (c.clone(), e));
+                (c, e)
+            }
+        };
+        let Some((class, height, ground)) = entry else {
             if !code.is_empty() {
                 *unmapped.entry(code.to_owned()).or_default() += 1;
             }
-            out.ground.push(p.clone());
-            continue;
+            return true;
         };
-        let ground = scheme.has_role(sc.class, ground_role);
-        if ground {
-            out.ground.push(p.clone());
-        }
         out.targets.push(SurveyTarget {
-            xyz: [p.x, p.y, p.z + sc.height],
-            class: sc.class,
-            code: code.to_owned(),
-            height: sc.height,
+            xyz: [p.x, p.y, p.z + height],
+            class,
+            code: shared,
+            height,
             left_ground: !ground,
         });
-    }
+        ground
+    });
+    out.ground = points;
     out.unmapped = unmapped.into_iter().collect();
     out
 }
@@ -160,7 +194,7 @@ pub fn unchecked_note(targets: &[SurveyTarget], checked: &[u8]) -> Option<String
         .iter()
         .filter(|t| t.left_ground && !checked.contains(&t.class))
     {
-        *left.entry((t.class, t.code.as_str())).or_default() += 1;
+        *left.entry((t.class, &*t.code)).or_default() += 1;
     }
     if left.is_empty() {
         return None;
@@ -256,8 +290,11 @@ mod tests {
         // Codes are kept as written (two codes).
         assert_eq!(s.unmapped, [("TREE".into(), 1), ("tree".into(), 1)]);
         let notes = s.notes().join("\n");
-        assert!(notes.contains("2 point(s) are targets"), "{notes}");
-        assert!(notes.contains("kept as ground (as before): 2 point(s)"), "{notes}");
+        assert!(notes.contains("2 object point(s) are targets"), "{notes}");
+        assert!(
+            notes.contains("kept as ground (as before): 2 point(s)"),
+            "{notes}"
+        );
         // The crossing wire is unchecked when no rule takes class 64.
         let n = unchecked_note(&s.targets, &[11]).unwrap();
         assert!(n.starts_with("NOT ON THE SAFE SIDE") && n.contains("XW → class 64 (1)"));

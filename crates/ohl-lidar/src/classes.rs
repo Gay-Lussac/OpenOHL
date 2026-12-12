@@ -358,7 +358,10 @@ mod tests {
             "[[survey_code]]\ncode = \"W\"\nclass = 6\nheight = -1.0\n",
             "[[survey_code]]\ncode = \" \"\nclass = 6\n",
         ] {
-            assert!(ClassScheme::parse(&format!("{base}{bad}")).is_err(), "{bad}");
+            assert!(
+                ClassScheme::parse(&format!("{base}{bad}")).is_err(),
+                "{bad}"
+            );
         }
     }
 

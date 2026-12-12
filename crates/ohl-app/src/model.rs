@@ -3094,8 +3094,7 @@ pub struct Survey {
 impl Survey {
     /// Reads the survey file `path`.
     pub fn read(path: &std::path::Path) -> Result<Vec<ohl_terrain::SurveyPoint>, String> {
-        let text =
-            std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         ohl_terrain::read_points(&text).map_err(|e| format!("{}: {e}", path.display()))
     }
 
