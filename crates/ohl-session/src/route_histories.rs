@@ -10,7 +10,11 @@
 //!   ([`crate::trees`], always split, so that a project file, a network's
 //!   model, a replica and an offline copy make the same ids), its parents
 //!   (the route's revisions before), author and message. Its id is the
-//!   SHA-256 of these and of the route's name.
+//!   SHA-256 of these, of the route's name and of what its change makes
+//!   on every route (each route revision's tree and parents): two changes
+//!   making the same route revision but differing elsewhere make two
+//!   (since 2026-12-12; ids made before keep the rule of then, without
+//!   what the change makes, and are checked by it).
 //! - **What belongs to which route**: the rules of shared towers
 //!   ([`crate::shared`]: a structure on the routes it names, those of its
 //!   tied alignment points and of every alignment within 5 m; a section on
@@ -163,7 +167,9 @@ pub struct RouteCheck {
     /// Tree entries of objects on more than one route, over all revisions'
     /// routes (an object on two routes: one extra entry).
     pub extra_entries: usize,
-    /// What differed (empty: every revision rebuilt to the bit).
+    /// What differed (empty: every revision rebuilt to the bit, every
+    /// route revision's id its content's, every change holding the route
+    /// revisions it made).
     pub problems: Vec<String>,
 }
 
@@ -795,8 +801,56 @@ impl RouteTrees {
     }
 }
 
-/// A route revision's id.
+/// A route revision's id: of its route, tree, parents, author and
+/// message, and of what its change makes (`made`, [`made_hash`]) — so
+/// that two changes from one base making the same route revision under
+/// one message by one user, but differing on another route, make two
+/// (2026-12-12: they made one before, and the second change missed the
+/// route). Store-independent as before: a project file and a network's
+/// model make the same ids. Two changes making the same on every route
+/// from bases whose routes are the same (a merge changing nothing
+/// between) still make the same: a commit making a route revision stored
+/// already is refused ([`Session::write_change`]).
 pub(crate) fn route_revision_id(
+    route: &str,
+    tree: &str,
+    parents: &[String],
+    author: &str,
+    message: &str,
+    made: &str,
+) -> String {
+    hash(&canonical(&serde_json::json!({
+        "route": route,
+        "tree": tree,
+        "parents": parents,
+        "author": author,
+        "message": message,
+        "made": made,
+    })))
+}
+
+/// One route revision of a change as [`made_hash`] reads it: its route,
+/// tree and parents.
+pub(crate) type Made<'a> = (&'a str, &'a str, &'a [String]);
+
+/// What a change makes, hashed: per route, its route revision's tree and
+/// parents (SHA-256 of the canonical JSON `{route: {"tree", "parents"}}`).
+pub(crate) fn made_hash<'a>(made: impl IntoIterator<Item = Made<'a>>) -> String {
+    let map: serde_json::Map<String, Value> = made
+        .into_iter()
+        .map(|(route, tree, parents)| {
+            (
+                route.to_owned(),
+                serde_json::json!({ "tree": tree, "parents": parents }),
+            )
+        })
+        .collect();
+    hash(&canonical(&Value::Object(map)))
+}
+
+/// A route revision's id by the rule of before 2026-12-12 (without what
+/// its change makes): the ids made then keep it, and are checked by it.
+fn route_revision_id_before(
     route: &str,
     tree: &str,
     parents: &[String],
@@ -813,7 +867,7 @@ pub(crate) fn route_revision_id(
 }
 
 /// A change's id.
-fn change_id(revision: &str, kind: &str, routes: &BTreeMap<String, String>) -> String {
+pub(crate) fn change_id(revision: &str, kind: &str, routes: &BTreeMap<String, String>) -> String {
     hash(&canonical(&serde_json::json!({
         "revision": revision,
         "kind": kind,
@@ -844,6 +898,10 @@ pub(crate) struct Whole<'a> {
     /// line's revision has none: a branch over routes merged by group
     /// ([`crate::route_branches`]).
     pub(crate) routes_from: Option<&'a BTreeMap<String, String>>,
+    /// Made now (a commit, merge or revert): a route revision of its
+    /// stored already is refused. Derived (a revision of before): kept as
+    /// stored, as before 2026-12-12.
+    pub(crate) made_now: bool,
 }
 
 /// Per route, its tree, from the heads.
@@ -939,7 +997,8 @@ impl Session {
             trees.tops.clear();
         }
         let mut stored = Stored::with_cache(&read, std::mem::take(&mut trees.nodes));
-        let mut rows = Vec::new();
+        // Per route changed: its tree and parents.
+        let mut made: Vec<(String, String, Vec<String>)> = Vec::new();
         let mut blobs: Vec<(String, String)> = Vec::new();
         let mut after = before.clone();
         let empty = empty_root();
@@ -967,7 +1026,6 @@ impl Session {
             {
                 parents.push(other.clone());
             }
-            let id = route_revision_id(&route, &tree, &parents, whole.author, whole.message);
             // The nodes new to this route's tree (the objects' blobs are
             // the whole revision's).
             if let Some(t) = trees.tries.get_mut(&route) {
@@ -990,6 +1048,24 @@ impl Session {
                 blobs.extend(nodes.into_iter().map(|(h, text)| (hex(&h), text)));
             }
             blobs.push((tree.clone(), root_text));
+            made.push((route, tree, parents));
+        }
+        trees.nodes = stored.into_cache();
+        // The ids, of what the change makes on every route.
+        let made_by = made_hash(
+            made.iter()
+                .map(|(r, t, p)| (r.as_str(), t.as_str(), p.as_slice())),
+        );
+        let mut rows = Vec::with_capacity(made.len());
+        for (route, tree, parents) in made {
+            let id = route_revision_id(
+                &route,
+                &tree,
+                &parents,
+                whole.author,
+                whole.message,
+                &made_by,
+            );
             after.insert(route.clone(), (id.clone(), tree.clone()));
             rows.push(RouteRevisionRow {
                 id,
@@ -999,7 +1075,6 @@ impl Session {
                 change: String::new(),
             });
         }
-        trees.nodes = stored.into_cache();
         Self::write_blobs(tx, &blobs)?;
         let by_route: BTreeMap<String, String> = rows
             .iter()
@@ -1009,7 +1084,7 @@ impl Session {
         for r in &mut rows {
             r.change.clone_from(&id);
         }
-        tx.put_change(
+        let new = tx.put_change(
             &ChangeRow {
                 id,
                 revision: whole.id.to_owned(),
@@ -1021,6 +1096,16 @@ impl Session {
             },
             &rows,
         )?;
+        // A route revision is one change's (else the second change would
+        // miss it): two changes making the same on every route from bases
+        // whose routes are the same make the same ids — refused when made
+        // now (the unit of work undone); derived, kept as stored.
+        if whole.made_now && new < rows.len() {
+            return Err(refused(
+                "the same change was committed from a revision with the same routes already \
+                 (another line): commit it with another message",
+            ));
+        }
         trees.heads = Some((whole.id.to_owned(), after.clone()));
         Ok(after)
     }
@@ -1364,6 +1449,7 @@ impl Session {
                     time: &row.time,
                     seq: row.seq,
                     routes_from: None,
+                    made_now: false,
                 },
                 &known,
             )?;
@@ -1794,7 +1880,9 @@ impl Session {
     /// Checks every revision of the whole line against its route
     /// revisions: rebuilt, its objects and library files are its tree's,
     /// to the bit (each object's place and value hash); an object on
-    /// several routes the same on each.
+    /// several routes the same on each. Every route revision's id is its
+    /// content's (by the rule of today, else by that of before
+    /// 2026-12-12), and every change holds the route revisions it made.
     pub fn check_route_histories(&self) -> Result<RouteCheck, SessionError> {
         let mut check = RouteCheck::default();
         if !self.conn.route_histories() {
@@ -1803,7 +1891,82 @@ impl Session {
         let mut known: HashMap<String, Heads> = HashMap::new();
         let mut revisions = self.conn.revisions()?;
         revisions.reverse();
-        check.route_revisions = self.conn.route_revisions(None)?.len();
+        // Each route revision's id its content's: by the rule of today
+        // (what its change makes in it), else — made before 2026-12-12 —
+        // by the rule of then.
+        let change_rows = self.conn.changes()?;
+        let changes: HashMap<&str, &ChangeRow> =
+            change_rows.iter().map(|c| (c.id.as_str(), c)).collect();
+        let route_revisions = self.conn.route_revisions(None)?;
+        check.route_revisions = route_revisions.len();
+        let mut parents_of: HashMap<&str, Vec<String>> = HashMap::new();
+        let mut made: HashMap<&str, Vec<Made<'_>>> = HashMap::new();
+        for rr in &route_revisions {
+            let parents: Vec<String> = serde_json::from_str(&rr.parents)
+                .map_err(|e| SessionError::Store(e.to_string()))?;
+            parents_of.insert(rr.id.as_str(), parents);
+        }
+        for rr in &route_revisions {
+            made.entry(rr.change.as_str()).or_default().push((
+                rr.route.as_str(),
+                rr.tree.as_str(),
+                parents_of[rr.id.as_str()].as_slice(),
+            ));
+        }
+        let made: HashMap<&str, String> = made
+            .into_iter()
+            .map(|(change, mut list)| {
+                list.sort_by_key(|(route, ..)| *route);
+                (change, made_hash(list))
+            })
+            .collect();
+        for rr in &route_revisions {
+            let Some(c) = changes.get(rr.change.as_str()) else {
+                check.problems.push(format!(
+                    "route revision {}: its change {} is missing",
+                    crate::versions::short(&rr.id),
+                    crate::versions::short(&rr.change)
+                ));
+                continue;
+            };
+            let parents = &parents_of[rr.id.as_str()];
+            if route_revision_id(
+                &rr.route,
+                &rr.tree,
+                parents,
+                &c.author,
+                &c.message,
+                &made[rr.change.as_str()],
+            ) != rr.id
+                && route_revision_id_before(&rr.route, &rr.tree, parents, &c.author, &c.message)
+                    != rr.id
+            {
+                check.problems.push(format!(
+                    "route revision {}: its id is not that of its content",
+                    crate::versions::short(&rr.id)
+                ));
+            }
+        }
+        // Each change holding every route revision it made (its id names
+        // them all): a change missing one had it taken for another's
+        // (route revision ids shared by two changes, before 2026-12-12).
+        let mut by_change: HashMap<&str, BTreeMap<String, String>> = HashMap::new();
+        for rr in &route_revisions {
+            by_change
+                .entry(rr.change.as_str())
+                .or_default()
+                .insert(rr.route.clone(), rr.id.clone());
+        }
+        for c in &change_rows {
+            let routes = by_change.remove(c.id.as_str()).unwrap_or_default();
+            if change_id(&c.revision, &c.kind, &routes) != c.id {
+                check.problems.push(format!(
+                    "{}: its change misses route revisions (one taken for another \
+                     change's: two changes made the same route revision before 2026-12-12)",
+                    crate::versions::short(&c.revision)
+                ));
+            }
+        }
         for r in revisions {
             let heads = match self.heads_at(&*self.conn, &r.id, &known) {
                 Ok(h) => h,

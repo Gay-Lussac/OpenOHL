@@ -1285,7 +1285,7 @@ impl Store for SqliteStore {
         &self,
         c: &ChangeRow,
         revisions: &[RouteRevisionRow],
-    ) -> Result<(), SessionError> {
+    ) -> Result<usize, SessionError> {
         self.conn.execute(
             "INSERT INTO vc_change (id, revision, kind, author, time, message, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![c.id, c.revision, c.kind, c.author, c.time, c.message, c.seq],
@@ -1293,10 +1293,11 @@ impl Store for SqliteStore {
         let mut stmt = self.conn.prepare_cached(
             "INSERT OR IGNORE INTO vc_route_revision (id, route, parents, tree, change) VALUES (?1, ?2, ?3, ?4, ?5)",
         )?;
+        let mut new = 0;
         for r in revisions {
-            stmt.execute(params![r.id, r.route, r.parents, r.tree, r.change])?;
+            new += stmt.execute(params![r.id, r.route, r.parents, r.tree, r.change])?;
         }
-        Ok(())
+        Ok(new)
     }
 
     fn change_of(&self, revision: &str) -> Result<Option<ChangeRow>, SessionError> {

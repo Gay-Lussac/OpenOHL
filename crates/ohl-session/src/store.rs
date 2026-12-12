@@ -602,12 +602,14 @@ pub trait Store: Send {
     fn route_histories(&self) -> bool {
         false
     }
-    /// Stores change `change` with its route revisions.
+    /// Stores change `change` with its route revisions; a route revision
+    /// whose id is stored already is left as stored. Returns the route
+    /// revisions stored new.
     fn put_change(
         &self,
         _change: &ChangeRow,
         _revisions: &[RouteRevisionRow],
-    ) -> Result<(), SessionError> {
+    ) -> Result<usize, SessionError> {
         Err(no_route_histories())
     }
     /// The change recording revision `revision`.
