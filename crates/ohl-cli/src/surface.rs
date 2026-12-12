@@ -18,7 +18,8 @@ pub enum SurfaceCommand {
         project: PathBuf,
     },
     /// Read a file's surfaces into a project (LandXML, OBJ, survey points
-    /// CSV/XYZ triangulated, or a terrain plugin's format).
+    /// CSV/XYZ, DXF, shapefile or KML triangulated, or a terrain plugin's
+    /// format).
     Import {
         /// File to read.
         file: PathBuf,

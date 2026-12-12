@@ -23,6 +23,8 @@ ohl-sections.workspace = true
 ohl-session.workspace = true
 ohl-structures.workspace = true
 ohl-terrain.workspace = true
+# DXF survey points (O37 part 2).
+ohl-background.workspace = true
 ohl-weather.workspace = true
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde.workspace = true
@@ -34,4 +36,3 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2
 workspace = true
 
 [dev-dependencies]
-ohl-background.workspace = true

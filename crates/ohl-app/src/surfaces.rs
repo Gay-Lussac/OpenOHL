@@ -696,8 +696,8 @@ impl SurfacesWindow {
                     section(
                         ui,
                         "Import ground data",
-                        "A surface from a file: LandXML, OBJ, survey points (CSV/XYZ, \
-                         triangulated), and the formats of terrain plugins",
+                        "A surface from a file: LandXML, OBJ, survey points (CSV/XYZ, DXF, \
+                         shapefile, KML/KMZ; triangulated), and the formats of terrain plugins",
                         |ui| {
                     ui.horizontal(|ui| {
                         ui.label("name");
@@ -737,12 +737,22 @@ impl SurfacesWindow {
                             egui::TextEdit::singleline(&mut self.import_options)
                                 .hint_text("max_edge=50")
                                 .desired_width(120.0),
+                        )
+                        .on_hover_text(
+                            "KEY=VALUE, separated by commas. Survey points: max_edge (longest \
+                             triangle side, m), codes_only, codes_out, area, z_min, z_max (the \
+                             filter); code_field (DXF: layer or block; shapefile: a .dbf column; \
+                             KML: an ExtendedData field); points without a height: \
+                             heights_from=<a surface of the project> or no_height=leave_out \
+                             (else refused); zero_is_height=yes (a height of 0 is no height \
+                             otherwise); crs=EPSG:<code>",
                         );
                         if ui
                             .button("Import…")
                             .on_hover_text(
-                                "LandXML, OBJ, survey points (CSV/XYZ, triangulated) and the \
-                                 formats of terrain plugins (File › Plugins › Plugin manager)",
+                                "LandXML, OBJ, survey points (CSV/XYZ, DXF, shapefile, KML/KMZ; \
+                                 triangulated) and the formats of terrain plugins (File › \
+                                 Plugins › Plugin manager)",
                             )
                             .clicked()
                             && let Some(path) = rfd::FileDialog::new().pick_file()

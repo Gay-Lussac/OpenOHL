@@ -62,7 +62,7 @@ there is none.**
 |---|---|---|
 | **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
 | **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
-| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`. |
+| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`; DXF, shapefile and KML points take `code_field`, `heights_from`, `no_height` and `zero_is_height` ([Survey points from DXF, shapefiles and KML](#survey-points-from-dxf-shapefiles-and-kml)). The hover lists them all. |
 | **Import…** | — | Chooses the file and imports it in the background. |
 
 | Format | Extension | What is read |
@@ -70,6 +70,7 @@ there is none.**
 | LandXML | `.xml` | every TIN surface of the file (`<Surface>` with `<Faces>`; points are *northing easting elevation*) |
 | OBJ | `.obj` | a mesh (`v x y z`, `f a b c …`) |
 | Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles; **the points are kept with the surface**, with their codes ([Survey points](#survey-points)) |
+| Survey points of a drawing or a GIS file | `.dxf`, `.shp`, `.kml`, `.kmz` | points triangulated and kept with the surface like a CSV survey's, codes from a layer, a column or a name ([below](#survey-points-from-dxf-shapefiles-and-kml)) |
 | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
 
 **Its coordinate system** (*built, in active development — not approved
@@ -144,6 +145,53 @@ import (1 by their code, 5 outside the area) — kept in the project,
 turned off: …*), and every check reading the survey says so again (*NOT
 ON THE SAFE SIDE: … filtered out on import are in neither the terrain nor
 the targets …*). A mesh format refuses the filter options.
+
+### Survey points from DXF, shapefiles and KML
+
+*Built, in active development — not approved yet* (O37 part 2). Survey
+points drawn in a CAD drawing or kept in a GIS file are read as a survey:
+**triangulated, kept with the surface with their codes**, filtered,
+converted and edited exactly as a CSV survey's ([Survey
+points](#survey-points)).
+
+| Format | What is read | The code | Its system |
+|---|---|---|---|
+| DXF (`.dxf`, ASCII) | every `POINT` and every block insertion (`INSERT`, its insertion point) among the drawing's entities; points inside blocks are a symbol's, not read | the layer's name; `code_field=block`: the block's name (a `POINT` keeps its layer's) | the project's, unless `crs` or a `.prj` beside the file says otherwise |
+| Shapefile (`.shp`, or a `.zip` holding one) | every point of the Point, PointZ, PointM, MultiPoint, MultiPointZ and MultiPointM records (a multipoint's points share its row); lines and polygons are counted, not read | the `.dbf` column `code_field` names; without it a column named `code`, `pointcode`, `point_code`, `feature` or `fcode`; else no code (ground), and the import lists the columns | its `.prj` (beside it, or in the zip) |
+| KML (`.kml`), KMZ (`.kmz`) | every Placemark's Point (also inside a MultiGeometry) | the Placemark's name; `code_field=<field>`: that ExtendedData field (`<Data name>` or `<SimpleData name>`) | always WGS 84 (longitude, latitude), converted into the project's; refused when the project names no coordinate system |
+
+**Heights.** A point the file gives **no height** — a PointM or 2D point
+in a shapefile, a DXF point without its *z*, a KML point on the ground
+(`clampToGround`, the default) or relative to it — is **never given a
+height silently**:
+
+| Option | What it does |
+|---|---|
+| *(none)* | **refused**: *2 of 19 points have no height in the file — not imported (no height is made up); give heights_from=… or no_height=leave_out …* |
+| `heights_from=<surface>` | each such point takes the height of that surface of the project at its place; a point outside it is refused (or left out with `no_height=leave_out`); the import says how many took it: *2 of 19 points without a height in the file took the height of the surface "survey 2025" at their place* |
+| `no_height=leave_out` | such points are left out, counted (*1 of 19 points without a height left out*); not kept (there is no height to give them) |
+| `zero_is_height=yes` | a height of exactly 0 counts as a height; without it a point at 0 is **without a height** (drawings and globe programs put points without heights at 0), said with the count |
+
+A KML point has a height only with `altitudeMode` `absolute`; KML
+altitudes are above mean sea level (EGM96) and are taken as heights in
+the project's height system **without conversion**, said under the
+window (*NOT ON THE SAFE SIDE*: see [Heights of KML
+points](../theory/terrain.md#heights-of-kml-points)). The filter of the
+import applies after the heights, so `z_min` and `z_max` see them. A
+survey read on its own (no project, `ohl surface import` always has
+one) needs every height in the file.
+
+The import says under the window what it read: *17 points read: 16
+POINT, 1 block insertions (INSERT); codes from the layer names*, *codes
+from the column PTCODE*, *3 records of lines or polygons not read …*,
+*4 points read (WGS 84): 3 with an absolute altitude taken as their
+height, 1 on the ground …*. From the command line:
+
+```sh
+ohl surface import points.dxf --into project.ohl --user me \
+    --option heights_from="survey 2025" --option code_field=block
+ohl surface import poles.shp --into project.ohl --user me --option code_field=PTCODE
+```
 
 ## Survey points
 

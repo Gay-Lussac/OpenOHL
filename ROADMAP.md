@@ -1377,6 +1377,14 @@ Apply, the ground and targets made again; the import filters by code,
 area and height range, the points left out kept and counted; every check
 reading the survey says the points left out (NOT ON THE SAFE SIDE).
 
+**Part 2 built 2026-12-12 (in active development, not approved yet)**
+([user guide](docs/user-guide/terrain-surfaces.md#survey-points-from-dxf-shapefiles-and-kml),
+[decision log](docs/development/decisions.md)): survey points from DXF
+(`POINT`, `INSERT`), shapefiles (point and multipoint records, the code
+from a `.dbf` column) and KML/KMZ (Placemark points, WGS 84), kept with
+the surface as a CSV survey's; points without a height refused unless a
+surface of the project gives them theirs or they are left out, counted.
+
 ### O38. Load cases by structure groups
 Built 2026-11-15 (in active development, not approved yet): Project ›
 Structures › Load cases per group — groups picked or by rules (types,

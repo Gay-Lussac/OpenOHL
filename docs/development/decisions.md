@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: survey and terrain housekeeping continued, O37 part 2)
+
+Roadmap O37 part 2: survey points from DXF, shapefiles and KML; contour
+lines of the terrain; an arbitrary profile between two points; the
+questions part 1 left. **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations" — part 1's questions taken as
+recommended: (1) the checks' surface sorted by its codes when it keeps a
+survey; (2) edit rights limited to an area stay refused for survey
+changes for now; (3) points filtered on import kept; (4) session schema
+10 as the convention; (5) the Survey points window's intro wrapped.
+*Built (2026-12-12)* ([user guide](../user-guide/terrain-surfaces.md#survey-points-from-dxf-shapefiles-and-kml),
+[theory](../theory/terrain.md#points-without-a-height)):
+- **Survey points from DXF, shapefiles and KML/KMZ**, read through the
+  survey hook of the surface import: DXF `POINT`s and block insertions
+  (code: the layer, or the block), shapefile Point/MultiPoint records
+  with or without heights (code: the `.dbf` column named, or one named
+  like a code), KML Placemark points (WGS 84, converted; code: the name or
+  an ExtendedData field). The import filter of part 1 applies.
+- **Points without a height are never given one silently**: refused,
+  given the height of a surface of the project the user names
+  (`heights_from`), or left out (`no_height=leave_out`), counted each
+  time; a height of exactly 0 counts as none unless `zero_is_height=yes`
+  (conservative). A KML altitude is taken in the project's height system
+  without conversion (NOT ON THE SAFE SIDE, said). A file in longitudes
+  and latitudes is refused into a project that names no coordinate
+  system (before, its degrees would have been taken as metres).
+
 ## 2026-12-12 (built: survey points kept with a surface, edited and filtered, O28 question 1 and O37 part 1)
 
 Roadmap O37 "Survey points edited, turned off and on, filtered on import,

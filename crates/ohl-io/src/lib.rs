@@ -31,6 +31,7 @@ pub mod projects;
 pub mod safety_volume;
 pub mod shapefile;
 pub mod surfaces;
+pub mod survey_formats;
 pub mod tables;
 pub mod xlsx;
 pub mod xml;
