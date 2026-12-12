@@ -323,3 +323,167 @@ fn the_overlap_index_is_the_overlaps_worked_out_when_asked() {
     }
     assert!(found > 0, "no overlap ever");
 }
+
+/// Puts `kind` object `id` with `value` on the line worked on.
+fn put(s: &mut Session, kind: Kind, id: &str, value: serde_json::Value) {
+    s.apply(
+        "ana",
+        Command::Put {
+            kind,
+            id: id.to_owned(),
+            value,
+            ord: None,
+        },
+    )
+    .unwrap();
+}
+
+/// Deletes `kind` object `id` (with what it takes along) on the line
+/// worked on.
+fn delete(s: &mut Session, kind: Kind, id: &str) {
+    s.apply(
+        "ana",
+        Command::Delete {
+            kind,
+            id: id.to_owned(),
+            confirm: true,
+        },
+    )
+    .unwrap();
+}
+
+/// Structure `id` of the line worked on, renamed `to` and moved by `dx` m.
+fn structure_as(s: &Session, id: &str, to: &str, dx: f64) -> serde_json::Value {
+    let mut t = s.line().structure(id).unwrap().clone();
+    t.id = to.to_owned();
+    t.position[0] += dx;
+    serde_json::to_value(&t).unwrap()
+}
+
+/// Section `id` as `to`, structure `old` named `new` in its points.
+fn section_as(s: &Session, id: &str, to: &str, old: &str, new: &str) -> serde_json::Value {
+    let mut x = s.line().section_by_id(id).unwrap().clone();
+    x.id = to.to_owned();
+    for p in &mut x.points {
+        if p.structure == old {
+            p.structure = new.to_owned();
+        }
+    }
+    serde_json::to_value(&x).unwrap()
+}
+
+/// "Replaced" counted by place alone (2026-12-12): a structure added
+/// within 1 m of one deleted replaces it, whether its sections were
+/// changed to name it (listed) or made again under new ids, as an import
+/// makes them (none listed); each deleted one paired once, the nearest
+/// first, so a second structure added nearby stays added.
+#[test]
+fn a_structure_replaced_in_place_is_counted_replaced() {
+    let mut s = open("replaced");
+    s.create_route_branch("ana", "w", &routes(&["main", "branch"]), MAIN, "")
+        .unwrap();
+    s.select_line("w").unwrap();
+    // T2 by T2a, its sections changed to name it.
+    let v = structure_as(&s, "T2", "T2a", 0.0);
+    put(&mut s, Kind::Structure, "T2a", v);
+    for id in ["S1", "S2"] {
+        let v = section_as(&s, id, id, "T2", "T2a");
+        put(&mut s, Kind::Section, id, v);
+    }
+    delete(&mut s, Kind::Structure, "T2");
+    // T6 by T6a, its section made again under a new id; T6b 0.5 m away.
+    for (id, dx) in [("T6a", 0.0), ("T6b", 0.5)] {
+        let v = structure_as(&s, "T6", id, dx);
+        put(&mut s, Kind::Structure, id, v);
+    }
+    let v = section_as(&s, "S3", "S3-new", "T6", "T6a");
+    delete(&mut s, Kind::Section, "S3");
+    put(&mut s, Kind::Section, "S3-new", v);
+    delete(&mut s, Kind::Structure, "T6");
+    s.commit("ana", "replaced in place").unwrap();
+    let page = s.branch_page("w").unwrap();
+    let got: Vec<(&str, &str, Vec<String>)> = page
+        .replaced
+        .iter()
+        .map(|r| (r.old.as_str(), r.new.as_str(), r.sections.clone()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("T2", "T2a", vec!["S1".to_owned(), "S2".to_owned()]),
+            ("T6", "T6a", vec![])
+        ]
+    );
+    assert!(page.replaced.iter().all(|r| r.distance < 1e-9));
+    let how = |id: &str| {
+        page.objects
+            .iter()
+            .find(|o| o.kind == "structure" && o.id == id)
+            .map(|o| o.how)
+    };
+    for id in ["T2", "T2a", "T6", "T6a"] {
+        assert_eq!(how(id), Some(How::Replaced), "{id}");
+    }
+    assert_eq!(how("T6b"), Some(How::Added));
+    let structures = page.counts.iter().find(|c| c.kind == "structure").unwrap();
+    assert_eq!(
+        (structures.replaced, structures.added, structures.deleted),
+        (4, 1, 0)
+    );
+    let html = page.to_html(None, None);
+    assert!(
+        html.contains("Structure T6 replaced by T6a (0.00 m away)."),
+        "{html}"
+    );
+    assert!(html.contains("Structure T2 replaced by T2a (0.00 m away; sections S1, S2)."));
+}
+
+/// Two branches' objects added under one id (fresh ids given by separate
+/// imports) compared by place (2026-12-12): told as changed by both only
+/// at one place (structures within 1 m, sections on the same structures);
+/// the overlap index the same as the overlaps worked out when asked.
+#[test]
+fn objects_added_under_one_id_overlap_only_at_one_place() {
+    let mut s = open("added-by-place");
+    for (name, dx, strung_as) in [("x", 0.0, "S1"), ("y", 0.0, "S3"), ("z", 5.0, "S1")] {
+        s.create_route_branch("ana", name, &routes(&["main", "branch"]), MAIN, "")
+            .unwrap();
+        s.select_line(name).unwrap();
+        // N1 at one place on every branch, N2 5 m apart on z.
+        for (id, at) in [("N1", 30.0), ("N2", 60.0 + dx)] {
+            let v = structure_as(&s, "T7", id, at);
+            put(&mut s, Kind::Structure, id, v);
+        }
+        // S9: on x and z strung as S1, on y as S3.
+        let v = section_as(&s, strung_as, "S9", "", "");
+        put(&mut s, Kind::Section, "S9", v);
+        // Each its own message: the same message, author and change of a
+        // route on two branches from one base make one route revision
+        // (asked: the second branch's route then misses the change).
+        s.commit("ana", &format!("added on {name}")).unwrap();
+        s.select_line(MAIN).unwrap();
+    }
+    let same = |s: &Session, a: &str, b: &str| -> BTreeSet<String> {
+        let found = s.route_branch_overlaps(a).unwrap();
+        assert_eq!(
+            sorted(s.indexed_overlaps(a).unwrap()),
+            sorted(found.clone()),
+            "{a}"
+        );
+        found
+            .into_iter()
+            .filter(|o| o.branch == b)
+            .flat_map(|o| o.overlaps)
+            .filter_map(|o| match o {
+                crate::route_branches::Overlap::Same((_, id)) => Some(id),
+                _ => None,
+            })
+            .collect()
+    };
+    // x and y: N1 and N2 at one place; S9 on other structures.
+    assert_eq!(same(&s, "x", "y"), routes(&["N1", "N2"]));
+    assert_eq!(same(&s, "y", "x"), routes(&["N1", "N2"]));
+    // x and z: N1 and S9 at one place; N2 5 m apart.
+    assert_eq!(same(&s, "x", "z"), routes(&["N1", "S9"]));
+    assert_eq!(same(&s, "z", "x"), routes(&["N1", "S9"]));
+}

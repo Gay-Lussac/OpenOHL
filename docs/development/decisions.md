@@ -8,6 +8,102 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the tables' String builder picks an assembly by search)
+
+The decision of 2026-12-11 on the assembly lists, for a place it had not
+reached: **Decision (2026-12-11):** "in insulator assemblies menu, it
+also. needs a search possibility on the existing elements instead of just
+a scrollable dropdown list" and "okay just add the serach bar for the
+assemblies".
+*Built (2026-12-12):* the Insulator assemblies and String shapes tables'
+**String builder…** listed every assembly in a plain menu; it is now
+**String builder on** with a drop-down holding the search of the String
+builder's own assembly picker: the line's assemblies first, the others
+found by the search only, greyed, after them, each saying who uses it;
+one picked opens the String builder on it. It has a row of its own under
+the table's bar: at the end of the bar (wider than the page) the
+drop-down was cut off and did not open. The list is the String builder's
+(`AssemblyList`, one piece of code for both).
+
+## 2026-12-12 (built: objects added by two branches under one id compared by place)
+
+A correction of the overlaps between branches (R2's question 24, R3,
+decided 2026-12-11), found by importing a real line's projects as
+branches: separate imports give their new objects the same fresh ids, and
+the overlap index told them *changed by both*. The recommendation taken
+under **Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* an object that two open branches both **added**
+under one id is the same object, and their overlap, only where both lie
+at one place: a structure or point within 1 m, a section or jumper strung
+on the same structures (its `structure` fields); elsewhere they are two
+objects and no overlap is told. An object with no place (no position, no
+structure named: a spacer, a circuit) is told as before, on the safe
+side. Objects changed or deleted by both are told as before. The same
+rule in the overlaps worked out when asked and in the overlap index (each
+added object's place kept with it, read from its own value only, so the
+index stays equal to the overlaps worked out). The renumbering of later
+objects' order by an import (order-only changes counted as edits) needs a
+change in the line's core and is asked apart. Measured on the 12 000-pylon
+synthetic country: the overlap index after a command 1.9 ms as before;
+with 85 objects both branches added at one place, 57 ms against 56 ms
+([performance](performance.md#versions-per-route-r3-corrected-replacements-and-objects-added-under-one-id-2026-12-12)).
+
+## 2026-12-12 (built: a structure replaced in place counted by place alone)
+
+A correction of the branch page (R3, decided 2026-12-11) found by
+importing a real line's projects as branches: towers replaced in place by
+their projects' new towers (renamed, at 0.0 m) counted as deleted and
+added, *Replaced* 0 on every page. The recommendation taken under
+**Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* a structure added within 1 m of one the branch
+deleted replaces it **by place alone**; each deleted structure is paired
+once, the nearest pair first (a second new structure nearby stays
+*added*); the replacement still names the sections that named the old
+one and name the new one, now read as they were at the bases (before,
+their values there were never read, so no replacement was ever found),
+and none when they were made again under new ids. Measured on the
+12 000-pylon synthetic country, 85 structures replaced in place on
+two branches: the page made whole 1.50 s against 1.31 s before (0
+replacements found before, 85 now); without replacements no cost
+([performance](performance.md#versions-per-route-r3-corrected-replacements-and-objects-added-under-one-id-2026-12-12)).
+
+## 2026-12-12 (built: the check windows' result columns widened by hand)
+
+A correction completing the decision of 2026-12-11 (the tables' columns
+widened by hand): **Decision (2026-12-11):** "also in all the tables i
+would like to be able to change the width of the columns as you would be
+able to do in excel" and "it's just a visual thing". The check windows'
+result lists are tables too; they were left out then.
+*Built (2026-12-12):* in every check window's result list (the shared
+result table) the border at the right of a column's header is dragged to
+widen or narrow the column (a resize cursor on it, 24 px at the least,
+as the tables'); text that does not fit is cut at the column's edge; a
+double-click gives the column its own width again (its widest cell). The
+widths are kept per list in the application's settings. One helper in
+the shared long-table code (`ohl_ui::rows::Table::resizable`), off for
+the lists that do not ask for it (OHL-Structure's tables unchanged).
+Display only: no row, sort, export or result changes.
+
+## 2026-12-12 (built: a section's, string's or alignment's row selects all of it)
+
+A correction completing the decision of 2026-12-11 (a conductor path's
+row selects the whole path): **Decision (2026-12-11):** "in the conductor
+paths table there is a button to select a path and bring the view to it
+but it only highlights one section where it should highlight the whole
+path"; the roadmap's recommendation for the other tables taken under
+**Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* **⤴** on a Sections row selects every span of the
+section (before: its first span), on a Strings row every wire point the
+string holds — the sets of its wire point and of the wire points hung
+from it or it from them (before: the first set's), on an Alignments row
+every point of the alignment (before: its first). The views are widened
+to show them all, Shift+⤴ adds them, Cmd/Ctrl+⤴ takes them out, as for
+the paths. A row whose objects are not found selects its own object, as
+before. Display only: nothing changed in the line or a result.
+
 ## 2026-12-12 (built: C4, exports of chosen routes and the work coming back, O17)
 
 *Built, in active development (not approved yet).* **Decision
