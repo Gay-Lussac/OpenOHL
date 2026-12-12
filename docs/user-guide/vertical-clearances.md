@@ -214,6 +214,12 @@ opened there at once. Each field says on hover what it changes.
   **Move down**. The window always keeps one rule; a new window starts
   with **Ground**, its distance *to set*. **Run** is greyed out, with the
   reason, while a rule has no distance or no target.
+- *Aviation height limit read with the rules: …* (a grey line under the
+  rules, only when there is one): the `[aviation]` table of the rule
+  file or preset read (Import…, Preset ▾, the project's file) is kept,
+  not checked here, and written back with the rules — the structure
+  heights report takes it ([Reports](reports.md#the-aviation-limit-in-a-rule-file);
+  decided 2026-12-12).
 
 The fields of a rule are in the [table below](#every-field-of-a-rule).
 
