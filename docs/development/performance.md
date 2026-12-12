@@ -4099,3 +4099,30 @@ runs. The results show one row per section and one section's chart at a
 time, so the whole country stays usable. A pull of 50 sections (88
 structures): 0.12 s; finding how far a pull goes from a section: about
 80 ms (the line's conductor paths).
+
+## Reports (O34 part 1, 2026-12-12)
+
+The line summary, the criteria report and the structure heights
+(`crates/ohl-reports`) on the synthetic country: 12 000 pylons, 50 936
+sections, 102 104 spans, the example's weather cases, the case
+*everyday*; optimised build, 5 threads, load average 6 to 11:
+
+```bash
+cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored --nocapture
+```
+
+| Step | Time |
+|---|---|
+| The case solved (`solve_line`, when the model has not solved it) | 15.8 s, 50 934 of 50 936 sections |
+| Line summary: spans, structures, statistics | 2.1 s |
+| … with the sagging data (`chart::section_chart` at the stringing temperature, in the blocks) | 22.5 s (about 2.0 ms per section on one thread; 61 sections not settled by the Sagging panel, said per section) |
+| … with the wire lengths (`solve::clip_lengths`, as the bill of materials) | 21.5 s (about 1.9 ms per section on one thread; 3 not made, said) |
+| Its HTML page | 0.35 s for 70 MB; 0.51 s for 101 MB with the sagging data |
+| Its shapefiles (zipped) | 8.0 s, 153 MB |
+| Structure heights with the page | 14 ms |
+
+The sections are made in parallel inside the line's indexed lookups, as
+the stringing charts; nothing of the solve is changed or repeated beyond
+what the Sagging panel and the bill of materials do. The window's
+estimate before the first run takes these times per section
+(`reports::SECONDS_PER_SECTION`, `SECONDS_PER_SOLVE`).

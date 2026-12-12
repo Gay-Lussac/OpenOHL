@@ -40,6 +40,7 @@ mod network_rights_run;
 mod network_run;
 mod project;
 mod reference_run;
+mod report_run;
 mod safety_run;
 mod sagtension_job;
 mod sheet_run;
@@ -119,6 +120,13 @@ enum Command {
     /// the clipping offsets of one pull through consecutive sections. Text,
     /// CSV and a printable HTML page.
     Stringing(Box<stringing_run::StringingArgs>),
+    /// Reports of a line as documents: the line summary (statistics,
+    /// structures, the spans' attachment, mid and low points in one
+    /// weather case with the ground under them, the sections with their
+    /// sagging data and wire lengths, the circuits), the criteria report,
+    /// or the structure heights flagged above a limit; a printable HTML
+    /// page, CSV, KML and zipped shapefiles.
+    Report(Box<report_run::ReportArgs>),
     /// Plan and profile drawings and profile exports of a solved line:
     /// SVG, DXF, PDF, PNG sheets and the profile as CSV or XML, for a
     /// station range at chosen scales; the route, situation and phase
@@ -1361,6 +1369,7 @@ fn main() -> ExitCode {
         Some(Command::Spot(args)) => report(cost_run::spot(&args)),
         Some(Command::Staking(args)) => report(staking_run::run(&args)),
         Some(Command::Stringing(args)) => report(stringing_run::run(&args)),
+        Some(Command::Report(args)) => report(report_run::run(&args)),
         Some(Command::Drawing(args)) => drawing_command(&args),
         Some(Command::SheetTemplates {
             project,

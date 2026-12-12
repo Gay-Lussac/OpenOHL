@@ -1,0 +1,369 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The reports' points and lines for GIS: **shapefiles** in the line's
+//! coordinate system (zipped, with a `.prj` when the system is an EPSG
+//! one), and **KML** in WGS84 converted from it as the line's KML export
+//! does (longitude, latitude to 8 decimals, the heights kept: `absolute`,
+//! not corrected to a geoid). The criteria report has no geometry.
+//!
+//! Layers (column names at most 10 characters, for dBASE):
+//!
+//! - line summary: `structures` (points: the base), `attachments`
+//!   (points: the clamps as solved), `mid_points`, `low_points` (points,
+//!   with the ground and the height above it) and `spans` (lines: the
+//!   wire as solved), all in the summary's weather case;
+//! - structure heights: `heights` (points: the base, with the top, the
+//!   height and the flag).
+
+use std::fmt::Write as _;
+use std::io::Write as _;
+
+use ohl_crs::{Crs, Heights as KeepHeights, Transformation};
+use ohl_io::gis::{Geometry, Kind, Layer};
+use ohl_io::tables::Cell;
+
+use crate::heights::{Heights, flag_words};
+use crate::summary::LineSummary;
+
+/// A layer and which of its features are flagged (drawn red in KML).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReportLayer {
+    /// The layer.
+    pub layer: Layer,
+    /// Per feature: flagged.
+    pub flagged: Vec<bool>,
+}
+
+impl ReportLayer {
+    fn new(name: &'static str, columns: Vec<(&'static str, Kind)>) -> Self {
+        Self {
+            layer: Layer {
+                name,
+                columns,
+                features: Vec::new(),
+            },
+            flagged: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, g: Geometry, cells: Vec<Cell>, flag: bool) {
+        self.layer.features.push((g, cells));
+        self.flagged.push(flag);
+    }
+}
+
+/// The line summary's layers (the spans' only with a weather case).
+pub fn summary_layers(s: &LineSummary) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut structures = ReportLayer::new(
+        "structures",
+        vec![
+            ("id", Text),
+            ("type", Text),
+            ("extension", Text),
+            ("ground_m", Number),
+            ("routes", Text),
+        ],
+    );
+    for r in &s.structures {
+        structures.push(
+            Geometry::Point(r.position),
+            vec![
+                r.id.as_str().into(),
+                r.structure_type.as_str().into(),
+                r.extension.as_str().into(),
+                r.ground.into(),
+                r.routes.as_str().into(),
+            ],
+            false,
+        );
+    }
+    let mut out = vec![structures];
+    if s.case.is_none() {
+        return out;
+    }
+    let case = s.case.as_ref().map_or("", |c| c.0.as_str());
+    let head = || {
+        vec![
+            ("section", Text),
+            ("span", Number),
+            ("from", Text),
+            ("to", Text),
+            ("circuit", Text),
+            ("phase", Text),
+            ("state", Text),
+            ("case", Text),
+        ]
+    };
+    let cells = |r: &crate::summary::SpanRow| -> Vec<Cell> {
+        vec![
+            r.section.as_str().into(),
+            r.span.into(),
+            r.from.as_str().into(),
+            r.to.as_str().into(),
+            r.circuit.as_str().into(),
+            r.phase.as_str().into(),
+            r.state.as_str().into(),
+            case.into(),
+        ]
+    };
+    let mut attachments = ReportLayer::new("attachments", {
+        let mut c = head();
+        c.extend([("end", Text), ("ground_m", Number), ("above_m", Number)]);
+        c
+    });
+    let mut mids = ReportLayer::new("mid_points", {
+        let mut c = head();
+        c.extend([("ground_m", Number), ("above_m", Number)]);
+        c
+    });
+    let mut lows = ReportLayer::new("low_points", {
+        let mut c = head();
+        c.extend([("ground_m", Number), ("above_m", Number), ("sag_m", Number)]);
+        c
+    });
+    let mut spans = ReportLayer::new("spans", {
+        let mut c = head();
+        c.extend([
+            ("sag_m", Number),
+            ("h_tens_n", Number),
+            ("max_tens_n", Number),
+        ]);
+        c
+    });
+    for r in &s.spans {
+        let above = |p: ohl_line::Point, g: Option<f64>| g.map(|g| p[2] - g);
+        for (k, end) in ["back", "ahead"].into_iter().enumerate() {
+            let p = r.attachments[k];
+            let mut c = cells(r);
+            c.extend([end.into(), r.ground[k].into(), above(p, r.ground[k]).into()]);
+            attachments.push(Geometry::Point(p), c, false);
+        }
+        let mut c = cells(r);
+        c.extend([r.ground[2].into(), above(r.mid, r.ground[2]).into()]);
+        mids.push(Geometry::Point(r.mid), c, false);
+        let mut c = cells(r);
+        c.extend([
+            r.ground[3].into(),
+            above(r.low, r.ground[3]).into(),
+            r.sag.into(),
+        ]);
+        lows.push(Geometry::Point(r.low), c, false);
+        let mut c = cells(r);
+        c.extend([
+            r.sag.into(),
+            r.horizontal_tension.into(),
+            r.max_tension.into(),
+        ]);
+        spans.push(Geometry::Line(r.wire.clone()), c, false);
+    }
+    out.extend([attachments, mids, lows, spans]);
+    out
+}
+
+/// The structure heights' layer.
+pub fn heights_layers(h: &Heights) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let mut l = ReportLayer::new(
+        "heights",
+        vec![
+            ("id", Text),
+            ("type", Text),
+            ("extension", Text),
+            ("ground_m", Number),
+            ("top_m", Number),
+            ("height_m", Number),
+            ("limit_m", Number),
+            ("above", Text),
+        ],
+    );
+    for r in &h.rows {
+        l.push(
+            Geometry::Point(r.position),
+            vec![
+                r.id.as_str().into(),
+                r.structure_type.as_str().into(),
+                r.extension.as_str().into(),
+                r.ground.into(),
+                r.top.into(),
+                r.height.into(),
+                h.limit.into(),
+                flag_words(r.above).into(),
+            ],
+            r.above == Some(true),
+        );
+    }
+    vec![l]
+}
+
+/// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
+/// `.cpg`, and `.prj` when `crs` is an EPSG system), in the line's
+/// coordinates.
+pub fn shapefiles(layers: &[ReportLayer], crs: &str) -> Result<Vec<u8>, String> {
+    let prj = ohl_io::safety_volume::prj(crs);
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for l in layers {
+        let (shp, shx) = ohl_io::shapefile::shp_shx(&l.layer);
+        let mut files = vec![
+            ("shp", shp),
+            ("shx", shx),
+            ("dbf", ohl_io::shapefile::dbf(&l.layer)),
+            ("cpg", b"UTF-8".to_vec()),
+        ];
+        if let Some(p) = prj {
+            files.push(("prj", p.as_bytes().to_vec()));
+        }
+        for (ext, bytes) in files {
+            zip.start_file(format!("{}.{ext}", l.layer.name), opts)
+                .map_err(|e| e.to_string())?;
+            zip.write_all(&bytes).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
+/// XML-escaped `s`.
+fn xml(s: &str) -> String {
+    ohl_document::esc(s)
+}
+
+/// A cell in words.
+fn cell_words(c: &Cell) -> String {
+    match c {
+        Cell::Text(t) => t.clone(),
+        Cell::Number(x) => {
+            let r = (x * 1e4).round() / 1e4;
+            r.to_string()
+        }
+        Cell::Empty => String::new(),
+    }
+}
+
+/// The layers as one KML document in WGS84 (from the line's `crs`):
+/// a folder per layer, a placemark per feature named by its first column,
+/// every column as its data; flagged features red.
+pub fn kml(
+    layers: &[ReportLayer],
+    crs: &str,
+    name: &str,
+    description: &str,
+) -> Result<String, String> {
+    if crs.trim().is_empty() {
+        return Err(
+            "KML needs the line's coordinate system: set it (EPSG:<code>) first, or write \
+             the shapefiles (the line's coordinates)"
+                .into(),
+        );
+    }
+    let from = Crs::parse(crs)
+        .map_err(|e| format!("{e} (KML needs the line's real coordinate system: EPSG:<code>)"))?;
+    let to = Transformation::new(&from, &Crs::parse("EPSG:4326")?, KeepHeights::Keep);
+    let coords = |points: &[ohl_line::Point]| -> Result<String, String> {
+        let mut p = points.to_vec();
+        to.points(&mut p)?;
+        Ok(p.iter()
+            .map(|q| format!("{:.8},{:.8},{:.3}", q[0], q[1], q[2]))
+            .collect::<Vec<_>>()
+            .join(" "))
+    };
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n<Document>\n",
+    );
+    let _ = writeln!(out, "<name>{}</name>", xml(name));
+    let _ = writeln!(out, "<description>{}</description>", xml(description));
+    out.push_str(
+        "<Style id=\"flag\"><IconStyle><color>ff0000ff</color><scale>1.3</scale></IconStyle>\
+         <LineStyle><color>ff0000ff</color><width>3</width></LineStyle></Style>\n",
+    );
+    for l in layers {
+        let _ = writeln!(out, "<Folder><name>{}</name>", xml(l.layer.name));
+        for ((g, cells), flag) in l.layer.features.iter().zip(&l.flagged) {
+            let title = match (cells.first(), cells.get(1)) {
+                (Some(a), Some(Cell::Number(n))) => format!("{} {}", cell_words(a), n),
+                (Some(a), _) => cell_words(a),
+                _ => String::new(),
+            };
+            let _ = write!(out, "<Placemark><name>{}</name>", xml(&title));
+            if *flag {
+                out.push_str("<styleUrl>#flag</styleUrl>");
+            }
+            out.push_str("<ExtendedData>");
+            for ((n, _), c) in l.layer.columns.iter().zip(cells) {
+                let _ = write!(
+                    out,
+                    "<Data name=\"{n}\"><value>{}</value></Data>",
+                    xml(&cell_words(c))
+                );
+            }
+            out.push_str("</ExtendedData>");
+            match g {
+                Geometry::Point(p) => {
+                    let _ = write!(
+                        out,
+                        "<Point><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></Point>",
+                        coords(&[*p])?
+                    );
+                }
+                Geometry::Line(ps) => {
+                    let _ = write!(
+                        out,
+                        "<LineString><altitudeMode>absolute</altitudeMode><coordinates>{}</coordinates></LineString>",
+                        coords(ps)?
+                    );
+                }
+            }
+            out.push_str("</Placemark>\n");
+        }
+        out.push_str("</Folder>\n");
+    }
+    out.push_str("</Document>\n</kml>\n");
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Ground;
+    use crate::tests::{example, survey};
+
+    #[test]
+    fn the_heights_go_to_kml_and_shapefiles() {
+        let (mut line, _, _) = example();
+        let terrain = survey();
+        let ground = Ground {
+            terrain: &terrain,
+            words: "survey",
+        };
+        let h = crate::heights::heights(&line, None, Some(ground), Some(0.0), "given");
+        let layers = heights_layers(&h);
+        assert_eq!(layers[0].layer.features.len(), line.structures.len());
+        assert!(layers[0].flagged.iter().all(|f| *f));
+        let zip = shapefiles(&layers, &line.crs).unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|k| archive.by_index(k).unwrap().name().unwrap().to_string())
+            .collect();
+        for ext in ["shp", "shx", "dbf", "cpg"] {
+            assert!(names.contains(&format!("heights.{ext}")), "{names:?}");
+        }
+        // The shapefile reads back: the points in the line's coordinates.
+        let mut shp = Vec::new();
+        std::io::Read::read_to_end(&mut archive.by_name("heights.shp").unwrap(), &mut shp).unwrap();
+        let back = ohl_io::shapefile::read_shp(&shp).unwrap();
+        assert_eq!(back[0], Geometry::Point(line.structures[0].position));
+        // (The example's own system is invented.)
+        line.crs = "EPSG:2056".into();
+        let k = kml(&layers, &line.crs, "Example", "Structure heights").unwrap();
+        assert!(k.contains("<styleUrl>#flag</styleUrl>"));
+        assert!(k.contains(&format!(
+            "<Data name=\"id\"><value>{}</value>",
+            line.structures[0].id
+        )));
+        assert_eq!(k.matches("<Placemark>").count(), line.structures.len());
+        assert!(kml(&layers, "", "x", "y").is_err());
+    }
+}

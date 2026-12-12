@@ -51,6 +51,7 @@ mod placed_apply;
 mod plugins_hosting;
 mod project;
 mod project_windows;
+mod reports;
 mod route_parameters;
 mod route_wires;
 mod routes_page;

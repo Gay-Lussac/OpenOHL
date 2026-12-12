@@ -38,8 +38,9 @@ pub fn default_threads() -> usize {
 /// `items` when one), the answers in the order of `items`; `done` is
 /// called with the count finished after each. Each thread's whole run
 /// goes through `around` (e.g. [`ohl_line::lookups::indexed`]: the
-/// line's lookups made once per thread, not once per item).
-pub(crate) fn parallel<T: Sync, R: Send>(
+/// line's lookups made once per thread, not once per item). Also the
+/// reports' (`ohl_reports`: the sections of a line summary).
+pub fn parallel<T: Sync, R: Send>(
     items: &[T],
     threads: usize,
     around: &(dyn Fn(&mut dyn FnMut()) + Sync),
