@@ -110,7 +110,9 @@ enum Command {
     Spot(Box<cost_run::SpotArgs>),
     /// Staking table: every structure's station, offset, line angle,
     /// spans, coordinates, ground and bearing, and the feet of the typed
-    /// structures, for setting them out on site.
+    /// structures, for setting them out on site; asked, the points set out
+    /// (hubs, reference stakes, guy anchors), the legs and guys to the
+    /// ground with the extension to choose, a sheet per structure.
     Staking(Box<staking_run::StakingArgs>),
     /// Stringing chart of chosen sections over a range of temperatures
     /// (initial in the blocks as the section window's Sagging panel, or
