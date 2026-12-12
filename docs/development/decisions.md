@@ -8,6 +8,64 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (fixed: route revision ids shared by two changes, O17, R1)
+
+A bug in the route histories (R1, built 2026-12-11), found by the
+corrections of 2026-12-12: a route revision's id was the hash of its
+route, tree, parents, author and message only. Two branches made from
+one base by one user, each making the same change of a route under the
+same message but differing on another route, made the same route
+revision id; the second branch's change kept no row of it (the row was
+written once, for the first change), so its revision missed that route:
+the route histories rebuilt it without the objects added there, its page
+showed the route unchanged and a merge over routes could lose the change.
+Fixed under **Decision (2026-12-12):** "Unless it's very critical go
+ahead with recommendations" — the recommendation: make two route
+revisions made by different changes distinct, or let one be shared by
+several changes if that is the design's intent; the one correct with
+fewest moving parts.
+*Built (2026-12-12):* a route revision's id now holds also **what its
+change makes**: the hash of every route revision of the change (each
+route's tree and parents). Why this rule:
+- The revision of the whole line, the first idea, is not the same in a
+  project file and in a network's model (flat and split trees): route
+  revision ids would have differed between them, which R1 keeps equal
+  (the same session on both stores: the same ids, tested).
+- Sharing one route revision between several changes, the other, is
+  the content-addressed design's own reading, but a route revision
+  belongs to one change in both stores (`vc_route_revision.change`):
+  sharing needs the changes' route revisions kept apart (a session and a
+  network schema step, both stores, a migration).
+- What the change makes is the same in every store and every derivation,
+  costs one hash per change, and needs no format step.
+
+Two changes still make the same ids only when they make the same on
+every route from two revisions whose routes are the same (a merge
+changing nothing between them): such a commit is refused ("commit it with
+another message"), nothing written (tested). Route revisions made before
+keep their ids (no marker: the check takes an id as valid by either
+rule; new and derived ones take today's). `ohl project check-routes` now
+also checks every route revision's id against its content and every
+change against the route revisions it holds: a project where the bug
+struck says which revision's change misses route revisions (tested on a
+project made by the program of before: the one damaged revision told;
+nothing repaired — an open question in the roadmap). Every project and
+network of before opens and checks as before (the synthetic examples, a
+project with branches over routes and a network of schema 12, both made
+by the program of before, and a real line's project).
+*Measured* (12 000-pylon synthetic country, the programs of before and
+after in turn, twice each; [performance](performance.md#versions-per-route-r1-route-revision-ids-of-two-changes-2026-12-12)):
+no cost — the commit of one route 77.5 / 77.6 ms before, 76.9 / 78.4 ms
+after (p50), its route histories 24.3 / 24.3 and 24.1 / 24.6 ms; the
+merge of a branch over three routes 219 / 223 ms before, 219 / 225 ms
+after.
+The same pattern looked for elsewhere: the whole line's revision ids
+(tree, parents, author, message) make one id for two branches committing
+the same whole state under one message — refused as before ("revision …
+exists already"), nothing lost; change ids hold their revision's id,
+snapshot ids name their route revisions on purpose, branch records (R5's
+tables) are kept by name and C4's exports by number: none is this bug.
+
 ## 2026-12-12 (built: the tables' String builder picks an assembly by search)
 
 The decision of 2026-12-11 on the assembly lists, for a place it had not

@@ -842,7 +842,13 @@ approved yet; [decision log](../development/decisions.md#2026-12-11-built-r1-of-
 revision at the first parent — the route's objects as a split tree
 (always split, so a project file and a network's model make the same
 route revision ids), its parents (a merge: the route's revision on each
-side), author and message. What is on a route is counted from the
+side), author and message — and, since 2026-12-12, what its change makes
+on every route (each route revision's tree and parents), so that two
+changes never share a route revision: two branches from one base making
+the same change of a route under one message by one user, differing
+elsewhere, made one before, and the second branch's revision missed the
+route ([decision log](../development/decisions.md#2026-12-12-fixed-route-revision-ids-shared-by-two-changes-o17-r1)).
+Route revisions made before keep their ids. What is on a route is counted from the
 revision's state alone — the shared towers' rules, a system or circuit on
 its sections' routes, a structure group on its structures', a circuit
 start on its structure's, an annotation on those of what it is attached

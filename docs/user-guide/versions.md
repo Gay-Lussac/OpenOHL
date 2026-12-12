@@ -187,7 +187,8 @@ ohl project check-routes example.ohl                     # every revision rebuil
 - A **snapshot** names every route's main at one moment; only admins take
   one. A tag of the whole line also makes a snapshot of its name.
 - `check-routes` rebuilds every revision of the whole line from its route
-  revisions and says whether each one equals it, to the bit.
+  revisions and says whether each one equals it, to the bit, and whether
+  every route revision's id is that of its content.
 
 A project written by an earlier version has its route histories worked
 out from its history when it is opened (once; opened read-only, in memory

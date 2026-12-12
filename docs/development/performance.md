@@ -2398,6 +2398,30 @@ the rows derived are the ones the commits made, id for id (the bench
 asserts it). Load 13–19 during the runs counted whole and 18–19 during
 the others.
 
+## Versions per route, R1: route revision ids of two changes (2026-12-12)
+
+A route revision's id now holds also what its change makes on every
+route ([decision log](decisions.md#2026-12-12-fixed-route-revision-ids-shared-by-two-changes-o17-r1);
+built, in active development, not approved yet): one more hash per change
+and one per route revision. Build profile `bench-fast`, Apple M-series,
+the 12 000-pylon synthetic country (`ohl synth country --pylons 12000
+--extent-scale 4 --lidar-density 0`, 109 088 objects), the program of
+before and the new one run in turn, twice each, load 1.5–2.7:
+
+| Measure (p50; two runs) | Before | After |
+|---|---|---|
+| **A commit of one route** (`ohl network bench-versions --line CH --user synth --trees split --rounds 10`, 145 structures moved, route revisions on 16 routes) | 77.5 / 77.6 ms | 76.9 / 78.4 ms |
+| … of it, the route histories | 24.3 / 24.3 ms | 24.1 / 24.6 ms |
+| A commit of a shared tower (two routes) | 26.7 / 27.1 ms | 26.2 / 27.5 ms |
+| **A merge of a branch over three routes** (`ohl project bench-route-merge FILE --user synth --changes 100 --routes 3 --rounds 5`, 122 objects merged) | 219 / 223 ms | 219 / 225 ms |
+| … the branch's first commit | 663 / 661 ms | 662 / 675 ms |
+
+No difference beyond the runs' spread. The network was made by the
+program of before (network schema 12) and each run added its commits to
+it; exported (`ohl network export`), its 97 revisions and 904 route
+revisions, made by either program, check sound (`ohl project
+check-routes`: every id by its own rule).
+
 ## O17's questions 28 and 29: the jumpers' rod solve and the circuits' lookups (2026-12-11)
 
 Questions 28 and 29 of *Versions per route* item 14 and C3's question
