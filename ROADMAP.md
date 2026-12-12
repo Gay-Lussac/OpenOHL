@@ -858,7 +858,8 @@ From a review on 2026-11-10.
    check while its wires are solved; the worst 1000 findings below a rule
    and every rule's lowest drawn, every finding in the table; KML and
    shapefiles of the findings. The wire-to-wire checks (Wire clearances)
-   and the internal clearances have no such report yet (O34 question e).
+   and the internal clearances: their own reports since O34 part 3
+   (2026-12-12; built, in active development, not approved yet).
 > **Decision (2026-11-10):** To work on next.
 
 ### O25. Vegetation and danger trees: questionable trees, work sites
@@ -1131,18 +1132,51 @@ project's rule files taken, a typed limit or `--height-limit` overriding
 it, said), no plugin interface change, and the wires' height above the
 ground in the structure heights (one weather case, by default the
 coldest without wind and ice); (d) one page stays.
-> **Open questions (2026-12-12, part 2):** (e) a report with
-> cross-sections for the wire-to-wire checks (Wire clearances: crossings,
-> parallel lines) and the internal clearances (recommended: next, the
-> same page and drawing, the pairs' two wires in the plane); (f) a
-> preset's `[aviation]` taken into the Vertical or Radial clearances
-> window's own rule file is not kept there (the windows write their
-> rules only; recommended: the window keeps a table it read and says
-> so); (g) the wires' height in more than one case or state (recommended:
-> the one case, its state said, as now — the coldest case without wind
-> and ice and the sections' initial state give the highest wires);
-> (h) the cap of 1000 drawings (recommended: keep it, said; a whole
-> country below a rule is a set-up error, the table keeps every finding).
+*Part 3 built (2026-12-12), in active development, not approved yet:*
+Plans & sheets › Reports… › Wire clearance report and Internal
+clearance report, `ohl report wires|internal`
+([Reports](docs/user-guide/reports.md#wire-clearance-report)): the last
+run of Checks › Wire clearances (the command line: the check `ohl line
+--rules` runs, its envelope) and of Checks › Internal clearances (`ohl
+internal`) as they are, with a cross-section to scale at each wire
+finding (the plane square to the wire found: both wires of a pair, the
+other in its own case and wind, the wires crossing there, the ground,
+the required zone; on the swing arc the pair only, said) and a view to
+scale at each internal row below a rule and each rule's lowest (the
+structure's members round the part, the wires and strings in the row's
+case, the required distance as a circle); the cap of 1000 drawings and
+the counts as in part 2, a last run out of date said NOT ON THE SAFE
+SIDE; KML and shapefiles. The Vertical and Radial clearances windows
+keep an `[aviation]` table they read and write it back, said under their
+rules (question f).
+> **Open questions (2026-12-12, part 3):** (i) `ohl report wires` takes
+> `ohl line --rules`'s envelope, which keeps per rule and wire the lowest
+> clearance but not how many pieces or points were too close (the column
+> stays empty; the window's report has it) — recommended: as now, said;
+> (j) a finding on the swing arc between the blowouts is drawn with its
+> two wires only (the other wires' positions at that swing are not kept)
+> — recommended: as now, said; keeping them would mean a second solve
+> per swing step; (k) the internal views draw the required distance as a
+> circle round the part's point (the sphere seen along the line: a member
+> inside it may lie in front of or behind) — recommended: as now, the
+> distance written is the check's; (l) the internal views are not timed
+> on the synthetic country (its structures have no type, so no body) —
+> recommended: time them when the synthetic country gets structure types.
+>
+> **Answered (2026-12-12, part 2; Decision (2026-12-06): "Unless it's
+> very critical go ahead with recommendations" — all as recommended):**
+> ~~(e) a report with cross-sections for the wire-to-wire checks (Wire
+> clearances: crossings, parallel lines) and the internal clearances~~ —
+> built in part 3, below (built, in active development, not approved
+> yet); ~~(f) a preset's `[aviation]` taken into the Vertical or Radial
+> clearances window's own rule file is not kept there~~ — the window
+> keeps a table it read and says so: built in part 3 (built, in active
+> development, not approved yet); ~~(g) the wires' height in more than
+> one case or state~~ — the one case, its state said, as now (the
+> coldest case without wind and ice and the sections' initial state
+> give the highest wires): nothing to build; ~~(h) the cap of 1000
+> drawings~~ — kept and said (a whole country below a rule is a set-up
+> error; the table keeps every finding): nothing to build.
 >
 > **Answered (2026-12-12, part 1):** (a) where the aviation height limit
 > is kept — today it is typed in the window (kept while the program
