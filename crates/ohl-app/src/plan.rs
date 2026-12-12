@@ -665,6 +665,10 @@ impl PlanView {
                 &model.ground_lines,
             );
         }
+        // The coded survey points that are targets (O28), with the ground.
+        if visible.contains(&crate::scene::Layer::Ground) {
+            paint_survey_targets(painter, rect, &to_screen, model);
+        }
     }
 
     /// The sections' spans in their display cases, and those not solved
@@ -1057,6 +1061,43 @@ fn find_use(fr: &Frame<'_>, pos: egui::Pos2) -> selection::Use {
 }
 
 /// The alignments' centrelines and every alignment point.
+/// The coded survey points that are targets (O28): the profile's symbol
+/// in the class's colour, the code beside it where there is room (classes
+/// hidden in the display options left out).
+fn paint_survey_targets(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    to_screen: &dyn Fn([f64; 3]) -> egui::Pos2,
+    model: &Model,
+) {
+    let Some(s) = &model.survey else { return };
+    let room = rect.expand(8.0);
+    let mut labels = crate::profile::LabelRoom::default();
+    for t in s.split.targets.iter().filter(|t| t.is_object()) {
+        if model.hidden_classes.contains(&t.class) {
+            continue;
+        }
+        let q = to_screen(t.xyz);
+        if !room.contains(q) {
+            continue;
+        }
+        let col = crate::scene::class_color(&model.scheme, t.class)
+            .map_or(egui::Color32::GRAY, |c| {
+                egui::Color32::from_rgb(c[0], c[1], c[2])
+            });
+        painter.add(crate::profile::survey_symbol(q, col));
+        if labels.take(q) {
+            painter.text(
+                q + egui::vec2(5.0, -5.0),
+                egui::Align2::LEFT_BOTTOM,
+                &t.code,
+                egui::FontId::proportional(10.0),
+                col,
+            );
+        }
+    }
+}
+
 fn paint_alignments(painter: &egui::Painter, fr: &Frame<'_>, selection: &Selection) {
     let model = fr.model;
     let to_screen = fr.to_screen();
