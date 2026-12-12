@@ -303,8 +303,8 @@ pub(crate) fn hidden_columns(ctx: &egui::Context, kind: TableKind) -> HiddenColu
 /// Nothing but the drawing reads them.
 pub(crate) type ColumnWidths = BTreeMap<String, f32>;
 
-/// The narrowest a column is dragged to, px.
-pub(crate) const MIN_COLUMN_WIDTH: f32 = 24.0;
+// The narrowest a column is dragged to, as the check windows' lists.
+pub(crate) use ohl_ui::rows::MIN_COLUMN_WIDTH;
 
 /// Where a table kind's [`ColumnWidths`] are kept in the app's memory.
 fn widths_id(kind: TableKind) -> egui::Id {
