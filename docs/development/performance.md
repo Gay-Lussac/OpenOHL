@@ -4181,6 +4181,29 @@ ground points (about 1 s per 10⁶ points) instead of reading a mesh
 milliseconds. A change costs a triangulation of the survey; the log
 entry holds only the points changed.
 
+## Contour lines (O37 part 2, 2026-12-12)
+
+A surface of the synthetic country's ground (seed 1, a 2 km × 2 km
+square on a 2 m grid: 1 002 001 points, 2 000 000 triangles, heights
+680.6–815.9 m), release build, load average 5
+(`contours_of_a_million_points_measured` in `ohl-cli`'s tests; the
+surface triangulated in 0.74 s first):
+
+| Interval | Lines | Points | Made | DXF | Shapefile (zipped) |
+|---|---|---|---|---|---|
+| 5 m | 39 | 55 394 | 0.014 s | 4.2 MB, 0.03 s | 0.6 MB, 0.03 s |
+| 1 m | 191 | 278 816 | 0.053 s | 21.3 MB, 0.16 s | 3.1 MB, 0.16 s |
+| 0.5 m | 378 | 556 881 | 0.102 s | 42.1 MB, 0.32 s | 6.3 MB, 0.32 s |
+| 0.25 m | 757 | 1 113 910 | 0.201 s | 85.3 MB, 0.65 s | 12.5 MB, 0.64 s |
+
+Linear in the levels crossed. The desktop makes them in the background
+once per surface and settings (the example project's survey: 40 lines
+at 1 m in under 10 ms) and draws a thinned copy when zoomed out, so a
+frame draws at most about one point per pixel and a half of each line.
+The new survey formats (DXF, shapefile, KML) read as fast as their files
+(one pass) and then cost what a CSV survey costs (part 1 above); no
+other run time changes.
+
 ## Reports (O34 part 3, 2026-12-12)
 
 The wire clearance report's cross-sections, on the same synthetic

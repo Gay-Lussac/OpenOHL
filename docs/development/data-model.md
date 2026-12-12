@@ -1708,7 +1708,9 @@ with `z` not a number where the file gives none, the format's own `crs`,
 shapefile point records and KML/KMZ Placemark points,
 `ohl_io::survey_formats`; a point without a height takes a project
 surface's (`heights_from`), is left out (`no_height=leave_out`) or is
-refused — never stored without one; no format change) keeps every
+refused — never stored without one; no format change; contour lines,
+`ohl_terrain::contours`, are written by `ohl_io::contours` as DXF and a
+zipped shapefile and never stored) keeps every
 point read after its mesh in the `surface.data` blob
 (`ohl_session::survey::StoredSurvey` {`points`: `SurveyRow` {`xyz` m,
 `code`, `line` (breakline), `state` `On` | `Off` | `Filtered`},

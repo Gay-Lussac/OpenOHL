@@ -34,6 +34,22 @@ changes for now; (3) points filtered on import kept; (4) session schema
   without conversion (NOT ON THE SAFE SIDE, said). A file in longitudes
   and latitudes is refused into a project that names no coordinate
   system (before, its degrees would have been taken as metres).
+- **Contour lines** ([user guide](../user-guide/terrain-surfaces.md#contour-lines),
+  [theory](../theory/terrain.md#contour-lines)): where each level cuts
+  the surface's triangles, exact on the surface; a plan layer (hidden
+  until asked for, made in the background, kept per surface and
+  settings; zoomed out a thinned copy is drawn — the display coarsened,
+  never a height), DXF and shapefile files with their heights, `ohl
+  surface contours`. A drawing only, never an input to a check.
+- **Profile between two points** ([user guide](../user-guide/terrain-surfaces.md#profile-between-two-points)):
+  A and B picked in the plan (two clicks) or typed; the ground and the
+  other surfaces cut at every triangle edge, the wires where they cross
+  (the cross-section's), distances along; a wire's height above the
+  ground is a reading, not a check.
+- **Survey points turned off** drawn grey in the plan and profile, those
+  filtered out not drawn and counted; the Survey points window's intro
+  wrapped (question 5). Question 1 (the checks' surface sorted by its
+  codes) is left for part 3.
 
 ## 2026-12-12 (built: survey points kept with a surface, edited and filtered, O28 question 1 and O37 part 1)
 

@@ -259,9 +259,9 @@ pub struct SurfacesWindow {
     pub status: Option<(String, bool)>,
     /// Import: name (empty: the surface's own), format (empty: from the
     /// extension), options (`KEY=VALUE` lines).
-    import_name: String,
+    pub(crate) import_name: String,
     import_format: String,
-    import_options: String,
+    pub(crate) import_options: String,
     /// Build from LiDAR.
     pub lidar: LidarBuild,
     /// An import waiting for the worker's answer.

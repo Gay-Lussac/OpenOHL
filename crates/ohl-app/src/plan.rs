@@ -46,6 +46,15 @@ pub struct PlanView {
     pub vegetation: crate::vegetation::Overlay,
     /// The lines on the ground beside the line (none: not shown).
     pub ground_lines: Option<std::sync::Arc<crate::ground_lines::Drawn>>,
+    /// Two clicks wanted (the Profile between two points window): the
+    /// points clicked so far, plan m; none: not asked.
+    pub two_points: Option<Vec<[f64; 2]>>,
+    /// The two points clicked; taken by the app.
+    pub two_done: Option<[[f64; 2]; 2]>,
+    /// The profile's cut drawn in the plan (A, B).
+    pub profile_line: Option<[[f64; 2]; 2]>,
+    /// The contour lines (O37 part 2; none: not made).
+    pub contours: Option<std::sync::Arc<crate::contours::Drawn>>,
     /// On a network: the context around the working set (phase 6), under
     /// the line.
     pub context: Option<crate::context_tiles::Shared>,
@@ -517,7 +526,30 @@ impl PlanView {
             scale,
             radius: ohl_ui::snap_marker::Settings::get(ui.ctx()).radius(2.0),
         };
-        let used = self.clicks(ui, &response, &fr, selection, buttons);
+        // Two clicks asked for (O37 part 2): they are A and B, not a
+        // selection; Escape cancels.
+        let world = |p: egui::Pos2| {
+            [
+                c[0] + f64::from(p.x - mid.x) / scale,
+                c[1] - f64::from(p.y - mid.y) / scale,
+            ]
+        };
+        let used = if let Some(picks) = &mut self.two_points {
+            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.two_points = None;
+            } else if response.clicked_by(buttons.0)
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                picks.push(world(pos));
+                if let [a, b] = picks[..] {
+                    self.two_done = Some([a, b]);
+                    self.two_points = None;
+                }
+            }
+            None
+        } else {
+            self.clicks(ui, &response, &fr, selection, buttons)
+        };
         let painter = ui.painter_at(rect);
         self.paint_backgrounds(ui, &painter, &fr);
         let wires = crate::perf::span("plan wires");
@@ -545,6 +577,7 @@ impl PlanView {
         if let Some(d) = &self.area {
             d.paint(&painter);
         }
+        paint_profile_line(&painter, &fr, self, response.hover_pos());
         self.snap_hover.paint(&painter);
         used
     }
@@ -683,6 +716,20 @@ impl PlanView {
             && let Some(d) = &self.context
         {
             d.paint_plan(painter, rect, &to_screen);
+        }
+        // The contour lines, under the line (O37 part 2).
+        if visible.contains(&crate::scene::Layer::Contours) {
+            let (half_w, half_h) = (
+                f64::from(rect.width()) / 2.0 / scale,
+                f64::from(rect.height()) / 2.0 / scale,
+            );
+            crate::contours::paint_plan(
+                painter,
+                &to_screen,
+                scale,
+                [c[0] - half_w, c[1] - half_h, c[0] + half_w, c[1] + half_h],
+                self.contours.as_deref(),
+            );
         }
         // The lines on the ground beside the line, under the line.
         if visible.contains(&crate::scene::Layer::GroundLines) {
@@ -1089,6 +1136,42 @@ fn find_use(fr: &Frame<'_>, pos: egui::Pos2) -> selection::Use {
     }
 }
 
+/// The profile's cut (A to B, yellow), and while two clicks are asked
+/// for, those made and the line to the pointer.
+fn paint_profile_line(
+    painter: &egui::Painter,
+    fr: &Frame<'_>,
+    plan: &PlanView,
+    hover: Option<egui::Pos2>,
+) {
+    let to_screen = fr.to_screen();
+    let s = |p: [f64; 2]| to_screen([p[0], p[1], 0.0]);
+    let yellow = egui::Color32::from_rgb(250, 220, 60);
+    let stroke = egui::Stroke::new(1.5, yellow);
+    let mark = |p: egui::Pos2, name: &str| {
+        painter.circle_stroke(p, 4.0, stroke);
+        painter.text(
+            p + egui::vec2(6.0, -6.0),
+            egui::Align2::LEFT_BOTTOM,
+            name,
+            egui::FontId::proportional(13.0),
+            yellow,
+        );
+    };
+    if let Some(picks) = &plan.two_points {
+        if let Some(a) = picks.first() {
+            mark(s(*a), "A");
+            if let Some(h) = hover {
+                painter.add(egui::Shape::dashed_line(&[s(*a), h], stroke, 6.0, 4.0));
+            }
+        }
+    } else if let Some([a, b]) = plan.profile_line {
+        painter.add(egui::Shape::dashed_line(&[s(a), s(b)], stroke, 6.0, 4.0));
+        mark(s(a), "A");
+        mark(s(b), "B");
+    }
+}
+
 /// The alignments' centrelines and every alignment point.
 /// The coded survey points that are targets (O28): the profile's symbol
 /// in the class's colour, the code beside it where there is room (classes
@@ -1101,6 +1184,19 @@ fn paint_survey_targets(
 ) {
     let Some(s) = &model.survey else { return };
     let room = rect.expand(8.0);
+    // Turned off (O37 part 2): grey rings; filtered out: not drawn.
+    if let Some((_, kept)) = &s.kept {
+        for p in kept
+            .points
+            .iter()
+            .filter(|p| p.state == ohl_session::survey::State::Off)
+        {
+            let q = to_screen(p.xyz);
+            if room.contains(q) {
+                painter.circle_stroke(q, 2.5, egui::Stroke::new(1.0, crate::profile::OFF_GREY));
+            }
+        }
+    }
     let mut labels = crate::profile::LabelRoom::default();
     for t in s.split.targets.iter().filter(|t| t.is_object()) {
         if model.hidden_classes.contains(&t.class) {

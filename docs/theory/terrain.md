@@ -83,6 +83,32 @@ hole) the surface has **no height**: no ground is extrapolated. The
 checks report the spans or pieces with no ground under them; the profile
 breaks the ground line there.
 
+### Contour lines
+
+The contour line of a level \( z_k = k\,\Delta \) (\( \Delta \) the
+interval) is where the plane \( z = z_k \) cuts the TIN
+(`Terrain::contours`, O37 part 2). A triangle is a plane, so the level
+crosses it along one straight segment between two of its edges, at
+
+\[ p = p_a + \frac{z_k - z_a}{z_b - z_a}\,(p_b - p_a) \]
+
+on an edge \( (a, b) \) whose corners lie on both sides of the level —
+the surface's own interpolation ([Height between the
+points](#height-between-the-points)), nothing smoothed or added. A
+corner exactly at a level counts as above it, so a level touching a
+corner from above draws nothing there and a level lying along an edge
+is drawn once. The segments are joined where they share an edge's
+crossing (the crossing placed from the edge's lower-numbered corner, so
+both triangles of an edge place it alike); a line round a hill closes on
+its first point. Levels with more than 20 000 lines, or more than
+20 million segments, are refused (choose a larger interval).
+
+A drawing only: no check reads the contour lines. Their heights are the
+levels exactly; their places are exact on the surface (to 0.1 mm in a
+DXF). The plan's thinned copies (points closer than 0.5, 2, 8 or 32 m to
+the last kept, the coarsest under about a pixel) coarsen the drawing
+only.
+
 ## Ground from LiDAR
 
 When no terrain surface is active, or with **Build from LiDAR**, the

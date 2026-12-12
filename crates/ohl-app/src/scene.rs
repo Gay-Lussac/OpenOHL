@@ -75,11 +75,14 @@ pub enum Layer {
     /// The rigid links of the attachment points at an offset from their
     /// joints (2026-10-21, [`crate::link_tool`]): magenta rods.
     RigidLinks,
+    /// Contour lines of the ground (Project › Terrain › Contour lines, O37
+    /// part 2), in the plan only; hidden until asked for.
+    Contours,
 }
 
 impl Layer {
     /// All layers.
-    pub const ALL: [Layer; 24] = [
+    pub const ALL: [Layer; 25] = [
         Layer::Ground,
         Layer::Surfaces,
         Layer::Points,
@@ -99,6 +102,7 @@ impl Layer {
         Layer::FallIn,
         Layer::Isoclearance,
         Layer::GroundLines,
+        Layer::Contours,
         Layer::MagneticField,
         Layer::ElectricField,
         Layer::Lightning,
@@ -133,6 +137,7 @@ impl Layer {
             Layer::IceShedding => "Ice shedding (jumped wires)",
             Layer::SafetyVolume => "Safety volumes",
             Layer::RigidLinks => "Rigid links (attachment points)",
+            Layer::Contours => "Contour lines (plan)",
         }
     }
 }
@@ -147,6 +152,7 @@ pub const LAYER_GROUPS: [(&str, &[Layer]); 4] = [
             Layer::Surfaces,
             Layer::Points,
             Layer::GroundLines,
+            Layer::Contours,
         ],
     ),
     (
@@ -1835,6 +1841,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
         | Layer::FallIn
         | Layer::Isoclearance
         | Layer::GroundLines
+        | Layer::Contours
         | Layer::MagneticField
         | Layer::ElectricField
         | Layer::Lightning
