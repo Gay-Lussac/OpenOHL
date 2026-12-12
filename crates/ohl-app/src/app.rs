@@ -272,6 +272,9 @@ pub struct Ready {
     /// What it would place as last drawn, and what that was made from
     /// (made again only when that changes).
     station_drawn: Option<(u64, crate::span_tool::Ghost)>,
+    /// What the Place by station window would join (O27.2), kept while
+    /// the window and the line are as they were.
+    station_joining: Option<(u64, std::sync::Arc<crate::station_place::Joining>)>,
     /// Turns wheel events into hotbar steps.
     wheel: crate::tools::WheelSteps,
     /// Where tool windows open (the crosshair, or the mouse).
@@ -559,6 +562,7 @@ impl Ready {
             move_dialog: None,
             station: None,
             station_drawn: None,
+            station_joining: None,
             wheel: Default::default(),
             popup_at: egui::pos2(400.0, 200.0),
             popup_serial: 0,

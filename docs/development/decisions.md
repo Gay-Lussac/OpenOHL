@@ -8,6 +8,71 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: a structure put into a strung span joins its wires, O27.2)
+
+Roadmap O27.2 as written: "A structure put into a strung span joins its
+wires: a suspension set clamps the wire in, a dead-end set splits the
+section in two — today the strings are picked again by hand." Built in
+the Place by station window of O27.1 (**Decision (2026-12-08):** "as
+suggested — first the station window with the 3D view snapping to the
+alignment; a spotting tool in the profile later, if wanted.") under
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" (the points below taken as recommended). No change of
+the line model, the session or the solve: the joins are puts of
+sections and jumpers in the same batch as the structures placed (one
+command, one undo).
+*Built (2026-12-12)* ([user guide](../user-guide/tools-structures.md#place-by-station)):
+- **Where a place falls**: between the two structures standing just
+  before and just after it along the alignment (its run), when sections
+  run from one to the other, and within 5 m (`NEAR_ALIGNMENT`) of the
+  straight line between their bases in plan; farther it is beside the
+  span (said), not in it. A structure moved is not a span's end.
+- **Join the wires**, ticked by default, shown where a place falls in a
+  strung span; the window says per place the span and per section
+  suspension or dead-end at which set, and what each section becomes
+  (its parts named) before Place.
+- **Matching** (recommendation taken: Replace structure's): the same
+  set as the section has at one of the span's structures, else the same
+  side in the same height order; one wire point per section. Two
+  dead-end wire points hanging from one attachment point are the two
+  sides of a tension structure: the part behind ends at the one facing
+  back, the part ahead starts at the other, and a jumper joins them
+  (sag 15 % of their distance, 0.3–3 m, as Add jumper makes one).
+- **Suspension**: the structure's point put into the section's points;
+  its ends, id and own tension rule kept unchanged. A clipped-in
+  section goes back to the blocks as String wire does when its spans
+  change (the condition sagged to before clipping, else its tension in
+  the case shown), said.
+- **Dead-end**: split in two; the part behind keeps the id, the part
+  ahead takes the next free id after the line's last section; each
+  keeps the cable, circuit, phase, system, bundle, rule, condition and
+  method, weather and display settings, colour and columns. A sag given
+  in a span stays with the part holding it, the other part takes it in
+  its own ruling span (said).
+- **Refusals** (nothing joined at that place, the structure still
+  placed, said in orange): a section finding no wire point on the
+  structure (all or nothing per place: no half-joined span); a span
+  point on the span the structure goes into (its place along the span
+  would change); a section sagged in that span (the same sag in half the
+  span is another tension).
+- **Safe side**: the local wind and ice factors of a span split are
+  kept on both halves (a span's factor is the place's); those of the
+  other spans, span points and spreads stay on their spans; jumpers
+  tapped and spacers on span points moved into the new part follow it.
+  The joined and split sections are solved again as after any edit; a
+  part is a section of its own (the solve memo is keyed on the section
+  as it is: nothing solved for the whole section is taken for a part) —
+  tested against the same pair strung by hand.
+- **Copies** every *n* m: every copy in a strung span joined, several in
+  one span in their order along it, all in the copies' one step; the
+  window lists each copy and each section's result in boxes that scroll.
+- **Not built** (said): a structure moved that is strung stays in its
+  sections; taking a structure out of a section, or deleting one, does
+  not join the wires on either side.
+- Three questions asked (roadmap O27): span points on the span,
+  a sag in the span, and the core's `Section::set_points` / `piece`
+  leaving local ice factors at their old spans.
+
 ## 2026-12-12 (built: Place by station, O27.1)
 
 Roadmap O27.1, spotting by station, as decided — **Decision

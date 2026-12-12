@@ -368,9 +368,9 @@ fn copies_every_so_many_metres_from_one_station_to_another() {
     );
     harness.get_by_label("7 copies, every 100 m from 0+340.0 to 1+140.0");
     harness.get_by_label("Left out, a structure standing there: 0+640.0 (T3), 0+940.0 (T4)");
-    harness.get_by_label(
-        "The sections between the copies are not strung here: String wire strings them.",
-    );
+    // In the strung spans: joined (O27.2), but in T2–T3 (S1's span point
+    // L1 there).
+    harness.get_by_label("7 of 7 places in a strung span, 3 not joined");
     harness.get_by_label("Place 7 copies").click();
     harness.run();
     {

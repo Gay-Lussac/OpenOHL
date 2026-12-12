@@ -83,7 +83,7 @@ line file ([Structures](line-file.md#structures)).
 
 ## Place by station
 
-![The Place by station window: alignment, station and offset, id, type, orientation, the cursor's snap step, where it goes, Place and Cancel](../images/tools/tool-station.png)
+![The Place by station window: alignment, station and offset, id, type, orientation, the cursor's snap step, where it goes, then T8 in the span T1–T2 with Join the wires ticked and S1 and S2 each with one structure clamped in, Place and Cancel](../images/tools/tool-station.png)
 
 **What it is for.** Place by station stands a new structure at a
 **station** and an **offset** on an alignment, typed or clicked, instead
@@ -94,7 +94,10 @@ to another**. While the tool is held, the 3D view
 **snaps the cursor to the alignment** and writes the station and the
 offset under it; what the window would place is drawn where it goes
 (light blue: its base, a line across it along its cross-arms, its type's
-outline) before you place it.
+outline) before you place it. A structure put into a **strung span**
+**joins its wires** there: at a suspension set the wire is clamped in,
+at a dead-end set the section is split in two
+(*Putting a structure into a strung span*, below).
 
 ![Place by station in the 3D view: the cursor snapped to the alignment with its station and offset beside it, and the structure the window would place drawn in light blue where it goes](../images/tools/station-drawn.png)
 
@@ -112,7 +115,7 @@ outline) before you place it.
 
 **Moving a structure by station**
 
-![The Move T3 by station window: Move T3 chosen at the top, its alignment, station and offset where it stands, the orientation as it stands, the warning that it is untied from its alignment point, Move and Cancel](../images/tools/tool-station-move.png)
+![The Move T3 by station window: Move T3 chosen at the top, its alignment, station and offset where it stands, the orientation as it stands, the note that it is strung and stays in its sections, the warning that it is untied from its alignment point, Move and Cancel](../images/tools/tool-station-move.png)
 
 1. With the tool held, click the **structure** in the 3D view (or
    right-click it anywhere: **Move or copy by station…**). The window opens as
@@ -124,7 +127,7 @@ outline) before you place it.
 
 **Copies of a structure by station**
 
-![The Copies of T2 window: Copies of T2 chosen at the top, copies every 100 m from station 0+340 to 1+200, 7 copies, the two stations left out where T3 and T4 stand, the note that the sections between them are not strung, Place 7 copies and Cancel](../images/tools/tool-station-copies.png)
+![The Copies of T2 window: Copies of T2 chosen at the top, copies every 100 m from station 0+340 to 1+200, 7 copies, the two stations left out where T3 and T4 stand, Join the wires ticked with 7 of 7 places in a strung span, 3 not joined, and the copies listed by station in a box that scrolls, Place 7 copies and Cancel](../images/tools/tool-station-copies.png)
 
 1. Click the structure as for a move, then choose **Copies of *T2***
    at the top of the window.
@@ -136,6 +139,66 @@ outline) before you place it.
 3. **Place *n* copies** (Enter) places them all as one step.
 
 ![Copies of T2 every 100 m drawn in the 3D view before they are placed, each in light blue where it goes along the alignment](../images/tools/station-copies-drawn.png)
+
+**Putting a structure into a strung span**
+
+![The Place by station window with a dead-end type between T1 and T2: the line saying T8 falls in the span T1–T2 as a dead-end at sets 1 and 11, Join the wires ticked, and below it S1 and S2 each split in two with the names of the two parts](../images/tools/tool-station-split.png)
+
+A new structure, a copy or a structure moved by station that stands
+**in a strung span** — between two structures standing one after the
+other along the alignment, with sections running from one to the
+other, and within 5 m of the straight line between them in plan —
+**joins the wires** of that span, in the same step as it is placed:
+
+1. Place it as above. Under *At E …* the window says the span it falls
+   in and, per section, how it is joined: *T8 in the span T1–T2: S1
+   suspension at set 1, S2 suspension at set 11*.
+2. **Join the wires** is ticked (it shows only where a place falls in a
+   strung span). The lines under it say what each section becomes —
+   *3 structures clamped in, 7 spans now (its ends and its rule kept:
+   25.0 kN at 15 °C)*, or *split in 2: S1 (T1 … T8), S4 (T8 … T5)* —
+   and what else changes (a clipped section back in the blocks, a
+   jumper added).
+3. **Place** (or Move, Place *n* copies) places the structure and joins
+   the wires as **one step**. Unticked, the structure stands in the span
+   and the wires pass by it, as before.
+
+How a section is joined:
+
+| The structure's wire point the section takes | What becomes of the section |
+|---|---|
+| **Suspension** (no strain string to it) | The structure's wire point is put into its points (**clamped in**): it keeps its ends, its id and **its own tension rule, unchanged** (a horizontal tension, a catenary constant, a sag in the ruling span or in a span it keeps). A **clipped-in** section goes back to the blocks, as [String wire](tools-wires.md#string-wire) does when its spans change: at the condition it was sagged to before clipping, else at its tension in the case shown (said in the window; clip it in again). |
+| **Dead-end** (a strain string to it) | The section is **split in two** there: the part behind keeps its id, the part ahead takes the next free id after the line's last section (both named in the window). Each part keeps the section's cable, circuit, phase, system, bundle, tension rule, condition and method, weather, display cases, colour and columns; a sag given in a span is kept by the part holding that span, the other part takes it in its own ruling span (said). |
+| **Two dead-end wire points on one attachment point** (the two sides of a tension structure) | As a dead-end: the part behind ends at the wire point facing back, the part ahead starts at the other, and a **jumper** joins them (sag 15 % of their distance, 0.3–3 m, as [Add jumper](tools-wires.md#add-jumper) makes one; change it later in its window). |
+
+- **Which wire point takes which section**: as [Replace
+  structure](#replace-structure) proposes — the same set as the
+  section has at one of the span's two structures, else the same side
+  (left, middle, right looking ahead) in the same height order. A wire
+  point takes one section.
+- **Nothing is joined at a place** (the window says why, in orange):
+  when a section of the span finds no wire point on the structure (*T8
+  has no wire point for section S2 (set 11 of T1, left, 26.5 m up)*),
+  when a section has **span points on that span** (move or delete them
+  first: their places along the span would change) or is **sagged in
+  that span** (give it its sag in another span, or a tension, first). The
+  structure is still placed; the wires pass by it.
+- **Local wind and ice** of the span split stay on both its halves;
+  those of the other spans, the span points and their spreads stay on
+  their spans (in the part that holds them). Jumpers tapped and spacers
+  on a span point that goes to the new part follow it.
+- **Copies** every so many metres: every copy in a strung span is
+  joined — several in one span in their order along it, a section split
+  at each dead-end — all in the one step of the copies. The window lists
+  each copy in a strung span with its station and how it is joined, and
+  what each section becomes, in boxes that scroll.
+- **Moving a structure that is strung already** keeps it in its
+  sections, as before (said in the window); taking a structure out of a
+  section, or deleting one, does not join the wires on either side —
+  that is not built here.
+- **Results**: the sections joined or split are solved again as after
+  any edit; a part of a split section is solved as a section of its own
+  (nothing solved before for the section kept for it).
 
 **The window**
 
@@ -157,6 +220,10 @@ outline) before you place it.
 | the warning **It stands on alignment point … (tied)** (moving) | — | — | — | Moved off the alignment point it is tied to, the structure is untied: the point stays where it is, so the alignment — and every station along it — does not move. |
 | the lines ***n* copies, every …** and **Left out, …** (copies) | — | — | — | How many copies, from which station to which; the stations left out because a structure stands within 1 m there (the first five named). |
 | **Place all *n* (more than 200)** (copies) | — | unticked | — | More than 200 copies at once are placed only when ticked; more than 5 000 are refused (place them in parts). |
+| the line ***T8* in the span *T1*–*T2*: …** (copies: one per copy, with its station, in a box that scrolls) | — | — | — | The strung span a place falls in and, per section, how it is joined (suspension or dead-end, at which set) — or why nothing is joined there (orange). *Not in a strung span*: no wire passes there. |
+| **Join the wires** (?) | — | ticked | shown where a place falls in a strung span | Ticked: the sections of the span are joined at the structure as *Putting a structure into a strung span* says, in the same step. Unticked: the structure stands in the span, the wires pass by it. |
+| the lines ***S1*: …** (in a box that scrolls) | — | — | — | What each section becomes (clamped in, its spans now and the rule it keeps; or split, the parts named) and what else changes (a clipped section back in the blocks, a sag taken in a ruling span, a jumper added). |
+| the note **It is strung (…)** (moving) | — | — | — | A structure strung already stays in its sections when moved; taking it out of a section is not built here. |
 | **Place** / **Move** / **Place *n* copies** (Enter) / **Cancel** (Escape) | — | — | greyed, with the reason in red, while it cannot be done | Place adds the structure, Move moves it, Place *n* copies adds them all, as **one step**; the window closes, the tool stays held for the next. Cancel changes nothing. |
 
 **Good to know**
@@ -183,14 +250,14 @@ outline) before you place it.
 - **The base** stands on the ground where the ground is known;
   elsewhere at the alignment's height at that station (between its
   points' heights). Change it later in **Properties › Placement…**.
-- Nothing is strung: the new structure's wires are strung with
-  [String wire](tools-wires.md#string-wire); a structure placed into a
-  strung span does not join its wires yet (roadmap O27.2). The same for
-  copies: the sections between them are not strung here (the window
-  says so).
+- Where no wire passes, nothing is strung: the new structure's wires
+  are strung with [String wire](tools-wires.md#string-wire); the same
+  for copies (the window says so). In a strung span the wires are joined
+  (*Putting a structure into a strung span*, above).
 - **Undo**: the structure (and its alignment point tied) is one step;
   a move (with its untying) is one step; all the copies placed at once
-  are one step.
+  are one step — with the wires joined, the sections changed, split and
+  the jumpers added in the same step.
 
 ## Move structure
 
