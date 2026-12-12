@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: a structure replaced in place counted by place alone)
+
+A correction of the branch page (R3, decided 2026-12-11) found by
+importing a real line's projects as branches: towers replaced in place by
+their projects' new towers (renamed, at 0.0 m) counted as deleted and
+added, *Replaced* 0 on every page. The recommendation taken under
+**Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* a structure added within 1 m of one the branch
+deleted replaces it **by place alone**; each deleted structure is paired
+once, the nearest pair first (a second new structure nearby stays
+*added*); the replacement still names the sections that named the old
+one and name the new one, now read as they were at the bases (before,
+their values there were never read, so no replacement was ever found),
+and none when they were made again under new ids. Measured on the
+12 000-pylon synthetic country: see the roadmap's O17 line.
+
 ## 2026-12-12 (built: the check windows' result columns widened by hand)
 
 A correction completing the decision of 2026-12-11 (the tables' columns

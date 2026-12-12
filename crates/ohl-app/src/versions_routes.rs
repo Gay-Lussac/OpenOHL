@@ -1645,13 +1645,7 @@ impl RoutesPage {
                     ui.label(format!("{} object(s) you have no access to", page.hidden));
                 }
                 for x in &page.replaced {
-                    ui.label(format!(
-                        "Structure {} replaced by {} ({:.2} m away; sections {})",
-                        x.old,
-                        x.new,
-                        x.distance,
-                        x.sections.join(", ")
-                    ));
+                    ui.label(x.words());
                 }
                 // The structures changed, to show in the views.
                 let structures: Vec<&str> = page

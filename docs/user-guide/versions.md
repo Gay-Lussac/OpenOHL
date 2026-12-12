@@ -301,9 +301,12 @@ ohl project branch-summary example.ohl works-a --impact --temperature 40
   branch is next worked on), *changed by the branch* (as it was until
   brought in), *merged already*.
 - **Objects** added, changed, deleted and **replaced**, by kind; a
-  replacement is a new structure within 1 m of one the branch deleted
-  that the deleted one's sections now name (a rule of the page, not of
-  the file). An object only joining or leaving a route (an alignment
+  replacement is a new structure within 1 m of one the branch deleted, by
+  place alone (2026-12-12: a tower replaced in place by an import, its
+  sections made again under new ids, is a replacement, not a deletion and
+  an addition), each deleted one paired once with the nearest; its line
+  names the sections that named the old one and name the new one, if any
+  (a rule of the page, not of the file). An object only joining or leaving a route (an alignment
   moved near it) is not counted as changed; the route is (merge groups,
   routes reached).
 - **Wires and loads**: the sections whose wire changes (changed, or
