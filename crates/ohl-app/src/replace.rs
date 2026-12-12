@@ -76,7 +76,8 @@ pub enum Side {
 }
 
 impl Side {
-    fn name(self) -> &'static str {
+    /// In words: left, middle or right.
+    pub fn name(self) -> &'static str {
         match self {
             Side::Left => "left",
             Side::Middle => "middle",
