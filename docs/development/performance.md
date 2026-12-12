@@ -4055,7 +4055,7 @@ line the circuits are given only by the sections' names, and a section
 added there is taken by the session's whole way (as when String wire
 adds one); a line with circuits as objects takes it in place.
 
-## Stringing charts on the whole country (O30.1–2, 2026-12-12)
+## Stringing charts on the whole country (O30, 2026-12-12)
 
 The stringing chart and a pull's clipping offsets
 ([user guide](../user-guide/stringing-charts.md)), measured on the

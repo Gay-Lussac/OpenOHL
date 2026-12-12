@@ -191,7 +191,7 @@ The time goes with sections × temperatures × states, each one solve of
 the section; the window runs on half the computer's threads. Measured
 on a generated country-wide line of 12 000 structures and 50 936
 sections (2026-12-12,
-[Performance](../development/performance.md#stringing-charts-on-the-whole-country-o301-2-2026-12-12)):
+[Performance](../development/performance.md#stringing-charts-on-the-whole-country-o30-2026-12-12)):
 every section in the blocks at 21 temperatures in about 5 minutes on 5
 threads (1.5 ms a section and temperature); a state as solved about 33
 ms a section and temperature there (on a smaller line less). The whole
