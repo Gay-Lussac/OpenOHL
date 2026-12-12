@@ -1679,6 +1679,27 @@ rules `.ohlr`; thermal ambient `.ohlta`; unit costs `.ohlcost`; galloping
 A project keeps its structure models, poles, clearance rules, ambient
 cases, unit costs and galloping parameters as library files (below).
 
+**LiDAR class scheme version 2** (`.ohlc`, `ohl-lidar-classes`,
+2026-12-12, O28): optional `[[survey_code]]` entries map a survey file's
+feature codes to a class of the scheme (`ohl_lidar::classes::SurveyCode`:
+`code`, a pattern with `*` `?`, case-insensitive, the first entry that
+matches; `class`, which must be a class of the scheme; `height`, m, the
+object standing on the surveyed point, 0 to 500, written only when not 0;
+`description`, written only when given). Written as version 2 only when
+the scheme has survey codes, else version 1 as before (older builds read
+it); version 1 files read as before (no survey code: every survey point
+ground). `ClassScheme` is no longer `Eq` (the height). The points are
+sorted by `ohl_lidar::survey::split` (`SurveySplit`: `ground` — no code,
+a code not mapped, or a class with the ground role —, `targets`
+(`SurveyTarget`: `xyz` raised by the height, `class`, `code`, `height`,
+`left_ground`), `unmapped` codes with their counts); never stored: the
+survey file stays as it was. The app keeps them as `Model::survey`
+(`ohl_app::model::Survey`: the points read, the split, the file's codes
+with their counts); the ground of a survey file (`Sources::terrain`, the
+app's `--terrain`, `ohl line --terrain`, `ohl zones --terrain`) is
+triangulated from `SurveySplit::ground`. A surface stored in a project
+keeps no codes (as before).
+
 The joint options of a structure model (stage 4.4, 2026-11-23; **no file format change**: options of a run, stored in no file): `Analysis::end_releases`, `Analysis::bolt_slip` (both false by default, never read from a file); `joint_stiffness::apply` sets each member's `Member::releases` (`[EndRelease; 2]`, per end the local bending rotations released: `about_y`, `about_z`) and `Member::slip` (m, the ends' hole clearances together) and keeps `Model::joint_stiffness` (`joint_stiffness::Summary`: pinned, one-row, held, not-known ends, joints kept rigid, slipping members, ends running on); a member pinned both ways at both ends is a bar (`Member::is_frame` false; `Member::bends_by_kind` its kind's); the solve condenses the released rotations out of the element (`Prepared::released`, `Prepared::frame_local`) and runs the slip's secant passes on the members' `axial_share` (crate-private) — `Solution::slip_passes`, `slip_settled`, `taken_back` (joints where releases and slip were taken back; `FeError::Unstable::straining`, the members a buckling mode strains most, taken back where the rings reach nothing, 2026-11-24); notes `joint_stiffness_note`, `joint_stiffness::case_note` (in `convergence_note`), `joint_stiffness::Effect` (with against without, with `governed`: members whose usage governs in each), `joint_stiffness::governs_without` (each member's usage the larger of with and without the options, 2026-11-24; OHL-Structure's link `joint_envelope::envelope` and `Governed` — members and joint checks' rows from the solve where their usage is larger, joints' larger displacement, reactions' larger components; OHL-Structure's link `JointOptions`, `analyse_structure_with`, `joint_option_effect`; `ohl structures fe --end-releases --bolt-slip`; the validation's `structures.fe` inputs `end_releases`, `bolt_slip`, output `slip_passes`).
 
 ### Phase distance codes (`.ohlpd`)

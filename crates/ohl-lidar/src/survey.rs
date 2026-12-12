@@ -1,0 +1,291 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Survey points by their feature codes (O28, decided 2026-12-08: the same
+//! classes and roles as the LiDAR points, one rule set for both).
+//!
+//! A class scheme's `[[survey_code]]` entries
+//! ([`crate::classes::SurveyCode`]) give a code its class and the height
+//! of the object standing on the surveyed point. [`split`] sorts a survey
+//! file's points:
+//!
+//! - **no code**, or a code **no entry maps**: ground, as before (the
+//!   codes not mapped are counted and said, [`SurveySplit::notes`]);
+//! - a class with the **ground role**: stays in the terrain surface, and
+//!   is a target of the point rules of its class too, at its object
+//!   height above the point (a road surface with a vehicle's height);
+//! - **any other class**: leaves the terrain surface (no bump in the
+//!   ground where a crossing wire or a roof was surveyed) and is a target
+//!   of the point rules of its class only, at its object height above
+//!   the point. A target whose class no rule checks is said as unchecked
+//!   by the check ([`unchecked_note`], NOT ON THE SAFE SIDE).
+//!
+//! Cost: one pattern match per point and entry — negligible beside the
+//! triangulation.
+
+use std::collections::BTreeMap;
+
+use ohl_terrain::SurveyPoint;
+
+use crate::ClassScheme;
+
+/// A survey point that is a target of the point rules.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SurveyTarget {
+    /// The target: the surveyed point raised by its code's object height,
+    /// m.
+    pub xyz: [f64; 3],
+    /// Its class (of the scheme).
+    pub class: u8,
+    /// Its feature code as surveyed.
+    pub code: String,
+    /// The object height added, m.
+    pub height: f64,
+    /// Whether it left the terrain surface (its class has no ground role).
+    pub left_ground: bool,
+}
+
+impl SurveyTarget {
+    /// Whether it is an object, not the ground itself: it left the
+    /// terrain surface or stands above its point (what the profile and
+    /// the plan draw with a symbol; a coded ground point is the ground).
+    pub fn is_object(&self) -> bool {
+        self.left_ground || self.height > 0.0
+    }
+}
+
+/// A survey file's points sorted by their codes ([`split`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SurveySplit {
+    /// The points of the terrain surface, in file order (breaklines kept
+    /// between the points left).
+    pub ground: Vec<SurveyPoint>,
+    /// The points that are targets of the point rules.
+    pub targets: Vec<SurveyTarget>,
+    /// Codes with no class mapped, with their points: kept as ground.
+    pub unmapped: Vec<(String, usize)>,
+}
+
+impl SurveySplit {
+    /// How many points left the terrain surface.
+    pub fn left(&self) -> usize {
+        self.targets.iter().filter(|t| t.left_ground).count()
+    }
+
+    /// What the codes did, in words (none when no point has a code).
+    pub fn notes(&self) -> Vec<String> {
+        let mut notes = Vec::new();
+        if !self.targets.is_empty() {
+            let mut by_class: BTreeMap<u8, usize> = BTreeMap::new();
+            for t in &self.targets {
+                *by_class.entry(t.class).or_default() += 1;
+            }
+            let classes: Vec<String> = by_class
+                .iter()
+                .map(|(c, n)| format!("class {c}: {n}"))
+                .collect();
+            notes.push(format!(
+                "survey codes: {} point(s) are targets of the point rules of their class ({}); \
+                 {} of them left the terrain surface",
+                self.targets.len(),
+                classes.join(", "),
+                self.left()
+            ));
+        }
+        if !self.unmapped.is_empty() {
+            let n: usize = self.unmapped.iter().map(|(_, n)| n).sum();
+            notes.push(format!(
+                "survey codes with no class in the class scheme, kept as ground (as before): {} \
+                 point(s) — {}",
+                n,
+                list(&self.unmapped)
+            ));
+        }
+        notes
+    }
+}
+
+/// `CODE (n), …`, the first 12, then how many more.
+fn list(codes: &[(String, usize)]) -> String {
+    let mut parts: Vec<String> = codes
+        .iter()
+        .take(12)
+        .map(|(c, n)| format!("{c} ({n})"))
+        .collect();
+    if codes.len() > 12 {
+        parts.push(format!("and {} more", codes.len() - 12));
+    }
+    parts.join(", ")
+}
+
+/// Sorts `points` by their codes with `scheme`'s survey codes; classes
+/// with `ground_role` stay in the terrain surface. Without survey codes
+/// every point is ground, as before.
+pub fn split(points: &[SurveyPoint], scheme: &ClassScheme, ground_role: &str) -> SurveySplit {
+    let mut out = SurveySplit::default();
+    let mut unmapped: BTreeMap<String, usize> = BTreeMap::new();
+    for p in points {
+        let code = p.code.trim();
+        let Some(sc) = scheme.survey_code(code) else {
+            if !code.is_empty() {
+                *unmapped.entry(code.to_owned()).or_default() += 1;
+            }
+            out.ground.push(p.clone());
+            continue;
+        };
+        let ground = scheme.has_role(sc.class, ground_role);
+        if ground {
+            out.ground.push(p.clone());
+        }
+        out.targets.push(SurveyTarget {
+            xyz: [p.x, p.y, p.z + sc.height],
+            class: sc.class,
+            code: code.to_owned(),
+            height: sc.height,
+            left_ground: !ground,
+        });
+    }
+    out.unmapped = unmapped.into_iter().collect();
+    out
+}
+
+/// The note of the survey targets that left the terrain surface and that
+/// no point rule of the check takes (`checked`: the classes the check's
+/// point rules take): NOT ON THE SAFE SIDE, with what is left out, why it
+/// can be unsafe and what makes it safe; none when every one is checked.
+pub fn unchecked_note(targets: &[SurveyTarget], checked: &[u8]) -> Option<String> {
+    let mut left: BTreeMap<(u8, &str), usize> = BTreeMap::new();
+    for t in targets
+        .iter()
+        .filter(|t| t.left_ground && !checked.contains(&t.class))
+    {
+        *left.entry((t.class, t.code.as_str())).or_default() += 1;
+    }
+    if left.is_empty() {
+        return None;
+    }
+    let n: usize = left.values().sum();
+    let codes: Vec<(String, usize)> = left
+        .into_iter()
+        .map(|((c, code), n)| (format!("{code} → class {c}"), n))
+        .collect();
+    Some(format!(
+        "NOT ON THE SAFE SIDE: {n} coded survey point(s) left the terrain surface and no point \
+         rule of this check takes their class — {} — so nothing checks the wires against them \
+         (they are not ground either): a wire can come closer to these objects than any rule \
+         allows without a finding. Safe when a point rule takes their classes (or roles), or \
+         when the codes are mapped to a ground class",
+        list(&codes)
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scheme() -> ClassScheme {
+        ClassScheme::parse(
+            "id = \"x\"\nname = \"X\"\n\
+             [[class]]\ncode = 2\nname = \"Ground\"\nroles = [\"ground\"]\n\
+             [[class]]\ncode = 11\nname = \"Road surface\"\nroles = [\"road\", \"ground\"]\n\
+             [[class]]\ncode = 64\nname = \"Crossed line\"\nroles = [\"other_line_conductor\"]\n\
+             [[survey_code]]\ncode = \"ROAD*\"\nclass = 11\nheight = 4.5\n\
+             [[survey_code]]\ncode = \"XW\"\nclass = 64\n",
+        )
+        .unwrap()
+    }
+
+    fn p(x: f64, z: f64, code: &str, line: &str) -> SurveyPoint {
+        SurveyPoint {
+            x,
+            y: 0.0,
+            z,
+            code: code.into(),
+            line: line.into(),
+        }
+    }
+
+    /// The example's scheme reads, and sorts the example survey: the road
+    /// points stay ground and are targets 4.5 m up, no code is left
+    /// unmapped, the ground keeps every point.
+    #[test]
+    fn the_example_scheme_sorts_the_example_survey() {
+        let scheme = ClassScheme::parse(include_str!(
+            "../../../examples/synthetic-line/survey-codes.ohlc"
+        ))
+        .unwrap();
+        let points = ohl_terrain::read_points(include_str!(
+            "../../../examples/synthetic-line/synthetic-survey.csv"
+        ))
+        .unwrap();
+        let s = split(&points, &scheme, "ground");
+        assert_eq!(s.ground.len(), points.len());
+        assert!(s.unmapped.is_empty(), "{:?}", s.unmapped);
+        let roads: Vec<&SurveyTarget> = s.targets.iter().filter(|t| t.class == 11).collect();
+        assert_eq!(roads.len(), 80);
+        assert!(roads.iter().all(|t| t.height == 4.5 && !t.left_ground));
+        assert_eq!(s.left(), 0);
+    }
+
+    /// A road point (a ground class) stays in the ground and is a target
+    /// at its vehicle height; a crossing wire point leaves the ground; an
+    /// unknown code is ground and said; no code: ground, not said.
+    #[test]
+    fn codes_split_ground_and_targets() {
+        let points = [
+            p(0.0, 500.0, "", ""),
+            p(10.0, 500.2, "road-l", "r1"),
+            p(20.0, 512.0, "XW", ""),
+            p(30.0, 500.4, "TREE", ""),
+            p(40.0, 500.5, "tree", ""),
+        ];
+        let s = split(&points, &scheme(), "ground");
+        assert_eq!(
+            s.ground.iter().map(|g| g.x).collect::<Vec<_>>(),
+            [0.0, 10.0, 30.0, 40.0]
+        );
+        assert_eq!(s.targets.len(), 2);
+        assert_eq!(s.targets[0].class, 11);
+        assert!((s.targets[0].xyz[2] - 504.7).abs() < 1e-9);
+        assert!(!s.targets[0].left_ground);
+        assert_eq!(s.targets[1].class, 64);
+        assert_eq!(s.targets[1].xyz, [20.0, 0.0, 512.0]);
+        assert!(s.targets[1].left_ground);
+        assert_eq!(s.left(), 1);
+        // Codes are kept as written (two codes).
+        assert_eq!(s.unmapped, [("TREE".into(), 1), ("tree".into(), 1)]);
+        let notes = s.notes().join("\n");
+        assert!(notes.contains("2 point(s) are targets"), "{notes}");
+        assert!(notes.contains("kept as ground (as before): 2 point(s)"), "{notes}");
+        // The crossing wire is unchecked when no rule takes class 64.
+        let n = unchecked_note(&s.targets, &[11]).unwrap();
+        assert!(n.starts_with("NOT ON THE SAFE SIDE") && n.contains("XW → class 64 (1)"));
+        assert!(unchecked_note(&s.targets, &[11, 64]).is_none());
+        // The ground no longer bumps at the crossing wire: built from the
+        // ground points, its height there is the ground's (between 500
+        // and 500.4), not the wire's 512 as with every point.
+        let mut grid: Vec<SurveyPoint> = Vec::new();
+        for i in 0..5 {
+            for y in [-10.0, 10.0] {
+                let mut q = p(10.0 * f64::from(i), 500.0, "", "");
+                q.y = y;
+                grid.push(q);
+            }
+        }
+        grid.extend(points.iter().cloned());
+        let s = split(&grid, &scheme(), "ground");
+        let with = |pts: &[SurveyPoint]| {
+            ohl_terrain::Terrain::from_points(pts, None)
+                .unwrap()
+                .height(20.0, 0.0)
+                .unwrap()
+        };
+        assert!((with(&grid) - 512.0).abs() < 1e-9);
+        assert!(with(&s.ground) < 500.5, "{}", with(&s.ground));
+        // A scheme without survey codes: every point ground, as before.
+        let plain = split(&points, &ClassScheme::asprs(), "ground");
+        assert_eq!(plain.ground.len(), points.len());
+        assert!(plain.targets.is_empty());
+    }
+}
