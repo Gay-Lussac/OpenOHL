@@ -1014,6 +1014,11 @@ obstacles in the clearance line and in spotting. (M)
 > **Decision (2026-12-08):** as suggested — the same classes and roles
 > as the LiDAR points, one rule set for both.
 
+Question 1 (the codes kept in a surface stored in the project) built
+2026-12-12 with O37 part 1: **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations" — kept beside the surface's
+mesh, sorted when the project opens.
+
 **Part 1 built 2026-12-12 (in active development, not approved yet)**
 ([user guide](docs/user-guide/lidar-points.md#survey-codes),
 [decision log](docs/development/decisions.md)): the class scheme's survey
@@ -1026,8 +1031,7 @@ listed; a point that left the terrain and no rule checks is said NOT ON
 THE SAFE SIDE; symbol and code in the profile and the plan.
 Left for part 2: a survey-point clearance report (from
 `ohl_reports::clearances`), obstacles in the clearance line and in
-spotting, the codes kept in a surface stored in the project (a survey
-file imported into a project keeps no codes yet), the other commands
+spotting, the other commands
 reading a survey file (`ohl staking`, `ohl electrical`, `ohl lightning`,
 `ohl report`, `ohl cost`) taking the codes (the desktop's other checks
 take the model's ground, built by the codes), the coded objects in the
@@ -1361,6 +1365,17 @@ already.)
 > default) or kept out?
 > **Decision (2026-12-08):** as suggested — only to a server the user
 > names, off by default.
+
+**Part 1 built 2026-12-12 (in active development, not approved yet)**
+([user guide](docs/user-guide/terrain-surfaces.md#survey-points),
+[decision log](docs/development/decisions.md)): a survey imported as a
+surface keeps its points (session schema 10); **Project › Terrain ›
+Survey points…** changes one point, turns points off or on and changes
+codes inside an area (the whole survey, a rectangle, or a box or lasso
+drawn in the plan with Alt + drag), one logged change and one undo per
+Apply, the ground and targets made again; the import filters by code,
+area and height range, the points left out kept and counted; every check
+reading the survey says the points left out (NOT ON THE SAFE SIDE).
 
 ### O38. Load cases by structure groups
 Built 2026-11-15 (in active development, not approved yet): Project ›

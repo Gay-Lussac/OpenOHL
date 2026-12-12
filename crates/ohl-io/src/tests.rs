@@ -706,3 +706,110 @@ fn project_plugin_reads_a_bundle() {
             .contains("no line")
     );
 }
+
+/// A survey file imported as a surface keeps its points with their codes
+/// (O28 question 1); the import's filter (O37) marks the points left out,
+/// counts them by reason and keeps them; a mesh format refuses the filter.
+#[test]
+fn survey_points_are_kept_with_their_surface_and_filtered() {
+    use crate::surfaces::{WhenTaken, import_into};
+    use ohl_session::survey::State;
+    let dir = std::env::temp_dir().join(format!("ohl-io-survey-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
+    s.set_user("ann", "ann", ohl_session::Role::Admin).unwrap();
+    let mut r = Registry::with_builtin();
+    // A 5 × 5 grid, 10 m apart, at 400 m; a tree at 425 m, a road at 401 m.
+    let mut csv = String::from("x,y,z,code\n");
+    for i in 0..5 {
+        for j in 0..5 {
+            let (z, code) = match (i, j) {
+                (2, 2) => (425.0, "TREE"),
+                (1, 3) => (401.0, "ROAD12"),
+                _ => (400.0, "GND"),
+            };
+            csv.push_str(&format!("{},{},{z},{code}\n", 10 * i, 10 * j));
+        }
+    }
+    let file = dir.join("survey.csv");
+    std::fs::write(&file, &csv).unwrap();
+    // No filter: all kept, on, codes as read.
+    let got = import_into(
+        &mut r,
+        &file,
+        None,
+        &Options::new(),
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+    )
+    .unwrap();
+    assert_eq!(got[0].survey, Some([25, 0, 0]));
+    let kept = s.surface_survey(&got[0].name).unwrap().unwrap();
+    assert_eq!(kept.points.len(), 25);
+    assert_eq!(kept.points[12].code, "TREE");
+    assert!(got[0].notes.iter().all(|n| !n.contains("filtered")));
+    // Filtered: trees out by code, x > 35 m out by the area, z > 420 m
+    // out by height (the tree is counted once, by its code).
+    let mut o = Options::new();
+    o.insert("codes_out".into(), "tree*".into());
+    o.insert("area".into(), "-1,-1,35,100".into());
+    o.insert("z_max".into(), "420".into());
+    let got = import_into(
+        &mut r,
+        &file,
+        None,
+        &o,
+        &s,
+        "ann",
+        Some("filtered"),
+        WhenTaken::Rename,
+    )
+    .unwrap();
+    assert_eq!(got[0].survey, Some([19, 0, 6]));
+    assert_eq!(got[0].points, 19, "the mesh: the points kept");
+    let said = got[0].notes.join(" | ");
+    assert!(
+        said.contains(
+            "6 of 25 survey points filtered out on import (1 by their code, 5 outside the area)"
+        ),
+        "{said}"
+    );
+    let kept = s.surface_survey("filtered").unwrap().unwrap();
+    assert_eq!(kept.points[12].state, State::Filtered);
+    assert_eq!(kept.points[0].state, State::On);
+    // Only some codes: a point without one is left out too.
+    let mut o = Options::new();
+    o.insert("codes_only".into(), "GND, road*".into());
+    let got = import_into(
+        &mut r,
+        &file,
+        None,
+        &o,
+        &s,
+        "ann",
+        Some("only"),
+        WhenTaken::Rename,
+    )
+    .unwrap();
+    assert_eq!(got[0].survey, Some([24, 0, 1]));
+    // Refused: a bad area, heights the wrong way round, a mesh format.
+    for (k, v) in [("area", "1,2,3"), ("area", "5,0,1,9"), ("z_min", "abc")] {
+        let mut o = Options::new();
+        o.insert(k.into(), v.into());
+        assert!(import_into(&mut r, &file, None, &o, &s, "ann", None, WhenTaken::Rename).is_err());
+    }
+    let mut o = Options::new();
+    o.insert("z_min".into(), "500".into());
+    o.insert("z_max".into(), "400".into());
+    assert!(import_into(&mut r, &file, None, &o, &s, "ann", None, WhenTaken::Rename).is_err());
+    let obj = dir.join("m.obj");
+    std::fs::write(&obj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap();
+    let mut o = Options::new();
+    o.insert("z_min".into(), "1".into());
+    let err = import_into(&mut r, &obj, None, &o, &s, "ann", None, WhenTaken::Rename).unwrap_err();
+    assert!(err.contains("apply to survey points"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

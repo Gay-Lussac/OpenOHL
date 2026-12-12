@@ -75,7 +75,13 @@ use serde_json::Value;
 use store::Store;
 use store::sqlite::SqliteStore;
 
-/// Schema version of the session tables: 9 keeps **library sets per
+/// Schema version of the session tables: 10 lets a terrain surface keep
+/// the **survey points** it is made from after its mesh, with their codes
+/// and whether each is on, turned off or filtered out ([`survey`], O28
+/// question 1, O37), their changes logged ([`Command::ChangeSurvey`]) —
+/// an older program would not read such a surface, so it refuses the
+/// project; nothing in an older project changes when it opens (its
+/// surfaces keep their meshes only). 9 keeps **library sets per
 /// route** (O17, C3's question 16): the entries of a route's library set
 /// that differ from the model's files, each once as a `library` object
 /// naming its routes ([`country::RouteEntry`]) — an older program would
@@ -103,7 +109,7 @@ use store::sqlite::SqliteStore;
 /// changes when it opens (it has none). 4 keeps library files as objects
 /// of each project line (before, a `library_file` table shared by all
 /// lines).
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 
 /// Several deletions in one user's command (Delete selected with several
 /// objects, 2026-10-27) may take the same dependents (two structures, one
@@ -475,6 +481,11 @@ pub enum Kind {
     StructureGroup,
     /// A circuit start (`SET@STRUCTURE`; session schema 7).
     CircuitStart,
+    /// A terrain surface of the project file, by name: its survey points
+    /// changed by [`Command::ChangeSurvey`] (no object row; not part of
+    /// the line, kept by the project for every line, [`survey`]; session
+    /// schema 10).
+    Surface,
 }
 
 impl Kind {
@@ -497,6 +508,7 @@ impl Kind {
             Self::Circuit => "circuit",
             Self::StructureGroup => "structure_group",
             Self::CircuitStart => "circuit_start",
+            Self::Surface => "surface",
         }
     }
 
@@ -519,6 +531,7 @@ impl Kind {
             "circuit" => Self::Circuit,
             "structure_group" => Self::StructureGroup,
             "circuit_start" => Self::CircuitStart,
+            "surface" => Self::Surface,
             other => return Err(SessionError::Store(format!("unknown object kind {other}"))),
         })
     }
@@ -901,11 +914,44 @@ pub enum Command {
         #[serde(with = "points::packed")]
         points: Vec<points::PointChange>,
     },
+    /// Change survey points kept with the project's terrain surface
+    /// `surface` ([`survey`], O37): each point at its place, exactly
+    /// `from`, becomes `to` (other coordinates, another code, turned off
+    /// or on); the surface's mesh is triangulated again from the points
+    /// on. Refused when a point is not as `from` (changed since). The
+    /// surfaces belong to the project: every project line sees the
+    /// change; it is logged (only the points changed) and undone on the
+    /// line it was made on.
+    ChangeSurvey {
+        /// The surface's name.
+        surface: String,
+        /// The points changed (at most [`survey::MAX_POINTS`]).
+        points: Vec<survey::SurveyChange>,
+    },
     /// Several commands applied together (all or none).
     Batch {
         /// The commands.
         commands: Vec<Command>,
     },
+}
+
+impl Command {
+    /// Whether it changes points kept by the project (a point cloud's, a
+    /// surface's survey): applied in the transaction of the log entry,
+    /// beside the objects.
+    pub(crate) fn changes_points(&self) -> bool {
+        matches!(self, Self::ChangePoints { .. } | Self::ChangeSurvey { .. })
+    }
+
+    /// What it changes of the project's points: the point cloud or the
+    /// surface (none: another command).
+    pub(crate) fn points_changed(&self) -> Option<(Kind, String)> {
+        match self {
+            Self::ChangePoints { cloud, .. } => Some((Kind::PointCloud, cloud.clone())),
+            Self::ChangeSurvey { surface, .. } => Some((Kind::Surface, surface.clone())),
+            _ => None,
+        }
+    }
 }
 
 /// One entry of the operation log.
@@ -1753,6 +1799,7 @@ fn sides_kept_through(before: &Line, after: &Line, changed: &[(Kind, String)]) -
         | Kind::Spacer
         | Kind::Library
         | Kind::PointCloud
+        | Kind::Surface
         | Kind::Annotation
         | Kind::System
         | Kind::Circuit
@@ -1937,7 +1984,7 @@ fn stored_line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, Se
                 .jumpers
                 .push(serde_json::from_value::<Jumper>(v).map_err(parse_err)?),
             // Kept with the line, not part of it.
-            Kind::Report | Kind::Library | Kind::PointCloud | Kind::Annotation => {}
+            Kind::Report | Kind::Library | Kind::PointCloud | Kind::Surface | Kind::Annotation => {}
             Kind::Spacer => line
                 .spacers
                 .push(serde_json::from_value::<ohl_line::Spacer>(v).map_err(parse_err)?),
@@ -1972,7 +2019,7 @@ fn affected_sections(lines: [&Line; 2], changed: &[(Kind, String)]) -> Vec<Strin
     if changed.iter().all(|(k, _)| {
         matches!(
             k,
-            Kind::Report | Kind::Library | Kind::PointCloud | Kind::Annotation
+            Kind::Report | Kind::Library | Kind::PointCloud | Kind::Surface | Kind::Annotation
         )
     }) {
         return Vec::new();
@@ -3016,6 +3063,14 @@ impl Session {
                     "a point cloud is not an object: its points change by change_points",
                 ));
             }
+            Command::Put {
+                kind: Kind::Surface,
+                ..
+            } => {
+                return Err(refused(
+                    "a surface is not an object: its survey points change by change_survey",
+                ));
+            }
             // A settings row is read only as `{"ROW": …}` ([`meta_rows`]):
             // another value would be stored and never read (C1's bench put
             // the circuits as a bare list, 2026-12-10).
@@ -3063,6 +3118,13 @@ impl Session {
                 ref points,
             } => {
                 points::check(cloud, points)?;
+                out.push(command);
+            }
+            Command::ChangeSurvey {
+                ref surface,
+                ref points,
+            } => {
+                survey::check(surface, points)?;
                 out.push(command);
             }
             Command::Delete { kind, id, confirm } => {
@@ -3663,6 +3725,11 @@ impl Session {
             Kind::PointCloud => {
                 return Err(refused(
                     "a point cloud is not deleted by a command (Terrain › point clouds)",
+                ));
+            }
+            Kind::Surface => {
+                return Err(refused(
+                    "a surface is not deleted by a command (Terrain › Surfaces)",
                 ));
             }
             Kind::Structure => return self.structure_deletion(id),
@@ -4365,10 +4432,10 @@ impl Session {
         import: bool,
         cascade: bool,
     ) -> Result<Applied, SessionError> {
-        // Points of the project's clouds: applied in the transaction below.
-        let (point_prims, mut prims): (Vec<Command>, Vec<Command>) = prims
-            .into_iter()
-            .partition(|c| matches!(c, Command::ChangePoints { .. }));
+        // Points of the project's clouds and surveys: applied in the
+        // transaction below.
+        let (point_prims, mut prims): (Vec<Command>, Vec<Command>) =
+            prims.into_iter().partition(Command::changes_points);
         // In place when it can (the same result: [`in_place`]).
         if !import
             && self.suits_in_place(&prims)
@@ -4457,9 +4524,7 @@ impl Session {
         // only leaves it as it is; a project may have none yet).
         let objects_changed = !changed.is_empty();
         for p in &point_prims {
-            if let Command::ChangePoints { cloud, .. } = p {
-                changed.push((Kind::PointCloud, cloud.clone()));
-            }
+            changed.extend(p.points_changed());
         }
         for (kind, id) in &changed {
             if *kind == Kind::Report
@@ -4524,7 +4589,7 @@ impl Session {
         if !import {
             let objects_only: Vec<(Kind, String)> = changed
                 .iter()
-                .filter(|(k, _)| *k != Kind::PointCloud)
+                .filter(|(k, _)| !matches!(k, Kind::PointCloud | Kind::Surface))
                 .cloned()
                 .collect();
             let points = |l: &Line| -> BTreeMap<String, ohl_line::AlignmentPoint> {
@@ -4543,6 +4608,11 @@ impl Session {
                 Some((&before, &after)),
             )?;
             for p in &point_prims {
+                // A survey has no area of its own yet: edit rights limited
+                // to kinds, objects or an area do not reach it.
+                if matches!(p, Command::ChangeSurvey { .. }) {
+                    self.require_unrestricted(user)?;
+                }
                 if let Command::ChangePoints { cloud, points } = p {
                     let key = (Kind::PointCloud, cloud.clone());
                     let area: BTreeMap<(Kind, String), spatial::Entry> = self
@@ -4633,17 +4703,31 @@ impl Session {
         let mut point_inverses = Vec::new();
         let mut points_changed = Vec::new();
         for p in point_prims {
-            if let Command::ChangePoints { cloud, points } = p {
-                let (applied, back) = tx.change_points(&cloud, &points)?;
-                points_changed.push((cloud.clone(), applied.clone()));
-                prims.push(Command::ChangePoints {
-                    cloud: cloud.clone(),
-                    points: applied,
-                });
-                point_inverses.push(Command::ChangePoints {
-                    cloud,
-                    points: back,
-                });
+            match p {
+                Command::ChangePoints { cloud, points } => {
+                    let (applied, back) = tx.change_points(&cloud, &points)?;
+                    points_changed.push((cloud.clone(), applied.clone()));
+                    prims.push(Command::ChangePoints {
+                        cloud: cloud.clone(),
+                        points: applied,
+                    });
+                    point_inverses.push(Command::ChangePoints {
+                        cloud,
+                        points: back,
+                    });
+                }
+                Command::ChangeSurvey { surface, points } => {
+                    let (applied, back) = survey::apply(&*tx, &surface, &points)?;
+                    prims.push(Command::ChangeSurvey {
+                        surface: surface.clone(),
+                        points: applied,
+                    });
+                    point_inverses.push(Command::ChangeSurvey {
+                        surface,
+                        points: back,
+                    });
+                }
+                _ => {}
             }
         }
         // Undone newest first, before the objects (they do not depend on
@@ -4655,7 +4739,7 @@ impl Session {
         // for an object deleted ([`lines`]).
         let based = tx.line_base(&self.current)?.is_some();
         for (kind, id) in changed {
-            if *kind == Kind::PointCloud {
+            if matches!(kind, Kind::PointCloud | Kind::Surface) {
                 continue;
             }
             match objects.get(&(*kind, id.clone())) {
@@ -4808,6 +4892,15 @@ impl Session {
                             )));
                         }
                     }
+                    Command::ChangeSurvey { surface, points }
+                        if !survey::still_there(&*self.conn, &surface, &points)? =>
+                    {
+                        return Err(refused(format!(
+                            "survey points of surface {surface} were changed after entry \
+                             {seq} (or the surface imported again): undo those changes first \
+                             or ask an admin to roll back"
+                        )));
+                    }
                     _ => {}
                 }
             }
@@ -4907,7 +5000,9 @@ impl Session {
             if let Command::Batch { commands } = serde_json::from_str(&text).map_err(store)? {
                 for c in commands {
                     match c {
-                        c @ Command::ChangePoints { .. } => points_back.push(c),
+                        c @ (Command::ChangePoints { .. } | Command::ChangeSurvey { .. }) => {
+                            points_back.push(c)
+                        }
                         Command::Put {
                             kind,
                             id,
@@ -5021,6 +5116,9 @@ mod shared_tests;
 pub mod spatial;
 pub mod store;
 pub mod surfaces;
+pub mod survey;
+#[cfg(test)]
+mod survey_tests;
 pub mod trees;
 pub mod versions;
 pub mod working_set;

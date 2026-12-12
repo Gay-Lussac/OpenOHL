@@ -763,6 +763,8 @@ impl ZoneWindow {
                 ohl_lidar::survey::unchecked_note(&s.split.targets, &classes)
             })
             .into_iter()
+            // Survey points turned off or filtered out (O37): said.
+            .chain(model.survey.as_ref().and_then(|s| s.left_out_note()))
             .collect();
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.

@@ -15,6 +15,7 @@ ohl-core.workspace = true
 ohl-line.workspace = true
 ohl-pointcloud.workspace = true
 ohl-structures.workspace = true
+ohl-terrain.workspace = true
 ohl-weather.workspace = true
 rusqlite = { version = "0.40", features = ["backup", "bundled"] }
 serde.workspace = true

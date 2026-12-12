@@ -263,7 +263,9 @@ fn object_routes(
             }
             r
         }
-        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud => BTreeSet::new(),
+        Kind::Meta | Kind::Report | Kind::Library | Kind::PointCloud | Kind::Surface => {
+            BTreeSet::new()
+        }
     }
 }
 
@@ -604,6 +606,7 @@ pub(crate) fn update_members(
         Kind::Meta,
         Kind::Report,
         Kind::PointCloud,
+        Kind::Surface,
     ] {
         let all = match kind {
             Kind::StructureGroup | Kind::CircuitStart => !structures_moved.is_empty(),

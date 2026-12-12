@@ -23,6 +23,12 @@ pub struct PlanView {
     /// The weather case of the copy picked by the last click (`Some(None)`:
     /// the case shown); taken by the app.
     pub picked_case: Option<Option<usize>>,
+    /// A box or lasso being drawn (Alt + drag of the selecting button,
+    /// O37: survey points inside an area).
+    pub area: Option<crate::area::AreaDrag>,
+    /// The last area drawn, in plan coordinates (m, a box: its four
+    /// corners); taken by the app (the Survey points window).
+    pub area_done: Option<Vec<[f64; 2]>>,
     /// Where a click under the pointer would pick (the snap marker): the
     /// click's own search, again only when the pointer or the view moved.
     pub snap_hover: ohl_ui::snap_marker::Hover,
@@ -473,7 +479,27 @@ impl PlanView {
             return None;
         }
         let mid = rect.center();
-        self.navigate(ui, &response, mid);
+        // Alt + drag of the selecting button: a box or lasso of plan
+        // coordinates (the view does not move meanwhile).
+        let (area, drawing) = crate::area::frame(&mut self.area, ui, &response, buttons.0);
+        if !drawing {
+            self.navigate(ui, &response, mid);
+        }
+        if let Some(a) = area {
+            let (c, scale) = (self.centre.expect("fitted"), self.scale);
+            let world = |p: [f64; 2]| {
+                [
+                    c[0] + (p[0] + f64::from(rect.min.x - mid.x)) / scale,
+                    c[1] - (p[1] + f64::from(rect.min.y - mid.y)) / scale,
+                ]
+            };
+            self.area_done = Some(match a {
+                crate::area::Area::Box(p, q) => {
+                    vec![world(p), world([q[0], p[1]]), world(q), world([p[0], q[1]])]
+                }
+                crate::area::Area::Lasso(p) => p.into_iter().map(world).collect(),
+            });
+        }
         // A double middle-click (CAD scheme) asked for the whole line.
         if self.centre.is_none() {
             self.fit(model, rect.size());
@@ -516,6 +542,9 @@ impl PlanView {
         }
         self.paint_overlays(&painter, &fr, sheets);
         paint_scale_bar(&painter, &fr, &response);
+        if let Some(d) = &self.area {
+            d.paint(&painter);
+        }
         self.snap_hover.paint(&painter);
         used
     }

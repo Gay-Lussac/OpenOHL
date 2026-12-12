@@ -54,7 +54,16 @@ impl Session {
         for s in self.surfaces()? {
             let (mut points, triangles) = self.surface(&s.name)?;
             transform(&mut points).map_err(|e| refused(format!("surface {}: {e}", s.name)))?;
-            surfaces.push((s, points, triangles));
+            // Its survey points moved alike (O28 question 1).
+            let mut survey = self.surface_survey(&s.name)?;
+            if let Some(survey) = &mut survey {
+                let mut xyz: Vec<[f64; 3]> = survey.points.iter().map(|p| p.xyz).collect();
+                transform(&mut xyz).map_err(|e| refused(format!("surface {}: {e}", s.name)))?;
+                for (p, m) in survey.points.iter_mut().zip(xyz) {
+                    p.xyz = m;
+                }
+            }
+            surfaces.push((s, points, triangles, survey));
         }
         for (name, line) in &lines {
             let commands = objects_of(line)
@@ -77,8 +86,15 @@ impl Session {
                 )
             })?;
         }
-        for (s, points, triangles) in surfaces {
-            self.put_surface(user, &s.name, &s.source, &points, &triangles)?;
+        for (s, points, triangles, survey) in surfaces {
+            self.put_surface_with(
+                user,
+                &s.name,
+                &s.source,
+                &points,
+                &triangles,
+                survey.as_ref(),
+            )?;
         }
         Ok(lines.len())
     }

@@ -4809,6 +4809,7 @@ dependencies = [
  "ohl-line",
  "ohl-pointcloud",
  "ohl-structures",
+ "ohl-terrain",
  "ohl-weather",
  "rusqlite",
  "serde",

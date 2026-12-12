@@ -381,6 +381,36 @@ Cost: one pattern match per point and entry, and the triangulation of
 the points that stay (as before); a survey file is read once when the
 project opens and sorted again in milliseconds when the codes change.
 
+### Survey points kept with a surface
+
+A survey imported into a project keeps its points with the surface
+(O28 question 1, O37; *built, in active development — not approved
+yet*). Two grounds are made from them:
+
+- **the stored mesh**: every point **on**, triangulated with the
+  surface's longest side, codes **unsorted** — what every reader of the
+  surface takes (`ohl zones`, the exports, a rule's own surface, the
+  surface of the checks when it is not the ground). A coded object (a
+  crossing wire, a roof) is a bump in it: the ground is higher there than
+  it is, so a ground clearance measured to it is smaller than the true
+  one — **conservative**; the object is not a target of its own there.
+- **the desktop's ground**, when the surface is the ground: the points on
+  sorted by the class scheme's survey codes as a survey file's are
+  ([Survey codes](#survey-codes)).
+
+**Points turned off or filtered out on import** are in neither: the
+ground between their neighbours is interpolated, and they are no target.
+**NOT ON THE SAFE SIDE**, and said by every check reading the survey with
+the counts: *what is left out*: the points turned off and filtered out;
+*why it can be unsafe*: a point left out that is real ground higher than
+its neighbours, or a real obstacle, would be nearer the wires than
+checked; *what makes it safe*: leaving out only wrong points (a
+mis-measurement, a duplicate) or points away from the line — the list is
+in the Survey points window, where they are turned on again. Each change
+of the points is one logged command applied in one transaction with the
+mesh triangulated again; the clearance results on the ground are then out
+of date.
+
 ## Coordinate systems
 
 ### Transformations

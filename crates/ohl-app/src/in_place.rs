@@ -75,6 +75,7 @@ fn of_kind(kind: Kind) -> Option<Of> {
         | Kind::Report
         | Kind::Library
         | Kind::PointCloud
+        | Kind::Surface
         | Kind::Annotation
         | Kind::System
         | Kind::Circuit

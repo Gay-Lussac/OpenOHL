@@ -1,0 +1,170 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Tests: survey points kept with a project's surface (O28 question 1)
+//! and their housekeeping (O37).
+
+use super::*;
+
+/// The example as a project edited by "tester", the synthetic survey
+/// imported into it as the surface `synthetic-survey` (its points kept),
+/// that surface the ground, the example's class scheme (`ROAD*` → class
+/// 11 at 4.5 m) in use; `options`: the import's.
+pub(crate) fn surveyed_project(name: &str, options: &[(&str, &str)]) -> model::Model {
+    let ex = root().join("examples/synthetic-line");
+    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ohl");
+    std::fs::remove_file(&path).ok();
+    let line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+    let mut s = ohl_session::Session::open(&path).unwrap();
+    s.import(&line, "tester").unwrap();
+    let mut r = ohl_io::Registry::with_builtin();
+    let options: ohl_io::Options = options
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    ohl_io::surfaces::import_into(
+        &mut r,
+        &ex.join("synthetic-survey.csv"),
+        None,
+        &options,
+        &s,
+        "tester",
+        None,
+        ohl_io::surfaces::WhenTaken::Rename,
+    )
+    .unwrap();
+    let settings = crate::surfaces::SurfaceSettings {
+        active: Some("synthetic-survey".into()),
+        ..Default::default()
+    };
+    s.set_setting(
+        crate::surfaces::SETTING,
+        Some(&serde_json::to_string(&settings).unwrap()),
+    )
+    .unwrap();
+    drop(s);
+    model::load(
+        Sources {
+            file: path,
+            library: Some(root().join("libraries/cables")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            class_scheme: Some(ex.join("survey-codes.ohlc")),
+            point_budget: 0,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
+/// A survey imported into a project keeps its codes (O28 question 1): on
+/// opening, the points are sorted by the scheme's survey codes — the road
+/// points targets 4.5 m up (a road class stays ground) — exactly as with
+/// the survey file.
+#[test]
+fn a_surface_s_survey_points_are_sorted_when_the_project_opens() {
+    let m = surveyed_project("survey-kept", &[]);
+    let s = m.survey.clone().expect("the surface's survey points");
+    let (name, kept) = s.kept.as_ref().unwrap();
+    assert_eq!(name, "synthetic-survey");
+    assert_eq!(kept.counts(), [2960, 0, 0]);
+    let roads = s.split.targets.iter().filter(|t| t.is_object()).count();
+    assert_eq!(roads, 80);
+    assert!(s.split.unmapped.is_empty());
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960);
+    assert_eq!(m.ground_source, "surface synthetic-survey");
+    assert_eq!(s.left_out_note(), None);
+    let session = m.session().unwrap();
+    assert_eq!(session.surfaces().unwrap()[0].points, 2960);
+}
+
+/// Points filtered out on import (O37) are kept, off, and said wherever
+/// the survey is read: in neither the terrain nor the targets.
+#[test]
+fn points_filtered_on_import_are_kept_off_and_said() {
+    let m = surveyed_project("survey-filtered", &[("codes_out", "ROAD*")]);
+    let s = m.survey.clone().unwrap();
+    assert_eq!(s.kept.as_ref().unwrap().1.counts(), [2880, 0, 80]);
+    assert!(
+        !s.split.targets.iter().any(|t| t.is_object()),
+        "no road left as a target"
+    );
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2880);
+    let note = s.left_out_note().unwrap();
+    assert!(
+        note.starts_with("NOT ON THE SAFE SIDE: 0 survey point(s) turned off and 80 filtered out"),
+        "{note}"
+    );
+    assert!(s.notes().contains(&note));
+}
+
+/// Survey points changed inside an area (O37): one command, one log
+/// entry, one undo; the ground and the targets made again from the
+/// points on; the clearance results out of date (the ground's revision);
+/// what is left out said.
+#[test]
+fn survey_points_changed_inside_an_area_are_one_undo_step() {
+    use crate::survey_points::{AreaAction, AreaPick, Which, area_changes, inside};
+    let mut m = surveyed_project("survey-area", &[]);
+    let kept = m.survey.as_ref().unwrap().kept.clone().unwrap().1;
+    let revision = m.revisions.ground;
+    let log = m.session().unwrap().log().unwrap().len();
+    // The road points north of y = 0 turned off.
+    let area = AreaPick::Rect([1000.0, 0.0, 1200.0, 1000.0]);
+    let places = inside(&kept, &area, "ROAD*", Which::On);
+    assert!(!places.is_empty() && places.len() < 80, "{}", places.len());
+    let n = places.len();
+    let changes = area_changes(&kept, &places, &AreaAction::Off);
+    m.apply(
+        "roads off",
+        ohl_session::Command::ChangeSurvey {
+            surface: "synthetic-survey".into(),
+            points: changes,
+        },
+    )
+    .unwrap();
+    assert_eq!(m.session().unwrap().log().unwrap().len(), log + 1);
+    let s = m.survey.clone().unwrap();
+    assert_eq!(s.kept.as_ref().unwrap().1.counts(), [2960 - n, n, 0]);
+    assert_eq!(
+        s.split.targets.iter().filter(|t| t.is_object()).count(),
+        80 - n
+    );
+    assert_ne!(
+        m.revisions.ground, revision,
+        "the clearance results are out of date"
+    );
+    assert!(
+        s.left_out_note()
+            .unwrap()
+            .contains(&format!("{n} survey point(s) turned off"))
+    );
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960 - n);
+    // A ground point's code changed to a crossing line (class 64, not
+    // ground): out of the ground, a target.
+    let g = inside(&kept, &AreaPick::Whole, "GND", Which::On)[0];
+    let one = area_changes(&kept, &[g], &AreaAction::Code("XW".into()));
+    m.apply(
+        "a road",
+        ohl_session::Command::ChangeSurvey {
+            surface: "synthetic-survey".into(),
+            points: one,
+        },
+    )
+    .unwrap();
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960 - n - 1);
+    // Undone one step at a time: as imported again.
+    m.undo().unwrap();
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960 - n);
+    m.undo().unwrap();
+    let s = m.survey.clone().unwrap();
+    assert_eq!(s.kept.as_ref().unwrap().1, kept);
+    assert_eq!(s.split.targets.iter().filter(|t| t.is_object()).count(), 80);
+    assert_eq!(s.left_out_note(), None);
+    assert_eq!(m.ground.as_ref().unwrap().num_points(), 2960);
+}

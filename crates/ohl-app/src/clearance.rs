@@ -1210,6 +1210,11 @@ fn run_one(input: &Input) -> Result<Report, String> {
     report
         .notes
         .extend(ohl_lidar::survey::unchecked_note(survey, &wanted));
+    // Survey points turned off or filtered out (O37): said, never gone
+    // silently.
+    report
+        .notes
+        .extend(input.survey.as_ref().and_then(|s| s.left_out_note()));
     let has_points = input.cloud.is_some() || survey_targets > 0;
     let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
         for (p, c) in &points {

@@ -96,6 +96,24 @@ pub fn load(project: &Path, name: &str) -> Result<Terrain, String> {
     Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))
 }
 
+/// Reads stored surface `name` as the ground: when it keeps its survey
+/// points (O28 question 1), those on sorted by `scheme`'s survey codes and
+/// the ground triangulated from those that stay ground; else its mesh.
+pub fn load_ground(
+    project: &Path,
+    name: &str,
+    scheme: &ohl_lidar::ClassScheme,
+) -> Result<(Terrain, Option<crate::model::Survey>), String> {
+    let session = ohl_session::Session::open(project).map_err(|e| e.to_string())?;
+    if let Some(kept) = session.surface_survey(name).map_err(|e| e.to_string())? {
+        let (survey, ground) = crate::model::Survey::from_kept(name, kept, scheme)?;
+        return Ok((ground, Some(survey)));
+    }
+    let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
+    let t = Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))?;
+    Ok((t, None))
+}
+
 /// The names of the project's terrain surfaces (TIN layers), sorted.
 pub fn names(model: &Model) -> Vec<String> {
     session(model)
@@ -127,8 +145,13 @@ fn session(model: &Model) -> Option<&ohl_session::Session> {
 
 /// What a background job gives back.
 enum Done {
-    /// A surface read: the ground (`true`) or one shown.
-    Loaded(String, bool, Result<Arc<Terrain>, String>),
+    /// A surface read: the ground (`true`, with its survey points sorted
+    /// when it keeps them) or one shown.
+    Loaded(
+        String,
+        bool,
+        Result<(Arc<Terrain>, Option<crate::model::Survey>), String>,
+    ),
     /// The surface of the checks read.
     Check(String, Result<Arc<Terrain>, String>),
     /// Surfaces kept in the project.
@@ -286,8 +309,14 @@ impl SurfacesWindow {
     pub fn load(&mut self, model: &Model, name: &str, ground: bool, ctx: &egui::Context) {
         let file = model.sources.file.clone();
         let n = name.to_owned();
+        let scheme = model.scheme.clone();
         self.spawn(format!("reading {name}"), ctx, move || {
-            Done::Loaded(n.clone(), ground, load(&file, &n).map(Arc::new))
+            let r = if ground {
+                load_ground(&file, &n, &scheme).map(|(t, s)| (Arc::new(t), s))
+            } else {
+                load(&file, &n).map(|t| (Arc::new(t), None))
+            };
+            Done::Loaded(n.clone(), ground, r)
         });
     }
 
@@ -338,11 +367,19 @@ impl SurfacesWindow {
         for (what, t, rx) in std::mem::take(&mut self.jobs) {
             match rx.try_recv() {
                 Ok(Done::Loaded(name, ground, r)) => match r {
-                    Ok(terrain) => {
+                    Ok((terrain, survey)) => {
                         if ground {
                             if model.surface_settings.active.as_deref() == Some(name.as_str()) {
                                 model.ground = Some(terrain);
                                 model.ground_source = format!("surface {name}");
+                                // Its survey points (O28 question 1); those
+                                // of a surface left go with it (a survey
+                                // file's stay).
+                                if survey.is_some()
+                                    || model.survey.as_ref().is_some_and(|s| s.kept.is_some())
+                                {
+                                    model.survey = survey.map(Arc::new);
+                                }
                                 model.revisions.ground = crate::revision::fresh();
                                 changed = true;
                             }
@@ -927,6 +964,13 @@ impl SurfacesWindow {
                         if s.active.as_deref() == Some(from.as_str()) {
                             s.active = Some(to.clone());
                             model.ground_source = format!("surface {to}");
+                            // Its survey points follow the name.
+                            if let Some(survey) = &mut model.survey
+                                && let Some(kept) = &mut Arc::make_mut(survey).kept
+                                && kept.0 == from
+                            {
+                                kept.0 = to.clone();
+                            }
                         }
                         if let Some(c) = s.shown.remove(&from) {
                             s.shown.insert(to.clone(), c);
@@ -965,6 +1009,9 @@ impl SurfacesWindow {
                             s.active = None;
                             model.ground = None;
                             model.ground_source.clear();
+                            if model.survey.as_ref().is_some_and(|s| s.kept.is_some()) {
+                                model.survey = None;
+                            }
                             model.revisions.ground = crate::revision::fresh();
                             changed = true;
                         }

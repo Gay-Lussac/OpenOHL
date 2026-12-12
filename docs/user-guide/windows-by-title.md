@@ -173,6 +173,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Structures table | OHL-Design | Tables menu / quick bar | [tables#the-structures-table](tables.md#the-structures-table) |
 | Supports / Member cross-sections | OHL-Structure | Design menu | [structure-design#member-cross-sections](structure-design.md#member-cross-sections) |
 | Survey data display options | OHL-Design | Project › Terrain › Survey data › display options… | [lidar-points#survey-data-display-options](lidar-points.md#survey-data-display-options) |
+| Survey points | OHL-Design | Project › Terrain › Survey points…; Alt + drag in the plan | [terrain-surfaces#survey-points](terrain-surfaces.md#survey-points) |
 | Terrain surfaces (TIN) | OHL-Design | Project › Terrain › Terrain surfaces (TIN)…; File › Import | [terrain-surfaces#terrain-surfaces-tin](terrain-surfaces.md#terrain-surfaces-tin) |
 | Thermal rating | OHL-Design | Checks › Thermal rating… | [thermal-rating](thermal-rating.md) |
 | To do (level) | OHL-Structure | View › To do | [structure-app#to-do](structure-app.md#to-do) |

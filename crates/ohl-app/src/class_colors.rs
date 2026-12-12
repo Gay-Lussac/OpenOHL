@@ -404,7 +404,7 @@ fn survey_codes_ui(ui: &mut egui::Ui, model: &mut Model) -> bool {
         });
     }
     if let Some(s) = &model.survey {
-        for n in s.split.notes() {
+        for n in s.notes() {
             ui.label(egui::RichText::new(n).small());
         }
     }

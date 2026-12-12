@@ -288,6 +288,17 @@ impl Model {
         if !applied.points.is_empty() {
             self.take_point_changes(&applied.points);
         }
+        // Survey points of a surface changed (O37): the ground and the
+        // targets made again from them.
+        for (_, name) in applied
+            .objects
+            .iter()
+            .filter(|(k, _)| *k == ohl_session::Kind::Surface)
+        {
+            if let Err(e) = self.take_survey_change(name) {
+                log::warn!("survey points of {name} not read again: {e}");
+            }
+        }
         // A library file changed (an undo, a redo): its working copy and
         // the libraries read again, the line with them.
         if applied

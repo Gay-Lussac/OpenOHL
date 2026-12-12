@@ -30,6 +30,17 @@ pub trait SurfaceImporter {
     /// The surfaces of `data`; `name`: the file's name (for surfaces
     /// without their own).
     fn import(&mut self, data: &[u8], name: &str, options: &Options) -> Result<Vec<Mesh>, String>;
+    /// The survey points of `data` when the format holds points (none: a
+    /// mesh format): [`import_into`] filters them, converts them into the
+    /// project's system, triangulates them and keeps them with the surface
+    /// (O28 question 1).
+    fn survey(
+        &mut self,
+        _data: &[u8],
+        _options: &Options,
+    ) -> Option<Result<Vec<ohl_terrain::SurveyPoint>, String>> {
+        None
+    }
 }
 
 fn text(data: &[u8]) -> Result<&str, String> {
@@ -110,6 +121,200 @@ impl SurfaceImporter for Points {
             points: t.points().to_vec(),
             triangles: t.triangles().to_vec(),
         }])
+    }
+    fn survey(
+        &mut self,
+        data: &[u8],
+        _: &Options,
+    ) -> Option<Result<Vec<ohl_terrain::SurveyPoint>, String>> {
+        Some(text(data).and_then(|t| ohl_terrain::read_points(t).map_err(|e| e.to_string())))
+    }
+}
+
+/// The options of a survey import's filter (O37): points left out are
+/// kept in the project, filtered out ([`ohl_session::survey::State`]), and
+/// counted; turned on later like a point turned off.
+pub const FILTER_OPTIONS: [&str; 5] = ["codes_only", "codes_out", "area", "z_min", "z_max"];
+
+/// Which survey points an import leaves out (O37): by code, by a plan
+/// area, by a height range. A point is left out for the first reason that
+/// holds, in that order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SurveyFilter {
+    /// Only points whose code matches one of these patterns (`*`, `?`,
+    /// case-insensitive) are kept; a point without a code is left out
+    /// too. Empty: no such filter.
+    pub codes_only: Vec<String>,
+    /// Points whose code matches one of these are left out.
+    pub codes_out: Vec<String>,
+    /// Only points inside this plan rectangle (lowest x, y, highest x, y,
+    /// m, in the project's system) are kept.
+    pub area: Option<[f64; 4]>,
+    /// Lowest elevation kept, m.
+    pub z_min: Option<f64>,
+    /// Highest elevation kept, m.
+    pub z_max: Option<f64>,
+}
+
+/// How many points a [`SurveyFilter`] left out, by reason.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Filtered {
+    /// Points read.
+    pub read: usize,
+    /// Left out by their code.
+    pub by_code: usize,
+    /// Left out: outside the area.
+    pub by_area: usize,
+    /// Left out: outside the height range.
+    pub by_height: usize,
+}
+
+impl Filtered {
+    /// Points left out in all.
+    pub fn total(&self) -> usize {
+        self.by_code + self.by_area + self.by_height
+    }
+
+    /// In words (none: nothing left out).
+    pub fn words(&self) -> Option<String> {
+        if self.total() == 0 {
+            return None;
+        }
+        let mut why = Vec::new();
+        for (n, reason) in [
+            (self.by_code, "by their code"),
+            (self.by_area, "outside the area"),
+            (self.by_height, "outside the height range"),
+        ] {
+            if n > 0 {
+                why.push(format!("{n} {reason}"));
+            }
+        }
+        Some(format!(
+            "{} of {} survey points filtered out on import ({}) — kept in the project, \
+             turned off: in neither the terrain nor the targets; turned on again in \
+             Terrain › Survey points",
+            self.total(),
+            self.read,
+            why.join(", ")
+        ))
+    }
+}
+
+impl SurveyFilter {
+    /// The filter the options give (`codes_only`, `codes_out`: patterns;
+    /// `area`: `xmin ymin xmax ymax`, m; `z_min`, `z_max`: m). Lists are
+    /// separated by `;`, spaces or commas (the window's options field
+    /// keeps commas between options).
+    pub fn of(options: &Options) -> Result<Self, String> {
+        let sep = |c: char| c == ';' || c == ',' || c.is_whitespace();
+        let list = |k: &str| -> Vec<String> {
+            options.get(k).map_or_else(Vec::new, |v| {
+                v.split(sep)
+                    .map(|c| c.trim().to_owned())
+                    .filter(|c| !c.is_empty())
+                    .collect()
+            })
+        };
+        let number = |k: &str| -> Result<Option<f64>, String> {
+            options
+                .get(k)
+                .map(|v| v.trim())
+                .filter(|v| !v.is_empty())
+                .map(|v| {
+                    v.parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .ok_or_else(|| format!("{k} \"{v}\": a height in m"))
+                })
+                .transpose()
+        };
+        let area = match options.get("area").map(|v| v.trim()) {
+            None | Some("") => None,
+            Some(v) => {
+                let n: Vec<f64> = v
+                    .split(sep)
+                    .filter(|x| !x.trim().is_empty())
+                    .map(|x| x.trim().parse::<f64>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|_| format!("area \"{v}\": xmin ymin xmax ymax in m"))?;
+                match n[..] {
+                    [a, b, c, d] if a < c && b < d && n.iter().all(|x| x.is_finite()) => {
+                        Some([a, b, c, d])
+                    }
+                    _ => {
+                        return Err(format!(
+                            "area \"{v}\": xmin ymin xmax ymax in m, the lowest first"
+                        ));
+                    }
+                }
+            }
+        };
+        let f = Self {
+            codes_only: list("codes_only"),
+            codes_out: list("codes_out"),
+            area,
+            z_min: number("z_min")?,
+            z_max: number("z_max")?,
+        };
+        if let (Some(lo), Some(hi)) = (f.z_min, f.z_max)
+            && lo > hi
+        {
+            return Err(format!("z_min {lo} above z_max {hi}"));
+        }
+        Ok(f)
+    }
+
+    /// Whether it leaves anything out.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Why `p` is left out: 0 kept, 1 its code, 2 the area, 3 the height.
+    fn reason(&self, p: &ohl_terrain::SurveyPoint) -> u8 {
+        let code = p.code.trim();
+        let any = |list: &[String]| list.iter().any(|c| ohl_core::pattern::matches(c, code));
+        if (!self.codes_only.is_empty() && (code.is_empty() || !any(&self.codes_only)))
+            || (!code.is_empty() && any(&self.codes_out))
+        {
+            return 1;
+        }
+        if let Some([a, b, c, d]) = self.area
+            && !(p.x >= a && p.x <= c && p.y >= b && p.y <= d)
+        {
+            return 2;
+        }
+        if self.z_min.is_some_and(|z| p.z < z) || self.z_max.is_some_and(|z| p.z > z) {
+            return 3;
+        }
+        0
+    }
+
+    /// The points as kept (filtered ones marked so), and the counts.
+    pub fn apply(
+        &self,
+        points: &[ohl_terrain::SurveyPoint],
+    ) -> (Vec<ohl_session::survey::SurveyRow>, Filtered) {
+        let mut n = Filtered {
+            read: points.len(),
+            ..Filtered::default()
+        };
+        let rows = points
+            .iter()
+            .map(|p| {
+                let mut row = ohl_session::survey::SurveyRow::of(p);
+                match self.reason(p) {
+                    0 => {}
+                    r => {
+                        row.state = ohl_session::survey::State::Filtered;
+                        *[&mut n.by_code, &mut n.by_area, &mut n.by_height][usize::from(r - 1)] +=
+                            1;
+                    }
+                }
+                row
+            })
+            .collect();
+        (rows, n)
     }
 }
 
@@ -225,6 +430,9 @@ pub struct Stored {
     pub points: usize,
     /// Number of triangles.
     pub triangles: usize,
+    /// The survey points kept with it (O28 question 1): on, turned off,
+    /// filtered out (none: a mesh imported).
+    pub survey: Option<[usize; 3]>,
     /// What the import warns about: the coordinate system not given in
     /// the file, triangles overlapping in plan at the same heights.
     pub notes: Vec<String>,
@@ -421,22 +629,66 @@ pub fn import_into(
             surface_crs(spec, from_where, &ours).map_err(|e| format!("{}: {e}", path.display()))?
         }
     };
-    // The option crs is the host's, not the reader's.
+    // The option crs and the filter are the host's, not the reader's.
     let mut reader_options = options.clone();
     reader_options.remove("crs");
-    let mut meshes = importer
-        .import(&data, &stem, &reader_options)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut crs_notes: Vec<Option<String>> = Vec::new();
-    for m in &mut meshes {
-        crs_notes.push(match &crs {
+    for k in FILTER_OPTIONS {
+        reader_options.remove(k);
+    }
+    let at = |e: String| format!("{}: {e}", path.display());
+    let filter = SurveyFilter::of(options).map_err(at)?;
+    let convert = |points: &mut [[f64; 3]]| -> Result<Option<String>, String> {
+        Ok(match &crs {
             SurfaceCrs::Note(n) => n.clone(),
             SurfaceCrs::Convert(t, from, exact) => {
-                let shift = convert_points(t, from, &ours, &mut m.points)
-                    .map_err(|e| format!("{}: {}: {e}", path.display(), m.name))?;
+                let shift = convert_points(t, from, &ours, points)?;
                 Some(ohl_lidar::crs::conversion_words(from, &ours, *exact, shift))
             }
-        });
+        })
+    };
+    let mut meshes = Vec::new();
+    let mut crs_notes: Vec<Option<String>> = Vec::new();
+    // Survey points (O28 question 1): converted, filtered (O37), the mesh
+    // triangulated from those kept, all of them kept with the surface.
+    let mut surveys: Vec<Option<(ohl_session::survey::StoredSurvey, Filtered)>> = Vec::new();
+    match importer.survey(&data, &reader_options) {
+        Some(points) => {
+            let mut points = points.map_err(at)?;
+            let mut xyz: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
+            crs_notes.push(convert(&mut xyz).map_err(at)?);
+            for (p, [x, y, z]) in points.iter_mut().zip(xyz) {
+                (p.x, p.y, p.z) = (x, y, z);
+            }
+            let (rows, filtered) = filter.apply(&points);
+            let survey = ohl_session::survey::StoredSurvey {
+                points: rows,
+                max_edge: max_edge(&reader_options).map_err(at)?,
+            };
+            let t = survey.mesh().map_err(at)?;
+            meshes.push(Mesh {
+                name: String::new(),
+                points: t.points().to_vec(),
+                triangles: t.triangles().to_vec(),
+            });
+            surveys.push(Some((survey, filtered)));
+        }
+        None => {
+            if !filter.is_empty() {
+                return Err(at(format!(
+                    "the filter options ({}) apply to survey points; {} reads a mesh",
+                    FILTER_OPTIONS.join(", "),
+                    importer.id()
+                )));
+            }
+            meshes = importer.import(&data, &stem, &reader_options).map_err(at)?;
+            for m in &mut meshes {
+                crs_notes.push(
+                    convert(&mut m.points)
+                        .map_err(|e| format!("{}: {}: {e}", path.display(), m.name))?,
+                );
+                surveys.push(None);
+            }
+        }
     }
     let source = format!(
         "{} ({})",
@@ -461,7 +713,7 @@ pub fn import_into(
         WhenTaken::Replace | WhenTaken::Refuse => Vec::new(),
     };
     let mut named = Vec::new();
-    for (m, crs_note) in meshes.into_iter().zip(crs_notes) {
+    for ((m, crs_note), survey) in meshes.into_iter().zip(crs_notes).zip(surveys) {
         let base = match name.map(str::trim) {
             Some(n) if !n.is_empty() => n.to_owned(),
             _ if m.name.is_empty() => stem.clone(),
@@ -479,6 +731,9 @@ pub fn import_into(
         // refused when the heights differ by more than 1 cm (2026-12-07).
         let overlaps = t.overlaps(OVERLAP_TOLERANCE);
         let mut notes: Vec<String> = crs_note.into_iter().collect();
+        if let Some(words) = survey.as_ref().and_then(|(_, f)| f.words()) {
+            notes.push(words);
+        }
         if overlaps.differing > 0 {
             return Err(format!(
                 "{name}: {} — {} with heights more than {:.0} cm apart: not imported (the \
@@ -518,17 +773,25 @@ pub fn import_into(
             extents.push((name.clone(), e));
         }
         taken.push(name.clone());
-        named.push((name, t, notes));
+        named.push((name, t, notes, survey.map(|(s, _)| s)));
     }
     let mut out = Vec::new();
-    for (name, t, notes) in named {
+    for (name, t, notes, survey) in named {
         session
-            .put_surface(user, &name, &source, t.points(), t.triangles())
+            .put_surface_with(
+                user,
+                &name,
+                &source,
+                t.points(),
+                t.triangles(),
+                survey.as_ref(),
+            )
             .map_err(|e| e.to_string())?;
         out.push(Stored {
             name,
             points: t.num_points(),
             triangles: t.num_triangles(),
+            survey: survey.map(|s| s.counts()),
             notes,
         });
     }

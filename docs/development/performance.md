@@ -4159,6 +4159,28 @@ text dropped before triangulating); a target holds its code shared
 again when the codes change (milliseconds for the example's 2 960
 points; about 0.1 s and the triangulation, about 1.4 s, for 10⁶).
 
+## Survey points kept with a surface (O37 part 1, 2026-12-12)
+
+The synthetic country has no surveyed surface (its ground is built from
+LiDAR): no run time of it changes. Measured on an invented surface of
+10⁶ survey points (a 2 m grid, codes `GND` and `ROAD`; release build,
+`survey_of_a_million_points_measured`, load average 2 to 3):
+
+| Step | Time |
+|---|---|
+| Triangulating the points on (the stored mesh) | 0.76 s |
+| Storing the surface with its points (compressed) | 0.35 s |
+| Reading the mesh alone (`Session::surface`: what opening a project read before; the survey part is not decoded) | 0.08 s |
+| Reading the survey points (`surface_survey`: what opening reads now when the surface is the ground; then sorted and triangulated, about 1.4 s for 10⁶ as for a survey file) | 0.11 s |
+| One point changed (`change_survey`: checked, the mesh triangulated again, stored, logged) | 1.2 s |
+| Project file | 61 MB |
+
+Opening a project whose ground is a surveyed surface triangulates its
+ground points (about 1 s per 10⁶ points) instead of reading a mesh
+(0.08 s): for the surveys of some thousand points a project usually has,
+milliseconds. A change costs a triangulation of the survey; the log
+entry holds only the points changed.
+
 ## Reports (O34 part 3, 2026-12-12)
 
 The wire clearance report's cross-sections, on the same synthetic
