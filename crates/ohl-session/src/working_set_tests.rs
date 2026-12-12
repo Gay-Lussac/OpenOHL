@@ -382,7 +382,7 @@ fn a_replica_follows_by_rows() {
     assert!(rows.puts.is_empty() && rows.deletes.is_empty());
 }
 
-/// Puts a copy of `T3`, `T6` and `T7` shifted by `dx` m (structures
+/// Puts a copy of `T3`, `T6` and `T7` shifted by `dx` m east and 30 m north (structures
 /// `{p}1`–`{p}3`, on no route) and a section `{p}S` over them, as S3.
 fn beside(s: &mut Session, p: &str, dx: f64) {
     let line = s.line().clone();

@@ -149,7 +149,7 @@ fn chosen_routes_go_out_and_come_back_as_branches() {
     // perimeter.
     let file = dir.join("work.ohl");
     let out = export(&server, "dora", &[r.as_str()], &file);
-    assert_eq!(out.routes, [r.clone()]);
+    assert_eq!(out.routes, std::slice::from_ref(&r));
     assert!(out.route_revisions.contains_key(&r), "{out:?}");
     assert_eq!(out.perimeter_m, 100.0);
     let record = Network::connect(&url)
@@ -220,7 +220,7 @@ fn chosen_routes_go_out_and_come_back_as_branches() {
     }
     // 3. Brought back: a branch per project line, from the export's base.
     let b = back(&server, "dora", &file).unwrap();
-    assert_eq!(b.routes, [r.clone()]);
+    assert_eq!(b.routes, std::slice::from_ref(&r));
     let line = |name: &str| b.lines.iter().find(|l| l.line == name).unwrap().clone();
     let main = line(MAIN);
     assert_eq!(main.branch.as_deref(), Some("work-main"), "{b:?}");
@@ -434,7 +434,9 @@ fn what_comes_back_is_capped_by_the_rights_now() {
             // through a denied structure: on the safe side) — nothing kept.
             (None, false) | (None, true)
                 if !allowed
-                    || l.refused.as_deref().is_some_and(|e| e.contains("no access")) =>
+                    || l.refused
+                        .as_deref()
+                        .is_some_and(|e| e.contains("no access")) =>
             {
                 refused += 1;
                 let name = format!("r{round}-main");
