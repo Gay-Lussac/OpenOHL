@@ -123,6 +123,7 @@ mod pylon_builder;
 mod python;
 mod remote;
 mod replace;
+mod reports;
 mod requirement_ui;
 mod result_case;
 mod revision;

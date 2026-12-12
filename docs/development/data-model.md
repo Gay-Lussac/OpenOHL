@@ -1198,6 +1198,54 @@ height function (easting, northing → elevation) and gives a `Staking`:
 --json`. Read by Project › Structures › Staking table… (`crate::staking` in the
 app, the model's line, types and ground) and `ohl staking`.
 
+### Reports (`ohl-reports`, `ohl-document`, computed, not stored)
+
+`ohl_reports::summary::summary(inputs, options, run)`,
+`ohl_reports::criteria::document(inputs, title, date)` and
+`ohl_reports::heights::heights(line, ids, ground, limit, source)`
+(2026-12-12, roadmap O34 part 1) read the line as it is, one solved
+weather case (`summary::CaseShapes`: the case and its `SectionShape`s,
+the model's own or solved for the report) and the ground (`Ground`: a
+`Terrain` and where it comes from), and change nothing; no file format,
+no session change. Every report is an `ohl_document::Document` (title,
+kind, date, blocks: headings, paragraphs, notes, lists, `Table`s with
+flagged rows, preformatted text) written as one HTML page by
+`Document::html` — the printable page the stringing charts share
+(`ohl_document::{head, list, esc, STYLE, WARNING}`). Their points and
+lines are `ohl_reports::gis::ReportLayer`s (an `ohl_io::gis::Layer` and
+its flagged features), written by `gis::kml` (WGS84, from the line's
+`crs`) and `gis::shapefiles` (zipped, the line's coordinates, `.prj` for
+an EPSG system).
+
+| Entity.field | Type | Unit | Meaning |
+|---|---|---|---|
+| `SummaryOptions.sagging`, `.wire_lengths` | bool | — | the sections' sagging data (`chart::section_chart` at the stringing temperature, in the blocks: the Sagging panel) and cut lengths (`solve::clip_lengths`, or the lengths given: the bill of materials') |
+| `LineSummary.case` | (string, string)? | — | the weather case of the spans' points and its summary |
+| `LineSummary.ground` | string? | — | where the ground comes from |
+| `LineSummary.statistics` | `[(string, string)]` | — | what, value |
+| `LineSummary.structures` | `[StructureRow]` | m | `id`, `structure_type`, `extension`, `position` (the base), `ground` (under the centre), `routes` |
+| `LineSummary.spans` | `[SpanRow]` | m, N | per span `section`, `span` (1 = first), `from`, `to`, `circuit`, `phase`, `state` (`Calculation::label`), `attachments` (the clamps as solved), `mid`, `low` (`SpanShape::mid_point`, `low_point`), `ground` (under back, ahead, mid, low), `sag`, `horizontal_tension`, `max_tension`, `wire` (the solved points) |
+| `LineSummary.sections` | `[SectionRow]` | — | `id`, `circuit`, `phase`, `wire`, `role`, `bundle`, `from`, `to`, `spans`, `state`, `stringing` (words), `temperature` (°C), `ruling_span` (m), `sagging` (per span `SagRow { from, to, span, sag, horizontal_tension, catenary_constant, waves }`, or why not), `warnings`, `length` (`WireLength { spans, temperature, method, per_wire, total }`, or why not) |
+| `LineSummary.not_solved` | `[(string, string)]` | — | sections not solved in the case, why |
+| `LineSummary.circuits` | `[CircuitRow]` | kV | `name`, `system`, `voltage_kv`, `sections`, `description` |
+| `LineSummary.cables` | `[(string, string, f64, usize)]` | m | wire type, role, cut length of all wires, sections |
+| `LineSummary.stopped` | bool | — | stopped before every section was made |
+| `criteria::Inputs` | — | — | `line`, `weather` (cases), `weather_source`, `rule_files` (`CriteriaFile { label, path }`), `load_cases` (path) |
+| `Heights.limit` | f64? | m | the height limit given (none: not checked) |
+| `Heights.limit_source` | string | — | where the limit comes from |
+| `HeightRow.top` | f64 | m | the highest point modelled (`heights::top_of`: points, members, wire points; none: the base) |
+| `HeightRow.height` | f64 | m | `top` above the lower of the base and the ground under the centre |
+| `HeightRow.above` | bool? | — | above the limit (none: no limit) |
+
+GIS layers: line summary `structures` (`id`, `type`, `extension`,
+`ground_m`, `routes`), `attachments` (`end`, `ground_m`, `above_m`),
+`mid_points` and `low_points` (`ground_m`, `above_m`; `sag_m`), `spans`
+(lines: `sag_m`, `h_tens_n`, `max_tens_n`), each also `section`, `span`,
+`from`, `to`, `circuit`, `phase`, `state`, `case`; heights `heights`
+(`id`, `type`, `extension`, `ground_m`, `top_m`, `height_m`, `limit_m`,
+`above`: `above`, `no` or `unchecked`). Read by Plans & sheets ›
+Reports… (`crate::reports` in the app) and `ohl report`.
+
 ### Stringing charts and pulls (`ohl-construction`, computed, not stored)
 
 `ohl_construction::chart::chart(line, library, ids, options, run)`
