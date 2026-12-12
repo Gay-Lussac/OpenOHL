@@ -7,7 +7,9 @@
 //! clearance report, as a printable HTML page, their main table as CSV,
 //! and their points and lines as KML and shapefiles. Reads the line and
 //! solves the one weather case of the spans' points as `ohl line` does;
-//! the clearance report runs the check as `ohl zones` does.
+//! the clearance report runs the check as `ohl zones` does, the wire
+//! clearance report as `ohl line --rules` does, the internal clearance
+//! report as `ohl internal` does.
 
 use std::path::{Path, PathBuf};
 
@@ -36,12 +38,22 @@ pub enum Kind {
     /// clearance check (`ohl zones`, --rules) with a cross-section drawn
     /// at each.
     Clearances,
+    /// The wire clearance report: the findings of the wire clearance
+    /// check (`ohl line --rules`: between the wires, to other lines
+    /// (--other-line), the ground and points) with a cross-section drawn
+    /// at each.
+    Wires,
+    /// The internal clearance report: the rows of the internal clearance
+    /// check (`ohl internal`, --rules with `[[internal_rule]]`) with a
+    /// view to scale at the worst.
+    Internal,
 }
 
 /// `ohl report`.
 #[derive(Args)]
 pub struct ReportArgs {
-    /// The report: summary, criteria, heights or clearances.
+    /// The report: summary, criteria, heights, clearances, wires or
+    /// internal.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
@@ -56,6 +68,10 @@ pub struct ReportArgs {
     /// case checked (`*` `?`; default every case of the rules).
     #[arg(long)]
     pub case: Option<String>,
+    /// Wires: another line's file (.ohl.json; repeatable), its wires the
+    /// targets of the rules to other lines (as `ohl line --other-line`).
+    #[arg(long)]
+    pub other_line: Vec<PathBuf>,
     /// Clearances: the measure checked when the rule file has both:
     /// vertical or radial.
     #[arg(long)]
@@ -221,6 +237,121 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 ohl_reports::clearances::document(&inp, &title, &date),
                 Some(gis::clearance_layers(&rows)),
                 Some(ohl_reports::clearances::table(&rows).csv()),
+            )
+        }
+        Kind::Wires => {
+            let rules = a
+                .rules
+                .first()
+                .ok_or("--rules: the rule file of the wire clearances")?;
+            let chosen: Vec<ohl_weather::WeatherCase> = match &a.case {
+                Some(name) => cases
+                    .iter()
+                    .filter(|c| ohl_weather::name_matches(name, &c.name))
+                    .cloned()
+                    .collect(),
+                None => cases.clone(),
+            };
+            if chosen.is_empty() {
+                return Err("--weather (and --case): no weather case to check".into());
+            }
+            let libs = crate::project::Libraries::resolve(
+                &a.model.file,
+                crate::project::GivenLibraries {
+                    cables: a.model.library.as_deref(),
+                    structures: a.model.structures.as_deref(),
+                    insulators: a.model.insulators.as_deref(),
+                    sections: None,
+                },
+            )?;
+            let mut p = crate::clearance_run::prepare(
+                line,
+                &crate::clearance_run::Options {
+                    terrain: a.terrain.as_deref(),
+                    lidar: None,
+                    pointcloud: a.cloud.as_deref().filter(|_| !a.no_cloud),
+                    lidar_classes: None,
+                    ground_role: "ground",
+                    corridor: 60.0,
+                    max_edge: 50.0,
+                    thin: None,
+                    rules: Some(rules),
+                    clearance: None,
+                    other_lines: &a.other_line,
+                    structures: &libs.structures,
+                    insulators: &libs.insulators,
+                    project: (a.model.file.extension().and_then(|e| e.to_str()) == Some("ohl"))
+                        .then_some(a.model.file.as_path()),
+                },
+            )?;
+            let c = crate::clearance_run::check_cases(line, library, &chosen, &mut p)?;
+            let source = format!("ohl line --rules {}", rules.display());
+            let classes: Vec<(u8, String)> = p
+                .scheme()
+                .classes
+                .iter()
+                .map(|d| (d.code, d.name.clone()))
+                .collect();
+            let inp = ohl_reports::wire_clearances::Inputs {
+                line,
+                findings: &c.findings,
+                rules: &c.rules,
+                notes: &[],
+                not_all_checked: &[],
+                classes: &classes,
+                cases: &c.cases,
+                source: &source,
+            };
+            let rows = ohl_reports::wire_clearances::rows(&inp);
+            println!(
+                "wire clearances: {}; cross-sections made in {:.1?}",
+                ohl_reports::wire_clearances::verdict(&inp),
+                c.cutting
+            );
+            (
+                ohl_reports::wire_clearances::document(&inp, &title, &date),
+                Some(gis::wire_clearance_layers(&rows)),
+                Some(ohl_reports::wire_clearances::table(&rows).csv()),
+            )
+        }
+        Kind::Internal => {
+            let rules = a
+                .rules
+                .first()
+                .ok_or("--rules: the rule file with [[internal_rule]] tables")?;
+            let weather = a
+                .weather
+                .clone()
+                .ok_or("--weather: the weather cases of the internal rules")?;
+            let c = crate::internal_run::check(&crate::internal_run::InternalArgs {
+                model: a.model.clone(),
+                cases: crate::analysis_run::CaseArgs {
+                    weather,
+                    case: a.case.clone().into_iter().collect(),
+                    tag: Vec::new(),
+                },
+                rules: rules.clone(),
+                sections: None,
+                csv: None,
+                time_limit: 600,
+            })?;
+            let source = format!("ohl internal --rules {}", rules.display());
+            let inp = ohl_reports::internal::Inputs {
+                line: &c.line,
+                report: &c.report,
+                rules: &c.rules,
+                views: &c.views,
+                source: &source,
+            };
+            let drawings = ohl_reports::internal::drawings(&inp);
+            println!(
+                "internal clearances: {}",
+                ohl_reports::internal::verdict(&inp)
+            );
+            (
+                ohl_reports::internal::document(&inp, &title, &date),
+                Some(gis::internal_layers(&inp)),
+                Some(ohl_reports::internal::table(&inp, &drawings).csv()),
             )
         }
         Kind::Criteria => {

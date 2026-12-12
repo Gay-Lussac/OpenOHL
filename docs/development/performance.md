@@ -4100,6 +4100,37 @@ time, so the whole country stays usable. A pull of 50 sections (88
 structures): 0.12 s; finding how far a pull goes from a section: about
 80 ms (the line's conductor paths).
 
+## Reports (O34 part 3, 2026-12-12)
+
+The wire clearance report's cross-sections, on the same synthetic
+country (12 000 pylons, 50 936 sections, 102 104 spans, the case
+*everyday*; optimised build, load average 2 to 7). A wire clearance
+check records at most one finding per rule, measure and wire (pair);
+the timing run cuts one per wire, each against the next wire of the
+list at both middle points (the most a check records), as the check
+does when it records a finding, then adds the wires crossing the plane
+and the ground (the corridor TIN of part 2) for the worst 1000.
+
+```bash
+OHL_BENCH_PART=3 cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored --nocapture
+```
+
+| Step | Time |
+|---|---|
+| The cross-section at each finding (`wire_cut::cut`, the plane and the other wire's piece) | 98 ms for 102 104 findings (1.0 µs each) |
+| The wires' index in plan (`wire_cut::WireIndex::new`, once per wind position) | 12 ms (102 104 wires) |
+| The wires crossing and the ground for the worst 1000 (`add_wires`, `add_ground`) | 9.4 ms |
+| The report's rows and page (102 104 rows, 1000 drawings) | 0.49 s, 53 MB |
+| Its shapefiles | 2.2 s, 11 MB |
+
+The internal clearance report's views (`internal_view::views`) are not
+timed on the country: its structures have no type, so no body, and the
+check says them NOT CHECKED. On the typed example (3 structures, 30
+rows below an invented 3 m rule) the whole `ohl report internal` —
+solve, check, views and page — takes 0.07 s in a debug build; a view
+clips one structure's members and the wires found by their boxes in
+plan against its box.
+
 ## Reports (O34 part 2, 2026-12-12)
 
 The clearance report with its cross-sections and the wires' heights

@@ -94,6 +94,36 @@ pub fn guide(measure: Measure, anchor: &'static str) -> (&'static str, &'static 
 mod guide_tests {
     use super::*;
 
+    /// O34 question f (decided 2026-12-12): a rule file's `[aviation]`
+    /// read by the window is kept, said, and written back with its rules;
+    /// a file without one leaves none.
+    #[test]
+    fn the_window_keeps_the_aviation_limit_it_read() {
+        let model = crate::bench::synthetic();
+        let with = RuleSet::parse(
+            "format = \"ohl-clearance-rules\"\nversion = 3\nname = \"x\"\n\
+             [aviation]\nheight_limit = \"60 m\"\nsource = \"a law, article 1\"\n\
+             [[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = 7.0\n",
+        )
+        .unwrap();
+        for measure in [Measure::Vertical, Measure::Radial] {
+            let mut w = ZoneWindow::new(measure);
+            w.take(&model, &with);
+            assert_eq!(w.aviation, with.aviation);
+            let words = w.aviation_words().unwrap();
+            assert!(words.contains("60 m") && words.contains("a law, article 1"));
+            let written = w.rule_set();
+            assert_eq!(written.aviation, with.aviation);
+            assert!(written.to_toml().contains("[aviation]"));
+            // A file without one: none kept, nothing said.
+            let mut without = with.clone();
+            without.aviation = None;
+            w.take(&model, &without);
+            assert!(w.aviation.is_none() && w.aviation_words().is_none());
+            assert!(!w.rule_set().to_toml().contains("[aviation]"));
+        }
+    }
+
     /// Every section a window links to is a heading of its own page
     /// (mdBook's anchors: lower case, spaces as `-`, punctuation
     /// dropped); the radial window's since 2026-11-12.
@@ -243,6 +273,10 @@ pub struct ZoneWindow {
     scope: check_ui::Scope,
     /// The project's rule file of this window (`None`: not set yet).
     pub file: Option<PathBuf>,
+    /// The aviation height limit (`[aviation]`) of the last rule file or
+    /// preset read: not checked here, kept and written back with the rules
+    /// (decided 2026-12-12, O34 question f: the structure heights read it).
+    pub aviation: Option<ohl_clearance::rules::Aviation>,
     loaded: bool,
     dirty: bool,
     status: Option<(String, bool)>,
@@ -392,6 +426,7 @@ impl ZoneWindow {
             check: CheckScope::default(),
             scope: check_ui::Scope::default(),
             file: None,
+            aviation: None,
             loaded: false,
             dirty: false,
             status: None,
@@ -549,6 +584,8 @@ impl ZoneWindow {
         );
         self.rules = rules;
         self.keep_a_rule();
+        // Its aviation height limit (O34 question f): the file's, kept.
+        self.aviation = set.aviation.clone();
         if let Some(w) = width {
             self.zone.width = w;
         }
@@ -572,7 +609,28 @@ impl ZoneWindow {
     /// placeholder is never written).
     pub fn rule_set(&self) -> RuleSet {
         let set: Vec<ZoneRule> = self.rules.iter().filter(|r| !unset(r)).cloned().collect();
-        zone::to_rule_set(self.title(), &self.zone, &self.wind, &self.check, &set)
+        let mut out = zone::to_rule_set(self.title(), &self.zone, &self.wind, &self.check, &set);
+        out.aviation = self.aviation.clone();
+        out
+    }
+
+    /// The aviation height limit kept, in words (none: no `[aviation]`
+    /// read).
+    pub fn aviation_words(&self) -> Option<String> {
+        let a = self.aviation.as_ref()?;
+        let limit = a.height_limit.map_or("no limit given".to_owned(), |h| {
+            format!("{h} m above the ground")
+        });
+        let source = if a.source.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", a.source)
+        };
+        Some(format!(
+            "Aviation height limit read with the rules: {limit}{source} — not checked here; \
+             kept and written back with the rules, for the structure heights (Plans & sheets › \
+             Reports… › Structure heights)."
+        ))
     }
 
     /// Takes a preset chosen in *Preset ▾* (a plugin's or the project's):
@@ -594,6 +652,10 @@ impl ZoneWindow {
                         format!("{} {} rule(s) loaded", self.rules.len(), measure.as_str())
                     }
                     crate::rule_editor::Load::Merge => {
+                        // A preset's aviation limit merged in too.
+                        if p.rules.aviation.is_some() {
+                            self.aviation = p.rules.aviation.clone();
+                        }
                         let theirs = zone::from_rule_set(
                             &p.rules,
                             measure,
@@ -917,6 +979,9 @@ impl ZoneWindow {
                         Some(RULES_HELP),
                     ));
                     self.rules_ui(ui, model, presets, &mut out);
+                    if let Some(words) = self.aviation_words() {
+                        ui.label(egui::RichText::new(words).small().weak());
+                    }
                     ui.separator();
                     guide = guide.or(check_ui::section(
                         ui,

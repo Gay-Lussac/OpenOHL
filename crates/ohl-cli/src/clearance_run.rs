@@ -86,6 +86,11 @@ impl Prepared {
         &self.rules
     }
 
+    /// The LiDAR class scheme.
+    pub fn scheme(&self) -> &ohl_lidar::ClassScheme {
+        &self.scheme
+    }
+
     /// Checks with `rules` from now on (decided 2026-11-01: the rules of
     /// one calculation at a time, [`ohl_clearance::calculation::only`];
     /// the same rules in the same places).
@@ -957,4 +962,233 @@ pub fn envelope_report<'a>(
             }
         }
     }
+}
+
+/// What `ohl report wires` takes from the check: the findings with their
+/// cross-sections, the rules' lowest in words, the cases.
+pub struct ForReport {
+    /// Below a rule, per rule, measure and wire (pair), worst first.
+    pub findings: Vec<ohl_reports::wire_clearances::Finding>,
+    /// Per rule its lowest clearances in words.
+    pub rules: Vec<(String, String)>,
+    /// The cases (and case pairs) checked, in words.
+    pub cases: String,
+    /// How long making the cross-sections took.
+    pub cutting: std::time::Duration,
+}
+
+/// (section, span) of a wire named by [`wire_name`] (`jumper:<id>`, or
+/// `<section> span <k>` with `k` from 0).
+fn named_wire(name: &str) -> (String, usize) {
+    match name.rsplit_once(" span ") {
+        Some((s, k)) if !name.starts_with("jumper:") => {
+            (s.to_owned(), k.parse().unwrap_or_default())
+        }
+        _ => (name.to_owned(), 0),
+    }
+}
+
+/// The check's envelope `env` (the rules of `p` now, over the cases `all`)
+/// as the wire clearance report's findings (O34 part 3): each entry below
+/// its rule, per measure, worst first — its values as they are — and a
+/// cross-section at the worst [`ohl_clearance::zone_cut::MAX_CUTS`] from
+/// the cases' wires kept ([`ohl_clearance::wire_cut`]), with the ground.
+///
+/// Expected cost: the entries once; per cross-section its two wires and
+/// the wires meeting its plane (each case's wires indexed once).
+pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]) -> ForReport {
+    use ohl_clearance::wire_cut::{WireIndex, add_ground, cut};
+    let mut findings: Vec<(
+        ohl_reports::wire_clearances::Finding,
+        Option<ohl_clearance::Hit>,
+    )> = Vec::new();
+    let mut rules = Vec::new();
+    for (ri, rule) in p.rules.iter().enumerate() {
+        let entries = env.entries(ri);
+        if !entries.is_empty() {
+            let low = |f: fn(&ohl_clearance::EnvelopeEntry) -> Option<f64>| {
+                entries
+                    .iter()
+                    .filter_map(|e| f(e))
+                    .fold(f64::INFINITY, f64::min)
+            };
+            let words: Vec<String> = [
+                (
+                    "vertical",
+                    low(|e| e.vertical.as_ref().map(|x| x.0.distance)),
+                ),
+                ("radial", low(|e| e.radial.as_ref().map(|x| x.0.distance))),
+            ]
+            .into_iter()
+            .filter(|(_, d)| d.is_finite())
+            .map(|(m, d)| format!("{m} {d:.2} m"))
+            .collect();
+            rules.push((rule.name.clone(), format!("lowest: {}", words.join(", "))));
+        }
+        for e in env.violations(ri) {
+            for (measure, slot, required) in [
+                ("vertical", &e.vertical, e.required.vertical),
+                ("radial", &e.radial, e.required.radial),
+            ] {
+                let (Some((h, case)), Some(req)) = (slot, required) else {
+                    continue;
+                };
+                if h.distance >= req {
+                    continue;
+                }
+                findings.push((
+                    ohl_reports::wire_clearances::Finding {
+                        rule: rule.name.clone(),
+                        measure: measure.to_owned(),
+                        wire: named_wire(&e.a),
+                        other: e.b.as_deref().map(named_wire),
+                        case: case.clone(),
+                        distance: h.distance,
+                        required: req,
+                        at: h.drawn(measure == "vertical").0,
+                        target: h.target,
+                        class: h.class,
+                        count: None,
+                        band: (measure == "vertical").then_some(e.required.band).flatten(),
+                        positions: e.violated_in.len(),
+                        cut: None,
+                    },
+                    Some(*h),
+                ));
+            }
+        }
+    }
+    findings
+        .sort_by(|a, b| (a.0.distance - a.0.required).total_cmp(&(b.0.distance - b.0.required)));
+    let started = std::time::Instant::now();
+    let mut index: std::collections::HashMap<usize, WireIndex<'_>> = Default::default();
+    for (f, hit) in findings.iter_mut().take(ohl_clearance::zone_cut::MAX_CUTS) {
+        let Some(h) = hit else { continue };
+        // The case of each wire (a case pair: the first's, the second's).
+        let (ca, cb) = f
+            .case
+            .split_once(" × ")
+            .unwrap_or((f.case.as_str(), f.case.as_str()));
+        let (Some(ka), Some(kb)) = (
+            all.iter().position(|c| c.case == ca),
+            all.iter().position(|c| c.case == cb),
+        ) else {
+            continue;
+        };
+        let name = |w: &Wire| named_wire(&wire_name(w));
+        let Some(a) = all[ka].wires.iter().find(|w| name(w) == f.wire) else {
+            continue;
+        };
+        let b = f.other.as_ref().and_then(|o| {
+            all[kb]
+                .wires
+                .iter()
+                .chain(&all[kb].other)
+                .find(|w| &name(w) == o)
+        });
+        let rule = p.rules.iter().find(|r| r.name == f.rule);
+        let zone_width = (f.measure == "vertical")
+            .then(|| f.band.unwrap_or(rule.map_or(0.0, |r| r.vertical_band)));
+        let mut c = cut(a, b, h.wire, h.target, f.required, zone_width);
+        index
+            .entry(ka)
+            .or_insert_with(|| WireIndex::new(&all[ka].wires))
+            .add_wires(&mut c);
+        if let Some(g) = &p.ground {
+            add_ground(&mut c, g);
+        }
+        f.cut = Some(c);
+    }
+    let cases: Vec<&String> = env.cases().iter().collect();
+    ForReport {
+        findings: findings.into_iter().map(|(f, _)| f).collect(),
+        rules,
+        cases: format!(
+            "{} weather case{} and case pair{} ({})",
+            cases.len(),
+            if cases.len() == 1 { "" } else { "s" },
+            if cases.len() == 1 { "" } else { "s" },
+            cases
+                .iter()
+                .map(|c| c.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        cutting: started.elapsed(),
+    }
+}
+
+/// `ohl line`'s wire clearance check of `cases` for the report: each case
+/// solved (its jumpers too), checked by the rules of `p` grouped by their
+/// calculation, then the case pairs — as `ohl line` runs it (its lines
+/// printed) — and the envelope as [`for_report`] takes it.
+pub fn check_cases(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: &[WeatherCase],
+    p: &mut Prepared,
+) -> Result<ForReport, String> {
+    let all_rules = p.rules().to_vec();
+    let mut out = ForReport {
+        findings: Vec::new(),
+        rules: Vec::new(),
+        cases: String::new(),
+        cutting: std::time::Duration::ZERO,
+    };
+    // Each calculation's rules on its own wires, with its own envelope
+    // (its rules' indices).
+    for calc in ohl_clearance::calculation::of_rules(&all_rules) {
+        p.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
+        let l = ohl_clearance::calculation::line_for(line, calc);
+        let mut case_wires: Vec<CaseWires> = Vec::new();
+        let mut env = ohl_clearance::Envelope::default();
+        let mut extras = ViewerExtras::default();
+        let mut csv = String::new();
+        for case in cases {
+            let mut shapes = Vec::new();
+            for (s, r) in l
+                .sections
+                .iter()
+                .zip(ohl_line::solve::solve_line(&l, library, case))
+            {
+                match r {
+                    Ok(x) => shapes.push(x),
+                    Err(e) => println!("  \"{}\": section {} not solved: {e}", case.name, s.id),
+                }
+            }
+            let jumpers: Vec<JumperShape> =
+                ohl_line::jumper::solve_jumpers(&l, library, case, &shapes)
+                    .into_iter()
+                    .filter_map(Result::ok)
+                    .collect();
+            case_wires.push(check(
+                &l,
+                library,
+                case,
+                &shapes,
+                &jumpers,
+                p,
+                &mut csv,
+                &mut extras,
+                &mut env,
+            )?);
+        }
+        cross_cases(&l, p, &case_wires, &mut csv, &mut extras, &mut env);
+        let part = for_report(p, &env, &case_wires);
+        out.findings.extend(part.findings);
+        out.rules.extend(part.rules);
+        out.cases = part.cases;
+        out.cutting += part.cutting;
+    }
+    p.set_rules(all_rules);
+    out.findings
+        .sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
+    for f in out
+        .findings
+        .iter_mut()
+        .skip(ohl_clearance::zone_cut::MAX_CUTS)
+    {
+        f.cut = None;
+    }
+    Ok(out)
 }

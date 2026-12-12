@@ -1001,7 +1001,16 @@ pub(super) fn tool_windows(
         // The clearance checks' last runs (the clearance report's).
         let vertical = r.vertical_clearances.out_of_date(&r.model);
         let radial = r.radial_clearances.out_of_date(&r.model);
+        let internal = r.internal_clearances.out_of_date(&r.model);
+        let wires_stale = r.clearances.stale.then_some("the model or the case shown");
         let checks = crate::reports::Checks {
+            wires: r.clearances.report.as_ref().map(|x| (x, wires_stale)),
+            internal: r
+                .internal_clearances
+                .job
+                .result
+                .as_ref()
+                .map(|x| (x, internal.as_deref())),
             vertical: r
                 .vertical_clearances
                 .report
