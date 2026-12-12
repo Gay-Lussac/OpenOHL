@@ -46,6 +46,7 @@ ohl-synth = { path = "crates/ohl-synth" }
 ohl-store-pg = { path = "crates/ohl-store-pg" }
 ohl-scope = { path = "crates/ohl-scope" }
 ohl-construction = { path = "crates/ohl-construction" }
+ohl-document = { path = "crates/ohl-document" }
 ohl-structure-loads = { path = "apps/structure/ohl-structure-loads" }
 ohl-structure-link = { path = "apps/structure/ohl-structure-link" }
 ohl-structure-edit = { path = "apps/structure/ohl-structure-edit" }
