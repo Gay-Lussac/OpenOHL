@@ -155,6 +155,7 @@ impl StringChecksWindow {
             internal_rules: Vec::new(),
             lightning_rules: Vec::new(),
             ice_shedding_rules: Vec::new(),
+            aviation: None,
         }
     }
 

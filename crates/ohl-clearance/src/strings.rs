@@ -1590,7 +1590,7 @@ mod tests {
             string_rules: vec![factored.clone()],
             ..RuleSet::default()
         };
-        assert_eq!(set.written_version(), crate::rules::RULE_FILE_VERSION);
+        assert_eq!(set.written_version(), crate::rules::BEFORE_AVIATION_VERSION);
         let text = set.to_toml();
         assert!(text.contains("strength_factor = 2.0"), "{text}");
         assert_eq!(RuleSet::parse(&text).unwrap().string_rules, vec![factored]);
