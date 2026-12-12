@@ -4343,6 +4343,7 @@ dependencies = [
  "ohl-construction",
  "ohl-core",
  "ohl-crs",
+ "ohl-document",
  "ohl-drawing",
  "ohl-electrical",
  "ohl-io",
@@ -4352,6 +4353,7 @@ dependencies = [
  "ohl-plugins",
  "ohl-pointcloud",
  "ohl-render",
+ "ohl-reports",
  "ohl-scope",
  "ohl-sections",
  "ohl-server",
@@ -4452,6 +4454,7 @@ dependencies = [
  "ohl-member-check",
  "ohl-plugins",
  "ohl-pointcloud",
+ "ohl-reports",
  "ohl-sagtension",
  "ohl-sections",
  "ohl-server",
@@ -4479,6 +4482,7 @@ version = "0.0.2"
 dependencies = [
  "ohl-cables",
  "ohl-core",
+ "ohl-document",
  "ohl-line",
  "ohl-sagtension",
  "ohl-synth",
@@ -4501,6 +4505,13 @@ version = "0.0.2"
 dependencies = [
  "crs-definitions",
  "proj4rs",
+]
+
+[[package]]
+name = "ohl-document"
+version = "0.0.2"
+dependencies = [
+ "ohl-core",
 ]
 
 [[package]]
@@ -4667,6 +4678,27 @@ dependencies = [
  "png",
  "pollster 0.4.0",
  "wgpu",
+]
+
+[[package]]
+name = "ohl-reports"
+version = "0.0.2"
+dependencies = [
+ "ohl-bom",
+ "ohl-cables",
+ "ohl-clearance",
+ "ohl-construction",
+ "ohl-core",
+ "ohl-crs",
+ "ohl-document",
+ "ohl-io",
+ "ohl-line",
+ "ohl-loads",
+ "ohl-synth",
+ "ohl-terrain",
+ "ohl-weather",
+ "serde_json",
+ "zip",
 ]
 
 [[package]]

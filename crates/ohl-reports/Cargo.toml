@@ -1,0 +1,31 @@
+[package]
+name = "ohl-reports"
+description = "OpenOHL reports as documents: the line summary, the criteria report and the structure heights, printable and as KML and shapefile, from the line's own solves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ohl-core.workspace = true
+ohl-cables.workspace = true
+ohl-clearance.workspace = true
+ohl-construction.workspace = true
+ohl-crs.workspace = true
+ohl-document.workspace = true
+ohl-io.workspace = true
+ohl-line.workspace = true
+ohl-loads.workspace = true
+ohl-terrain.workspace = true
+ohl-weather.workspace = true
+serde_json.workspace = true
+zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+ohl-bom.workspace = true
+ohl-synth.workspace = true
+
+[lints]
+workspace = true
