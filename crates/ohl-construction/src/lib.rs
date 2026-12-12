@@ -36,25 +36,27 @@ pub fn default_threads() -> usize {
 
 /// Runs `work` on each of `items` on `threads` threads (in the order of
 /// `items` when one), the answers in the order of `items`; `done` is
-/// called with the count finished after each.
+/// called with the count finished after each. Each thread's whole run
+/// goes through `around` (e.g. [`ohl_line::lookups::indexed`]: the
+/// line's lookups made once per thread, not once per item).
 pub(crate) fn parallel<T: Sync, R: Send>(
     items: &[T],
     threads: usize,
+    around: &(dyn Fn(&mut dyn FnMut()) + Sync),
     work: &(dyn Fn(&T) -> R + Sync),
     done: &(dyn Fn(usize) + Sync),
 ) -> Vec<R> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let threads = threads.min(items.len()).max(1);
     if threads == 1 {
-        return items
-            .iter()
-            .enumerate()
-            .map(|(k, x)| {
-                let r = work(x);
+        let mut out = Vec::with_capacity(items.len());
+        around(&mut || {
+            for (k, x) in items.iter().enumerate() {
+                out.push(work(x));
                 done(k + 1);
-                r
-            })
-            .collect();
+            }
+        });
+        return out;
     }
     let next = AtomicUsize::new(0);
     let finished = AtomicUsize::new(0);
@@ -63,15 +65,17 @@ pub(crate) fn parallel<T: Sync, R: Send>(
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
-                loop {
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(x) = items.get(k) else {
-                        return;
-                    };
-                    let r = work(x);
-                    out.lock().expect("not poisoned")[k] = Some(r);
-                    done(finished.fetch_add(1, Ordering::Relaxed) + 1);
-                }
+                around(&mut || {
+                    loop {
+                        let k = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(x) = items.get(k) else {
+                            return;
+                        };
+                        let r = work(x);
+                        out.lock().expect("not poisoned")[k] = Some(r);
+                        done(finished.fetch_add(1, Ordering::Relaxed) + 1);
+                    }
+                });
             });
         }
     });
@@ -106,7 +110,7 @@ pub(crate) mod tests {
     fn parallel_keeps_the_order() {
         let items: Vec<usize> = (0..50).collect();
         let count = std::sync::atomic::AtomicUsize::new(0);
-        let out = super::parallel(&items, 4, &|x| x * 2, &|_| {
+        let out = super::parallel(&items, 4, &|f| f(), &|x| x * 2, &|_| {
             count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
         assert_eq!(out, (0..50).map(|x| x * 2).collect::<Vec<_>>());

@@ -65,7 +65,8 @@ pub fn pull_ahead(line: &Line, id: &str) -> Result<Option<String>, String> {
 /// Each section's conductor path (its index in
 /// [`ohl_line::electrical::conductor_paths`]).
 fn path_of(line: &Line) -> HashMap<String, usize> {
-    ohl_line::electrical::conductor_paths(line)
+    // With the line's lookups (the same answers, found faster).
+    ohl_line::lookups::indexed(line, None, || ohl_line::electrical::conductor_paths(line))
         .into_iter()
         .enumerate()
         .flat_map(|(k, ids)| ids.into_iter().map(move |id| (id, k)))
