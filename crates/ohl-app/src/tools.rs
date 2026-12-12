@@ -27,6 +27,10 @@ pub enum Tool {
     Edit,
     /// Click the ground: a new structure there.
     AddStructure,
+    /// The cursor snapped to an alignment, its station and offset under
+    /// it; a click: the Place by station window there
+    /// ([`crate::station_place`]).
+    Station,
     /// Click an attachment point or a wire point: a new string
     /// hanging from it (a structure elsewhere: from its top).
     AddString,
@@ -95,7 +99,7 @@ pub enum Tool {
 impl Tool {
     /// Every tool, theme by theme ([`THEMES`]): the inventory and the
     /// Edit › Tools list them in this order.
-    pub const ALL: [Tool; 26] = [
+    pub const ALL: [Tool; 27] = [
         Tool::Select,
         Tool::Edit,
         Tool::Delete,
@@ -104,6 +108,7 @@ impl Tool {
         Tool::AddAlignment,
         Tool::EditAlignment,
         Tool::AddStructure,
+        Tool::Station,
         Tool::Move,
         Tool::Replace,
         Tool::Link,
@@ -130,6 +135,7 @@ impl Tool {
             Tool::Select | Tool::Edit | Tool::Delete | Tool::GoTo => "General",
             Tool::NewAlignment | Tool::AddAlignment | Tool::EditAlignment => "Alignments",
             Tool::AddStructure
+            | Tool::Station
             | Tool::Move
             | Tool::Replace
             | Tool::Link
@@ -158,6 +164,7 @@ impl Tool {
             Tool::GoTo => "Go to structure",
             Tool::Edit => "Edit",
             Tool::AddStructure => "Add structure",
+            Tool::Station => "Place by station",
             Tool::AddString => "Add string",
             Tool::AddPost => "Add post insulator",
             Tool::StringWire => "String wire",
@@ -193,6 +200,7 @@ impl Tool {
             Tool::GoTo => "⤴",
             Tool::Edit => "🖊",
             Tool::AddStructure => "‡",
+            Tool::Station => "⬇",
             Tool::AddString => "⛓",
             Tool::AddPost => "⬆",
             Tool::StringWire => "≈",
@@ -239,6 +247,9 @@ impl Tool {
             }
             Tool::AddStructure => {
                 "click an alignment point (the structure stands on it; its window puts others on the alignment's other points too) or the ground to add a structure there"
+            }
+            Tool::Station => {
+                "the cursor snaps to the nearest alignment (its station and offset under it): click to place a structure there by station and offset — typed in its window, drawn where it goes before Place; click a structure to move it by station or place copies of it (every so many metres)"
             }
             Tool::AddString => {
                 "click an attachment point or a wire point to hang a new string from it; or two span points: a spacer between them"
@@ -390,6 +401,7 @@ impl Tool {
             Tool::GoTo => "goto",
             Tool::Edit => "edit",
             Tool::AddStructure => "add_structure",
+            Tool::Station => "station",
             Tool::AddString => "add_string",
             Tool::AddPost => "add_post",
             Tool::StringWire => "string_wire",

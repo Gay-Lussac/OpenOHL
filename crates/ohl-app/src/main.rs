@@ -140,6 +140,7 @@ mod span_tool;
 mod spot;
 mod staking;
 mod starter;
+mod station_place;
 mod stations;
 mod string_builder;
 mod string_checks;

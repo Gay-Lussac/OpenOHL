@@ -84,7 +84,8 @@ impl Ready {
     pub(super) fn sync_on_span_ghost(&mut self) -> bool {
         let ghost = match &self.editor {
             Some(crate::editors::Form::Span(f)) => f.ghost(&self.model, self.case),
-            _ => crate::span_tool::Ghost::default(),
+            // What Place by station would place.
+            _ => self.station_ghost().unwrap_or_default(),
         };
         let changed = ghost != self.view3d.ghost;
         if changed {

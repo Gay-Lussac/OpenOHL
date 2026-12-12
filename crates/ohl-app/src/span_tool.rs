@@ -108,12 +108,15 @@ pub struct Ghost {
     pub drops: Vec<[[f64; 3]; 2]>,
     /// A spread's stretch of the wire.
     pub stretch: Vec<[f64; 3]>,
+    /// Lines drawn in the 3D view only (Place by station: each
+    /// structure's outline and the line across it, [`crate::station_place`]).
+    pub lines: Vec<Vec<[f64; 3]>>,
 }
 
 impl Ghost {
     /// Nothing to draw.
     pub fn is_empty(&self) -> bool {
-        self.points.is_empty() && self.stretch.is_empty()
+        self.points.is_empty() && self.stretch.is_empty() && self.lines.is_empty()
     }
 }
 

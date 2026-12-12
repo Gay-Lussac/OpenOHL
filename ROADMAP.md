@@ -909,6 +909,30 @@ equipment loads (O21), member code checks (O4), the validation report
 > with the 3D view snapping to the alignment; a spotting tool in the
 > profile later, if wanted.
 
+**1 built 2026-12-12** (in active development, not approved yet;
+[user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-structures.md#place-by-station),
+the [decision log](docs/development/decisions.md)): the tool **Place by
+station** (Structures theme). While it is held the 3D view snaps the
+cursor to the nearest alignment (within 5 m onto it, the station to the
+window's step, an alignment point within 2 m onto the point) and writes
+its alignment, station and offset under it; a click opens the window
+there. The window: alignment, station as shown (start station and
+equations), offset (right of ahead positive), id, type and extension,
+orientation along the alignment (the bisector at an angle point) or
+given; what it would place drawn where it goes before Place; Place is
+one step. On an alignment point (within 5 cm, no offset) it stands on
+the point, tied; a place within 1 m of a standing structure is refused;
+more than 5 m off the alignment it stands beside it, on its route.
+**Move by station** (2026-12-12): a structure clicked with the tool (or
+Move by station… on its menu) moved by station and offset in the same
+window, its strings and wire points with it, one step; tied to an
+alignment point and moved off it, it is untied (the alignment stays).
+**Copies** (2026-12-12): of a structure clicked, one at a station or
+every *n* m from one station to another, drawn before they are placed,
+one step; stations where a structure stands left out and listed; more
+than 200 at once asked first (a tick), more than 5 000 refused; the
+sections between them not strung yet (O27.2, said in the window).
+
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
 building, a crossing line) with its height and the clearances it needs,

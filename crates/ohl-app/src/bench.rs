@@ -2177,3 +2177,106 @@ fn show_all_not_met_benchmark() {
         );
     }
 }
+
+/// Copies by station (O27.1) on `OHL_BENCH_FILE` (a project copy, e.g.
+/// the synthetic country, `ohl synth country`; else the example line):
+/// `OHL_BENCH_COPIES` copies (default 200) of a structure of the longest
+/// alignment, spread over it, with Place by station's Copies — where they
+/// go (the window and its drawing, each frame), the command made, placed
+/// (one command, its edit times) and taken back. Ignored by default.
+///
+/// ```bash
+/// OHL_BENCH_FILE=/path/to/copy.ohl cargo test --profile bench-fast -p ohl-app station_copies_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture"]
+fn station_copies_benchmark() {
+    use crate::station_place::{Copies, Mode, StationWindow};
+    let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let weather = root.join("examples/synthetic-line/weather-cases.ohlwc");
+    let dir = std::env::temp_dir().join(format!("ohl-station-copies-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let user = ohl_core::env::var("OHL_BENCH_USER").unwrap_or_else(|_| "tester".into());
+    let n: usize = ohl_core::env::var("OHL_BENCH_COPIES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200);
+    let file = ohl_core::env::var_os("OHL_BENCH_FILE").map_or_else(
+        || example_project(&dir, "synthetic-line.ohl.json"),
+        std::path::PathBuf::from,
+    );
+    let t = Instant::now();
+    let mut m = bench_project(&file, &user, &weather, false, None);
+    eprintln!(
+        "opened, case 0 solved in {:.1?} ({} structures, {} sections)",
+        t.elapsed(),
+        m.line.structures.len(),
+        m.line.sections.len()
+    );
+    let (alignment, length, id) = {
+        let views = m.alignment_views();
+        let l = |v: &ohl_line::AlignmentView| {
+            ohl_line::route::plan_length(&ohl_line::route::positions(&v.alignment))
+        };
+        let v = views
+            .iter()
+            .filter(|v| !v.structures.is_empty())
+            .max_by(|a, b| l(a).total_cmp(&l(b)))
+            .expect("an alignment with structures");
+        (
+            v.id.clone(),
+            l(v),
+            v.structures[v.structures.len() / 2].clone(),
+        )
+    };
+    let mut w = StationWindow::new(&m, None);
+    w.structure = Some(id.clone());
+    w.mode = Mode::Copy;
+    w.pick(&m, &id);
+    w.alignment.clone_from(&alignment);
+    w.copies = Copies::Every;
+    // Half a spacing in from each end (a structure stands at the ends).
+    w.every = length / n as f64;
+    w.from = 0.5 * w.every;
+    w.to = w.every * (n as f64 - 0.25);
+    w.many = true;
+    let t = Instant::now();
+    let plan = w.plan(&m).unwrap();
+    let t_plan = t.elapsed();
+    let t = Instant::now();
+    let ghost = w.ghost(&m);
+    let t_ghost = t.elapsed();
+    let t = Instant::now();
+    let (what, command) = w.command(&m).unwrap();
+    let t_command = t.elapsed();
+    let before = m.stored_line().unwrap().structures.len();
+    let t = Instant::now();
+    m.apply(&what, command).unwrap();
+    let t_apply = t.elapsed();
+    let e = m.last_edit.clone();
+    let placed = m.stored_line().unwrap().structures.len() - before;
+    let t = Instant::now();
+    m.undo().unwrap();
+    let t_undo = t.elapsed();
+    let u = m.last_edit.clone();
+    eprintln!(
+        "{placed} copies of {id} every {:.1} m along {alignment} ({:.1} km; {} left out); \
+         where they go {t_plan:.1?}, drawn {t_ghost:.1?} ({} lines), command {t_command:.1?}; \
+         placed {t_apply:.1?} (session {:.1?}, copy {:.1?}, resolve {:.1?}, reference {:.1?}, \
+         solve {:.1?}, {} objects in place, whole: {:?}); undone {t_undo:.1?} (whole: {:?})",
+        w.every,
+        length / 1000.0,
+        plan.left_out.len(),
+        ghost.lines.len(),
+        e.session,
+        e.copy,
+        e.resolve,
+        e.reference,
+        e.solve,
+        e.objects,
+        e.whole,
+        u.whole,
+    );
+    assert_eq!(placed, plan.places.len());
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -8,6 +8,70 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: Place by station, O27.1)
+
+Roadmap O27.1, spotting by station, as decided — **Decision
+(2026-12-08):** "as suggested — first the station window with the 3D
+view snapping to the alignment; a spotting tool in the profile later,
+if wanted." Built under **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations" (the small points below taken
+as recommended; no change of the line model, the session or the solve).
+*Built (2026-12-12):* a tool of the Structures theme, **Place by
+station** ([user guide](../user-guide/tools-structures.md#place-by-station)):
+- **The 3D view snaps the cursor to the alignment** while it is held:
+  within 5 m of the nearest alignment (the one of the open window) onto
+  it, the station to every *n* m as shown (1 m by default, the window's
+  *Cursor snaps every*), an alignment point within 2 m onto the point;
+  farther off the offset to every *n* m too. A ring and the alignment,
+  station and offset are drawn under the cursor; a click opens the
+  window there (open: takes the place clicked).
+- **The window**: alignment, station as shown (start station and station
+  equations; a station in a gap refused), offset (horizontal, positive to
+  the right looking ahead), id, type and extension, orientation along the
+  alignment (at an angle point the bisector of the line angle, as Add
+  structure turns a structure on an alignment point) or given. What it
+  would place is drawn where it goes before Place (light blue: the base,
+  a line across along the cross-arms, the type's outline), in the 3D
+  view, the plan and the profile. Place is one command, one undo step.
+- **Recommendations taken**: a station within 5 cm of an alignment
+  point's, with no offset, is the point itself and the structure is tied
+  to it (as Add structure ties it); a place within 1 m of a standing
+  structure is refused, naming it; more than 5 m off the alignment
+  (`NEAR_ALIGNMENT`) the structure gives itself the alignment's route
+  (it stands beside the line, not in its run); the base on the ground
+  where known, else at the alignment's height there (interpolated
+  between its points); the window closes after Place, the tool stays
+  held.
+- **Move by station**: a structure clicked with the tool (or **Move by
+  station…** on its menu) is moved by station and offset in the same
+  window, opened at its own station and offset (projected, not snapped)
+  on the alignment it stands on; its own points, strings and wire points
+  with it as Properties › Placement… moves and turns them (links kept),
+  one command, one undo. Recommendation taken: a structure tied to an
+  alignment point and moved off it is **untied** in the same command —
+  the point stays, so the alignment and its stations do not move (Move
+  structure takes the point along: there the alignment follows it); the
+  window says so before Move. Moved more than 5 m off the alignment, a
+  structure without routes of its own gives itself the alignment's
+  route.
+- **Copies** (same window, **Copies of *id***; the menu entry is **Move
+  or copy by station…**): one copy at a station, or copies every *n* m
+  from one station to another, all drawn before they are placed, one
+  command, one undo. Recommendations taken: a copy is the structure as
+  stored (type, extension, height adjustment, own points, strings, wire
+  points turned with it, description, columns) **without** what belongs
+  to its own place (soil resistivity, earthing resistance, foot
+  movements, local conditions); ids the next free after the line's
+  last, in station order; a station where a structure stands within
+  1 m is left out and listed, the others placed; more than 200 copies
+  at once only when ticked, more than 5 000 refused (in parts); every
+  300 m by default, from one spacing after the structure. The sections
+  between the copies are not strung (O27.2), said in the window.
+- **Measured** on the synthetic country (12 000 pylons): 198 copies
+  placed as one edit in 10.4 s, one copy in 10.8 s — the tool's own work
+  a few milliseconds, the rest the case shown solved again after a
+  structure is added ([performance](performance.md#place-by-station-copies-on-the-whole-country-o271-2026-12-12)).
+
 ## 2026-12-12 (fixed: route revision ids shared by two changes, O17, R1)
 
 A bug in the route histories (R1, built 2026-12-11), found by the
