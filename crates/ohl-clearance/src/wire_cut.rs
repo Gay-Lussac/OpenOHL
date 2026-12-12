@@ -21,7 +21,8 @@ use ohl_terrain::Terrain;
 
 use crate::checks::Wire;
 use crate::geometry::P3;
-use crate::zone_cut::{CutWire, MAX_HALF_WIDTH, MIN_HALF_WIDTH};
+// Where a wire crosses a plane: as the zone check's cross-sections take it.
+use crate::zone_cut::{CutWire, MAX_HALF_WIDTH, MIN_HALF_WIDTH, crossings};
 
 /// How far along the wire a pair's other wire is kept each side of the
 /// plane, m: a crossing wire shows as a line across, a wire beside as a
@@ -122,32 +123,6 @@ fn direction_at(points: &[P3], p: P3) -> Option<[f64; 2]> {
 /// `along`.
 fn signed(p: &P3, o: P3, along: [f64; 2]) -> f64 {
     (p[0] - o[0]) * along[0] + (p[1] - o[1]) * along[1]
-}
-
-/// Where `points` cross the plane through `o` square to `along` (in plan),
-/// within `half` of `o` across (as [`crate::zone_cut`] takes them).
-fn crossings(points: &[P3], o: P3, along: [f64; 2], half: f64) -> Vec<P3> {
-    let across = [along[1], -along[0]];
-    let mut out = Vec::new();
-    let last = points.len().saturating_sub(2);
-    for (k, w) in points.windows(2).enumerate() {
-        let (a, b) = (signed(&w[0], o, along), signed(&w[1], o, along));
-        if (a > 0.0 && b > 0.0) || (a < 0.0 && b < 0.0) || (a == 0.0 && b == 0.0) {
-            continue;
-        }
-        // A crossing at a shared point is taken once (with the piece it
-        // starts; the wire's last point with its last piece).
-        if b == 0.0 && a != 0.0 && k != last {
-            continue;
-        }
-        let t = a / (a - b);
-        let p = lerp(w[0], w[1], t);
-        let u = (p[0] - o[0]) * across[0] + (p[1] - o[1]) * across[1];
-        if u.abs() <= half {
-            out.push(p);
-        }
-    }
-    out
 }
 
 fn lerp(a: P3, b: P3, t: f64) -> P3 {
