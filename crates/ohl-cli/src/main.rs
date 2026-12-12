@@ -44,6 +44,7 @@ mod safety_run;
 mod sagtension_job;
 mod sheet_run;
 mod staking_run;
+mod stringing_run;
 mod strings_run;
 mod structure_app_run;
 mod structure_fe;
@@ -110,6 +111,14 @@ enum Command {
     /// spans, coordinates, ground and bearing, and the feet of the typed
     /// structures, for setting them out on site.
     Staking(Box<staking_run::StakingArgs>),
+    /// Stringing chart of chosen sections over a range of temperatures
+    /// (initial in the blocks as the section window's Sagging panel, or
+    /// initial and final as the line is solved): per span the sag, the
+    /// horizontal tension, the catenary constant and the return times of
+    /// two numbers of waves, each section's ruling span; or with --pull
+    /// the clipping offsets of one pull through consecutive sections. Text,
+    /// CSV and a printable HTML page.
+    Stringing(Box<stringing_run::StringingArgs>),
     /// Plan and profile drawings and profile exports of a solved line:
     /// SVG, DXF, PDF, PNG sheets and the profile as CSV or XML, for a
     /// station range at chosen scales; the route, situation and phase
@@ -1351,6 +1360,7 @@ fn main() -> ExitCode {
         Some(Command::Bom(args)) => report(cost_run::bom(&args)),
         Some(Command::Spot(args)) => report(cost_run::spot(&args)),
         Some(Command::Staking(args)) => report(staking_run::run(&args)),
+        Some(Command::Stringing(args)) => report(stringing_run::run(&args)),
         Some(Command::Drawing(args)) => drawing_command(&args),
         Some(Command::SheetTemplates {
             project,
