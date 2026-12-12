@@ -848,6 +848,9 @@ From a review on 2026-11-10.
 3. **A printable clearance report**: per finding a cross-section at its
    place (the wire positions checked, the target, the required zone),
    beside the tables, the CSV and the drawings.
+   *Not built yet: O34 part 2* (O34's part 1, the line summary, the
+   criteria report and the structure heights, is built: its printable
+   page and its KML and shapefile writers are there to take).
 > **Decision (2026-11-10):** To work on next.
 
 ### O25. Vegetation and danger trees: questionable trees, work sites
@@ -1102,6 +1105,32 @@ mid-span and low points and the ground under them, sections with sagging
 data, wire lengths, circuits), a criteria report, structure heights with
 a flag above a limit (aviation marking), printed or PDF, and any report
 to KML or shapefile. With O24.3. (M)
+*Part 1 built (2026-12-12), in active development, not approved yet:*
+Plans & sheets › Reports… and `ohl report summary|criteria|heights`
+([Reports](docs/user-guide/reports.md)): the line summary, the criteria
+report and the structure heights as one printable page each (HTML, no
+external resources, printed or saved as PDF by a web browser — the
+drawings' PDF has no flowing text and only Windows-1252 characters), the
+summary's and the heights' points and lines as KML and shapefiles; the
+height limit optional (empty: not checked, said). Part 2, the clearance
+report with a cross-section per finding (O24 item 3), is still to build:
+it can take `ohl_document::Document` for its page and
+`ohl_reports::gis` for its points.
+> **Open questions (2026-12-12):** (a) where the aviation height limit
+> is kept — today it is typed in the window (kept while the program
+> runs) or given with `--height-limit`; keeping it with the project needs
+> a place in a file (recommended: an optional `[aviation]` table of the
+> rule file, as the design-code presets already write rule files, so a
+> plugin's preset can give it; a rule-file format change, asked, not
+> built); (b) a design-code plugin giving the limit through the plugin
+> interface (a change of the plugin interface: asked, not built;
+> recommended: by the rule file of (a) instead, no interface change);
+> (c) the wires' height above the ground for marking (spans over
+> valleys), now left out and said (recommended: with part 2, which
+> samples the wire against the ground anyway); (d) the summary of a whole
+> country as one page is large (see the time below): a page per route or
+> circuit (recommended: keep one page, the window's scope picks the part;
+> the CSV and shapefiles take the whole).
 
 ### O35. Stations: start station, equations, reversed alignments
 An alignment starting at a given station, station equations (breaks in

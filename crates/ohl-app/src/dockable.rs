@@ -98,11 +98,13 @@ pub enum Panel {
     StringingChart,
     /// Project › Sections › Clipping offsets of a pull (roadmap O30.2).
     ClippingOffsets,
+    /// Plans & sheets › Reports (roadmap O34).
+    Reports,
 }
 
 impl Panel {
     /// Every one.
-    pub const ALL: [Panel; 34] = [
+    pub const ALL: [Panel; 35] = [
         Panel::Editor,
         Panel::PylonBuilder,
         Panel::Replace,
@@ -137,6 +139,7 @@ impl Panel {
         Panel::StructureGroups,
         Panel::StringingChart,
         Panel::ClippingOffsets,
+        Panel::Reports,
     ];
 
     /// A name until its window gave its title.
@@ -176,6 +179,7 @@ impl Panel {
             Panel::StructureGroups => "Load cases per group",
             Panel::StringingChart => "Stringing chart",
             Panel::ClippingOffsets => "Clipping offsets of a pull",
+            Panel::Reports => "Reports",
         }
     }
 }

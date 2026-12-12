@@ -1,0 +1,935 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Plans & sheets › Reports… (roadmap O34, part 1): the line summary, the
+//! criteria report and the structure heights ([`ohl_reports`]) as one
+//! printable page, their main table, and their points and lines as KML
+//! and shapefiles. Built as the check windows (Setup and Results, Run in
+//! the footer with what it computes and about how long, a progress bar
+//! and Stop while it runs). The line is not changed.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use eframe::egui;
+use ohl_document::{Document, Table};
+use ohl_reports::criteria::CriteriaFile;
+use ohl_reports::gis::ReportLayer;
+use ohl_reports::summary::{CaseShapes, SummaryOptions};
+use ohl_reports::{Ground, Run};
+
+use crate::check_help as help;
+use crate::check_ui::{self, Cell, Col};
+use crate::job::Job;
+use crate::model::Model;
+
+/// What its results are computed from ([`crate::revision`]).
+pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
+
+/// Its page of the user guide.
+pub const GUIDE: &str = "user-guide/reports";
+
+/// The sections of [`GUIDE`] its **user guide ↗** buttons open (each a
+/// heading of the page: tested).
+pub mod anchors {
+    /// *1 Report*.
+    pub const REPORT: &str = "1-report";
+    /// *2 What it covers*.
+    pub const SCOPE: &str = "2-what-it-covers";
+    /// *3 Options*.
+    pub const OPTIONS: &str = "3-options";
+    /// The Results tab.
+    pub const RESULTS: &str = "the-report";
+}
+
+/// The window's id (its tabs, its lists).
+const WINDOW: &str = "reports";
+
+/// About how long one section of the line summary takes on one thread,
+/// s: always (its spans read, the statistics), its sagging data, its wire
+/// length (measured on the synthetic country, 12 000 pylons, 50 936
+/// sections, 2026-12-12: 0.2, 2.0 and 1.9 ms, rounded up;
+/// docs/development/performance.md): the estimate before the first run.
+pub const SECONDS_PER_SECTION: [f64; 3] = [0.0003, 0.0021, 0.002];
+
+/// About how long the weather case of the points takes to solve per
+/// section when it is not solved yet, s (measured as above: 15.8 s for
+/// the country on every thread).
+pub const SECONDS_PER_SOLVE: f64 = 0.0004;
+
+/// Which report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Kind {
+    /// The line summary.
+    #[default]
+    Summary,
+    /// The criteria report.
+    Criteria,
+    /// The structure heights.
+    Heights,
+}
+
+impl Kind {
+    /// Every report, in the window's order.
+    pub const ALL: [Kind; 3] = [Kind::Summary, Kind::Criteria, Kind::Heights];
+
+    /// Its name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Summary => "Line summary",
+            Kind::Criteria => "Criteria report",
+            Kind::Heights => "Structure heights",
+        }
+    }
+
+    /// What it holds, in words.
+    pub fn words(self) -> &'static str {
+        match self {
+            Kind::Summary => {
+                "Statistics, circuits, structures; every span's attachment, mid and low points \
+                 in one weather case with the ground under them; the sections with their \
+                 stringing, ruling span, sagging data and wire lengths"
+            }
+            Kind::Criteria => {
+                "The weather cases, the final conditions, the sections' states, the rule files \
+                 (each also as written), the load cases and the settings"
+            }
+            Kind::Heights => {
+                "Each structure's highest point and its height above the ground, flagged \
+                 above the limit given (aviation marking)"
+            }
+        }
+    }
+}
+
+/// *1 Report*'s (?).
+const REPORT_HELP: (&str, &str) = (
+    "Which report: the line summary, the criteria report or the structure heights.",
+    "Each is one printable page (open it in a web browser to print it or save it as PDF), \
+     with what every value is, which state and weather case it is in, and what is NOT ON \
+     THE SAFE SIDE. The line summary and the heights also go to KML (Google Earth, GIS; \
+     WGS84) and to shapefiles (the line's coordinates); the criteria have no points.",
+);
+
+/// *2 What it covers*' (?).
+const SCOPE_HELP: (&str, &str) = (
+    "The circuits, routes and sections of the summary and the heights (none ticked: the \
+     whole line), and the weather case of the spans' points.",
+    "The summary takes the sections ticked and the structures holding them; the heights the \
+     structures holding the sections ticked (none ticked: every structure). The spans' \
+     attachment, mid and low points are those of the weather case chosen, each section in \
+     its own state (initial, after creep, after load, max sag): take the case of the largest \
+     sag for the lowest points. The criteria report is always the whole line's.",
+);
+
+/// *3 Options*' (?).
+const OPTIONS_HELP: (&str, &str) = (
+    "What else the summary holds, and the height limit of the heights.",
+    "Sagging data: per section the section window's Sagging panel at its stringing \
+     temperature (about 2 ms per section). Wire lengths: per section the cut lengths of the \
+     bill of materials (about 2 ms per section). Height limit: the height above the ground \
+     above which a structure is flagged, m — from the aviation rules that apply to the line; \
+     empty: not checked (said in the report). No number is assumed.",
+);
+
+/// What a run made.
+pub struct Made {
+    /// Which report.
+    pub kind: Kind,
+    /// The document.
+    pub document: Document,
+    /// Its main table (summary: the spans, else the sections; heights:
+    /// the structures; criteria: the weather cases).
+    pub table: Table,
+    /// Its points and lines (none: the criteria).
+    pub layers: Option<Vec<ReportLayer>>,
+    /// The line's coordinate system.
+    pub crs: String,
+    /// What it holds, in one line.
+    pub verdict: String,
+    /// Flagged (heights above the limit) or not all made.
+    pub flagged: bool,
+    /// What is not on the safe side.
+    pub not_safe: Vec<String>,
+    /// How its values are defined.
+    pub notes: Vec<String>,
+}
+
+/// The Reports window.
+#[derive(Default)]
+pub struct ReportsWindow {
+    /// Shown.
+    pub open: bool,
+    /// The report.
+    pub kind: Kind,
+    /// The circuits, routes and sections.
+    pub scope: check_ui::Scope,
+    /// The weather case of the points (an index in the model's cases).
+    pub case: usize,
+    /// The case set by the user (else the one shown when opened).
+    case_set: bool,
+    /// The summary's options.
+    pub options: SummaryOptions,
+    /// The height limit, m, as typed (empty: none).
+    pub limit: String,
+    pub(crate) job: Job<Made>,
+    /// Sections done in the run under way.
+    done: Arc<AtomicUsize>,
+    /// Sections in the run under way.
+    total: usize,
+    rows: check_ui::CachedRows<u64>,
+    /// What a guide button or a file did.
+    status: Option<(String, bool)>,
+}
+
+/// The rule files of the project (those that exist): the clearance rules,
+/// and the rule files of the checks' windows.
+pub fn rule_files(model: &Model) -> Vec<CriteriaFile> {
+    let mut out = Vec::new();
+    if let Some(p) = &model.sources.rules {
+        out.push(CriteriaFile {
+            label: "Clearance rules".into(),
+            path: p.clone(),
+        });
+    }
+    for (label, name) in [
+        ("Tension rules", "tension-rules.ohlr"),
+        ("String rules", "string-rules.ohlr"),
+        ("Internal clearance rules", "internal-rules.ohlr"),
+        ("Lightning rules", "lightning-rules.ohlr"),
+        ("Ice-shedding rules", "ice-shedding-rules.ohlr"),
+    ] {
+        let path = check_ui::project_rule_file(model, name);
+        if path.exists() {
+            out.push(CriteriaFile {
+                label: label.into(),
+                path,
+            });
+        }
+    }
+    out
+}
+
+/// The ground of the checks, with where it comes from.
+fn ground_words(model: &Model) -> String {
+    match &model.check_surface {
+        Some(n) => format!("surface {n} (the checks' surface)"),
+        None if !model.ground_source.is_empty() => model.ground_source.clone(),
+        None => "the project's ground".into(),
+    }
+}
+
+/// The height limit as typed: none (empty), or a height, m.
+pub fn parse_limit(text: &str) -> Result<Option<f64>, String> {
+    let t = text.trim().trim_end_matches('m').trim();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    match t.replace(',', ".").parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => Ok(Some(v)),
+        _ => Err(format!(
+            "height limit \"{text}\": a height above 0, in m (or empty)"
+        )),
+    }
+}
+
+impl ReportsWindow {
+    /// Opens the window; the weather case of the points first the one
+    /// shown.
+    pub fn show(&mut self, model: &Model, shown_case: usize) {
+        self.open = true;
+        if !self.case_set {
+            self.case = shown_case.min(model.cases.len().saturating_sub(1));
+        }
+    }
+
+    /// The sections taken, in the line's order (or why none).
+    pub fn sections(&self, line: &ohl_line::Line) -> Result<Vec<String>, String> {
+        let ids = self.scope.sections_of(line);
+        let out: Vec<String> = line
+            .sections
+            .iter()
+            .filter(|s| ids.contains(&s.id))
+            .map(|s| s.id.clone())
+            .collect();
+        if out.is_empty() && self.kind == Kind::Summary {
+            return Err("no section taken (2 What it covers)".into());
+        }
+        Ok(out)
+    }
+
+    /// Why it cannot run (none: it can).
+    fn why_not(&self, model: &Model) -> Option<String> {
+        if let Err(e) = parse_limit(&self.limit)
+            && self.kind == Kind::Heights
+        {
+            return Some(e);
+        }
+        self.sections(&model.line).err()
+    }
+
+    /// Runs the report of the model as it is now, in the background.
+    pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        if self.why_not(model).is_some() {
+            return;
+        }
+        let kind = self.kind;
+        let ids = self.sections(&model.line).unwrap_or_default();
+        let whole = self.scope.whole();
+        let line = model.line.clone();
+        let library = model.library.clone();
+        let ground = model.ground_for_checks();
+        let ground_words = ground_words(model);
+        let title = ohl_reports::title_of(&line, "Line");
+        let date = ohl_drawing::today();
+        let options = self.options;
+        let limit = parse_limit(&self.limit).ok().flatten();
+        // The case of the points: as solved now, else solved here.
+        let case = model
+            .cases
+            .get(self.case)
+            .map(|c| (c.case.clone(), c.ready.then(|| c.shapes.clone())));
+        let weather: Vec<ohl_weather::WeatherCase> =
+            model.cases.iter().map(|c| c.case.clone()).collect();
+        let weather_source = model
+            .sources
+            .weather
+            .as_ref()
+            .map_or("the project's weather cases".into(), |p| {
+                p.display().to_string()
+            });
+        let rules = rule_files(model);
+        let load_cases = model.sources.load_cases.clone();
+        let done = Arc::new(AtomicUsize::new(0));
+        self.done = done.clone();
+        self.total = ids.len();
+        self.job.run_units = match kind {
+            Kind::Summary => ids.len(),
+            _ => 1,
+        };
+        let token = self.job.cancel_token();
+        self.job.start_at(ctx, model.revision(), move || {
+            let g = ground.as_deref().map(|t| Ground {
+                terrain: t,
+                words: &ground_words,
+            });
+            let crs = line.crs.clone();
+            match kind {
+                Kind::Criteria => {
+                    let d = ohl_reports::criteria::document(
+                        &ohl_reports::criteria::Inputs {
+                            line: &line,
+                            weather: &weather,
+                            weather_source: &weather_source,
+                            rule_files: &rules,
+                            load_cases: load_cases.as_deref(),
+                        },
+                        &title,
+                        &date,
+                    );
+                    let table = d.tables().next().cloned().unwrap_or_default();
+                    Ok(Made {
+                        kind,
+                        verdict: format!(
+                            "{} weather cases, {} rule files, {}",
+                            weather.len(),
+                            rules.len(),
+                            if load_cases.is_some() {
+                                "load cases"
+                            } else {
+                                "no load case file"
+                            }
+                        ),
+                        document: d,
+                        table,
+                        layers: None,
+                        crs,
+                        flagged: false,
+                        not_safe: Vec::new(),
+                        notes: Vec::new(),
+                    })
+                }
+                Kind::Heights => {
+                    let h = ohl_reports::heights::heights(
+                        &line,
+                        (!whole)
+                            .then_some(ids.as_slice())
+                            .map(|ids| {
+                                // The structures holding the sections.
+                                let held: Vec<String> = line
+                                    .sections
+                                    .iter()
+                                    .filter(|s| ids.contains(&s.id))
+                                    .flat_map(|s| s.points.iter().map(|p| p.structure.clone()))
+                                    .collect();
+                                held
+                            })
+                            .as_deref(),
+                        g,
+                        limit,
+                        "given in the Reports window",
+                    );
+                    let verdict = match h.limit {
+                        Some(l) => {
+                            format!("{} of {} structures above {l} m", h.above(), h.rows.len())
+                        }
+                        None => {
+                            format!("{} structures — no limit given: not checked", h.rows.len())
+                        }
+                    };
+                    Ok(Made {
+                        kind,
+                        verdict,
+                        flagged: h.above() > 0,
+                        table: ohl_reports::heights::table(&h),
+                        layers: Some(ohl_reports::gis::heights_layers(&h)),
+                        not_safe: ohl_reports::heights::not_safe(&h),
+                        notes: ohl_reports::heights::definitions(&h),
+                        document: ohl_reports::heights::document(&h, &title, &date),
+                        crs,
+                    })
+                }
+                Kind::Summary => {
+                    let solved = case.map(|(c, shapes)| {
+                        let shapes = shapes.unwrap_or_else(|| {
+                            crate::model::Solved::new_memo(&line, &library, c.clone()).shapes
+                        });
+                        (c, shapes)
+                    });
+                    let progress = |n: usize| done.store(n, Ordering::Relaxed);
+                    let s = ohl_reports::summary::summary(
+                        &ohl_reports::summary::Inputs {
+                            line: &line,
+                            library: &library,
+                            sections: &ids,
+                            case: solved
+                                .as_ref()
+                                .map(|(c, shapes)| CaseShapes { case: c, shapes }),
+                            ground: g,
+                        },
+                        options,
+                        &Run {
+                            threads: ohl_construction::default_threads(),
+                            cancel: Some(token),
+                            progress: &progress,
+                        },
+                    );
+                    let failed = s
+                        .sections
+                        .iter()
+                        .filter(|r| {
+                            matches!(r.sagging, Some(Err(_))) || matches!(r.length, Some(Err(_)))
+                        })
+                        .count();
+                    let verdict = format!(
+                        "{} structures, {} sections, {} spans{}{}{}",
+                        s.structures.len(),
+                        s.sections.len(),
+                        s.spans.len(),
+                        s.case
+                            .as_ref()
+                            .map_or(String::new(), |c| format!(" in {}", c.0)),
+                        if failed + s.not_solved.len() > 0 {
+                            format!(
+                                " — {} sections not made in full (Notes)",
+                                failed + s.not_solved.len()
+                            )
+                        } else {
+                            String::new()
+                        },
+                        if s.stopped { " — stopped" } else { "" }
+                    );
+                    let mut notes = ohl_reports::summary::definitions(&s);
+                    notes.extend(s.not_solved.iter().map(|(id, why)| format!("{id}: {why}")));
+                    for r in &s.sections {
+                        if let Some(Err(e)) = &r.sagging {
+                            notes.push(format!("{}: sagging data not made: {e}", r.id));
+                        }
+                        if let Some(Err(e)) = &r.length {
+                            notes.push(format!("{}: wire length not made: {e}", r.id));
+                        }
+                    }
+                    Ok(Made {
+                        kind,
+                        verdict,
+                        flagged: failed > 0 || s.stopped || !s.not_solved.is_empty(),
+                        table: if s.case.is_some() {
+                            ohl_reports::summary::spans_table(&s)
+                        } else {
+                            ohl_reports::summary::sections_table(&s)
+                        },
+                        layers: Some(ohl_reports::gis::summary_layers(&s)),
+                        not_safe: ohl_reports::summary::not_safe(&s),
+                        notes,
+                        document: ohl_reports::summary::document(&s, &title, &date),
+                        crs,
+                    })
+                }
+            }
+        });
+    }
+
+    /// The footer's words before Run: what a run computes and about how
+    /// long (from the last run, else from the measured times).
+    fn plan_words(&self, model: &Model, sections: usize) -> String {
+        if self.kind != Kind::Summary {
+            return format!("{} — under a second (estimated)", self.kind.name());
+        }
+        let what = check_ui::count(sections, "section");
+        let plan = check_ui::Plan::new(what.clone(), sections);
+        if self.job.estimate(sections).is_some() {
+            return plan.words(&self.job);
+        }
+        let threads = ohl_construction::default_threads() as f64;
+        let per = SECONDS_PER_SECTION[0]
+            + f64::from(u8::from(self.options.sagging)) * SECONDS_PER_SECTION[1]
+            + f64::from(u8::from(self.options.wire_lengths)) * SECONDS_PER_SECTION[2];
+        let solve = match model.cases.get(self.case) {
+            Some(c) if !c.ready => model.line.sections.len() as f64 * SECONDS_PER_SOLVE,
+            _ => 0.0,
+        };
+        format!(
+            "{what} — {} (estimated)",
+            check_ui::plan_duration(sections as f64 * per / threads + solve)
+        )
+    }
+
+    /// The window, when open.
+    pub fn ui(&mut self, ctx: &egui::Context, model: &Model) {
+        if !self.open {
+            return;
+        }
+        self.job.poll();
+        let mut open = true;
+        let mut run = false;
+        let why = self.why_not(model);
+        let sections = self.sections(&model.line);
+        let stale = self.job.out_of_date(model, USES);
+        let mut guide: Option<&'static str> = None;
+        help::window(
+            ctx,
+            crate::dockable::Panel::Reports,
+            crate::dockable::Panel::Reports.name(),
+            [980.0, 720.0],
+            &mut open,
+            |ui| {
+                if let Some(what) = &stale {
+                    run |= crate::revision::banner(ui, what, !self.job.running());
+                }
+                let made = match &self.job.result {
+                    Some(Ok(m)) => Some(m.table.rows.len()),
+                    _ => None,
+                };
+                let tab = check_ui::tabs(
+                    ui,
+                    WINDOW,
+                    made,
+                    self.job.generation,
+                    why.is_some() && !self.job.running(),
+                );
+                match tab {
+                    check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
+                        guide = guide.or(check_ui::section_help(
+                            ui,
+                            1,
+                            "Report",
+                            Some(anchors::REPORT),
+                            Some(REPORT_HELP),
+                        ));
+                        ui.horizontal_wrapped(|ui| {
+                            for k in Kind::ALL {
+                                ui.radio_value(&mut self.kind, k, k.name())
+                                    .on_hover_text(k.words());
+                            }
+                        });
+                        ui.label(egui::RichText::new(self.kind.words()).small().weak());
+                        ui.separator();
+                        guide = guide.or(check_ui::section_help(
+                            ui,
+                            2,
+                            "What it covers",
+                            Some(anchors::SCOPE),
+                            Some(SCOPE_HELP),
+                        ));
+                        if self.kind == Kind::Criteria {
+                            ui.label(
+                                egui::RichText::new("The criteria report is the whole line's.")
+                                    .small()
+                                    .weak(),
+                            );
+                        } else {
+                            let names: Vec<String> =
+                                model.cases.iter().map(|c| c.case.name.clone()).collect();
+                            let before = self.case;
+                            let picker = check_ui::ScopePicker::new(WINDOW, &model.line)
+                                .route_of(model)
+                                .wires(&mut self.scope, true);
+                            if self.kind == Kind::Summary && !names.is_empty() {
+                                picker
+                                    .cases(check_ui::Cases::One(&names, &mut self.case))
+                                    .ui(ui);
+                            } else {
+                                picker.ui(ui);
+                            }
+                            self.case_set |= self.case != before;
+                            match &sections {
+                                Ok(ids) => {
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "{} taken",
+                                            check_ui::count(ids.len(), "section")
+                                        ))
+                                        .small()
+                                        .weak(),
+                                    );
+                                }
+                                Err(e) => {
+                                    ui.colored_label(
+                                        ui.visuals().warn_fg_color,
+                                        egui::RichText::new(e).small(),
+                                    );
+                                }
+                            }
+                        }
+                        ui.separator();
+                        guide = guide.or(check_ui::section_help(
+                            ui,
+                            3,
+                            "Options",
+                            Some(anchors::OPTIONS),
+                            Some(OPTIONS_HELP),
+                        ));
+                        self.options_ui(ui);
+                    }),
+                    check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
+                        guide = guide.or(help::heading(ui, "The report", anchors::RESULTS));
+                        self.results_ui(ui);
+                    }),
+                }
+                if let Some((s, bad)) = &self.status {
+                    let color = if *bad {
+                        ui.visuals().error_fg_color
+                    } else {
+                        ui.visuals().weak_text_color()
+                    };
+                    ui.colored_label(color, egui::RichText::new(s).small());
+                }
+                help::footer(ui, WINDOW, |ui| {
+                    let running = self.job.elapsed().map(|t| {
+                        check_ui::Progress::of(t, self.done.load(Ordering::Relaxed), self.total)
+                    });
+                    let info = sections
+                        .as_ref()
+                        .ok()
+                        .map(|ids| self.plan_words(model, ids.len()));
+                    let f = check_ui::RunFooter {
+                        running,
+                        why_not: why.clone(),
+                        hover: "Make the report from the line as it is now (sections side by \
+                                side on half the computer's threads)",
+                        scope: None,
+                        info,
+                    };
+                    match check_ui::run_footer(ui, f, |_| {}) {
+                        check_ui::Action::Run => run = true,
+                        check_ui::Action::Stop => self.job.stop(),
+                        check_ui::Action::None => {}
+                    }
+                });
+            },
+        );
+        if let Some(anchor) = guide {
+            self.status = match crate::help::open_section(GUIDE, anchor) {
+                Ok(_) => None,
+                Err(e) => Some((format!("The user guide did not open: {e}"), true)),
+            };
+        }
+        if run && why.is_none() {
+            self.start(model, ctx);
+        }
+        self.open = open;
+    }
+
+    /// *3 Options*: the summary's parts, the height limit.
+    fn options_ui(&mut self, ui: &mut egui::Ui) {
+        match self.kind {
+            Kind::Summary => {
+                ui.checkbox(&mut self.options.sagging, "Sagging data")
+                    .on_hover_text(
+                        "Per section the section window's Sagging panel at its stringing \
+                         temperature (about 2 ms per section)",
+                    );
+                ui.checkbox(&mut self.options.wire_lengths, "Wire lengths")
+                    .on_hover_text(
+                        "Per section the cut lengths of the bill of materials (about 2 ms per \
+                         section)",
+                    );
+            }
+            Kind::Heights => {
+                ui.horizontal(|ui| {
+                    ohl_ui::tool_window::label(
+                        ui,
+                        "Height limit (m)",
+                        "The height above the ground above which a structure is flagged \
+                         (aviation marking), from the rules that apply to the line; empty: \
+                         not checked",
+                    );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.limit)
+                            .hint_text("none: not checked")
+                            .desired_width(120.0),
+                    );
+                });
+                if let Err(e) = parse_limit(&self.limit) {
+                    ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(e).small());
+                }
+            }
+            Kind::Criteria => {
+                ui.label(egui::RichText::new("No options.").small().weak());
+            }
+        }
+    }
+
+    /// The Results tab: the verdict, what is not on the safe side, the
+    /// notes, the files, the main table.
+    fn results_ui(&mut self, ui: &mut egui::Ui) {
+        let m = match &self.job.result {
+            None => {
+                ui.label(egui::RichText::new("No report yet: Run at the bottom.").weak());
+                return;
+            }
+            Some(Err(e)) => {
+                crate::menu::error_label(ui, e);
+                return;
+            }
+            Some(Ok(m)) => m,
+        };
+        check_ui::verdict(
+            ui,
+            m.flagged,
+            &format!("{}: {}", m.kind.name(), m.verdict),
+            false,
+        );
+        // Not on the safe side: always written (check pages' §6).
+        for n in &m.not_safe {
+            ui.label(
+                egui::RichText::new(n)
+                    .small()
+                    .color(ui.visuals().warn_fg_color),
+            );
+        }
+        check_ui::notes_fold(ui, WINDOW, &m.notes);
+        ui.horizontal(|ui| {
+            if ui
+                .button("Printable page (HTML)…")
+                .on_hover_text(
+                    "The whole report as one page: open it in a web browser to print it or \
+                     save it as PDF",
+                )
+                .clicked()
+            {
+                self.status = save(m, Export::Html);
+            }
+            let gis = m.layers.is_some();
+            let none = "The criteria have no points or lines";
+            if ui
+                .add_enabled(gis, egui::Button::new("KML…"))
+                .on_hover_text("Its points and lines for Google Earth and GIS (WGS84)")
+                .on_disabled_hover_text(none)
+                .clicked()
+            {
+                self.status = save(m, Export::Kml);
+            }
+            if ui
+                .add_enabled(gis, egui::Button::new("Shapefiles…"))
+                .on_hover_text("Its points and lines as zipped shapefiles (the line's coordinates)")
+                .on_disabled_hover_text(none)
+                .clicked()
+            {
+                self.status = save(m, Export::Shapefiles);
+            }
+        });
+        let rows = self
+            .rows
+            .get_or_build(self.job.generation, || table_rows(&m.table));
+        let cols: Vec<Col> = m
+            .table
+            .columns
+            .iter()
+            .map(|c| {
+                if c.numeric {
+                    Col::num(c.name.clone())
+                } else {
+                    Col::text(c.name.clone())
+                }
+            })
+            .collect();
+        check_ui::ResultTable::new("report-table", cols)
+            .rows_kept(rows)
+            .no_filter()
+            .csv("report.csv")
+            .ui(ui);
+    }
+}
+
+/// A file of the report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Export {
+    Html,
+    Kml,
+    Shapefiles,
+}
+
+/// The report's file name and its bytes.
+fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
+    let stem = match m.kind {
+        Kind::Summary => "line-summary",
+        Kind::Criteria => "criteria",
+        Kind::Heights => "structure-heights",
+    };
+    let layers = || {
+        m.layers
+            .as_deref()
+            .ok_or("the criteria have no points or lines")
+    };
+    Ok(match what {
+        Export::Html => (format!("{stem}.html"), m.document.html().into_bytes()),
+        Export::Kml => (
+            format!("{stem}.kml"),
+            ohl_reports::gis::kml(
+                layers()?,
+                &m.crs,
+                &m.document.title,
+                &format!("{} — {}", m.document.what, m.document.date),
+            )?
+            .into_bytes(),
+        ),
+        Export::Shapefiles => (
+            format!("{stem}-shapefiles.zip"),
+            ohl_reports::gis::shapefiles(layers()?, &m.crs)?,
+        ),
+    })
+}
+
+/// Saves a file of the report where the user says.
+fn save(m: &Made, what: Export) -> Option<(String, bool)> {
+    let (name, bytes) = match export_bytes(m, what) {
+        Ok(x) => x,
+        Err(e) => return Some((e, true)),
+    };
+    let ext = name.rsplit('.').next().unwrap_or("html").to_owned();
+    let path = rfd::FileDialog::new()
+        .add_filter(ext.to_uppercase(), &[ext.as_str()])
+        .set_file_name(&name)
+        .save_file()?;
+    Some(match std::fs::write(&path, bytes) {
+        Ok(()) => (format!("wrote {}", path.display()), false),
+        Err(e) => (format!("{}: {e}", path.display()), true),
+    })
+}
+
+/// The rows of a document's table (numbers kept as written).
+fn table_rows(t: &Table) -> Vec<check_ui::Row> {
+    t.rows
+        .iter()
+        .map(|(cells, flag)| {
+            check_ui::Row::new(
+                cells
+                    .iter()
+                    .zip(&t.columns)
+                    .map(|(c, col)| {
+                        match c.parse::<f64>() {
+                            Ok(v) if col.numeric => {
+                                Cell::num(Some(v), c.split_once('.').map_or(0, |(_, d)| d.len()))
+                            }
+                            _ => Cell::text(c),
+                        }
+                        .bad(*flag)
+                    })
+                    .collect(),
+                *flag,
+            )
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The window's guide buttons lead to headings of its page.
+    #[test]
+    fn its_anchors_are_headings_of_its_page() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/user-guide/reports.md"
+        ))
+        .unwrap();
+        for a in [
+            anchors::REPORT,
+            anchors::SCOPE,
+            anchors::OPTIONS,
+            anchors::RESULTS,
+        ] {
+            assert!(ohl_ui::tool_window::has_heading(&text, a), "{a}");
+        }
+    }
+
+    #[test]
+    fn the_height_limit_is_optional() {
+        assert_eq!(parse_limit(""), Ok(None));
+        assert_eq!(parse_limit(" 60 m"), Ok(Some(60.0)));
+        assert_eq!(parse_limit("45,5"), Ok(Some(45.5)));
+        assert!(parse_limit("-3").is_err() && parse_limit("high").is_err());
+    }
+
+    /// Each report from the window on the example: run, the rows, the
+    /// files.
+    #[test]
+    fn the_window_makes_each_report() {
+        let model = crate::bench::synthetic();
+        let ctx = egui::Context::default();
+        let mut w = ReportsWindow::default();
+        w.show(&model, 0);
+        for kind in Kind::ALL {
+            w.kind = kind;
+            w.limit = "35".into();
+            w.start(&model, &ctx);
+            while w.job.running() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                w.job.poll();
+            }
+            let m = w.job.result.as_ref().unwrap().as_ref().unwrap();
+            assert_eq!(m.kind, kind);
+            assert!(!m.table.rows.is_empty(), "{kind:?}");
+            assert_eq!(table_rows(&m.table).len(), m.table.rows.len());
+            let (name, html) = export_bytes(m, Export::Html).unwrap();
+            assert!(name.ends_with(".html") && !html.is_empty());
+            match kind {
+                Kind::Criteria => {
+                    assert!(export_bytes(m, Export::Kml).is_err());
+                }
+                _ => {
+                    let (_, zip) = export_bytes(m, Export::Shapefiles).unwrap();
+                    assert!(!zip.is_empty());
+                }
+            }
+            if kind == Kind::Summary {
+                // The spans' low points: the case's as the model solved it.
+                let solved = &model.cases[0];
+                let first = &solved.shapes[0].spans[0];
+                let low = format!("{:.2}", first.low_point[2]);
+                assert_eq!(m.table.rows[0].0[15], low);
+            }
+        }
+        // No section ticked: the summary cannot run; the heights can.
+        w.kind = Kind::Summary;
+        w.scope.circuits = Some(Vec::new());
+        assert!(w.why_not(&model).is_some());
+        w.kind = Kind::Heights;
+        assert!(w.why_not(&model).is_none());
+        w.limit = "high".into();
+        assert!(w.why_not(&model).is_some());
+    }
+}

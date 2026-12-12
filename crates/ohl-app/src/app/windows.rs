@@ -997,6 +997,7 @@ pub(super) fn tool_windows(
     r.spot.show(ctx, &r.model);
     r.stringing_chart.ui(ctx, &r.model);
     r.clipping_offsets.ui(ctx, &r.model);
+    r.reports.ui(ctx, &r.model);
     string_builder_window(ctx, r);
     pylon_windows(ctx, r);
     let Some((impact, confirmed)) = r.confirm.clone() else {

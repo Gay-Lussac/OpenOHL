@@ -85,6 +85,8 @@ Every core module is a Rust crate under `crates/` (workspace members, with `apps
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE TB 601 / TB 207, transient, solar position, ambient cases (`.ohlta`), clearance-limited temperature |
 | `ohl-spotting` | Optimum structure spotting: least-cost structure positions, types and extensions along a route profile (dynamic programming) |
 | `ohl-construction` | Construction outputs from the line's own solves: stringing charts of chosen sections over a range of temperatures (initial in the blocks, initial and final as solved) and the clipping offsets of one pull; CSV, text and a printable HTML page |
+| `ohl-document` | The printable document of every report: headings, paragraphs, lists (NOT ON THE SAFE SIDE marked), tables (rows above a limit flagged), preformatted text, written as one HTML page with no external resources (printed or saved as PDF by a web browser) |
+| `ohl-reports` | Reports of a line as documents, from its own solves: the line summary (statistics, structures, the spans' attachment, mid and low points in one weather case with the ground under them, the sections with sagging data and wire lengths, the circuits), the criteria report and the structure heights flagged above an optional limit; KML (WGS84) and shapefiles (the line's coordinates) |
 | `ohl-bom` | Bill of materials (structures, insulators, cut lengths, hardware) and cost estimate (`.ohlcost`) |
 | `ohl-drawing` | Plan and profile drawings per route and profile exports: SVG, DXF, PDF, PNG, CSV, XML |
 | `ohl-background` | Backgrounds in the project file: orthophotos (GeoTIFF / world files, JPEG tiles with a zoom pyramid) and DXF drawings |
