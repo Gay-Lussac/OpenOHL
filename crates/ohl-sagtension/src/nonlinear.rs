@@ -781,4 +781,71 @@ mod tests {
         assert!(final_.horizontal_tension < initial.horizontal_tension);
         assert!(final_.spans[0].sag() > initial.spans[0].sag());
     }
+
+    /// A span of the synthetic country (`ohl synth country`, seed 1)
+    /// whose stretch went round two values 5 ulp apart without end: its
+    /// section's Sagging panel at 20 °C (the temperature correction's
+    /// 19.5 °C) failed before 2026-12-12, "did not settle in 50 passes".
+    /// The shipped Drake on its initial curve, the inputs as the solve
+    /// gave them. Now it settles on the larger value, within 10⁻¹⁵ of the
+    /// double-double reference ([`crate::reference`]; the decision of
+    /// 2026-12-12 allows 10⁻¹²), its sag and clamp tension too.
+    #[test]
+    fn a_stretch_cycling_by_rounding_settles_near_the_reference() {
+        use crate::catenary::Catenary;
+        use crate::reference::{Dd, Model, fixed_point};
+        let text = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables/acsr-examples.ohlw"),
+        )
+        .unwrap();
+        let mut library = Library::default();
+        library
+            .add_toml(Path::new("acsr-examples.ohlw"), &text)
+            .unwrap();
+        let mechanics = Mechanics::from_cable(library.get("acsr-drake-26-7").unwrap()).unwrap();
+        let h = 29_278.938_796_943_763;
+        let weight_strain = -9.429_826_440_964_461e-5;
+        let g = SpanGeometry::inclined(
+            Length::from_meters(330.912_340_524_074_64),
+            Length::from_meters(-15.072_590_894_034_079),
+        );
+        let bare = LoadState::bare(
+            ForcePerLength::from_newtons_per_meter(15.967_235_424_902_356),
+            Temperature::from_celsius(19.5),
+        );
+        let initial = MaterialState::Initial;
+        let stretch = |s: &SpanSolution| -> Result<f64, SagTensionError> {
+            let strain = mechanics
+                .strain(Force::from_si(mean_tension(s)), bare.temperature, &initial)
+                .map_err(cable_error)?;
+            Ok((1.0 + strain) / (1.0 + weight_strain))
+        };
+        // The cycle: each value's pass gives the other, 5 ulp apart,
+        // wider than the first stop takes.
+        let pass = |k: f64| {
+            let s = Catenary::new(Force::from_si(h), bare.load_at(k))
+                .and_then(|c| c.solve(g))
+                .unwrap();
+            stretch(&s).unwrap()
+        };
+        let (a, b) = (1.000_932_558_831_683_5, 1.000_932_558_831_684_6);
+        assert_eq!((pass(a), pass(b)), (b, a));
+        assert!(b - a > 4.0 * f64::EPSILON * b);
+        let (solution, k) = span_at(h, &bare, g, stretch).unwrap();
+        assert_eq!(k, b);
+        assert_eq!(solution.catenary.weight, bare.load_at(b));
+        let model = Model::Nonlinear {
+            mechanics: &mechanics,
+            temperature: bare.temperature,
+            material: &initial,
+            weight_strain,
+        };
+        let reference = fixed_point(h, &bare, g, &model, k);
+        let off = |x: f64, r: Dd| (Dd::new(x).sub(r).to_f64() / r.to_f64()).abs();
+        assert!(off(k, reference.stretch) < 1e-15);
+        assert!(off(a, reference.stretch) < 1e-15);
+        assert!(off(solution.sag().si(), reference.sag) < 1e-14);
+        let tmax = solution.tension_left().max(solution.tension_right()).si();
+        assert!(off(tmax, reference.max_tension) < 1e-14);
+    }
 }

@@ -4089,8 +4089,13 @@ the same answers bit for bit, tested against the solve and the Sagging
 panel): 33 ms, 30 times faster. No core change.
 
 **Not made.** The sections not made fail the Sagging panel itself at
-that temperature ("the stretch of the wire … did not settle in 50
-passes"); the chart says which, and makes the rest.
+that temperature; the chart says which, and makes the rest. Until
+2026-12-12, 1338 sections did, "the stretch of the wire … did not settle
+in 50 passes" (a two-value cycle of rounding); with the stretch's second
+stop ([theory](../theory/sagtension.md#the-wires-own-weight-is-conserved))
+none, every result made before the same bit for bit, the time the same
+(every section, −20…80 °C step 5, 8 threads, load 2–7: 209.5 s before,
+210.0 s after; 1669 s and 1671 s of CPU).
 
 **The window.** Before Run it estimates from these numbers (2 ms in the
 blocks, 35 ms as solved per section and temperature, on half the

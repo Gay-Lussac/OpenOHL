@@ -1075,7 +1075,14 @@ take the model's ground, built by the codes), the coded objects in the
    > every report and column); (e) the chart's time: each temperature
    > sags the section anew; a solve that strings the section once and
    > changes only the temperature would be about 4× faster in the blocks
-   > (a change of the solve: asked, not built).
+   > (a change of the solve: asked, not built); (f) sections whose Sagging
+   > panel failed at some temperature, "the stretch of the wire … did not
+   > settle in 50 passes" (1338 of the synthetic country's 50 936): a
+   > two-value cycle of rounding in the stretch's fixed point. **Fixed
+   > 2026-12-12, in active development, not approved yet:** a second stop
+   > takes such a cycle (decision 2026-12-12); none left on the synthetic
+   > country, every result made before the same bit for bit
+   > ([theory](docs/theory/sagtension.md#the-wires-own-weight-is-conserved)).
 3. **Staking, further**: reference stakes (left and right, ahead and
    back), hubs, guy anchors with lead lengths, offsets at angle
    structures, a sheet per structure. (M)

@@ -150,12 +150,34 @@ impl LoadState {
 /// in two or three.
 const STRETCH_PASSES: usize = 50;
 
+/// The widest two-value cycle of the stretch's fixed point taken as
+/// settled ([`span_at`]), relative: 16 × 2⁻⁵² (16 ulp at \\( k = 1 \\),
+/// 3.6·10⁻¹⁵). A non-linear cable's strain is found to 10⁻¹⁵ (about 4.5
+/// ulp of \\( k \\), `ohl_cables::Mechanics::strain`), so its stretch is a
+/// staircase of such steps and can jump back and forth between two
+/// neighbouring values without end: 5 to 9 ulp apart on the synthetic
+/// country, at ordinary tensions (decision 2026-12-12).
+const STRETCH_CYCLE: f64 = 16.0 * f64::EPSILON;
+
 /// The catenary of span `geometry` at horizontal tension `h` in `state`,
 /// the cable's own weight spread over its stretched length: per metre
 /// \\( w / k \\), where `stretch` gives \\( k \\) (the span's length over
 /// the length carrying \\( w \\) per metre) from the solution. A fixed
 /// point on \\( k \\) (exit clause: [`STRETCH_PASSES`] passes). Returns the
 /// solution and its \\( k \\).
+///
+/// Two stops: a pass changing \\( k \\) by at most 4 × 2⁻⁵² of it (the
+/// solution of that pass and the new \\( k \\)); or, where that never
+/// comes, a pass giving back exactly the \\( k \\) of two passes before,
+/// the two values at most [`STRETCH_CYCLE`] apart: a two-value cycle of
+/// rounding, which would repeat to the exit clause. Then the larger of the
+/// two and its solution, the same whichever comes first. The second stop
+/// changes nothing the first one settles (it acts only on a cycle, which
+/// never reaches the first); a wider or longer oscillation stays an error,
+/// and so does any cycle of a trial far too slack (the catenary parameter
+/// \\( H/q \\) below half the span, a sag over a quarter of it): the
+/// non-linear section takes that error as "too slack" and moves its
+/// bracket on, as before, so no settled result changes there either.
 pub(crate) fn span_at(
     h: f64,
     state: &LoadState,
@@ -163,6 +185,8 @@ pub(crate) fn span_at(
     stretch: impl Fn(&SpanSolution) -> Result<f64, SagTensionError>,
 ) -> Result<(SpanSolution, f64), SagTensionError> {
     let mut k = 1.0;
+    // The k of the pass before and its solution.
+    let mut before: Option<(f64, SpanSolution)> = None;
     for _ in 0..STRETCH_PASSES {
         let solution = Catenary::new(Force::from_si(h), state.load_at(k))?.solve(geometry)?;
         let next = stretch(&solution)?;
@@ -174,6 +198,18 @@ pub(crate) fn span_at(
         if state.weight.si() == 0.0 || (next - k).abs() <= 4.0 * f64::EPSILON * next {
             return Ok((solution, next));
         }
+        if let Some((back, back_solution)) = before
+            && next == back
+            && (next - k).abs() <= STRETCH_CYCLE * next.max(k)
+            && 2.0 * h >= state.load.si() * geometry.span.si()
+        {
+            return Ok(if back > k {
+                (back_solution, back)
+            } else {
+                (solution, k)
+            });
+        }
+        before = Some((k, solution));
         k = next;
     }
     Err(SagTensionError::InvalidInput(format!(
@@ -486,6 +522,88 @@ mod tests {
             ..s
         };
         assert!(bad.check().is_err());
+    }
+
+    /// A stretch that jumps between `a` (below `mid`) and `b` (above):
+    /// from \\( k = 1 \\) a two-value cycle, on a 320 m span at tension
+    /// `h`.
+    fn cycling(h: f64, a: f64, mid: f64, b: f64) -> Result<(SpanSolution, f64), SagTensionError> {
+        let geometry =
+            SpanGeometry::inclined(Length::from_meters(320.0), Length::from_meters(12.0));
+        let bare = state(W, 10.0);
+        span_at(h, &bare, geometry, |s| {
+            Ok(if s.catenary.weight.si() > W / mid {
+                b
+            } else {
+                a
+            })
+        })
+    }
+
+    /// A two-value cycle a few ulp wide (as a non-linear cable's strain,
+    /// found to 10⁻¹⁵, gives) settles on the larger value with its own
+    /// solution, whichever value the passes reach first; one wider than
+    /// [`STRETCH_CYCLE`] (10⁻¹⁰) stays an error, and so does a narrow one
+    /// on a trial far too slack (\\( H/q \\) below half the span: the
+    /// non-linear section takes the error as too slack).
+    #[test]
+    fn a_two_value_cycle_of_rounding_settles_on_the_larger() {
+        let up = |x: f64, n: u64| f64::from_bits(x.to_bits() + n);
+        let bare = state(W, 10.0);
+        for a in [1.000_6, 0.999_4] {
+            let (mid, b) = (up(a, 6), up(a, 12));
+            let (solution, k) = cycling(25_000.0, a, mid, b).unwrap();
+            assert_eq!(k, b);
+            assert_eq!(solution.catenary.weight, bare.load_at(b));
+            // Not settled by the first stop: the cycle is wider than it.
+            assert!((b - a).abs() > 4.0 * f64::EPSILON * b);
+        }
+        let wide = cycling(
+            25_000.0,
+            1.000_6,
+            1.000_6 * (1.0 + 5e-11),
+            1.000_6 * (1.0 + 1e-10),
+        )
+        .unwrap_err();
+        assert!(
+            wide.to_string().contains("did not settle in 50 passes"),
+            "{wide}"
+        );
+        // 2 H = 2400 N below q S = 5110 N.
+        let slack = cycling(1_200.0, 1.000_6, up(1.000_6, 6), up(1.000_6, 12)).unwrap_err();
+        assert!(
+            slack.to_string().contains("did not settle in 50 passes"),
+            "{slack}"
+        );
+        // Just not far too slack: settled.
+        assert!(cycling(2_560.0, 1.000_6, up(1.000_6, 6), up(1.000_6, 12)).is_ok());
+    }
+
+    /// The double-double reference ([`crate::reference`]) gives the
+    /// stretch a linear cable settles on by the first stop, to rounding.
+    #[test]
+    fn the_reference_agrees_with_an_ordinary_stretch() {
+        use crate::reference::{Model, fixed_point};
+        let geometry =
+            SpanGeometry::inclined(Length::from_meters(300.0), Length::from_meters(40.0));
+        let hot = state(W, 60.0);
+        let thermal = (drake().thermal_expansion * 45.0).exp();
+        let (solution, k) = span_at(21_000.0, &hot, geometry, |s| {
+            Ok(thermal * (1.0 + mean_strain(s, drake())))
+        })
+        .unwrap();
+        let model = Model::Linear {
+            thermal,
+            axial_stiffness: drake().axial_stiffness.si(),
+        };
+        let reference = fixed_point(21_000.0, &hot, geometry, &model, k);
+        close(k, reference.stretch.to_f64(), 4.0 * f64::EPSILON);
+        close(solution.sag().si(), reference.sag.to_f64(), 1e-14);
+        let tmax = solution
+            .tension_left()
+            .si()
+            .max(solution.tension_right().si());
+        close(tmax, reference.max_tension.to_f64(), 1e-14);
     }
 
     #[test]
