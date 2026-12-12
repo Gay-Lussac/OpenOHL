@@ -107,6 +107,27 @@ impl Ready {
         self.station_drawn = Some((key, g.clone()));
         Some(g)
     }
+
+    /// What the Place by station window `w` would join (O27.2), made
+    /// again only when the window or the line changed.
+    fn station_joining(&mut self, w: &StationWindow) -> std::sync::Arc<station_place::Joining> {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        format!("{w:?}").hash(&mut h);
+        self.model.line_version.hash(&mut h);
+        let key = h.finish();
+        if let Some((k, j)) = &self.station_joining
+            && *k == key
+        {
+            return j.clone();
+        }
+        let j = std::sync::Arc::new(match w.plan(&self.model) {
+            Ok(plan) => w.joining(&self.model, &plan),
+            Err(_) => station_place::Joining::default(),
+        });
+        self.station_joining = Some((key, j.clone()));
+        j
+    }
 }
 
 /// Place by station each frame: the window closed when another tool is
@@ -119,6 +140,7 @@ pub(super) fn station_frame(ctx: &egui::Context, r: &mut Ready) {
         }
         r.station = None;
         r.station_drawn = None;
+        r.station_joining = None;
         r.view3d.station_hover = None;
         return;
     }
@@ -131,9 +153,11 @@ pub(super) fn station_frame(ctx: &egui::Context, r: &mut Ready) {
     let Some(mut w) = r.station.take() else {
         return;
     };
+    w.case = r.case;
+    let joining = r.station_joining(&w);
     let mut out = station_place::Out::None;
     super::windows::tool_window(r, "station", w.title()).show(ctx, |ui| {
-        out = station_place::ui(ui, &mut w, &r.model);
+        out = station_place::ui(ui, &mut w, &r.model, &joining);
     });
     let typing = ctx.text_edit_focused();
     if out == station_place::Out::None {
@@ -149,6 +173,7 @@ pub(super) fn station_frame(ctx: &egui::Context, r: &mut Ready) {
     match out {
         station_place::Out::Cancel => {
             r.station_drawn = None;
+            r.station_joining = None;
         }
         station_place::Out::Apply => match w.command(&r.model) {
             Ok((what, command)) => {

@@ -21,6 +21,7 @@ use ohl_line::{Line, Structure};
 use ohl_session::{Command, Kind};
 
 use crate::model::Model;
+use crate::span_join;
 use crate::tools::Tool;
 
 /// A station within this of an alignment point's, with no offset, is the
@@ -137,6 +138,34 @@ pub struct StationWindow {
     pub every: f64,
     /// More than [`ASK_ABOVE`] copies placed all the same (ticked).
     pub many: bool,
+    /// Join the wires of a strung span it is put into (O27.2; on by
+    /// default).
+    pub join: bool,
+    /// The weather case shown (a clipped section joined goes back to the
+    /// blocks at its tension solved there, as String wire does).
+    pub case: usize,
+}
+
+/// What Place would join (O27.2): where each place falls, the structure
+/// put there, the commands and words of the joins.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Joining {
+    /// Per place: the id of the structure put there and where it falls.
+    pub falls: Vec<(String, span_join::Fall)>,
+    /// The joins (none with Join the wires off).
+    pub joins: span_join::Joins,
+    /// Why the joins cannot be made (Place refused while Join the wires
+    /// is on).
+    pub error: Option<String>,
+    /// Moving a structure strung already: its sections (it stays in them).
+    pub strung: Vec<String>,
+}
+
+impl Joining {
+    /// Whether a place falls in a strung span.
+    pub fn in_span(&self) -> bool {
+        self.falls.iter().any(|(_, f)| f.inside)
+    }
 }
 
 /// One place a structure goes.
@@ -443,6 +472,58 @@ fn tie(
     })
 }
 
+/// The ids of `n` copies: the next free after the line's last, in
+/// order.
+pub fn copy_ids(stored: &Line, n: usize) -> Vec<String> {
+    let taken: std::collections::HashSet<&str> =
+        stored.structures.iter().map(|s| s.id.as_str()).collect();
+    let mut like = stored
+        .structures
+        .last()
+        .map_or("T0".to_owned(), |s| s.id.clone());
+    (0..n)
+        .map(|_| {
+            let mut new = crate::editors::next_id(std::iter::empty(), &like);
+            while taken.contains(new.as_str()) {
+                new = crate::editors::next_id(std::iter::empty(), &new);
+            }
+            like.clone_from(&new);
+            new
+        })
+        .collect()
+}
+
+/// The rule section `id` goes back to the blocks with when clipped in
+/// and its spans change, as String wire does (its condition before
+/// clipping, else its tension solved in case `case`).
+fn unclipped(model: &Model, case: usize, id: &str) -> ohl_line::Stringing {
+    crate::editors::SectionForm::of(model, id).map_or_else(
+        || {
+            model
+                .line
+                .sections
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| s.stringing.clone())
+                .unwrap_or(ohl_line::Stringing::Tension {
+                    condition: ohl_line::StrungAt::Initial,
+                    horizontal_tension: 20_000.0,
+                    temperature: ohl_line::DEFAULT_STRINGING_TEMPERATURE,
+                })
+        },
+        |f| f.unclipped(model, case),
+    )
+}
+
+/// A list of commands as one: a batch when there are more than one.
+fn one(mut commands: Vec<Command>) -> Command {
+    if commands.len() == 1 {
+        commands.remove(0)
+    } else {
+        Command::Batch { commands }
+    }
+}
+
 /// Structure `s` as stored, put as a command.
 fn put(s: &Structure) -> Result<Command, String> {
     Ok(Command::Put {
@@ -492,6 +573,8 @@ impl StationWindow {
             to_error: None,
             every: DEFAULT_EVERY,
             many: false,
+            join: true,
+            case: 0,
         }
     }
 
@@ -738,6 +821,167 @@ impl StationWindow {
         (place.point.as_ref().map(|p| &p.0) != Some(&point)).then_some(point)
     }
 
+    /// The structures `plan` puts at its places, resolved (with their
+    /// types' wire points and strings), each with its id: a new one, the
+    /// copies (with the ids they take) or the structure moved.
+    fn newcomers(&self, model: &Model, plan: &Plan) -> Result<Vec<Structure>, String> {
+        let stored = model
+            .stored_line()
+            .ok_or("read-only: open a project to edit")?;
+        let views = model.alignment_views();
+        let view = self.view(&views)?;
+        let resolved = |s: Structure| -> Structure {
+            match (&s.structure_type, &model.types) {
+                (Some(_), Some((types, insulators))) => ohl_line::library::resolve_structure_in(
+                    &model.line,
+                    &s,
+                    types,
+                    insulators,
+                    Some(&model.resolve_cache),
+                )
+                .unwrap_or(s),
+                _ => s,
+            }
+        };
+        match self.mode {
+            Mode::New => Ok(plan
+                .places
+                .iter()
+                .map(|place| {
+                    resolved(Structure {
+                        orientation_deg: place.orientation_deg,
+                        structure_type: self.structure_type.clone(),
+                        extension: self.extension.clone(),
+                        routes: routes_at(view, place.offset),
+                        ..Structure::new(self.id.trim(), place.position)
+                    })
+                })
+                .collect()),
+            Mode::Copy | Mode::Move => {
+                let id = self
+                    .structure
+                    .as_deref()
+                    .ok_or("click the structure in the 3D view")?;
+                let original = model
+                    .line
+                    .structure(id)
+                    .ok_or_else(|| format!("no structure {id}"))?;
+                let ids = if self.mode == Mode::Copy {
+                    copy_ids(stored, plan.places.len())
+                } else {
+                    vec![id.to_owned(); plan.places.len()]
+                };
+                Ok(plan
+                    .places
+                    .iter()
+                    .zip(ids)
+                    .map(|(place, new)| copy_of(original, &new, place, Vec::new()))
+                    .collect())
+            }
+        }
+    }
+
+    /// What Place would join (O27.2): where each place of `plan` falls
+    /// (a strung span, the sections joined there and how, or why not)
+    /// and, with Join the wires on, the commands joining them. A
+    /// structure moved that is strung already stays in its sections
+    /// (nothing joined).
+    pub fn joining(&self, model: &Model, plan: &Plan) -> Joining {
+        let mut out = Joining::default();
+        let views = model.alignment_views();
+        let Ok(view) = self.view(&views) else {
+            return out;
+        };
+        let moved = self
+            .structure
+            .as_deref()
+            .filter(|_| self.mode == Mode::Move);
+        if let Some(id) = moved {
+            out.strung = model
+                .line
+                .sections
+                .iter()
+                .filter(|s| s.points.iter().any(|p| p.structure == id))
+                .map(|s| s.id.clone())
+                .collect();
+            if !out.strung.is_empty() {
+                return out;
+            }
+        }
+        let newcomers = match self.newcomers(model, plan) {
+            Ok(n) => n,
+            Err(e) => {
+                out.error = Some(e);
+                return out;
+            }
+        };
+        let spans = span_join::Spans::new(&model.line, view);
+        out.falls = plan
+            .places
+            .iter()
+            .zip(&newcomers)
+            .map(|(p, n)| {
+                (
+                    n.id.clone(),
+                    span_join::fall(&model.line, &spans, p.station, n, moved),
+                )
+            })
+            .collect();
+        if !self.join {
+            return out;
+        }
+        let joints: Vec<&span_join::Joint> =
+            out.falls.iter().flat_map(|(_, f)| &f.joints).collect();
+        if joints.is_empty() {
+            return out;
+        }
+        let Some(stored) = model.stored_line() else {
+            return out;
+        };
+        match span_join::commands(stored, &joints, &|id| unclipped(model, self.case, id)) {
+            Ok(j) => out.joins = j,
+            Err(e) => {
+                out.error = Some(format!(
+                    "{e} — untick “Join the wires” to place it without joining"
+                ));
+            }
+        }
+        out
+    }
+
+    /// `command` (what it does in words and its command) with the joins
+    /// of Join the wires after it, one step.
+    fn with_joins(
+        &self,
+        model: &Model,
+        plan: &Plan,
+        (mut what, command): (String, Command),
+    ) -> Result<(String, Command), String> {
+        if !self.join {
+            return Ok((what, command));
+        }
+        let j = self.joining(model, plan);
+        if let Some(e) = j.error {
+            return Err(e);
+        }
+        if j.joins.commands.is_empty() {
+            return Ok((what, command));
+        }
+        let words: Vec<String> = j
+            .joins
+            .sections
+            .iter()
+            .map(|(id, w)| format!("{id}: {w}"))
+            .collect();
+        what.push_str(&format!("; wires joined — {}", words.join("; ")));
+        let mut commands = match command {
+            Command::Batch { commands } => commands,
+            c => vec![c],
+        };
+        commands.extend(j.joins.commands);
+        Ok((what, one(commands)))
+    }
+
     /// Its command: what it does in words and the command (one step).
     pub fn command(&self, model: &Model) -> Result<(String, Command), String> {
         let stored = model
@@ -748,11 +992,22 @@ impl StationWindow {
         let plan = self.plan(model)?;
         self.ready(model, &plan)?;
         let place = plan.places.first().ok_or("nothing to place")?;
-        match self.mode {
-            Mode::Move => return self.move_command(model, stored, view, place),
-            Mode::Copy => return self.copy_command(stored, view, &plan),
-            Mode::New => {}
-        }
+        let made = match self.mode {
+            Mode::Move => self.move_command(model, stored, view, place)?,
+            Mode::Copy => self.copy_command(stored, view, &plan)?,
+            Mode::New => self.new_command(stored, view, place)?,
+        };
+        self.with_joins(model, &plan, made)
+    }
+
+    /// New: the structure at `place` (tied to a free alignment point it
+    /// stands on).
+    fn new_command(
+        &self,
+        stored: &Line,
+        view: &AlignmentView,
+        place: &Place,
+    ) -> Result<(String, Command), String> {
         let id = self.id.trim().to_owned();
         if id.is_empty() {
             return Err("the structure needs an id".into());
@@ -805,26 +1060,14 @@ impl StationWindow {
         let original = stored
             .structure(&id)
             .ok_or_else(|| format!("no structure {id}"))?;
-        let taken: std::collections::HashSet<&str> =
-            stored.structures.iter().map(|s| s.id.as_str()).collect();
-        let mut like = stored
-            .structures
-            .last()
-            .map_or("T0".to_owned(), |s| s.id.clone());
-        let mut ids = Vec::with_capacity(plan.places.len());
+        let ids = copy_ids(stored, plan.places.len());
         let mut commands = Vec::with_capacity(plan.places.len());
-        for place in &plan.places {
-            let mut new = crate::editors::next_id(std::iter::empty(), &like);
-            while taken.contains(new.as_str()) {
-                new = crate::editors::next_id(std::iter::empty(), &new);
-            }
-            like.clone_from(&new);
-            let copy = copy_of(original, &new, place, routes_at(view, place.offset));
+        for (place, new) in plan.places.iter().zip(&ids) {
+            let copy = copy_of(original, new, place, routes_at(view, place.offset));
             commands.push(put(&copy)?);
             if let Some((_, index, None)) = &place.point {
-                commands.push(tie(stored, &view.id, *index, &new, place.position)?);
+                commands.push(tie(stored, &view.id, *index, new, place.position)?);
             }
-            ids.push(new);
         }
         let st = &view.stationing;
         let names = match ids.as_slice() {
@@ -1004,8 +1247,9 @@ pub enum Out {
     Cancel,
 }
 
-/// The window's inside: its fields, where it places, the buttons.
-pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
+/// The window's inside: its fields, where it places, what it joins
+/// (`joining`, made for the window as it stands), the buttons.
+pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, joining: &Joining) -> Out {
     let views = model.alignment_views();
     crate::tool_ui::intro_of(
         ui,
@@ -1203,12 +1447,17 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
     let made = plan
         .as_ref()
         .map_err(Clone::clone)
-        .and_then(|p| w.ready(model, p));
+        .and_then(|p| w.ready(model, p))
+        .and_then(|()| match (&joining.error, w.join) {
+            (Some(e), true) => Err(e.clone()),
+            _ => Ok(()),
+        });
     if let Ok(plan) = &plan {
         copies_text(ui, w, model, plan);
         if let [p] = plan.places.as_slice() {
             ui.label(where_text(p));
         }
+        joins_text(ui, w, model, plan, joining);
     }
     if let Some(point) = w.untied(model) {
         ui.colored_label(
@@ -1316,12 +1565,183 @@ fn copies_text(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, plan: &P
             format!("Place all {n} (more than {ASK_ABOVE})"),
         );
     }
-    ui.label(
-        egui::RichText::new(
-            "The sections between the copies are not strung here: String wire strings them.",
-        )
-        .weak(),
-    );
+}
+
+/// Copies where no wire passes, in words.
+const NOT_STRUNG: &str =
+    "Where no wire passes, the copies are not strung here: String wire strings them.";
+
+/// The most places listed one by one under Join the wires (the rest
+/// counted).
+const LISTED: usize = 500;
+
+/// What Place joins (O27.2): the strung span a place falls in, Join the
+/// wires, and per section what becomes of it — or why nothing is joined.
+/// A structure moved that is strung stays in its sections (said).
+fn joins_text(
+    ui: &mut egui::Ui,
+    w: &mut StationWindow,
+    model: &Model,
+    plan: &Plan,
+    joining: &Joining,
+) {
+    if !joining.strung.is_empty() {
+        ui.label(
+            egui::RichText::new(format!(
+                "It is strung ({}): moved, it stays in its sections. Taking a structure out of a \
+                 section is not built here.",
+                joining.strung.join(", ")
+            ))
+            .weak(),
+        );
+        return;
+    }
+    if !joining.in_span() {
+        if let [(_, f)] = joining.falls.as_slice()
+            && let Some(why) = &f.why
+        {
+            ui.label(egui::RichText::new(format!("Not in a strung span: {why}.")).weak());
+        } else if w.mode == Mode::Copy {
+            ui.label(egui::RichText::new(NOT_STRUNG).weak());
+        } else {
+            ui.label(egui::RichText::new("Not in a strung span: no wire to join.").weak());
+        }
+        return;
+    }
+    let st = model
+        .alignment_views()
+        .iter()
+        .find(|v| v.id == w.alignment)
+        .map(|v| v.stationing.clone())
+        .unwrap_or_default();
+    // Per place: where it falls and how it is joined.
+    let place_text = |id: &str, f: &span_join::Fall| -> Option<String> {
+        let (a, b) = f.span.as_ref()?;
+        let how = if let Some(why) = &f.why {
+            format!("not joined — {why}")
+        } else {
+            f.joints
+                .iter()
+                .map(|j| {
+                    let set = if j.back == j.ahead {
+                        format!("set {}", j.back)
+                    } else {
+                        format!("sets {}/{}", j.back, j.ahead)
+                    };
+                    let how = if j.dead_end { "dead-end" } else { "suspension" };
+                    format!("{} {how} at {set}", j.section)
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        Some(format!("{id} in the span {a}–{b}: {how}"))
+    };
+    let many = plan.places.len() > 1;
+    let falls: Vec<String> = joining
+        .falls
+        .iter()
+        .zip(&plan.places)
+        .filter_map(|((id, f), p)| {
+            let t = place_text(id, f)?;
+            Some(if many {
+                format!("{} · {t}", crate::stations::text(&st, p.station))
+            } else {
+                t
+            })
+        })
+        .collect();
+    let refused = joining
+        .falls
+        .iter()
+        .filter(|(_, f)| f.inside && f.why.is_some())
+        .count();
+    // Join the wires, and (copies) how many places are in a strung span.
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut w.join, "Join the wires");
+        ohl_ui::tool_window::question(
+            ui,
+            "Each section strung through the span is matched to a wire point of the structure \
+             put in, as Replace structure proposes (the same set, else the same side in the \
+             same height order). At a suspension set the wire is clamped in: the section keeps \
+             its ends and its own tension rule, unchanged. At a dead-end set the section is split \
+             in two, each part keeping its cable, rule, weather and every other setting; two \
+             dead-end wire points on one structure point take the two sides, joined by a new \
+             jumper. Nothing is joined at a place where a section cannot be matched, has span \
+             points on that span or is sagged in it. Unticked: the structure stands in the span, \
+             the wires pass by it.",
+        );
+        if many {
+            ui.label(format!(
+                "{} of {} places in a strung span{}",
+                falls.len(),
+                plan.places.len(),
+                if refused > 0 {
+                    format!(", {refused} not joined")
+                } else {
+                    String::new()
+                }
+            ));
+        }
+    });
+    if !w.join {
+        ui.label(
+            egui::RichText::new(
+                "Not joined: the structure stands in the span, the wires pass by it (String wire \
+                 strings them again).",
+            )
+            .weak(),
+        );
+        return;
+    }
+    let sections: Vec<String> = joining
+        .joins
+        .sections
+        .iter()
+        .map(|(id, w)| format!("{id}: {w}"))
+        .chain(joining.joins.notes.iter().cloned())
+        .collect();
+    if !many {
+        if let Some(t) = falls.first() {
+            let color = if refused > 0 {
+                ui.visuals().warn_fg_color
+            } else {
+                ui.visuals().text_color()
+            };
+            ui.colored_label(color, t);
+        }
+        for l in &sections {
+            ui.label(l);
+        }
+        return;
+    }
+    // Copies: each place, then each section's result, in one box that
+    // scrolls (the window keeps its height).
+    let warn = ui.visuals().warn_fg_color;
+    egui::ScrollArea::vertical()
+        .id_salt("station-join")
+        .max_height(120.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for l in falls.iter().take(LISTED) {
+                if l.contains(": not joined — ") {
+                    ui.colored_label(warn, l);
+                } else {
+                    ui.label(l);
+                }
+            }
+            if falls.len() > LISTED {
+                ui.label(format!("and {} more", falls.len() - LISTED));
+            }
+            if !sections.is_empty() {
+                ui.separator();
+            }
+            for l in &sections {
+                ui.label(l);
+            }
+            if falls.len() < plan.places.len() {
+                ui.label(egui::RichText::new(NOT_STRUNG).weak());
+            }
+        });
 }
 
 /// Where a place is, in words: its coordinates, its base, its point.
@@ -1397,3 +1817,7 @@ fn type_choice(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
 #[cfg(test)]
 #[path = "station_place_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "station_join_tests.rs"]
+mod join_tests;
