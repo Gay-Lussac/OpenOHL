@@ -191,19 +191,27 @@ impl<'a> StateIndex<'a> {
 }
 
 /// Where `points` cross the vertical plane through `o` square to `along`
-/// (in plan), within `half` of `o` across.
-fn crossings(points: &[[f64; 3]], o: [f64; 3], along: [f64; 2], half: f64) -> Vec<[f64; 3]> {
+/// (in plan), within `half` of `o` across (the wire clearance report's
+/// cross-sections take the same, [`crate::wire_cut`]).
+pub(crate) fn crossings(
+    points: &[[f64; 3]],
+    o: [f64; 3],
+    along: [f64; 2],
+    half: f64,
+) -> Vec<[f64; 3]> {
     let s = |p: &[f64; 3]| (p[0] - o[0]) * along[0] + (p[1] - o[1]) * along[1];
     let across = [along[1], -along[0]];
     let mut out = Vec::new();
-    for w in points.windows(2) {
+    let last = points.len().saturating_sub(2);
+    for (k, w) in points.windows(2).enumerate() {
         let (a, b) = (s(&w[0]), s(&w[1]));
         if (a > 0.0 && b > 0.0) || (a < 0.0 && b < 0.0) || (a == 0.0 && b == 0.0) {
             continue;
         }
-        // A crossing at a shared point is taken once (at the piece's
-        // start).
-        if b == 0.0 && a != 0.0 {
+        // A crossing at a shared point is taken once (with the piece it
+        // starts); the wire's last point with its last piece (until
+        // 2026-12-12 left out: a wire ending in the plane was not drawn).
+        if b == 0.0 && a != 0.0 && k != last {
             continue;
         }
         let t = a / (a - b);
@@ -394,6 +402,19 @@ mod tests {
         // At a shared point: once.
         let c = crossings(&pts, [10.0, 0.0, 0.0], [1.0, 0.0], 1.0);
         assert_eq!(c, vec![[10.0, 0.0, 8.0]]);
+        // At the first and at the last point: once each (the last was
+        // left out until 2026-12-12).
+        let c = crossings(&pts, [0.0, 0.0, 0.0], [1.0, 0.0], 1.0);
+        assert_eq!(c, vec![[0.0, 0.0, 10.0]]);
+        let c = crossings(&pts, [20.0, 0.0, 0.0], [1.0, 0.0], 1.0);
+        assert_eq!(c, vec![[20.0, 0.0, 10.0]]);
+        // A single piece ending in the plane, and one lying in it: once,
+        // and none.
+        let one = [[0.0, 0.0, 10.0], [10.0, 0.0, 8.0]];
+        let c = crossings(&one, [10.0, 0.0, 0.0], [1.0, 0.0], 1.0);
+        assert_eq!(c, vec![[10.0, 0.0, 8.0]]);
+        let c = crossings(&one, [0.0, 0.0, 0.0], [0.0, 1.0], 20.0);
+        assert!(c.is_empty());
         // Beyond the half width across: none.
         let c = crossings(&pts, [5.0, 3.0, 0.0], [1.0, 0.0], 1.0);
         assert!(c.is_empty());
