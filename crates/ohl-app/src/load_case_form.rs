@@ -1717,6 +1717,11 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
                             ))
                             .changed()
                         {
+                            // Its subconductors broken, as before.
+                            let subconductors = broken
+                                .iter()
+                                .find(|b| &b.section == id)
+                                .and_then(|b| b.subconductors);
                             broken.retain(|b| &b.section != id);
                             if every {
                                 let set = None;
@@ -1724,7 +1729,7 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
                                     section: id.clone(),
                                     span: BrokenSpan::Every,
                                     set,
-                                    subconductors: None,
+                                    subconductors,
                                 });
                             }
                             changed = true;
@@ -1756,8 +1761,7 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
                                 if on {
                                     // A span ticked takes what the
                                     // section's other breaks say (their
-                                    // set, their subconductors: the
-                                    // file's, no field here yet).
+                                    // set, their subconductors).
                                     let like = broken.iter().find(|b| &b.section == id);
                                     let set = like.and_then(|b| b.set);
                                     let subconductors = like.and_then(|b| b.subconductors);
@@ -1819,6 +1823,22 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
                                     );
                             });
                         }
+                        // Some subconductors of a bundle (roadmap O22
+                        // item 7): how many break.
+                        if !breaks.is_empty() {
+                            let now = broken
+                                .iter()
+                                .find(|b| &b.section == id)
+                                .and_then(|b| b.subconductors);
+                            if let Some(k) =
+                                subconductors_ui(ui, id, section.map(|s| s.bundle), now)
+                            {
+                                for b in broken.iter_mut().filter(|b| &b.section == id) {
+                                    b.subconductors = k;
+                                }
+                                changed = true;
+                            }
+                        }
                     });
                 });
             }
@@ -1827,6 +1847,81 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
         case.set_broken(broken);
     }
     changed
+}
+
+/// The (?) of **subconductors broken** (roadmap O22 item 7, load case
+/// file version 5: `subconductors = k` of a broken wire).
+pub(crate) const SUBCONDUCTORS_HELP: &str = "How many subconductors of the bundle break in the \
+     spans ticked (subconductors = k in the file). All: the whole phase — the default, and the \
+     larger unbalance on the structures. Fewer: the wires left keep pulling; the case is solved \
+     in both readings, each its own case — the broken ones gone from the span (the larger \
+     unbalance along the line) and hanging in the spacers of the wires left (the larger tension \
+     of the wires left and the larger vertical loads) — and every check takes both. Which \
+     subconductor breaks does not change the loads, so only how many is asked. NOT ON THE SAFE \
+     SIDE, said in the case's notes: a set hung from two strings or more at separate points but \
+     modelled as one attachment point does not get the couple of the bundle's one-sided pull — \
+     add it by hand there. Allowed: 1 to the bundle's subconductors. Cost: one more solve of \
+     the section per such case (the second reading).";
+
+/// **subconductors broken** of section `id` (a bundle of `bundle`; none:
+/// not in the line), `now` the case's: a choice from 1 to the bundle's
+/// number less one, or all (none: the whole phase). A value the bundle
+/// cannot have (from the file, or the bundle made smaller) is said in
+/// red: the case fails. The value chosen, when changed.
+fn subconductors_ui(
+    ui: &mut egui::Ui,
+    id: &str,
+    bundle: Option<u32>,
+    now: Option<u32>,
+) -> Option<Option<u32>> {
+    // A single wire takes no field (unless the file gives one).
+    if bundle.is_none_or(|n| n < 2) && now.is_none() {
+        return None;
+    }
+    let mut out = None;
+    let all = |n: Option<u32>| match n {
+        Some(n) => format!("all {n} (the whole phase)"),
+        None => "all (the whole phase)".to_owned(),
+    };
+    ui.horizontal(|ui| {
+        ohl_ui::tool_window::label(ui, "subconductors broken", SUBCONDUCTORS_HELP);
+        let shown = now.map_or_else(|| all(bundle), |k| k.to_string());
+        egui::ComboBox::from_id_salt(("load-case-subconductors", id))
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(now.is_none(), all(bundle)).clicked() && now.is_some() {
+                    out = Some(None);
+                }
+                for k in 1..bundle.unwrap_or(1) {
+                    if ui.selectable_label(now == Some(k), k.to_string()).clicked()
+                        && now != Some(k)
+                    {
+                        out = Some(Some(k));
+                    }
+                }
+            });
+    });
+    if let Some(e) = subconductors_problem(bundle, now) {
+        crate::menu::error_label(ui, egui::RichText::new(e).small());
+    }
+    out
+}
+
+/// Why `subconductors` broken of a bundle of `bundle` cannot be solved
+/// (none: it can; the line not open: not checked).
+pub(crate) fn subconductors_problem(
+    bundle: Option<u32>,
+    subconductors: Option<u32>,
+) -> Option<String> {
+    match (bundle, subconductors) {
+        (_, Some(0)) => {
+            Some("0 subconductors broken: give 1 or more (all: the whole phase)".into())
+        }
+        (Some(n), Some(k)) if k > n => Some(format!(
+            "{k} subconductors broken of a bundle of {n}: the case fails — choose 1 to {n}"
+        )),
+        _ => None,
+    }
 }
 
 /// How the structures' wind pressure is given.

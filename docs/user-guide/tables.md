@@ -310,12 +310,14 @@ section](tools-general.md#edit-on-a-section-a-span).
 | **Condition** | — | refused (in the blocks) | tension · catenary constant · sag, ruling span · sag, span *N*; clipped in: *N* lengths; add `, after creep` or `, after load` | What the stringing gives ([Tension criteria](../theory/sagtension.md#tension-criteria)); after creep or load the initial stringing is worked back from it and is higher ([theory](../theory/sagtension.md#stringing-given-at-a-final-condition)). Changing it needs its value. |
 | **Value** | kN for a tension, m for a sag or catenary constant — in the cell (`32.50 kN`, `1450.0 m`) | refused (clipped in: empty) | above 0 | The tension, the sag or the constant: higher tension, smaller sags, more ground clearance, higher loads. Typed without a unit: the condition's; with the other unit (`8 kN` for a sag): refused, the message says which. |
 | **Temp [°C]** | °C | refused | any | The temperature of the condition (or of the clipped lengths). |
+| **Initial [kN]** | kN | strung to an initial tension or sag, or clipped in | derived | The initial horizontal tension worked back from a value given *after creep* or *after load*, or from a catenary constant — the one the loads on the structures follow from; hover: the line `ohl line` prints for it (*section S1: sagged to 22.00 kN after creep at 15 °C: … kN initial*). Worked out for the rows drawn only, in the background (*…* meanwhile; nothing while the column is hidden), and kept until the line or a library changes: after a solve of the section it is read from the solve (milliseconds), else it takes 6–12 solves of the section ([theory](../theory/sagtension.md#stringing-given-at-a-final-condition)). Copy takes the values worked out so far; the sort does not read it. |
 | **Points** | — | refused | `structure set`, at least two, separated by commas | Its strings in line order: typed, it is strung again through them. |
 | **Display cases** | — | the case shown | the weather cases (tick list; typed: names separated by `;`) | The cases it is drawn in, in every view; the first gives its own conditions in *Each section's own case*, the others are drawn beside it. Saved with the line. |
 | **Display [°C]** | °C | its first display case's temperature | any | Its conductor temperature for display (e.g. at the time of a scan), in its own conditions; still air without ice when the case has none ([theory](../theory/structure-flexibility.md#each-section-in-its-own-case)). |
 | **H [kN]** | kN | — | above 0 (a target) | Horizontal tension of its first span in each display case (`12.31 / 9.87`; *above RTS* where a span exceeds the wire's rated strength at its most tensioned support). One number typed is a **target** in the first display case: the condition giving it is found for the section alone; where the line's solve (shared strings or spacers, flexible structures) gives another value beyond the rounding, the message after Apply says the value reached ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)). |
 | **Max sag [m]** | m | — | above 0 (a target) | The largest sag of its spans in each display case; one number typed: a target, as H. |
 | **Calculation** | — | Initial, FE | Initial, Creep, Load, Max Sag; RS or FE (`Creep RS`) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method)); Creep and Load use Project › Criteria › Creep-Stretch. |
+| **Bimetallic** | — | empty: its wire has no core | derived | The bimetallic model its wire is computed with above the knee point — the wire type's own, else the line's (Project › Criteria › Calculation options): *compression (default)* (the outer strands in compression without limit: the largest hot sag, on the safe side for clearances), *limited n MPa*, *bird cage* or *gap type*, those three followed by **— NOT ON THE SAFE SIDE** in orange (their hot sag is smaller: the clearances can be smaller than shown); the default past the knee point in a case it is drawn in: *compression, past the knee — tension NOT ON THE SAFE SIDE* (its tension is the lowest of the models, about 1 % low). Hover: the whole note, as `ohl line` prints it, and the spans past the knee by case ([theory](../theory/sagtension.md#bimetallic-wires-above-the-knee-point)). |
 | **Colour** | — | its phase's (dimmed) | `#rrggbb` | Display colour; every section of its conductor path takes it. |
 | **Description** | — | none | free text | |
 | **Local winds** | — | the case's wind everywhere | spans and factors: `2–4: 1.2; 6: 0.7` | Spans whose wind is the case's times a factor, in every case with wind ([Local winds per span](weather.md#local-winds-per-span), [theory](../theory/wirefe.md#local-winds-per-span)). |
@@ -324,6 +326,14 @@ section](tools-general.md#edit-on-a-section-a-span).
 
 Points and local winds (or ice) are changed one after the other: the
 spans the factors name are those of the points as they are.
+
+![The Sections table with only the stringing and model columns shown (16 hidden in Columns): S1 strung to 22.00 kN after creep, its initial tension 22.00 kN worked back; S2 clipped in with 4 lengths, nothing worked back; S3 by a catenary constant of 1500.0 m, its tension 23.95 kN; the bimetallic model of each, compression (default); Sag to the limits… greyed, no section selected](../images/tables/sections-models.png)
+
+**Sag to the limits…** (in the table's bar) opens [Sag to the
+limits](wire-tensions.md#sag-to-the-limits) for the sections selected
+(⤴ on a row, Shift+⤴ adds one): the highest stringing tension of each at
+which no span exceeds a wire tension rule, shown before Apply; greyed
+while none is selected.
 
 ## The Jumpers table
 

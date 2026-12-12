@@ -124,6 +124,15 @@ pub(super) const STRUCTURES: &[Column] = &[
     ),
 ];
 
+/// The Sections table's column of the initial tension worked back
+/// (roadmap O22 item 3): filled for the rows drawn only
+/// ([`super::page::InitialTensions`]).
+pub(crate) const INITIAL_COLUMN: &str = "initial kN";
+
+/// The Sections table's column of the bimetallic model (roadmap O22
+/// item 1, [`crate::wire_models`]).
+pub(crate) const BIMETALLIC_COLUMN: &str = "bimetallic";
+
 pub(super) const SECTIONS: &[Column] = &[
     ("id", 90.0, Yes, "unique id"),
     ("cable", 170.0, Yes, "wire type id from the wire library"),
@@ -170,6 +179,12 @@ pub(super) const SECTIONS: &[Column] = &[
         "temperature of the condition (or of the lengths)",
     ),
     (
+        INITIAL_COLUMN,
+        80.0,
+        Derived,
+        "the initial horizontal tension worked back from a value given after creep or after load, or by catenary constant, kN — the one the loads on the structures follow from, as `ohl line` says it (hover: its line); worked out for the rows shown only, in the background (… meanwhile); empty: strung to an initial tension or sag, or clipped in",
+    ),
+    (
         "points",
         320.0,
         Yes,
@@ -204,6 +219,12 @@ pub(super) const SECTIONS: &[Column] = &[
         100.0,
         Yes,
         "wire condition (Initial, after Creep, after Load, Max Sag of the two) and method (RS: ruling span, FE: finite elements); Creep and Load use Project › Criteria › Creep-Stretch",
+    ),
+    (
+        BIMETALLIC_COLUMN,
+        210.0,
+        Derived,
+        "the bimetallic model its wire is computed with above the knee point (the wire type's, else the line's): compression without limit (the default: the largest hot sag), limited to a stress, bird cage or gap type — those three NOT ON THE SAFE SIDE for the sag; the default past the knee in a case drawn: NOT ON THE SAFE SIDE for the tension. Hover: the whole note, as the command line says it; empty: no core",
     ),
     (
         "colour",

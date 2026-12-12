@@ -304,6 +304,13 @@ const SHOTS: &[Shot] = &[
                 label: "L1".into(),
             };
             use_tool(h, Tool::Edit, p, None);
+            // Its advanced part open: every field, the forces across and
+            // along too (roadmap O22 item 7).
+            if let Some(crate::editors::Form::Span(f)) = &mut h.state_mut().ready().unwrap().editor
+            {
+                f.advanced = true;
+            }
+            h.run();
         },
     },
     Shot {

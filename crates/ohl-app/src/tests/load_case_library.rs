@@ -123,6 +123,54 @@ fn a_broken_section_cannot_be_removed_too() {
     assert!(page.text().unwrap().contains("[case.broken]"));
 }
 
+/// Some subconductors of a bundle broken (roadmap O22 item 7): S1 made a
+/// twin bundle, its span 2 broken; **subconductors broken** offers all
+/// (the default, nothing written) and 1; 1 chosen is written
+/// `subconductors = 1`, and a span ticked after takes it. A single wire
+/// has no such field; a number the bundle cannot have is said.
+#[test]
+fn the_subconductors_broken_of_a_bundle_are_chosen_in_the_form() {
+    let mut model = synthetic_project("lc-form-subconductors");
+    model.line.sections[0].bundle = 2;
+    let mut h = app(model);
+    h.state_mut().ready().unwrap().open_page =
+        Some((crate::app::Tab::Library(LibraryKind::LoadCases), None));
+    h.run();
+    h.run();
+    assert!(h.query_by_label("subconductors broken").is_none());
+    h.get_by_label_contains("S1 span 2 (").click();
+    h.run();
+    h.get_by_label("subconductors broken");
+    h.get_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| n.accesskit_node().value().as_deref() == Some("all 2 (the whole phase)"))
+        .expect("the subconductors' choice")
+        .click();
+    h.run();
+    // The choice "1" in the list opened (drawn last, over the form).
+    h.get_all_by_label("1")
+        .rfind(|n| n.accesskit_node().role() != egui::accesskit::Role::ComboBox)
+        .unwrap()
+        .click();
+    h.run();
+    h.get_by_label_contains("S1 span 3 (").click();
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    let page = r.libraries.get_mut(&LibraryKind::LoadCases).unwrap();
+    assert!(page.error.is_none(), "{:?}", page.error);
+    let text = page.text().unwrap();
+    assert_eq!(text.matches("subconductors = 1").count(), 2, "{text}");
+    // A single wire's break: no field.
+    use crate::load_case_form::subconductors_problem as problem;
+    assert_eq!(problem(Some(2), Some(1)), None);
+    assert_eq!(problem(None, Some(5)), None);
+    assert!(
+        problem(Some(2), Some(3))
+            .unwrap()
+            .contains("a bundle of 2: the case fails")
+    );
+    assert!(problem(Some(2), Some(0)).is_some());
+}
+
 /// The groups of the line (in memory) and their cases.
 fn groups(h: &mut Harness<'_, App>) -> Vec<ohl_line::StructureGroup> {
     h.state_mut()
