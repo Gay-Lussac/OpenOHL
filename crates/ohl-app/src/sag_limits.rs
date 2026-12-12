@@ -66,7 +66,7 @@ const WHAT: &str = "For each section: the highest stringing tension at which no 
 /// Its (?).
 const MORE: &str = "As `ohl tensions --sag-to-limits`: each section in the blocks is solved \
                     at trial horizontal tensions (at its stringing temperature and condition) \
-                    in every weather case of the rules, about 40 times, by bisection to 10⁻⁶; \
+                    in every weather case of the rules, about 40 times, by bisection to one part in a million; \
                     the tension found is rounded down to a newton and solved once more, every \
                     rule at or below its limit there. Clipped-in sections are left as they are. \
                     The result is the TIGHTEST line the rules allow: the least sag and the \
