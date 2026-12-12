@@ -385,7 +385,12 @@ fn surface_formats_read_meshes() {
         .unwrap();
     assert_eq!(near[0].name, "pts");
     assert!(near[0].triangles.len() < all[0].triangles.len());
-    assert_eq!(r.surface_importers().count(), 4);
+    // Four mesh and CSV formats, and the survey points of DXF,
+    // shapefiles, KML and KMZ.
+    assert_eq!(r.surface_importers().count(), 8);
+    for id in ["points-dxf", "points-shp", "points-kml", "points-kmz"] {
+        assert!(r.surface_importer(id).is_some(), "{id}");
+    }
 }
 
 #[test]
