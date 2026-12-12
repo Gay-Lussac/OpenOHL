@@ -8,6 +8,61 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: staking further, legs and guys to the ground, O30.3–4)
+
+Roadmap O30.3 "Staking, further: reference stakes (left and right, ahead
+and back), hubs, guy anchors with lead lengths, offsets at angle
+structures, a sheet per structure" and O30.4 "Leg extensions and guy
+lengths from the terrain: each leg's length to the ground along its
+slope, the leg extension to choose". **Decision (2026-12-08):** "In some
+of the examples from [the established line-design program] the data can
+give you insights I don't know what more can be needed" (the setting-out
+conventions taken from example data, kept privately); **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations" (the points below taken as recommended). No change of
+the line model, the solve or any file format: `ohl-construction` reads
+the line as placed, its staking table and the structure types; the
+printable document gained a page break (`ohl_document::Block::PageBreak`).
+*Built (2026-12-12)* ([user guide](../user-guide/staking-table.md#stakes),
+[theory](../theory/terrain.md#legs-guys-and-stakes-on-the-ground)):
+- **Points set out** per structure and alignment: the structure hub, the
+  centreline hub, reference stakes left and right (10 m by default) and
+  ahead and back (none by default) of the structure hub or the
+  centreline hub, the feet, the guy anchors on the ground with their
+  lead, the alignment's points with their line angle; each with its
+  station and offset, coordinates, ground, distance and bearing from the
+  structure hub and angle from the line ahead.
+- **At an angle structure** the left and right stakes lie on the line's
+  bisector (square to the sum of the two spans' directions), ahead and
+  back square to them; off an alignment's run the structure's own axes
+  (said); a structure turned from the bisector is said.
+- **Legs**: each supported joint that is not a guy's anchor, with the
+  structure's extension; its reveal above the ground straight below it,
+  and its leg member's line produced to the ground (the member a leg
+  extension stretches): the length along it from the foot, the member's
+  length to the ground, the batter.
+- **The extension to choose** of the type's extensions of the
+  structure's own height (attachments, sags and clearances unchanged),
+  against the reveals asked (0 to 1 m by default): the one as placed if
+  every foot fits, else the fitting one nearest the middle of the range,
+  else the least deep one reaching the ground with every leg (said),
+  else none (said). **Never one leaving a leg short of the ground**; no
+  ground under a foot: nothing chosen, said.
+- **Guys**: cable members to a supported joint; the guy's line produced
+  or shortened to the ground gives the anchor, its straight length, lead,
+  bearing, angle and the ground's slope along it.
+- **Not on the safe side**, written above the tables and on every sheet
+  with what is left out, why it can be unsafe and what makes it safe:
+  the ground under a foot taken at its centre; the structure as analysed
+  keeps the extension as placed; a guy longer than modelled is softer
+  than analysed.
+- **A sheet per structure** (HTML, a printed page each): its staking
+  row, a plan sketch to scale (the line ahead upwards, north arrow,
+  scale), the points, the legs, the extensions tried and the guys.
+- **Command line**: `ohl staking` prints and writes the same with
+  `--stakes`, `--legs`, the CSV options and `--sheets`; without them its
+  output is as before.
+
 ## 2026-12-12 (fixed: the stretch of a span that went round two values, O30 question (f))
 
 **Decision (2026-12-12):** "If it doesn't reduce precision then go ahead"

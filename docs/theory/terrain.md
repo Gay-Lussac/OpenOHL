@@ -544,6 +544,141 @@ Without either, the heights of the alignment's points, linear along it,
 every 2 m. Drawn 0.2 m above the ground in the 3D view so that the
 ground does not hide it.
 
+## Legs, guys and stakes on the ground
+
+What the staking table sets out at each structure
+([Staking table](../user-guide/staking-table.md);
+`ohl_construction::legs`, `ohl_construction::stakes`): where each leg
+and each guy meets the ground, the extension of the structure's type to
+choose, and the reference stakes. Post-processing of the line as placed
+and the terrain surface ([height between the points](#height-between-the-points));
+nothing is solved.
+
+### Where a leg meets the ground
+
+A foot \\( F \\) is a supported joint of the structure's type with the
+structure's extension, placed as the structure places it (its height
+adjustment applied). Its **leg member** is, of the members ending at it
+(guys left out), the one rising most steeply to a joint \\( O \\) above it
+— the member a leg extension stretches. The leg's line below the foot
+runs along
+
+\\[ \mathbf d = \frac{F - O}{\lvert F - O \rvert}, \qquad
+\mathbf p(s) = F + s\,\mathbf d , \\]
+
+(straight down when no member rises from the foot), at the **batter**
+\\( \arccos(-d_z) \\) from the vertical. With \\( g(x, y) \\) the ground's
+height,
+
+- the **reveal** is \\( r = F_z - g(F_x, F_y) \\): the foot's height above
+  the ground straight below it (negative: in the ground);
+- the **length to the ground** \\( s^\ast \\) is the first zero of the gap
+  \\( f(s) = p_z(s) - g(p_x(s), p_y(s)) \\) from \\( s = 0 \\): searched
+  down the leg (\\( s > 0 \\)) when \\( r \ge 0 \\), up it (\\( s < 0 \\))
+  when the foot is in the ground; in steps of 0.25 m up to 50 m, the step
+  where \\( f \\) changes sign halved down to 0.1 mm and the last interval
+  taken by a straight line between its ends (exact within one triangle
+  of the surface, where \\( g \\) is a plane);
+- the leg member's length to the ground is \\( \lvert F - O \rvert + s^\ast \\).
+
+A foot whose ground is unknown (outside the surface), or whose line
+leaves the surface before it meets the ground, gets no value: it is
+said, never guessed.
+
+- **Simplification:** a crossing of the ground and back within one
+  0.25 m step is not seen; the triangles of a survey or LiDAR surface
+  are larger than that, and the first crossing found is the one the
+  leg reaches first.
+- **NOT ON THE SAFE SIDE — the ground under a foot.** Left out: the
+  ground's shape around the foot (the foundation's width) and the
+  surface's accuracy between its points; the reveal is taken straight
+  below the foot's centre. Why it can be unsafe: on a slope the ground
+  at the foundation's downhill edge is lower than below its centre, so
+  the foundation is shallower there than the reveal says. What makes it
+  safe: keep the least reveal above the foundation's half-width times
+  the slope, and survey each leg's spot before the foundations are set.
+
+### The extension to choose
+
+The reveals asked, \\( [r_{\min}, r_{\max}] \\) (0 to 1 m by default), are
+what the foundations take: a foot higher than \\( r_{\max} \\) is **short
+of the ground**, one lower than \\( r_{\min} \\) **too deep**. The
+candidates are the extensions of the structure's type of the
+structure's own height (the same `dz`: the attachment points, the sags
+and the clearances stay as they are) — the type as written among them
+when its height is that — each foot placed with the extension's legs
+lowered along their leg members ([Extensions and leg extensions](../user-guide/structure-library.md#extensions-and-leg-extensions)).
+In this order:
+
+1. the extension as placed, when every foot is within the reveals;
+2. else the one with every foot within them whose farthest reveal from
+   the middle of the range is least (ties: the first in the type's
+   file);
+3. else the one with **every leg reaching the ground**
+   (\\( r \le r_{\max} \\)) whose lowest reveal is highest — said, with
+   by how much each foot stands deeper than asked;
+4. else none: said, with by how much the least short one leaves each
+   foot short.
+
+- **Conservative:** an extension leaving a leg short of the ground is
+  never chosen, not even the one nearest to fitting; a foot whose ground
+  is unknown leaves the choice empty.
+- **NOT ON THE SAFE SIDE — the structure as analysed.** Left out: the
+  line's checks and the structure's analysis take the extension as
+  placed; another extension chosen here changes the legs' lengths,
+  their buckling and the forces in them. Why it can be unsafe: a longer
+  leg buckles at a lower force than the one checked. What makes it safe:
+  set the extension chosen on the structure in the line and run the
+  structure checks again.
+
+### Guys
+
+A guy is a cable member of the type from a joint \\( A \\) (its
+attachment) to a supported joint \\( G \\) (its anchor). Its line
+\\( \mathbf p(s) = A + s\,\mathbf u \\), \\( \mathbf u = (G - A) / \lvert G - A \rvert \\),
+produced or shortened to the ground (the first zero of the gap as for a
+leg, searched up to \\( 3 \lvert G - A \rvert + 50 \\) m) gives the
+**anchor on the ground** \\( G' \\): the guy's **length** \\( \lvert G' - A \rvert \\),
+its **lead** (the horizontal distance of \\( G' \\) from the structure's
+centre) and bearing, its angle from the horizontal, and the ground's
+**slope** at the anchor along the guy,
+\\( \arctan\big( (g(G' + \mathbf e) - g(G' - \mathbf e)) / 2 \big) \\)
+with \\( \mathbf e \\) the guy's direction in plan over 1 m (positive
+rising away from the structure).
+
+- **Simplification:** the length is the straight line; a guy's sag under
+  its own weight lengthens it by about \\( (wL/H)^2 / 24 \\) of its length
+  (\\( w \\) its weight per metre, \\( H \\) its tension), well under a
+  millimetre per metre at a working pretension; the fittings' take-up
+  sets the sag and the pretension on site.
+- **NOT ON THE SAFE SIDE — a guy longer than modelled.** Left out: the
+  length found here is not taken back into the structure's analysis,
+  which has the type's anchor. Why it can be unsafe: a longer guy of the
+  same direction is softer (its stretch for one force grows with its
+  length), so the structure deflects more than analysed. What makes it
+  safe: where the length here is much longer than modelled (both are
+  listed), analyse the structure with the guy's length here.
+
+### Reference stakes
+
+At a structure on an alignment's run with structures \\( B \\) before and
+\\( C \\) after it, the line's direction ahead is the sum of the two
+spans' unit directions,
+
+\\[ \mathbf t = \frac{\mathbf u_1 + \mathbf u_2}{\lvert \mathbf u_1 + \mathbf u_2 \rvert},
+\qquad \mathbf u_1 = \frac{P - B}{\lvert P - B \rvert}, \;
+\mathbf u_2 = \frac{C - P}{\lvert C - P \rvert}, \\]
+
+(the one span's at the ends), and its right \\( \mathbf n = (t_y, -t_x) \\)
+is the **bisector** of the line angle. The left and right reference
+stakes lie at \\( Q \mp d\,\mathbf n \\), the ahead and back ones at
+\\( Q \pm d\,\mathbf t \\), \\( Q \\) the structure hub (its centre) or the
+centreline hub (the alignment's point at its station). Off an
+alignment's run, or on none, the structure's own axes are taken (said).
+Each point's station and offset are its projection onto the alignment
+in plan (the closest point of its legs; a point in the outer wedge of an
+angle point projects onto the angle point).
+
 ## Sources
 
 The methods here are standard computational geometry (the Delaunay

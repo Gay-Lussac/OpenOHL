@@ -4105,6 +4105,37 @@ time, so the whole country stays usable. A pull of 50 sections (88
 structures): 0.12 s; finding how far a pull goes from a section: about
 80 ms (the line's conductor paths).
 
+## Stakes, legs and guys on the whole country (O30.3–4, 2026-12-12)
+
+The Staking table's stakes, legs, extensions and sheets
+([user guide](../user-guide/staking-table.md#stakes)), measured on the
+synthetic country (12 000 pylons made in memory by `ohl_synth::country`,
+every structure given the example's lattice tower type-02 with eight leg
+extensions of its own height, on foundations 0.3 m high, the country's
+heightfield as the ground; `bench-fast`, 5 threads, load average 3 to 6):
+
+```bash
+cargo test --profile bench-fast -p ohl-construction --test country_speed staking_on_the_country -- --ignored --nocapture
+```
+
+| Step | Time | Size |
+|---|---|---|
+| Staking table (`ohl_line::staking`, before) | 2.24 s | 14 127 rows, 48 000 feet, 62 127 ground heights |
+| Legs, guys and the extension to choose | 0.08 s | 48 000 legs, 99 ground heights per structure (9 extensions tried) |
+| Stakes | 0.25 s | 116 052 points |
+| CSV (stakes and legs) | 0.23 s | 18.3 MB |
+| Sheets of every structure | 0.79 s | 88.9 MB of HTML |
+
+The window's run on the whole country takes about 3.3 s, most of it the
+staking table as before; a bar shows it and **Stop** keeps the previous
+results, so no estimate is shown before Run. Choices: 7 682 kept, 4 317
+deeper than asked (on a slope the uphill foot is in the ground: leg
+extensions lower legs only), 1 with no extension reaching. The stakes
+first looked each structure up by name in the line (`Line::structure`,
+a search outside a solve): indexed once per run instead. Sheets of a
+whole country are for a few structures at a time (from, to); the page
+of every one is 89 MB.
+
 ## Survey codes (O28 part 1, 2026-12-12)
 
 The synthetic country has no survey file (its ground is built from
