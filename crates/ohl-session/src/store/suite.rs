@@ -510,19 +510,23 @@ fn route_histories(open: Open<'_>) {
         message: format!("message {rev}"),
         seq,
     };
-    s.put_change(
-        &change("c1", "rev-1", 1),
-        &[rr("ra1", "A", "[]", "c1"), rr("rm1", "", "[]", "c1")],
-    )
-    .unwrap();
-    s.put_change(
-        &change("c2", "rev-2", 2),
-        &[
-            rr("ra2", "A", r#"["ra1"]"#, "c2"),
-            rr("rb2", "B", "[]", "c2"),
-        ],
-    )
-    .unwrap();
+    let new = s
+        .put_change(
+            &change("c1", "rev-1", 1),
+            &[rr("ra1", "A", "[]", "c1"), rr("rm1", "", "[]", "c1")],
+        )
+        .unwrap();
+    assert_eq!(new, 2);
+    let new = s
+        .put_change(
+            &change("c2", "rev-2", 2),
+            &[
+                rr("ra2", "A", r#"["ra1"]"#, "c2"),
+                rr("rb2", "B", "[]", "c2"),
+            ],
+        )
+        .unwrap();
+    assert_eq!(new, 2);
     assert_eq!(s.revisions_without_change().unwrap(), Vec::<String>::new());
     assert_eq!(
         s.change_of("rev-2").unwrap(),
@@ -591,6 +595,24 @@ fn route_histories(open: Open<'_>) {
     assert_eq!(
         (&got[0].routes, &got[0].revision),
         (&snap.routes, &snap.revision)
+    );
+    // A route revision stored already is left as stored, not counted new
+    // (the session refuses a commit making one, 2026-12-12).
+    s.put_revision(&revision("rev-3", r#"["rev-1"]"#, 3))
+        .unwrap();
+    let new = s
+        .put_change(
+            &change("c3", "rev-3", 3),
+            &[
+                rr("ra2", "A", r#"["ra1"]"#, "c3"),
+                rr("rc3", "C", "[]", "c3"),
+            ],
+        )
+        .unwrap();
+    assert_eq!(new, 1);
+    assert_eq!(
+        s.route_revision("ra2").unwrap().map(|r| r.change),
+        Some("c2".to_owned())
     );
 }
 
