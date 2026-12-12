@@ -4323,8 +4323,25 @@ own beside the history of the whole line:
   line and value hash; the model's also its library files. `parents` its
   route's revisions before (JSON; a merge: the route's revision at each
   side when they differ). `id` = SHA-256 of the canonical JSON `{route,
-  tree, parents, author, message}`. An object on several routes has an
-  entry in each route's tree (its value stored once, `vc_blob`).
+  tree, parents, author, message, made}`, `made` the SHA-256 (hex) of
+  what its change makes: the canonical JSON `{ROUTE: {"tree", "parents"},
+  …}` over every route revision of the change (since 2026-12-12, no
+  format step). Two changes from one base making the same route revision
+  under one message by one user, but differing on another route, so make
+  two; a route revision is one change's. Route revisions made before
+  2026-12-12 keep their ids, of the rule of then, `{route, tree, parents,
+  author, message}` (no marker: `check-routes` takes an id as valid by
+  either rule; new and derived route revisions take today's). Under the
+  rule of then such two changes made one route revision: the second
+  change's row was dropped (`INSERT OR IGNORE`) and its revision missed
+  the route — `check-routes` tells such a change ("its change misses
+  route revisions") and the revision that differs. The one case left
+  making the same id twice — the same change on every route from two
+  revisions whose routes are the same (a merge changing nothing between
+  them) — is refused when committed ("commit it with another message");
+  a change derived for a revision of before keeps the stored row as
+  before. An object on several routes has an entry in each route's tree
+  (its value stored once, `vc_blob`).
 - A **change** (`vc_change`) per revision of the whole line: `kind`
   `commit` or `merge` (two parents), its revision's author, time, message
   and `seq`, and a route revision for each route whose tree differs from
@@ -4348,7 +4365,9 @@ own beside the history of the whole line:
   route revisions' trees, each object's entry the same on every route
   holding it, and its library files the model's
   (`Session::rebuild_revision`, `check_route_histories`, `ohl project
-  check-routes`).
+  check-routes`); since 2026-12-12 the check also takes every route
+  revision's id from its content (either rule, above) and every change's
+  id from the route revisions it holds (`{revision, kind, routes}`).
 - **The log's routes** are worked out, not kept: a route revision's log
   entries are those after its first parent's `seq` up to its own that
   changed an object on the route before or after (`Session::route_log`).

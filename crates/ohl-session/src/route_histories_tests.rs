@@ -441,3 +441,141 @@ fn an_older_project_opens_read_only_and_derives_in_memory() {
     // The file itself untouched.
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }
+
+/// Route revision ids made before 2026-12-12 (without the revision of the
+/// whole line) stay valid: the project opens, its histories check sound
+/// and its next commit builds on them; an id of neither rule is told.
+#[test]
+fn route_revision_ids_of_before_stay_valid() {
+    let (path, mut s) = open("ids-before");
+    let first = s.commit("ana", "as imported").unwrap();
+    drop(s);
+    // Each route revision given the id of the rule of before.
+    let c = rusqlite::Connection::open(&path).unwrap();
+    let rows: Vec<(String, String, String, String)> = c
+        .prepare("SELECT id, route, parents, tree FROM vc_route_revision ORDER BY route")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert!(!rows.is_empty());
+    let none: Vec<String> = Vec::new();
+    let made = crate::route_histories::made_hash(
+        rows.iter()
+            .map(|(_, route, _, tree)| (route.as_str(), tree.as_str(), none.as_slice())),
+    );
+    let mut old_ids = BTreeSet::new();
+    let mut by_route = BTreeMap::new();
+    for (id, route, parents, tree) in &rows {
+        let parents: Vec<String> = serde_json::from_str(parents).unwrap();
+        assert!(parents.is_empty(), "the first commit's");
+        let new = crate::route_histories::route_revision_id(
+            route,
+            tree,
+            &parents,
+            "ana",
+            "as imported",
+            &made,
+        );
+        assert_eq!(*id, new, "made by the rule of today");
+        let old = crate::versions::hash(&crate::versions::canonical(&serde_json::json!({
+            "route": route,
+            "tree": tree,
+            "parents": parents,
+            "author": "ana",
+            "message": "as imported",
+        })));
+        assert_ne!(old, new);
+        for sql in [
+            "UPDATE vc_route_revision SET id = ?1 WHERE id = ?2",
+            "UPDATE vc_route_ref SET revision = ?1 WHERE revision = ?2",
+        ] {
+            c.execute(sql, rusqlite::params![old, id]).unwrap();
+        }
+        by_route.insert(route.clone(), old.clone());
+        old_ids.insert(old);
+    }
+    // The change's id named those ids then.
+    let change = crate::route_histories::change_id(&first.id, "commit", &by_route);
+    for sql in [
+        "UPDATE vc_change SET id = ?1",
+        "UPDATE vc_route_revision SET change = ?1",
+    ] {
+        c.execute(sql, rusqlite::params![change]).unwrap();
+    }
+    drop(c);
+    let mut s = Session::open(&path).unwrap();
+    assert_sound(&s, "ids of before");
+    shift(&mut s, "T1", 0.5);
+    s.commit("ana", "moved").unwrap();
+    assert_sound(&s, "a commit on ids of before");
+    let main = s.route_mains().unwrap()["main"].clone();
+    let r = s.route_revision(&main).unwrap();
+    assert_eq!(r.parents.len(), 1);
+    assert!(old_ids.contains(&r.parents[0]), "built on the id of before");
+    drop(s);
+    // An id of neither rule: told.
+    let c = rusqlite::Connection::open(&path).unwrap();
+    for sql in [
+        "UPDATE vc_route_revision SET id = ?1 WHERE id = ?2",
+        "UPDATE vc_route_ref SET revision = ?1 WHERE revision = ?2",
+    ] {
+        c.execute(sql, rusqlite::params!["f".repeat(64), main])
+            .unwrap();
+    }
+    drop(c);
+    let s = Session::open(&path).unwrap();
+    let check = s.check_route_histories().unwrap();
+    assert!(
+        check
+            .problems
+            .iter()
+            .any(|p| p.contains("its id is not that of its content")),
+        "{:?}",
+        check.problems
+    );
+}
+
+/// The one case left where two changes make the same route revision
+/// (2026-12-12): the same change on every route, by one user under one
+/// message, from two revisions whose routes are the same (a merge
+/// changing nothing between them) — the second commit refused, nothing
+/// written; with another message it is made, and the histories stay
+/// sound.
+#[test]
+fn the_same_change_from_bases_with_the_same_routes_is_refused() {
+    let (_, mut s) = open("same-bases");
+    s.commit("ana", "as imported").unwrap();
+    // On `work` and on main the same move: the merge changes no route.
+    s.create_branch("ana", "work", None).unwrap();
+    s.checkout("ana", "work").unwrap();
+    shift(&mut s, "T1", 0.5);
+    s.commit("ana", "T1 moved").unwrap();
+    s.checkout("ana", "main").unwrap();
+    shift(&mut s, "T1", 0.5);
+    let x = s.commit("ana", "T1 moved on main").unwrap();
+    let merged = s.merge("ana", "work", None, &Choices::new()).unwrap();
+    let y = s.head_revision().unwrap().unwrap();
+    assert_ne!(x.id, y, "{merged:?}");
+    assert_eq!(s.route_heads(&x.id).unwrap(), s.route_heads(&y).unwrap());
+    // From each, the same change under one message.
+    for (name, from) in [("p", x.id.as_str()), ("q", y.as_str())] {
+        s.create_branch("ana", name, Some(from)).unwrap();
+    }
+    s.checkout("ana", "p").unwrap();
+    shift(&mut s, "T2", 0.5);
+    s.commit("ana", "T2 moved").unwrap();
+    s.checkout("ana", "q").unwrap();
+    shift(&mut s, "T2", 0.5);
+    let before = s.store().changes().unwrap().len();
+    let e = s.commit("ana", "T2 moved").unwrap_err();
+    assert!(e.to_string().contains("another message"), "{e}");
+    assert_eq!(
+        s.store().changes().unwrap().len(),
+        before,
+        "nothing written"
+    );
+    s.commit("ana", "T2 moved on q").unwrap();
+    assert_sound(&s, "after");
+}

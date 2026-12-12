@@ -13130,6 +13130,33 @@ or three, L four or more. The phases, in order:
             network's server when it opens or reads a model again (0.64–0.66
             s at 12 000 pylons); the slowest commit of ten 96 ms (1.09 s
             before).
+        **Bug fixed 2026-12-12: route revision ids shared by two
+        changes** ([decision log](docs/development/decisions.md#2026-12-12-fixed-route-revision-ids-shared-by-two-changes-o17-r1),
+        [data model](docs/development/data-model.md#route-histories-schema-8-2026-12-11)).
+        Two branches from one base, each making the same change of a
+        route under one message by one user but differing on another
+        route, made one route revision id; the second branch's revision
+        missed the route (its objects added there lost to the route
+        histories, its page and a merge over routes). **Decision
+        (2026-12-12):** "Unless it's very critical go ahead with
+        recommendations" — fixed: a route revision's id holds also what
+        its change makes on every route (each route revision's tree and
+        parents), the same in a project file and a network's model; no
+        format step. The one case left (the same change on every route
+        from two revisions whose routes are the same) is refused when
+        committed. Route revisions of before keep their ids;
+        `check-routes` checks every id by its own rule and tells a change
+        missing route revisions. Measured at 12 000 pylons: no cost (the
+        commit of one route 77–78 ms p50 before and after, the merge of a
+        branch over three routes 219–225 ms).
+        **Open question (2026-12-12):** a project or network where the
+        bug struck keeps its damaged revision (told by `check-routes`, not
+        repaired). Repair it — the changes of that revision and of every
+        revision after it derived again, the routes' mains, tags,
+        snapshots and branch bases moved to the new ids? *Recommended:*
+        yes, as `ohl project check-routes --repair` (and on a network by
+        its admin), only when the check finds such a change; none found
+        in the projects checked.
       - [x] R2 Branches over routes (L): covered and reached, bases per
         route, others read live, widen and narrow, commit, bring in, merge
         all at once and by group, stages and stages kept, alternatives

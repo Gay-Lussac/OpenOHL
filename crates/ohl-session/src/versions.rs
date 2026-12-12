@@ -2114,6 +2114,7 @@ impl Session {
                     time: &time,
                     seq,
                     routes_from: self.route_parents.as_ref(),
+                    made_now: true,
                 },
                 branch,
             )?;
