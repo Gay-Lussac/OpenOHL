@@ -152,11 +152,14 @@ fn thermal_rating_window() {
 
 /// Project › Structures › Staking table lists the typed example's structures
 /// along its alignments with the survey's ground under them, and the four
-/// feet of each lattice tower (type-02, T2 and T4) in the Feet tab.
+/// feet of each lattice tower (type-02, T2 and T4) in the Feet tab; the
+/// points set out in the Stakes tab; the legs, the extension to choose and
+/// the guys in theirs — type-02 given leg extensions here and a guyed pole
+/// G1 added beside the line, the lattice towers on foundations 0.3 m high.
 #[test]
 fn staking_table_window() {
     let ex = root().join("examples/synthetic-line");
-    let model = model::load(
+    let mut model = model::load(
         Sources {
             file: ex.join("synthetic-line-typed.ohl.json"),
             library: Some(root().join("libraries/cables")),
@@ -169,10 +172,15 @@ fn staking_table_window() {
         &|_| {},
     )
     .unwrap();
+    with_legs_and_guys(&mut model);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
+    harness.state_mut().ready().unwrap().staking.leg_options = ohl_construction::legs::LegOptions {
+        reveal_min: 0.15,
+        reveal_max: 0.35,
+    };
     crate::tests::line_menu(&mut harness, "Structures");
     harness.get_by_label("Staking table…").click();
     run_until(&mut harness, |a| {
@@ -182,15 +190,39 @@ fn staking_table_window() {
     harness.step();
     {
         let r = harness.state_mut().ready().unwrap();
-        let t = r.staking.result.as_ref().unwrap().as_ref().unwrap();
-        for s in &r.model.line.structures {
-            assert!(t.rows.iter().any(|x| x.structure == s.id), "{}", s.id);
+        let s = r.staking.result.as_ref().unwrap().as_ref().unwrap();
+        let t = &s.table;
+        for x in &r.model.line.structures {
+            assert!(t.rows.iter().any(|y| y.structure == x.id), "{}", x.id);
         }
         assert!(t.rows.iter().all(|x| x.ground.is_some()), "{:?}", t.notes);
-        assert_eq!(t.feet.len(), 8, "{:?}", t.notes);
+        assert_eq!(t.feet.len(), 8 + 3, "{:?}", t.notes);
+        let l = s.legs.as_ref().unwrap();
+        assert_eq!(l.legs.len(), 8 + 1, "{:?}", l.notes);
+        assert_eq!(l.guys.len(), 2);
+        // T4's leg D stands highest: the extension lowering it chosen.
+        let c = l.choice("T4").unwrap();
+        assert_eq!(
+            c.verdict,
+            ohl_construction::legs::Verdict::Change,
+            "{}",
+            c.words
+        );
+        assert_eq!(
+            l.choice("T2").unwrap().verdict,
+            ohl_construction::legs::Verdict::Keep
+        );
+        assert!(
+            s.stakes
+                .stakes
+                .iter()
+                .any(|x| x.structure == "G1"
+                    && x.kind == ohl_construction::stakes::StakeKind::Anchor)
+        );
     }
-    // The table (cells are painted) with its exports; the feet in their
-    // tab. With OHL_RENDER_PNG: both tabs as pictures for the docs.
+    // The table (cells are painted) with its exports; the feet, stakes,
+    // legs, extensions and guys in their tabs. With OHL_RENDER_PNG: the
+    // tabs as pictures for the docs.
     let shot = |h: &mut Harness<'_, App>, name: &str| {
         h.run();
         if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
@@ -202,12 +234,112 @@ fn staking_table_window() {
     };
     harness.get_by_label("Full report (CSV)…");
     harness.get_by_label("Staking table: user guide ↗");
+    harness.get_by_label("Sheets (HTML)…");
     shot(&mut harness, "staking-structures.png");
     harness.get_by_label("Feet").click();
     harness.run();
     assert!(harness.query_by_label_contains("No feet").is_none());
     harness.get_by_label("Export CSV…");
     shot(&mut harness, "staking-feet.png");
+    for (tab, picture) in [
+        ("Stakes", "staking-stakes.png"),
+        ("Legs", "staking-legs.png"),
+        ("Extensions", "staking-extensions.png"),
+        ("Guys", "staking-guys.png"),
+    ] {
+        harness.get_by_label(tab).click();
+        harness.run();
+        harness.get_by_label("Export CSV…");
+        shot(&mut harness, picture);
+    }
+    // A sheet per structure, as the button writes them.
+    let r = harness.state_mut().ready().unwrap();
+    let s = r.staking.result.as_ref().unwrap().as_ref().unwrap();
+    let ids = ohl_construction::staking_report::sheet_range(&s.table, "T4", "T4").unwrap();
+    let dir = std::env::temp_dir().join(format!("ohl-app-sheets-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sheets.html");
+    let said = crate::staking::sheets_to(s, &ids, &path);
+    assert!(said.contains("1 sheet"), "{said}");
+    let html = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        html.contains("Structure T4") && html.contains("<polyline"),
+        "the centreline"
+    );
+    if let Some(out) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+        std::fs::copy(
+            &path,
+            std::path::PathBuf::from(out).join("staking-sheet-T4.html"),
+        )
+        .unwrap();
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// The typed example with leg extensions on type-02 (each leg lowered by
+/// 0.1 or 0.2 m, at the type's own height), its two towers on foundations
+/// 0.3 m high, and a guyed pole G1 beside the line (two guys to anchors
+/// 6 m either way): for the Staking table's legs and guys.
+fn with_legs_and_guys(model: &mut crate::model::Model) {
+    use ohl_structures::LibraryItem as _;
+    let ex = root().join("examples/synthetic-line/Structures");
+    let (old, insulators) = model.types.take().unwrap();
+    let mut lib = ohl_structures::StructureLibrary::default();
+    for t in old.iter() {
+        let path = old.path(&t.id).unwrap().to_owned();
+        if t.id == "type-02" {
+            let mut text = std::fs::read_to_string(ex.join("type-02.ohls")).unwrap();
+            for leg in ["A", "B", "C", "D"] {
+                for dz in ["0.1", "0.2"] {
+                    text.push_str(&format!(
+                        "\n[[extension]]\nname = \"{leg} +{dz}\"\ndz = \"0 m\"\n\
+                         [[extension.leg]]\nleg = \"{leg}\"\ndz = \"{dz} m\"\n"
+                    ));
+                }
+            }
+            let t = ohl_structures::StructureType::parse(&path, &text).unwrap();
+            lib.insert(&path, t).unwrap();
+        } else {
+            lib.insert(&path, t.clone()).unwrap();
+        }
+    }
+    let guyed = "format = \"ohl-structure\"\nversion = 3\nid = \"guyed-pole\"\n\
+        name = \"guyed pole (invented)\"\nkind = \"other\"\n\
+        [[node]]\nid = \"B\"\npoint = [\"0 m\", \"0 m\", \"0 m\"]\nsupport = \"fixed\"\n\
+        [[node]]\nid = \"T\"\npoint = [\"0 m\", \"0 m\", \"10 m\"]\n\
+        [[node]]\nid = \"G1\"\npoint = [\"6 m\", \"0 m\", \"0 m\"]\nsupport = \"pinned\"\n\
+        [[node]]\nid = \"G2\"\npoint = [\"-6 m\", \"0 m\", \"0 m\"]\nsupport = \"pinned\"\n\
+        [[member]]\nid = \"P\"\nnodes = [\"B\", \"T\"]\nkind = \"frame\"\n\
+        [[member]]\nid = \"Y1\"\nnodes = [\"T\", \"G1\"]\nkind = \"cable\"\n\
+        [[member]]\nid = \"Y2\"\nnodes = [\"T\", \"G2\"]\nkind = \"cable\"\n";
+    let path = ex.join("guyed-pole.ohls");
+    let t = ohl_structures::StructureType::parse(&path, guyed).unwrap();
+    lib.insert(&path, t).unwrap();
+    model.types = Some((lib, insulators));
+    for s in &mut model.line.structures {
+        if s.structure_type.as_deref() == Some("type-02") {
+            s.height_adjust = 0.3;
+        }
+    }
+    let at = [700.0, 140.0];
+    let z = model
+        .ground
+        .as_ref()
+        .and_then(|g| g.height(at[0], at[1]))
+        .unwrap();
+    let mut pole = model.line.structures[0].clone();
+    pole.id = "G1".into();
+    pole.position = [at[0], at[1], z];
+    pole.orientation_deg = 30.0;
+    pole.structure_type = Some("guyed-pole".into());
+    pole.extension = None;
+    pole.height_adjust = 0.0;
+    pole.points.clear();
+    pole.strings.clear();
+    pole.wires.clear();
+    pole.members.clear();
+    pole.routes.clear();
+    model.line.structures.push(pole);
 }
 
 /// Checks › Bill of materials prices the typed example with the cost file

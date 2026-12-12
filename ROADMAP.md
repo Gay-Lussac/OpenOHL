@@ -1086,8 +1086,44 @@ take the model's ground, built by the codes), the coded objects in the
 3. **Staking, further**: reference stakes (left and right, ahead and
    back), hubs, guy anchors with lead lengths, offsets at angle
    structures, a sheet per structure. (M)
+   *Built (2026-12-12), in active development, not approved yet:* the
+   Staking table's **Stakes** tab, **Sheets (HTML)…** and `ohl staking
+   --stakes --sheets` ([Staking table](docs/user-guide/staking-table.md#stakes)):
+   structure and centreline hubs, reference stakes on the bisector at an
+   angle, feet, guy anchors with their lead, the alignment's points; a
+   printable sheet per structure with a plan sketch.
 4. **Leg extensions and guy lengths** from the terrain: each leg's length
    to the ground along its slope, the leg extension to choose. (M with 3)
+   *Built (2026-12-12), in active development, not approved yet:* the
+   **Legs**, **Extensions** and **Guys** tabs and `ohl staking --legs`
+   ([Staking table](docs/user-guide/staking-table.md#legs),
+   [theory](docs/theory/terrain.md#legs-guys-and-stakes-on-the-ground)):
+   each foot's reveal and its leg's length to the ground along its slope,
+   the extension of the type's own height to choose (never one leaving a
+   leg short of the ground), each guy's anchor on the ground with its
+   length, lead and the ground's slope.
+   > **Open questions (2026-12-12):** (a) **a leg extension per leg**:
+   > a type holds leg extensions only inside its named extensions, and a
+   > placed structure takes one extension, so the legs cannot be chosen
+   > one by one as practice does (a set of leg lengths any leg may take).
+   > Needs a structure-type format addition (a set of leg extensions) and
+   > a per-leg choice on the placed structure (the line file: a core
+   > change, with the solve and the structure model taking it).
+   > Recommended: yes, both — the choice here would then pick each leg
+   > on its own; until then the type's extensions are tried as written.
+   > (b) **Apply the extension chosen** from the Extensions tab (one
+   > undoable edit per structure). Recommended: yes, after (a), with the
+   > structure checks run again by the user. (c) **The reveals' range**
+   > is the user's (0 to 1 m by default) until foundations have their
+   > own dimensions (the foundations application): then per foundation,
+   > with the margin for the slope under the foundation's width taken in
+   > (recommended). (d) **A longer guy in the analysis**: take the
+   > length found here into the structure's model (recommended: later,
+   > with the guyed structures' own work; said as not on the safe side
+   > meanwhile). (e) Stations of points in the outer wedge of an angle
+   > point are those of the angle point (the projection onto the
+   > alignment); a back-tangent station instead (recommended: only if
+   > asked).
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
 > **Decision (2026-12-08):** "In some of the examples from [the

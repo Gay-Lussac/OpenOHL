@@ -24,9 +24,12 @@
 //! ([`ohl_line::solve::solve_section`]) give for one temperature.
 
 pub mod chart;
+pub mod legs;
 pub mod pick;
 pub mod pull;
 pub mod report;
+pub mod stakes;
+pub mod staking_report;
 
 /// The threads a long run uses by default: half the computer's (at least
 /// one), the other half left to the user's work.

@@ -147,3 +147,106 @@ fn chart_on_the_country() {
         t_pick
     );
 }
+
+/// The staking table, the stakes, the legs and guys and the sheets on the
+/// synthetic country: every structure given the example's lattice tower
+/// (type-02, four feet, with eight leg extensions of its own height added
+/// here), on foundations 0.3 m high, the country's own heightfield as the
+/// ground.
+#[test]
+#[ignore = "timing run: --ignored --nocapture, optimised"]
+fn staking_on_the_country() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use ohl_construction::legs::{LegOptions, Verdict, legs};
+    use ohl_construction::stakes::{StakeOptions, stakes};
+    use ohl_construction::staking_report as report;
+    use ohl_structures::LibraryItem as _;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let pylons: usize = var("OHL_BENCH_PYLONS").map_or(12_000, |v| v.parse().unwrap());
+    let threads: usize = var("OHL_BENCH_THREADS")
+        .map_or_else(ohl_construction::default_threads, |v| v.parse().unwrap());
+    let settings = ohl_synth::Settings {
+        pylons,
+        ..Default::default()
+    };
+    let mut line = ohl_synth::country(&settings).unwrap().line;
+    let path = root.join("examples/synthetic-line/Structures/type-02.ohls");
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    for leg in ["A", "B", "C", "D"] {
+        for dz in ["0.5", "1"] {
+            text.push_str(&format!(
+                "\n[[extension]]\nname = \"{leg} +{dz}\"\ndz = \"0 m\"\n\
+                 [[extension.leg]]\nleg = \"{leg}\"\ndz = \"{dz} m\"\n"
+            ));
+        }
+    }
+    let mut types = ohl_structures::StructureLibrary::default();
+    types
+        .insert(
+            &path,
+            ohl_structures::StructureType::parse(&path, &text).unwrap(),
+        )
+        .unwrap();
+    for s in &mut line.structures {
+        s.structure_type = Some("type-02".into());
+        s.height_adjust = 0.3;
+    }
+    let calls = AtomicUsize::new(0);
+    let seed = settings.seed;
+    let ground = |x: f64, y: f64| {
+        calls.fetch_add(1, Ordering::Relaxed);
+        Some(ohl_synth::ground(seed, x, y))
+    };
+    let t = Instant::now();
+    let table = ohl_line::staking::staking(&line, Some(&types), &ground);
+    let t_table = t.elapsed();
+    let c_table = calls.swap(0, Ordering::Relaxed);
+    let t = Instant::now();
+    let l = legs(
+        &line,
+        &types,
+        &ground,
+        LegOptions::default(),
+        threads,
+        &|_| {},
+    );
+    let t_legs = t.elapsed();
+    let c_legs = calls.swap(0, Ordering::Relaxed);
+    let t = Instant::now();
+    let s = stakes(&line, &table, Some(&l), StakeOptions::default(), &ground);
+    let t_stakes = t.elapsed();
+    let t = Instant::now();
+    let csv = report::stakes_csv(&s).len() + report::legs_csv(&l).len();
+    let t_csv = t.elapsed();
+    let t = Instant::now();
+    let ids = report::sheet_structures(&table);
+    let paths = report::alignment_paths(&line);
+    let html = report::sheets(&paths, &table, &s, Some(&l), &ids, "country", "today").html();
+    let t_sheets = t.elapsed();
+    let count = |v: Verdict| l.choices.iter().filter(|c| c.verdict == v).count();
+    eprintln!(
+        "country: {pylons} pylons, {} staking rows, {} feet; {threads} thread(s)\n\
+         staking table {t_table:.2?} ({c_table} ground heights)\n\
+         legs and extensions {t_legs:.2?} ({} legs, {c_legs} ground heights, {:.0} per \
+         structure)\n\
+         choices: keep {}, change {}, deeper {}, none reaches {}, no ground {}\n\
+         stakes {t_stakes:.2?} ({} points)\n\
+         CSV (stakes + legs) {t_csv:.2?}, {:.1} MB\n\
+         sheets of every structure {t_sheets:.2?}, {:.1} MB",
+        table.rows.len(),
+        table.feet.len(),
+        l.legs.len(),
+        c_legs as f64 / line.structures.len() as f64,
+        count(Verdict::Keep),
+        count(Verdict::Change),
+        count(Verdict::Deeper),
+        count(Verdict::NoneReaches),
+        count(Verdict::NoGround),
+        s.stakes.len(),
+        csv as f64 / 1e6,
+        html.len() as f64 / 1e6,
+    );
+    assert_eq!(l.choices.len(), line.structures.len());
+}

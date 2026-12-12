@@ -4485,9 +4485,11 @@ dependencies = [
  "ohl-document",
  "ohl-line",
  "ohl-sagtension",
+ "ohl-structures",
  "ohl-synth",
  "ohl-weather",
  "ohl-wirefe",
+ "serde",
 ]
 
 [[package]]

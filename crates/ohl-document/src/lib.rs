@@ -6,7 +6,8 @@
 //! (roadmap O34): a title, the day it was made, the pre-alpha warning, and
 //! blocks — headings, paragraphs, lists (what is NOT ON THE SAFE SIDE
 //! marked), tables (rows above a limit flagged) and preformatted text —
-//! drawings (SVG written into the page) —
+//! drawings (SVG written into the page), page breaks (a sheet per
+//! structure) —
 //! written as **one HTML page with no external resources** (styles inline,
 //! no scripts, no image files, no fonts), printed or saved as PDF by any web
 //! browser (headings kept with what follows, table headers repeated on
@@ -44,7 +45,9 @@ pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-s
 caption{text-align:left;font-weight:bold;padding:2px 0}\
 figure{margin:4px 0 10px;break-inside:avoid}figure svg{max-width:100%;height:auto;display:block}\
 figcaption{font-size:8.5pt;color:#555}\
-@media print{thead{display:table-header-group}h3{break-after:avoid}}";
+hr.page{border:0;border-top:1px dashed #999;margin:18px 0}\
+@media print{thead{display:table-header-group}h3{break-after:avoid}\
+hr.page{break-after:page;border:0;margin:0}}";
 
 /// HTML-escaped `s`.
 pub fn esc(s: &str) -> String {
@@ -214,6 +217,9 @@ pub enum Block {
         /// Under it.
         caption: String,
     },
+    /// A new printed page: what follows starts on it (a sheet per
+    /// structure); on screen a dashed rule.
+    PageBreak,
 }
 
 /// A printable document.
@@ -276,6 +282,11 @@ impl Document {
         });
     }
 
+    /// Starts a new printed page ([`Block::PageBreak`]).
+    pub fn page_break(&mut self) {
+        self.blocks.push(Block::PageBreak);
+    }
+
     /// Adds a table.
     pub fn table(&mut self, table: Table) {
         self.blocks.push(Block::Table(table));
@@ -320,6 +331,7 @@ impl Document {
                     }
                     h.push_str("</figure>\n");
                 }
+                Block::PageBreak => h.push_str("<hr class=\"page\">\n"),
             }
         }
         h.push_str("</body></html>\n");
@@ -374,7 +386,10 @@ mod tests {
             "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"2\"/></svg>".into(),
             "A <drawing>",
         );
+        d.page_break();
         let h = d.html();
+        assert!(h.contains("<hr class=\"page\">"));
+        assert!(h.contains("hr.page{break-after:page"));
         assert!(h.starts_with("<!DOCTYPE html>"));
         assert!(h.contains("Line summary — Example &lt;line&gt;"));
         assert!(h.contains(WARNING));
