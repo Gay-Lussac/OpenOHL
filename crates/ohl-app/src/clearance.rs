@@ -429,7 +429,10 @@ fn wire_selection(w: &Wire) -> Selection {
 }
 
 /// What the envelope is kept by: the rule, the measure, the wire and the
-/// other wire.
+/// other wire. The rule by its index in the whole rule list: a
+/// calculation group's list ([`ohl_clearance::calculation::only`]) keeps
+/// every rule in its place, so two groups' rules never share an index
+/// and a finding never hides another rule's.
 type Key = (usize, &'static str, String, Option<String>);
 
 /// The findings of one result (vertical and radial) at position `case`
@@ -1554,13 +1557,17 @@ fn add_surroundings(
     ground: Option<&Terrain>,
     surfaces: &[(String, &Terrain)],
 ) {
-    let mut mine: Vec<&mut Finding> = found
-        .values_mut()
-        .filter(|f| states.contains(&f.state) && f.cut.is_some())
+    // With its rule's index (the key's), not its name: names need not be
+    // unique (a Vertical clearances row writes a point rule and a ground
+    // rule of one name, the ground rule alone with a surface).
+    let mut mine: Vec<(usize, &mut Finding)> = found
+        .iter_mut()
+        .filter(|(_, f)| states.contains(&f.state) && f.cut.is_some())
+        .map(|(key, f)| (key.0, f))
         .collect();
-    mine.sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
+    mine.sort_by(|(_, a), (_, b)| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
     let mut index: BTreeMap<usize, ohl_clearance::wire_cut::WireIndex<'_>> = BTreeMap::new();
-    for (n, f) in mine.into_iter().enumerate() {
+    for (n, (rule, f)) in mine.into_iter().enumerate() {
         if n >= ohl_clearance::zone_cut::MAX_CUTS {
             f.cut = None;
             continue;
@@ -1578,8 +1585,7 @@ fn add_surroundings(
                 .add_wires(cut);
         }
         let surface = rules
-            .iter()
-            .find(|r| r.name == f.rule)
+            .get(rule)
             .and_then(|r| r.surface.as_deref())
             .and_then(|name| surfaces.iter().find(|(n, _)| n == name).map(|(_, t)| *t));
         if let Some(t) = surface.or(ground) {
