@@ -235,3 +235,92 @@ fn the_view_shows_the_snapped_cursor_and_what_would_be_placed() {
     assert!(r.station.is_none() && r.view3d.station_hover.is_none());
     assert!(r.view3d.ghost.is_empty());
 }
+
+/// Move by station: a structure clicked with the tool (or Move by
+/// station… on its menu) opens the window on it, at its own station and
+/// offset; moved along the alignment its points and wire points go with
+/// it, as one step; one tied to an alignment point is untied, the point
+/// and the alignment staying where they are; onto another structure it
+/// is refused.
+#[test]
+fn move_by_station_moves_a_structure_along_the_alignment() {
+    let model = synthetic_project("station-place-move");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let (wires, n) = {
+        let r = harness.state_mut().ready().unwrap();
+        r.use_tool_as(Tool::Station, Selection::Structure("T2".into()), true);
+        let w = r.station.as_ref().expect("the window open");
+        assert_eq!(w.mode, Mode::Move);
+        assert_eq!(w.title(), "Move T2 by station");
+        assert!(close(w.station, 310.0) && close(w.offset, 0.0), "{w:?}");
+        let s = r.model.stored_line().unwrap().structure("T2").unwrap();
+        let wires: Vec<[f64; 3]> = s.wires.iter().map(|w| w.position).collect();
+        (wires, r.model.line.structures.len())
+    };
+    harness.run();
+    harness.get_by_label("Move T2");
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.station.as_mut().unwrap().station = 400.0;
+        r.station.as_mut().unwrap().turn = Turn::Kept;
+    }
+    harness.run();
+    harness.get_by_label("Move").click();
+    harness.run();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.station.is_none(), "{:?}", r.status);
+        let l = r.model.stored_line().unwrap();
+        let s = l.structure("T2").unwrap();
+        assert!(
+            close(s.position[0], 400.0) && close(s.position[1], 0.0),
+            "{s:?}"
+        );
+        assert!(close(s.orientation_deg, -90.0));
+        assert!(!wires.is_empty());
+        for (w, before) in s.wires.iter().zip(&wires) {
+            assert!(close(w.position[0], before[0] + 90.0), "{w:?}");
+        }
+        assert_eq!(r.model.line.structures.len(), n);
+        assert!(r.perform(crate::edit::Action::Undo));
+        let s = r.model.stored_line().unwrap().structure("T2").unwrap();
+        assert!(close(s.position[0], 310.0));
+    }
+    // T3 stands on P2 (tied): moved off it, untied; P2 stays.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.station = None;
+        r.use_tool_as(Tool::Station, Selection::Structure("T3".into()), true);
+        let w = r.station.as_mut().unwrap();
+        assert!(close(w.station, 640.0), "{w:?}");
+        w.station = 700.0;
+        assert_eq!(w.untied(&r.model).as_deref(), Some("P2"));
+        let (what, c) = w.command(&r.model).unwrap();
+        assert!(what.contains("untied from alignment point P2"), "{what}");
+        assert!(r.perform(crate::edit::Action::Command { what, command: c }));
+        let l = r.model.stored_line().unwrap();
+        let p2 = l.alignment_point("P2").unwrap();
+        assert_eq!(p2.structure, None);
+        assert_eq!([p2.position[0], p2.position[1]], [640.0, 0.0]);
+        let t3 = l.structure("T3").unwrap();
+        assert!(
+            close((t3.position[0] - 640.0).hypot(t3.position[1]), 60.0) && t3.position[1] > 0.0,
+            "{t3:?}"
+        );
+        // One step back: on P2 again, tied.
+        assert!(r.perform(crate::edit::Action::Undo));
+        let l = r.model.stored_line().unwrap();
+        assert_eq!(
+            l.alignment_point("P2").unwrap().structure.as_deref(),
+            Some("T3")
+        );
+    }
+    // Onto T1: refused.
+    let r = harness.state_mut().ready().unwrap();
+    r.station.as_mut().unwrap().station = 0.0;
+    let e = r.station.as_ref().unwrap().command(&r.model).unwrap_err();
+    assert!(e.contains("T1 stands there"), "{e}");
+}

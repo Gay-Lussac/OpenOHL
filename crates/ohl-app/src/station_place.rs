@@ -46,6 +46,8 @@ const GHOST_POINTS: usize = 100_000;
 pub enum Mode {
     /// A new structure at the station.
     New,
+    /// The structure chosen moved to the station.
+    Move,
 }
 
 /// How the structure is turned.
@@ -57,6 +59,8 @@ pub enum Turn {
     /// Its right (the cross-arms) at the angle typed, counter-clockwise
     /// from east.
     Given,
+    /// As the structure chosen stands (Move).
+    Kept,
 }
 
 /// The Place by station window.
@@ -64,6 +68,8 @@ pub enum Turn {
 pub struct StationWindow {
     /// What it does.
     pub mode: Mode,
+    /// The structure moved (chosen by a click on it).
+    pub structure: Option<String>,
     /// The alignment the station is on.
     pub alignment: String,
     /// The station, as the distance from the alignment's first point
@@ -166,7 +172,7 @@ fn along(view: &AlignmentView, station: f64) -> Option<(f64, bool)> {
 }
 
 /// Where a structure goes at `station` and `offset` on `view`, turned by
-/// `turn` (`angle`: the angle typed): the station kept within the
+/// `turn` (`angle`: the angle typed, or kept): the station kept within the
 /// alignment; at an alignment point (within [`ON_POINT`], no offset) on
 /// the point itself.
 pub fn place_at(
@@ -212,7 +218,7 @@ pub fn place_at(
         on_ground: ground.is_some(),
         orientation_deg: match turn {
             Turn::Along => along_deg,
-            Turn::Given => angle,
+            Turn::Given | Turn::Kept => angle,
         },
         point,
         angle_point,
@@ -365,6 +371,7 @@ impl StationWindow {
         let form = crate::editors::StructureForm::new_at(model, at);
         Self {
             mode: Mode::New,
+            structure: None,
             alignment,
             station,
             station_error: None,
@@ -379,6 +386,40 @@ impl StationWindow {
         }
     }
 
+    /// Structure `id` moved by station: on the alignment it stands on
+    /// (else the nearest), at its own station and offset, turned along
+    /// the alignment.
+    pub fn of_structure(model: &Model, id: &str) -> Option<Self> {
+        let mut w = Self::new(model, None);
+        w.pick(model, id)?;
+        w.mode = Mode::Move;
+        Some(w)
+    }
+
+    /// Takes structure `id` (a click on it): the one moved; moving, from
+    /// where it stands (its alignment, station and offset, not snapped).
+    pub fn pick(&mut self, model: &Model, id: &str) -> Option<()> {
+        let s = model.line.structure(id)?;
+        self.structure = Some(id.to_owned());
+        if self.mode == Mode::New {
+            self.mode = Mode::Move;
+        }
+        if self.mode == Mode::Move {
+            let views = model.alignment_views();
+            let view = views
+                .iter()
+                .filter(|v| v.alignment.len() > 1)
+                .find(|v| v.structures.iter().any(|x| x == id) && !v.is_away(id))
+                .or_else(|| nearest(&views, s.position))?;
+            let (station, offset) = route::project(&route::positions(&view.alignment), s.position);
+            self.alignment.clone_from(&view.id);
+            self.station = station;
+            self.offset = offset;
+            self.station_error = None;
+        }
+        Some(())
+    }
+
     /// Takes the station and offset of `hover` (a click in the 3D view).
     pub fn take(&mut self, hover: &Hover) {
         self.alignment.clone_from(&hover.alignment);
@@ -389,8 +430,9 @@ impl StationWindow {
 
     /// Its title.
     pub fn title(&self) -> String {
-        match self.mode {
-            Mode::New => "Place by station".into(),
+        match (self.mode, &self.structure) {
+            (Mode::Move, Some(id)) => format!("Move {id} by station"),
+            _ => "Place by station".into(),
         }
     }
 
@@ -414,18 +456,57 @@ impl StationWindow {
         }
         let views = model.alignment_views();
         let view = self.view(&views)?;
-        let place = place_at(
-            model,
-            view,
-            self.station,
-            self.offset,
-            self.turn,
-            self.angle_deg,
-        );
-        if let Some(other) = standing_at(&model.line, place.position, None) {
+        let moved = self.moved(model)?;
+        let (turn, angle) = match (self.turn, moved) {
+            (Turn::Kept, Some(s)) => (Turn::Given, s.orientation_deg),
+            (Turn::Kept, None) => (Turn::Along, 0.0),
+            (t, _) => (t, self.angle_deg),
+        };
+        let place = place_at(model, view, self.station, self.offset, turn, angle);
+        let but = moved.map(|s| s.id.as_str());
+        if let Some(other) = standing_at(&model.line, place.position, but) {
             return Err(format!("{other} stands there (within {SAME_PLACE} m)"));
         }
         Ok(vec![place])
+    }
+
+    /// The structure moved (Move): none for a new one; refused when it is
+    /// not chosen or no longer there.
+    fn moved<'m>(&self, model: &'m Model) -> Result<Option<&'m Structure>, String> {
+        if self.mode == Mode::New {
+            return Ok(None);
+        }
+        let id = self
+            .structure
+            .as_deref()
+            .ok_or("click the structure in the 3D view")?;
+        model
+            .line
+            .structure(id)
+            .map(Some)
+            .ok_or_else(|| format!("no structure {id}"))
+    }
+
+    /// The alignment point the structure moved is tied to: (alignment,
+    /// index there, point id).
+    fn tied(&self, model: &Model) -> Option<(String, usize, String)> {
+        let id = self.structure.as_deref()?;
+        crate::editors::alignment_points(&model.line)
+            .into_iter()
+            .find(|p| p.3.as_deref() == Some(id))
+            .map(|p| (p.0, p.1, p.4))
+    }
+
+    /// Whether the move unties the structure from its alignment point
+    /// (moved off it): that point's id.
+    pub fn untied(&self, model: &Model) -> Option<String> {
+        if self.mode != Mode::Move {
+            return None;
+        }
+        let (_, _, point) = self.tied(model)?;
+        let places = self.places(model).ok()?;
+        let place = places.first()?;
+        (place.point.as_ref().map(|p| &p.0) != Some(&point)).then_some(point)
     }
 
     /// Its command: what it does in words and the command (one step).
@@ -437,6 +518,9 @@ impl StationWindow {
         let view = self.view(&views)?;
         let places = self.places(model)?;
         let place = places.first().ok_or("nothing to place")?;
+        if self.mode == Mode::Move {
+            return self.move_command(model, stored, view, place);
+        }
         let id = self.id.trim().to_owned();
         if id.is_empty() {
             return Err("the structure needs an id".into());
@@ -467,6 +551,70 @@ impl StationWindow {
             ));
         }
         Ok((what, commands.remove(0)))
+    }
+
+    /// Move: the structure to `place` as one command — its own points,
+    /// strings and wire points with it (the wires on them follow), turned
+    /// about its base when its orientation changes; tied to the alignment
+    /// point it lands on (when free), untied from the one it leaves (that
+    /// point stays where it is: the alignment does not move with it).
+    fn move_command(
+        &self,
+        model: &Model,
+        stored: &Line,
+        view: &AlignmentView,
+        place: &Place,
+    ) -> Result<(String, Command), String> {
+        let id = self
+            .structure
+            .clone()
+            .ok_or("click the structure in the 3D view")?;
+        let mut f = crate::editors::StructureForm::of(model, &id)
+            .ok_or_else(|| format!("no structure {id}"))?;
+        f.position = place.position;
+        f.orientation_deg = place.orientation_deg;
+        f.on_alignment = match &place.point {
+            Some((_, k, under)) if under.as_deref().is_none_or(|u| u == id) => {
+                Some((view.id.clone(), *k))
+            }
+            _ => None,
+        };
+        if f.routes.is_empty() {
+            f.routes = routes_at(view, place.offset);
+        }
+        let (_, put) = f.command(Some(stored))?;
+        let mut commands = Vec::new();
+        let untied = self.untied(model);
+        if let (Some(_), Some((alignment, index, _))) = (&untied, self.tied(model)) {
+            commands.push(Command::DetachAlignmentPoint {
+                route: alignment,
+                index,
+            });
+        }
+        match put {
+            Command::Batch { commands: c } => commands.extend(c),
+            c => commands.push(c),
+        }
+        let mut what = format!(
+            "moved {id} to station {} of {}, {}",
+            crate::stations::text(&view.stationing, place.station),
+            view.id,
+            offset_text(place.offset)
+        );
+        if let Some(p) = &place.point
+            && f.on_alignment.is_some()
+        {
+            what.push_str(&format!(", on alignment point {}", p.0));
+        }
+        if let Some(p) = untied {
+            what.push_str(&format!(" (untied from alignment point {p}, which stays)"));
+        }
+        let command = if commands.len() == 1 {
+            commands.remove(0)
+        } else {
+            Command::Batch { commands }
+        };
+        Ok((what, command))
     }
 
     /// What it would place, drawn where it goes (display only): each
@@ -505,6 +653,17 @@ impl StationWindow {
     /// The structure's outline in its own axes (base at 0): its type's
     /// stick drawing as placed.
     fn outline(&self, model: &Model) -> Vec<Vec<[f64; 3]>> {
+        // The structure moved: its drawing as it stands, in its axes.
+        if let Ok(Some(s)) = self.moved(model) {
+            let local = |p: &[f64; 3]| {
+                ohl_structures::structures::to_local(s.position, s.orientation_deg, *p)
+            };
+            return s
+                .members
+                .iter()
+                .map(|l| l.iter().map(local).collect())
+                .collect();
+        }
         let Some((types, insulators)) = &model.types else {
             return Vec::new();
         };
@@ -548,6 +707,7 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
          Edit › Undo takes it back.",
         Tool::Station,
     );
+    mode_row(ui, w, model);
     egui::Grid::new("station-place-grid")
         .num_columns(2)
         .show(ui, |ui| {
@@ -616,17 +776,19 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
                 ui.label(egui::RichText::new("+ right, − left").weak());
             });
             ui.end_row();
-            ui.label("Id");
-            ui.add(egui::TextEdit::singleline(&mut w.id).desired_width(140.0));
-            ui.end_row();
-            crate::tool_ui::label(
-                ui,
-                "Type",
-                "A structure type of the library: its points, strings and wire points come \
-                 with it (none: a structure without a type, its points given later)",
-            );
-            type_choice(ui, w, model);
-            ui.end_row();
+            if w.mode == Mode::New {
+                ui.label("Id");
+                ui.add(egui::TextEdit::singleline(&mut w.id).desired_width(140.0));
+                ui.end_row();
+                crate::tool_ui::label(
+                    ui,
+                    "Type",
+                    "A structure type of the library: its points, strings and wire points \
+                     come with it (none: a structure without a type, its points given later)",
+                );
+                type_choice(ui, w, model);
+                ui.end_row();
+            }
             crate::tool_ui::label(
                 ui,
                 "Orientation",
@@ -636,6 +798,11 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
             );
             ui.horizontal(|ui| {
                 ui.radio_value(&mut w.turn, Turn::Along, "along the alignment");
+                if w.mode != Mode::New {
+                    ui.radio_value(&mut w.turn, Turn::Kept, "as it stands");
+                } else if w.turn == Turn::Kept {
+                    w.turn = Turn::Along;
+                }
                 ui.radio_value(&mut w.turn, Turn::Given, "given");
                 ui.add_enabled(
                     w.turn == Turn::Given,
@@ -672,17 +839,60 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
     {
         ui.label(where_text(p));
     }
+    if let Some(point) = w.untied(model) {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            format!(
+                "It stands on alignment point {point} (tied): moved off it, it is untied — the \
+                 point stays, the alignment does not move."
+            ),
+        );
+    }
     if let Err(e) = &made {
         ui.colored_label(ui.visuals().error_fg_color, e);
     } else if let Some(e) = &w.refused {
         ui.colored_label(ui.visuals().error_fg_color, format!("Not placed: {e}"));
     }
     let why = made.as_ref().err().map(String::as_str);
-    match crate::tool_ui::buttons(ui, "Place", made.is_ok(), why, crate::tool_ui::Keys::Both) {
+    let action = match w.mode {
+        Mode::New => "Place",
+        Mode::Move => "Move",
+    };
+    match crate::tool_ui::buttons(ui, action, made.is_ok(), why, crate::tool_ui::Keys::Both) {
         Some(crate::tool_ui::Pressed::Action) => Out::Apply,
         Some(crate::tool_ui::Pressed::Cancel) => Out::Cancel,
         None => Out::None,
     }
+}
+
+/// What the window does: a new structure, or the structure chosen
+/// moved (greyed until one is clicked).
+fn mode_row(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
+    let picked = w
+        .structure
+        .clone()
+        .filter(|id| model.line.structure(id).is_some());
+    ui.horizontal(|ui| {
+        let before = w.mode;
+        ui.radio_value(&mut w.mode, Mode::New, "New structure");
+        let none = "Click a structure in the 3D view with this tool, or right-click it: Move \
+                    by station…";
+        ui.add_enabled_ui(picked.is_some(), |ui| {
+            ui.radio_value(
+                &mut w.mode,
+                Mode::Move,
+                format!("Move {}", picked.as_deref().unwrap_or("a structure")),
+            )
+            .on_disabled_hover_text(none);
+        });
+        // Moving: from where it stands.
+        if w.mode == Mode::Move
+            && before != Mode::Move
+            && let Some(id) = &picked
+        {
+            w.pick(model, id);
+        }
+    });
 }
 
 /// Where a place is, in words: its coordinates, its base, its point.
