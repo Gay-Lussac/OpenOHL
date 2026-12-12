@@ -381,3 +381,82 @@ fn a_replica_follows_by_rows() {
     let rows = s.rows_against(&stale.held(), &e);
     assert!(rows.puts.is_empty() && rows.deletes.is_empty());
 }
+
+/// Puts a copy of `T3`, `T6` and `T7` shifted by `dx` m east and 30 m north (structures
+/// `{p}1`–`{p}3`, on no route) and a section `{p}S` over them, as S3.
+fn beside(s: &mut Session, p: &str, dx: f64) {
+    let line = s.line().clone();
+    let mut commands = Vec::new();
+    for (i, t) in ["T3", "T6", "T7"].iter().enumerate() {
+        let mut x = line.structure(t).unwrap().clone();
+        x.id = format!("{p}{}", i + 1);
+        x.position[0] += dx;
+        x.position[1] += 30.0;
+        commands.push(Command::Put {
+            kind: Kind::Structure,
+            id: x.id.clone(),
+            value: serde_json::to_value(&x).unwrap(),
+            ord: None,
+        });
+    }
+    let mut sec = line.sections.iter().find(|x| x.id == "S3").unwrap().clone();
+    sec.id = format!("{p}S");
+    for (i, q) in sec.points.iter_mut().enumerate() {
+        q.structure = format!("{p}{}", i + 1);
+    }
+    sec.span_points.clear();
+    commands.push(Command::Put {
+        kind: Kind::Section,
+        id: sec.id.clone(),
+        value: serde_json::to_value(&sec).unwrap(),
+        ord: None,
+    });
+    s.apply("ana", Command::Batch { commands }).unwrap();
+}
+
+#[test]
+fn the_perimeter_takes_in_other_sections_whole_read_only() {
+    let (_d, mut s) = whole("perimeter");
+    // Beside the branch route (T3–T7, x = 640 m): a section 60 m off it,
+    // another 400 m off (main's spans run along y = 0…108 m).
+    beside(&mut s, "P", 60.0);
+    beside(&mut s, "Q", 400.0);
+    let picks = [Pick::Route {
+        route: "branch".into(),
+    }];
+    let e = s.pick_extent(&picks).unwrap();
+    sound(&mut s, &e);
+    let near = (Kind::Section, "PS".to_owned());
+    assert!(e.keep.contains(&near) && e.near.contains(&near));
+    assert!(!e.wanted.contains(&near), "read-only");
+    for t in ["P1", "P2", "P3"] {
+        assert!(e.near.contains(&(Kind::Structure, t.to_owned())), "{t}");
+    }
+    assert!(!e.keep.contains(&(Kind::Section, "QS".to_owned())));
+    assert_eq!(e.summary.perimeter_m, crate::working_set::PERIMETER_M);
+    assert!(e.summary.perimeter_sections >= 1);
+    assert!(e.near.iter().all(|k| e.keep.contains(k)));
+    // The route met: main, through T3 (read-only, its own route object).
+    assert_eq!(e.summary.met, ["main"]);
+    assert!(e.keep.contains(&(Kind::Route, "main".to_owned())));
+    // Without a perimeter: the context of before.
+    let none = s.extent_within(&picks, 0.0);
+    assert!(none.near.is_empty() && !none.keep.contains(&near));
+    assert_eq!(none.keep.len() + e.near.len(), e.keep.len());
+    assert_eq!(none.wanted, e.wanted);
+    // A larger one: the far section too.
+    let far = s.pick_extent_within(&picks, 500.0).unwrap();
+    sound(&mut s, &far);
+    assert!(far.near.contains(&(Kind::Section, "QS".to_owned())));
+    // The whole scan gives the same.
+    s.whole_scan = true;
+    assert_eq!(s.pick_extent(&picks).unwrap(), e);
+    s.whole_scan = false;
+    // A change bringing a section near: seen by its bounds.
+    let b = e.summary.bounds.unwrap();
+    let grown = [b[0] - 100.0, b[1] - 100.0, b[2] + 100.0, b[3] + 100.0];
+    let q: BTreeSet<(Kind, String)> = [(Kind::Structure, "Q2".to_owned())].into();
+    assert!(!s.changes_near(&q, grown));
+    let p: BTreeSet<(Kind, String)> = [(Kind::Structure, "P2".to_owned())].into();
+    assert!(s.changes_near(&p, grown));
+}

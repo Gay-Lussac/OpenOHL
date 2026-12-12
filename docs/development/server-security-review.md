@@ -303,6 +303,39 @@ unit, so they never disagree. A route a branch only reaches has no grant
 on it until the branch is widened (question 39). A checker reviews on a
 branch only with a grant there (question 38).
 
+## Exported files coming back as branches (O17, C4, 2026-12-12)
+
+*In active development, not approved yet.* A new path accepts a file:
+an exported project file sent whole (`import_branches`, base64 inside
+the protocol's message — the message size limit and the large-message
+budget apply) or named on the command line by an admin hosting the
+network (`ohl network import-branches`). The file is written under the
+server's own folder with a random name, opened read-only, and removed
+after. Tests: `crates/ohl-server/src/back_tests.rs` (a scenario through
+the command line's path and the protocol; a property over random edits
+and rights taken away between the export and the return: a line comes
+back only if every object it changes may be changed by its user on the
+branch, else nothing of it is kept) and `schema_11_brought_to_12`
+(`ohl-store-pg`).
+
+| Threat | Rule | Where |
+|---|---|---|
+| A file made elsewhere imported as the network's work | refused whole unless its `network.offline` names an export recorded on this network, for this model and base | `network_back.rs` `import_branches` |
+| Another user's export brought back | refused whole: only its exporter brings it back | `import_branches` |
+| A forged file's objects beyond its export | its changes found against the export's recorded tree (`offline_changes`), never read from the file's own claims; read-only objects changed ignored and listed | `ohl_session::offline`, `network_back.rs` `sort` |
+| Work beyond the user's rights now | the branch made and its changes applied as the importing user through the server's one function (R4's rights on the branch); refused: the branch and its record deleted, nothing kept | `network.rs` `apply`, `line_back` |
+| Library files forced in | library changes left out of the branch and listed (an addition goes through a library request) | `sort` |
+| An id of the model overwritten by an added object | renamed `BRANCH-id` (what refers to it following) before it is applied; ids of other kinds refuse the line | `renamed_changes` |
+| The same work brought back twice | the export's record keeps each head brought back; a second time refused, naming its branch | `ohl_store_pg::offline` `note_brought_back` |
+| A plugin's data the network does not allow | the plugin gate as for a bundle | `plugin_gate::bundle_refusal` |
+| An import not traced | every import in the audit (`import branches`), every refused line as `refused` | `import_branches` |
+
+**Accepted**: the list of renamed objects names the model's id the
+added object clashed with; that id may belong to a part its user may
+not see (only that an object exists under it is said, nothing of it) —
+question 36. A rename is made on a scratch copy of the file in the
+server's folder (removed after).
+
 ## Not reviewed here
 
 The desktop applications, the plugins' sandbox (ADR-0003, its own

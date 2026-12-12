@@ -924,6 +924,8 @@ fn schema_5_brought_to_6() {
         },
         reach: 500.0,
         brought_back: Vec::new(),
+        route_revisions: [("main".to_owned(), "r".repeat(64))].into(),
+        perimeter: 100.0,
     };
     net.record_offline_export(&e).unwrap();
     let found = net.offline_export(&"e".repeat(64)).unwrap().unwrap();
@@ -1100,4 +1102,67 @@ fn schema_10_brought_to_11() {
     // No record: no branch.
     store.delete_meta("route_branches").unwrap();
     assert!(rows(&url).is_empty());
+}
+
+/// O17, C4: a network of schema 11 (as the main of 2026-12-11 made it)
+/// with an offline export recorded, brought to 12: the export reads with
+/// no route revisions and no perimeter; a new export keeps both.
+#[test]
+fn schema_11_brought_to_12() {
+    let Some(cluster) = Cluster::start("schema11") else {
+        return;
+    };
+    cluster.create_db("old");
+    let url = cluster.url("old");
+    let spec = r#"{"model":"A","picks":[{"pick":"route","route":"R1"}]}"#;
+    {
+        let mut c = postgres::Client::connect(&url, postgres::NoTls).unwrap();
+        c.batch_execute(
+            "CREATE TABLE net_schema (version integer PRIMARY KEY,
+                 time timestamptz NOT NULL DEFAULT clock_timestamp(), note text NOT NULL)",
+        )
+        .unwrap();
+        for (version, note, sql) in &ohl_store_pg::schema::MIGRATIONS[..11] {
+            c.batch_execute(sql).unwrap();
+            c.execute(
+                "INSERT INTO net_schema (version, note) VALUES ($1, $2)",
+                &[version, note],
+            )
+            .unwrap();
+        }
+        c.batch_execute(
+            "INSERT INTO line (id, name) VALUES ('A', 'a');
+             INSERT INTO net_user (name, display) VALUES ('ana', 'ana');",
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO offline_export (id, line_id, user_name, base, export, tree, wanted,
+                 routes, spec, reach)
+             VALUES (7, 'A', 'ana', 'b0', 'e0', 't0', '[]', '[\"R1\"]', $1, 500)",
+            &[&spec],
+        )
+        .unwrap();
+    }
+    let (from, to) = Network::connect_as_is(&url)
+        .unwrap()
+        .migrate_now("ana", true)
+        .unwrap();
+    assert_eq!((from, to), (11, 12));
+    let net = Network::connect_writer(&url).unwrap();
+    let old = net.offline_export("e0").unwrap().unwrap();
+    assert_eq!((old.id, old.routes.clone()), (7, vec!["R1".to_owned()]));
+    assert!(old.route_revisions.is_empty());
+    assert_eq!(old.perimeter, 0.0);
+    let mut new = old.clone();
+    new.id = net.next_offline_export().unwrap();
+    new.export = "e1".into();
+    new.route_revisions = [("R1".to_owned(), "r1".to_owned())].into();
+    new.perimeter = 100.0;
+    net.record_offline_export(&new).unwrap();
+    let back = net.offline_export("e1").unwrap().unwrap();
+    assert_eq!(back.route_revisions, new.route_revisions);
+    assert_eq!(back.perimeter, 100.0);
+    // The perimeter setting: 100 m by default, never less.
+    assert_eq!(net.perimeter().unwrap(), 100.0);
+    assert!(net.set_setting("ana", "perimeter_m", "99").is_err());
 }

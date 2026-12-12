@@ -15,7 +15,7 @@
 //! (`YYYY-MM-DDTHH:MM:SS.sssZ`, [`TIME`]).
 
 /// The newest schema this build knows.
-pub const SCHEMA: i32 = 11;
+pub const SCHEMA: i32 = 12;
 
 /// A time column as the project file writes it.
 pub const TIME: &str = "ohl_time";
@@ -554,6 +554,19 @@ INSERT INTO route_branch_route (line_id, branch, route, base, merged)
          COALESCE(b.value->'merged', '[]'::jsonb) ? (r.value #>> '{}')
   FROM line_meta m, jsonb_each(m.value::jsonb) b, jsonb_array_elements(b.value->'covered') r
   WHERE m.key = 'route_branches';
+"#,
+    ),
+    (
+        12,
+        "exports of chosen routes and the work coming back (C4 of the one country-wide model, \
+         2026-12-12)",
+        r#"
+-- An export's record (O17's C4): the route revisions of its routes at its
+-- base (route -> route revision: the bases of the branches its work comes
+-- back as) and the perimeter its context was taken within, m (0: none or
+-- left out; exports of before: 0).
+ALTER TABLE offline_export ADD COLUMN route_revisions text NOT NULL DEFAULT '{}';
+ALTER TABLE offline_export ADD COLUMN perimeter double precision NOT NULL DEFAULT 0;
 "#,
     ),
 ];

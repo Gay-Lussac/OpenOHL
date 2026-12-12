@@ -78,6 +78,10 @@ mod scoped;
 // authority's models and tile index).
 #[path = "network_offline.rs"]
 mod offline;
+// O17's C4: an exported file brought back as branches over routes (a
+// child module, as `offline`).
+#[path = "network_back.rs"]
+mod back;
 // Phase 13 (decided 2026-11-20: phase 10's question 1): the checks'
 // worker thread (a child module: it takes its snapshot of the
 // authority's models and tile index).
@@ -508,10 +512,18 @@ struct Ws {
     /// do not say which objects they changed (a library file, a merge),
     /// the rows that differ.
     sent: BTreeMap<(Kind, String), u64>,
+    /// Its perimeter, m (O17's C4: the network's, or 0 when its user may
+    /// not see all that it takes in — left out whole, counted).
+    perimeter: f64,
 }
 
 impl Ws {
-    fn new(spec: WorkingSetSpec, extent: Extent, users: BTreeMap<String, Vec<User>>) -> Self {
+    fn new(
+        spec: WorkingSetSpec,
+        extent: Extent,
+        users: BTreeMap<String, Vec<User>>,
+        perimeter: f64,
+    ) -> Self {
         let mut ws = Ws {
             spec,
             extent,
@@ -519,6 +531,7 @@ impl Ws {
             routes: BTreeSet::new(),
             area: false,
             sent: BTreeMap::new(),
+            perimeter,
         };
         ws.note_routes();
         ws
@@ -546,6 +559,9 @@ impl Ws {
             .iter()
             .map(|r| r.route.clone())
             .collect();
+        // The routes its perimeter meets are read-only neighbours, not its
+        // own (the rule on shared structures treats them as outside);
+        // their changes reach it through its perimeter's bounds.
         self.area = false;
         for p in &self.spec.picks {
             match p {
@@ -557,6 +573,15 @@ impl Ws {
                 Pick::Area { .. } => self.area = true,
             }
         }
+    }
+
+    /// Its bounds grown by its perimeter (none: no perimeter, or no
+    /// structure): a change of what lies within may bring a section into
+    /// it.
+    fn near_bounds(&self) -> Option<[f64; 4]> {
+        let b = self.extent.summary.bounds?;
+        let g = self.perimeter;
+        (g > 0.0).then_some([b[0] - g, b[1] - g, b[2] + g, b[3] + g])
     }
 }
 
@@ -1831,18 +1856,33 @@ impl NetHost {
         let ws = match &o.working_set {
             Some(spec) => {
                 let started = Instant::now();
+                // O17's C4: the network's perimeter around it.
+                let mut perimeter = self.net.perimeter().map_err(|e| e.to_string())?;
                 let m = self.models.get_mut(&spec.model).expect("checked");
                 let extent = m
                     .session
-                    .pick_extent(&spec.picks)
+                    .pick_extent_within(&spec.picks, perimeter)
                     .map_err(|e| e.to_string());
-                let extent = match extent {
+                let mut extent = match extent {
                     Ok(e) => e,
                     Err(e) => return Err(self.sanitise(&rights, &e)),
                 };
                 if let Err(why) = self.check_extent(&rights, &spec.model, &extent) {
                     self.audit_refused(user, &format!("working set on line {}", spec.model), &why);
                     return Err(why);
+                }
+                // What the perimeter alone takes in, when its user may not
+                // see all of it: left out whole (as an export's neighbours
+                // are), counted in the notes.
+                let hidden = self.hidden_near(&rights, &spec.model, &extent);
+                if hidden > 0 {
+                    perimeter = 0.0;
+                    let m = self.models.get_mut(&spec.model).expect("checked");
+                    extent = m.session.extent_within(&spec.picks, 0.0);
+                    extent.summary.notes.push(format!(
+                        "the perimeter's sections of other routes left out: {hidden} object(s) \
+                         you have no access to (checks near them are not all checked)"
+                    ));
                 }
                 let m = self.models.get_mut(&spec.model).expect("checked");
                 let users = m.session.extent_users(&extent);
@@ -1852,7 +1892,7 @@ impl NetHost {
                     &mut self.stats.replica_ms,
                     started.elapsed().as_secs_f64() * 1e3,
                 );
-                let mut ws = Ws::new(spec.clone(), extent, users);
+                let mut ws = Ws::new(spec.clone(), extent, users, perimeter);
                 ws.sent = sent;
                 Some(ws)
             }
@@ -1956,6 +1996,22 @@ impl NetHost {
     /// Refuses a working set reaching what `rights` may not see (its
     /// objects and what its replica holds beside them); the refusal names
     /// none of them.
+    /// How many objects the perimeter alone takes into `extent` (of model
+    /// `code`) that `rights` may not see.
+    fn hidden_near(&mut self, rights: &UserRights, code: &str, extent: &Extent) -> usize {
+        if rights.sees_everything() {
+            return 0;
+        }
+        extent
+            .near
+            .iter()
+            .filter(|(k, id)| !self.visible(rights, code, *k, id))
+            .count()
+    }
+
+    /// Whether `rights` sees every object of `extent` of model `code`
+    /// (refused otherwise, naming nothing); what the perimeter alone takes
+    /// in is not asked here ([`Self::hidden_near`]).
     fn check_extent(
         &mut self,
         rights: &UserRights,
@@ -1967,6 +2023,9 @@ impl NetHost {
         }
         let mut hidden = 0usize;
         for (k, id) in extent.keep.iter().chain(&extent.wanted) {
+            if extent.near.contains(&(*k, id.clone())) {
+                continue;
+            }
             if !self.visible(rights, code, *k, id) {
                 hidden += 1;
             }
@@ -2152,7 +2211,12 @@ impl NetHost {
             let touches = all
                 || ws.area
                 || routes.iter().any(|r| ws.routes.contains(r))
-                || changed.iter().any(|k| ws.extent.keep.contains(k));
+                || changed.iter().any(|k| ws.extent.keep.contains(k))
+                || ws.near_bounds().is_some_and(|b| {
+                    self.models
+                        .get_mut(code)
+                        .is_some_and(|m| m.session.changes_near(changed, b))
+                });
             if !touches || !self.models.contains_key(code) {
                 if let Some(c) = self.clients.get_mut(&id) {
                     c.ws = Some(ws);
@@ -2161,7 +2225,7 @@ impl NetHost {
             }
             let (new, mut rows) = {
                 let m = self.models.get_mut(code).expect("checked");
-                let new = m.session.extent_of(&ws.spec.picks);
+                let new = m.session.extent_within(&ws.spec.picks, ws.perimeter);
                 let rows = if all {
                     m.session.rows_against(&ws.sent, &new)
                 } else {
@@ -2499,6 +2563,27 @@ impl NetHost {
                     .offline_import(user, &rights, *bundle, branch)
                     .map(Box::new);
                 ServerMsg::BundleImported {
+                    id,
+                    result: result.map_err(|e| self.sanitise(&rights, &e)),
+                }
+            }
+            NetAsk::Branches { id, name, file } => {
+                if self
+                    .clients
+                    .get(&client)
+                    .is_some_and(|c| c.see_as.is_some())
+                {
+                    return Err("seeing as another user: nothing is changed so".into());
+                }
+                // Phase 13: no name a client gave in a path.
+                let path = self.copies.join(format!("back-{}.ohl", random_code(16)));
+                let result = crate::base64::decode(&file)
+                    .map_err(|e| format!("the file: {e}"))
+                    .and_then(|bytes| std::fs::write(&path, bytes).map_err(|e| e.to_string()))
+                    .and_then(|()| self.import_branches(user, &rights, &path, &name))
+                    .map(Box::new);
+                offline::remove_project(&path);
+                ServerMsg::BranchesImported {
                     id,
                     result: result.map_err(|e| self.sanitise(&rights, &e)),
                 }
@@ -4989,6 +5074,14 @@ impl Host for NetHost {
                         crate::server::OfflineJob::Import { bundle, branch } => h
                             .offline_import(&user, &rights, *bundle, branch)
                             .and_then(|r| serde_json::to_value(r).map_err(|e| e.to_string())),
+                        crate::server::OfflineJob::ImportBranches { file } => {
+                            let name = file
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default();
+                            h.import_branches(&user, &rights, &file, &name)
+                                .and_then(|r| serde_json::to_value(r).map_err(|e| e.to_string()))
+                        }
                     }
                     .map_err(|e| h.sanitise(&rights, &e))
                 });

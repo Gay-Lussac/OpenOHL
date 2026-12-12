@@ -1373,6 +1373,19 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
     },
+    /// O17's C4: an exported file (an offline working set or an export of
+    /// chosen routes) brought back as new branches over its routes, one per
+    /// project line; answered with [`ServerMsg::BranchesImported`] of the
+    /// same id (additive, protocol 4 kept).
+    ImportBranches {
+        /// Chosen by the client.
+        id: u64,
+        /// The file's name (the branches are named after it; never a
+        /// path on the server).
+        name: String,
+        /// The project file, base64.
+        file: String,
+    },
     /// 2026-11-28 (OHL-Server, the admin app, [`admin`]): a question or an
     /// action of an admin app (a network's server; additive, protocol 3
     /// kept); answered once with [`ServerMsg::Admin`] of the same id.
@@ -1431,6 +1444,19 @@ pub struct OfflineExported {
     pub recorded_first: bool,
     /// Seconds on the server.
     pub seconds: f64,
+    /// O17's C4: its routes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes: Vec<String>,
+    /// O17's C4: its routes' revisions at the base, by route (recorded).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub route_revisions: std::collections::BTreeMap<String, String>,
+    /// O17's C4: the perimeter its context was taken within, m (0: none,
+    /// or left out because its user may not see all of it).
+    #[serde(default)]
+    pub perimeter_m: f64,
+    /// O17's C4: sections of other routes taken in by the perimeter.
+    #[serde(default)]
+    pub perimeter_sections: usize,
     /// Phase 14: objects of it, or within its reach, changed on the
     /// network after its content was taken, while it was written on the
     /// exports' thread (each once) — **not in it**: the file is the base
@@ -1452,6 +1478,70 @@ pub struct OfflineFile {
     pub report: OfflineExported,
     /// The project file, base64.
     pub file: String,
+}
+
+/// O17's C4: an exported file brought back as new branches over routes,
+/// one per project line of it ([`ClientMsg::ImportBranches`], `ohl
+/// network import-branches`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BranchesBack {
+    /// The model.
+    pub model: String,
+    /// The export's number.
+    pub export: i64,
+    /// Its routes (each branch covers them).
+    pub routes: Vec<String>,
+    /// Each project line of the file: the branch made, or why not.
+    pub lines: Vec<LineBack>,
+    /// Seconds on the server.
+    pub seconds: f64,
+}
+
+/// One project line of a file brought back ([`BranchesBack`]).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct LineBack {
+    /// The project line (branch) of the file.
+    pub line: String,
+    /// The branch over routes made for it (none: nothing of it came back).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// Why nothing of it came back (none: it came back, or it holds
+    /// nothing since the export).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
+    /// Nothing was committed on it since the export (nothing to bring).
+    #[serde(default)]
+    pub unchanged: bool,
+    /// Its revisions since the export.
+    pub revisions: usize,
+    /// Objects put and deleted on the branch.
+    pub puts: usize,
+    /// See `puts`.
+    pub deletes: usize,
+    /// Objects added on the desktop under an id the model has outside the
+    /// export, renamed `BRANCH-id` (what refers to them following): "kind
+    /// id → new id".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub renamed: Vec<String>,
+    /// Library files changed on the desktop, left out of the branch (an
+    /// addition is a library request): "kind/name".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub libraries_left_out: Vec<String>,
+    /// Read-only objects of the export (its context, the routes met)
+    /// changed in the file: not brought back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_only_ignored: Vec<String>,
+    /// Objects it changes that changed on main since the export (as the
+    /// user may see them): conflicts its merge asks to settle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<String>,
+    /// What the branch changes against main, by route (the routes it
+    /// changed; *What this branch changes* has the rest).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes_changed: Vec<String>,
+    /// The routes it reaches without covering them (shared towers).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routes_reached: Vec<String>,
 }
 
 /// What a bundle brought back did (phase 12).
@@ -1830,6 +1920,14 @@ pub enum ServerMsg {
         id: u64,
         /// What it did, or why not.
         result: Result<Box<BroughtBack>, String>,
+    },
+    /// O17's C4: a file brought back as branches, for
+    /// [`ClientMsg::ImportBranches`] of the same id.
+    BranchesImported {
+        /// The request's id.
+        id: u64,
+        /// What it did, or why not.
+        result: Result<Box<BranchesBack>, String>,
     },
     /// 2026-11-28 (OHL-Server, the admin app): the answer to
     /// [`ClientMsg::Admin`] of the same id.
@@ -2530,6 +2628,8 @@ pub fn random_code(n: usize) -> String {
 mod admin_cf_tests;
 #[cfg(all(test, feature = "network"))]
 mod admin_tests;
+#[cfg(all(test, feature = "network"))]
+mod back_tests;
 #[cfg(test)]
 mod hardening_tests;
 #[cfg(all(test, feature = "network"))]

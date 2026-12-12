@@ -385,6 +385,12 @@ pub(crate) enum NetAsk {
         bundle: Box<ohl_session::versions::Bundle>,
         branch: Option<String>,
     },
+    /// O17's C4: an exported file brought back as branches (base64).
+    Branches {
+        id: u64,
+        name: String,
+        file: String,
+    },
 }
 
 #[cfg_attr(not(feature = "network"), allow(dead_code))]
@@ -394,7 +400,10 @@ impl NetAsk {
     pub(crate) fn is_heavy(&self) -> bool {
         matches!(
             self,
-            NetAsk::Check { .. } | NetAsk::Export { .. } | NetAsk::Import { .. }
+            NetAsk::Check { .. }
+                | NetAsk::Export { .. }
+                | NetAsk::Import { .. }
+                | NetAsk::Branches { .. }
         )
     }
 }
@@ -421,6 +430,12 @@ pub enum OfflineJob {
         bundle: Box<ohl_session::versions::Bundle>,
         /// The branch's name.
         branch: Option<String>,
+    },
+    /// O17's C4: bring the exported project file `file` back as new
+    /// branches over its routes, one per project line.
+    ImportBranches {
+        /// The project file.
+        file: std::path::PathBuf,
     },
 }
 
@@ -2432,6 +2447,7 @@ pub(crate) async fn dispatch(
         | ClientMsg::Check { .. }
         | ClientMsg::ExportWorkingSet { .. }
         | ClientMsg::ImportBundle { .. }
+        | ClientMsg::ImportBranches { .. }
             if !pace.interest.take() =>
         {
             Some(ServerMsg::Notice {
@@ -2500,6 +2516,9 @@ pub(crate) async fn dispatch(
         }
         ClientMsg::ImportBundle { id, bundle, branch } => {
             net_ask(jobs, client, user, NetAsk::Import { id, bundle, branch }).await?
+        }
+        ClientMsg::ImportBranches { id, name, file } => {
+            net_ask(jobs, client, user, NetAsk::Branches { id, name, file }).await?
         }
         ClientMsg::Request { id, op, line } => {
             request(jobs, client, user, id, op, line, None).await?
