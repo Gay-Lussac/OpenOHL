@@ -5,7 +5,10 @@
 //! Plans & sheets › Reports… (roadmap O34): the line summary, the
 //! criteria report, the structure heights (part 1) and the clearance
 //! report (part 2: the last vertical or radial clearance check's findings
-//! with a cross-section at each) ([`ohl_reports`]) as one printable page,
+//! with a cross-section at each), the wire clearance and the internal
+//! clearance reports (part 3: the last runs of Checks › Wire clearances
+//! and Checks › Internal clearances, a cross-section or a view at each)
+//! ([`ohl_reports`]) as one printable page,
 //! their main table, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
 //! the footer with what it computes and about how long, a progress bar
 //! and Stop while it runs). The line is not changed.
@@ -72,16 +75,27 @@ pub enum Kind {
     Heights,
     /// The clearance report.
     Clearances,
+    /// The wire clearance report.
+    Wires,
+    /// The internal clearance report.
+    Internal,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 4] = [
+    pub const ALL: [Kind; 6] = [
         Kind::Summary,
         Kind::Criteria,
         Kind::Heights,
         Kind::Clearances,
+        Kind::Wires,
+        Kind::Internal,
     ];
+
+    /// Made from a check window's last run (not from the line as it is).
+    pub fn takes_a_check(self) -> bool {
+        matches!(self, Kind::Clearances | Kind::Wires | Kind::Internal)
+    }
 
     /// Its name.
     pub fn name(self) -> &'static str {
@@ -90,6 +104,8 @@ impl Kind {
             Kind::Criteria => "Criteria report",
             Kind::Heights => "Structure heights",
             Kind::Clearances => "Clearance report",
+            Kind::Wires => "Wire clearance report",
+            Kind::Internal => "Internal clearance report",
         }
     }
 
@@ -115,6 +131,17 @@ impl Kind {
                  clearances) with a cross-section drawn at each: the wires there in the \
                  finding's wind, the target, the ground, the required zone"
             }
+            Kind::Wires => {
+                "The findings of the last wire clearance check (Checks › Wire clearances: \
+                 between the wires, to other lines, the ground and points) with a cross-section \
+                 drawn at each: both wires of a pair in their case and wind, the wires there, \
+                 the ground, the required zone"
+            }
+            Kind::Internal => {
+                "The parts measured by the last internal clearance check (Checks › Internal \
+                 clearances) with a view to scale at the worst: the structure's members round \
+                 the part, the wires and strings in the row's case, the required distance"
+            }
         }
     }
 }
@@ -128,7 +155,9 @@ const REPORT_HELP: (&str, &str) = (
      THE SAFE SIDE. The line summary and the heights also go to KML (Google Earth, GIS; \
      WGS84) and to shapefiles (the line's coordinates); the criteria have no points. The \
      clearance report is made from the last run of the Vertical or Radial clearances window \
-     (Checks › Ground clearances): its findings as they are, and a cross-section at each.",
+     (Checks › Ground clearances), the wire clearance report from the last run of Checks › \
+     Wire clearances, the internal clearance report from the last run of Checks › Internal \
+     clearances: their findings as they are, and a cross-section or a view at each.",
 );
 
 /// *2 What it covers*' (?).
@@ -156,14 +185,24 @@ const OPTIONS_HELP: (&str, &str) = (
 /// ran (none: nothing).
 pub type LastCheck<'a> = (&'a Result<ZoneCheckResult, String>, Option<&'a str>);
 
-/// The clearance checks' last results the clearance report can take
-/// (Checks › Ground clearances).
+/// The clearance checks' last results the clearance reports can take
+/// (Checks › Ground clearances, Wire clearances, Internal clearances).
 #[derive(Default, Clone, Copy)]
 pub struct Checks<'a> {
     /// The Vertical clearances window's last run.
     pub vertical: Option<LastCheck<'a>>,
     /// The Radial clearances window's last run.
     pub radial: Option<LastCheck<'a>>,
+    /// The Clearances window's last run (wire clearances).
+    pub wires: Option<(
+        &'a Result<crate::clearance::Report, String>,
+        Option<&'a str>,
+    )>,
+    /// The Internal clearances window's last run.
+    pub internal: Option<(
+        &'a Result<crate::internal_clearances::Report, String>,
+        Option<&'a str>,
+    )>,
 }
 
 impl<'a> Checks<'a> {
@@ -347,6 +386,25 @@ impl ReportsWindow {
         {
             return Some(e);
         }
+        let last = |run: Option<Result<(), &String>>, what: &str, menu: &str| match run {
+            None => Some(format!("no {what} check run yet ({menu})")),
+            Some(Err(e)) => Some(format!("the last {what} check did not run: {e}")),
+            Some(Ok(())) => None,
+        };
+        if self.kind == Kind::Wires {
+            return last(
+                checks.wires.map(|(r, _)| r.as_ref().map(|_| ())),
+                "wire clearance",
+                "Checks › Wire clearances",
+            );
+        }
+        if self.kind == Kind::Internal {
+            return last(
+                checks.internal.map(|(r, _)| r.as_ref().map(|_| ())),
+                "internal clearance",
+                "Checks › Internal clearances",
+            );
+        }
         if self.kind == Kind::Clearances {
             let window = check_window(self.radial);
             return match checks.of(self.radial) {
@@ -365,9 +423,11 @@ impl ReportsWindow {
         if self.why_not(model, checks).is_some() {
             return;
         }
-        if self.kind == Kind::Clearances {
-            self.start_clearances(model, ctx, checks);
-            return;
+        match self.kind {
+            Kind::Clearances => return self.start_clearances(model, ctx, checks),
+            Kind::Wires => return self.start_wires(model, ctx, checks),
+            Kind::Internal => return self.start_internal(model, ctx, checks),
+            _ => {}
         }
         let kind = self.kind;
         let ids = self.sections(&model.line).unwrap_or_default();
@@ -504,7 +564,9 @@ impl ReportsWindow {
                         crs,
                     })
                 }
-                Kind::Clearances => Err("made by the clearance report's own start".into()),
+                Kind::Clearances | Kind::Wires | Kind::Internal => {
+                    Err("made by the clearance reports' own start".into())
+                }
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
@@ -649,14 +711,106 @@ impl ReportsWindow {
         });
     }
 
+    /// The wire clearance report of the Clearances window's last run, in
+    /// the background (its findings as they are, its cross-sections drawn).
+    fn start_wires(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        let Some((Ok(report), stale)) = checks.wires else {
+            return;
+        };
+        let findings: Vec<ohl_reports::wire_clearances::Finding> =
+            report.findings.iter().map(wire_finding).collect();
+        let rules = report.rules.clone();
+        let mut notes = report.neighbours.clone();
+        notes.extend(report.notes.iter().cloned());
+        let not_all = report.not_all_checked.clone();
+        let cases = report.cases_words();
+        let stale = stale.map(str::to_owned);
+        let line = model.line.clone();
+        let classes = class_names(model);
+        let title = ohl_reports::title_of(&line, "Line");
+        let date = ohl_drawing::today();
+        let n = findings.iter().filter(|f| f.cut.is_some()).count();
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = n;
+        self.job.run_units = n.max(1);
+        self.job.start_at(ctx, model.revision(), move || {
+            let inp = ohl_reports::wire_clearances::Inputs {
+                line: &line,
+                findings: &findings,
+                rules: &rules,
+                notes: &notes,
+                not_all_checked: &not_all,
+                classes: &classes,
+                cases: &cases,
+                source: "Checks › Wire clearances, its last run",
+            };
+            let rows = ohl_reports::wire_clearances::rows(&inp);
+            let mut not_safe = ohl_reports::wire_clearances::not_safe(&inp);
+            let mut document = ohl_reports::wire_clearances::document(&inp, &title, &date);
+            said_stale(&mut not_safe, &mut document, stale.as_deref(), "Wire");
+            let mut notes = ohl_reports::wire_clearances::definitions(&inp);
+            notes.extend(ohl_reports::wire_clearances::notes(&inp));
+            Ok(Made {
+                kind: Kind::Wires,
+                verdict: ohl_reports::wire_clearances::verdict(&inp),
+                flagged: !findings.is_empty() || stale.is_some() || !not_all.is_empty(),
+                table: ohl_reports::wire_clearances::table(&rows),
+                layers: Some(ohl_reports::gis::wire_clearance_layers(&rows)),
+                not_safe,
+                notes,
+                document,
+                crs: line.crs.clone(),
+            })
+        });
+    }
+
+    /// The internal clearance report of the Internal clearances window's
+    /// last run, in the background (its rows as they are, its views drawn).
+    fn start_internal(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        let Some((Ok(run), stale)) = checks.internal else {
+            return;
+        };
+        let run = run.clone();
+        let stale = stale.map(str::to_owned);
+        let line = model.line.clone();
+        let title = ohl_reports::title_of(&line, "Line");
+        let date = ohl_drawing::today();
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = run.views.len();
+        self.job.run_units = run.views.len().max(1);
+        self.job.start_at(ctx, model.revision(), move || {
+            let inp = ohl_reports::internal::Inputs {
+                line: &line,
+                report: &run.report,
+                rules: &run.rules,
+                views: &run.views,
+                source: "Checks › Internal clearances, its last run",
+            };
+            let drawings = ohl_reports::internal::drawings(&inp);
+            let mut not_safe = ohl_reports::internal::not_safe(&inp);
+            let mut document = ohl_reports::internal::document(&inp, &title, &date);
+            said_stale(&mut not_safe, &mut document, stale.as_deref(), "Internal");
+            let mut notes = ohl_reports::internal::definitions(&inp);
+            notes.extend(ohl_reports::internal::notes(&inp));
+            Ok(Made {
+                kind: Kind::Internal,
+                verdict: ohl_reports::internal::verdict(&inp),
+                flagged: run.report.failures().next().is_some() || stale.is_some(),
+                table: ohl_reports::internal::table(&inp, &drawings),
+                layers: Some(ohl_reports::gis::internal_layers(&inp)),
+                not_safe,
+                notes,
+                document,
+                crs: line.crs.clone(),
+            })
+        });
+    }
+
     /// The footer's words before Run: what a run computes and about how
     /// long (from the last run, else from the measured times).
     fn plan_words(&self, model: &Model, sections: usize, checks: &Checks<'_>) -> String {
-        if self.kind == Kind::Clearances {
-            let n = match checks.of(self.radial) {
-                Some((Ok(r), _)) => r.cuts.len(),
-                _ => 0,
-            };
+        if self.kind.takes_a_check() {
+            let n = drawings(self.kind, self.radial, checks);
             let what = check_ui::count(n, "cross-section");
             if self.job.estimate(n.max(1)).is_some() {
                 return check_ui::Plan::new(what, n.max(1)).words(&self.job);
@@ -752,7 +906,7 @@ impl ReportsWindow {
                                     .small()
                                     .weak(),
                             );
-                        } else if self.kind == Kind::Clearances {
+                        } else if self.kind.takes_a_check() {
                             self.checks_ui(ui, checks);
                         } else {
                             let names: Vec<String> =
@@ -826,7 +980,7 @@ impl ReportsWindow {
                         check_ui::Progress::of(t, self.done.load(Ordering::Relaxed), self.total)
                     });
                     let info = match (&sections, self.kind) {
-                        (_, Kind::Clearances) => Some(self.plan_words(model, 0, checks)),
+                        (_, k) if k.takes_a_check() => Some(self.plan_words(model, 0, checks)),
                         (Ok(ids), _) => Some(self.plan_words(model, ids.len(), checks)),
                         _ => None,
                     };
@@ -861,6 +1015,16 @@ impl ReportsWindow {
     /// *2 What it covers* of the clearance report: which check's last
     /// run, and how it stands.
     fn checks_ui(&mut self, ui: &mut egui::Ui, checks: &Checks<'_>) {
+        if self.kind != Kind::Clearances {
+            let (words, bad) = last_run_words(self.kind, checks);
+            let colour = if bad {
+                ui.visuals().warn_fg_color
+            } else {
+                ui.visuals().weak_text_color()
+            };
+            ui.colored_label(colour, egui::RichText::new(words).small());
+            return;
+        }
         ui.horizontal(|ui| {
             for radial in [false, true] {
                 let name = check_window_title(radial);
@@ -912,11 +1076,21 @@ impl ReportsWindow {
     /// *3 Options*: the summary's parts, the height limit.
     fn options_ui(&mut self, ui: &mut egui::Ui) {
         match self.kind {
-            Kind::Clearances => {
+            Kind::Clearances | Kind::Wires => {
                 ui.label(
                     egui::RichText::new(
                         "No options: the check's own settings (its window). Cross-sections: \
                          the worst 1000 findings below a rule and each rule's lowest.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            }
+            Kind::Internal => {
+                ui.label(
+                    egui::RichText::new(
+                        "No options: the check's own settings (its window). Views: the worst \
+                         1000 parts below a rule and each rule's lowest.",
                     )
                     .small()
                     .weak(),
@@ -1068,6 +1242,8 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Criteria => "criteria",
         Kind::Heights => "structure-heights",
         Kind::Clearances => "clearances",
+        Kind::Wires => "wire-clearances",
+        Kind::Internal => "internal-clearances",
     };
     let layers = || {
         m.layers
@@ -1136,6 +1312,146 @@ fn stale_words(what: &str) -> String {
          rules as they were; a change can bring a wire closer. What makes it safe: run the \
          check again (Checks › Ground clearances) and make the report again."
     )
+}
+
+/// A check out of date said first: in the not-on-the-safe-side notes and
+/// at the top of the page; `window` the check's menu entry (`Wire`,
+/// `Internal`).
+fn said_stale(
+    not_safe: &mut Vec<String>,
+    document: &mut Document,
+    stale: Option<&str>,
+    window: &str,
+) {
+    if let Some(what) = stale {
+        let words = format!(
+            "NOT ON THE SAFE SIDE — the check is out of date. Left out: what changed since it \
+             ran ({what}). Why it can be unsafe: the findings and drawings are those of the \
+             line and rules as they were; a change can bring a wire closer. What makes it safe: \
+             run the check again (Checks › {window} clearances) and make the report again."
+        );
+        not_safe.insert(0, words.clone());
+        document
+            .blocks
+            .insert(0, ohl_document::Block::List(vec![words]));
+    }
+}
+
+/// The LiDAR classes' names of the model: (class, name).
+fn class_names(model: &Model) -> Vec<(u8, String)> {
+    model
+        .scheme
+        .classes
+        .iter()
+        .map(|c| (c.code, c.name.clone()))
+        .collect()
+}
+
+/// A finding of the Clearances window as the wire clearance report takes
+/// it (as it is: nothing computed again).
+pub fn wire_finding(f: &crate::clearance::Finding) -> ohl_reports::wire_clearances::Finding {
+    use crate::selection::Selection;
+    let wire = |s: &Selection| match s {
+        Selection::Span { section, span } => (section.clone(), *span),
+        Selection::Jumper(j) => (format!("jumper:{j}"), 0),
+        other => (other.describe(), 0),
+    };
+    ohl_reports::wire_clearances::Finding {
+        rule: f.rule.clone(),
+        measure: f.measure.to_owned(),
+        wire: wire(&f.wire),
+        other: f.other.as_ref().map(wire),
+        case: f.case.clone(),
+        distance: f.distance,
+        required: f.required,
+        at: f.at,
+        target: f.target,
+        class: f.class,
+        count: Some(f.count),
+        band: f.band,
+        positions: f.positions,
+        cut: f.cut.as_deref().cloned(),
+    }
+}
+
+/// The cross-sections (views) a report from a check would draw.
+fn drawings(kind: Kind, radial: bool, checks: &Checks<'_>) -> usize {
+    match kind {
+        Kind::Clearances => match checks.of(radial) {
+            Some((Ok(r), _)) => r.cuts.len(),
+            _ => 0,
+        },
+        Kind::Wires => match checks.wires {
+            Some((Ok(r), _)) => r.findings.iter().filter(|f| f.cut.is_some()).count(),
+            _ => 0,
+        },
+        Kind::Internal => match checks.internal {
+            Some((Ok(r), _)) => r.views.len(),
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
+/// *2 What it covers* of the wire and internal clearance reports: the
+/// last run, how it stands (and whether it is out of date).
+fn last_run_words(kind: Kind, checks: &Checks<'_>) -> (String, bool) {
+    let (menu, run, stale) = match kind {
+        Kind::Wires => (
+            "Checks › Wire clearances",
+            checks.wires.map(|(r, _)| {
+                r.as_ref().map(|r| {
+                    format!(
+                        "{} — {} to draw",
+                        if r.findings.is_empty() {
+                            "every wire keeps its rules".to_owned()
+                        } else {
+                            format!(
+                                "{} below a rule",
+                                check_ui::count(r.findings.len(), "clearance")
+                            )
+                        },
+                        check_ui::count(drawings(kind, false, checks), "cross-section")
+                    )
+                })
+            }),
+            checks.wires.and_then(|(_, s)| s),
+        ),
+        _ => (
+            "Checks › Internal clearances",
+            checks.internal.map(|(r, _)| {
+                r.as_ref().map(|r| {
+                    let below = r.report.failures().count();
+                    format!(
+                        "{} — {} to draw",
+                        if below == 0 {
+                            "every part keeps its distance".to_owned()
+                        } else {
+                            format!("{} below a rule", check_ui::count(below, "part"))
+                        },
+                        check_ui::count(r.views.len(), "view")
+                    )
+                })
+            }),
+            checks.internal.and_then(|(_, s)| s),
+        ),
+    };
+    match run {
+        None => (format!("Not run yet: run {menu}… first."), true),
+        Some(Err(e)) => (format!("Its last run did not finish: {e}"), true),
+        Some(Ok(w)) => {
+            let mut w = format!(
+                "The last run of {menu}: {w} (the check's own rules, cases, circuits and \
+                 routes, as its window shows them)."
+            );
+            if let Some(what) = stale {
+                w.push_str(&format!(
+                    " Out of date: {what} changed since — run it again."
+                ));
+            }
+            (w, stale.is_some())
+        }
+    }
 }
 
 /// The rows of a document's table (numbers kept as written).
@@ -1277,6 +1593,7 @@ mod tests {
             let checks = Checks {
                 vertical: check.report.as_ref().map(|r| (r, stale)),
                 radial: None,
+                ..Default::default()
             };
             assert!(w.why_not(&model, &checks).is_none());
             w.start(&model, &ctx, &checks);
@@ -1309,6 +1626,7 @@ mod tests {
         let checks = Checks {
             vertical: check.report.as_ref().map(|r| (r, None)),
             radial: None,
+            ..Default::default()
         };
         assert!(
             w.why_not(&model, &checks)

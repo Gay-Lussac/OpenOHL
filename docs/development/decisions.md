@@ -8,6 +8,68 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the wire clearance and internal clearance reports with drawings, O34 part 3)
+
+Part 2's open questions were taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (e) a report with cross-sections for the wire-to-wire
+checks and the internal clearances — built, below; (f) the Vertical and
+Radial clearances windows keep an `[aviation]` table they read and say
+so — built, below; (g) the wires' height above the ground stays in one
+weather case, its state said (the coldest case without wind and ice and
+the sections' initial state give the highest wires) — nothing to build;
+(h) the cap of 1000 drawings is kept and said, the table keeps every
+finding (a whole country below a rule is a set-up error) — nothing to
+build. No change of the line model, the solve, the plugin interface or
+the finite-element structures; the rule file's format is unchanged.
+
+*Built (2026-12-12)* ([user guide](../user-guide/reports.md#wire-clearance-report)):
+
+- **The wire clearance report** (Plans & sheets › Reports… › Wire
+  clearance report, `ohl report wires`): the findings of the last run of
+  Checks › Wire clearances (the command line: `ohl line --rules`'s
+  check, its envelope over the cases) as they are — same findings,
+  distances and required values, same order (tested) —, the rules, the
+  notes, and a cross-section at each finding drawn to scale: the
+  vertical plane through the wire point found, square to that wire in
+  plan, the other wire of a pair in its own case and wind (its piece
+  near the plane and where it crosses it), the line's wires crossing
+  the plane, the ground the rule checks, the required zone, the
+  distance written against the required value. The cross-section is
+  made by the check when it records a finding (`ohl_clearance::wire_cut`,
+  about a microsecond); the wires crossing and the ground are added for
+  the worst 1000 of each calculation while its wires are at hand. On the
+  swing arc between the blowouts only the pair is drawn (the other wires'
+  positions at that swing are not kept), said.
+- **The internal clearance report** (Plans & sheets › Reports… ›
+  Internal clearance report, `ohl report internal`): every row of the
+  last run of Checks › Internal clearances as it is (tested), and a view
+  to scale at each row below a rule (the worst 1000) and each rule's
+  lowest (`ohl_clearance::internal_view`, made while the cases are
+  solved): the structure's members round the part, the nearest marked,
+  the wires and strings in the row's case, the distance found and the
+  required distance as a circle round the part's point. The rows
+  measured to a member's centre line are said NOT ON THE SAFE SIDE (the
+  member's size left out; the surface is nearer by up to half its width;
+  safe with a profile given to the section, or that margin kept).
+- Both: a last run out of date when the report is made is said NOT ON
+  THE SAFE SIDE (what changed, why, run the check again); KML and
+  shapefiles of the findings (`wire_clearance_points|marks`,
+  `internal_points|marks`).
+- **`[aviation]` kept by the clearance windows** (question f): the
+  Vertical and Radial clearances windows keep the table of a rule file
+  or preset they read, say it under their rules (*Aviation height limit
+  read with the rules: …*, not checked there) and write it back with
+  their rules.
+
+Measured on the synthetic country (12 000 pylons, 102 104 spans): a
+cross-section at each of 102 104 findings in 98 ms (1.0 µs each), the
+wires crossing and the ground for the worst 1000 in 9.4 ms; the
+report's page 0.49 s (53 MB), its shapefiles 2.2 s
+([performance](performance.md#reports-o34-part-3-2026-12-12)).
+
+Open questions (in the roadmap under O34).
+
 ## 2026-12-12 (built: the clearance report with a cross-section per finding, O34 part 2 / O24 item 3)
 
 Roadmap O24 item 3 asks for "A printable clearance report: per finding a

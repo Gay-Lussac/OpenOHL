@@ -1,8 +1,8 @@
 # Reports
 
 *Built 2026-12-12, in active development (not approved yet); roadmap
-O34, parts 1 and 2.* One window, **Plans & sheets › Reports…**, makes
-four reports of the line as documents:
+O34, parts 1 to 3.* One window, **Plans & sheets › Reports…**, makes
+six reports of the line as documents:
 
 - **Line summary** — statistics, circuits, structures; for every span
   the attachment points, the mid-span point and the low point in one
@@ -23,12 +23,23 @@ four reports of the line as documents:
   the finding's wind position, the wire point checked, the target, the
   ground, the required zone, the distance and the required value
   ([below](#clearance-report)).
+- **Wire clearance report** — the findings of the last wire clearance
+  check (Checks › Wire clearances: between the line's wires, to other
+  lines, to the ground and LiDAR points by a rule file) and **a
+  cross-section at each**: both wires of a pair in their own case and
+  wind, the wires there, the ground, the required zone
+  ([below](#wire-clearance-report)).
+- **Internal clearance report** — every part measured by the last
+  internal clearance check (Checks › Internal clearances) and **a view
+  to scale at the worst**: the structure's members round the part, the
+  wires and strings in the row's case, the required distance
+  ([below](#internal-clearance-report)).
 
 Each report is **one printable page** (HTML, no external resources:
 open it in any web browser and print it, or print it to PDF; headings
 stay with what follows and a table's header repeats on every printed
-page). The line summary, the heights and the clearance report also go
-to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
+page). The line summary, the heights and the three clearance reports
+also go to **KML** (Google Earth and GIS, WGS84) and to **shapefiles** (the
 line's coordinates).
 None of them changes the line, and every number is one the program
 already shows elsewhere — tested: the spans' points, sags and tensions
@@ -60,7 +71,7 @@ changed since the last run; **Run** again then.
 
 | Control | What it does | Default |
 |---|---|---|
-| Line summary, Criteria report, Structure heights, Clearance report | The report made; under them what it holds. | Line summary |
+| Line summary, Criteria report, Structure heights, Clearance report, Wire clearance report, Internal clearance report | The report made; under them what it holds. | Line summary |
 
 ### 2 What it covers
 
@@ -69,6 +80,7 @@ changed since the last run; **Run** again then.
 | Circuits, Routes and alignments, Sections | As in the checks: the sections of the circuits, routes or alignments ticked, or ticked one by one (none ticked: the whole line). The summary takes these sections and the structures holding them; the heights the structures holding them. | The whole line |
 | Weather case (line summary) | The weather case of the spans' attachment, mid and low points. Each section is in its own state (initial, after creep, after load, max sag; Sections table). For the lowest points take the case of the largest sag (the hottest or the iced one). A case not solved yet is solved in the run. | The case shown |
 | Weather case (structure heights, with the wires) | The weather case of the wires' heights above the ground. For the highest wires take the coldest case without wind and ice (the least sag). A case not solved yet is solved in the run. | The coldest case without wind and ice |
+| Wire clearance report, Internal clearance report | No choice: the **last run** of Checks › Wire clearances (its rule file, cases, wind, circuits and routes as its window has them) or of Checks › Internal clearances (its rules, cases and scope). The line under it says how that run stands — not run yet, how many clearances (parts) were below a rule and how many cross-sections (views) it holds, or, in orange, that it is out of date. | — |
 | Vertical clearances, Radial clearances (clearance report) | Which check's **last run** the report takes (Checks › Ground clearances › Vertical clearances… or Radial clearances…): its rules, wind, circuits and routes as its window has them. Under the choice: how that run stands — not run yet, how many spans were below a rule and how many cross-sections it holds, or, in orange, what changed since (the line, the LiDAR points, the ground, the window's rules or settings: run the check again). | Vertical clearances |
 
 The criteria report is always the whole line's. The clearance report
@@ -82,7 +94,7 @@ covers what its check covered.
 | Wire lengths (line summary) | Per section the cut (unstressed) lengths of the bill of materials, per wire and for every subconductor, and their totals by wire type. About 2 ms per section. | Ticked |
 | Wires' height above the ground (structure heights) | Each span's wire at its highest above the ground under it, in the weather case of *2 What it covers*, flagged above the limit too. About 0.03 ms per span on one thread, the sections side by side ([Time](#time)); the case is solved first when it is not solved yet. Without a ground surface the wires are left out, said. | Ticked |
 | Height limit (m) (structure heights) | The height above the ground above which a structure or a wire is flagged (aviation marking), from the rules that apply to the line. **Empty: the lowest `[aviation]` limit of the project's rule files** ([below](#the-aviation-limit-in-a-rule-file)), said in the report with its file; none there either: **not checked** — the report says so. The program assumes no number. | Empty |
-| (clearance report) | No options: the report is the check's. Cross-sections are drawn for the worst 1000 findings below a rule and for every rule's lowest clearance; the table lists every finding. | — |
+| (clearance reports) | No options: the report is the check's. Cross-sections (views) are drawn for the worst 1000 findings below a rule and, in the clearance and internal clearance reports, for every rule's lowest; the table lists every finding (row). | — |
 
 ### The report
 
@@ -199,9 +211,12 @@ limit. The report takes the **lowest** limit of the project's rule files
 `--rules`, else every `.ohlr` next to the line) and names its file and
 source. A limit typed in the window, or `--height-limit`, overrides it,
 said as *given in the Reports window* / *given with --height-limit*.
-The program writes no number of its own. (The Vertical and Radial
-clearances windows keep only their rules in their files: an `[aviation]`
-table belongs in the project's rule file.)
+The program writes no number of its own. The Vertical and Radial
+clearances windows **keep** an `[aviation]` table their rule file (or a
+preset loaded into them) gives: not checked there, it is said under
+their rules (*Aviation height limit read with the rules: …*) and written
+back with them, so a design code's preset can give it through either
+window (decided 2026-12-12, O34 question f).
 
 ### Clearance report
 
@@ -270,6 +285,104 @@ tab says what in orange, and the report opens with *NOT ON THE SAFE SIDE
 — the check is out of date* (what changed, why that can bring a wire
 closer, and to run the check again).
 
+### Wire clearance report
+
+*Built 2026-12-12 (O34 part 3), in active development, not approved
+yet.* Made from the last run of **Checks › Wire clearances** (the
+Clearances window, its rule file `.ohlr`): nothing is computed again —
+the findings, distances and required values are the check's, in the
+order its window lists them (tested). Each finding is the lowest of a
+rule, a measure (vertical or radial) and a wire (or a pair of wires)
+over the wind positions and case pairs of the check; the check keeps,
+when it records one, a cross-section at it from the wires it measured
+(a few microseconds; the wires crossing the plane and the ground are
+added for the worst 1000 only, [Time](#time)).
+
+1. **What it holds**: the check and its weather cases, how found,
+   required and margin are defined, what the drawings show, and what is
+   **NOT ON THE SAFE SIDE** or **NOT CHECKED** (the check's own notes so
+   marked, the structures rigid in the wire solve, a check out of date).
+2. **Rules**: each rule's lowest clearances, as the window says them.
+3. **Findings**, worst first (all red: each is below its rule): the
+   drawing's number, the rule, the measure, the wire and its structures,
+   circuit and phase, the target (the other wire, the ground, a LiDAR
+   class), the case and wind (a case pair *first × second*), found,
+   required and margin (m), how many pieces or points were too close,
+   how many wind positions were below the rule, the two points.
+4. **Notes**: the check's other notes (the export's neighbour lines
+   read, …).
+5. **Cross-sections**, one per finding drawn.
+
+![A cross-section of the wire clearance report on the synthetic example: the wire found, the other wire of the pair crossing the plane beside it, the radial zone round the wire, the distance found and required](../images/reports/wire-clearance-cross-section.png)
+
+The drawing is to scale in the vertical plane through the wire point
+found, **square to that wire** in plan (the piece of it nearest the
+point), looking along it (right is right), at least 15 m and up to
+100 m each side:
+
+| What | Drawn |
+|---|---|
+| The wire point found | Red, labelled with its wire |
+| The other wire of a pair | Blue: its piece within 10 m of the plane seen along the wire (a crossing line shows as a line across, a wire beside as a short stroke), and a dot where it crosses the plane — in **its own** case and wind (a case pair: the second case's) |
+| The wires crossing the plane | Black dots, labelled *section span*: every span and jumper of the line in the finding's wind position. On the swing arc between the blowouts only the pair is drawn (the other wires' positions at that swing are not kept, said) |
+| The target | × , named: the other wire's point, the ground, a LiDAR point |
+| The ground | Brown, filled: the surface the rule checks (else the check's ground), when there is one |
+| The required zone | Red, dashed, from the wire's centre line: a vertical rule's zone (its band either side, its distance deep), a radial rule's circle, a screen's band |
+| The distance | Black, written *found < required*: between the two points found **in space**, drawn as seen along the wire (a vertical one straight over the target, the wire's height carried across dotted); a target off the plane has its distance along said under the heading |
+
+Its GIS layers: `wire_clearance_points` (the wire point) and
+`wire_clearance_marks` (the segment measured), each with the drawing's
+number, rule, measure, wire, structures, target, case, found, required
+and margin.
+
+![The Reports window, Results tab: the wire clearance report of the synthetic example, the phases closer than a rule of 30 m, its findings red](../images/reports/reports-wire-clearances.png)
+
+### Internal clearance report
+
+*Built 2026-12-12 (O34 part 3), in active development, not approved
+yet.* Made from the last run of **Checks › Internal clearances**: every
+row as the check gives it (one per rule, structure, case and part: a
+conductor near the structure, a jumper, a string's wire point, a
+string's electrified shape), the smallest margin first, in the order
+its window and `ohl internal` list them (tested). The check keeps, while
+its cases are solved, a view at each row below a rule (the worst 1000)
+and at each rule's lowest.
+
+1. **What it holds**, the **NOT ON THE SAFE SIDE** notes (the check's
+   own, the structures rigid, the rows measured to a member's centre
+   line — its size left out — and the structures not checked, level 1).
+2. **Rules**: their cases, voltages, parts and reach.
+3. **Parts measured**: the drawing's number, below or keeps (below
+   red), the rule, case, structure, part, nearest member or grounded
+   shape, found, required and margin (m, three decimals as the window),
+   to its surface or centre line, the part's point and the structure's
+   nearest point.
+4. **Notes**, and the **views**.
+
+![A view of the internal clearance report on the typed example: the structure's members round the conductor's point found, the nearest member orange, the wires and strings of the case, the required distance as a circle](../images/reports/internal-clearance-view.png)
+
+A view is to scale, looking along the line's wire nearest the part
+(right is right), a box round the part's point found (at least 6 m and
+up to 25 m each side; what lies outside is cut off at its edge): the
+structure's members inside it (grey, the nearest orange), the line's
+wires (the part's own red) and strings (green) as solved in the row's
+case, the part's point (red: below, blue: a rule's lowest), the nearest
+point of the structure (×), the distance found between them (in space,
+drawn as seen) and the **required distance as a circle** round the
+part's point — the sphere seen along the line, so a member drawn inside
+the circle can lie in front of or behind it; the distance written is
+the check's.
+
+Its GIS layers: `internal_points` (the part's point) and
+`internal_marks` (the segment to the structure), with the drawing's
+number, status, rule, case, structure, part, nearest, found, required
+and margin.
+
+**An out-of-date check** (both reports): when the model or what the
+check read changed since it ran, the Setup tab says so in orange and
+the report opens with *NOT ON THE SAFE SIDE — the check is out of date*
+(what changed, why, and to run the check again).
+
 ## Not on the safe side
 
 Each report says what it leaves out, why that can be unsafe and what
@@ -303,6 +416,16 @@ makes it safe:
 - **Clearance report**: what its check says is not on the safe side
   (the structures rigid in the wire solve, the swing band's levels, …),
   sections the check did not solve, and a check out of date (above).
+- **Wire clearance report**: what its check says is not on the safe
+  side or not checked (the swing arc's notes, the ground and points on
+  the arc, case pairs, routes left out), the structures rigid, a check
+  out of date. A finding on the swing arc is drawn with its two wires
+  only.
+- **Internal clearance report**: the rows to a member's centre line
+  (its size left out: the surface is nearer by up to half its width;
+  give the section a profile, or keep that margin), the structures not
+  checked (no body), the structures rigid (the body is not deflected),
+  a check out of date.
 
 ## On the command line
 
@@ -316,7 +439,19 @@ ohl report heights  LINE [--terrain SURVEY.csv | --surface NAME] [--height-limit
 ohl report clearances LINE --rules R.ohlr [--measure vertical|radial] [--weather CASES.ohlwc] [--case NAME] \
     [--terrain SURVEY.csv | --surface NAME] [--cloud SPEC | --no-cloud] [--circuit NAME …] \
     [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report wires LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] [--terrain SURVEY.csv] \
+    [--cloud SPEC] [--other-line OTHER.ohl.json …] [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
+ohl report internal LINE --rules R.ohlr --weather CASES.ohlwc [--case NAME] \
+    [--html F.html] [--csv F.csv] [--kml F.kml] [--shapefile F.zip]
 ```
+
+The wire clearance report runs the check as `ohl line --rules` does
+(each case solved with its jumpers, the rules by their calculation, the
+case pairs; its lines printed) and takes its envelope: per rule, measure
+and wire (pair) the lowest over the cases, below the rule — the counts
+of pieces too close are not kept there (the column stays empty). The
+internal clearance report runs `ohl internal` with the same rule file
+and cases.
 
 The heights' limit is `--height-limit`, else the lowest `[aviation]`
 limit of `--rules` (else of every `.ohlr` next to the line); the wires
@@ -373,6 +508,9 @@ cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored
 | Clearance report: the cross-sections, kept by the vertical check as it runs (a ground rule of 30 m: 96 177 spans below) | 0.17 s for the 1000 drawn (0.17 ms each), within the check's 79 s |
 | … the report: its rows and page with 1000 drawings | 0.49 s (47 MB) |
 | … its shapefiles | 2.5 s (15 MB) |
+| Wire clearance report (part 3): the cross-sections kept by the check as it records its findings | 0.10 s for 102 104 findings (1.0 µs each); the wires crossing and the ground for the worst 1000: 9.4 ms (the index of the wires 12 ms) |
+| … the report: its rows and page | 0.49 s (53 MB, 1000 drawings); its shapefiles 2.2 s (11 MB) |
+| Internal clearance report: the views kept by the check | Not measured on the country: its structures have no type, so no body (NOT CHECKED). On the typed example (30 rows below a rule) the whole `ohl report internal`, check and views, takes 0.07 s |
 
 Before **Run** the footer estimates from these times (then from the last
 run). A whole country's page is large for a web browser: for printing,

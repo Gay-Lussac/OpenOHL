@@ -61,6 +61,61 @@ fn clearance_violations_of_the_shown_case() {
     assert!(crate::clearance::run(&input).is_err());
 }
 
+/// The wire clearance report (O34 part 3) from the Clearances window's
+/// last run: its findings as they are (the same wires, distances and
+/// required values in the same order), a cross-section at each with both
+/// wires of a pair (the wire found among the wires crossing its plane,
+/// the other wire near it) and the ground.
+#[test]
+fn the_wire_clearance_report_takes_the_checks_last_run() {
+    let m = synthetic();
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"Phases\"\ntarget = \"same_line\"\nradial = 30\n",
+    )
+    .unwrap()
+    .rules;
+    let rep = crate::clearance::run(&clearance_input(&m, rules)).unwrap();
+    assert!(!rep.findings.is_empty());
+    for f in &rep.findings {
+        let cut = f.cut.as_ref().expect("a cross-section at each");
+        let crate::selection::Selection::Span { section, span } = &f.wire else {
+            continue;
+        };
+        assert!(
+            cut.wires
+                .iter()
+                .any(|w| (&w.section, w.span) == (section, *span)),
+            "the wire found crosses its plane"
+        );
+        assert!(!cut.other.as_ref().unwrap().near.is_empty());
+        assert!(!cut.ground.is_empty(), "the ground along the plane");
+    }
+    let last: Result<crate::clearance::Report, String> = Ok(rep.clone());
+    let ctx = egui::Context::default();
+    let mut w = crate::reports::ReportsWindow::default();
+    w.kind = crate::reports::Kind::Wires;
+    let checks = crate::reports::Checks {
+        wires: Some((&last, None)),
+        ..Default::default()
+    };
+    w.start(&m, &ctx, &checks);
+    while w.job.running() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        w.job.poll();
+    }
+    let made = w.job.result.as_ref().unwrap().as_ref().unwrap();
+    assert_eq!(made.table.rows.len(), rep.findings.len());
+    for ((cells, flag), f) in made.table.rows.iter().zip(&rep.findings) {
+        assert!(flag);
+        assert_eq!(cells[1], f.rule);
+        assert_eq!(cells[3], f.wire.describe());
+        assert_eq!(cells[10], format!("{:.2}", f.distance));
+        assert_eq!(cells[11], format!("{:.2}", f.required));
+    }
+    let html = made.document.html();
+    assert_eq!(html.matches("<svg ").count(), rep.findings.len());
+}
+
 /// A rule's own calculation (decided 2026-11-01): the same ground rule by
 /// each section's own and by the ruling span, both checked — the second
 /// on the wires solved by its calculation (found anew, the shown case's

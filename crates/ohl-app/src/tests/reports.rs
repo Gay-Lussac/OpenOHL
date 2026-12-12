@@ -126,4 +126,37 @@ fn reports_window() {
         }
     }
     shot(&mut harness, "reports-clearances.png");
+    // The wire clearance report (part 3): from the Clearances window's
+    // last run — the phases closer than 30 m, every pair below.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let rules = ohl_clearance::RuleSet::parse(
+            "[[rule]]\nname = \"Phases (30 m)\"\ntarget = \"same_line\"\nradial = 30\n",
+        )
+        .unwrap()
+        .rules;
+        let input = super::clearances::clearance_input(&r.model, rules);
+        let found = crate::clearance::run(&input).unwrap();
+        assert!(!found.findings.is_empty());
+        r.clearances.report = Some(Ok(found));
+        r.clearances.stale = false;
+        r.reports.kind = crate::reports::Kind::Wires;
+    }
+    harness.run();
+    run_report(&mut harness);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(m.kind, crate::reports::Kind::Wires);
+        let found = r.clearances.report.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(m.table.rows.len(), found.findings.len());
+        if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+            std::fs::write(
+                std::path::PathBuf::from(dir).join("wire-clearance-report.html"),
+                m.document.html(),
+            )
+            .unwrap();
+        }
+    }
+    shot(&mut harness, "reports-wire-clearances.png");
 }
