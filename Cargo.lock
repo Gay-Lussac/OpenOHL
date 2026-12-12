@@ -4340,6 +4340,7 @@ dependencies = [
  "ohl-bom",
  "ohl-cables",
  "ohl-clearance",
+ "ohl-construction",
  "ohl-core",
  "ohl-crs",
  "ohl-drawing",
@@ -4439,6 +4440,7 @@ dependencies = [
  "ohl-bom",
  "ohl-cables",
  "ohl-clearance",
+ "ohl-construction",
  "ohl-core",
  "ohl-crs",
  "ohl-drawing",
@@ -4469,6 +4471,19 @@ dependencies = [
  "serde_json",
  "toml 0.9.12+spec-1.1.0",
  "yaml-rust2",
+]
+
+[[package]]
+name = "ohl-construction"
+version = "0.0.2"
+dependencies = [
+ "ohl-cables",
+ "ohl-core",
+ "ohl-line",
+ "ohl-sagtension",
+ "ohl-synth",
+ "ohl-weather",
+ "ohl-wirefe",
 ]
 
 [[package]]
