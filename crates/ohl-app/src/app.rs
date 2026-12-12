@@ -449,6 +449,8 @@ pub struct Ready {
     pub surfaces: crate::surfaces::SurfacesWindow,
     /// Project › Terrain › Survey data › Class colours, when open.
     pub class_window: Option<crate::class_colors::ClassWindow>,
+    /// Project › Terrain › Survey points (O37), when open.
+    pub survey_points: Option<crate::survey_points::SurveyPointsWindow>,
     /// Help › Controls: the window of a view's controls, when open.
     pub controls_window: Option<ControlsPage>,
     /// Project › Criteria › Creep-Stretch, when open: the weather cases chosen.
@@ -660,6 +662,7 @@ impl Ready {
             ),
             surfaces: Default::default(),
             class_window: None,
+            survey_points: None,
             controls_window: None,
             creep_stretch_window: None,
             structure_groups: Default::default(),
@@ -3121,6 +3124,40 @@ impl App {
         let State::Ready(ready) = &mut self.state else {
             return;
         };
+        // An area drawn in the plan: the Survey points window's (opened on
+        // it when the ground keeps survey points).
+        if let Some(area) = ready.plan.area_done.take()
+            && (ready.survey_points.is_some()
+                || ready
+                    .model
+                    .survey
+                    .as_ref()
+                    .is_some_and(|s| s.kept.is_some()))
+        {
+            ready
+                .survey_points
+                .get_or_insert_with(Default::default)
+                .take_area(area);
+        }
+        if let Some(mut w) = ready.survey_points.take() {
+            let mut open = true;
+            if let Some((what, command)) = w.ui(ctx, &mut open, &ready.model) {
+                let ground_was = ready.model.ground.as_ref().map(std::sync::Arc::as_ptr);
+                w.status = Some(match ready.model.apply(&what, command) {
+                    Ok(_) => (format!("{what} — one step, Undo takes it back"), false),
+                    Err(e) => (e.to_string(), true),
+                });
+                if ready.model.ground.as_ref().map(std::sync::Arc::as_ptr) != ground_was {
+                    ready.view3d.dirty.insert(Layer::Ground);
+                    ready.clearances.stale = true;
+                }
+                ready.xsections.invalidate();
+                ready.refresh_views();
+            }
+            if open {
+                ready.survey_points = Some(w);
+            }
+        }
         if let Some(mut w) = ready.class_window.take() {
             let mut open = true;
             let default = self.default_class_scheme.clone();

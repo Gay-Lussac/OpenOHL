@@ -592,6 +592,10 @@ impl Op {
                 Command::ChangePoints { cloud, .. } => {
                     out.push((Kind::PointCloud, cloud.clone()));
                 }
+                // A surface's survey points: no object of the line either.
+                Command::ChangeSurvey { surface, .. } => {
+                    out.push((Kind::Surface, surface.clone()));
+                }
                 Command::Batch { commands } => {
                     for c in commands {
                         if !of(c, out) {

@@ -160,6 +160,7 @@ mod structure_reference;
 mod style;
 mod surfaces;
 mod survey_io;
+mod survey_points;
 mod tables;
 mod thermal;
 mod tick_list;

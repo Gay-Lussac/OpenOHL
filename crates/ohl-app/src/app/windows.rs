@@ -1100,6 +1100,17 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         r.surfaces.show(&r.model);
         ui.close();
     }
+    if ui
+        .button("Survey points…")
+        .on_hover_text(
+            "The survey points kept with the ground surface: change one, turn points off or on, \
+             change codes inside an area (Alt + drag in the plan)",
+        )
+        .clicked()
+    {
+        r.survey_points.get_or_insert_with(Default::default);
+        ui.close();
+    }
     ui.separator();
     crate::menu::options_menu(ui, "Backgrounds", |ui| crate::backgrounds::menu(ui, r));
     ui.menu_button("Coordinate system", |ui| {

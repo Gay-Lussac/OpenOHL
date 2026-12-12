@@ -120,7 +120,14 @@ fn edit_a_point(h: &mut Harness<'_, App>) {
 #[test]
 fn each_ground_window_opens_its_own_page() {
     type Open = fn(&mut crate::app::Ready);
-    let windows: [(&str, Open, (&str, &str)); 11] = [
+    let windows: [(&str, Open, (&str, &str)); 12] = [
+        (
+            "Survey points",
+            |r| {
+                r.survey_points.get_or_insert_with(Default::default);
+            },
+            crate::survey_points::HELP,
+        ),
         (
             "Terrain surfaces (TIN)",
             |r| r.surfaces.show(&r.model),
@@ -578,6 +585,29 @@ const SHOTS: &[Shot] = &[
         title: "",
         project: survey_codes_project,
         open: |_| {},
+        around: &[],
+    },
+    Shot {
+        name: "survey-points",
+        title: "Survey points",
+        project: |n| super::survey_points::surveyed_project(n, &[]),
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut w = crate::survey_points::SurveyPointsWindow {
+                codes: "ROAD*".into(),
+                ..Default::default()
+            };
+            w.take_area(vec![
+                [1000.0, -170.0],
+                [1200.0, -170.0],
+                [1200.0, 0.0],
+                [1000.0, 0.0],
+            ]);
+            let kept = &r.model.survey.as_ref().unwrap().kept.as_ref().unwrap().1;
+            let road = kept.points.iter().position(|p| p.code == "ROAD").unwrap();
+            w.edit = crate::survey_points::PointEdit::of(kept, road);
+            r.survey_points = Some(w);
+        },
         around: &[],
     },
     Shot {

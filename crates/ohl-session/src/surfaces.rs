@@ -5,6 +5,8 @@
 //! Terrain surfaces (TINs) kept in the project file: several, by name,
 //! each a mesh (points and triangles) stored compressed. Like libraries,
 //! they are part of the project, not of the line: not logged, not undone.
+//! A surface imported from survey points keeps them after its mesh
+//! ([`crate::survey`], session schema 10); their changes are logged.
 
 use crate::{Role, Session, SessionError, refused};
 
@@ -30,7 +32,12 @@ pub struct SurfaceInfo {
 /// zstd level: fast, about 2× smaller than raw.
 const LEVEL: i32 = 3;
 
-fn encode(points: &[[f64; 3]], triangles: &[[u32; 3]]) -> Result<Vec<u8>, SessionError> {
+/// A surface's data: its mesh, then its survey points when it keeps them.
+pub(crate) fn encode(
+    points: &[[f64; 3]],
+    triangles: &[[u32; 3]],
+    survey: Option<&crate::survey::StoredSurvey>,
+) -> Result<Vec<u8>, SessionError> {
     let mut raw = Vec::with_capacity(16 + points.len() * 24 + triangles.len() * 12);
     raw.extend_from_slice(&(points.len() as u64).to_le_bytes());
     raw.extend_from_slice(&(triangles.len() as u64).to_le_bytes());
@@ -44,12 +51,19 @@ fn encode(points: &[[f64; 3]], triangles: &[[u32; 3]]) -> Result<Vec<u8>, Sessio
             raw.extend_from_slice(&v.to_le_bytes());
         }
     }
+    if let Some(survey) = survey {
+        crate::survey::encode_into(&mut raw, survey)?;
+    }
     zstd::encode_all(raw.as_slice(), LEVEL).map_err(|e| SessionError::Store(e.to_string()))
 }
 
-type Mesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
+/// A mesh: points and triangles.
+pub(crate) type Mesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
-fn decode(data: &[u8]) -> Result<Mesh, SessionError> {
+/// A surface's mesh and, when it keeps them, its survey points.
+pub(crate) fn decode(
+    data: &[u8],
+) -> Result<(Mesh, Option<crate::survey::StoredSurvey>), SessionError> {
     let bad = |m: &str| SessionError::Store(format!("surface data: {m}"));
     let raw = zstd::decode_all(data).map_err(|e| SessionError::Store(e.to_string()))?;
     if raw.len() < 16 {
@@ -61,9 +75,11 @@ fn decode(data: &[u8]) -> Result<Mesh, SessionError> {
         .checked_mul(24)
         .zip(m.checked_mul(12))
         .and_then(|(a, b)| a.checked_add(b)?.checked_add(16));
-    if size != Some(raw.len()) {
+    // The survey points after the mesh (session schema 10).
+    let Some(size) = size.filter(|s| *s <= raw.len()) else {
         return Err(bad("size does not match"));
-    }
+    };
+    let survey = crate::survey::decode_from(&raw[size..])?;
     let f = |o: usize| f64::from_le_bytes(raw[o..o + 8].try_into().expect("8 bytes"));
     let u = |o: usize| u32::from_le_bytes(raw[o..o + 4].try_into().expect("4 bytes"));
     let points = (0..n)
@@ -79,7 +95,21 @@ fn decode(data: &[u8]) -> Result<Mesh, SessionError> {
             [u(o), u(o + 4), u(o + 8)]
         })
         .collect();
-    Ok((points, triangles))
+    Ok(((points, triangles), survey))
+}
+
+/// The plan and height extent of `points` as JSON (`null`: none).
+pub(crate) fn bounds_json(points: &[[f64; 3]]) -> String {
+    let bounds = points.first().map(|&first| {
+        points.iter().fold((first, first), |(mut lo, mut hi), p| {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+            (lo, hi)
+        })
+    });
+    serde_json::to_string(&bounds).unwrap_or_else(|_| "null".into())
 }
 
 fn check_name(name: &str) -> Result<(), SessionError> {
@@ -122,7 +152,16 @@ impl Session {
     /// Surface `name`: its points and triangles.
     pub fn surface(&self, name: &str) -> Result<Mesh, SessionError> {
         let data: Option<Vec<u8>> = self.conn.surface_data(name)?;
-        decode(&data.ok_or_else(|| refused(format!("no surface \"{name}\"")))?)
+        decode(&data.ok_or_else(|| refused(format!("no surface \"{name}\"")))?).map(|(m, _)| m)
+    }
+
+    /// The survey points surface `name` keeps (none: a surface imported
+    /// as a mesh, or no such surface).
+    pub fn surface_survey(
+        &self,
+        name: &str,
+    ) -> Result<Option<crate::survey::StoredSurvey>, SessionError> {
+        Ok(crate::survey::read(&*self.conn, name)?.and_then(|(_, s)| s))
     }
 
     /// Keeps a surface in the project (replacing one of that name).
@@ -135,6 +174,21 @@ impl Session {
         points: &[[f64; 3]],
         triangles: &[[u32; 3]],
     ) -> Result<(), SessionError> {
+        self.put_surface_with(user, name, source, points, triangles, None)
+    }
+
+    /// [`Session::put_surface`] keeping the survey points the mesh is made
+    /// from (O28 question 1): their changes are then logged
+    /// ([`crate::Command::ChangeSurvey`]).
+    pub fn put_surface_with(
+        &self,
+        user: &str,
+        name: &str,
+        source: &str,
+        points: &[[f64; 3]],
+        triangles: &[[u32; 3]],
+        survey: Option<&crate::survey::StoredSurvey>,
+    ) -> Result<(), SessionError> {
         self.require(user, Role::Designer)?;
         check_name(name)?;
         if let Some(t) = triangles
@@ -146,23 +200,14 @@ impl Session {
                 points.len()
             )));
         }
-        let bounds = points.first().map(|&first| {
-            points.iter().fold((first, first), |(mut lo, mut hi), p| {
-                for k in 0..3 {
-                    lo[k] = lo[k].min(p[k]);
-                    hi[k] = hi[k].max(p[k]);
-                }
-                (lo, hi)
-            })
-        });
-        let data = encode(points, triangles)?;
+        let data = encode(points, triangles, survey)?;
         self.conn.put_surface(&crate::store::NewSurface {
             name,
             user,
             source,
             points: points.len() as i64,
             triangles: triangles.len() as i64,
-            bounds: serde_json::to_string(&bounds).unwrap_or_else(|_| "null".into()),
+            bounds: bounds_json(points),
             data,
         })
     }

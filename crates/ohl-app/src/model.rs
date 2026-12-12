@@ -2032,17 +2032,68 @@ impl Model {
         let Some(survey) = &self.survey else {
             return Ok(false);
         };
-        let (survey, ground) = Survey::build(survey.points.clone(), &self.scheme)?;
+        let (survey, ground) = match &survey.kept {
+            Some((name, kept)) => Survey::from_kept(name, kept.clone(), &self.scheme)?,
+            None => Survey::build(survey.points.clone(), &self.scheme)?,
+        };
         let same = self
             .survey
             .as_ref()
             .is_some_and(|s| s.split == survey.split);
+        let kept = survey.kept.is_some();
         self.survey = Some(std::sync::Arc::new(survey));
-        if same || !self.ground_source.starts_with("survey file") {
+        if same || !(kept || self.ground_source.starts_with("survey file")) {
             return Ok(false);
         }
         self.ground = Some(std::sync::Arc::new(ground));
         Ok(true)
+    }
+
+    /// Survey points of surface `name` changed (an edit, its undo,
+    /// someone else's; O37): when they are the ground's, read again,
+    /// sorted by the scheme and the ground triangulated again; when the
+    /// surface is the checks' (another one), its mesh read again. The
+    /// ground's revision changes either way, so every clearance result
+    /// on it is out of date. Whether anything was read again.
+    ///
+    /// Cost: reading the surface (some ms per 10⁴ points) and
+    /// triangulating its ground points (about 1 s per 10⁶).
+    pub fn take_survey_change(&mut self, name: &str) -> Result<bool, String> {
+        let Some(session) = self.session() else {
+            return Ok(false);
+        };
+        let ground = self
+            .survey
+            .as_ref()
+            .and_then(|s| s.kept.as_ref())
+            .is_some_and(|(n, _)| n == name);
+        let kept = if ground {
+            let kept = session
+                .surface_survey(name)
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| format!("surface {name} keeps no survey points"))?;
+            Some(Survey::from_kept(name, kept, &self.scheme)?)
+        } else {
+            None
+        };
+        let check = if self.check_surface.as_deref() == Some(name) && self.check_ground.is_some() {
+            let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
+            Some(Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?)
+        } else {
+            None
+        };
+        let read = kept.is_some() || check.is_some();
+        if let Some((survey, ground)) = kept {
+            self.survey = Some(std::sync::Arc::new(survey));
+            self.ground = Some(std::sync::Arc::new(ground));
+        }
+        if let Some(t) = check {
+            self.check_ground = Some(std::sync::Arc::new(t));
+        }
+        if read {
+            self.revisions.ground = crate::revision::fresh();
+        }
+        Ok(read)
     }
 
     /// What this user shows of the project now (remembered locally).
@@ -3089,6 +3140,11 @@ pub struct Survey {
     pub split: ohl_lidar::survey::SurveySplit,
     /// The codes of the file (as written, trimmed) with their points.
     pub codes: Vec<(String, usize)>,
+    /// The surface of the project the points are kept with (O28, its
+    /// question 1) and every point as kept there, those turned off and
+    /// filtered out on import too (O37): [`Survey::points`] holds those
+    /// on. None: a survey file.
+    pub kept: Option<(String, ohl_session::survey::StoredSurvey)>,
 }
 
 impl Survey {
@@ -3109,6 +3165,44 @@ impl Survey {
         let ground = Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?;
         // Not kept: the points are (no second copy held).
         split.ground = Vec::new();
+        Ok((Self::build_codes(points, split), ground))
+    }
+
+    /// The survey points kept with surface `name` (O28 question 1): those
+    /// on sorted by `scheme`'s survey codes and the ground triangulated
+    /// from those that stay ground (with the surface's longest side), as
+    /// [`Survey::build`] does a survey file's.
+    pub fn from_kept(
+        name: &str,
+        kept: ohl_session::survey::StoredSurvey,
+        scheme: &ohl_lidar::ClassScheme,
+    ) -> Result<(Self, Terrain), String> {
+        use ohl_session::survey::State;
+        let on: Vec<ohl_terrain::SurveyPoint> = kept
+            .points
+            .iter()
+            .filter(|p| p.state == State::On)
+            .map(ohl_session::survey::SurveyRow::point)
+            .collect();
+        let mut split = ohl_lidar::survey::split(&on, scheme, "ground");
+        let ground = Terrain::from_points(&split.ground, kept.max_edge).map_err(|e| {
+            format!(
+                "surface {name}: {} of {} survey points stay ground — no terrain from them: {e}",
+                split.ground.len(),
+                kept.points.len()
+            )
+        })?;
+        split.ground = Vec::new();
+        let mut survey = Self::build_codes(on, split);
+        survey.kept = Some((name.to_owned(), kept));
+        Ok((survey, ground))
+    }
+
+    /// The survey from its points and their sorting (the codes counted).
+    fn build_codes(
+        points: Vec<ohl_terrain::SurveyPoint>,
+        split: ohl_lidar::survey::SurveySplit,
+    ) -> Self {
         let mut codes: std::collections::BTreeMap<String, usize> = Default::default();
         for p in &points {
             let c = p.code.trim();
@@ -3116,15 +3210,56 @@ impl Survey {
                 *codes.entry(c.to_owned()).or_default() += 1;
             }
         }
-        let codes = codes.into_iter().collect();
-        Ok((
-            Self {
-                points,
-                split,
-                codes,
-            },
-            ground,
+        Self {
+            points,
+            split,
+            codes: codes.into_iter().collect(),
+            kept: None,
+        }
+    }
+
+    /// The survey points left out of both the terrain and the targets
+    /// (turned off, filtered out on import), said wherever a check reads
+    /// the survey (O37: never silently gone); none: none left out.
+    pub fn left_out_note(&self) -> Option<String> {
+        let [_, off, filtered] = self.kept.as_ref()?.1.counts();
+        if off + filtered == 0 {
+            return None;
+        }
+        Some(format!(
+            "NOT ON THE SAFE SIDE: {off} survey point(s) turned off and {filtered} filtered out \
+             on import are in neither the terrain nor the targets — a point left out that is \
+             real ground or a real obstacle higher than the terrain kept would be nearer the \
+             wires than checked; safe when each was a wrong point (a mis-measurement, a \
+             duplicate) or lies away from the line — the list is in Terrain › Survey points"
         ))
+    }
+
+    /// Every note of the survey: how its codes sorted it, what was left
+    /// out.
+    pub fn notes(&self) -> Vec<String> {
+        let mut notes = self.split.notes();
+        notes.extend(self.left_out_note());
+        notes
+    }
+}
+
+/// This user's class scheme, if chosen (an empty path: the cloud's own,
+/// none here); not read: said, none.
+fn user_scheme(sources: &Sources, step: &mut dyn FnMut(String)) -> Option<ohl_lidar::ClassScheme> {
+    let p = sources
+        .class_scheme
+        .as_ref()
+        .filter(|p| !p.as_os_str().is_empty())?;
+    match ohl_lidar::ClassScheme::load(p) {
+        Ok(s) => {
+            step(format!("class scheme {}: {}", s.name, p.display()));
+            Some(s)
+        }
+        Err(e) => {
+            step(format!("class scheme not read: {e}"));
+            None
+        }
     }
 }
 
@@ -3154,6 +3289,12 @@ pub fn read_cloud(
     let mut points = Vec::new();
     let mut class_counts: Vec<(u8, u64)> = Vec::new();
     let mut scheme = ohl_lidar::ClassScheme::asprs();
+    // No point cloud: this user's scheme still sorts a survey's codes (O28).
+    if cloud.is_none()
+        && let Some(s) = user_scheme(sources, step)
+    {
+        scheme = s;
+    }
     if let Some(spec) = cloud.clone() {
         let t = Instant::now();
         // A project's cloud or a COPC file.
@@ -3171,18 +3312,8 @@ pub fn read_cloud(
         }
         // This user's scheme (names, roles, colours), if chosen (an empty
         // path: the cloud's own).
-        if let Some(p) = sources
-            .class_scheme
-            .as_ref()
-            .filter(|p| !p.as_os_str().is_empty())
-        {
-            match ohl_lidar::ClassScheme::load(p) {
-                Ok(s) => {
-                    step(format!("class scheme {}: {}", s.name, p.display()));
-                    scheme = s;
-                }
-                Err(e) => step(format!("class scheme not read: {e}")),
-            }
+        if let Some(s) = user_scheme(sources, step) {
+            scheme = s;
         }
         let ground_classes = scheme.codes_with_role("ground");
         let mut is_ground = [false; 256];
@@ -3453,9 +3584,29 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             .unwrap_or_default(),
     };
     let mut other_surfaces = Vec::new();
+    // The ground surface's survey points (O28 question 1): sorted once the
+    // class scheme is known, below.
+    let mut kept_survey = None;
+    if let Some(s) = &session
+        && survey_points.is_none()
+        && let Some(name) = &surface_settings.active
+    {
+        match s.surface_survey(name) {
+            Ok(Some(kept)) => {
+                ground_source = format!("surface {name}");
+                kept_survey = Some((name.clone(), kept));
+            }
+            Ok(None) => {}
+            Err(e) => step(
+                format!("surface {name}: survey points not read: {e}"),
+                &mut log,
+            ),
+        }
+    }
     if session.is_some() {
         if ground.is_none()
             && survey_points.is_none()
+            && kept_survey.is_none()
             && let Some(name) = &surface_settings.active
         {
             let t = Instant::now();
@@ -3498,7 +3649,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         &sources,
         &line,
         origin,
-        ground.is_none() && survey_points.is_none(),
+        ground.is_none() && survey_points.is_none() && kept_survey.is_none(),
         &mut |m| step(m, &mut log),
     )?;
     // The survey file's ground: its points sorted by the scheme's survey
@@ -3522,7 +3673,36 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             ground = Some(g);
             Some(std::sync::Arc::new(survey))
         }
-        None => None,
+        None => match kept_survey {
+            Some((name, kept)) => {
+                let t = Instant::now();
+                match Survey::from_kept(&name, kept, &scheme) {
+                    Ok((survey, g)) => {
+                        step(
+                            format!(
+                                "ground: surface {name}, {} triangles from {} of its survey \
+                                 points in {:.1?}",
+                                g.num_triangles(),
+                                g.num_points(),
+                                t.elapsed()
+                            ),
+                            &mut log,
+                        );
+                        for n in survey.notes() {
+                            step(n, &mut log);
+                        }
+                        ground = Some(g);
+                        Some(std::sync::Arc::new(survey))
+                    }
+                    Err(e) => {
+                        step(format!("surface {name} not read: {e}"), &mut log);
+                        ground_source.clear();
+                        None
+                    }
+                }
+            }
+            None => None,
+        },
     };
     let mut ground_from_lidar = false;
     if ground.is_none()

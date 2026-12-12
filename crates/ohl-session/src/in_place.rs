@@ -78,6 +78,7 @@ pub(crate) fn of_kind(kind: Kind) -> Option<Of> {
         | Kind::Report
         | Kind::Library
         | Kind::PointCloud
+        | Kind::Surface
         | Kind::Annotation
         | Kind::System
         | Kind::Circuit
@@ -514,9 +515,7 @@ impl Session {
         inverse.reverse();
         let objects_changed = !changed.is_empty();
         for p in &point_prims {
-            if let Command::ChangePoints { cloud, .. } = p {
-                changed.push((Kind::PointCloud, cloud.clone()));
-            }
+            changed.extend(p.points_changed());
         }
         for (kind, id) in &changed {
             if *kind == Kind::Report
@@ -611,7 +610,7 @@ impl Session {
         // Edit rights.
         let objects_only: Vec<(Kind, String)> = changed
             .iter()
-            .filter(|(k, _)| *k != Kind::PointCloud)
+            .filter(|(k, _)| !matches!(k, Kind::PointCloud | Kind::Surface))
             .cloned()
             .collect();
         let points = change.as_ref().map(|c| {
@@ -641,6 +640,11 @@ impl Session {
             points.as_ref().map(|(a, b)| (a, b)),
         )?;
         for p in &point_prims {
+            // A survey has no area of its own yet: edit rights limited to
+            // kinds, objects or an area do not reach it.
+            if matches!(p, Command::ChangeSurvey { .. }) {
+                self.require_unrestricted(user)?;
+            }
             if let Command::ChangePoints { cloud, points } = p {
                 let key = (Kind::PointCloud, cloud.clone());
                 let area: Spatial = self
