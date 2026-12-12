@@ -180,7 +180,7 @@ own: **M** holds Move structure, **G** opens the Go to structure window.
 | [Add alignment point](tools-alignments.md#add-alignment-point) | Alignments | a new alignment point where clicked (its window) |
 | [Edit alignment](tools-alignments.md#edit-alignment) | Alignments | reroutes or extends an alignment through new points |
 | [Add structure](tools-structures.md#add-structure) | Structures | a new structure on the alignment point or the ground clicked |
-| [Place by station](tools-structures.md#place-by-station) | Structures | the cursor snapped to the alignment; a click opens the Place by station window there |
+| [Place by station](tools-structures.md#place-by-station) | Structures | the cursor snapped to the alignment; a click opens the Place by station window there; a click on a structure moves it by station or places copies of it |
 | [Move structure](tools-structures.md#move-structure) | Structures | opens the Move structure window (key M) |
 | [Replace structure](tools-structures.md#replace-structure) | Structures | another structure type in the structure's place |
 | [Link attachment point](tools-structures.md#link-attachment-point) | Structures | links an attachment point to a joint of its type |

@@ -54,6 +54,23 @@ station** ([user guide](../user-guide/tools-structures.md#place-by-station)):
   window says so before Move. Moved more than 5 m off the alignment, a
   structure without routes of its own gives itself the alignment's
   route.
+- **Copies** (same window, **Copies of *id***; the menu entry is **Move
+  or copy by station…**): one copy at a station, or copies every *n* m
+  from one station to another, all drawn before they are placed, one
+  command, one undo. Recommendations taken: a copy is the structure as
+  stored (type, extension, height adjustment, own points, strings, wire
+  points turned with it, description, columns) **without** what belongs
+  to its own place (soil resistivity, earthing resistance, foot
+  movements, local conditions); ids the next free after the line's
+  last, in station order; a station where a structure stands within
+  1 m is left out and listed, the others placed; more than 200 copies
+  at once only when ticked, more than 5 000 refused (in parts); every
+  300 m by default, from one spacing after the structure. The sections
+  between the copies are not strung (O27.2), said in the window.
+- **Measured** on the synthetic country (12 000 pylons): 198 copies
+  placed as one edit in 10.4 s, one copy in 10.8 s — the tool's own work
+  a few milliseconds, the rest the case shown solved again after a
+  structure is added ([performance](performance.md#place-by-station-copies-on-the-whole-country-o271-2026-12-12)).
 
 ## 2026-12-12 (fixed: route revision ids shared by two changes, O17, R1)
 

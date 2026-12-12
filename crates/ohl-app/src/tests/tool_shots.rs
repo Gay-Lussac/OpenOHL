@@ -68,6 +68,20 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
+        name: "station-copies",
+        title: "Copies of T2",
+        open: |h| {
+            use_tool(h, Tool::Station, Selection::Structure("T2".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            let w = r.station.as_mut().unwrap();
+            w.mode = crate::station_place::Mode::Copy;
+            w.copies = crate::station_place::Copies::Every;
+            w.from = 340.0;
+            w.to = 1200.0;
+            w.every = 100.0;
+        },
+    },
+    Shot {
         name: "move",
         title: "Move structure T3",
         open: |h| use_tool(h, Tool::Move, Selection::Structure("T3".into()), None),
@@ -420,7 +434,7 @@ fn tools_drawn_in_3d_rendered_for_review() {
     let dir = PathBuf::from(dir);
     let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
     type Open = fn(&mut Harness<'_, App>) -> (Vec<[f64; 3]>, f64, &'static str);
-    let shots: [(&str, Open); 3] = [
+    let shots: [(&str, Open); 4] = [
         ("add-jumper-drawn", |h| {
             use_tool(h, Tool::AddJumper, string_at("T5", 1), None);
             use_tool(h, Tool::AddJumper, string_at("T5", 11), None);
@@ -467,6 +481,23 @@ fn tools_drawn_in_3d_rendered_for_review() {
             around.extend(r.view3d.ghost.lines.iter().flatten().copied());
             (around, 120.0, "Place by station")
         }),
+        ("station-copies-drawn", |h| {
+            // Copies of T2 every 100 m from 100 m after it: four drawn
+            // before they are placed.
+            use_tool(h, Tool::Station, Selection::Structure("T2".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            let w = r.station.as_mut().unwrap();
+            w.mode = crate::station_place::Mode::Copy;
+            w.every = 100.0;
+            w.pick(&r.model, "T2");
+            w.copies = crate::station_place::Copies::Every;
+            w.to = w.from + 300.0;
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let mut around = r.view3d.ghost.points.clone();
+            around.push(r.model.line.structure("T2").unwrap().position);
+            (around, 520.0, "Copies of T2")
+        }),
     ];
     for (name, open) in shots {
         if only
@@ -477,7 +508,7 @@ fn tools_drawn_in_3d_rendered_for_review() {
         }
         // On the survey: the ground under the wires (Place by station:
         // the typed line, its types' outlines drawn).
-        let model = if name == "station-drawn" {
+        let model = if name.starts_with("station-") {
             typed_project(&format!("tool-shots-{name}"))
         } else {
             synthetic_project_on_ground(&format!("tool-shots-{name}"))

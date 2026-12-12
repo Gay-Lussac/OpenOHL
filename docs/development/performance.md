@@ -3996,3 +3996,29 @@ would change the numbers by up to the rise of a piece over half its
 length (centimetres on a slope), and the depth is a setting of the rule;
 the speed comes instead from the plan box test, which looks at exactly
 the pieces within the width.
+
+## Place by station: copies on the whole country (O27.1, 2026-12-12)
+
+Copies of a structure placed by station with Place by station
+([user guide](../user-guide/tools-structures.md#place-by-station)),
+measured on the synthetic country (12 000 pylons, 50 936 sections, one
+project, `ohl synth country --lidar-density 0`, opened as its importing
+user `synth`; `bench-fast`, the machine shared with other builds, load
+average 7 to 9):
+
+```bash
+OHL_BENCH_FILE=copy.ohl OHL_BENCH_USER=synth cargo test --profile bench-fast -p ohl-app station_copies_benchmark -- --ignored --nocapture
+# OHL_BENCH_COPIES=N copies (default 200), spread over the longest alignment
+```
+
+| Copies (route of 56.2 km) | where they go (each frame) | drawn before Place | command made | placed: session | line taken in place | case shown solved again | placed in all | undone |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1.6 ms | 1.1 ms | 2.1 ms | 4.9 ms | 138 ms | 10.0 s | 10.8 s | 10.6 s |
+| 198 (2 left out: a structure there) | 1.6 ms | 1.3 ms | 2.9 ms | 28 ms | 140 ms | 9.6 s | 10.4 s | 10.2 s |
+
+The tool's own work (where the copies go, their drawing, the command)
+is a few milliseconds; the copies are placed as one edit, taken in place
+(not made again whole). **The edit costs the same for one copy as for
+198**: almost all of it is the case shown solved again after a
+structure is added, about 10 s on the whole country (an edit moving a
+structure: 1.4 s in the solver alone, [above](#the-solve-after-an-edit-o42-2026-11-19)).

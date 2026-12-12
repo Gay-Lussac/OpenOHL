@@ -35,7 +35,8 @@ impl Ready {
             Selection::Structure(id) => self.model.line.structure(id).map(|s| s.position),
             _ => None,
         });
-        // A structure clicked: the one moved (unless another user moves it).
+        // A structure clicked: the one moved or copied (unless another
+        // user moves it).
         if let Selection::Structure(id) = target {
             let lock = ohl_server::lock_target(
                 &self.model.project_line(),

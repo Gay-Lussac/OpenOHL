@@ -927,6 +927,11 @@ more than 5 m off the alignment it stands beside it, on its route.
 Move by station… on its menu) moved by station and offset in the same
 window, its strings and wire points with it, one step; tied to an
 alignment point and moved off it, it is untied (the alignment stays).
+**Copies** (2026-12-12): of a structure clicked, one at a station or
+every *n* m from one station to another, drawn before they are placed,
+one step; stations where a structure stands left out and listed; more
+than 200 at once asked first (a tick), more than 5 000 refused; the
+sections between them not strung yet (O27.2, said in the window).
 
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
