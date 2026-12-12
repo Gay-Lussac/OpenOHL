@@ -109,6 +109,20 @@ pub fn pull(
     options: &PullOptions,
     cancel: Option<ohl_core::budget::CancelToken>,
 ) -> Result<Pull, String> {
+    // The line's lookups made once (the same answers, found faster).
+    ohl_line::lookups::indexed(line, Some(library), || {
+        pull_in(line, library, sections, options, cancel)
+    })
+}
+
+/// [`pull`] with the line's lookups open.
+fn pull_in(
+    line: &Line,
+    library: &Library,
+    sections: &[String],
+    options: &PullOptions,
+    cancel: Option<ohl_core::budget::CancelToken>,
+) -> Result<Pull, String> {
     if sections.is_empty() {
         return Err("a pull needs a section".into());
     }

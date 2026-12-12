@@ -331,10 +331,10 @@ fn solve_budget(cancel: &Option<CancelToken>) -> Budget {
 /// The chart of the sections `ids` of `line` (wires from `library`).
 ///
 /// Expected cost: per section and temperature, one Sagging panel table
-/// in the blocks (a still-air section solve and four sag-tension solves,
-/// some 5–50 ms) and one section solve per other state (a few
-/// milliseconds after the first of a final state); sections side by side
-/// on `run.threads`.
+/// in the blocks (about 1.5 ms on the synthetic country) and one section
+/// solve per other state (about 33 ms there); sections side by side on
+/// `run.threads`, the line's lookups ([`ohl_line::lookups::indexed`])
+/// made once per thread.
 pub fn chart(
     line: &Line,
     library: &Library,
@@ -346,6 +346,10 @@ pub fn chart(
     let made: Vec<Option<SectionChart>> = crate::parallel(
         ids,
         run.threads,
+        // The line's lookups (its ids, the jumpers' loads…) made once per
+        // thread: the same answers bit for bit, without searching the
+        // whole line for every section and temperature.
+        &|f| ohl_line::lookups::indexed(line, Some(library), f),
         &|id: &String| (!stopped()).then(|| section_chart(line, library, id, options, &run.cancel)),
         run.progress,
     );
