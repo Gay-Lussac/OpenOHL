@@ -2240,6 +2240,9 @@ fn station_copies_benchmark() {
     w.from = 0.5 * w.every;
     w.to = w.every * (n as f64 - 0.25);
     w.many = true;
+    // The copies alone, as measured on 2026-12-12 (joining:
+    // `station_join_benchmark`).
+    w.join = false;
     let t = Instant::now();
     let plan = w.plan(&m).unwrap();
     let t_plan = t.elapsed();
@@ -2278,5 +2281,165 @@ fn station_copies_benchmark() {
         u.whole,
     );
     assert_eq!(placed, plan.places.len());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A structure put into a strung span joining its wires (O27.2) on
+/// `OHL_BENCH_FILE` (e.g. the synthetic country; else the example line):
+/// on the longest alignment, a copy of a suspension structure put into
+/// the middle of a strung span (its wires clamped in), a copy of a
+/// dead-end structure into another (its sections split), and 50 copies
+/// of the suspension structure every so many metres over the spans
+/// after the first, all joined — each: what it would join (made again
+/// in the window when the window or the line changes), the command
+/// made, placed (one command, its edit times) and taken back. Ignored by
+/// default.
+///
+/// ```bash
+/// OHL_BENCH_FILE=/path/to/copy.ohl cargo test --profile bench-fast -p ohl-app station_join_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture"]
+fn station_join_benchmark() {
+    use crate::station_place::{Copies, Mode, StationWindow, Turn};
+    let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let weather = root.join("examples/synthetic-line/weather-cases.ohlwc");
+    let dir = std::env::temp_dir().join(format!("ohl-station-join-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let user = ohl_core::env::var("OHL_BENCH_USER").unwrap_or_else(|_| "tester".into());
+    let file = ohl_core::env::var_os("OHL_BENCH_FILE").map_or_else(
+        || example_project(&dir, "synthetic-line.ohl.json"),
+        std::path::PathBuf::from,
+    );
+    let t = Instant::now();
+    let mut m = bench_project(&file, &user, &weather, false, None);
+    eprintln!(
+        "opened, case 0 solved in {:.1?} ({} structures, {} sections)",
+        t.elapsed(),
+        m.line.structures.len(),
+        m.line.sections.len()
+    );
+    // The longest alignment's run: stations and ids.
+    let (alignment, run) = {
+        let views = m.alignment_views();
+        let l = |v: &ohl_line::AlignmentView| {
+            ohl_line::route::plan_length(&ohl_line::route::positions(&v.alignment))
+        };
+        let v = views
+            .iter()
+            .filter(|v| !v.structures.is_empty())
+            .max_by(|a, b| l(a).total_cmp(&l(b)))
+            .expect("an alignment with structures");
+        let centre = ohl_line::route::positions(&v.alignment);
+        let run: Vec<(f64, String)> = v
+            .run()
+            .map(|id| {
+                let p = m.line.structure(id).unwrap().position;
+                (ohl_line::route::project(&centre, p).0, id.clone())
+            })
+            .collect();
+        (v.id.clone(), run)
+    };
+    let line = &m.line;
+    let dead_end = |id: &str| line.structure(id).unwrap().strings.iter().any(|x| x.strain);
+    // Spans strung from one run structure to the next (no span points on
+    // them), from the middle of the alignment on.
+    let strung = |a: &str, b: &str| {
+        line.sections.iter().any(|s| {
+            s.span_points.is_empty()
+                && s.points
+                    .windows(2)
+                    .any(|w| w[0].structure == a && w[1].structure == b)
+        })
+    };
+    let spans: Vec<usize> = (run.len() / 2..run.len() - 1)
+        .filter(|&k| strung(&run[k].1, &run[k + 1].1))
+        .collect();
+    assert!(spans.len() > 2, "strung spans on {alignment}");
+    let inner = |id: &str| {
+        line.sections.iter().any(|s| {
+            s.points.len() > 2
+                && s.points[1..s.points.len() - 1]
+                    .iter()
+                    .any(|p| p.structure == id)
+        })
+    };
+    let suspension = run
+        .iter()
+        .find(|r| !dead_end(&r.1) && inner(&r.1))
+        .expect("a suspension structure")
+        .1
+        .clone();
+    let tension = run
+        .iter()
+        .find(|r| dead_end(&r.1))
+        .expect("a dead-end structure")
+        .1
+        .clone();
+    let measure = |m: &mut Model, what: &str, original: &str, set: &dyn Fn(&mut StationWindow)| {
+        let mut w = StationWindow::new(m, None);
+        w.structure = Some(original.to_owned());
+        w.mode = Mode::Copy;
+        w.pick(m, original);
+        w.alignment.clone_from(&alignment);
+        w.turn = Turn::Along;
+        w.copies = Copies::One;
+        w.offset = 0.0;
+        set(&mut w);
+        let plan = w.plan(m).unwrap();
+        let t = Instant::now();
+        let j = w.joining(m, &plan);
+        let t_join = t.elapsed();
+        assert!(j.error.is_none(), "{what}: {:?}", j.error);
+        let joined = j.falls.iter().filter(|(_, f)| !f.joints.is_empty()).count();
+        let t = Instant::now();
+        let (text, command) = w.command(m).unwrap();
+        let t_command = t.elapsed();
+        let sections = m.line.sections.len();
+        let t = Instant::now();
+        m.apply(&text, command).unwrap();
+        let t_apply = t.elapsed();
+        let e = m.last_edit.clone();
+        let made = m.line.sections.len() - sections;
+        let t = Instant::now();
+        m.undo().unwrap();
+        let t_undo = t.elapsed();
+        let u = m.last_edit.clone();
+        eprintln!(
+            "{what}: {} place(s), {joined} joined, {} section(s) changed, {made} new; what it \
+             joins {t_join:.1?}, command {t_command:.1?}; placed {t_apply:.1?} (session {:.1?}, \
+             copy {:.1?}, resolve {:.1?}, reference {:.1?}, solve {:.1?}, {} objects in place, \
+             whole: {:?}); undone {t_undo:.1?} (whole: {:?})",
+            plan.places.len(),
+            j.joins.sections.len(),
+            e.session,
+            e.copy,
+            e.resolve,
+            e.reference,
+            e.solve,
+            e.objects,
+            e.whole,
+            u.whole,
+        );
+        assert_eq!(joined, plan.places.len(), "{what}: every place joined");
+    };
+    let mid = |k: usize| 0.5 * (run[k].0 + run[k + 1].0);
+    let (a, b) = (spans[0], spans[spans.len() / 2]);
+    let (sa, sb) = (mid(a), mid(b));
+    measure(&mut m, "one suspension join", &suspension, &|w| {
+        w.station = sa
+    });
+    measure(&mut m, "one dead-end split", &tension, &|w| w.station = sb);
+    // 50 copies over the spans from the first one on, each in a span.
+    let from = run[a].0;
+    let to = run[(a + 12).min(run.len() - 1)].0;
+    let every = (to - from) / 51.0;
+    measure(&mut m, "50 copies joined", &suspension, &|w| {
+        w.copies = Copies::Every;
+        w.every = every;
+        w.from = from + 0.5 * every;
+        w.to = from + 50.0 * every;
+        w.many = true;
+    });
     std::fs::remove_dir_all(&dir).ok();
 }
