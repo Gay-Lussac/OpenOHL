@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the check windows' result columns widened by hand)
+
+A correction completing the decision of 2026-12-11 (the tables' columns
+widened by hand): **Decision (2026-12-11):** "also in all the tables i
+would like to be able to change the width of the columns as you would be
+able to do in excel" and "it's just a visual thing". The check windows'
+result lists are tables too; they were left out then.
+*Built (2026-12-12):* in every check window's result list (the shared
+result table) the border at the right of a column's header is dragged to
+widen or narrow the column (a resize cursor on it, 24 px at the least,
+as the tables'); text that does not fit is cut at the column's edge; a
+double-click gives the column its own width again (its widest cell). The
+widths are kept per list in the application's settings. One helper in
+the shared long-table code (`ohl_ui::rows::Table::resizable`), off for
+the lists that do not ask for it (OHL-Structure's tables unchanged).
+Display only: no row, sort, export or result changes.
+
 ## 2026-12-12 (built: a section's, string's or alignment's row selects all of it)
 
 A correction completing the decision of 2026-12-11 (a conductor path's

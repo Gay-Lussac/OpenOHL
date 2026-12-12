@@ -14,9 +14,24 @@
 //! of its cells drawn so far, so they do not jump as the rows in view
 //! change. A row asked for ([`Table::rows`]' `scroll_to`) is brought into
 //! view by its place, as drawing it did before.
+//!
+//! A table made [`Table::resizable`] has its columns' widths changed by
+//! hand as the tables of OHL-Design have (decided 2026-12-11, "change the
+//! width of the columns as you would be able to do in excel"): the border
+//! at the right of a header dragged (at least [`MIN_COLUMN_WIDTH`]), a
+//! double-click back to the column's own width; a column set by hand
+//! clips its cells; the widths kept in egui's persisted memory per table.
+
+use std::collections::BTreeMap;
 
 use eframe::egui;
 use egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2, vec2};
+
+/// The narrowest a column is dragged to, px.
+pub const MIN_COLUMN_WIDTH: f32 = 24.0;
+
+/// The widths set by hand in a [`Table::resizable`] table: column → px.
+pub type HandWidths = BTreeMap<usize, f32>;
 
 /// A table's columns: their widths, kept in egui's memory under its id.
 pub struct Table {
@@ -25,6 +40,9 @@ pub struct Table {
     grew: bool,
     /// The gaps between cells and rows (none: the style's).
     spacing: Option<Vec2>,
+    /// [`Table::resizable`]: where the widths set by hand are kept, and
+    /// they.
+    hand: Option<(egui::Id, HandWidths)>,
 }
 
 /// The cells of one row (or of the header), each in its column's width.
@@ -34,16 +52,37 @@ pub struct Cells<'a> {
     widths: &'a mut [f32],
     grew: &'a mut bool,
     k: usize,
+    /// The widths set by hand ([`Table::resizable`]).
+    hand: Option<&'a HandWidths>,
+    /// The header's cells: their rectangles (for the borders dragged).
+    rects: Option<&'a mut Vec<Rect>>,
 }
 
 impl Cells<'_> {
     /// The next cell, drawn by `add`; its column widens to it when it
-    /// is wider (from the next frame).
+    /// is wider (from the next frame), unless its width was set by hand:
+    /// then the cell is that wide, what does not fit clipped.
     pub fn cell<R>(&mut self, add: impl FnOnce(&mut Ui) -> R) -> R {
         let k = self.k.min(self.widths.len().saturating_sub(1));
         self.k += 1;
-        let w = self.widths.get(k).copied().unwrap_or(40.0);
         let h = self.ui.spacing().interact_size.y;
+        if let Some(&w) = self.hand.and_then(|hand| hand.get(&k)) {
+            let (rect, _) = self
+                .ui
+                .allocate_exact_size(vec2(w, h), egui::Sense::hover());
+            let mut cell = self.ui.new_child(
+                UiBuilder::new()
+                    .id_salt(("cell", k))
+                    .max_rect(rect)
+                    .layout(Layout::left_to_right(Align::Center)),
+            );
+            cell.set_clip_rect(rect.intersect(self.ui.clip_rect()));
+            if let Some(rects) = self.rects.as_deref_mut() {
+                rects.push(rect);
+            }
+            return add(&mut cell);
+        }
+        let w = self.widths.get(k).copied().unwrap_or(40.0);
         let r = self.ui.allocate_ui_with_layout(
             vec2(w, h),
             Layout::left_to_right(Align::Center),
@@ -52,6 +91,9 @@ impl Cells<'_> {
                 add(ui)
             },
         );
+        if let Some(rects) = self.rects.as_deref_mut() {
+            rects.push(r.response.rect);
+        }
         let used = r.response.rect.width().ceil();
         if let Some(width) = self.widths.get_mut(k)
             && used > *width
@@ -74,7 +116,28 @@ impl Table {
             widths,
             grew: false,
             spacing: None,
+            hand: None,
         }
+    }
+
+    /// Its columns' widths changed by hand, kept under `key` in egui's
+    /// persisted memory (the app's settings keep them): the border at the
+    /// right of a header dragged, double-clicked back to the column's own.
+    pub fn resizable(mut self, ui: &Ui, key: &str) -> Self {
+        let id = hand_id(key);
+        let hand = ui
+            .data_mut(|d| d.get_persisted::<HandWidths>(id))
+            .unwrap_or_default();
+        self.hand = Some((id, hand));
+        self
+    }
+
+    /// The width of column `k` as drawn: set by hand, or its own.
+    fn width_of(&self, k: usize) -> f32 {
+        self.hand
+            .as_ref()
+            .and_then(|(_, h)| h.get(&k).copied())
+            .unwrap_or_else(|| self.widths.get(k).copied().unwrap_or(0.0))
     }
 
     /// The gaps between cells (`x`) and rows (`y`), as a grid's spacing.
@@ -98,9 +161,13 @@ impl Table {
         });
     }
 
-    /// The header drawn by `draw`, a cell per column.
+    /// The header drawn by `draw`, a cell per column; in a
+    /// [`Table::resizable`] table the border at the right of each header
+    /// dragged.
     pub fn header_cells(&mut self, ui: &mut Ui, draw: impl FnOnce(&mut Cells<'_>)) {
         let gaps = self.gaps(ui);
+        let mut rects = Vec::new();
+        let resizable = self.hand.is_some();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gaps.x;
             let mut cells = Cells {
@@ -108,16 +175,61 @@ impl Table {
                 widths: &mut self.widths,
                 grew: &mut self.grew,
                 k: 0,
+                hand: self.hand.as_ref().map(|(_, h)| h),
+                rects: resizable.then_some(&mut rects),
             };
             draw(&mut cells);
         });
+        // The borders after the headers: over the next header's edge.
+        for (k, rect) in rects.into_iter().enumerate() {
+            self.border(ui, k, rect, gaps.x);
+        }
         ui.add_space((gaps.y - ui.spacing().item_spacing.y).max(0.0));
+    }
+
+    /// The border at the right of column `k`'s header (`rect`; `gap`
+    /// between cells): a resize cursor on it; dragged, the column as wide
+    /// as dragged (at least [`MIN_COLUMN_WIDTH`]); double-clicked, its own
+    /// width again.
+    fn border(&mut self, ui: &Ui, k: usize, rect: Rect, gap: f32) {
+        let x = rect.right() + gap / 2.0;
+        let hit = Rect::from_min_max(
+            egui::pos2(x - 3.0, rect.top()),
+            egui::pos2(x + 4.0, rect.bottom()),
+        );
+        let r = ui.interact(
+            hit,
+            self.id.with(("column-border", k)),
+            egui::Sense::click_and_drag(),
+        );
+        if r.hovered() || r.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
+        }
+        let now = self.width_of(k);
+        let Some((id, hand)) = self.hand.as_mut() else {
+            return;
+        };
+        let changed = if r.double_clicked() {
+            hand.remove(&k).is_some()
+        } else if r.dragged() && r.drag_delta().x != 0.0 {
+            hand.insert(k, (now + r.drag_delta().x).max(MIN_COLUMN_WIDTH));
+            true
+        } else {
+            false
+        };
+        if changed {
+            let (id, kept) = (*id, hand.clone());
+            ui.data_mut(|d| d.insert_persisted(id, kept));
+            ui.ctx().request_repaint();
+        }
     }
 
     /// The width of a row, all columns.
     fn width(&self, ui: &Ui) -> f32 {
         let gap = self.gaps(ui).x;
-        self.widths.iter().map(|w| w + gap).sum::<f32>()
+        (0..self.widths.len())
+            .map(|k| self.width_of(k) + gap)
+            .sum::<f32>()
     }
 
     /// `n` rows, `draw` drawing row `i`'s cells; striped. With
@@ -173,6 +285,8 @@ impl Table {
                 widths: &mut self.widths,
                 grew: &mut self.grew,
                 k: 0,
+                hand: self.hand.as_ref().map(|(_, h)| h),
+                rects: None,
             };
             draw(&mut cells, i);
         }
@@ -188,6 +302,18 @@ impl Table {
             self.grew = false;
         }
     }
+}
+
+/// Where a [`Table::resizable`] table's widths set by hand are kept.
+fn hand_id(key: &str) -> egui::Id {
+    egui::Id::new(("rows-table-hand-widths", key))
+}
+
+/// The widths set by hand in the [`Table::resizable`] table kept under
+/// `key` (none: each column's own).
+pub fn hand_widths(ctx: &egui::Context, key: &str) -> HandWidths {
+    ctx.data_mut(|d| d.get_persisted::<HandWidths>(hand_id(key)))
+        .unwrap_or_default()
 }
 
 /// The rows (first, one past the last) of `n` rows `step` apart that a
