@@ -441,6 +441,12 @@ pub enum VersionCommand {
         /// network's model).
         #[arg(long)]
         flat: bool,
+        /// Structures replaced in place on both branches (renamed copies
+        /// where they stand, their sections taking them, the old ones
+        /// deleted): the page's replacements and the overlaps of objects
+        /// added under one id measured too.
+        #[arg(long, default_value_t = 0)]
+        replace: usize,
     },
     /// Measure R4 (O17): a member's command on a branch over routes
     /// against its maker's, and the network's one function asked on a
@@ -962,13 +968,7 @@ fn branch_summary(
         println!("  {} object(s) you have no access to", page.hidden);
     }
     for r in &page.replaced {
-        println!(
-            "  structure {} replaced by {} ({:.2} m; sections {})",
-            r.old,
-            r.new,
-            r.distance,
-            r.sections.join(", ")
-        );
+        println!("  {}", r.words());
     }
     println!(
         "  {} section(s) whose wire changes, {} structure(s) whose loads change",
@@ -1808,8 +1808,11 @@ pub fn run(command: VersionCommand) -> Result<(), String> {
             routes,
             rounds,
             flat,
+            replace,
         } => {
-            let v = crate::bench_branch_page::run(&project, &user, changes, routes, rounds, flat)?;
+            let v = crate::bench_branch_page::run(
+                &project, &user, changes, routes, rounds, flat, replace,
+            )?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?

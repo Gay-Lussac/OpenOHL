@@ -1311,9 +1311,60 @@ fn names(v: &Value, id: &str) -> bool {
 }
 
 /// A structure's position (x, y) in its JSON.
-fn position(v: &Value) -> Option<(f64, f64)> {
+pub(crate) fn position(v: &Value) -> Option<(f64, f64)> {
     let p = v.get("position")?.as_array()?;
     Some((p.first()?.as_f64()?, p.get(1)?.as_f64()?))
+}
+
+/// Where an object lies, to tell apart two branches' objects added under
+/// the same id (fresh ids given by separate imports or edits; decided
+/// 2026-12-12: added objects compared by place, not by id).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Place {
+    /// A structure's or a point's position (x, y).
+    At(f64, f64),
+    /// The structures it is strung on or tied to (its `structure` fields:
+    /// a section's points, a jumper's ends), sorted, once each.
+    On(Vec<String>),
+}
+
+/// Object value `v`'s [`Place`]: none when it has no position and names
+/// no structure (a spacer, a circuit…).
+pub(crate) fn place(v: &Value) -> Option<Place> {
+    fn structures<'a>(v: &'a Value, out: &mut BTreeSet<&'a str>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    match (k.as_str(), x) {
+                        ("structure", Value::String(id)) => {
+                            out.insert(id);
+                        }
+                        _ => structures(x, out),
+                    }
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|x| structures(x, out)),
+            _ => {}
+        }
+    }
+    if let Some((x, y)) = position(v) {
+        return Some(Place::At(x, y));
+    }
+    let mut on = BTreeSet::new();
+    structures(v, &mut on);
+    (!on.is_empty()).then(|| Place::On(on.into_iter().map(str::to_owned).collect()))
+}
+
+/// Whether two objects added under one id are the same object by place:
+/// positions nearer than [`NEAR_M`], or strung on the same structures;
+/// either without a place: taken as the same (the overlap told, on the
+/// safe side).
+pub(crate) fn same_place(a: Option<&Place>, b: Option<&Place>) -> bool {
+    match (a, b) {
+        (Some(Place::At(xa, ya)), Some(Place::At(xb, yb))) => (xa - xb).hypot(ya - yb) < NEAR_M,
+        (Some(Place::On(x)), Some(Place::On(y))) => x == y,
+        _ => true,
+    }
 }
 
 /// The overlaps between two branches' changes.
@@ -1328,7 +1379,16 @@ fn overlaps_of(a: &Changes<'_>, b: &Changes<'_>) -> Vec<Overlap> {
             .collect()
     };
     let (ta, tb) = (touched(a), touched(b));
+    let place_in =
+        |c: &Changes<'_>, k: &(Kind, String)| c.objects.get(k).and_then(|o| place(&o.value));
     for k in ta.intersection(&tb) {
+        // Added by both under one id: the same object only at one place.
+        if a.added.contains(k)
+            && b.added.contains(k)
+            && !same_place(place_in(a, k).as_ref(), place_in(b, k).as_ref())
+        {
+            continue;
+        }
         out.push(Overlap::Same(k.clone()));
     }
     for (x, y) in [(a, b), (b, a)] {

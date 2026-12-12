@@ -437,3 +437,53 @@ fn a_structure_replaced_in_place_is_counted_replaced() {
     );
     assert!(html.contains("Structure T2 replaced by T2a (0.00 m away; sections S1, S2)."));
 }
+
+/// Two branches' objects added under one id (fresh ids given by separate
+/// imports) compared by place (2026-12-12): told as changed by both only
+/// at one place (structures within 1 m, sections on the same structures);
+/// the overlap index the same as the overlaps worked out when asked.
+#[test]
+fn objects_added_under_one_id_overlap_only_at_one_place() {
+    let mut s = open("added-by-place");
+    for (name, dx, strung_as) in [("x", 0.0, "S1"), ("y", 0.0, "S3"), ("z", 5.0, "S1")] {
+        s.create_route_branch("ana", name, &routes(&["main", "branch"]), MAIN, "")
+            .unwrap();
+        s.select_line(name).unwrap();
+        // N1 at one place on every branch, N2 5 m apart on z.
+        for (id, at) in [("N1", 30.0), ("N2", 60.0 + dx)] {
+            let v = structure_as(&s, "T7", id, at);
+            put(&mut s, Kind::Structure, id, v);
+        }
+        // S9: on x and z strung as S1, on y as S3.
+        let v = section_as(&s, strung_as, "S9", "", "");
+        put(&mut s, Kind::Section, "S9", v);
+        // Each its own message: the same message, author and change of a
+        // route on two branches from one base make one route revision
+        // (asked: the second branch's route then misses the change).
+        s.commit("ana", &format!("added on {name}")).unwrap();
+        s.select_line(MAIN).unwrap();
+    }
+    let same = |s: &Session, a: &str, b: &str| -> BTreeSet<String> {
+        let found = s.route_branch_overlaps(a).unwrap();
+        assert_eq!(
+            sorted(s.indexed_overlaps(a).unwrap()),
+            sorted(found.clone()),
+            "{a}"
+        );
+        found
+            .into_iter()
+            .filter(|o| o.branch == b)
+            .flat_map(|o| o.overlaps)
+            .filter_map(|o| match o {
+                crate::route_branches::Overlap::Same((_, id)) => Some(id),
+                _ => None,
+            })
+            .collect()
+    };
+    // x and y: N1 and N2 at one place; S9 on other structures.
+    assert_eq!(same(&s, "x", "y"), routes(&["N1", "N2"]));
+    assert_eq!(same(&s, "y", "x"), routes(&["N1", "N2"]));
+    // x and z: N1 and S9 at one place; N2 5 m apart.
+    assert_eq!(same(&s, "x", "z"), routes(&["N1", "S9"]));
+    assert_eq!(same(&s, "z", "x"), routes(&["N1", "S9"]));
+}

@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: objects added by two branches under one id compared by place)
+
+A correction of the overlaps between branches (R2's question 24, R3,
+decided 2026-12-11), found by importing a real line's projects as
+branches: separate imports give their new objects the same fresh ids, and
+the overlap index told them *changed by both*. The recommendation taken
+under **Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* an object that two open branches both **added**
+under one id is the same object, and their overlap, only where both lie
+at one place: a structure or point within 1 m, a section or jumper strung
+on the same structures (its `structure` fields); elsewhere they are two
+objects and no overlap is told. An object with no place (no position, no
+structure named: a spacer, a circuit) is told as before, on the safe
+side. Objects changed or deleted by both are told as before. The same
+rule in the overlaps worked out when asked and in the overlap index (each
+added object's place kept with it, read from its own value only, so the
+index stays equal to the overlaps worked out). The renumbering of later
+objects' order by an import (order-only changes counted as edits) needs a
+change in the line's core and is asked apart. Measured on the 12 000-pylon
+synthetic country: the overlap index after a command 1.9 ms as before;
+with 85 objects both branches added at one place, 57 ms against 56 ms
+([performance](performance.md#versions-per-route-r3-corrected-replacements-and-objects-added-under-one-id-2026-12-12)).
+
 ## 2026-12-12 (built: a structure replaced in place counted by place alone)
 
 A correction of the branch page (R3, decided 2026-12-11) found by
@@ -23,7 +47,10 @@ once, the nearest pair first (a second new structure nearby stays
 one and name the new one, now read as they were at the bases (before,
 their values there were never read, so no replacement was ever found),
 and none when they were made again under new ids. Measured on the
-12 000-pylon synthetic country: see the roadmap's O17 line.
+12 000-pylon synthetic country, 85 structures replaced in place on
+two branches: the page made whole 1.50 s against 1.31 s before (0
+replacements found before, 85 now); without replacements no cost
+([performance](performance.md#versions-per-route-r3-corrected-replacements-and-objects-added-under-one-id-2026-12-12)).
 
 ## 2026-12-12 (built: the check windows' result columns widened by hand)
 

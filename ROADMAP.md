@@ -13283,7 +13283,13 @@ or three, L four or more. The phases, in order:
         1 m of one deleted counted *replaced* by place alone, each paired
         once, the nearest first (before: only when the old one's sections
         named it, and their values before were never read: no replacement
-        was ever found; [decision log](docs/development/decisions.md#2026-12-12-built-a-structure-replaced-in-place-counted-by-place-alone)).
+        was ever found; [decision log](docs/development/decisions.md#2026-12-12-built-a-structure-replaced-in-place-counted-by-place-alone)),
+        and an object two branches both added under one id the same
+        object, and an overlap, only where both lie at one place (1 m;
+        sections and jumpers on the same structures; [decision log](docs/development/decisions.md#2026-12-12-built-objects-added-by-two-branches-under-one-id-compared-by-place)).
+        Measured at 12 000 pylons ([performance](docs/development/performance.md#versions-per-route-r3-corrected-replacements-and-objects-added-under-one-id-2026-12-12)):
+        no cost without replacements; with 85 replaced in place on two
+        branches the page made whole 1.50 s against 1.31 s before.
         **Open questions (R3, 2026-12-11)**, each with a recommendation:
         29. The page made whole takes 105 ms with 1 000 objects committed
             (target 50 ms); it is made whole only on opening, commit,

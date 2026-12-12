@@ -233,8 +233,13 @@ desktop app's Project lines window), commit, then:
   in*), its **merge groups** and its **overlaps** with the other open
   branches: the same object changed by both, an object one deletes that
   the other's changed objects name, structures each added within 1 m of
-  each other. Overlaps are told, never blocking: whoever merges second
-  brings in and settles.
+  each other. An object **both added** under one id (two imports give
+  their new objects the same fresh ids) is the same object only at one
+  place — structures and points within 1 m, sections and jumpers on the
+  same structures; elsewhere they are two objects and no overlap
+  (2026-12-12; an object without a place, a spacer for one, is told).
+  Overlaps are told, never blocking: whoever merges second brings in and
+  settles.
 - **merge** (from the main line, its changes committed) merges the branch
   into the mains three-way, route by route — base: the branch's start on
   the route, ours: the route's main now, theirs: the branch — and writes
@@ -320,7 +325,8 @@ ohl project branch-summary example.ohl works-a --impact --temperature 40
   several routes, the routes it reaches and whether their review is
   needed (a route the branch does not cover); each circuit changed or
   with sections changed, with its routes.
-- **Overlaps** with the other open branches: the same object changed, an
+- **Overlaps** with the other open branches: the same object changed (an
+  object both added under one id only where both lie at one place), an
   object one deletes that the other's changed objects name, structures
   each added within 1 m. Told, never blocking.
 - **Checks** (`--checks`, worked out when asked): each performed check
