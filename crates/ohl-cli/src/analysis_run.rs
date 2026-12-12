@@ -26,7 +26,7 @@ use ohl_line::solve::SectionShape;
 use ohl_weather::{WeatherCase, WeatherCases};
 
 /// The line and where its libraries are.
-#[derive(Args)]
+#[derive(Args, Clone)]
 pub struct ModelArgs {
     /// Line file (.ohl.json) or project file (.ohl).
     pub file: PathBuf,
@@ -69,7 +69,7 @@ pub(crate) fn parse_structures_as(text: &str) -> Result<ohl_line::StructuresInSo
 }
 
 /// Weather cases from a file.
-#[derive(Args)]
+#[derive(Args, Clone)]
 pub struct CaseArgs {
     /// Weather case file (.ohlwc).
     #[arg(long)]

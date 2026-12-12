@@ -41,8 +41,80 @@ pub struct InternalArgs {
     pub time_limit: u64,
 }
 
+/// The check's result, and what it was made from.
+pub struct Checked {
+    /// The line (as drawn: its structures rigid).
+    pub line: ohl_line::Line,
+    /// The rows, the structures not checked, the notes.
+    pub report: internal::InternalReport,
+    /// The views at its worst rows and each rule's lowest (the internal
+    /// clearance report, O34 part 3), made while the cases are solved.
+    pub views: Vec<ohl_clearance::internal_view::InternalView>,
+    /// The rules.
+    pub rules: Vec<internal::InternalRule>,
+    /// The wire library (its notes).
+    pub library: ohl_cables::Library,
+}
+
 /// Runs `ohl internal`: whether every part keeps its distance.
 pub fn run(a: &InternalArgs) -> Result<bool, String> {
+    let Checked {
+        line,
+        report,
+        rules,
+        library,
+        ..
+    } = check(a)?;
+    for (s, why) in &report.not_checked {
+        println!("  not checked: {s}: {why}");
+    }
+    for n in report
+        .notes
+        .iter()
+        .chain(&ohl_line::bimetallic_notes(&line, &library))
+    {
+        println!("  note: {n}");
+    }
+    println!(
+        "{:<20} {:<16} {:<10} {:<28} {:<28} {:>10} {:>10} {:<12} status",
+        "rule", "case", "structure", "part", "member or shape", "distance", "required", "to"
+    );
+    for r in &report.rows {
+        println!(
+            "{:<20} {:<16} {:<10} {:<28} {:<28} {:>8.3} m {:>8.3} m {:<12} {}",
+            rules[r.rule].label(),
+            r.case,
+            r.structure,
+            r.part.to_string(),
+            Some(r.against())
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| "-".into()),
+            r.distance,
+            r.required,
+            if r.to_surface {
+                "surface"
+            } else {
+                "centre line"
+            },
+            if r.pass() { "pass" } else { "FAIL" }
+        );
+    }
+    let failed = report.failures().count();
+    println!(
+        "{} parts × structures × cases checked, {failed} too near",
+        report.rows.len()
+    );
+    if let Some(path) = &a.csv {
+        std::fs::write(path, report.csv(&rules)).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("written: {}", path.display());
+    }
+    Ok(failed == 0)
+}
+
+/// The check of `ohl internal` (and `ohl report internal`): the rule
+/// file's internal rules on the line's structures with a body, in each
+/// case of the rules; the views at its rows while the cases are solved.
+pub fn check(a: &InternalArgs) -> Result<Checked, String> {
     let set = RuleSet::load(&a.rules)?;
     if set.internal_rules.is_empty() {
         return Err(format!(
@@ -150,49 +222,12 @@ pub fn run(a: &InternalArgs) -> Result<bool, String> {
         &Default::default(),
         &budget,
     )?;
-    for (s, why) in &report.not_checked {
-        println!("  not checked: {s}: {why}");
-    }
-    for n in report
-        .notes
-        .iter()
-        .chain(&ohl_line::bimetallic_notes(&line, &library))
-    {
-        println!("  note: {n}");
-    }
-    println!(
-        "{:<20} {:<16} {:<10} {:<28} {:<28} {:>10} {:>10} {:<12} status",
-        "rule", "case", "structure", "part", "member or shape", "distance", "required", "to"
-    );
-    for r in &report.rows {
-        println!(
-            "{:<20} {:<16} {:<10} {:<28} {:<28} {:>8.3} m {:>8.3} m {:<12} {}",
-            set.internal_rules[r.rule].label(),
-            r.case,
-            r.structure,
-            r.part.to_string(),
-            Some(r.against())
-                .filter(|t| !t.is_empty())
-                .unwrap_or_else(|| "-".into()),
-            r.distance,
-            r.required,
-            if r.to_surface {
-                "surface"
-            } else {
-                "centre line"
-            },
-            if r.pass() { "pass" } else { "FAIL" }
-        );
-    }
-    let failed = report.failures().count();
-    println!(
-        "{} parts × structures × cases checked, {failed} too near",
-        report.rows.len()
-    );
-    if let Some(path) = &a.csv {
-        std::fs::write(path, report.csv(&set.internal_rules))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        println!("written: {}", path.display());
-    }
-    Ok(failed == 0)
+    let views = ohl_clearance::internal_view::views(&report, &views, &placed);
+    Ok(Checked {
+        line,
+        report,
+        views,
+        rules: set.internal_rules,
+        library,
+    })
 }

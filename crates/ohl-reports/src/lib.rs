@@ -18,6 +18,12 @@
 //! - [`clearances`]: the **clearance report** (part 2, roadmap O24 item
 //!   3) — the findings of a vertical or radial clearance check with a
 //!   cross-section drawn at each.
+//! - [`wire_clearances`]: the **wire clearance report** (part 3) — the
+//!   findings of the wire clearance check (between wires, to other
+//!   lines, the ground and points) with a cross-section at each.
+//! - [`internal`]: the **internal clearance report** (part 3) — the
+//!   parts at each structure against its body, with a view to scale at
+//!   the worst rows.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -27,9 +33,12 @@
 
 pub mod clearances;
 pub mod criteria;
+pub mod figure;
 pub mod gis;
 pub mod heights;
+pub mod internal;
 pub mod summary;
+pub mod wire_clearances;
 
 pub use ohl_construction::chart::Run;
 pub use ohl_document::{Document, WARNING};

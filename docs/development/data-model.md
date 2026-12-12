@@ -1276,6 +1276,42 @@ span and jumper of the finding's wind position crossing the plane),
 finding on an arc), `zone_width` (a vertical rule's zone, a screen's band;
 none radial). Nothing in a finding changes.
 
+**Cross-sections of the wire clearance check** (`ohl_clearance::wire_cut`,
+O34 part 3, 2026-12-12, in memory, not stored): `wire_cut::cut(a, b,
+wire_point, target, required, zone_width) -> WireCut` made when a finding
+is recorded (the Clearances window: `clearance::Finding::cut:
+Option<Box<WireCut>>`, only when it becomes the lowest of its key; the
+surroundings added for the worst `MAX_CUTS` per calculation group while
+its wires are at hand, the others dropped; `Report::cutting` the time;
+`ohl report wires`: `clearance_run::for_report` from `ohl line`'s
+envelope and the cases' wires). `WireCut`: `origin` (the wire point found,
+on its axis), `along` (the wire's direction in plan there, the plane's
+normal; `across()`, `uz(p)`, `off(p)`, `ends()`), `half_width` (15–100 m),
+`target`, `other` (`OtherWire { section, span, near: [P3] (its piece
+within NEAR = 10 m of the plane), at: Option<P3> (where it crosses it) }`:
+a pair's other wire in its own case and wind), `wires` (`CutWire`: the
+line's wires crossing the plane in the finding's wind position, added by
+`WireIndex::add_wires`), `surroundings`, `swing` (found on the swing arc:
+the pair only), `ground` (`add_ground`: the surface along the plane),
+`zone_width` (vertical: the rule's band, a screen's band; none radial).
+
+**Views of the internal clearance check** (`ohl_clearance::internal_view`,
+O34 part 3, 2026-12-12, in memory, not stored): `internal_view::views(report,
+solved, bodies) -> [InternalView]` for `wanted(report)` (the first
+`MAX_CUTS` rows below their rule, then each rule's first row when it keeps
+it), made while the cases are solved (the Internal clearances window:
+`internal_clearances::Report::views`, the wind study's rows' views renamed
+with their case and kept only for the rows the final report keeps; `ohl
+report internal`: `internal_run::check`). `InternalView`: `row` (the
+`InternalRow`, unchanged), `below`, `along` (the line's wire nearest the
+part, in plan), `half` (the box's half size, 6–25 m), `members` (the
+structure's member pieces clipped to the box, the nearest flagged),
+`wires` (the case's spans and jumpers clipped to it, the part's own
+flagged), `strings` (top and wire point, clipped); `uz(p)`, `depth(p)`.
+The report crate draws them (`ohl_reports::wire_clearances`,
+`ohl_reports::internal`, the frame `ohl_reports::figure`), with their GIS
+layers `wire_clearance_points|marks` and `internal_points|marks`.
+
 ### Stringing charts and pulls (`ohl-construction`, computed, not stored)
 
 `ohl_construction::chart::chart(line, library, ids, options, run)`
@@ -1682,8 +1718,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   rule files, said with its file; a typed limit or `--height-limit`
   overrides it). Empty table: no limit. Written by the user or a design
   code's preset (no plugin interface change); the Vertical and Radial
-  clearances windows' own files do not keep it (`zone::to_rule_set`
-  writes their rules only).
+  clearances windows keep the table they read (`ZoneWindow::aviation`,
+  from their file, Import… or a preset) and write it back with their
+  rules (`ZoneWindow::rule_set`; O34 question f, 2026-12-12).
 
 - `[[rule]]`: a target (LiDAR `classes`, the ground, other wires), a
   distance (`vertical` / `radial`, fixed or by voltage), the weather

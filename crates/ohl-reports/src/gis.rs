@@ -289,6 +289,98 @@ pub fn clearance_layers(rows: &[crate::clearances::Row]) -> Vec<ReportLayer> {
     vec![points, marks]
 }
 
+/// The wire clearance report's findings: each wire point found, and the
+/// distance drawn to its target (O34 part 3).
+pub fn wire_clearance_layers(rows: &[crate::wire_clearances::Row]) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let columns = || {
+        vec![
+            ("drawing", Number),
+            ("rule", Text),
+            ("measure", Text),
+            ("wire", Text),
+            ("from", Text),
+            ("to", Text),
+            ("target", Text),
+            ("case", Text),
+            ("found_m", Number),
+            ("req_m", Number),
+            ("margin_m", Number),
+        ]
+    };
+    let mut points = ReportLayer::new("wire_clearance_points", columns());
+    let mut marks = ReportLayer::new("wire_clearance_marks", columns());
+    for r in rows {
+        let cells = || -> Vec<Cell> {
+            vec![
+                r.drawing.map(|k| k as f64).into(),
+                r.rule.as_str().into(),
+                r.measure.as_str().into(),
+                r.wire.as_str().into(),
+                r.from.as_str().into(),
+                r.to.as_str().into(),
+                r.target.as_str().into(),
+                r.case.as_str().into(),
+                r.found.into(),
+                r.required.into(),
+                r.margin().into(),
+            ]
+        };
+        let below = r.found < r.required;
+        points.push(Geometry::Point(r.at), cells(), below);
+        marks.push(Geometry::Line(vec![r.at, r.target_point]), cells(), below);
+    }
+    vec![points, marks]
+}
+
+/// The internal clearance report's rows: each part's point found, and the
+/// distance drawn to the structure (O34 part 3).
+pub fn internal_layers(inp: &crate::internal::Inputs<'_>) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let columns = || {
+        vec![
+            ("drawing", Number),
+            ("status", Text),
+            ("rule", Text),
+            ("case", Text),
+            ("structure", Text),
+            ("part", Text),
+            ("nearest", Text),
+            ("found_m", Number),
+            ("req_m", Number),
+            ("margin_m", Number),
+        ]
+    };
+    let mut points = ReportLayer::new("internal_points", columns());
+    let mut marks = ReportLayer::new("internal_marks", columns());
+    let drawings = crate::internal::drawings(inp);
+    for (r, d) in inp.report.rows.iter().zip(&drawings) {
+        let rule = inp
+            .rules
+            .get(r.rule)
+            .map_or(String::new(), ohl_clearance::internal::InternalRule::label);
+        let part = r.part.to_string();
+        let against = r.against();
+        let cells = || -> Vec<Cell> {
+            vec![
+                d.map(|(k, _)| k as f64).into(),
+                if r.pass() { "keeps" } else { "below" }.into(),
+                rule.as_str().into(),
+                r.case.as_str().into(),
+                r.structure.as_str().into(),
+                part.as_str().into(),
+                against.as_str().into(),
+                r.distance.into(),
+                r.required.into(),
+                (r.distance - r.required).into(),
+            ]
+        };
+        points.push(Geometry::Point(r.at), cells(), !r.pass());
+        marks.push(Geometry::Line(vec![r.at, r.on_member]), cells(), !r.pass());
+    }
+    vec![points, marks]
+}
+
 /// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,
 /// `.cpg`, and `.prj` when `crs` is an EPSG system), in the line's
 /// coordinates.
