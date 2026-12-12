@@ -135,6 +135,7 @@ mod scene;
 mod selection;
 mod sheet_ui;
 mod sign_in;
+mod span_join;
 mod span_pick;
 mod span_tool;
 mod spot;
