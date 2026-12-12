@@ -1433,6 +1433,17 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
             ),
         ],
     );
+    // Its wire's bimetallic model (roadmap O22 item 1), as its route's
+    // library set reads the wire.
+    let wire = line
+        .section_wire(&sec.id)
+        .unwrap_or_else(|| sec.cable.clone());
+    if crate::wire_models::model_of(model, &wire).is_some() {
+        ui.horizontal(|ui| {
+            ui.label("bimetallic model");
+            crate::wire_models::line_ui(ui, model, case, Some(&section), &wire);
+        });
+    }
     if point.editable
         && let Some(a) = assign_circuit_ui(ui, model, &section)
     {

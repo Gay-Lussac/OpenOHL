@@ -669,8 +669,11 @@ against what line design practice uses). In the order proposed:
    notes per line (`ohl line`, `ohl tensions`, the zone check, `ohl
    internal`, thermal, `ohl sagtension`), the flags per weather case on
    the spans past the knee point, the theory section, both rows of the
-   safe-side list, the benchmark `tbbim-003`. Still to do: the Sections
-   table's cell and the hovers in the app.
+   safe-side list, the benchmark `tbbim-003`. **Built 2026-12-12, in
+   active development, not approved yet:** the Sections table's
+   **Bimetallic** column, the section window's and a span's Properties'
+   **bimetallic model**, NOT ON THE SAFE SIDE in the warning colour, the
+   command line's note on hover.
 2. **Strain strings as hanging cables.** A strain string is a straight
    bar with half its weight at each end. On a tight span that is a
    millimetre; on a slack span (a few kN, a substation span with heavy
@@ -689,8 +692,13 @@ against what line design practice uses). In the order proposed:
    `finstr-001…004`; sagging to tension limits as a command (`ohl
    tensions --sag-to-limits`, `--write`), tension rules by catenary
    constant or tension (rule file 2), the benchmarks `saglim-001…002`.
-   Still to do: the window's "Sag to these limits…", the initial tension
-   in the Sections table.
+   Built 2026-12-12, in active development, not approved yet: the
+   section window's **Sag to these limits…** and the Sections table's
+   **Sag to the limits…** (the sections selected) open one window that
+   runs `--sag-to-limits` for them and shows the stringing now and the
+   one found, with the rule, case and span that govern, before Apply
+   (one change); the Sections table's **Initial [kN]**, worked back for
+   the rows drawn only, in the background.
 4. **Wind on wires with a direction and with height.** The wind is one
    pressure, square to every span. Wanted: a wind direction (the part
    square to each span acting, with the part along it — a load case with
@@ -745,11 +753,14 @@ against what line design practice uses). In the order proposed:
    sets only); the partial break of a bundle (`subconductors = k` of a
    load case's broken wire, load case file 5: the broken ones gone from
    the span, the tensions per wire left; since 2026-11-25 also hanging in
-   the spacers, each its own case — O48; the form's field still to do).
+   the spacers, each its own case — O48; the load case form's
+   **subconductors broken** built 2026-12-12, in active development, not
+   approved yet).
    Point loads across or along (`force_across`, `force_along` on a
    span point's object, line file 15, finite elements; the ruling span
    says the point loads it leaves out; benchmarks `ptforce-001…002`; the
-   object form's fields still to do). Gap-type conductors
+   object form's **force across** and **force along** built 2026-12-12,
+   in active development, not approved yet). Gap-type conductors
    (`bimetallic_behavior = "gap"`, wire library 3: the outer strands
    unloaded in each section's stringing state, the knee point its
    stringing temperature; said "not on the safe side" on every result;

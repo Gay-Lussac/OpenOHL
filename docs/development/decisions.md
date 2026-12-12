@@ -8,6 +8,61 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the further cable models in OHL-Design, O22 items 1, 3 and 7)
+
+The models of roadmap O22 were built on 2026-11-11 for the files and the
+command line; their parts in the application were left to do.
+**Decision (2026-11-10):** "To work on next." (O22 as a whole);
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations". No change of the line model, the solve, the load
+case format or the plugin interface: the windows read what the core
+gives.
+*Built (2026-12-12)*:
+- **The bimetallic model said (item 1)**: the Sections table's
+  **Bimetallic** column, the section window's **bimetallic model** and a
+  span's Properties say the model of each wire with a core — compression
+  without limit (the default), a limit, a bird cage, a gap type — the
+  last three NOT ON THE SAFE SIDE for the sag, the default past the knee
+  point in a case drawn NOT ON THE SAFE SIDE for the tension, in the
+  warning colour; the hover is the command line's note itself
+  (`BimetallicUse::note`, `past_knee_flag`: one wording, each saying what
+  is left out, why it can be unsafe and what makes it safe). The
+  profile has no span hover: a span's Properties are its place.
+- **A partial break of a bundle (item 7)**: the load case form's
+  **subconductors broken** under a bundle's broken spans — all (the
+  whole phase, nothing written) or 1 to the bundle's number less one
+  (`subconductors = k`, load case file 5); a span ticked after takes the
+  section's value; a number the bundle cannot have is said in red (the
+  case fails). Its (?) says both readings (gone, hanging in the spacers)
+  and the NOT ON THE SAFE SIDE couple of a set on two strings
+  ([Load cases library](../user-guide/load-case-library.md#3-wires-removed-and-wires-broken)).
+- **Point loads across and along (item 7)**: a span point's object
+  window (Add on span, Edit on a span point) has **force across** and
+  **force along**, N, in its advanced part (opened when the point has a
+  force), each with its (?): positive to the right looking ahead and
+  positive ahead, in the section's order, on the span's chord in plan;
+  finite elements only, the ruling span leaving them out NOT ON THE SAFE
+  SIDE (said by the solve). A jumper's point has none (its solve takes
+  none) ([Add on span](../user-guide/tools-wires.md#add-on-span)).
+- **The initial tension in the Sections table (item 3)**: the column
+  **Initial [kN]** (in the Columns menu) holds the initial horizontal
+  tension worked back of a section strung after creep, after load or by
+  catenary constant, the hover the line `ohl line` prints
+  (`worked_back`, the same words). As the lazy case solves: worked out
+  for the rows drawn only, in the background (*…* meanwhile), nothing
+  while the column is hidden, kept until the line or a library changes
+  ([The Sections table](../user-guide/tables.md#the-sections-table)).
+- **Sag to the limits in the window (item 3)**: the section window's
+  **Sag to these limits…** and the Sections table's **Sag to the
+  limits…** (the sections selected) open **Sag to the limits**: the
+  rules of Checks › Wire tensions, an estimate before Run, progress and
+  Stop, then per section the stringing now and the one found — what
+  `ohl tensions --sag-to-limits` finds (`sag_to_limits`, tested equal) —
+  with the rule, case and span that govern, and the notes (the tightest
+  line the rules allow); Apply is one change of the project, refused
+  when the line changed since the run
+  ([Sag to the limits](../user-guide/wire-tensions.md#sag-to-the-limits)).
+
 ## 2026-12-12 (fixed: local winds and ice when a section's points change, O27.2 question 3)
 
 A section's local winds and local ice (and a load case's own weather on

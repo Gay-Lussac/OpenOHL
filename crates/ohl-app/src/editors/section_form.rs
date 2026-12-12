@@ -424,6 +424,18 @@ pub fn empty_wire_library(ui: &mut egui::Ui) {
     });
 }
 
+/// The (?) of the section window's **bimetallic model** (roadmap O22
+/// item 1).
+pub const BIMETALLIC_HELP: &str = "How the wire's aluminium (outer strands) is taken above \
+     the knee point, where the steel core carries the tension alone: in compression without \
+     limit (the default — the largest hot sag of the models, on the safe side for clearances; \
+     the tension then about 1 % low), up to a compression limit, slack (a bird cage) or a gap \
+     type. The wire type's own (wire library), else the line's (Project › Criteria › \
+     Calculation options). The models with smaller hot sags are NOT ON THE SAFE SIDE for \
+     clearances; past the knee the default is NOT ON THE SAFE SIDE for the tension. Hover the \
+     model for the whole note, as the command line says it. Display only: nothing is solved \
+     for it.";
+
 /// The button of [`empty_wire_library`].
 pub const OPEN_WIRE_LIBRARY: &str = "Open the wires library";
 
@@ -432,7 +444,7 @@ pub(super) fn section_ui(
     f: &mut SectionForm,
     model: &Model,
     case: usize,
-) -> bool {
+) -> Option<super::Outcome> {
     let line = &model.line;
     egui::Grid::new("section-form")
         .num_columns(2)
@@ -462,6 +474,19 @@ pub(super) fn section_ui(
                     }
                 });
             ui.end_row();
+            // Its bimetallic model (roadmap O22 item 1): a wire with a
+            // core only.
+            if crate::wire_models::model_of(model, &f.cable).is_some() {
+                ohl_ui::tool_window::label(ui, "bimetallic model", BIMETALLIC_HELP);
+                crate::wire_models::line_ui(
+                    ui,
+                    model,
+                    case,
+                    (!f.new).then_some(f.id.as_str()),
+                    &f.cable,
+                );
+                ui.end_row();
+            }
             if model.library.is_empty() {
                 ui.label("");
                 empty_wire_library(ui);
@@ -699,6 +724,28 @@ pub(super) fn section_ui(
     if let Some(n) = &f.note {
         ui.colored_label(ui.visuals().warn_fg_color, n);
     }
+    // Sag to the limits of the tension rules (roadmap O22 item 3): on
+    // the section as stored, in the blocks.
+    let mut sag = false;
+    if !f.new {
+        let unchanged = SectionForm::of(model, &f.id).is_some_and(|s| s == *f);
+        let why = if f.stringing.clipped() {
+            Some("Clipped in: only a section in the blocks is sagged")
+        } else if !unchanged {
+            Some("Apply or Cancel the changes made here first")
+        } else {
+            None
+        };
+        sag = ui
+            .add_enabled(why.is_none(), egui::Button::new("Sag to these limits…"))
+            .on_hover_text(
+                "The highest stringing tension at which no span exceeds a rule of Checks › \
+                 Wire tensions, found by trial solves and shown before Apply (its own window; \
+                 this one closes)",
+            )
+            .on_disabled_hover_text(why.unwrap_or_default())
+            .clicked();
+    }
     if !f.new {
         ui.separator();
         crate::sagging_panel::ui(ui, model, &f.id, f.stringing.temperature());
@@ -711,9 +758,15 @@ pub(super) fn section_ui(
         .map(|p| format!("{} set {}", p.structure, p.set))
         .collect();
     ui.label(egui::RichText::new(text.join(" ➡ ")).small());
-    ui.button("Pick points again")
+    let pick = ui
+        .button("Pick points again")
         .on_hover_text("With the String wire tool: click the strings in order, Enter")
-        .clicked()
+        .clicked();
+    if sag {
+        Some(super::Outcome::SagToLimits)
+    } else {
+        pick.then_some(super::Outcome::PickPoints)
+    }
 }
 
 /// The phase a new section of circuit `circuit` starting at `structure`

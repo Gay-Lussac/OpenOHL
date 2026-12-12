@@ -1881,3 +1881,58 @@ fn on_span_shows_where_it_goes_before_it_is_added() {
     assert!(r.view3d.ghost.is_empty() && r.plan.ghost.is_empty() && r.profile.ghost.is_empty());
     assert_eq!(r.model.line, line);
 }
+
+/// A span point's object takes a constant force across and along the
+/// line (roadmap O22 item 7): its window shows both fields (in the
+/// advanced part, with their (?)), Apply writes them on the object as
+/// one change, one undo takes them back.
+#[test]
+fn a_span_points_object_takes_forces_across_and_along() {
+    use crate::editors::Form;
+    use crate::span_tool::SpanWhat;
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1300.0, 900.0))
+        .build_eframe(|_| App::with_model(synthetic_project("span-forces"), None));
+    h.run();
+    let point = Selection::SpanPoint {
+        section: "S1".into(),
+        label: "L1".into(),
+    };
+    use_tool(&mut h, crate::tools::Tool::Edit, point, None);
+    let object = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.line.sections[0]
+            .span_points
+            .iter()
+            .find(|p| p.label == "L1")
+            .unwrap()
+            .object
+            .clone()
+    };
+    let before = object(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let Some(Form::Span(f)) = &mut r.editor else {
+            panic!("{:?}", r.editor);
+        };
+        f.what = SpanWhat::Load;
+        f.advanced = true;
+        f.object.force_across = 400.0;
+        f.object.force_along = -120.0;
+    }
+    h.run();
+    h.get_by_label("force across");
+    h.get_by_label("force along");
+    super::session_edits::press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.editor.is_none(), "{:?}", r.status);
+    let o = object(&mut h).unwrap();
+    assert_eq!((o.force_across, o.force_along), (400.0, -120.0));
+    assert_eq!(o.force_text(), "across 400 N, along -120 N");
+    // Opened again: the advanced part shown (it has forces).
+    let r = h.state_mut().ready().unwrap();
+    let f = crate::span_tool::SpanForm::edit_point(&r.model, r.case, "S1", false, "L1").unwrap();
+    assert!(f.advanced);
+    r.model.undo().unwrap();
+    assert_eq!(object(&mut h), before);
+}

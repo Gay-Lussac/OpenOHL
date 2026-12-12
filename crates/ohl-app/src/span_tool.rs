@@ -327,7 +327,8 @@ impl SpanForm {
             SpanWhat::Point
         };
         if let Some(o) = object {
-            f.advanced = o.type_id.is_none();
+            // Its own values, or forces (in the advanced part): shown.
+            f.advanced = o.type_id.is_none() || o.has_force();
             f.object = o;
         }
         f.editing = Some(label.to_owned());
@@ -759,6 +760,29 @@ fn place_value(ui: &mut egui::Ui, f: &SpanForm, d: &mut f64) -> Option<Result<()
     None
 }
 
+/// The (?) of an object's **force across** (roadmap O22 item 7): which
+/// way is positive, when it acts, what takes it.
+pub const FORCE_ACROSS_HELP: &str = "A constant horizontal force on the wire at this point, \
+     across the line, N (the whole bundle's): positive to the RIGHT looking ahead — in the \
+     section's order, from its first point to its last — square to the span's chord in plan; \
+     negative to the left. The same in every weather case, whatever side the wind comes from \
+     (a tap's pull, a hold-down, a stay). Only the finite elements take it: a section solved \
+     by the ruling span leaves it out and says so, NOT ON THE SAFE SIDE (solve it by FE). 0: \
+     none. It pulls the wire aside there: other swings, clearances and loads on the \
+     structures.";
+
+/// The (?) of an object's **force along** (roadmap O22 item 7).
+pub const FORCE_ALONG_HELP: &str = "A constant horizontal force on the wire at this point, \
+     along the line, N (the whole bundle's): positive AHEAD — towards the section's last \
+     point — along the span's chord in plan; negative back. The same in every weather case. \
+     Only the finite elements take it: a section solved by the ruling span leaves it out and \
+     says so, NOT ON THE SAFE SIDE (solve it by FE). 0: none. It moves the point along the \
+     span: other sags in the spans next to it and other tensions.";
+
+/// The largest force across or along the form takes, N (1 MN: far above
+/// anything hung on a wire — a value typed beyond is a slip).
+const MAX_FORCE: f64 = 1.0e6;
+
 /// An object's values: a template of `library` or its own, one on each
 /// of the `bundle` subconductors or one, the advanced settings (kind,
 /// shape and sizes, drag, clamp length) when `advanced`. `on_jumper`: a
@@ -854,8 +878,15 @@ pub fn object_ui(
                 ui.end_row();
             }
         });
-    ui.checkbox(advanced, "advanced: kind, shape and sizes, drag")
-        .on_hover_text("More than the templates give: change the object's geometry");
+    ui.checkbox(
+        advanced,
+        if on_jumper {
+            "advanced: kind, shape and sizes, drag"
+        } else {
+            "advanced: kind, shape and sizes, drag, forces"
+        },
+    )
+    .on_hover_text("More than the templates give: change the object's geometry");
     if !*advanced {
         return;
     }
@@ -1003,6 +1034,26 @@ pub fn object_ui(
                     o.clamp_length = (l > 0.0).then_some(l);
                 }
                 ui.end_row();
+            }
+            // Its constant forces across and along (roadmap O22 item 7,
+            // line file 15): a span point's only — a jumper's solve takes
+            // none.
+            if !on_jumper {
+                for (name, help, force) in [
+                    ("force across", FORCE_ACROSS_HELP, &mut o.force_across),
+                    ("force along", FORCE_ALONG_HELP, &mut o.force_along),
+                ] {
+                    ohl_ui::tool_window::label(ui, name, help);
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(force)
+                            .speed(1.0)
+                            .range(-MAX_FORCE..=MAX_FORCE)
+                            .suffix(" N"),
+                    )
+                    .on_hover_text(help);
+                    ui.end_row();
+                }
             }
         });
     // Changed from its template: its own values now.

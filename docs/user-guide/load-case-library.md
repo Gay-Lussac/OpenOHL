@@ -97,6 +97,11 @@ click its name).
 | **S… every span broken, one at a time** | tick | off | one section per case | Every span of the section broken in turn, each a case of its own (its cost in the hover: one solve per span); the structure loads keep the worst. | [Broken and removed wires](../theory/structure-loads.md#broken-and-removed-wires) |
 | **S… span n (T…–T…) broken** | tick per span | off | several together | A real break: the section is solved with that span's wire gone, the strings at its ends swinging to the spans left. The structures next to it take the residual pull from one side. | [Broken and removed wires](../theory/structure-loads.md#broken-and-removed-wires) |
 | set checked | a set | the first | the section's sets (when it has several) | Which wire of a bundle or set is broken. | — |
+| **subconductors broken** (?) (a bundle's broken spans) | subconductors | all (the whole phase; nothing written) | all, or 1 to the bundle's number less one; a number the bundle cannot have (from the file, or the bundle made smaller) is said in red — the case fails | How many subconductors of the bundle break in the spans ticked (`subconductors = k`, [file version 5](loads.md#a-broken-wire-casebroken)). All: the whole phase, the larger unbalance on the structures. Fewer: the wires left keep pulling; the case is solved in **both readings**, each its own case — the broken ones gone from the span (the larger unbalance along the line) and hanging in the spacers of the wires left (the larger tension of the wires left and the larger vertical loads) — and every check takes both. Which subconductor breaks does not change the loads, so only how many is asked. NOT ON THE SAFE SIDE, said in the case's notes: a set hung from two strings or more at separate points but modelled as one attachment point does not get the couple of the bundle's one-sided pull — add it by hand there. Cost: one more solve of the section per such case. | [Some subconductors of a bundle broken](../theory/wirefe.md#some-subconductors-of-a-bundle-broken) |
+
+![Section 3 of a case on the example line with S1 made a twin bundle: S1 span 2 (T2–T3) broken ticked, and under the spans subconductors broken (?) with 1 chosen](../images/loads/load-case-subconductors.png)
+
+*A twin bundle's span broken: one subconductor of two.*
 
 ### 4 Ice and wind on single spans
 
