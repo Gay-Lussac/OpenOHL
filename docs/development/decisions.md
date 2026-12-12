@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: survey points with feature codes, O28 part 1)
+
+**Decision (2026-12-08):** as suggested — survey codes (O28): "the same
+classes and roles as the LiDAR points, one rule set for both".
+
+*Built (2026-12-12)* ([user guide](../user-guide/lidar-points.md#survey-codes),
+[theory](../theory/terrain.md#survey-codes)); no change of the line
+model, the solve, the plugin interface or the finite-element structures.
+
+- **The code table is part of the class scheme** (`.ohlc` version 2,
+  `[[survey_code]]`: code pattern, class, object height; written as
+  version 1 when it has none, so older builds read it). Chosen over a
+  file of its own: a code maps to a class *number*, which means what the
+  scheme says, so the mapping belongs with the scheme; a scheme brought
+  by a plugin (import presets) fills it; it is edited in Class colours
+  and saved as the colours are.
+- **Ground or target by the class's roles.** A class with the `ground`
+  role keeps the point in the terrain surface (a road surface stays the
+  ground) and makes it a target of its class's point rules at its
+  height; any other class takes it out of the terrain and makes it a
+  target only. Alternative not taken: a per-code "keep in the terrain"
+  tick (a second way to say what the role already says).
+- **Safe side.** A code with no class stays ground, as before, counted
+  and listed (log, `ohl line`, `ohl zones`, the window). A point that
+  left the terrain and that no point rule of a check takes is said under
+  the results, NOT ON THE SAFE SIDE, with what is left out, why and what
+  makes it safe (`ohl_lidar::survey::unchecked_note`): it never vanishes
+  silently from every check.
+- **Where.** The survey file opened with the project (the app's
+  `--terrain`, the example), `ohl line --terrain` (point rules accepted
+  with a survey file alone) and `ohl zones --terrain`; the Clearances
+  tab and the Vertical/Radial clearances windows feed the targets with
+  the LiDAR points. A surface stored in the project keeps no codes (as
+  before); the other commands reading a survey file keep every point
+  ground (part 2).
+- **Drawn** in the profile (with a stem down to the surveyed point) and
+  the plan (with the Ground layer): a triangle in the class's colour, the
+  code beside it where there is room; a coded ground point with no
+  height is the ground and is not drawn as an object.
+- Measured: [performance](performance.md#survey-codes-o28-part-1-2026-12-12).
+
 ## 2026-12-12 (traced and fixed: a wire clearance finding's rule, a crossing at a wire's last point, the reports' drawings)
 
 Three corrections found by O34 part 3. No change of the line model, the

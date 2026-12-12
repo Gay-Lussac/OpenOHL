@@ -228,6 +228,8 @@ struct CorridorKey {
     ground: Option<std::sync::Arc<ohl_terrain::Terrain>>,
     points: (usize, usize, u64, u64),
     drawings: Vec<std::sync::Arc<ohl_background::Drawing>>,
+    /// The survey's codes as sorted (held: the same one).
+    survey: usize,
 }
 
 impl PartialEq for CorridorKey {
@@ -243,6 +245,7 @@ impl PartialEq for CorridorKey {
             && self.depth == o.depth
             && same(&self.ground, &o.ground)
             && self.points == o.points
+            && self.survey == o.survey
             && self.drawings.len() == o.drawings.len()
             && self
                 .drawings
@@ -270,6 +273,10 @@ fn corridor_key(model: &Model, centre: &[[f64; 3]], depth: f64) -> CorridorKey {
             .iter()
             .map(|d| d.drawing.clone())
             .collect(),
+        survey: model
+            .survey
+            .as_ref()
+            .map_or(0, |s| std::sync::Arc::as_ptr(s) as usize),
     }
 }
 
@@ -287,9 +294,17 @@ pub(crate) struct Built {
     /// (station, z), class, the point (mm from the model's origin); by
     /// station.
     pub(crate) lidar: Vec<([f64; 2], u8, [i32; 3])>,
+    /// Coded survey points that are targets (O28) in the corridor:
+    /// (station, z) of the target, the surveyed point's z, class, code;
+    /// by station.
+    pub(crate) targets: Vec<SurveyMark>,
     /// All alignments: where each begins, and its name.
     pub(crate) joints: Vec<(f64, String)>,
 }
+
+/// A coded survey point drawn in the profile (O28): (station, z) of the
+/// target, the surveyed point's z, its class and code.
+pub(crate) type SurveyMark = ([f64; 2], f64, u8, String);
 
 /// Most survey points drawn (more are thinned evenly).
 const MAX_SURVEY: usize = 200_000;
@@ -320,6 +335,7 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
         lines: Vec::new(),
         points: Vec::new(),
         lidar: Vec::new(),
+        targets: Vec::new(),
         joints: Vec::new(),
     };
     if depth <= 0.0 || centre.len() < 2 {
@@ -377,6 +393,20 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
             Some((inside(p)?, *c, *q))
         })
         .collect();
+    // The coded survey points that are targets (O28), by station.
+    if let Some(s) = &model.survey {
+        out.targets = s
+            .split
+            .targets
+            .iter()
+            .filter(|t| t.is_object())
+            .filter_map(|t| {
+                let at = inside(t.xyz)?;
+                Some((at, t.xyz[2] - t.height, t.class, t.code.to_string()))
+            })
+            .collect();
+        out.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    }
     for d in &model.backgrounds.drawings {
         let name = &d.info.name;
         for l in &d.drawing.lines {
@@ -453,6 +483,7 @@ fn shifted(mut b: Built, ds: f64) -> Built {
         .iter_mut()
         .chain(b.points.iter_mut().map(|x| &mut x.2))
         .chain(b.lidar.iter_mut().map(|x| &mut x.0))
+        .chain(b.targets.iter_mut().map(|x| &mut x.0))
     {
         p[0] += ds;
     }
@@ -507,6 +538,7 @@ fn joined(parts: Vec<(String, Built)>) -> Option<Built> {
         d.alignment.extend(e.alignment);
         out.survey.extend(b.survey);
         out.lidar.extend(b.lidar);
+        out.targets.extend(b.targets);
         out.lines.extend(b.lines);
         out.points.extend(b.points);
     }
@@ -800,6 +832,7 @@ impl ProfileView {
             // By station: those of the view found by bisection.
             built.survey.sort_by(|a, b| a[0].total_cmp(&b[0]));
             built.lidar.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+            built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             self.drawing = Some((key, built));
             self.drawing_serial += 1;
             self.extent = None;
@@ -1094,6 +1127,37 @@ impl ProfileView {
                 }
             }
             out.push(egui::Shape::mesh(dots));
+            // The coded survey points (O28): a symbol in the class's
+            // colour at the target, a stem down to the surveyed point
+            // when the code gives an object height, the code beside it
+            // where there is room.
+            let targets = &built.targets;
+            let from = targets.partition_point(|p| p.0[0] < s0);
+            let to = targets.partition_point(|p| p.0[0] <= s1);
+            let mut labels = LabelRoom::default();
+            for (p, foot, c, code) in &targets[from..to.max(from)] {
+                if model.hidden_classes.contains(c) {
+                    continue;
+                }
+                let col = crate::scene::class_color(&model.scheme, *c)
+                    .map_or(egui::Color32::GRAY, |c| {
+                        egui::Color32::from_rgb(c[0], c[1], c[2])
+                    });
+                let q = to_screen(p[0], p[1]);
+                if *foot < p[1] {
+                    out.push(egui::Shape::line_segment(
+                        [to_screen(p[0], *foot), q],
+                        egui::Stroke::new(1.0, col),
+                    ));
+                }
+                out.push(survey_symbol(q, col));
+                if labels.take(q) {
+                    let g =
+                        painter.layout_no_wrap(code.clone(), egui::FontId::proportional(10.0), col);
+                    let at = q + egui::vec2(5.0, -5.0 - g.size().y);
+                    out.push(egui::Shape::galley(at, g, col));
+                }
+            }
             for (_, prof) in &d.sides {
                 for run in prof {
                     let pts = crate::plan::thin_px(
@@ -2049,6 +2113,34 @@ impl Picker<'_> {
     }
 }
 /// The pixels of a view already drawn on (one bit each).
+/// The symbol of a coded survey point (O28) at `q` in the plan and the
+/// profile: a triangle standing on its point, outlined in its class's
+/// colour (a LiDAR point is a dot).
+pub(crate) fn survey_symbol(q: egui::Pos2, col: egui::Color32) -> egui::Shape {
+    egui::Shape::convex_polygon(
+        vec![
+            q + egui::vec2(0.0, -5.0),
+            q + egui::vec2(4.5, 3.0),
+            q + egui::vec2(-4.5, 3.0),
+        ],
+        col.gamma_multiply(0.35),
+        egui::Stroke::new(1.5, col),
+    )
+}
+
+/// Where the labels of the coded survey points go: one per 60 × 14 px
+/// cell, the first that asks (the others drawn without their code).
+#[derive(Default)]
+pub(crate) struct LabelRoom(std::collections::HashSet<(i32, i32)>);
+
+impl LabelRoom {
+    /// Whether a label at `q` has room (and takes it).
+    pub(crate) fn take(&mut self, q: egui::Pos2) -> bool {
+        self.0
+            .insert(((q.x / 60.0).floor() as i32, (q.y / 14.0).floor() as i32))
+    }
+}
+
 pub(crate) struct PixelSet {
     origin: egui::Pos2,
     width: usize,

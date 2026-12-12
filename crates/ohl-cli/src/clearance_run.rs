@@ -302,8 +302,12 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let point_rules = rules
         .iter()
         .any(|r| matches!(r.target, Target::Points { .. }));
-    if point_rules && source.is_none() {
-        return Err("point rules need --pointcloud or --lidar".into());
+    if point_rules && source.is_none() && o.terrain.is_none() {
+        return Err(
+            "point rules need --pointcloud, --lidar or a survey file with coded points \
+             (--terrain)"
+                .into(),
+        );
     }
 
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
@@ -319,7 +323,31 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 path.file_name()
                     .map_or(String::new(), |n| n.to_string_lossy().into_owned())
             );
-            Some(Terrain::load(path).map_err(|e| e.to_string())?)
+            // Its points sorted by the scheme's survey codes (O28): those
+            // of a class without the ground role leave the terrain, the
+            // coded ones are targets of the point rules of their class.
+            let text =
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let read = ohl_terrain::read_points(&text).map_err(|e| e.to_string())?;
+            drop(text);
+            let split = ohl_lidar::survey::split_owned(read, &scheme, o.ground_role);
+            for n in split.notes() {
+                println!("  note: {n}");
+            }
+            let needed: Vec<u8> = point_classes.iter().flatten().copied().collect();
+            let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
+            let mut checked = 0;
+            for t in split.targets.iter().filter(|t| needed.contains(&t.class)) {
+                points.push(([mm(t.xyz[0], 0), mm(t.xyz[1], 1), mm(t.xyz[2], 2)], t.class));
+                checked += 1;
+            }
+            if checked > 0 {
+                println!("survey: {checked} coded point(s) of the point rules' classes");
+            }
+            if let Some(n) = ohl_lidar::survey::unchecked_note(&split.targets, &needed) {
+                println!("  note: {n}");
+            }
+            Some(Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?)
         }
         (None, Some(source)) => {
             let ground_classes = scheme.codes_with_role(o.ground_role);

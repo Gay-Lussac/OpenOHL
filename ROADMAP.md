@@ -1014,6 +1014,25 @@ obstacles in the clearance line and in spotting. (M)
 > **Decision (2026-12-08):** as suggested — the same classes and roles
 > as the LiDAR points, one rule set for both.
 
+**Part 1 built 2026-12-12 (in active development, not approved yet)**
+([user guide](docs/user-guide/lidar-points.md#survey-codes),
+[decision log](docs/development/decisions.md)): the class scheme's survey
+codes (`.ohlc` version 2) give a code a class and an object height,
+edited in Class colours; a ground class stays in the terrain, any other
+class leaves it; coded points are targets of the point rules of their
+class in the Clearances tab, the Vertical/Radial clearances windows,
+`ohl line` and `ohl zones`; a code with no class stays ground and is
+listed; a point that left the terrain and no rule checks is said NOT ON
+THE SAFE SIDE; symbol and code in the profile and the plan.
+Left for part 2: a survey-point clearance report (from
+`ohl_reports::clearances`), obstacles in the clearance line and in
+spotting, the codes kept in a surface stored in the project (a survey
+file imported into a project keeps no codes yet), the other commands
+reading a survey file (`ohl staking`, `ohl electrical`, `ohl lightning`,
+`ohl report`, `ohl cost`) taking the codes (the desktop's other checks
+take the model's ground, built by the codes), the coded objects in the
+3D view.
+
 ### O29. Existing lines from LiDAR
 1. **The as-built fit written into the model**: per span the wire length
    that gives the surveyed sag at the survey's temperature, kept with the

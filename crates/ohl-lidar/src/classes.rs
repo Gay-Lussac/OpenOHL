@@ -25,6 +25,19 @@
 //! color = "#96805f"   # display colour (optional; else from the roles)
 //! ```
 //!
+//! Survey points take the same classes (decided 2026-12-08: one rule set
+//! for LiDAR and survey points): `[[survey_code]]` maps a survey file's
+//! feature codes to a class, with the height of the object standing on
+//! the surveyed point ([`SurveyCode`], [`crate::survey`]; file version 2,
+//! written only when the scheme has survey codes):
+//!
+//! ```toml
+//! [[survey_code]]
+//! code = "BLD*"       # `*` any text, `?` one character, case-insensitive
+//! class = 6
+//! height = 0.0        # m above the surveyed point (default 0)
+//! ```
+//!
 //! Roles used by OpenOHL so far: `ground` (terrain surface). Suggested for
 //! clearance rules and future tools: `vegetation`, `building`, `water`,
 //! `road`, `railway`, `bridge`, `structure`, `insulator`, `conductor`,
@@ -42,8 +55,9 @@ use serde::{Deserialize, Serialize};
 pub const CLASS_FILE_EXTENSION: &str = "ohlc";
 /// Format identifier.
 pub const CLASS_FILE_FORMAT: &str = "ohl-lidar-classes";
-/// Newest format version read and the one written.
-pub const CLASS_FILE_VERSION: u32 = 1;
+/// Newest format version read, and the one written with survey codes
+/// (without them version 1 is written, as before: older builds read it).
+pub const CLASS_FILE_VERSION: u32 = 2;
 
 const ASPRS: &str = include_str!("../../../libraries/lidar-classes/asprs-las-1.4.ohlc");
 
@@ -73,8 +87,38 @@ impl ClassDef {
     }
 }
 
+/// A survey feature code mapped to a class of the scheme (2026-12-12).
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SurveyCode {
+    /// The feature code: `*` any text, `?` one character,
+    /// case-insensitive ([`ohl_core::pattern::matches`]); the first entry
+    /// matching a point's code gives its class.
+    pub code: String,
+    /// The class (a class of the scheme): its roles say what the point is
+    /// — a class with the `ground` role stays in the terrain surface, any
+    /// other leaves it and is a target of the point rules only.
+    pub class: u8,
+    /// The height of the object standing on the surveyed point, m (a
+    /// building measured at its foot, a road's vehicle height): the
+    /// target is that much above the point; 0 for a point surveyed on
+    /// the object itself (a wire, a roof).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub height: f64,
+    /// Notes.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+/// The highest object height a survey code may give, m.
+pub const MAX_SURVEY_HEIGHT: f64 = 500.0;
+
 /// A class scheme.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassScheme {
     /// `"ohl-lidar-classes"` (optional header).
@@ -93,6 +137,10 @@ pub struct ClassScheme {
     /// Classes.
     #[serde(rename = "class", default)]
     pub classes: Vec<ClassDef>,
+    /// Survey feature codes mapped to classes (version 2; none: every
+    /// survey point is ground, as before).
+    #[serde(rename = "survey_code", default, skip_serializing_if = "Vec::is_empty")]
+    pub survey_codes: Vec<SurveyCode>,
 }
 
 impl ClassScheme {
@@ -128,7 +176,40 @@ impl ClassScheme {
                 ));
             }
         }
+        for (k, sc) in scheme.survey_codes.iter().enumerate() {
+            let at = format!("survey code {} (\"{}\")", k + 1, sc.code);
+            if sc.code.trim().is_empty() {
+                return Err(format!("{at}: no code"));
+            }
+            if scheme.class(sc.class).is_none() {
+                return Err(format!("{at}: class {} is not in the scheme", sc.class));
+            }
+            if !(sc.height.is_finite() && (0.0..=MAX_SURVEY_HEIGHT).contains(&sc.height)) {
+                return Err(format!(
+                    "{at}: height {} m is not between 0 and {MAX_SURVEY_HEIGHT} m",
+                    sc.height
+                ));
+            }
+        }
         Ok(scheme)
+    }
+
+    /// The survey code entry a point's feature `code` takes: the first
+    /// that matches; none for an empty code or one not mapped.
+    pub fn survey_code(&self, code: &str) -> Option<&SurveyCode> {
+        let code = code.trim();
+        if code.is_empty() {
+            return None;
+        }
+        self.survey_codes
+            .iter()
+            .find(|c| ohl_core::pattern::matches(c.code.trim(), code))
+    }
+
+    /// Whether class `code` has the role `role`.
+    pub fn has_role(&self, code: u8, role: &str) -> bool {
+        self.class(code)
+            .is_some_and(|c| c.roles.iter().any(|r| r == role))
     }
 
     /// Reads a scheme file.
@@ -152,7 +233,12 @@ impl ClassScheme {
     pub fn to_toml(&self) -> String {
         let mut s = self.clone();
         s.format = Some(CLASS_FILE_FORMAT.into());
-        s.version = Some(CLASS_FILE_VERSION);
+        // Version 1 without survey codes: older builds read it.
+        s.version = Some(if s.survey_codes.is_empty() {
+            1
+        } else {
+            CLASS_FILE_VERSION
+        });
         toml::to_string(&s).unwrap_or_default()
     }
 
@@ -236,6 +322,47 @@ mod tests {
             t
         });
         assert!(ClassScheme::parse(&text.replace("#40a050", "green")).is_err());
+    }
+
+    /// Survey codes (2026-12-12): read, checked, matched by pattern (the
+    /// first entry), written as version 2; a scheme without them stays
+    /// version 1.
+    #[test]
+    fn survey_codes_are_read_checked_and_written() {
+        let base = "id = \"x\"\nname = \"X\"\n[[class]]\ncode = 2\nname = \"Ground\"\nroles = [\"ground\"]\n[[class]]\ncode = 6\nname = \"Building\"\nroles = [\"building\"]\n";
+        let text = format!(
+            "{base}[[survey_code]]\ncode = \"BLD*\"\nclass = 6\nheight = 8.5\n[[survey_code]]\ncode = \"*\"\nclass = 2\n"
+        );
+        let s = ClassScheme::parse(&text).unwrap();
+        assert_eq!(s.survey_code("bld-roof").unwrap().class, 6);
+        assert_eq!(s.survey_code("bld-roof").unwrap().height, 8.5);
+        assert_eq!(s.survey_code("GND").unwrap().class, 2);
+        assert!(s.survey_code("  ").is_none());
+        assert!(s.has_role(6, "building") && !s.has_role(6, "ground"));
+        let written = s.to_toml();
+        assert!(written.contains("version = 2"), "{written}");
+        assert_eq!(
+            ClassScheme::parse(&written).unwrap().survey_codes,
+            s.survey_codes
+        );
+        // Without survey codes: version 1 as before.
+        assert!(
+            ClassScheme::parse(base)
+                .unwrap()
+                .to_toml()
+                .contains("version = 1")
+        );
+        // A class not in the scheme, a height out of range, no code.
+        for bad in [
+            "[[survey_code]]\ncode = \"W\"\nclass = 14\n",
+            "[[survey_code]]\ncode = \"W\"\nclass = 6\nheight = -1.0\n",
+            "[[survey_code]]\ncode = \" \"\nclass = 6\n",
+        ] {
+            assert!(
+                ClassScheme::parse(&format!("{base}{bad}")).is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

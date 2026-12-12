@@ -3128,8 +3128,17 @@ impl App {
             let action = w.ui(ctx, &mut open, &mut ready.model, default.as_ref(), &schemes);
             if let Some(a) = action {
                 use crate::class_colors::ClassAction;
+                let ground_was = ready.model.ground.as_ref().map(std::sync::Arc::as_ptr);
                 let chosen = match a {
                     ClassAction::Recolor => None,
+                    ClassAction::SurveyCodes => {
+                        // A code being typed may match nothing yet: the
+                        // survey sorted again on every change (ms).
+                        if let Err(e) = ready.model.apply_survey_codes() {
+                            w.status = Some((e, true));
+                        }
+                        None
+                    }
                     ClassAction::UseForProject(p) => Some(p),
                     ClassAction::UseForAll(p) => {
                         self.default_class_scheme = p.clone();
@@ -3143,6 +3152,11 @@ impl App {
                     }
                 }
                 ready.view3d.recolor_points();
+                // The survey's ground sorted again by its codes (O28).
+                if ready.model.ground.as_ref().map(std::sync::Arc::as_ptr) != ground_was {
+                    ready.view3d.dirty.insert(Layer::Ground);
+                    ready.clearances.stale = true;
+                }
                 ready.xsections.invalidate();
                 ready.refresh_views();
             }

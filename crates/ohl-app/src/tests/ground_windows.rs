@@ -73,6 +73,21 @@ fn lidar_project(name: &str) -> model::Model {
     .unwrap()
 }
 
+/// The synthetic project on the example's survey file with the
+/// example's survey codes (O28): the road points targets 4.5 m up.
+fn survey_codes_project(name: &str) -> model::Model {
+    let mut m = synthetic_project_on_ground(name);
+    // A copy beside the project (its path is shown).
+    let scheme = m.sources.file.with_file_name("survey-codes.ohlc");
+    std::fs::copy(
+        root().join("examples/synthetic-line/survey-codes.ohlc"),
+        &scheme,
+    )
+    .unwrap();
+    m.use_class_scheme(Some(scheme)).unwrap();
+    m
+}
+
 /// The Edit tool on the ground point nearest the middle of span T2–T3.
 fn edit_a_point(h: &mut Harness<'_, App>) {
     let p = {
@@ -546,6 +561,23 @@ const SHOTS: &[Shot] = &[
                 .class_window
                 .get_or_insert_with(Default::default);
         },
+        around: &[],
+    },
+    Shot {
+        name: "survey-codes",
+        title: "Class colours",
+        project: survey_codes_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.class_window.get_or_insert_with(Default::default);
+        },
+        around: &[],
+    },
+    Shot {
+        name: "survey-codes-views",
+        title: "",
+        project: survey_codes_project,
+        open: |_| {},
         around: &[],
     },
     Shot {

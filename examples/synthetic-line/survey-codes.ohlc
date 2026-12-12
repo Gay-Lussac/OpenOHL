@@ -1,0 +1,141 @@
+# Example class scheme for the synthetic line (invented, not a standard):
+# the ASPRS LAS 1.4 classes, a class for a crossed line surveyed by hand,
+# and the survey codes of synthetic-survey.csv mapped to classes (O28).
+# The road points (ROAD) are a ground class: they stay in the terrain and
+# are targets 4.5 m above the road (a vehicle) for rules on the role
+# "road"; XW (a crossed wire) and BLD* (a building) are not ground: such
+# points leave the terrain and are targets of their classes' rules only.
+format = "ohl-lidar-classes"
+version = 2
+id = "synthetic-survey-codes"
+name = "Synthetic example: ASPRS classes and survey codes"
+source = "ASPRS LAS Specification 1.4 R15, table 17 (point formats 6-10)"
+
+[[class]]
+code = 0
+name = "Created, never classified"
+roles = ["unclassified"]
+
+[[class]]
+code = 1
+name = "Unclassified"
+roles = ["unclassified"]
+
+[[class]]
+code = 2
+name = "Ground"
+roles = ["ground"]
+
+[[class]]
+code = 3
+name = "Low vegetation"
+roles = ["vegetation"]
+
+[[class]]
+code = 4
+name = "Medium vegetation"
+roles = ["vegetation"]
+
+[[class]]
+code = 5
+name = "High vegetation"
+roles = ["vegetation"]
+
+[[class]]
+code = 6
+name = "Building"
+roles = ["building"]
+
+[[class]]
+code = 7
+name = "Low point (noise)"
+roles = ["noise"]
+
+[[class]]
+code = 9
+name = "Water"
+roles = ["water", "ground"]
+
+[[class]]
+code = 10
+name = "Rail"
+roles = ["railway"]
+
+[[class]]
+code = 11
+name = "Road surface"
+roles = ["road", "ground"]
+
+[[class]]
+code = 13
+name = "Wire - guard (shield)"
+roles = ["shield_wire"]
+
+[[class]]
+code = 14
+name = "Wire - conductor (phase)"
+roles = ["conductor"]
+
+[[class]]
+code = 15
+name = "Transmission tower"
+roles = ["structure"]
+
+[[class]]
+code = 16
+name = "Wire-structure connector (insulator)"
+roles = ["insulator"]
+
+[[class]]
+code = 17
+name = "Bridge deck"
+roles = ["bridge"]
+
+[[class]]
+code = 18
+name = "High noise"
+roles = ["noise"]
+
+[[class]]
+code = 19
+name = "Overhead structure"
+roles = ["object"]
+
+[[class]]
+code = 20
+name = "Ignored ground (e.g. breakline proximity)"
+roles = ["ignored_ground"]
+
+[[class]]
+code = 21
+name = "Snow"
+roles = ["snow"]
+
+[[class]]
+code = 22
+name = "Temporal exclusion"
+roles = ["temporary"]
+
+[[class]]
+code = 64
+name = "Crossed line (surveyed)"
+roles = ["other_line_conductor"]
+
+[[survey_code]]
+code = "GND"
+class = 2
+
+[[survey_code]]
+code = "ROAD*"
+class = 11
+height = 4.5
+description = "Road surface; the target is a vehicle 4.5 m high"
+
+[[survey_code]]
+code = "BLD*"
+class = 6
+
+[[survey_code]]
+code = "XW"
+class = 64
+description = "A crossed line's wire, surveyed on the wire"

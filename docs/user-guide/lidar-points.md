@@ -159,6 +159,61 @@ ground are read again. The roles' colours and the format:
 [Class schemes](terrain.md#class-schemes-ohlc); why roles, not
 numbers: [Class schemes](../theory/terrain.md#class-schemes).
 
+### Survey codes
+
+![The Class colours window's Survey codes table on the example line: the codes GND, ROAD*, BLD* and XW with their classes, heights, the survey points each takes and whether they stay in the terrain, then what the codes did](../images/terrain/survey-codes.png)
+
+A survey file's points carry a **feature code** (its `code` column,
+[Survey files](terrain.md#survey-files)). Under the classes, the window's
+**Survey codes** table gives each code a class of the scheme — the same
+classes and roles as the LiDAR points, so one set of clearance rules
+checks both (decided 2026-12-08). The table is part of the scheme and is
+saved with it (**Save**, **Save as…**); a change applies at once: the
+survey's points are sorted again, the ground triangulated again and the
+views drawn again (milliseconds for thousands of points).
+
+| Column | Unit | Default | What it is |
+|---|---|---|---|
+| **code** | — | `CODE` (Add a code) | The feature code: `*` any text, `?` one character, any case (`ROAD*` takes `ROAD`, `road-left`…). The first row that matches a point's code is its class. |
+| **class** | — | the scheme's first class that is not ground | The class it takes, from the scheme's classes (its roles say what it is). |
+| **height (m)** | m | 0 | The object standing on the surveyed point: the target is that much above the point — a building measured at its foot, a vehicle on a road. 0 for a point surveyed on the object itself (a wire, a roof). 0 to 500. |
+| **points** | — | — | The survey points the row takes (a point taken by an earlier row is not counted again). |
+| **terrain** | — | — | **stays**: a ground class — the point stays in the terrain surface (and is a target of the point rules of its class at its height). **leaves**: any other class — the point leaves the terrain surface (no bump in the ground where a crossing wire or a roof was surveyed) and is a target of the point rules of its class only. |
+| **Remove** | — | — | Removes the row. |
+
+- **Add a code** adds a row; under the table, **+ CODE (n)** adds a code
+  of the survey file that no row takes yet. Such codes stay ground, as
+  before codes were read, and are listed (with their points) here and in
+  the log when the project opens.
+- Under it, what the codes did: how many points are targets, by class,
+  and how many left the terrain surface.
+- *No survey file in this model* when the project was opened without
+  one: the codes apply to a survey file opened with the project (a
+  surface stored in the project keeps no codes).
+
+**What it changes.** The ground, and what the point rules check: a
+coded point is a target of the rules whose classes or roles take its
+class — the Clearances tab, the Vertical and Radial clearances windows,
+`ohl line` and `ohl zones` (the same `--lidar-classes` scheme) — with
+the LiDAR points. A point that left the terrain and that no point rule
+of a check takes is said under the results as **NOT ON THE SAFE SIDE**:
+nothing checks the wires against it (it is not ground either); a point
+rule on its class or role, or a ground class for its code, makes it
+safe. The profile and the plan draw each coded object (a point that left
+the terrain, or one with a height) as a triangle in its class's colour
+with its code beside it where there is room — in the profile with a
+stem down to the surveyed point when it has a height; the plan with the
+**Ground** layer (below: the example's road points, 4.5 m targets on
+stems with the code *ROAD*, in the profile under span T4–T5). Classes
+hidden in
+[Survey data display options](#survey-data-display-options) are left
+out. The example's scheme `examples/synthetic-line/survey-codes.ohlc`
+maps the example survey's codes: the road points stay ground and are
+targets 4.5 m above the road. Theory:
+[Survey codes](../theory/terrain.md#survey-codes).
+
+![OHL-Design on the example line with the example's survey codes: in the profile under span T4–T5 the road's points drawn as grey triangles 4.5 m above the road on stems, labelled ROAD](../images/terrain/survey-codes-profile.png)
+
 ## Editing LiDAR points
 
 ![The LiDAR point window: its intro with User guide, the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)

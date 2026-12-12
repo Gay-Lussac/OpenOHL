@@ -343,6 +343,44 @@ changes nothing but the drawing; a **role** changes what the checks
 read: a scheme chosen for a project decides which points are ground,
 vegetation or wires for that user's checks.
 
+### Survey codes
+
+A survey point's feature code takes a class of the scheme through its
+`[[survey_code]]` entries (decided 2026-12-08: the same classes and
+roles as the LiDAR points, one rule set for both;
+`ohl_lidar::survey::split`):
+
+- a code with **no entry** (or no code): the point is ground, as
+  before; the codes not mapped are counted and listed;
+- a **ground class** (the `ground` role): the point stays in the TIN; it
+  is also a target of the point rules of its class, raised by the
+  entry's height (a road surface with a vehicle on it);
+- **any other class**: the point leaves the TIN — the ground is
+  triangulated from the others, so a crossing wire or a roof surveyed
+  among the ground points no longer makes a bump — and is a target of
+  the point rules of its class only, raised by the entry's height (an
+  object surveyed at its foot).
+
+A target is checked as a LiDAR point of its class is: the vertical and
+radial measures, `vertical_band`, *down to the ground*
+([Clearances](clearances.md)). **On the safe side?** Taking a point out
+of the TIN lowers the ground there to what its neighbours give: safe
+only because the point is checked as an object instead, by the rules of
+its class. Where no point rule of a check takes the class, the point is
+checked by nothing and the results say so, **NOT ON THE SAFE SIDE**: a
+wire can come closer to that object than any rule allows without a
+finding — a rule on the class (or its role), or a ground class for the
+code, makes it safe. The height is the user's: a height too low puts
+the target too low (a smaller clearance would be found with the true
+one), so it is a value to take from the object, not to guess low. A
+point whose code maps to a ground class with a height stays in the TIN
+at its surveyed height (the ground stays true) and the raised target is
+an extra target. Breaklines keep joining the points of their id that
+stay ground (a point left out of a road edge joins its neighbours).
+Cost: one pattern match per point and entry, and the triangulation of
+the points that stay (as before); a survey file is read once when the
+project opens and sorted again in milliseconds when the codes change.
+
 ## Coordinate systems
 
 ### Transformations

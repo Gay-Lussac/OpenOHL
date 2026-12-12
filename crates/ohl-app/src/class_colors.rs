@@ -32,6 +32,9 @@ pub enum ClassAction {
     /// Use this scheme file for every project (`None`: none), and for this
     /// one.
     UseForAll(Option<PathBuf>),
+    /// The survey codes changed: the survey points are sorted again (the
+    /// ground built again) and drawn again.
+    SurveyCodes,
 }
 
 /// The window's state.
@@ -209,6 +212,11 @@ impl ClassWindow {
                     self.dirty = true;
                     action = Some(ClassAction::Recolor);
                 }
+                ui.separator();
+                if survey_codes_ui(ui, model) {
+                    self.dirty = true;
+                    action = Some(ClassAction::SurveyCodes);
+                }
                 if let Some((t, e)) = &self.status {
                     if *e {
                         crate::menu::error_label(ui, t);
@@ -236,6 +244,182 @@ impl ClassWindow {
     }
 }
 
+/// The survey codes of the scheme (O28): each code (a pattern) with its
+/// class, the object height and the survey points it takes, editable; the
+/// survey file's codes no entry maps, each with **Add**. Whether anything
+/// changed.
+fn survey_codes_ui(ui: &mut egui::Ui, model: &mut Model) -> bool {
+    use ohl_lidar::classes::{MAX_SURVEY_HEIGHT, SurveyCode};
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.strong("Survey codes");
+        crate::check_help::question(ui, SURVEY_CODES_HELP);
+    });
+    // The survey file's codes, and the entry each takes (the first).
+    let codes: Vec<(String, usize)> = model
+        .survey
+        .as_ref()
+        .map(|s| s.codes.clone())
+        .unwrap_or_default();
+    let mut taken = vec![0usize; model.scheme.survey_codes.len()];
+    let mut unmapped: Vec<(String, usize)> = Vec::new();
+    for (c, n) in &codes {
+        match model
+            .scheme
+            .survey_codes
+            .iter()
+            .position(|e| ohl_core::pattern::matches(e.code.trim(), c))
+        {
+            Some(k) => taken[k] += n,
+            None => unmapped.push((c.clone(), *n)),
+        }
+    }
+    if model.survey.is_none() {
+        ui.label(
+            egui::RichText::new(
+                "No survey file in this model: the codes apply to the survey file opened with \
+                 the project (a surface stored in the project keeps no codes).",
+            )
+            .small()
+            .weak(),
+        );
+    }
+    let classes: Vec<(u8, String, bool)> = model
+        .scheme
+        .classes
+        .iter()
+        .map(|c| {
+            (
+                c.code,
+                format!("{} {}", c.code, c.name),
+                c.roles.iter().any(|r| r == "ground"),
+            )
+        })
+        .collect();
+    let mut remove = None;
+    egui::Grid::new("survey-codes")
+        .striped(true)
+        .spacing(crate::check_help::GRID_SPACING)
+        .show(ui, |ui| {
+            for h in ["code", "class", "height (m)", "points", "terrain", ""] {
+                ui.strong(h);
+            }
+            ui.end_row();
+            for (k, e) in model.scheme.survey_codes.iter_mut().enumerate() {
+                changed |= ui
+                    .add_sized([110.0, 20.0], egui::TextEdit::singleline(&mut e.code))
+                    .on_hover_text("The feature code: * any text, ? one character, any case")
+                    .changed();
+                let shown = classes
+                    .iter()
+                    .find(|c| c.0 == e.class)
+                    .map_or(format!("{} (not in the scheme)", e.class), |c| c.1.clone());
+                egui::ComboBox::from_id_salt(("survey-code-class", k))
+                    .selected_text(shown)
+                    .width(170.0)
+                    .show_ui(ui, |ui| {
+                        for (c, name, _) in &classes {
+                            changed |= ui.selectable_value(&mut e.class, *c, name).changed();
+                        }
+                    });
+                changed |= ui
+                    .add(
+                        egui::DragValue::new(&mut e.height)
+                            .range(0.0..=MAX_SURVEY_HEIGHT)
+                            .speed(0.1)
+                            .suffix(" m"),
+                    )
+                    .on_hover_text(
+                        "The height of the object standing on the surveyed point (a building \
+                         measured at its foot, a vehicle on a road): the target is that much \
+                         higher; 0 for a point surveyed on the object itself",
+                    )
+                    .changed();
+                ui.label(taken[k].to_string());
+                let ground = classes.iter().any(|c| c.0 == e.class && c.2);
+                ui.label(if ground { "stays" } else { "leaves" })
+                    .on_hover_text(if ground {
+                        "A ground class: the point stays in the terrain surface (and is a target \
+                         of the point rules of its class)"
+                    } else {
+                        "Not a ground class: the point leaves the terrain surface and is a \
+                         target of the point rules of its class only"
+                    });
+                if ui
+                    .small_button("Remove")
+                    .on_hover_text("Remove this code")
+                    .clicked()
+                {
+                    remove = Some(k);
+                }
+                ui.end_row();
+            }
+        });
+    if let Some(k) = remove {
+        model.scheme.survey_codes.remove(k);
+        changed = true;
+    }
+    let first_class = model
+        .scheme
+        .classes
+        .iter()
+        .find(|c| !c.roles.iter().any(|r| r == "ground"))
+        .or(model.scheme.classes.first())
+        .map(|c| c.code);
+    let mut add = |code: String| {
+        if let Some(class) = first_class {
+            model.scheme.survey_codes.push(SurveyCode {
+                code,
+                class,
+                height: 0.0,
+                description: String::new(),
+            });
+            true
+        } else {
+            false
+        }
+    };
+    if ui
+        .add_enabled(first_class.is_some(), egui::Button::new("Add a code"))
+        .on_disabled_hover_text("The scheme has no class")
+        .clicked()
+    {
+        changed |= add("CODE".into());
+    }
+    if !unmapped.is_empty() {
+        let n: usize = unmapped.iter().map(|(_, n)| n).sum();
+        ui.label(format!(
+            "Codes of the survey file with no class — kept as ground ({n} points):"
+        ));
+        ui.horizontal_wrapped(|ui| {
+            for (c, n) in &unmapped {
+                if ui
+                    .small_button(format!("+ {c} ({n})"))
+                    .on_hover_text("Adds this code to the table")
+                    .clicked()
+                {
+                    changed |= add(c.clone());
+                }
+            }
+        });
+    }
+    if let Some(s) = &model.survey {
+        for n in s.split.notes() {
+            ui.label(egui::RichText::new(n).small());
+        }
+    }
+    changed
+}
+
+/// The (?) of the survey codes.
+const SURVEY_CODES_HELP: &str = "A survey point's feature code says what it is (decided \
+     2026-12-08: the same classes and roles as the LiDAR points, one rule set for both). Each \
+     code takes a class of this scheme: a ground class keeps the point in the terrain surface; \
+     any other class takes it out of the terrain (no bump where a crossing wire or a roof was \
+     surveyed) and makes it a target of the point rules of that class, at the object height \
+     above the point. A code with no class stays ground, as before. Saved with the scheme \
+     (Save, Save as…).";
+
 /// Sets (or clears) the colour of class `code`, adding it to the scheme if
 /// it is not there.
 pub fn set_color(scheme: &mut ClassScheme, code: u8, color: Option<String>) {
@@ -251,5 +435,44 @@ pub fn set_color(scheme: &mut ClassScheme, code: u8, color: Option<String>) {
             });
             scheme.classes.sort_by_key(|c| c.code);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Survey codes (O28) in the app: the example opened with the standard
+    /// classes keeps every survey point ground and lists its codes; the
+    /// example's scheme makes its road points targets 4.5 m up, the
+    /// ground unchanged; a road code turned to a class without the ground
+    /// role takes the road points out of the ground.
+    #[test]
+    fn survey_codes_sort_the_example_survey() {
+        let mut m = crate::tests::synthetic();
+        let survey = m.survey.clone().expect("the example's survey file");
+        assert!(survey.split.targets.is_empty());
+        assert_eq!(
+            survey.split.unmapped,
+            [("GND".to_owned(), 2880), ("ROAD".to_owned(), 80)]
+        );
+        let points = m.ground.as_ref().unwrap().num_points();
+        let scheme = crate::tests::root().join("examples/synthetic-line/survey-codes.ohlc");
+        m.use_class_scheme(Some(scheme)).unwrap();
+        let s = m.survey.clone().unwrap();
+        assert!(s.split.unmapped.is_empty());
+        let roads: Vec<_> = s.split.targets.iter().filter(|t| t.is_object()).collect();
+        assert_eq!(roads.len(), 80);
+        assert!(roads.iter().all(|t| t.class == 11 && t.height == 4.5));
+        assert_eq!(m.ground.as_ref().unwrap().num_points(), points);
+        // ROAD* to the crossed-line class (not ground): out of the ground.
+        let road = m
+            .scheme
+            .survey_codes
+            .iter_mut()
+            .find(|c| c.code == "ROAD*")
+            .unwrap();
+        road.class = 64;
+        assert!(m.apply_survey_codes().unwrap());
+        assert_eq!(m.ground.as_ref().unwrap().num_points(), points - 80);
+        assert_eq!(m.survey.as_ref().unwrap().split.left(), 80);
     }
 }

@@ -685,9 +685,17 @@ With a header, columns are found by name, so other layouts work too:
 Other columns (e.g. a point number) are ignored, so a PNEZD export only needs
 the header `p,n,e,z,d`.
 
-- **Feature codes** are kept with each point (e.g. `GND`, `ROAD`, `TREE`).
-  They will select what each clearance rule applies to; v1 uses all points
-  as ground.
+- **Feature codes** are kept with each point (e.g. `GND`, `ROAD`, `XW`).
+  The class scheme's survey codes give a code a class (since 2026-12-12,
+  [Survey codes](lidar-points.md#survey-codes)): a ground class stays in
+  the terrain, any other class leaves it and is checked by the point
+  rules of its class, at the object height the code gives. A code with
+  no class is ground, as before, and listed. `ohl line` and `ohl zones`
+  take the codes of `--lidar-classes` (else the point cloud's scheme,
+  else the standard classes, which have none); `ohl line` accepts point
+  rules with only `--terrain` then. The other commands reading a survey
+  file (`ohl staking`, `ohl electrical`, `ohl lightning`, `ohl report`,
+  `ohl cost`) still take every point as ground.
 - **Breaklines**: consecutive points (in file order) with the same non-empty
   breakline id are joined by edges the triangulation must keep — ridges,
   ditches, road edges, embankment toes. Without them a triangle may cut
