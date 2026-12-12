@@ -4169,7 +4169,7 @@ LiDAR): no run time of it changes. Measured on an invented surface of
 | Step | Time |
 |---|---|
 | Triangulating the points on (the stored mesh) | 0.76 s |
-| Storing the surface with its points (zstd) | 0.35 s |
+| Storing the surface with its points (compressed) | 0.35 s |
 | Reading the mesh alone (`Session::surface`: what opening a project read before; the survey part is not decoded) | 0.08 s |
 | Reading the survey points (`surface_survey`: what opening reads now when the surface is the ground; then sorted and triangulated, about 1.4 s for 10⁶ as for a survey file) | 0.11 s |
 | One point changed (`change_survey`: checked, the mesh triangulated again, stored, logged) | 1.2 s |
