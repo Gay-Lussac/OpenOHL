@@ -42,6 +42,18 @@ station** ([user guide](../user-guide/tools-structures.md#place-by-station)):
   where known, else at the alignment's height there (interpolated
   between its points); the window closes after Place, the tool stays
   held.
+- **Move by station**: a structure clicked with the tool (or **Move by
+  station…** on its menu) is moved by station and offset in the same
+  window, opened at its own station and offset (projected, not snapped)
+  on the alignment it stands on; its own points, strings and wire points
+  with it as Properties › Placement… moves and turns them (links kept),
+  one command, one undo. Recommendation taken: a structure tied to an
+  alignment point and moved off it is **untied** in the same command —
+  the point stays, so the alignment and its stations do not move (Move
+  structure takes the point along: there the alignment follows it); the
+  window says so before Move. Moved more than 5 m off the alignment, a
+  structure without routes of its own gives itself the alignment's
+  route.
 
 ## 2026-12-12 (fixed: route revision ids shared by two changes, O17, R1)
 

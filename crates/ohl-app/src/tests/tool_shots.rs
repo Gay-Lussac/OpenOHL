@@ -59,6 +59,15 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
+        name: "station-move",
+        title: "Move T3 by station",
+        open: |h| {
+            use_tool(h, Tool::Station, Selection::Structure("T3".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            r.station.as_mut().unwrap().station = 700.0;
+        },
+    },
+    Shot {
         name: "move",
         title: "Move structure T3",
         open: |h| use_tool(h, Tool::Move, Selection::Structure("T3".into()), None),

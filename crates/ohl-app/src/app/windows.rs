@@ -1189,6 +1189,7 @@ pub(crate) fn menu_tools(target: &Selection) -> Vec<(crate::tools::Tool, &'stati
         Selection::Structure(_) => vec![
             (Tool::Edit, "Edit…", false),
             (Tool::Move, "Move…", false),
+            (Tool::Station, "Move by station…", true),
             (Tool::Replace, "Replace structure…", false),
             (Tool::AddString, "Add string…", false),
             (Tool::AddPost, "Add post insulator…", false),

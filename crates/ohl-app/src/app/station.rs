@@ -35,6 +35,35 @@ impl Ready {
             Selection::Structure(id) => self.model.line.structure(id).map(|s| s.position),
             _ => None,
         });
+        // A structure clicked: the one moved (unless another user moves it).
+        if let Selection::Structure(id) = target {
+            let lock = ohl_server::lock_target(
+                &self.model.project_line(),
+                ohl_session::Kind::Structure,
+                id,
+            );
+            if let Some(user) = self.model.locked_by_other(&lock) {
+                self.status = Some((format!("{id} is being moved by {user}"), true));
+                return;
+            }
+            match self.station.as_mut() {
+                Some(w) => {
+                    w.pick(&self.model, id);
+                }
+                None => {
+                    self.station = StationWindow::of_structure(&self.model, id);
+                    self.popup_open = false;
+                }
+            }
+            if self.station.is_none() {
+                self.status = Some((
+                    "Place by station: the line has no alignment yet (New alignment lays one out)"
+                        .into(),
+                    true,
+                ));
+            }
+            return;
+        }
         let hover = at.and_then(|a| self.station_snap(a));
         if let Some(w) = self.station.as_mut() {
             if let Some(h) = &hover {

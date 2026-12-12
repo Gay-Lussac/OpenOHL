@@ -923,6 +923,10 @@ given; what it would place drawn where it goes before Place; Place is
 one step. On an alignment point (within 5 cm, no offset) it stands on
 the point, tied; a place within 1 m of a standing structure is refused;
 more than 5 m off the alignment it stands beside it, on its route.
+**Move by station** (2026-12-12): a structure clicked with the tool (or
+Move by station… on its menu) moved by station and offset in the same
+window, its strings and wire points with it, one step; tied to an
+alignment point and moved off it, it is untied (the alignment stays).
 
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
