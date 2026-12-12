@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: C4, exports of chosen routes and the work coming back, O17)
+
+*Built, in active development (not approved yet).* **Decision
+(2026-12-12):** "Unless it's very critical go ahead with
+recommendations" (the standing go-ahead of 2026-12-06) — the plan's new
+questions 1–5 for C4 taken as recommended:
+
+1. A file whose project line does not descend from a recorded export of
+   this network is refused, never imported as new routes (work files
+   made outside OpenOHL come in through the importer as a branch —
+   *Versions per route* question 16, not this path).
+2. An object added on the desktop with an id the model has outside the
+   export is renamed `BRANCH-id`, what refers to it following, listed.
+3. Library files changed on the desktop are left out of the branch and
+   listed (an addition made as a library request).
+4. A project line brought back twice is refused, naming the branch it
+   made; a later state is imported as a further branch.
+5. The new branches are named `FILE-PROJECTLINE` (a number added when
+   taken), owned by the importing user, listed in the history until
+   merged or removed.
+
+Consequences, as built:
+
+- **The perimeter**: a working set over any routes takes in, whole and
+  read-only, every section of another route within the network's
+  `perimeter_m` (100 m by default, 100 to 10 000, a network admin's
+  setting) of its own structures and spans, with what solving it reads;
+  each section solved on its own route's parameters; the routes met
+  named. When its user may not see all of it, none is taken (counted).
+- **Network schema 12**: an export's routes' revisions and perimeter
+  recorded (`offline_export.route_revisions`, `perimeter`);
+  `ohl network export-routes` exports whole routes.
+- **The work back**: `ohl network import-branches` and the protocol's
+  `import_branches` (protocol 4, two messages added): one branch over
+  the export's routes per project line changed since the export, from
+  the export's base; read-only objects changed are left out and listed;
+  a line touching an object its user may not edit now is refused whole,
+  nothing kept. A branch over routes deleted takes its record with it.
+- Measured: [performance](performance.md#c4-exports-of-chosen-routes-and-the-work-coming-back-2026-12-12).
+  New open questions 34–39 in the roadmap (C4).
+
 ## 2026-12-11 (built: R5 of the versions per route, on the server, O17)
 
 *Built, in active development (not approved yet).* **Decision
