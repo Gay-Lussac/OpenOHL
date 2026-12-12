@@ -15,7 +15,12 @@
 //!   with the ground and the height above it) and `spans` (lines: the
 //!   wire as solved), all in the summary's weather case;
 //! - structure heights: `heights` (points: the base, with the top, the
-//!   height and the flag).
+//!   height and the flag) and, with the wires, `wire_heights` (points:
+//!   each span's wire at its highest above the ground);
+//! - clearance report: `clearance_points` (points: the wire point found)
+//!   and `clearance_marks` (lines: from the wire, straight over the target
+//!   for a vertical rule, to the target), the findings below their rule
+//!   flagged.
 
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -195,7 +200,93 @@ pub fn heights_layers(h: &Heights) -> Vec<ReportLayer> {
             r.above == Some(true),
         );
     }
-    vec![l]
+    if h.wire_case.is_none() {
+        return vec![l];
+    }
+    let case = h.wire_case.as_deref().unwrap_or_default();
+    let mut w = ReportLayer::new(
+        "wire_heights",
+        vec![
+            ("section", Text),
+            ("span", Number),
+            ("from", Text),
+            ("to", Text),
+            ("circuit", Text),
+            ("phase", Text),
+            ("case", Text),
+            ("ground_m", Number),
+            ("height_m", Number),
+            ("limit_m", Number),
+            ("above", Text),
+        ],
+    );
+    for r in &h.wires {
+        w.push(
+            Geometry::Point(r.point),
+            vec![
+                r.section.as_str().into(),
+                (r.span + 1).into(),
+                r.from.as_str().into(),
+                r.to.as_str().into(),
+                r.circuit.as_str().into(),
+                r.phase.as_str().into(),
+                case.into(),
+                r.ground.into(),
+                r.height.into(),
+                h.limit.into(),
+                flag_words(r.above).into(),
+            ],
+            r.above == Some(true),
+        );
+    }
+    vec![l, w]
+}
+
+/// The clearance report's layers: its findings' wire points and the
+/// segments measured (those below their rule flagged).
+pub fn clearance_layers(rows: &[crate::clearances::Row]) -> Vec<ReportLayer> {
+    use Kind::{Number, Text};
+    let columns = || {
+        vec![
+            ("drawing", Number),
+            ("status", Text),
+            ("rule", Text),
+            ("section", Text),
+            ("span", Number),
+            ("from", Text),
+            ("to", Text),
+            ("case", Text),
+            ("wind", Text),
+            ("target", Text),
+            ("found_m", Number),
+            ("req_m", Number),
+            ("margin_m", Number),
+        ]
+    };
+    let mut points = ReportLayer::new("clearance_points", columns());
+    let mut marks = ReportLayer::new("clearance_marks", columns());
+    for r in rows {
+        let cells = || -> Vec<Cell> {
+            vec![
+                r.drawing.map(|k| k as f64).into(),
+                if r.below { "below" } else { "lowest" }.into(),
+                r.rule.as_str().into(),
+                r.section.as_str().into(),
+                (r.span_index + 1).into(),
+                r.from.as_str().into(),
+                r.to.as_str().into(),
+                r.case.as_str().into(),
+                r.position.as_str().into(),
+                r.target.as_str().into(),
+                r.found.into(),
+                r.required.into(),
+                r.margin().into(),
+            ]
+        };
+        points.push(Geometry::Point(r.wire), cells(), r.below);
+        marks.push(Geometry::Line(vec![r.drawn.0, r.drawn.1]), cells(), r.below);
+    }
+    vec![points, marks]
 }
 
 /// The layers as zipped shapefiles (`<layer>.shp`, `.shx`, `.dbf`,

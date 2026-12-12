@@ -15,6 +15,9 @@
 //!   rules, each file as written), the load cases and the settings.
 //! - [`heights`]: the **structure heights**, flagged above an optional
 //!   limit (aviation marking: the limit is given, never assumed).
+//! - [`clearances`]: the **clearance report** (part 2, roadmap O24 item
+//!   3) — the findings of a vertical or radial clearance check with a
+//!   cross-section drawn at each.
 //! - [`gis`]: the reports' points and lines as **KML** (WGS84) and as
 //!   **shapefiles** (the line's coordinate system).
 //!
@@ -22,6 +25,7 @@
 //! which state and which weather case every value is in, and what is NOT
 //! ON THE SAFE SIDE.
 
+pub mod clearances;
 pub mod criteria;
 pub mod gis;
 pub mod heights;

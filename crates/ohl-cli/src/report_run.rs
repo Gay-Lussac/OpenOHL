@@ -3,10 +3,11 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl report`: the reports of a line as documents ([`ohl_reports`]) —
-//! the line summary, the criteria report and the structure heights, as a
-//! printable HTML page, their main table as CSV, and their points and
-//! lines as KML and shapefiles. Reads the line and solves the one weather
-//! case of the spans' points as `ohl line` does.
+//! the line summary, the criteria report, the structure heights and the
+//! clearance report, as a printable HTML page, their main table as CSV,
+//! and their points and lines as KML and shapefiles. Reads the line and
+//! solves the one weather case of the spans' points as `ohl line` does;
+//! the clearance report runs the check as `ohl zones` does.
 
 use std::path::{Path, PathBuf};
 
@@ -28,26 +29,44 @@ pub enum Kind {
     /// The criteria: weather cases, final conditions, rule files, load
     /// cases, settings.
     Criteria,
-    /// The structure heights, flagged above --height-limit.
+    /// The structure heights and the wires' heights above the ground,
+    /// flagged above --height-limit (else the rule files' `[aviation]`).
     Heights,
+    /// The clearance report: the findings of a vertical or radial
+    /// clearance check (`ohl zones`, --rules) with a cross-section drawn
+    /// at each.
+    Clearances,
 }
 
 /// `ohl report`.
 #[derive(Args)]
 pub struct ReportArgs {
-    /// The report: summary, criteria or heights.
+    /// The report: summary, criteria, heights or clearances.
     #[arg(value_enum)]
     pub kind: Kind,
     #[command(flatten)]
     pub model: ModelArgs,
     /// Weather case file (.ohlwc): the cases (summary: of the spans'
-    /// points; criteria: listed).
+    /// points; criteria: listed; clearances: as `ohl zones --weather`).
     #[arg(long)]
     pub weather: Option<PathBuf>,
     /// Summary: the weather case of the spans' points, by name (default:
-    /// the first of --weather).
+    /// the first of --weather). Heights: the case of the wires (default:
+    /// the coldest of --weather without wind and ice). Clearances: the
+    /// case checked (`*` `?`; default every case of the rules).
     #[arg(long)]
     pub case: Option<String>,
+    /// Clearances: the measure checked when the rule file has both:
+    /// vertical or radial.
+    #[arg(long)]
+    pub measure: Option<String>,
+    /// Clearances: the point cloud (as `ohl zones --cloud`; default: the
+    /// project's own).
+    #[arg(long)]
+    pub cloud: Option<String>,
+    /// Clearances: read no point cloud (the ground only).
+    #[arg(long, conflicts_with = "cloud")]
+    pub no_cloud: bool,
     /// A section of the summary, by id (repeatable; with --circuit: every
     /// section either takes; none: every section).
     #[arg(long)]
@@ -71,12 +90,17 @@ pub struct ReportArgs {
     /// section).
     #[arg(long)]
     pub no_wire_lengths: bool,
-    /// Heights: the limit above the ground, m, above which a structure is
-    /// flagged (aviation marking; none: not checked, said).
+    /// Heights: the limit above the ground, m, above which a structure or
+    /// a wire is flagged (aviation marking; overrides the rule files'
+    /// `[aviation]` limit; none at all: not checked, said).
     #[arg(long)]
     pub height_limit: Option<f64>,
     /// Criteria: a rule file (.ohlr; repeatable; default: every .ohlr
-    /// file next to the line or project file).
+    /// file next to the line or project file); heights: the rule files
+    /// whose `[aviation]` limit is taken (the lowest; the same default).
+    /// Clearances: the one rule
+    /// file checked (as `ohl zones --rules`; for a project also one of
+    /// its own by name).
     #[arg(long)]
     pub rules: Vec<PathBuf>,
     /// Criteria: the load case file (.ohllc; default: the one .ohllc file
@@ -151,7 +175,9 @@ fn ground(a: &ReportArgs) -> Result<Option<(ohl_terrain::Terrain, String)>, Stri
 /// `ohl report`.
 pub fn run(a: &ReportArgs) -> Result<(), String> {
     let mut l = load_with_structures(&a.model)?;
-    let cases = match &a.weather {
+    // (The clearance check reads its weather cases itself, as `ohl
+    // zones`: for a project also one of its own by name.)
+    let cases = match a.weather.as_ref().filter(|_| a.kind != Kind::Clearances) {
         Some(w) => {
             let set = ohl_weather::WeatherCases::load(w)?;
             l.line.set_weather_cases(&set.cases);
@@ -169,6 +195,34 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
     let date = ohl_drawing::today();
     let started = std::time::Instant::now();
     let (document, layers, csv) = match a.kind {
+        Kind::Clearances => {
+            let c = crate::zones_run::run_full(&zones_args(a)?)?;
+            let classes: Vec<(u8, String)> = c
+                .scheme
+                .classes
+                .iter()
+                .map(|d| (d.code, d.name.clone()))
+                .collect();
+            let source = format!("ohl zones --rules {}", a.rules[0].display());
+            let inp = ohl_reports::clearances::Inputs {
+                line: &c.line,
+                result: &c.result,
+                measure: c.measure,
+                classes: &classes,
+                source: &source,
+            };
+            let rows = ohl_reports::clearances::rows(&inp);
+            println!(
+                "clearances: {}; cross-sections made in {:.1?}",
+                ohl_reports::clearances::verdict(&inp),
+                c.result.cutting
+            );
+            (
+                ohl_reports::clearances::document(&inp, &title, &date),
+                Some(gis::clearance_layers(&rows)),
+                Some(ohl_reports::clearances::table(&rows).csv()),
+            )
+        }
         Kind::Criteria => {
             let rules = if a.rules.is_empty() {
                 next_to(&a.model.file, "ohlr")
@@ -215,22 +269,73 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         }
         Kind::Heights => {
             let g = ground(a)?;
-            let h = ohl_reports::heights::heights(
-                line,
-                None,
-                g.as_ref().map(|(t, w)| Ground {
-                    terrain: t,
-                    words: w,
-                }),
-                a.height_limit,
-                "given with --height-limit",
-            );
-            match h.limit {
-                Some(limit) => {
-                    println!("{} structures, {} above {limit} m", h.rows.len(), h.above())
+            let g = g.as_ref().map(|(t, w)| Ground {
+                terrain: t,
+                words: w,
+            });
+            // The limit: --height-limit, else the rule files' [aviation]
+            // (the lowest), else none.
+            let (limit, source) = match a.height_limit {
+                Some(l) => (Some(l), "given with --height-limit".to_owned()),
+                None => {
+                    let files = aviation_files(a)?;
+                    match ohl_reports::heights::aviation_limit(&files) {
+                        Some((l, words)) => (Some(l), words),
+                        None => (None, String::new()),
+                    }
                 }
+            };
+            let mut h = ohl_reports::heights::heights(line, None, g, limit, &source);
+            // The wires in the case where they hang highest (or --case).
+            let wire_case = match &a.case {
+                Some(name) => Some(
+                    cases
+                        .iter()
+                        .find(|c| &c.name == name)
+                        .ok_or_else(|| format!("--case {name}: not in --weather"))?,
+                ),
+                None => ohl_reports::heights::highest_wire_case(&cases).map(|k| &cases[k]),
+            };
+            match (wire_case, g) {
+                (Some(c), Some(g)) => {
+                    let t = std::time::Instant::now();
+                    let shapes: Vec<_> = ohl_line::solve::solve_line(line, library, c)
+                        .into_iter()
+                        .filter_map(Result::ok)
+                        .collect();
+                    ohl_reports::heights::add_wires(
+                        &mut h,
+                        line,
+                        &shapes,
+                        &c.name,
+                        None,
+                        g,
+                        a.threads.unwrap_or_else(ohl_construction::default_threads),
+                    );
+                    println!(
+                        "wires in {}: {} spans in {:.1?}",
+                        c.name,
+                        h.wires.len(),
+                        t.elapsed()
+                    );
+                }
+                _ => println!(
+                    "the wires' heights need --weather (a case without wind and ice) and the \
+                     ground: not in the report"
+                ),
+            }
+            match h.limit {
+                Some(limit) => println!(
+                    "{} structures, {} above {limit} m ({}); {} spans' wires, {} above",
+                    h.rows.len(),
+                    h.above(),
+                    h.limit_source,
+                    h.wires.len(),
+                    h.wires_above()
+                ),
                 None => println!(
-                    "{} structures; no --height-limit: not checked",
+                    "{} structures; no --height-limit and no [aviation] limit in the rule \
+                     files: not checked",
                     h.rows.len()
                 ),
             }
@@ -348,6 +453,68 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
         None => {}
     }
     Ok(())
+}
+
+/// The `[aviation]` tables of the rule files (--rules, else every .ohlr
+/// next to the line), by file name.
+fn aviation_files(a: &ReportArgs) -> Result<Vec<(String, ohl_clearance::rules::Aviation)>, String> {
+    let files = if a.rules.is_empty() {
+        next_to(&a.model.file, "ohlr")
+    } else {
+        a.rules.clone()
+    };
+    let mut out = Vec::new();
+    for f in files {
+        let set = ohl_clearance::RuleSet::load(&f)?;
+        if let Some(av) = set.aviation {
+            let name = f
+                .file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+            out.push((name, av));
+        }
+    }
+    Ok(out)
+}
+
+/// `ohl zones`' arguments of a clearance report.
+fn zones_args(a: &ReportArgs) -> Result<crate::zones_run::ZonesArgs, String> {
+    let [rules] = a.rules.as_slice() else {
+        return Err("clearances: give the one rule file checked (--rules R.ohlr)".into());
+    };
+    if !a.section.is_empty() {
+        return Err(
+            "clearances: --section is not taken (the check takes circuits: --circuit)".into(),
+        );
+    }
+    Ok(crate::zones_run::ZonesArgs {
+        file: a.model.file.clone(),
+        rules: rules.clone(),
+        measure: a.measure.clone(),
+        weather: a.weather.clone(),
+        case: a.case.iter().cloned().collect(),
+        cloud: a.cloud.clone(),
+        no_cloud: a.no_cloud,
+        terrain: a.terrain.clone(),
+        surface: a.surface.clone(),
+        lidar_classes: None,
+        library: a.model.library.clone(),
+        structures: a.model.structures.clone(),
+        insulators: a.model.insulators.clone(),
+        search_distance: None,
+        circuits: a.circuit.clone(),
+        routes: Vec::new(),
+        alignments: Vec::new(),
+        method: None,
+        swing_arc: false,
+        band_margin: None,
+        jumper_band_margin: None,
+        band_spacing: None,
+        band_levels: None,
+        wind_step: None,
+        wind_sides: None,
+        csv: None,
+        time_limit: None,
+    })
 }
 
 /// The sections asked, in the line's order.

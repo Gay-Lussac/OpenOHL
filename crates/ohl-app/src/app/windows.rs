@@ -997,7 +997,24 @@ pub(super) fn tool_windows(
     r.spot.show(ctx, &r.model);
     r.stringing_chart.ui(ctx, &r.model);
     r.clipping_offsets.ui(ctx, &r.model);
-    r.reports.ui(ctx, &r.model);
+    if r.reports.open {
+        // The clearance checks' last runs (the clearance report's).
+        let vertical = r.vertical_clearances.out_of_date(&r.model);
+        let radial = r.radial_clearances.out_of_date(&r.model);
+        let checks = crate::reports::Checks {
+            vertical: r
+                .vertical_clearances
+                .report
+                .as_ref()
+                .map(|x| (x, vertical.as_deref())),
+            radial: r
+                .radial_clearances
+                .report
+                .as_ref()
+                .map(|x| (x, radial.as_deref())),
+        };
+        r.reports.ui(ctx, &r.model, &checks);
+    }
     string_builder_window(ctx, r);
     pylon_windows(ctx, r);
     let Some((impact, confirmed)) = r.confirm.clone() else {

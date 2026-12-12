@@ -404,6 +404,24 @@ fn ground_of(
 
 /// Runs the check and prints its report (and writes the CSV).
 pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
+    run_full(args).map(|c| c.result)
+}
+
+/// A check run by [`run_full`]: its result, the measure, the LiDAR class
+/// scheme and the line as checked.
+pub struct Checked {
+    /// The result.
+    pub result: ZoneCheckResult,
+    /// Vertical or radial.
+    pub measure: Measure,
+    /// The classes of the rules' roles.
+    pub scheme: ohl_lidar::ClassScheme,
+    /// The line.
+    pub line: ohl_line::Line,
+}
+
+/// [`run`], with what the clearance report needs.
+pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     // A project's own libraries (unless given), and its own rule and
     // weather case files by name.
     let libs = crate::project::Libraries::resolve(
@@ -740,7 +758,12 @@ pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
             .map_err(|e| format!("{}: {e}", out.display()))?;
         println!("findings written to {}", out.display());
     }
-    Ok(result)
+    Ok(Checked {
+        result,
+        measure,
+        scheme,
+        line,
+    })
 }
 
 /// Writes how far a run has got to the standard error every
