@@ -18,7 +18,8 @@ pub enum SurfaceCommand {
         project: PathBuf,
     },
     /// Read a file's surfaces into a project (LandXML, OBJ, survey points
-    /// CSV/XYZ triangulated, or a terrain plugin's format).
+    /// CSV/XYZ, DXF, shapefile or KML triangulated, or a terrain plugin's
+    /// format).
     Import {
         /// File to read.
         file: PathBuf,
@@ -53,6 +54,24 @@ pub enum SurfaceCommand {
         name: String,
         /// Output file (.xml or .obj).
         out: PathBuf,
+    },
+    /// Contour lines of a surface (O37 part 2) written as DXF (.dxf: 3D
+    /// polylines on the layers CONTOUR and CONTOUR_INDEX) or a zipped
+    /// shapefile (.zip: PolyLineZ, columns ELEV and INDEX, a .prj in the
+    /// project's system). A drawing only, never an input to a check.
+    Contours {
+        /// Project file (.ohl).
+        project: PathBuf,
+        /// Surface name.
+        name: String,
+        /// Output file (.dxf or .zip).
+        out: PathBuf,
+        /// Levels every this many metres (multiples of it).
+        #[arg(long, default_value_t = 1.0)]
+        interval: f64,
+        /// Every n-th level an index contour (0: none).
+        #[arg(long, default_value_t = 5)]
+        index: u32,
     },
     /// Rename a surface.
     Rename {
@@ -178,6 +197,50 @@ pub fn run(command: SurfaceCommand) -> Result<(), String> {
             };
             std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
             println!("{name} → {}", out.display());
+            Ok(())
+        }
+        SurfaceCommand::Contours {
+            project,
+            name,
+            out,
+            interval,
+            index,
+        } => {
+            let s = crate::project::open_read_only(&project)?;
+            let (points, triangles) = s.surface(&name).map_err(|e| e.to_string())?;
+            let t =
+                ohl_terrain::Terrain::from_mesh(points, triangles).map_err(|e| e.to_string())?;
+            let t0 = std::time::Instant::now();
+            let lines = t.contours(interval, index).map_err(|e| e.to_string())?;
+            let made = t0.elapsed().as_secs_f64();
+            let bytes = match out.extension().and_then(|e| e.to_str()) {
+                Some("dxf") => ohl_io::contours::dxf(&lines).into_bytes(),
+                Some("zip") => {
+                    let crs = if s.has_line() {
+                        ohl_lidar::crs::ProjectCrs::of_line(Some(s.line()), "").horizontal
+                    } else {
+                        String::new()
+                    };
+                    let (zipped, prj) = ohl_io::contours::shapefile_zip(&lines, &crs)?;
+                    if !prj {
+                        println!(
+                            "no .prj written: the project names no coordinate system with a \
+                             known WKT"
+                        );
+                    }
+                    zipped
+                }
+                _ => return Err("write .dxf (DXF) or .zip (a zipped shapefile)".into()),
+            };
+            std::fs::write(&out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+            let points: usize = lines.iter().map(|l| l.points.len()).sum();
+            println!(
+                "{name}: {} contour lines every {interval} m ({} index), {points} points, made \
+                 in {made:.2} s → {}",
+                lines.len(),
+                lines.iter().filter(|l| l.index).count(),
+                out.display()
+            );
             Ok(())
         }
         SurfaceCommand::Rename {

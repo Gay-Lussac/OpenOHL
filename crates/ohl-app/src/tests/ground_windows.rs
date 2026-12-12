@@ -413,6 +413,65 @@ fn surfaces_filled(h: &mut Harness<'_, App>) {
     r.surfaces.show(&r.model);
 }
 
+/// The surfaces window after a DXF of the example survey (every point a
+/// `POINT` on its code's layer, every 40th without a height) imported
+/// with the heights of the survey's surface for those (O37 part 2).
+fn dxf_imported(h: &mut Harness<'_, App>) {
+    use crate::surfaces::Action;
+    let csv = std::fs::read_to_string(root().join("examples/synthetic-line/synthetic-survey.csv"))
+        .unwrap();
+    let mut dxf = String::from("  0\nSECTION\n  2\nENTITIES\n");
+    for (k, row) in csv.lines().skip(1).enumerate() {
+        let v: Vec<&str> = row.split(',').collect();
+        dxf.push_str(&format!(
+            "  0\nPOINT\n  8\n{}\n 10\n{}\n 20\n{}\n",
+            v[3], v[0], v[1]
+        ));
+        if k % 40 != 7 {
+            dxf.push_str(&format!(" 30\n{}\n", v[2]));
+        }
+    }
+    dxf.push_str("  0\nENDSEC\n  0\nEOF\n");
+    let dir = std::env::temp_dir().join(format!("ohl-dxf-shot-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("survey points.dxf");
+    std::fs::write(&file, dxf).unwrap();
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.surfaces.show(&r.model);
+        r.surfaces.import_name = "survey points (DXF)".into();
+        r.surfaces.import_options = "heights_from=synthetic-survey".into();
+    }
+    let ctx = h.ctx.clone();
+    let app = h.state_mut();
+    let mut plugins = std::mem::take(&mut app.plugins);
+    let r = app.ready().unwrap();
+    let project = r.model.sources.file.clone();
+    r.surfaces.act(
+        Action::Import(file),
+        &mut r.model,
+        &mut plugins,
+        "tester",
+        &project,
+        &ctx,
+    );
+    app.plugins = plugins;
+    until(h, |r| !r.surfaces.busy());
+    let r = h.state_mut().ready().unwrap();
+    r.surfaces.show(&r.model);
+}
+
+/// The Contour lines window open, the layer shown and the lines made.
+fn contours_shown(h: &mut Harness<'_, App>) {
+    h.state_mut().show_tab(crate::app::Tab::Plan);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.visible.insert(crate::scene::Layer::Contours);
+        r.contours_window = Some(Default::default());
+    }
+    until(h, |r| r.contours.drawn.is_some() && !r.contours.making());
+}
+
 const SHOTS: &[Shot] = &[
     Shot {
         name: "terrain-surfaces",
@@ -607,6 +666,35 @@ const SHOTS: &[Shot] = &[
             let road = kept.points.iter().position(|p| p.code == "ROAD").unwrap();
             w.edit = crate::survey_points::PointEdit::of(kept, road);
             r.survey_points = Some(w);
+        },
+        around: &[],
+    },
+    Shot {
+        name: "survey-dxf-import",
+        title: "Terrain surfaces (TIN)",
+        project: |n| super::survey_points::surveyed_project(n, &[]),
+        open: dxf_imported,
+        around: &[],
+    },
+    Shot {
+        name: "contour-lines",
+        // The whole window: the plan with the lines and the window over it.
+        title: "(the whole window)",
+        project: |n| super::survey_points::surveyed_project(n, &[]),
+        open: contours_shown,
+        around: &[],
+    },
+    Shot {
+        name: "profile-between-two-points",
+        // The whole window: the cut drawn in the plan, the window over it.
+        title: "(the whole window, profile)",
+        project: |n| super::survey_points::surveyed_project(n, &[]),
+        open: |h| {
+            h.state_mut().show_tab(crate::app::Tab::Plan);
+            let r = h.state_mut().ready().unwrap();
+            let mut w = crate::profile_cut::ProfileWindow::default();
+            w.take([[650.0, -150.0], [650.0, 600.0]]);
+            r.profile_window = Some(w);
         },
         around: &[],
     },

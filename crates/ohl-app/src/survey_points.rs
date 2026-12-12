@@ -258,11 +258,17 @@ impl SurveyPointsWindow {
             .default_width(620.0)
             .show(ctx, |ui| {
                 crate::help::guide_button(ui, "Survey points", HELP);
+                ui.add(
+                    egui::Label::new(
+                        "The survey points kept with the ground surface: change one point, \
+                         turn points off or on, or change their code inside an area. Each \
+                         Apply is one change of the project, undone in one step.",
+                    )
+                    .wrap(),
+                );
                 ohl_ui::tool_window::label(
                     ui,
-                    "The survey points kept with the ground surface: change one point, turn \
-                     points off or on, or change their code inside an area. Each Apply is one \
-                     change of the project, undone in one step.",
+                    "more",
                     "A point turned off (or filtered out on import) is in neither the terrain \
                      nor the targets of the clearance checks; every check reading the survey \
                      says how many are left out. The ground and the coded targets are made \
@@ -281,8 +287,8 @@ impl SurveyPointsWindow {
                 };
                 let [on, off, filtered] = kept.counts();
                 ui.label(format!(
-                    "Surface {name}: {} points — {on} on, {off} turned off, {filtered} filtered \
-                     out on import",
+                    "Surface {name}: {} points — {on} on, {off} turned off (grey rings in the \
+                     plan and profile), {filtered} filtered out on import (not drawn)",
                     kept.points.len()
                 ));
                 ui.add_space(4.0);

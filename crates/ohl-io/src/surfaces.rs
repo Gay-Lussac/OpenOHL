@@ -41,7 +41,46 @@ pub trait SurfaceImporter {
     ) -> Option<Result<Vec<ohl_terrain::SurveyPoint>, String>> {
         None
     }
+    /// The survey points of the file at `path` (its content `data`), with
+    /// what the reader has to say (O37 part 2: a shapefile's `.dbf` is
+    /// read beside it, a KML's system is its own). By default
+    /// [`SurfaceImporter::survey`]'s points.
+    fn survey_at(
+        &mut self,
+        _path: &Path,
+        data: &[u8],
+        options: &Options,
+    ) -> Option<Result<SurveyRead, String>> {
+        self.survey(data, options).map(|r| {
+            r.map(|points| SurveyRead {
+                points,
+                crs: None,
+                notes: Vec::new(),
+            })
+        })
+    }
 }
+
+/// Survey points as a reader gives them (O37 part 2).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SurveyRead {
+    /// The points, in the file's system; `z` not a number where the file
+    /// gives no height ([`import_into`] refuses such a point unless a
+    /// surface gives it one, or it is left out — counted either way).
+    pub points: Vec<ohl_terrain::SurveyPoint>,
+    /// The system the format itself names (KML: WGS 84; a zipped
+    /// shapefile's `.prj`), and where it was read; the option `crs` comes
+    /// before it.
+    pub crs: Option<(String, &'static str)>,
+    /// What the reader says: points read by kind, where the codes come
+    /// from, records not read.
+    pub notes: Vec<String>,
+}
+
+/// The options of a survey import on points without a height (O37 part
+/// 2): `heights_from` (a surface of the project gives them their height
+/// at their place), `no_height` (`refuse`, the default, or `leave_out`).
+pub const HEIGHT_OPTIONS: [&str; 2] = ["heights_from", "no_height"];
 
 fn text(data: &[u8]) -> Result<&str, String> {
     std::str::from_utf8(data).map_err(|e| format!("not UTF-8 text: {e}"))
@@ -330,6 +369,88 @@ pub fn register(r: &mut Registry) {
         id: "points-xyz",
         extension: "xyz",
     }));
+    r.add_surface_importer(Box::new(crate::survey_formats::DxfPoints));
+    r.add_surface_importer(Box::new(crate::survey_formats::ShpPoints));
+    r.add_surface_importer(Box::new(crate::survey_formats::KmlPoints { zipped: false }));
+    r.add_surface_importer(Box::new(crate::survey_formats::KmlPoints { zipped: true }));
+}
+
+/// Gives the points of `points` without a height theirs (O37 part 2): from
+/// the project's surface `heights_from` (its height at the point's
+/// place), else left out (`no_height=leave_out`), else refused. A point
+/// outside that surface is refused too (or left out). Never a height made
+/// up: the note says how many took a surface's height and how many were
+/// left out.
+fn give_heights(
+    points: &mut Vec<ohl_terrain::SurveyPoint>,
+    options: &Options,
+    session: &ohl_session::Session,
+) -> Result<Option<String>, String> {
+    let leave_out = match options.get("no_height").map(|v| v.trim()) {
+        None | Some("" | "refuse") => false,
+        Some("leave_out") => true,
+        Some(v) => return Err(format!("no_height \"{v}\": refuse or leave_out")),
+    };
+    let from = options
+        .get("heights_from")
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty());
+    let missing = points.iter().filter(|p| !p.z.is_finite()).count();
+    if missing == 0 {
+        return Ok(from.map(|s| {
+            format!("heights_from \"{s}\" not used: every point has its height in the file")
+        }));
+    }
+    let total = points.len();
+    let mut given = 0;
+    if let Some(name) = from {
+        let (p, t) = session
+            .surface(name)
+            .map_err(|e| format!("heights_from \"{name}\": {e}"))?;
+        let t = ohl_terrain::Terrain::from_mesh(p, t)
+            .map_err(|e| format!("heights_from \"{name}\": {e}"))?;
+        for p in points.iter_mut().filter(|p| !p.z.is_finite()) {
+            if let Some(z) = t.height(p.x, p.y) {
+                p.z = z;
+                given += 1;
+            }
+        }
+    }
+    let left = missing - given;
+    if left > 0 && !leave_out {
+        return Err(match from {
+            Some(name) => format!(
+                "{left} of {total} points have no height and lie outside the surface \"{name}\" \
+                 — not imported (no height is made up); give no_height=leave_out to import the \
+                 others"
+            ),
+            None => format!(
+                "{missing} of {total} points have no height in the file — not imported (no \
+                 height is made up); give heights_from=<a surface of the project> to take the \
+                 heights of that surface at their places, or no_height=leave_out to import only \
+                 the points with heights"
+            ),
+        });
+    }
+    points.retain(|p| p.z.is_finite());
+    if points.is_empty() {
+        return Err(format!("none of the {total} points has a height"));
+    }
+    let mut words = Vec::new();
+    if given > 0 {
+        words.push(format!(
+            "{given} of {total} points without a height in the file took the height of the \
+             surface \"{}\" at their place",
+            from.unwrap_or_default()
+        ));
+    }
+    if left > 0 {
+        words.push(format!(
+            "{left} of {total} points without a height left out (not kept: no height to give \
+             them)"
+        ));
+    }
+    Ok(Some(words.join("; ")))
 }
 
 struct PluginSurfaces {
@@ -509,6 +630,14 @@ enum SurfaceCrs {
 /// defined between the two.
 fn surface_crs(spec: &str, from_where: &str, ours: &str) -> Result<SurfaceCrs, String> {
     if ours.trim().is_empty() {
+        if ohl_crs::Crs::parse(spec).is_ok_and(|c| c.is_geographic()) {
+            return Err(format!(
+                "its coordinates are longitudes and latitudes in {} ({from_where}) and the \
+                 project names no coordinate system to convert them into — not imported (set \
+                 the project's coordinate system first)",
+                ohl_crs::describe(spec)
+            ));
+        }
         return Ok(SurfaceCrs::Note(Some(format!(
             "in {} ({from_where}); the project names no coordinate system — not compared",
             ohl_crs::describe(spec)
@@ -615,9 +744,26 @@ pub fn import_into(
     let stem = path
         .file_stem()
         .map_or("surface".into(), |s| s.to_string_lossy().into_owned());
+    // The option crs, the filter and the heights' options are the host's,
+    // not the reader's.
+    let mut reader_options = options.clone();
+    reader_options.remove("crs");
+    for k in FILTER_OPTIONS.iter().chain(&HEIGHT_OPTIONS) {
+        reader_options.remove(*k);
+    }
+    let at = |e: String| format!("{}: {e}", path.display());
+    let read = importer
+        .survey_at(path, &data, &reader_options)
+        .map(|r| r.map_err(at))
+        .transpose()?;
     // The file's coordinate system against the project's (decided
-    // 2026-12-08: converted into it where a conversion is defined).
-    let file_crs = surface_file_crs(path, &data, options, importer.id())?;
+    // 2026-12-08: converted into it where a conversion is defined); after
+    // the option crs, the one the format names (KML: WGS 84).
+    let own = read.as_ref().and_then(|r| r.crs.clone());
+    let file_crs = match own {
+        Some(c) if !options.get("crs").is_some_and(|c| !c.trim().is_empty()) => Some(c),
+        _ => surface_file_crs(path, &data, options, importer.id())?,
+    };
     let ours = if session.has_line() {
         ohl_lidar::crs::ProjectCrs::of_line(Some(session.line()), "").horizontal
     } else {
@@ -629,13 +775,6 @@ pub fn import_into(
             surface_crs(spec, from_where, &ours).map_err(|e| format!("{}: {e}", path.display()))?
         }
     };
-    // The option crs and the filter are the host's, not the reader's.
-    let mut reader_options = options.clone();
-    reader_options.remove("crs");
-    for k in FILTER_OPTIONS {
-        reader_options.remove(k);
-    }
-    let at = |e: String| format!("{}: {e}", path.display());
     let filter = SurveyFilter::of(options).map_err(at)?;
     let convert = |points: &mut [[f64; 3]]| -> Result<Option<String>, String> {
         Ok(match &crs {
@@ -650,15 +789,23 @@ pub fn import_into(
     let mut crs_notes: Vec<Option<String>> = Vec::new();
     // Survey points (O28 question 1): converted, filtered (O37), the mesh
     // triangulated from those kept, all of them kept with the surface.
-    let mut surveys: Vec<Option<(ohl_session::survey::StoredSurvey, Filtered)>> = Vec::new();
-    match importer.survey(&data, &reader_options) {
-        Some(points) => {
-            let mut points = points.map_err(at)?;
+    let mut surveys: Vec<Option<(ohl_session::survey::StoredSurvey, Filtered, Vec<String>)>> =
+        Vec::new();
+    match read {
+        Some(read) => {
+            let SurveyRead {
+                mut points,
+                mut notes,
+                ..
+            } = read;
             let mut xyz: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
             crs_notes.push(convert(&mut xyz).map_err(at)?);
             for (p, [x, y, z]) in points.iter_mut().zip(xyz) {
                 (p.x, p.y, p.z) = (x, y, z);
             }
+            // Points without a height (O37 part 2): a surface's, or left
+            // out, or refused — before the filter, which reads heights.
+            notes.extend(give_heights(&mut points, options, session).map_err(at)?);
             let (rows, filtered) = filter.apply(&points);
             let survey = ohl_session::survey::StoredSurvey {
                 points: rows,
@@ -670,9 +817,18 @@ pub fn import_into(
                 points: t.points().to_vec(),
                 triangles: t.triangles().to_vec(),
             });
-            surveys.push(Some((survey, filtered)));
+            surveys.push(Some((survey, filtered, notes)));
         }
         None => {
+            if let Some(k) = HEIGHT_OPTIONS
+                .iter()
+                .find(|k| options.get(**k).is_some_and(|v| !v.trim().is_empty()))
+            {
+                return Err(at(format!(
+                    "the option {k} applies to survey points; {} reads a mesh",
+                    importer.id()
+                )));
+            }
             if !filter.is_empty() {
                 return Err(at(format!(
                     "the filter options ({}) apply to survey points; {} reads a mesh",
@@ -731,8 +887,9 @@ pub fn import_into(
         // refused when the heights differ by more than 1 cm (2026-12-07).
         let overlaps = t.overlaps(OVERLAP_TOLERANCE);
         let mut notes: Vec<String> = crs_note.into_iter().collect();
-        if let Some(words) = survey.as_ref().and_then(|(_, f)| f.words()) {
-            notes.push(words);
+        if let Some((_, f, read)) = &survey {
+            notes.extend(read.iter().cloned());
+            notes.extend(f.words());
         }
         if overlaps.differing > 0 {
             return Err(format!(
@@ -773,7 +930,7 @@ pub fn import_into(
             extents.push((name.clone(), e));
         }
         taken.push(name.clone());
-        named.push((name, t, notes, survey.map(|(s, _)| s)));
+        named.push((name, t, notes, survey.map(|(s, ..)| s)));
     }
     let mut out = Vec::new();
     for (name, t, notes, survey) in named {

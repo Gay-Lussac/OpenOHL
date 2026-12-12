@@ -62,7 +62,7 @@ there is none.**
 |---|---|---|
 | **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
 | **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
-| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`. |
+| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`; DXF, shapefile and KML points take `code_field`, `heights_from`, `no_height` and `zero_is_height` ([Survey points from DXF, shapefiles and KML](#survey-points-from-dxf-shapefiles-and-kml)). The hover lists them all. |
 | **Import…** | — | Chooses the file and imports it in the background. |
 
 | Format | Extension | What is read |
@@ -70,6 +70,7 @@ there is none.**
 | LandXML | `.xml` | every TIN surface of the file (`<Surface>` with `<Faces>`; points are *northing easting elevation*) |
 | OBJ | `.obj` | a mesh (`v x y z`, `f a b c …`) |
 | Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles; **the points are kept with the surface**, with their codes ([Survey points](#survey-points)) |
+| Survey points of a drawing or a GIS file | `.dxf`, `.shp`, `.kml`, `.kmz` | points triangulated and kept with the surface like a CSV survey's, codes from a layer, a column or a name ([below](#survey-points-from-dxf-shapefiles-and-kml)) |
 | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
 
 **Its coordinate system** (*built, in active development — not approved
@@ -145,6 +146,55 @@ turned off: …*), and every check reading the survey says so again (*NOT
 ON THE SAFE SIDE: … filtered out on import are in neither the terrain nor
 the targets …*). A mesh format refuses the filter options.
 
+### Survey points from DXF, shapefiles and KML
+
+*Built, in active development — not approved yet* (O37 part 2). Survey
+points drawn in a CAD drawing or kept in a GIS file are read as a survey:
+**triangulated, kept with the surface with their codes**, filtered,
+converted and edited exactly as a CSV survey's ([Survey
+points](#survey-points)).
+
+| Format | What is read | The code | Its system |
+|---|---|---|---|
+| DXF (`.dxf`, ASCII) | every `POINT` and every block insertion (`INSERT`, its insertion point) among the drawing's entities; points inside blocks are a symbol's, not read | the layer's name; `code_field=block`: the block's name (a `POINT` keeps its layer's) | the project's, unless `crs` or a `.prj` beside the file says otherwise |
+| Shapefile (`.shp`, or a `.zip` holding one) | every point of the Point, PointZ, PointM, MultiPoint, MultiPointZ and MultiPointM records (a multipoint's points share its row); lines and polygons are counted, not read | the `.dbf` column `code_field` names; without it a column named `code`, `pointcode`, `point_code`, `feature` or `fcode`; else no code (ground), and the import lists the columns | its `.prj` (beside it, or in the zip) |
+| KML (`.kml`), KMZ (`.kmz`) | every Placemark's Point (also inside a MultiGeometry) | the Placemark's name; `code_field=<field>`: that ExtendedData field (`<Data name>` or `<SimpleData name>`) | always WGS 84 (longitude, latitude), converted into the project's; refused when the project names no coordinate system |
+
+![The Terrain surfaces window after a DXF of survey points imported with heights_from: the points read, those given the survey surface's height, counted under the window](../images/terrain/survey-dxf-import.png)
+
+**Heights.** A point the file gives **no height** — a PointM or 2D point
+in a shapefile, a DXF point without its *z*, a KML point on the ground
+(`clampToGround`, the default) or relative to it — is **never given a
+height silently**:
+
+| Option | What it does |
+|---|---|
+| *(none)* | **refused**: *2 of 19 points have no height in the file — not imported (no height is made up); give heights_from=… or no_height=leave_out …* |
+| `heights_from=<surface>` | each such point takes the height of that surface of the project at its place; a point outside it is refused (or left out with `no_height=leave_out`); the import says how many took it: *2 of 19 points without a height in the file took the height of the surface "survey 2025" at their place* |
+| `no_height=leave_out` | such points are left out, counted (*1 of 19 points without a height left out*); not kept (there is no height to give them) |
+| `zero_is_height=yes` | a height of exactly 0 counts as a height; without it a point at 0 is **without a height** (drawings and globe programs put points without heights at 0), said with the count |
+
+A KML point has a height only with `altitudeMode` `absolute`; KML
+altitudes are above mean sea level (EGM96) and are taken as heights in
+the project's height system **without conversion**, said under the
+window (*NOT ON THE SAFE SIDE*: see [Heights of KML
+points](../theory/terrain.md#heights-of-kml-points)). The filter of the
+import applies after the heights, so `z_min` and `z_max` see them. A
+survey read on its own (no project, `ohl surface import` always has
+one) needs every height in the file.
+
+The import says under the window what it read: *17 points read: 16
+POINT, 1 block insertions (INSERT); codes from the layer names*, *codes
+from the column PTCODE*, *3 records of lines or polygons not read …*,
+*4 points read (WGS 84): 3 with an absolute altitude taken as their
+height, 1 on the ground …*. From the command line:
+
+```sh
+ohl surface import points.dxf --into project.ohl --user me \
+    --option heights_from="survey 2025" --option code_field=block
+ohl surface import poles.shp --into project.ohl --user me --option code_field=PTCODE
+```
+
 ## Survey points
 
 ![The Survey points window: the surface's counts, an area drawn in the plan with the ROAD codes, the points inside listed, one point being changed](../images/terrain/survey-points.png)
@@ -214,6 +264,80 @@ Good to know:
   cannot change survey points (they have no area of their own yet).
 - Reading a surface with survey points needs this version (project file
   version 10): an older program refuses the project.
+
+Survey points **turned off** are drawn as grey rings in the plan (with
+the Ground layer) and in the profile; points **filtered out on import**
+are not drawn, and the Survey points window counts them (*… 12 turned
+off (grey rings in the plan and profile), 6 filtered out on import (not
+drawn)*).
+
+## Contour lines
+
+*Built, in active development — not approved yet* (O37 part 2).
+**Project › Terrain › Contour lines…** draws the contour lines of the
+ground in the plan (the **Contour lines (plan)** layer, *Ground & survey*
+group of the Layers list, hidden until asked for) and writes them with
+their heights. **A drawing only**: no check reads them; the clearances
+are measured to the surface itself.
+
+![The Contour lines window over the plan: the synthetic project's ground every 1 m, index contours every 5 m labelled](../images/terrain/contour-lines.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| **Surface** | *the ground* | The ground (the surface or LiDAR ground the views and checks use), or another surface shown (*Show* in Terrain surfaces). |
+| **Interval** | 1 m | A level every this many metres, at its multiples (0.05–500 m). Halving it roughly doubles the lines and the time. |
+| **Index contour every** | 5th | Every n-th level drawn heavier and labelled with its height (0: none); in the files the layer `CONTOUR_INDEX` (DXF) or `INDEX` = 1 (shapefile). |
+| **Show in the plan** | off | The Contour lines layer (the same tick as in the Layers list). Ticked, the lines are made in the background; the line under the settings says how many and how long they took (*the ground (surface synthetic-survey): 40 lines (9 index), 3522 points, made in 0.00 s*). |
+| **Write DXF…** | — | A DXF (R12): a 3D polyline per line at its height, layers `CONTOUR` (brown) and `CONTOUR_INDEX` (dark red); closed lines closed. Enabled once the lines are made. |
+| **Write shapefile…** | — | A zipped shapefile `contours`: PolyLineZ, columns `ELEV` (m) and `INDEX` (1 or 0), a `.prj` in the project's coordinate system when it is an EPSG system (else none, said). |
+| **Close** | — | Closes the window (Escape too); the layer stays as ticked. |
+
+The lines are made again only when the surface or the settings change
+(a re-import, an edit of the survey points, another interval). Zoomed
+out, the plan draws a thinned copy of each line (points closer than about
+a pixel left out): only the drawing is coarsened; the files hold every
+point. How they are found: [Contour lines](../theory/terrain.md#contour-lines).
+From the command line:
+
+```sh
+ohl surface contours project.ohl "survey" contours.dxf --interval 0.5 --index 4
+ohl surface contours project.ohl "survey" contours.zip   # a zipped shapefile
+```
+
+**Time** (measured, [Performance](../development/performance.md#contour-lines-o37-part-2-2026-12-12)):
+a surface of a million points makes its 1 m contours in 0.05 s (0.25 m:
+0.2 s) and writes them in 0.16 s (21 MB of DXF); the example project's
+survey in milliseconds.
+
+## Profile between two points
+
+*Built, in active development — not approved yet* (O37 part 2).
+**Project › Terrain › Profile between two points…** draws a vertical cut
+from **A** to **B** anywhere — across a valley, along a road, between two
+structures of different lines: the ground, the other surfaces shown and
+the wires crossing it, with the distances along from A. The cut is drawn
+in the plan as a dashed yellow line A–B while the window is open.
+
+![The Profile between two points window: the cut across the synthetic line, the ground in brown, the wires where they cross it, the table under it](../images/terrain/profile-between-two-points.png)
+
+| Control | What it does |
+|---|---|
+| **A**, **B** (x, y) | The two ends in the project's coordinate system, m; filled in by a pick. |
+| **Take** | Takes A and B as typed (refused when they are not numbers or are the same point). |
+| **Pick in the plan** | The next two clicks in the plan are A and B (a dashed line follows the pointer after A); Escape in the plan cancels. |
+| the chart | Distances from A across, heights up (the heights fill the chart: not to scale), a grid with its values; the ground brown, each other surface in its colour, each wire a dot with its circuit and phase. Under the pointer: the distance from A and the ground's height there. |
+| the table | Each wire crossing: its circuit and phase, distance from A, height and height above the ground there (m); the length A–B. |
+| **Close** | Closes the window (Escape too). |
+
+The wires are those of the weather case shown (with the cases drawn
+with it, both wind sides where shown), every span and jumper crossing
+the cut between A and B, as in a [cross-section](cross-section.md). **A
+wire's height above the ground is the vertical distance at that place: a
+reading, not a clearance check** (the clearances are in Checks). The
+cut is made again every frame while the window is open, so it follows
+edits and new solutions. Printing it is not offered yet; a cross-section
+at a station of the line prints with the profile sheets. How the
+surfaces are cut: [Height between the points](../theory/terrain.md#height-between-the-points).
 
 ## Build from LiDAR
 

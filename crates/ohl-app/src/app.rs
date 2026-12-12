@@ -451,6 +451,15 @@ pub struct Ready {
     pub class_window: Option<crate::class_colors::ClassWindow>,
     /// Project › Terrain › Survey points (O37), when open.
     pub survey_points: Option<crate::survey_points::SurveyPointsWindow>,
+    /// Project › Terrain › Contour lines (O37 part 2), when open.
+    pub contours_window: Option<crate::contours::ContoursWindow>,
+    /// The contour lines' settings (this user's, for the session).
+    pub contour_settings: crate::contours::Settings,
+    /// The contour lines made for the plan.
+    pub contours: crate::contours::Contours,
+    /// Project › Terrain › Profile between two points (O37 part 2), when
+    /// open.
+    pub profile_window: Option<crate::profile_cut::ProfileWindow>,
     /// Help › Controls: the window of a view's controls, when open.
     pub controls_window: Option<ControlsPage>,
     /// Project › Criteria › Creep-Stretch, when open: the weather cases chosen.
@@ -541,6 +550,8 @@ impl Ready {
         view3d.rebuild_all();
         let mut visible: HashSet<Layer> = Layer::ALL.into_iter().collect();
         visible.remove(&Layer::OtherCases);
+        // Contour lines are made only when asked for (O37 part 2).
+        visible.remove(&Layer::Contours);
         Self {
             case: 0,
             selection: Selection::None,
@@ -663,6 +674,10 @@ impl Ready {
             surfaces: Default::default(),
             class_window: None,
             survey_points: None,
+            contours_window: None,
+            contour_settings: Default::default(),
+            contours: Default::default(),
+            profile_window: None,
             controls_window: None,
             creep_stretch_window: None,
             structure_groups: Default::default(),
@@ -3139,6 +3154,62 @@ impl App {
                 .get_or_insert_with(Default::default)
                 .take_area(area);
         }
+        // The profile between two points: the plan's two clicks taken, its
+        // cut drawn in the plan while open.
+        if let Some(ends) = ready.plan.two_done.take()
+            && let Some(w) = &mut ready.profile_window
+        {
+            w.take(ends);
+        }
+        if let Some(mut w) = ready.profile_window.take() {
+            let mut open = true;
+            if w.ui(ctx, &mut open, &ready.model, ready.case).is_some() {
+                ready.plan.two_points = Some(Vec::new());
+            }
+            if ready.plan.two_points.is_none() {
+                w.picking = false;
+            }
+            ready.plan.profile_line = w.ends.filter(|_| open);
+            if open {
+                ready.profile_window = Some(w);
+            } else {
+                ready.plan.two_points = None;
+            }
+        }
+        if let Some(mut w) = ready.contours_window.take() {
+            let mut open = true;
+            let shown = ready.visible.contains(&Layer::Contours);
+            match w.ui(
+                ctx,
+                &mut open,
+                &ready.model,
+                &mut ready.contour_settings,
+                &ready.contours,
+                shown,
+            ) {
+                Some(crate::contours::Asked::Show(on)) => {
+                    if on {
+                        ready.visible.insert(Layer::Contours);
+                    } else {
+                        ready.visible.remove(&Layer::Contours);
+                    }
+                }
+                Some(crate::contours::Asked::Write(path)) => {
+                    if let Some(d) = &ready.contours.drawn {
+                        let crs = ohl_lidar::crs::ProjectCrs::of_line(Some(&ready.model.line), "")
+                            .horizontal;
+                        w.status = Some(match crate::contours::write(d, &path, &crs) {
+                            Ok(s) => (s, false),
+                            Err(e) => (e, true),
+                        });
+                    }
+                }
+                None => {}
+            }
+            if open {
+                ready.contours_window = Some(w);
+            }
+        }
         if let Some(mut w) = ready.survey_points.take() {
             let mut open = true;
             if let Some((what, command)) = w.ui(ctx, &mut open, &ready.model) {
@@ -3273,6 +3344,15 @@ impl App {
         let dock = &self.dock;
         ready.view3d.handles.target = ready.handle_target(|t| dock.find_tab(t).is_some());
         ready.ground_lines_frame(Some(ctx));
+        // Contour lines (O37 part 2): made while shown or their window is
+        // open.
+        if (ready.visible.contains(&Layer::Contours) || ready.contours_window.is_some())
+            && ready
+                .contours
+                .frame(&ready.model, &ready.contour_settings, ctx)
+        {
+            ready.plan.contours = ready.contours.drawn.clone();
+        }
         // The cuts' panels: what the main view rebuilds, rebuilt;
         // their slabs outlined in the main view.
         ready.xsections.hand_on(&mut ready.view3d);

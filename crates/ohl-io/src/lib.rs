@@ -16,6 +16,7 @@
 
 pub mod checks;
 pub mod codes;
+pub mod contours;
 pub mod field_cuts;
 pub mod field_input;
 pub mod formats;
@@ -31,6 +32,7 @@ pub mod projects;
 pub mod safety_volume;
 pub mod shapefile;
 pub mod surfaces;
+pub mod survey_formats;
 pub mod tables;
 pub mod xlsx;
 pub mod xml;

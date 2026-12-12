@@ -315,6 +315,76 @@ pub fn read_shp(shp: &[u8]) -> Result<Vec<Geometry>, String> {
     Ok(out)
 }
 
+/// A point of a `.shp` record: the record's index (its `.dbf` row) and
+/// the point (x, y, z).
+pub type RecordPoint = (usize, [f64; 3]);
+
+/// The points of a `.shp` for a survey (O37 part 2): every point of its
+/// Point, PointZ, PointM, MultiPoint, MultiPointZ and MultiPointM
+/// records, with the record's index (its `.dbf` row); `z` not a number
+/// where the record holds no height (Point, PointM, MultiPoint(M)). The
+/// second value counts the records of other shapes (lines, polygons),
+/// not read.
+pub fn read_shp_points(shp: &[u8]) -> Result<(Vec<RecordPoint>, usize), String> {
+    if shp.len() < 100 || i32::from_be_bytes(shp[0..4].try_into().expect("4")) != 9994 {
+        return Err("not a shapefile (.shp): file code 9994 missing".into());
+    }
+    let mut out = Vec::new();
+    let mut other = 0;
+    let mut at = 100;
+    let mut record = 0;
+    while at + 8 <= shp.len() {
+        let words = i32::from_be_bytes(shp[at + 4..at + 8].try_into().expect("4"));
+        let len = usize::try_from(words)
+            .ok()
+            .and_then(|w| w.checked_mul(2))
+            .ok_or_else(|| format!("shapefile: record length {words} not valid"))?;
+        let c = (at + 8)
+            .checked_add(len)
+            .and_then(|end| shp.get(at + 8..end))
+            .ok_or("shapefile: record cut short")?;
+        at += 8 + len;
+        match le_i32(c, 0)? {
+            0 => {}
+            t @ (1 | 11 | 21) => out.push((
+                record,
+                [
+                    le_f64(c, 4)?,
+                    le_f64(c, 12)?,
+                    if t == 11 { le_f64(c, 20)? } else { f64::NAN },
+                ],
+            )),
+            t @ (8 | 18 | 28) => {
+                let v = le_i32(c, 36)?;
+                let n =
+                    usize::try_from(v).map_err(|_| format!("shapefile: count {v} not valid"))?;
+                // Each point takes at least 16 bytes of the record.
+                if n > c.len() / 16 {
+                    return Err("shapefile: record cut short".into());
+                }
+                let z = 40 + 16 * n + 16;
+                for k in 0..n {
+                    out.push((
+                        record,
+                        [
+                            le_f64(c, 40 + 16 * k)?,
+                            le_f64(c, 48 + 16 * k)?,
+                            if t == 18 {
+                                le_f64(c, z + 8 * k)?
+                            } else {
+                                f64::NAN
+                            },
+                        ],
+                    ));
+                }
+            }
+            _ => other += 1,
+        }
+        record += 1;
+    }
+    Ok((out, other))
+}
+
 /// The records of a `.dbf`: column names and text values (trimmed).
 pub fn read_dbf(dbf: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
     if dbf.len() < 32 {
@@ -401,7 +471,7 @@ pub fn read(data: &[u8], options: &Options) -> Result<Neutral, String> {
 /// The shapefile members of a zip (`.shp`, `.dbf`, `.prj`, by lower-case
 /// name), at most `max_files` of them unpacking to at most `total` bytes
 /// together.
-fn zip_members(
+pub(crate) fn zip_members(
     data: &[u8],
     total: u64,
     max_files: usize,

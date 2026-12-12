@@ -1377,6 +1377,30 @@ Apply, the ground and targets made again; the import filters by code,
 area and height range, the points left out kept and counted; every check
 reading the survey says the points left out (NOT ON THE SAFE SIDE).
 
+**Part 2 built 2026-12-12 (in active development, not approved yet)**
+([user guide](docs/user-guide/terrain-surfaces.md#survey-points-from-dxf-shapefiles-and-kml),
+[decision log](docs/development/decisions.md)): survey points from DXF
+(`POINT`, `INSERT`), shapefiles (point and multipoint records, the code
+from a `.dbf` column) and KML/KMZ (Placemark points, WGS 84), kept with
+the surface as a CSV survey's; points without a height refused unless a
+surface of the project gives them theirs or they are left out, counted.
+**Contour lines** of the ground or a surface shown
+([user guide](docs/user-guide/terrain-surfaces.md#contour-lines)):
+Project › Terrain › Contour lines… (interval, index every n-th), the
+Contour lines layer in the plan (made in the background, kept per surface
+and settings, a thinned copy drawn zoomed out), written as DXF or a
+zipped shapefile with their heights, `ohl surface contours`; a drawing
+only. **Profile between two points**
+([user guide](docs/user-guide/terrain-surfaces.md#profile-between-two-points)):
+A and B picked in the plan (two clicks) or typed; the ground, the other
+surfaces shown and the wires crossing, with distances along and heights
+above the ground (a reading, not a check). Survey points turned off
+drawn grey in the plan and profile, those filtered out not drawn,
+counted; the Survey points window's intro wrapped.
+Left for part 3: the checks' surface (when not the ground) sorted by its
+codes when it keeps a survey (part 1's question 1, taken as
+recommended), the profile printed, and the rest of O37 below.
+
 ### O38. Load cases by structure groups
 Built 2026-11-15 (in active development, not approved yet): Project ›
 Structures › Load cases per group — groups picked or by rules (types,

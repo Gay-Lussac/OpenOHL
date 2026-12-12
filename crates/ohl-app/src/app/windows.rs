@@ -1111,6 +1111,28 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         r.survey_points.get_or_insert_with(Default::default);
         ui.close();
     }
+    if ui
+        .button("Contour lines…")
+        .on_hover_text(
+            "Contour lines of the ground every interval: drawn in the plan, written as DXF or a \
+             shapefile with their heights (a drawing only)",
+        )
+        .clicked()
+    {
+        r.contours_window.get_or_insert_with(Default::default);
+        ui.close();
+    }
+    if ui
+        .button("Profile between two points…")
+        .on_hover_text(
+            "The ground, the other surfaces and the wires crossing a cut from A to B, picked in \
+             the plan (two clicks) or typed",
+        )
+        .clicked()
+    {
+        r.profile_window.get_or_insert_with(Default::default);
+        ui.close();
+    }
     ui.separator();
     crate::menu::options_menu(ui, "Backgrounds", |ui| crate::backgrounds::menu(ui, r));
     ui.menu_button("Coordinate system", |ui| {

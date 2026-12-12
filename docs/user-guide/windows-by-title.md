@@ -31,6 +31,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Conductor paths table | OHL-Design | Tables menu / quick bar | [tables#the-conductor-paths-table](tables.md#the-conductor-paths-table) |
 | Connection | OHL-Server | Connect mode | the top bar's User guide: [ohl-server](ohl-server.md) |
 | Continuous members | OHL-Structure | Design › Continuous members… | [structure-design#continuous-members](structure-design.md#continuous-members) |
+| Contour lines | OHL-Design | Project › Terrain › Contour lines… | [terrain-surfaces#contour-lines](terrain-surfaces.md#contour-lines) |
 | Controls | OHL-Design | Help › Controls › (page) | [desktop-app#the-controls-windows](desktop-app.md#the-controls-windows) |
 | Coordinate system calculator | OHL-Design | Project › Terrain › Coordinate system › calculator… | [coordinates#coordinate-system-calculator](coordinates.md#coordinate-system-calculator) |
 | Coordinate system: define | OHL-Design | Project › Terrain › Coordinate system › Define… | [coordinates#coordinate-system-define](coordinates.md#coordinate-system-define) |
@@ -133,6 +134,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Points & strings | OHL-Structure | Geometry menu | [structure-geometry#points--strings](structure-geometry.md#points--strings) |
 | Pole / Pole design | OHL-Structure | Body / Design menu | [structure-body#pole](structure-body.md#pole) |
 | Presets of a plugin | OHL-Design | Plugin manager › Presets… | [design-codes#presets-of-a-plugin](design-codes.md#presets-of-a-plugin) |
+| Profile between two points | OHL-Design | Project › Terrain › Profile between two points… | [terrain-surfaces#profile-between-two-points](terrain-surfaces.md#profile-between-two-points) |
 | Profile sheets | OHL-Design | Plans & sheets › Profile sheets… | [profile-sheets](profile-sheets.md) |
 | Properties page | OHL-Design | View › Properties | [project-windows#properties](project-windows.md#properties) |
 | Put the project's strings in a library | OHL-Design | Project › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](structure-library.md#put-the-projects-strings-in-a-library) |

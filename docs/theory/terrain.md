@@ -83,6 +83,32 @@ hole) the surface has **no height**: no ground is extrapolated. The
 checks report the spans or pieces with no ground under them; the profile
 breaks the ground line there.
 
+### Contour lines
+
+The contour line of a level \( z_k = k\,\Delta \) (\( \Delta \) the
+interval) is where the plane \( z = z_k \) cuts the TIN
+(`Terrain::contours`, O37 part 2). A triangle is a plane, so the level
+crosses it along one straight segment between two of its edges, at
+
+\[ p = p_a + \frac{z_k - z_a}{z_b - z_a}\,(p_b - p_a) \]
+
+on an edge \( (a, b) \) whose corners lie on both sides of the level —
+the surface's own interpolation ([Height between the
+points](#height-between-the-points)), nothing smoothed or added. A
+corner exactly at a level counts as above it, so a level touching a
+corner from above draws nothing there and a level lying along an edge
+is drawn once. The segments are joined where they share an edge's
+crossing (the crossing placed from the edge's lower-numbered corner, so
+both triangles of an edge place it alike); a line round a hill closes on
+its first point. Levels with more than 20 000 lines, or more than
+20 million segments, are refused (choose a larger interval).
+
+A drawing only: no check reads the contour lines. Their heights are the
+levels exactly; their places are exact on the surface (to 0.1 mm in a
+DXF). The plan's thinned copies (points closer than 0.5, 2, 8 or 32 m to
+the last kept, the coarsest under about a pixel) coarsen the drawing
+only.
+
 ## Ground from LiDAR
 
 When no terrain surface is active, or with **Build from LiDAR**, the
@@ -170,7 +196,50 @@ beyond it find no ground there and say so.
   (polygons fanned into triangles).
 - **Survey points** (`.csv`, `.xyz`): triangulated as above, with their
   breaklines and the option `max_edge`.
+- **Survey points of a DXF, a shapefile or a KML** (`.dxf`, `.shp`,
+  `.kml`, `.kmz`; O37 part 2): the drawing's `POINT`s and block
+  insertions, the shapefile's point and multipoint records, the KML
+  Placemarks' Points (`ohl_io::survey_formats`), then triangulated and
+  kept as a CSV survey's.
 - **Terrain plugins**: the triangles the plugin returns.
+
+### Points without a height
+
+A point read without a height is never given one by a rule of thumb
+(`ohl_io::surfaces::import_into`): the import is refused, or the point
+takes the height of a surface of the project the user names at its plan
+place (`heights_from`, the surface's own interpolation: [Height between
+the points](#height-between-the-points)), or it is left out
+(`no_height=leave_out`) — counted each time. A point outside the named
+surface has no height there either: refused or left out, never
+extrapolated. A height of exactly 0 counts as none unless the user says
+otherwise (`zero_is_height=yes`): DXF drawings place 2D points at 0 and
+globe programs write 0 for a point on the ground. **Conservative:** a
+point at 0 taken as a height would pull the triangulated ground down to
+sea level around it, and a ground too low makes every clearance to it
+too large; taken as no height, it is refused or takes a surveyed
+surface's height. A point given a surface's height adds no new height
+to the terrain there (the surface's own); its code still makes it a
+target ([Survey codes](#survey-codes)).
+
+### Heights of KML points
+
+KML has one coordinate system, WGS 84 longitude and latitude, converted
+into the project's like any file in another system. Its altitudes
+(`altitudeMode` `absolute`) are metres above mean sea level as the EGM96
+geoid gives it; points on the ground (`clampToGround`, KML's default)
+or relative to it have no height of their own (above).
+
+- **NOT ON THE SAFE SIDE — KML altitudes kept.** What is left out: a
+  conversion from EGM96 heights to the project's height system; the
+  altitude is taken as it is (the import says so under the window). Why
+  it can be unsafe: the two height systems differ by up to a metre or
+  more in places, and a ground put too low makes every clearance to it
+  too large. What makes it safe: KML points with heights measured in the
+  project's height system (and written as absolute altitudes), or
+  checked against a known point when imported; or the points saved on
+  the ground (no altitude) and given the heights of a surveyed surface
+  (`heights_from`).
 
 **Its coordinate system** (**Decision (2026-12-08):** converted into the
 project's where a conversion is defined). A surface file names its plan

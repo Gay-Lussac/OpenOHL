@@ -298,6 +298,9 @@ pub(crate) struct Built {
     /// (station, z) of the target, the surveyed point's z, class, code;
     /// by station.
     pub(crate) targets: Vec<SurveyMark>,
+    /// Survey points turned off (O37 part 2) in the corridor: (station,
+    /// z), drawn grey; those filtered out on import are not drawn.
+    pub(crate) off: Vec<[f64; 2]>,
     /// All alignments: where each begins, and its name.
     pub(crate) joints: Vec<(f64, String)>,
 }
@@ -305,6 +308,10 @@ pub(crate) struct Built {
 /// A coded survey point drawn in the profile (O28): (station, z) of the
 /// target, the surveyed point's z, its class and code.
 pub(crate) type SurveyMark = ([f64; 2], f64, u8, String);
+
+/// The colour of survey points turned off (O37 part 2), in the profile
+/// and the plan.
+pub(crate) const OFF_GREY: egui::Color32 = egui::Color32::from_gray(120);
 
 /// Most survey points drawn (more are thinned evenly).
 const MAX_SURVEY: usize = 200_000;
@@ -336,6 +343,7 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
         points: Vec::new(),
         lidar: Vec::new(),
         targets: Vec::new(),
+        off: Vec::new(),
         joints: Vec::new(),
     };
     if depth <= 0.0 || centre.len() < 2 {
@@ -406,6 +414,15 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
             })
             .collect();
         out.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        // Turned off (O37 part 2): grey; filtered out: not drawn.
+        if let Some((_, kept)) = &s.kept {
+            out.off = kept
+                .points
+                .iter()
+                .filter(|p| p.state == ohl_session::survey::State::Off)
+                .filter_map(|p| inside(p.xyz))
+                .collect();
+        }
     }
     for d in &model.backgrounds.drawings {
         let name = &d.info.name;
@@ -484,6 +501,7 @@ fn shifted(mut b: Built, ds: f64) -> Built {
         .chain(b.points.iter_mut().map(|x| &mut x.2))
         .chain(b.lidar.iter_mut().map(|x| &mut x.0))
         .chain(b.targets.iter_mut().map(|x| &mut x.0))
+        .chain(b.off.iter_mut())
     {
         p[0] += ds;
     }
@@ -539,6 +557,7 @@ fn joined(parts: Vec<(String, Built)>) -> Option<Built> {
         out.survey.extend(b.survey);
         out.lidar.extend(b.lidar);
         out.targets.extend(b.targets);
+        out.off.extend(b.off);
         out.lines.extend(b.lines);
         out.points.extend(b.points);
     }
@@ -833,6 +852,7 @@ impl ProfileView {
             built.survey.sort_by(|a, b| a[0].total_cmp(&b[0]));
             built.lidar.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+            built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
             self.drawing = Some((key, built));
             self.drawing_serial += 1;
             self.extent = None;
@@ -1131,6 +1151,19 @@ impl ProfileView {
             // colour at the target, a stem down to the surveyed point
             // when the code gives an object height, the code beside it
             // where there is room.
+            // Survey points turned off (O37 part 2): grey rings.
+            let off = &built.off;
+            let (a, b) = (
+                off.partition_point(|p| p[0] < s0),
+                off.partition_point(|p| p[0] <= s1),
+            );
+            for p in &off[a..b.max(a)] {
+                out.push(egui::Shape::circle_stroke(
+                    to_screen(p[0], p[1]),
+                    2.5,
+                    egui::Stroke::new(1.0, OFF_GREY),
+                ));
+            }
             let targets = &built.targets;
             let from = targets.partition_point(|p| p.0[0] < s0);
             let to = targets.partition_point(|p| p.0[0] <= s1);

@@ -1702,7 +1702,15 @@ triangulated from `SurveySplit::ground`.
 **Survey points kept with a surface** (session schema **10**,
 2026-12-12, O28 question 1 and O37): a surface imported from survey
 points (`ohl_io::surfaces::import_into` with an importer whose
-`SurfaceImporter::survey` gives points: the built-in CSV/XYZ) keeps every
+`SurfaceImporter::survey_at` gives points (a `SurveyRead` {`points`
+with `z` not a number where the file gives none, the format's own `crs`,
+`notes`}): the built-in CSV/XYZ and, since O37 part 2, DXF `POINT`/`INSERT`,
+shapefile point records and KML/KMZ Placemark points,
+`ohl_io::survey_formats`; a point without a height takes a project
+surface's (`heights_from`), is left out (`no_height=leave_out`) or is
+refused — never stored without one; no format change; contour lines,
+`ohl_terrain::contours`, are written by `ohl_io::contours` as DXF and a
+zipped shapefile and never stored) keeps every
 point read after its mesh in the `surface.data` blob
 (`ohl_session::survey::StoredSurvey` {`points`: `SurveyRow` {`xyz` m,
 `code`, `line` (breakline), `state` `On` | `Off` | `Filtered`},

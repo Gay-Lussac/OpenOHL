@@ -961,6 +961,64 @@ pub fn read_dxf(bytes: &[u8]) -> Result<Drawing, String> {
     Ok(reader.out)
 }
 
+/// A point of a DXF file read as a survey point (O37 part 2): a `POINT`
+/// or a block's insertion (`INSERT`) of the drawing's entities.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SurveyMark {
+    /// Where (world coordinates). `z` is not a number when the file gives
+    /// none (group code 30 missing).
+    pub at: [f64; 3],
+    /// Its layer's name.
+    pub layer: String,
+    /// The block inserted (none: a `POINT`).
+    pub block: Option<String>,
+}
+
+/// The points of a DXF file for a survey (O37 part 2): every `POINT` and
+/// every block insertion (`INSERT`, its insertion point) among the
+/// drawing's entities, in file order. Points inside blocks are not read
+/// (a block's points are its symbol, not survey points); an insertion's
+/// point is placed by its extrusion direction as the drawing is.
+///
+/// Cost: linear in the file.
+pub fn read_survey_marks(bytes: &[u8]) -> Result<Vec<SurveyMark>, String> {
+    if bytes.starts_with(b"AutoCAD Binary DXF") {
+        return Err("a binary DXF file: save it as ASCII DXF".into());
+    }
+    let text = text_of(bytes);
+    let mut section = String::new();
+    let mut out = Vec::new();
+    for r in records(&text)? {
+        match r.kind.as_str() {
+            "SECTION" => section = r.str(2).unwrap_or("").to_ascii_uppercase(),
+            "ENDSEC" => section.clear(),
+            "EOF" => break,
+            "POINT" | "INSERT" if section == "ENTITIES" => {
+                let (Some(x), Some(y)) = (r.f(10), r.f(20)) else {
+                    continue;
+                };
+                let z = r.f(30).unwrap_or(f64::NAN);
+                let insert = r.kind == "INSERT";
+                // An insertion point is in the object's system; a point's
+                // location in world coordinates.
+                let at = if insert {
+                    let w = ocs(r.extrusion(), [x, y, if z.is_finite() { z } else { 0.0 }]);
+                    [w[0], w[1], if z.is_finite() { w[2] } else { f64::NAN }]
+                } else {
+                    [x, y, z]
+                };
+                out.push(SurveyMark {
+                    at,
+                    layer: r.str(8).unwrap_or("0").to_owned(),
+                    block: insert.then(|| r.str(2).unwrap_or("").to_owned()),
+                });
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     /// A 3D polyline across a cut along y at x = 5: crossed once at its
@@ -1275,6 +1333,60 @@ mod tests {
         e.extend([(50, "0"), (51, "90")]);
         let d = entities(&e).unwrap();
         assert_eq!(d.lines[0].points.len(), 19);
+    }
+
+    /// Survey points: entities' points and insertions with their layers
+    /// and blocks, a point without its z not a number, a block's own
+    /// point not read.
+    #[test]
+    fn survey_marks_are_points_and_insertions() {
+        let d = dxf(&[
+            (0, "SECTION"),
+            (2, "BLOCKS"),
+            (0, "BLOCK"),
+            (2, "TREE"),
+            (0, "POINT"),
+            (10, "1"),
+            (20, "1"),
+            (30, "1"),
+            (0, "ENDBLK"),
+            (0, "ENDSEC"),
+            (0, "SECTION"),
+            (2, "ENTITIES"),
+            (0, "POINT"),
+            (8, "GND"),
+            (10, "100.5"),
+            (20, "200"),
+            (30, "450.25"),
+            (0, "INSERT"),
+            (8, "ROAD"),
+            (2, "TREE"),
+            (10, "110"),
+            (20, "210"),
+            (30, "451"),
+            (0, "POINT"),
+            (8, "GND"),
+            (10, "120"),
+            (20, "220"),
+            (0, "LINE"),
+            (10, "0"),
+            (20, "0"),
+            (11, "1"),
+            (21, "1"),
+            (0, "ENDSEC"),
+            (0, "EOF"),
+        ]);
+        let m = read_survey_marks(&d).unwrap();
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0].at, [100.5, 200.0, 450.25]);
+        assert_eq!((m[0].layer.as_str(), m[0].block.as_deref()), ("GND", None));
+        assert_eq!(m[1].at, [110.0, 210.0, 451.0]);
+        assert_eq!(
+            (m[1].layer.as_str(), m[1].block.as_deref()),
+            ("ROAD", Some("TREE"))
+        );
+        assert!(m[2].at[2].is_nan() && m[2].at[0] == 120.0);
+        assert!(read_survey_marks(b"AutoCAD Binary DXF\r\n").is_err());
     }
 
     #[test]
