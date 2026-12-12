@@ -371,6 +371,9 @@ pub struct Ready {
     pub galloping: crate::galloping::GallopingWindow,
     /// Checks › Wire tensions (2026-10-22).
     pub wire_tensions: crate::wire_tensions::WireTensionsWindow,
+    /// A section's **Sag to these limits…** and the Sections table's
+    /// **Sag to the limits…** (roadmap O22 item 3).
+    pub sag_limits: crate::sag_limits::SagToLimitsWindow,
     /// Checks › Electrical › Lightning shielding (2026-10-31).
     pub lightning: crate::lightning::LightningWindow,
     /// Checks › Analyses › Ice shedding (2026-11-02, roadmap O13).
@@ -611,6 +614,7 @@ impl Ready {
             pylon_builder: None,
             galloping: Default::default(),
             wire_tensions: Default::default(),
+            sag_limits: Default::default(),
             lightning: Default::default(),
             ice_shedding: Default::default(),
             building_fields: Default::default(),

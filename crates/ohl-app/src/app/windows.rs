@@ -887,6 +887,7 @@ pub(super) fn tool_windows(
     crate::replace::window(ctx, r, rs);
     link_windows::link_windows(ctx, r);
     editor_window(ctx, r, rs);
+    sag_limits_window(ctx, r);
     // The jumper being laid out drawn as String wire's points, the On span
     // window's places where they go: drawn again when they changed (a
     // click, a key, a value typed, a window opened or closed).

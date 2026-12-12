@@ -19,6 +19,38 @@ pub(crate) fn synthetic_project_with(
     project_of(name, edit, false)
 }
 
+/// [`synthetic_project_with`] not solved (a large line: its cases solved
+/// when wanted).
+pub(crate) fn synthetic_project_unsolved(
+    name: &str,
+    edit: impl FnOnce(&mut ohl_line::Line),
+) -> model::Model {
+    let ex = root().join("examples/synthetic-line");
+    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ohl");
+    std::fs::remove_file(&path).ok();
+    let mut line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();
+    edit(&mut line);
+    ohl_session::Session::open(&path)
+        .unwrap()
+        .import(&line, "tester")
+        .unwrap();
+    model::load(
+        Sources {
+            file: path,
+            library: Some(root().join("libraries/cables")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            point_budget: 0,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
 /// [`synthetic_project`] on the synthetic survey (the ground under the
 /// wires known).
 pub(crate) fn synthetic_project_on_ground(name: &str) -> model::Model {

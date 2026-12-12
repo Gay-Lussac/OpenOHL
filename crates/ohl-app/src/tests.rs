@@ -74,6 +74,7 @@ mod types_drawings;
 mod ui_review;
 mod versions_menu;
 mod window;
+mod wire_models;
 mod working_on;
 use clearances::*;
 use objects::*;

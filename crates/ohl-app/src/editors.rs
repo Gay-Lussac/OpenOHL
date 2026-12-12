@@ -507,6 +507,9 @@ pub enum Outcome {
     PickPoints,
     /// Open Edit › Tools › New pylon from a template… (the window stays).
     NewPylon,
+    /// Sag this section to the limits of the tension rules (its own
+    /// window; this one closes).
+    SagToLimits,
 }
 
 impl Form {
@@ -621,8 +624,8 @@ impl Form {
                 }
             }
             Form::Section(f) => {
-                if section_ui(ui, f, model, case) {
-                    out = Some(Outcome::PickPoints);
+                if let Some(o) = section_ui(ui, f, model, case) {
+                    out = Some(o);
                 }
             }
             Form::Alignment(f) => alignment_ui(ui, f, model),
