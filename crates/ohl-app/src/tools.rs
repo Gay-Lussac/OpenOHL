@@ -249,7 +249,7 @@ impl Tool {
                 "click an alignment point (the structure stands on it; its window puts others on the alignment's other points too) or the ground to add a structure there"
             }
             Tool::Station => {
-                "the cursor snaps to the nearest alignment (its station and offset under it): click to place a structure there by station and offset — typed in its window, drawn where it goes before Place"
+                "the cursor snaps to the nearest alignment (its station and offset under it): click to place a structure there by station and offset — typed in its window, drawn where it goes before Place; click a structure to move it by station or place copies of it (every so many metres)"
             }
             Tool::AddString => {
                 "click an attachment point or a wire point to hang a new string from it; or two span points: a spacer between them"

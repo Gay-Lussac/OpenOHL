@@ -40,6 +40,12 @@ pub const DEFAULT_STEP: f64 = 1.0;
 /// Outlines drawn before Place: at most so many points in all (the places
 /// past them drawn as points).
 const GHOST_POINTS: usize = 100_000;
+/// More copies than this at once are asked first (a tick in the window).
+pub const ASK_ABOVE: usize = 200;
+/// At most so many copies at once (more: in parts).
+pub const MOST: usize = 5_000;
+/// The spacing of copies by default, m.
+pub const DEFAULT_EVERY: f64 = 300.0;
 
 /// What the window does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +54,29 @@ pub enum Mode {
     New,
     /// The structure chosen moved to the station.
     Move,
+    /// Copies of the structure chosen: at a station, or every so many
+    /// metres from one station to another.
+    Copy,
+}
+
+/// Where the copies go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Copies {
+    /// One copy at the station and offset.
+    One,
+    /// Copies every so many metres from one station to another.
+    Every,
+}
+
+/// Where the window places: the places, in station order, and the
+/// stations left out (a structure standing there).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Plan {
+    /// The places.
+    pub places: Vec<Place>,
+    /// Stations left out (distance along the alignment) and the structure
+    /// standing there.
+    pub left_out: Vec<(f64, String)>,
 }
 
 /// How the structure is turned.
@@ -59,7 +88,7 @@ pub enum Turn {
     /// Its right (the cross-arms) at the angle typed, counter-clockwise
     /// from east.
     Given,
-    /// As the structure chosen stands (Move).
+    /// As the structure chosen stands (Move, Copy).
     Kept,
 }
 
@@ -68,7 +97,7 @@ pub enum Turn {
 pub struct StationWindow {
     /// What it does.
     pub mode: Mode,
-    /// The structure moved (chosen by a click on it).
+    /// The structure moved or copied (chosen by a click on it).
     pub structure: Option<String>,
     /// The alignment the station is on.
     pub alignment: String,
@@ -94,6 +123,20 @@ pub struct StationWindow {
     pub step: f64,
     /// Why the last Place was refused (the window stays open).
     pub refused: Option<String>,
+    /// Copy: at a station, or every so many metres.
+    pub copies: Copies,
+    /// Copies every: the first station (distance along), m.
+    pub from: f64,
+    /// Why the first station typed was refused.
+    pub from_error: Option<String>,
+    /// Copies every: the last station (distance along), m.
+    pub to: f64,
+    /// Why the last station typed was refused.
+    pub to_error: Option<String>,
+    /// Copies every so many metres along the alignment.
+    pub every: f64,
+    /// More than [`ASK_ABOVE`] copies placed all the same (ticked).
+    pub many: bool,
 }
 
 /// One place a structure goes.
@@ -295,14 +338,73 @@ pub fn nearest(views: &[AlignmentView], at: [f64; 3]) -> Option<&AlignmentView> 
         .map(|(_, v)| v)
 }
 
-/// The structure standing within [`SAME_PLACE`] of plan point `at`,
-/// other than `but`.
-fn standing_at<'l>(line: &'l Line, at: [f64; 3], but: Option<&str>) -> Option<&'l str> {
-    line.structures
-        .iter()
-        .filter(|s| Some(s.id.as_str()) != but)
-        .find(|s| (s.position[0] - at[0]).hypot(s.position[1] - at[1]) < SAME_PLACE)
-        .map(|s| s.id.as_str())
+/// The line's structures by cells of [`SAME_PLACE`] in plan: the one
+/// standing at a place found without going through all of them (a place
+/// per copy on a whole country).
+struct Near<'l> {
+    line: &'l Line,
+    cells: std::collections::HashMap<(i64, i64), Vec<usize>>,
+}
+
+impl<'l> Near<'l> {
+    fn cell(p: [f64; 3]) -> (i64, i64) {
+        (
+            (p[0] / SAME_PLACE).floor() as i64,
+            (p[1] / SAME_PLACE).floor() as i64,
+        )
+    }
+
+    fn new(line: &'l Line) -> Self {
+        let mut cells: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
+        for (k, s) in line.structures.iter().enumerate() {
+            cells.entry(Self::cell(s.position)).or_default().push(k);
+        }
+        Self { line, cells }
+    }
+
+    /// The structure standing within [`SAME_PLACE`] of plan point `at`,
+    /// other than `but`.
+    fn standing_at(&self, at: [f64; 3], but: Option<&str>) -> Option<&'l str> {
+        let (i, j) = Self::cell(at);
+        (i - 1..=i + 1)
+            .flat_map(|a| (j - 1..=j + 1).map(move |b| (a, b)))
+            .filter_map(|c| self.cells.get(&c))
+            .flatten()
+            .map(|&k| &self.line.structures[k])
+            .filter(|s| Some(s.id.as_str()) != but)
+            .find(|s| (s.position[0] - at[0]).hypot(s.position[1] - at[1]) < SAME_PLACE)
+            .map(|s| s.id.as_str())
+    }
+}
+
+/// A copy of `original` (as stored) as `id` at `place`: moved there,
+/// its own points, strings and wire points turned with it about its base;
+/// what was measured or set at its own place left out (soil resistivity,
+/// earthing resistance, foot movements, local conditions).
+pub fn copy_of(original: &Structure, id: &str, place: &Place, routes: Vec<String>) -> Structure {
+    let mut c = original.moved_to(place.position);
+    let (at, from, to) = (
+        place.position,
+        original.orientation_deg,
+        place.orientation_deg,
+    );
+    if to != from {
+        for p in c.points_mut() {
+            *p = ohl_structures::structures::to_global(
+                at,
+                to,
+                ohl_structures::structures::to_local(at, from, *p),
+            );
+        }
+    }
+    c.id = id.to_owned();
+    c.orientation_deg = to;
+    c.routes = routes;
+    c.soil_resistivity_ohm_m = None;
+    c.earthing_resistance_ohm = None;
+    c.foot_movements = None;
+    c.local = Default::default();
+    c
 }
 
 /// The routes a structure at `offset` gives itself: none within
@@ -383,6 +485,13 @@ impl StationWindow {
             extension: None,
             step: DEFAULT_STEP,
             refused: None,
+            copies: Copies::One,
+            from: 0.0,
+            from_error: None,
+            to: 0.0,
+            to_error: None,
+            every: DEFAULT_EVERY,
+            many: false,
         }
     }
 
@@ -404,6 +513,9 @@ impl StationWindow {
         if self.mode == Mode::New {
             self.mode = Mode::Move;
         }
+        if self.mode == Mode::Copy {
+            self.copies_after(model);
+        }
         if self.mode == Mode::Move {
             let views = model.alignment_views();
             let view = views
@@ -420,18 +532,62 @@ impl StationWindow {
         Some(())
     }
 
-    /// Takes the station and offset of `hover` (a click in the 3D view).
+    /// Copies every: from the station after the structure chosen (one
+    /// spacing on) to three spacings farther, within the alignment.
+    pub fn copies_after(&mut self, model: &Model) {
+        let Some(s) = self
+            .structure
+            .as_deref()
+            .and_then(|id| model.line.structure(id))
+        else {
+            return;
+        };
+        let views = model.alignment_views();
+        let Some(view) = views
+            .iter()
+            .filter(|v| v.alignment.len() > 1)
+            .find(|v| v.structures.iter().any(|x| x == &s.id) && !v.is_away(&s.id))
+            .or_else(|| nearest(&views, s.position))
+        else {
+            return;
+        };
+        let centre = route::positions(&view.alignment);
+        let length = route::plan_length(&centre);
+        let (at, offset) = route::project(&centre, s.position);
+        self.alignment.clone_from(&view.id);
+        self.offset = if offset.abs() < NO_OFFSET {
+            0.0
+        } else {
+            offset
+        };
+        let every = self.every.max(1.0);
+        self.from = (at + every).min(length);
+        self.to = (self.from + 3.0 * every).min(length);
+        self.station = self.from;
+        self.from_error = None;
+        self.to_error = None;
+        self.station_error = None;
+    }
+
+    /// Takes the station and offset of `hover` (a click in the 3D view);
+    /// copies every so many metres: as the last station.
     pub fn take(&mut self, hover: &Hover) {
         self.alignment.clone_from(&hover.alignment);
-        self.station = hover.station;
         self.offset = hover.offset;
-        self.station_error = None;
+        if self.mode == Mode::Copy && self.copies == Copies::Every {
+            self.to = hover.station;
+            self.to_error = None;
+        } else {
+            self.station = hover.station;
+            self.station_error = None;
+        }
     }
 
     /// Its title.
     pub fn title(&self) -> String {
         match (self.mode, &self.structure) {
             (Mode::Move, Some(id)) => format!("Move {id} by station"),
+            (Mode::Copy, Some(id)) => format!("Copies of {id}"),
             _ => "Place by station".into(),
         }
     }
@@ -448,12 +604,31 @@ impl StationWindow {
         Ok(v)
     }
 
-    /// Where it places, in station order: refused (why) when nothing can
-    /// be placed.
-    pub fn places(&self, model: &Model) -> Result<Vec<Place>, String> {
-        if let Some(e) = &self.station_error {
+    /// The stations of copies every so many metres (distances along),
+    /// from the first to the last typed (either way round).
+    pub fn stations(&self) -> Result<Vec<f64>, String> {
+        if let Some(e) = self.from_error.as_ref().or(self.to_error.as_ref()) {
             return Err(e.clone());
         }
+        if self.every.is_nan() || self.every < 1.0 {
+            return Err("copies every 1 m or more".into());
+        }
+        let (a, b) = (self.from.min(self.to), self.from.max(self.to));
+        let n = ((b - a) / self.every + 1e-9).floor();
+        if n + 1.0 > MOST as f64 {
+            return Err(format!(
+                "{} copies: at most {MOST} at once — place them in parts",
+                n + 1.0
+            ));
+        }
+        Ok((0..=n as usize)
+            .map(|k| a + k as f64 * self.every)
+            .collect())
+    }
+
+    /// Where it places ([`Plan`]): refused (why) when nothing can be
+    /// placed.
+    pub fn plan(&self, model: &Model) -> Result<Plan, String> {
         let views = model.alignment_views();
         let view = self.view(&views)?;
         let moved = self.moved(model)?;
@@ -462,12 +637,66 @@ impl StationWindow {
             (Turn::Kept, None) => (Turn::Along, 0.0),
             (t, _) => (t, self.angle_deg),
         };
-        let place = place_at(model, view, self.station, self.offset, turn, angle);
-        let but = moved.map(|s| s.id.as_str());
-        if let Some(other) = standing_at(&model.line, place.position, but) {
-            return Err(format!("{other} stands there (within {SAME_PLACE} m)"));
+        let stations = if self.mode == Mode::Copy && self.copies == Copies::Every {
+            self.stations()?
+        } else {
+            if let Some(e) = &self.station_error {
+                return Err(e.clone());
+            }
+            vec![self.station]
+        };
+        // Moving: not in its own way.
+        let but = moved
+            .filter(|_| self.mode == Mode::Move)
+            .map(|s| s.id.as_str());
+        let mut plan = Plan::default();
+        let near = Near::new(&model.line);
+        for at in stations {
+            let place = place_at(model, view, at, self.offset, turn, angle);
+            match near.standing_at(place.position, but) {
+                Some(other) => plan.left_out.push((place.station, other.to_owned())),
+                None => plan.places.push(place),
+            }
         }
-        Ok(vec![place])
+        if plan.places.is_empty() {
+            return Err(match plan.left_out.first() {
+                Some((_, other)) if plan.left_out.len() == 1 => {
+                    format!("{other} stands there (within {SAME_PLACE} m)")
+                }
+                Some(_) => format!(
+                    "a structure stands at each of the {} stations (within {SAME_PLACE} m)",
+                    plan.left_out.len()
+                ),
+                None => "no station between the first and the last".into(),
+            });
+        }
+        Ok(plan)
+    }
+
+    /// Whether `plan` can be placed as the window stands (an id, the
+    /// copies asked for): why not.
+    pub fn ready(&self, model: &Model, plan: &Plan) -> Result<(), String> {
+        match self.mode {
+            Mode::New => {
+                let id = self.id.trim();
+                if id.is_empty() {
+                    return Err("the structure needs an id".into());
+                }
+                if model.line.structure(id).is_some() {
+                    return Err(format!("structure {id} exists already"));
+                }
+            }
+            Mode::Move => {}
+            Mode::Copy => {
+                let n = plan.places.len();
+                if n > ASK_ABOVE && !self.many {
+                    return Err(format!(
+                        "{n} copies: tick “Place all {n}” to place more than {ASK_ABOVE} at once"
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The structure moved (Move): none for a new one; refused when it is
@@ -504,8 +733,8 @@ impl StationWindow {
             return None;
         }
         let (_, _, point) = self.tied(model)?;
-        let places = self.places(model).ok()?;
-        let place = places.first()?;
+        let plan = self.plan(model).ok()?;
+        let place = plan.places.first()?;
         (place.point.as_ref().map(|p| &p.0) != Some(&point)).then_some(point)
     }
 
@@ -516,10 +745,13 @@ impl StationWindow {
             .ok_or("read-only: open a project to edit")?;
         let views = model.alignment_views();
         let view = self.view(&views)?;
-        let places = self.places(model)?;
-        let place = places.first().ok_or("nothing to place")?;
-        if self.mode == Mode::Move {
-            return self.move_command(model, stored, view, place);
+        let plan = self.plan(model)?;
+        self.ready(model, &plan)?;
+        let place = plan.places.first().ok_or("nothing to place")?;
+        match self.mode {
+            Mode::Move => return self.move_command(model, stored, view, place),
+            Mode::Copy => return self.copy_command(stored, view, &plan),
+            Mode::New => {}
         }
         let id = self.id.trim().to_owned();
         if id.is_empty() {
@@ -551,6 +783,85 @@ impl StationWindow {
             ));
         }
         Ok((what, commands.remove(0)))
+    }
+
+    /// Copies: the structure chosen as stored, at each place of `plan`
+    /// (one command): its type, extension, height adjustment, own points,
+    /// strings and wire points (turned with it), description and columns;
+    /// what was measured or set at its own place (soil resistivity,
+    /// earthing resistance, foot movements, local conditions) left out.
+    /// Ids after the line's last, in station order; on a free alignment
+    /// point tied to it.
+    fn copy_command(
+        &self,
+        stored: &Line,
+        view: &AlignmentView,
+        plan: &Plan,
+    ) -> Result<(String, Command), String> {
+        let id = self
+            .structure
+            .clone()
+            .ok_or("click the structure in the 3D view")?;
+        let original = stored
+            .structure(&id)
+            .ok_or_else(|| format!("no structure {id}"))?;
+        let taken: std::collections::HashSet<&str> =
+            stored.structures.iter().map(|s| s.id.as_str()).collect();
+        let mut like = stored
+            .structures
+            .last()
+            .map_or("T0".to_owned(), |s| s.id.clone());
+        let mut ids = Vec::with_capacity(plan.places.len());
+        let mut commands = Vec::with_capacity(plan.places.len());
+        for place in &plan.places {
+            let mut new = crate::editors::next_id(std::iter::empty(), &like);
+            while taken.contains(new.as_str()) {
+                new = crate::editors::next_id(std::iter::empty(), &new);
+            }
+            like.clone_from(&new);
+            let copy = copy_of(original, &new, place, routes_at(view, place.offset));
+            commands.push(put(&copy)?);
+            if let Some((_, index, None)) = &place.point {
+                commands.push(tie(stored, &view.id, *index, &new, place.position)?);
+            }
+            ids.push(new);
+        }
+        let st = &view.stationing;
+        let names = match ids.as_slice() {
+            [one] => one.clone(),
+            [first, .., last] => format!("{first} … {last}"),
+            [] => String::new(),
+        };
+        let mut what = match (self.copies, plan.places.as_slice()) {
+            (Copies::Every, [a, .., b]) => format!(
+                "added {} copies of {id} ({names}) every {} m from station {} to {} of {}, {}",
+                ids.len(),
+                self.every,
+                crate::stations::text(st, a.station),
+                crate::stations::text(st, b.station),
+                view.id,
+                offset_text(self.offset)
+            ),
+            (_, [p, ..]) => format!(
+                "added a copy of {id} ({names}) at station {} of {}, {}",
+                crate::stations::text(st, p.station),
+                view.id,
+                offset_text(p.offset)
+            ),
+            _ => String::new(),
+        };
+        if !plan.left_out.is_empty() {
+            what.push_str(&format!(
+                "; {} station(s) left out, a structure standing there",
+                plan.left_out.len()
+            ));
+        }
+        let command = if commands.len() == 1 {
+            commands.remove(0)
+        } else {
+            Command::Batch { commands }
+        };
+        Ok((what, command))
     }
 
     /// Move: the structure to `place` as one command — its own points,
@@ -622,9 +933,10 @@ impl StationWindow {
     /// cross-arms) and the structure's outline.
     pub fn ghost(&self, model: &Model) -> crate::span_tool::Ghost {
         let mut g = crate::span_tool::Ghost::default();
-        let Ok(places) = self.places(model) else {
+        let Ok(plan) = self.plan(model) else {
             return g;
         };
+        let places = plan.places;
         let outline = self.outline(model);
         let mut drawn = 0;
         for p in &places {
@@ -739,25 +1051,80 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
             let view = views.iter().find(|v| v.id == w.alignment);
             let length = view.map_or(0.0, |v| route::plan_length(&route::positions(&v.alignment)));
             let st = view.map(|v| v.stationing.clone()).unwrap_or_default();
-            crate::tool_ui::label(
-                ui,
-                "Station",
-                "As shown along the alignment (its start station and station equations); a \
-                 station in a gap of the equations is refused",
-            );
-            ui.horizontal(|ui| {
-                crate::stations::field(ui, &mut w.station, &st, length, &mut w.station_error);
+            let range = |ui: &mut egui::Ui, at: f64| {
                 ui.label(
                     egui::RichText::new(format!(
                         "{} (from {} to {})",
-                        crate::stations::text(&st, w.station),
+                        crate::stations::text(&st, at),
                         crate::stations::text(&st, 0.0),
                         crate::stations::text(&st, length)
                     ))
                     .weak(),
                 );
-            });
-            ui.end_row();
+            };
+            if w.mode == Mode::Copy {
+                crate::tool_ui::label(
+                    ui,
+                    "Copies",
+                    "One copy at a station, or copies every so many metres from one station to \
+                     another (both ends included when the spacing reaches them)",
+                );
+                ui.horizontal(|ui| {
+                    ui.radio_value(&mut w.copies, Copies::One, "one, at a station");
+                    ui.radio_value(&mut w.copies, Copies::Every, "every … m from … to …");
+                });
+                ui.end_row();
+            }
+            if w.mode == Mode::Copy && w.copies == Copies::Every {
+                crate::tool_ui::label(
+                    ui,
+                    "From station",
+                    "The first copy's station, as shown along the alignment",
+                );
+                ui.horizontal(|ui| {
+                    crate::stations::field(ui, &mut w.from, &st, length, &mut w.from_error);
+                    range(ui, w.from);
+                });
+                ui.end_row();
+                crate::tool_ui::label(
+                    ui,
+                    "To station",
+                    "The last station a copy may stand at, as shown along the alignment (a \
+                     click in the 3D view takes it)",
+                );
+                ui.horizontal(|ui| {
+                    crate::stations::field(ui, &mut w.to, &st, length, &mut w.to_error);
+                    range(ui, w.to);
+                });
+                ui.end_row();
+                crate::tool_ui::label(
+                    ui,
+                    "Every (m)",
+                    "The distance between the copies, along the alignment in plan (the station \
+                     equations do not change it)",
+                );
+                crate::style::field(
+                    ui,
+                    egui::DragValue::new(&mut w.every)
+                        .range(1.0..=100_000.0)
+                        .speed(1.0)
+                        .max_decimals(2)
+                        .suffix(" m"),
+                );
+                ui.end_row();
+            } else {
+                crate::tool_ui::label(
+                    ui,
+                    "Station",
+                    "As shown along the alignment (its start station and station equations); a \
+                     station in a gap of the equations is refused",
+                );
+                ui.horizontal(|ui| {
+                    crate::stations::field(ui, &mut w.station, &st, length, &mut w.station_error);
+                    range(ui, w.station);
+                });
+                ui.end_row();
+            }
             crate::tool_ui::label(
                 ui,
                 "Offset (m)",
@@ -832,12 +1199,16 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
             ui.end_row();
         });
     // Where it goes, and why it cannot (always visible).
-    let made = w.command(model);
-    let places = w.places(model);
-    if let Ok(places) = &places
-        && let Some(p) = places.first()
-    {
-        ui.label(where_text(p));
+    let plan = w.plan(model);
+    let made = plan
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|p| w.ready(model, p));
+    if let Ok(plan) = &plan {
+        copies_text(ui, w, model, plan);
+        if let [p] = plan.places.as_slice() {
+            ui.label(where_text(p));
+        }
     }
     if let Some(point) = w.untied(model) {
         ui.colored_label(
@@ -854,11 +1225,14 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) -> Out {
         ui.colored_label(ui.visuals().error_fg_color, format!("Not placed: {e}"));
     }
     let why = made.as_ref().err().map(String::as_str);
-    let action = match w.mode {
-        Mode::New => "Place",
-        Mode::Move => "Move",
+    let n = plan.as_ref().map_or(0, |p| p.places.len());
+    let action = match (w.mode, n) {
+        (Mode::New, _) => "Place".to_owned(),
+        (Mode::Move, _) => "Move".to_owned(),
+        (Mode::Copy, 1) => "Place the copy".to_owned(),
+        (Mode::Copy, n) => format!("Place {n} copies"),
     };
-    match crate::tool_ui::buttons(ui, action, made.is_ok(), why, crate::tool_ui::Keys::Both) {
+    match crate::tool_ui::buttons(ui, &action, made.is_ok(), why, crate::tool_ui::Keys::Both) {
         Some(crate::tool_ui::Pressed::Action) => Out::Apply,
         Some(crate::tool_ui::Pressed::Cancel) => Out::Cancel,
         None => Out::None,
@@ -877,22 +1251,77 @@ fn mode_row(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model) {
         ui.radio_value(&mut w.mode, Mode::New, "New structure");
         let none = "Click a structure in the 3D view with this tool, or right-click it: Move \
                     by station…";
+        let name = picked.as_deref().unwrap_or("a structure");
         ui.add_enabled_ui(picked.is_some(), |ui| {
-            ui.radio_value(
-                &mut w.mode,
-                Mode::Move,
-                format!("Move {}", picked.as_deref().unwrap_or("a structure")),
-            )
-            .on_disabled_hover_text(none);
+            ui.radio_value(&mut w.mode, Mode::Move, format!("Move {name}"))
+                .on_disabled_hover_text(none);
+            ui.radio_value(&mut w.mode, Mode::Copy, format!("Copies of {name}"))
+                .on_disabled_hover_text(none);
         });
-        // Moving: from where it stands.
-        if w.mode == Mode::Move
-            && before != Mode::Move
+        // Moving: from where it stands; copying: the stations after it.
+        if w.mode != before
+            && w.mode != Mode::New
             && let Some(id) = &picked
         {
             w.pick(model, id);
         }
     });
+}
+
+/// Copies: how many where, the stations left out, the limit asked
+/// before more than [`ASK_ABOVE`], and what is not done here.
+fn copies_text(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, plan: &Plan) {
+    if w.mode != Mode::Copy {
+        return;
+    }
+    let st = model
+        .alignment_views()
+        .iter()
+        .find(|v| v.id == w.alignment)
+        .map(|v| v.stationing.clone())
+        .unwrap_or_default();
+    let n = plan.places.len();
+    if let (Copies::Every, [a, .., b]) = (w.copies, plan.places.as_slice()) {
+        ui.label(format!(
+            "{n} copies, every {} m from {} to {}",
+            w.every,
+            crate::stations::text(&st, a.station),
+            crate::stations::text(&st, b.station)
+        ));
+    }
+    if !plan.left_out.is_empty() {
+        let list: Vec<String> = plan
+            .left_out
+            .iter()
+            .take(5)
+            .map(|(at, s)| format!("{} ({s})", crate::stations::text(&st, *at)))
+            .collect();
+        let more = plan.left_out.len().saturating_sub(5);
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            format!(
+                "Left out, a structure standing there: {}{}",
+                list.join(", "),
+                if more > 0 {
+                    format!(" and {more} more")
+                } else {
+                    String::new()
+                }
+            ),
+        );
+    }
+    if n > ASK_ABOVE {
+        ui.checkbox(
+            &mut w.many,
+            format!("Place all {n} (more than {ASK_ABOVE})"),
+        );
+    }
+    ui.label(
+        egui::RichText::new(
+            "The sections between the copies are not strung here: String wire strings them.",
+        )
+        .weak(),
+    );
 }
 
 /// Where a place is, in words: its coordinates, its base, its point.

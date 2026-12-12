@@ -324,3 +324,115 @@ fn move_by_station_moves_a_structure_along_the_alignment() {
     let e = r.station.as_ref().unwrap().command(&r.model).unwrap_err();
     assert!(e.contains("T1 stands there"), "{e}");
 }
+
+/// Copies: of a structure clicked, one at a station or every so many
+/// metres from one station to another; a station where a structure
+/// stands left out (said); the copies' points, strings and wire points
+/// as the original's in its own axes (turned with it); new ids after the
+/// line's last; all of them one step; more than 200 asked first; more
+/// than 5 000 refused.
+#[test]
+fn copies_every_so_many_metres_from_one_station_to_another() {
+    let model = synthetic_project("station-place-copies");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let n = {
+        let r = harness.state_mut().ready().unwrap();
+        r.use_tool_as(Tool::Station, Selection::Structure("T2".into()), true);
+        let w = r.station.as_mut().unwrap();
+        w.mode = Mode::Copy;
+        w.pick(&r.model, "T2");
+        assert_eq!(w.title(), "Copies of T2");
+        // The stations after it by default: one spacing on, three more
+        // (the alignment ends at 1 260 m).
+        assert!(close(w.from, 610.0) && (w.to - 1260.0).abs() < 0.1, "{w:?}");
+        w.copies = Copies::Every;
+        w.from = 340.0;
+        w.to = 1200.0;
+        w.every = 100.0;
+        w.turn = Turn::Kept;
+        r.model.line.structures.len()
+    };
+    harness.run();
+    let plan = {
+        let r = harness.state_mut().ready().unwrap();
+        let w = r.station.as_ref().unwrap();
+        w.plan(&r.model).unwrap()
+    };
+    let stations: Vec<f64> = plan.places.iter().map(|p| p.station).collect();
+    assert_eq!(
+        stations,
+        [340.0, 440.0, 540.0, 740.0, 840.0, 1040.0, 1140.0]
+    );
+    harness.get_by_label("7 copies, every 100 m from 0+340.0 to 1+140.0");
+    harness.get_by_label("Left out, a structure standing there: 0+640.0 (T3), 0+940.0 (T4)");
+    harness.get_by_label(
+        "The sections between the copies are not strung here: String wire strings them.",
+    );
+    harness.get_by_label("Place 7 copies").click();
+    harness.run();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.station.is_none(), "{:?}", r.status);
+        let l = r.model.stored_line().unwrap();
+        assert_eq!(l.structures.len(), n + 7);
+        let t2 = l.structure("T2").unwrap();
+        let copies: Vec<&Structure> = l.structures[n..].iter().collect();
+        for (c, p) in copies.iter().zip(&plan.places) {
+            assert_eq!(c.position, p.position);
+            assert_eq!(c.structure_type, t2.structure_type);
+            assert_eq!(c.wires.len(), t2.wires.len());
+            assert!(close(c.orientation_deg, t2.orientation_deg));
+            let local = |s: &Structure, p: [f64; 3]| {
+                ohl_structures::structures::to_local(s.position, s.orientation_deg, p)
+            };
+            for (a, b) in c.wires.iter().zip(&t2.wires) {
+                let (a, b) = (local(c, a.position), local(t2, b.position));
+                assert!((0..3).all(|k| (a[k] - b[k]).abs() < 1e-6), "{a:?} {b:?}");
+            }
+            assert!(c.foot_movements.is_none() && c.soil_resistivity_ohm_m.is_none());
+        }
+        let ids: std::collections::HashSet<&str> =
+            l.structures.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids.len(), n + 7, "ids unique");
+        // All of them one step.
+        assert!(r.perform(crate::edit::Action::Undo));
+        assert_eq!(r.model.stored_line().unwrap().structures.len(), n);
+    }
+    // Turned: the copy's points turn with it about its base.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let t2 = r.model.stored_line().unwrap().structure("T2").unwrap();
+        let mut place = place_at(&r.model, &main_view(&r.model), 400.0, 0.0, Turn::Given, 0.0);
+        place.orientation_deg = t2.orientation_deg + 90.0;
+        let c = copy_of(t2, "C1", &place, Vec::new());
+        for (a, b) in c.wires.iter().zip(&t2.wires) {
+            let a = ohl_structures::structures::to_local(c.position, c.orientation_deg, a.position);
+            let b =
+                ohl_structures::structures::to_local(t2.position, t2.orientation_deg, b.position);
+            assert!((0..3).all(|k| (a[k] - b[k]).abs() < 1e-6), "{a:?} {b:?}");
+        }
+    }
+    // More than 200: asked first (a tick); more than 5 000: refused.
+    let r = harness.state_mut().ready().unwrap();
+    r.station = None;
+    r.use_tool_as(Tool::Station, Selection::Structure("T2".into()), true);
+    let w = r.station.as_mut().unwrap();
+    w.mode = Mode::Copy;
+    w.copies = Copies::Every;
+    w.from = 0.0;
+    w.to = 1250.0;
+    w.every = 5.0;
+    let plan = w.plan(&r.model).unwrap();
+    assert!(plan.places.len() > 200, "{}", plan.places.len());
+    let e = w.command(&r.model).unwrap_err();
+    assert!(e.contains("tick “Place all"), "{e}");
+    w.many = true;
+    assert!(w.command(&r.model).is_ok());
+    w.to = 20_000.0;
+    w.every = 1.0;
+    let e = w.stations().unwrap_err();
+    assert!(e.contains("at most 5000 at once"), "{e}");
+}
