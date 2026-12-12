@@ -279,7 +279,7 @@ pub(crate) fn read(
 ) -> Result<Option<(crate::surfaces::Mesh, Option<StoredSurvey>)>, SessionError> {
     store
         .surface_data(name)?
-        .map(|d| crate::surfaces::decode(&d))
+        .map(|d| crate::surfaces::decode(&d, true))
         .transpose()
 }
 

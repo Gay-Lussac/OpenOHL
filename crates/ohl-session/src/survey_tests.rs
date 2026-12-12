@@ -239,3 +239,78 @@ fn survey_data_damaged_is_refused() {
     huge.extend_from_slice(&u64::MAX.to_le_bytes());
     assert!(decode_from(&huge).is_err());
 }
+
+/// Measured (O37, `--release --ignored --nocapture`): a surface of a
+/// million survey points stored with them; its mesh read alone (what the
+/// project's opening read before), its survey read and triangulated (what
+/// it does now when the surface is the ground), one point changed (one
+/// command: the mesh triangulated again).
+#[test]
+#[ignore = "a measurement"]
+fn survey_of_a_million_points_measured() {
+    use std::time::Instant;
+    let (path, mut s) = project("measured");
+    let n = 1000;
+    let mut points = Vec::with_capacity(n * n);
+    for i in 0..n {
+        for j in 0..n {
+            let (x, y) = (i as f64 * 2.0, j as f64 * 2.0);
+            points.push(SurveyRow {
+                xyz: [x, y, 400.0 + (x * 0.01).sin() + (y * 0.013).cos()],
+                code: if (i + j) % 97 == 0 {
+                    "ROAD".into()
+                } else {
+                    "GND".into()
+                },
+                line: String::new(),
+                state: State::On,
+            });
+        }
+    }
+    let sv = StoredSurvey {
+        points,
+        max_edge: None,
+    };
+    let t = Instant::now();
+    let mesh = sv.mesh().unwrap();
+    let tri = t.elapsed();
+    let t = Instant::now();
+    s.put_surface_with(
+        "ann",
+        "big",
+        "big.csv",
+        mesh.points(),
+        mesh.triangles(),
+        Some(&sv),
+    )
+    .unwrap();
+    let put = t.elapsed();
+    let t = Instant::now();
+    let _ = s.surface("big").unwrap();
+    let mesh_read = t.elapsed();
+    let t = Instant::now();
+    let read = s.surface_survey("big").unwrap().unwrap();
+    let survey_read = t.elapsed();
+    let mut to = read.points[10].clone();
+    to.state = State::Off;
+    let t = Instant::now();
+    s.apply(
+        "ann",
+        Command::ChangeSurvey {
+            surface: "big".into(),
+            points: vec![SurveyChange {
+                index: 10,
+                from: read.points[10].clone(),
+                to,
+            }],
+        },
+    )
+    .unwrap();
+    let change = t.elapsed();
+    let size = std::fs::metadata(&path).unwrap().len();
+    println!(
+        "10^6 survey points: triangulated {tri:.2?}; stored {put:.2?}; mesh read {mesh_read:.2?}; \
+         survey read {survey_read:.2?}; one point changed {change:.2?}; file {} MB",
+        size / 1_000_000
+    );
+}

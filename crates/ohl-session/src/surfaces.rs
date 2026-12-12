@@ -60,9 +60,11 @@ pub(crate) fn encode(
 /// A mesh: points and triangles.
 pub(crate) type Mesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
-/// A surface's mesh and, when it keeps them, its survey points.
+/// A surface's mesh and, when it keeps them and they are `wanted`, its
+/// survey points (not wanted: not decoded).
 pub(crate) fn decode(
     data: &[u8],
+    wanted: bool,
 ) -> Result<(Mesh, Option<crate::survey::StoredSurvey>), SessionError> {
     let bad = |m: &str| SessionError::Store(format!("surface data: {m}"));
     let raw = zstd::decode_all(data).map_err(|e| SessionError::Store(e.to_string()))?;
@@ -79,7 +81,11 @@ pub(crate) fn decode(
     let Some(size) = size.filter(|s| *s <= raw.len()) else {
         return Err(bad("size does not match"));
     };
-    let survey = crate::survey::decode_from(&raw[size..])?;
+    let survey = if wanted {
+        crate::survey::decode_from(&raw[size..])?
+    } else {
+        None
+    };
     let f = |o: usize| f64::from_le_bytes(raw[o..o + 8].try_into().expect("8 bytes"));
     let u = |o: usize| u32::from_le_bytes(raw[o..o + 4].try_into().expect("4 bytes"));
     let points = (0..n)
@@ -152,7 +158,11 @@ impl Session {
     /// Surface `name`: its points and triangles.
     pub fn surface(&self, name: &str) -> Result<Mesh, SessionError> {
         let data: Option<Vec<u8>> = self.conn.surface_data(name)?;
-        decode(&data.ok_or_else(|| refused(format!("no surface \"{name}\"")))?).map(|(m, _)| m)
+        decode(
+            &data.ok_or_else(|| refused(format!("no surface \"{name}\"")))?,
+            false,
+        )
+        .map(|(m, _)| m)
     }
 
     /// The survey points surface `name` keeps (none: a surface imported
