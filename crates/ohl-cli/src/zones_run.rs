@@ -21,6 +21,7 @@ use ohl_clearance::zone::{self, Measure, Zone, ZoneCheckResult, ZoneFinding};
 use ohl_clearance::{RuleSet, Target, WindSteps};
 use ohl_core::budget::Budget;
 use ohl_core::text::csv_field;
+use ohl_lidar::survey::SurveySplit;
 use ohl_terrain::Terrain;
 use ohl_weather::WeatherCases;
 
@@ -349,6 +350,17 @@ pub(crate) fn stored_ground(
     }
 }
 
+/// The survey file's points (`--terrain`) sorted by the class scheme's
+/// survey codes (O28): the ground's points and the targets.
+fn read_survey(
+    path: &std::path::Path,
+    scheme: &ohl_lidar::ClassScheme,
+) -> Result<SurveySplit, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let points = ohl_terrain::read_points(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(ohl_lidar::survey::split(&points, scheme, "ground"))
+}
+
 /// The ground: survey points given, a surface named, the project's surface
 /// of the checks, its active surface, else built from the ground classes
 /// of the point cloud along the spans (as the desktop application does);
@@ -358,11 +370,13 @@ fn ground_of(
     session: Option<&ohl_session::Session>,
     line: &ohl_line::Line,
     cloud: Option<&str>,
-    scheme: &ohl_lidar::ClassScheme,
+    (scheme, survey): (&ohl_lidar::ClassScheme, Option<&SurveySplit>),
     budget: &Budget,
 ) -> Result<Option<(Terrain, String)>, String> {
-    if let Some(p) = &args.terrain {
-        let t = Terrain::load(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    if let (Some(p), Some(survey)) = (&args.terrain, survey) {
+        // The points that stay ground by their codes (O28).
+        let t = Terrain::from_points(&survey.ground, None)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
         return Ok(Some((t, format!("survey file {}", p.display()))));
     }
     if let Some(s) = session
@@ -623,13 +637,31 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             e
         }
     };
+    // The survey file's coded points (O28): targets as the LiDAR points,
+    // one rule set for both.
+    let survey = match &args.terrain {
+        Some(p) => Some(read_survey(p, &scheme)?),
+        None => None,
+    };
+    let survey_targets: Vec<([f64; 3], u8)> = survey
+        .iter()
+        .flat_map(|s| s.targets.iter().map(|t| (t.xyz, t.class)))
+        .collect();
+    let mut survey_notes = survey.as_ref().map(SurveySplit::notes).unwrap_or_default();
+    if let Some(s) = &survey {
+        let classes: Vec<u8> = rules
+            .iter()
+            .flat_map(|r| r.classes.iter().copied())
+            .collect();
+        survey_notes.extend(ohl_lidar::survey::unchecked_note(&s.targets, &classes));
+    }
     let ground = if wants_ground {
         ground_of(
             args,
             session.as_ref(),
             &line,
             cloud.as_deref(),
-            &scheme,
+            (&scheme, survey.as_ref()),
             &budget,
         )
         .map_err(stopped)?
@@ -652,7 +684,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     for n in condense_notes(&imported.notes) {
         println!("  note: {n}");
     }
-    for n in &by_default {
+    for n in by_default.iter().chain(&survey_notes) {
         println!("  note: {n}");
     }
     libs.print(&["cables", "structures", "insulators"]);
@@ -705,7 +737,15 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
                 classes: &[u8],
                 budget: &Budget,
                 visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        let spec = cloud.as_deref().unwrap_or_default();
+        // The survey's coded points of the classes asked for (O28).
+        for (p, c) in &survey_targets {
+            if classes.contains(c) {
+                visit(p[0], p[1], p[2], *c);
+            }
+        }
+        let Some(spec) = cloud.as_deref() else {
+            return Ok(());
+        };
         // Each read counts from nothing (one per calculation).
         for a in [
             &read_progress.total,
@@ -740,7 +780,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
             rules,
             states,
             wind.arc.then_some(wind.margins()),
-            cloud.is_some().then_some(&read as _),
+            (cloud.is_some() || !survey_targets.is_empty()).then_some(&read as _),
             ground.as_ref().map(|(t, _)| t),
             &surfaces,
             None,

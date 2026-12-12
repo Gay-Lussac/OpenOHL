@@ -837,6 +837,7 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         rules,
         scheme: m.scheme.clone(),
         cloud: m.cloud.clone(),
+        survey: m.survey.clone(),
         ground: m.ground_for_checks(),
         corridor: m.sources.corridor,
         check: check.clone(),

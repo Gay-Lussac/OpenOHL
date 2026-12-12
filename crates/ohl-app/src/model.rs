@@ -698,6 +698,11 @@ pub struct Model {
     pub origin: [f64; 3],
     /// Class scheme of the points.
     pub scheme: ohl_lidar::ClassScheme,
+    /// The survey file's points with their codes (`Sources::terrain`),
+    /// sorted by the scheme's survey codes (O28, 2026-12-12): the ground
+    /// built from its ground points, its targets checked by the point
+    /// rules of their classes. None: no survey file.
+    pub survey: Option<std::sync::Arc<Survey>>,
     /// What was loaded, for the status panel.
     pub log: Vec<String>,
     /// Wire library (for re-solving after edits).
@@ -2015,7 +2020,29 @@ impl Model {
         };
         // Remembered: an empty path is "the cloud's own".
         self.sources.class_scheme = Some(path.unwrap_or_default());
+        self.apply_survey_codes()?;
         Ok(())
+    }
+
+    /// Sorts the survey file's points again by the scheme's survey codes
+    /// (O28) and, when the ground is the survey file's, triangulates it
+    /// again; whether the ground changed. Milliseconds for a survey file
+    /// of thousands of points (about 1 s per million).
+    pub fn apply_survey_codes(&mut self) -> Result<bool, String> {
+        let Some(survey) = &self.survey else {
+            return Ok(false);
+        };
+        let (survey, ground) = Survey::build(survey.points.clone(), &self.scheme)?;
+        let same = self
+            .survey
+            .as_ref()
+            .is_some_and(|s| s.split == survey.split);
+        self.survey = Some(std::sync::Arc::new(survey));
+        if same || !self.ground_source.starts_with("survey file") {
+            return Ok(false);
+        }
+        self.ground = Some(std::sync::Arc::new(ground));
+        Ok(true)
     }
 
     /// What this user shows of the project now (remembered locally).
@@ -3051,6 +3078,57 @@ pub struct CloudRead {
     pub ground: Option<Terrain>,
 }
 
+/// A survey file's points and how the class scheme's survey codes sort
+/// them ([`ohl_lidar::survey::split`]).
+#[derive(Debug, Clone)]
+pub struct Survey {
+    /// Every point read, with its code and breakline.
+    pub points: Vec<ohl_terrain::SurveyPoint>,
+    /// Sorted: the targets and the codes not mapped (its ground points
+    /// dropped once triangulated: [`Survey::points`] holds them).
+    pub split: ohl_lidar::survey::SurveySplit,
+    /// The codes of the file (as written, trimmed) with their points.
+    pub codes: Vec<(String, usize)>,
+}
+
+impl Survey {
+    /// Reads the survey file `path`.
+    pub fn read(path: &std::path::Path) -> Result<Vec<ohl_terrain::SurveyPoint>, String> {
+        let text =
+            std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        ohl_terrain::read_points(&text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// `points` sorted by `scheme`'s survey codes, and the ground
+    /// triangulated from those that stay ground (no maximum side, as a
+    /// survey file always was).
+    pub fn build(
+        points: Vec<ohl_terrain::SurveyPoint>,
+        scheme: &ohl_lidar::ClassScheme,
+    ) -> Result<(Self, Terrain), String> {
+        let mut split = ohl_lidar::survey::split(&points, scheme, "ground");
+        let ground = Terrain::from_points(&split.ground, None).map_err(|e| e.to_string())?;
+        // Not kept: the points are (no second copy held).
+        split.ground = Vec::new();
+        let mut codes: std::collections::BTreeMap<String, usize> = Default::default();
+        for p in &points {
+            let c = p.code.trim();
+            if !c.is_empty() {
+                *codes.entry(c.to_owned()).or_default() += 1;
+            }
+        }
+        let codes = codes.into_iter().collect();
+        Ok((
+            Self {
+                points,
+                split,
+                codes,
+            },
+            ground,
+        ))
+    }
+}
+
 /// The point cloud of `sources` (given, else the project's own) read for
 /// `line` with its `origin`: the points shown, the classes, the scheme,
 /// and the ground from the ground classes when `need_ground`. Run when
@@ -3355,15 +3433,16 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     }
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
     let mut ground_source = String::new();
-    let mut ground = match &sources.terrain {
+    // The survey file's points: triangulated once the class scheme (its
+    // survey codes) is known, below.
+    let survey_points = match &sources.terrain {
         Some(p) => {
-            let t = Terrain::load(p).map_err(|e| e.to_string())?;
-            step(format!("ground: {} triangles", t.num_triangles()), &mut log);
             ground_source = format!("survey file {}", p.display());
-            Some(t)
+            Some(Survey::read(p)?)
         }
         None => None,
     };
+    let mut ground: Option<Terrain> = None;
     // The project's terrain surfaces: the one this user uses is the ground
     // (no ground built from LiDAR then); those shown are read too. This
     // user's choice, else (projects from earlier builds) the project's.
@@ -3377,6 +3456,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     let mut other_surfaces = Vec::new();
     if session.is_some() {
         if ground.is_none()
+            && survey_points.is_none()
             && let Some(name) = &surface_settings.active
         {
             let t = Instant::now();
@@ -3415,9 +3495,36 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         class_counts,
         scheme,
         ground: lidar_ground,
-    } = read_cloud(&sources, &line, origin, ground.is_none(), &mut |m| {
-        step(m, &mut log)
-    })?;
+    } = read_cloud(
+        &sources,
+        &line,
+        origin,
+        ground.is_none() && survey_points.is_none(),
+        &mut |m| step(m, &mut log),
+    )?;
+    // The survey file's ground: its points sorted by the scheme's survey
+    // codes (O28), those that stay ground triangulated.
+    let survey = match survey_points {
+        Some(points) => {
+            let t = Instant::now();
+            let (survey, g) = Survey::build(points, &scheme)?;
+            step(
+                format!(
+                    "ground: {} triangles from {} survey points in {:.1?}",
+                    g.num_triangles(),
+                    g.num_points(),
+                    t.elapsed()
+                ),
+                &mut log,
+            );
+            for n in survey.split.notes() {
+                step(n, &mut log);
+            }
+            ground = Some(g);
+            Some(std::sync::Arc::new(survey))
+        }
+        None => None,
+    };
     let mut ground_from_lidar = false;
     if ground.is_none()
         && let Some(g) = lidar_ground
@@ -3558,6 +3665,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         points,
         origin,
         scheme,
+        survey,
         log,
         library,
         bodies,

@@ -139,6 +139,9 @@ pub struct Input {
     pub scheme: ohl_lidar::ClassScheme,
     /// Point cloud (`FILE.ohl` or `FILE.ohl#name`), if any.
     pub cloud: Option<String>,
+    /// The survey file's coded points (O28): its targets checked by the
+    /// point rules of their classes, as the LiDAR points.
+    pub survey: Option<Arc<crate::model::Survey>>,
     /// Ground surface.
     pub ground: Option<Arc<Terrain>>,
     /// The terrain surfaces the ground rules name, held already, and the
@@ -403,6 +406,7 @@ impl Input {
             rules,
             scheme: m.scheme.clone(),
             cloud: m.cloud.clone(),
+            survey: m.survey.clone(),
             ground: m.ground.clone(),
             surfaces: Default::default(),
             corridor: m.sources.corridor,
@@ -1025,6 +1029,7 @@ impl Input {
             rules: self.rules.clone(),
             scheme: self.scheme.clone(),
             cloud: self.cloud.clone(),
+            survey: self.survey.clone(),
             ground: self.ground.clone(),
             surfaces: self.surfaces.clone(),
             corridor: self.corridor,
@@ -1183,6 +1188,32 @@ fn run_one(input: &Input) -> Result<Report, String> {
             stats.points_visited
         ));
     }
+    // The survey file's coded points (O28): targets as the LiDAR points,
+    // one rule set for both; those that left the terrain and no rule
+    // takes are said.
+    let survey = input
+        .survey
+        .as_ref()
+        .map_or(&[][..], |s| s.split.targets.as_slice());
+    let survey_targets = survey
+        .iter()
+        .filter(|t| wanted.contains(&t.class))
+        .count();
+    points.extend(
+        survey
+            .iter()
+            .filter(|t| wanted.contains(&t.class))
+            .map(|t| (t.xyz, t.class)),
+    );
+    if survey_targets > 0 {
+        report.notes.push(format!(
+            "{survey_targets} coded survey point(s) of the rules' classes checked"
+        ));
+    }
+    report
+        .notes
+        .extend(ohl_lidar::survey::unchecked_note(survey, &wanted));
+    let has_points = input.cloud.is_some() || survey_targets > 0;
     let mut feed = |classes: &[u8], visit: &mut dyn FnMut(f64, f64, f64, u8)| {
         for (p, c) in &points {
             if classes.contains(c) {
@@ -1297,7 +1328,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     ground: input.ground.as_deref(),
                     surfaces: &surfaces,
                     point_classes: &point_classes,
-                    points: input.cloud.is_some().then_some(&mut feed as _),
+                    points: has_points.then_some(&mut feed as _),
                     other_wires: &others[k],
                     min_reach: 0.0,
                 },

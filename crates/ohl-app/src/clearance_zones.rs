@@ -744,6 +744,26 @@ impl ZoneWindow {
         let read = Arc::new(ohl_pointcloud::ReadProgress::default());
         let reading = read.clone();
         let points = cloud.as_ref().map_or(0, |_| rule_points(model, &rules));
+        // The survey file's coded points (O28): read with the LiDAR
+        // points, one rule set for both; those that left the terrain and
+        // no rule takes are said.
+        let survey: Vec<([f64; 3], u8)> = model
+            .survey
+            .as_ref()
+            .map(|s| s.split.targets.iter().map(|t| (t.xyz, t.class)).collect())
+            .unwrap_or_default();
+        let survey_notes: Vec<String> = model
+            .survey
+            .as_ref()
+            .and_then(|s| {
+                let classes: Vec<u8> = rules
+                    .iter()
+                    .flat_map(|r| r.classes.iter().copied())
+                    .collect();
+                ohl_lidar::survey::unchecked_note(&s.split.targets, &classes)
+            })
+            .into_iter()
+            .collect();
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.
         let mut rules = rules;
@@ -764,6 +784,7 @@ impl ZoneWindow {
                 states,
                 arc,
                 cloud,
+                &survey,
                 ground,
                 &surfaces,
                 scope,
@@ -783,6 +804,7 @@ impl ZoneWindow {
                 rep.zone.notes.splice(0..0, worked);
                 rep.zone.notes.splice(0..0, parameters_note);
                 rep.zone.notes.extend(by_default);
+                rep.zone.notes.extend(survey_notes);
                 rep
             });
             local.finish(LOCAL.1, started.elapsed());
@@ -1859,6 +1881,7 @@ fn run(
     states: Vec<WindState>,
     arc: Option<ohl_clearance::positions::BandMargins>,
     cloud: Option<String>,
+    survey: &[([f64; 3], u8)],
     ground: Option<Arc<ohl_terrain::Terrain>>,
     surfaces: &[(String, Arc<ohl_terrain::Terrain>)],
     scope: Option<std::collections::BTreeSet<String>>,
@@ -1878,7 +1901,16 @@ fn run(
                 classes: &[u8],
                 budget: &Budget,
                 visit: &mut dyn FnMut(f64, f64, f64, u8)| {
-        let spec = cloud.as_deref().unwrap_or_default();
+        // The survey's coded points of the classes asked for (O28): a
+        // few, every one fed (the check keeps those within reach).
+        for (p, c) in survey {
+            if classes.contains(c) {
+                visit(p[0], p[1], p[2], *c);
+            }
+        }
+        let Some(spec) = cloud.as_deref() else {
+            return Ok(());
+        };
         // Each read counts from nothing (one per calculation of the
         // rules: a second would start full).
         for a in [
@@ -1907,7 +1939,7 @@ fn run(
         rules,
         states,
         arc,
-        cloud.is_some().then_some(&read as _),
+        (cloud.is_some() || !survey.is_empty()).then_some(&read as _),
         ground.as_deref(),
         &surfaces,
         scope.as_ref(),
