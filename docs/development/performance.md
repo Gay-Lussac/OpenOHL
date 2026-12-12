@@ -4022,3 +4022,35 @@ is a few milliseconds; the copies are placed as one edit, taken in place
 198**: almost all of it is the case shown solved again after a
 structure is added, about 10 s on the whole country (an edit moving a
 structure: 1.4 s in the solver alone, [above](#the-solve-after-an-edit-o42-2026-11-19)).
+
+## Place by station: joining the wires on the whole country (O27.2, 2026-12-12)
+
+A structure put into a strung span joining its wires
+([user guide](../user-guide/tools-structures.md#place-by-station)),
+measured on the synthetic country as above (12 000 pylons, 50 936
+sections, `ohl synth country --lidar-density 0`, opened as `synth`;
+`bench-fast`, load average 4 to 7):
+
+```bash
+OHL_BENCH_FILE=country.ohl OHL_BENCH_USER=synth cargo test --profile bench-fast -p ohl-app station_join_benchmark -- --ignored --nocapture
+```
+
+On the longest alignment: a copy of a suspension structure put into a
+strung span (its wires clamped in), a copy of a dead-end structure into
+another (its sections split), 50 copies of the suspension structure
+every so many metres over strung spans.
+
+| | sections changed / new | what it joins (each frame the window changes) | command made | placed: session | line taken | case shown solved again | placed in all | undone |
+|---|---|---|---|---|---|---|---|---|
+| one suspension join | 4 / 0 | 18.5 ms | 18.9 ms | 6.2 ms | in place, 142 ms | 10.3 s | 11.1 s | 10.6 s |
+| one dead-end split | 4 / 4 | 19.0 ms | 20.2 ms | 1.8 s | whole, 559 ms | 10.6 s | 13.0 s | 12.6 s |
+| 50 copies joined | 28 / 0 | 29.3 ms | 31.1 ms | 145 ms | in place, 141 ms | 11.0 s | 11.9 s | 10.6 s |
+
+What the window joins and the command are some 20–30 ms, made again
+only when the window changes (kept while it does not). The edit costs
+as placing a structure without joining ([above](#place-by-station-copies-on-the-whole-country-o271-2026-12-12)):
+almost all of it the case shown solved again. **A split goes the
+session's whole way** (1.8 s more, and the line taken whole): on this
+line the circuits are given only by the sections' names, and a section
+added there is taken by the session's whole way (as when String wire
+adds one); a line with circuits as objects takes it in place.
