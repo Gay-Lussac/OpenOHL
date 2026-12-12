@@ -41,7 +41,9 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::route_branches::{BranchState, NEAR_M, Overlap, Overlaps, RouteBranch};
+use crate::route_branches::{
+    BranchState, NEAR_M, Overlap, Overlaps, Place, RouteBranch, place, position, same_place,
+};
 use crate::route_histories::MODEL;
 use crate::trees::{H, Side as TreeSide, sha};
 use crate::versions::{MAIN, State, canonical};
@@ -126,6 +128,9 @@ struct Indexed {
     named: BTreeMap<Key, BTreeSet<String>>,
     /// Structures added: id and position.
     added: BTreeMap<String, (f64, f64)>,
+    /// Per object added: its place (two branches' objects added under one
+    /// id compared by it, [`crate::route_branches::same_place`]).
+    places: BTreeMap<Key, Place>,
 }
 
 /// How an object changed.
@@ -138,8 +143,8 @@ pub enum How {
     Changed,
     /// Deleted.
     Deleted,
-    /// A new structure standing within 1 m of a deleted one and taking
-    /// over its sections (a rule of the page).
+    /// A new structure standing within 1 m of a deleted one (a rule of
+    /// the page: by place alone, 2026-12-12), and the one it replaces.
     Replaced,
 }
 
@@ -200,8 +205,24 @@ pub struct Replacement {
     pub new: String,
     /// Their distance, m.
     pub distance: f64,
-    /// The sections that named the old one and name the new one.
+    /// The sections that named the old one and name the new one (none
+    /// when they were made again with it).
     pub sections: Vec<String>,
+}
+
+impl Replacement {
+    /// In words: "Structure A replaced by B (0.00 m away; sections S1, S2)".
+    pub fn words(&self) -> String {
+        let sections = if self.sections.is_empty() {
+            String::new()
+        } else {
+            format!("; sections {}", self.sections.join(", "))
+        };
+        format!(
+            "Structure {} replaced by {} ({:.2} m away{sections})",
+            self.old, self.new, self.distance
+        )
+    }
 }
 
 /// A library file the branch changed.
@@ -373,11 +394,6 @@ fn texts(v: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
-fn position(v: &Value) -> Option<(f64, f64)> {
-    let p = v.get("position")?.as_array()?;
-    Some((p.first()?.as_f64()?, p.get(1)?.as_f64()?))
-}
-
 fn cell(x: f64, y: f64) -> (i64, i64) {
     #[allow(clippy::cast_possible_truncation)]
     ((x / NEAR_M).floor() as i64, (y / NEAR_M).floor() as i64)
@@ -390,6 +406,7 @@ impl OverlapIndex {
             return;
         };
         part.keys.remove(k);
+        part.places.remove(k);
         if let Some(b) = self.by_key.get_mut(k) {
             b.remove(name);
             if b.is_empty() {
@@ -427,6 +444,9 @@ impl OverlapIndex {
         };
         let mine = self.of.entry(name.to_owned()).or_default();
         mine.keys.insert(k.clone(), *h);
+        if let Some(p) = part.places.get(k) {
+            mine.places.insert(k.clone(), p.clone());
+        }
         self.by_key
             .entry(k.clone())
             .or_default()
@@ -491,13 +511,23 @@ impl OverlapIndex {
             return Vec::new();
         };
         let mut out: BTreeMap<String, Vec<Overlap>> = BTreeMap::new();
-        for k in mine.keys.keys() {
+        for (k, h) in &mine.keys {
             for other in self.by_key.get(k).into_iter().flatten() {
-                if other != name && open.contains(other) {
-                    out.entry(other.clone())
-                        .or_default()
-                        .push(Overlap::Same(k.clone()));
+                if other == name || !open.contains(other) {
+                    continue;
                 }
+                // Added by both under one id: the same object only at one
+                // place.
+                if *h == How::Added
+                    && let Some(theirs) = self.of.get(other)
+                    && theirs.keys.get(k) == Some(&How::Added)
+                    && !same_place(mine.places.get(k), theirs.places.get(k))
+                {
+                    continue;
+                }
+                out.entry(other.clone())
+                    .or_default()
+                    .push(Overlap::Same(k.clone()));
             }
         }
         // One deleted what the other's changed objects name.
@@ -958,6 +988,11 @@ impl Session {
                 {
                     out.added.insert(k.1.clone(), p);
                 }
+                if h == How::Added
+                    && let Some(p) = place(&o.value)
+                {
+                    out.places.insert(k.clone(), p);
+                }
             }
         }
         Ok(out)
@@ -1168,55 +1203,78 @@ impl Session {
         for (k, s) in &keys {
             hows.insert(k, how(s));
         }
-        // Replacements: a new structure within 1 m of a deleted one, the
-        // sections that named the old one naming it now.
+        // Replacements, by place alone (2026-12-12): a structure added
+        // within 1 m of one deleted, each paired once, the nearest pair
+        // first; the sections that named the old one and name the new one
+        // listed (none when the sections were made again).
         let deleted: Vec<&Key> = hows
             .iter()
             .filter(|(k, h)| k.0 == Kind::Structure && **h == How::Deleted)
             .map(|(k, _)| *k)
             .collect();
         if !deleted.is_empty() {
-            let before = self.values_at_bases(&bases, &b, &deleted)?;
+            let sections: Vec<&Key> = hows
+                .iter()
+                .filter(|(k, h)| k.0 == Kind::Section && **h != How::Added)
+                .map(|(k, _)| *k)
+                .collect();
+            let wanted: Vec<&Key> = deleted.iter().chain(&sections).copied().collect();
+            let before = self.values_at_bases(&bases, &b, &wanted)?;
             let added: Vec<(&Key, (f64, f64))> = hows
                 .iter()
                 .filter(|(k, h)| k.0 == Kind::Structure && **h == How::Added)
                 .filter_map(|(k, _)| Some((*k, position(&objects.get(*k)?.value)?)))
                 .collect();
-            let sections_before = |old: &str| -> Vec<String> {
-                hows.keys()
-                    .filter(|k| k.0 == Kind::Section)
-                    .filter(|k| before.get(*k).is_some_and(|v| section_names(v, old)))
-                    .map(|k| k.1.clone())
-                    .collect()
-            };
-            for d in deleted {
-                let Some(p) = before.get(d).and_then(position) else {
+            let mut by_cell: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+            for (i, (_, q)) in added.iter().enumerate() {
+                by_cell.entry(cell(q.0, q.1)).or_default().push(i);
+            }
+            // Every pair nearer than 1 m: (distance, deleted, added).
+            let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
+            for (j, d) in deleted.iter().enumerate() {
+                let Some(p) = before.get(*d).and_then(position) else {
                     continue;
                 };
-                for (n, q) in &added {
-                    let dist = (p.0 - q.0).hypot(p.1 - q.1);
-                    if dist >= NEAR_M {
-                        continue;
+                let (cx, cy) = cell(p.0, p.1);
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        for &i in by_cell.get(&(cx + dx, cy + dy)).into_iter().flatten() {
+                            let q = added[i].1;
+                            let dist = (p.0 - q.0).hypot(p.1 - q.1);
+                            if dist < NEAR_M {
+                                pairs.push((dist, j, i));
+                            }
+                        }
                     }
-                    let took: Vec<String> = sections_before(&d.1)
-                        .into_iter()
-                        .filter(|s| {
-                            objects
-                                .get(&(Kind::Section, s.clone()))
-                                .is_some_and(|o| section_names(&o.value, &n.1))
-                        })
-                        .collect();
-                    if took.is_empty() {
-                        continue;
-                    }
-                    page.replaced.push(Replacement {
-                        old: d.1.clone(),
-                        new: n.1.clone(),
-                        distance: dist,
-                        sections: took,
-                    });
                 }
             }
+            pairs.sort_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
+            let (mut old_taken, mut new_taken) =
+                (vec![false; deleted.len()], vec![false; added.len()]);
+            for (dist, j, i) in pairs {
+                if old_taken[j] || new_taken[i] {
+                    continue;
+                }
+                (old_taken[j], new_taken[i]) = (true, true);
+                let (old, new) = (&deleted[j].1, &added[i].0.1);
+                let took: Vec<String> = sections
+                    .iter()
+                    .filter(|k| before.get(**k).is_some_and(|v| section_names(v, old)))
+                    .filter(|k| {
+                        objects
+                            .get(**k)
+                            .is_some_and(|o| section_names(&o.value, new))
+                    })
+                    .map(|k| k.1.clone())
+                    .collect();
+                page.replaced.push(Replacement {
+                    old: old.clone(),
+                    new: new.clone(),
+                    distance: dist,
+                    sections: took,
+                });
+            }
+            page.replaced.sort_by(|a, b| a.old.cmp(&b.old));
         }
         let replaced_new: BTreeSet<&str> = page.replaced.iter().map(|r| r.new.as_str()).collect();
         let replaced_old: BTreeSet<&str> = page.replaced.iter().map(|r| r.old.as_str()).collect();
@@ -1887,13 +1945,7 @@ impl BranchPage {
             ));
         }
         for r in &self.replaced {
-            h.push_str(&format!(
-                "<p>Structure {} replaced by {} ({:.2} m away; sections {}).</p>\n",
-                esc(&r.old),
-                esc(&r.new),
-                r.distance,
-                esc(&r.sections.join(", "))
-            ));
+            h.push_str(&format!("<p>{}.</p>\n", esc(&r.words())));
         }
         let names = |title: &str, v: &[String]| -> String {
             if v.is_empty() {

@@ -7,7 +7,7 @@
 //! highlighted; Properties says how many; Delete deletes them all in one
 //! command; Escape clears.
 
-use super::session_edits::{click_at, press, synthetic_project};
+use super::session_edits::{click_at, press, synthetic_project, synthetic_project_with};
 use super::*;
 
 /// A click in the plan on structure `id` (the plan centred on it) with
@@ -255,6 +255,97 @@ fn a_path_row_selects_the_whole_path() {
         .collect();
     assert!(want.len() > p1.len(), "{} paths' worth", want.len());
     assert_eq!(got, want);
+}
+
+/// ⤴ on a Sections row selects every span of the section, on a Strings
+/// row every wire point the string holds, on an Alignments row every
+/// point of the alignment (2026-12-12, completing the decision of
+/// 2026-12-11: before, the first span, set or point only).
+#[test]
+fn a_group_row_selects_all_of_it() {
+    use crate::tables::TableKind;
+    // A string hung from T3's first wire point: it holds two (a chain).
+    let model = synthetic_project_with("multi-select-group", |line| {
+        let t3 = line.structures.iter_mut().find(|s| s.id == "T3").unwrap();
+        let w = t3.wire_at_set(1).unwrap().clone();
+        t3.wires.push(ohl_line::WirePoint {
+            label: "W9".into(),
+            position: [w.position[0], w.position[1], w.position[2] - 1.0],
+            set: Some(9),
+            ..Default::default()
+        });
+        t3.strings.push(ohl_line::InsulatorString {
+            label: "S9".into(),
+            top: w.label.clone(),
+            wire: "W9".into(),
+            length: 1.0,
+            ..Default::default()
+        });
+    });
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    h.state_mut().show_tab(crate::app::Tab::Plan);
+    h.run();
+    let line = h.state_mut().ready().unwrap().model.line.clone();
+    // Each table's first row with more than one, what it should select.
+    let section = line.sections.iter().find(|s| s.points.len() > 2).unwrap();
+    let spans: Vec<Selection> = (0..section.points.len() - 1)
+        .map(|span| Selection::Span {
+            section: section.id.clone(),
+            span,
+        })
+        .collect();
+    let (string_key, wire_points) = line
+        .structures
+        .iter()
+        .flat_map(|s| {
+            s.strings.iter().map(move |x| {
+                let sets: Vec<Selection> = s
+                    .component(&x.wire)
+                    .wires
+                    .iter()
+                    .filter_map(|&i| s.wires[i].set)
+                    .map(|set| Selection::Attachment {
+                        structure: s.id.clone(),
+                        set,
+                    })
+                    .collect();
+                (format!("{}\t{}", s.id, x.label), sets)
+            })
+        })
+        .find(|(_, sets)| sets.len() > 1)
+        .expect("a string holding two wire points");
+    let alignment = line.alignments.iter().find(|a| a.points.len() > 1).unwrap();
+    let points: Vec<Selection> = alignment
+        .points
+        .iter()
+        .map(|p| Selection::AlignmentPoint { id: p.clone() })
+        .collect();
+    for (kind, key, want) in [
+        (TableKind::Sections, section.id.clone(), spans),
+        (TableKind::Strings, string_key, wire_points),
+        (TableKind::Alignments, alignment.id.clone(), points),
+    ] {
+        let n = {
+            let r = h.state_mut().ready().unwrap();
+            r.go_to(Selection::None);
+            kind.rows(&r.model, r.case)
+                .iter()
+                .position(|row| row.key == key)
+                .unwrap()
+        };
+        h.state_mut()
+            .dock()
+            .push_to_focused_leaf(crate::app::Tab::Table(kind));
+        h.run();
+        h.get_all_by_label("⤴").nth(n).unwrap().click();
+        h.run();
+        let (s, mut also) = selected(&mut h);
+        also.insert(0, s);
+        assert_eq!(also, want, "{kind:?}");
+    }
 }
 
 /// Delete selected with several: one command for all (one undo brings

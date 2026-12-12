@@ -16,8 +16,9 @@
 //!   *4 Model* ([`model_section`], folded).
 //! - [`ResultTable`]: the verdict banner ([`verdict`]), a toolbar (*Only
 //!   violations*, on by default; *Search*; *Group by*; *Export CSV…*),
-//!   columns sorted by a click on their header, units in brackets in the
-//!   headers, a row clicked returned to the window (it selects the object
+//!   columns sorted by a click on their header and widened by dragging
+//!   its right border ([`ohl_ui::rows::Table::resizable`]), units in
+//!   brackets in the headers, a row clicked returned to the window (it selects the object
 //!   and draws the finding's weather case, [`crate::result_case`]).
 //! - [`run_footer`]: Run, Stop (every check), the progress and the time
 //!   left, "Before Run: …" when Run is grey, the scope in one line, then
@@ -1755,7 +1756,8 @@ impl<'a> ResultTable<'a> {
             .max_height(height)
             .show(ui, |ui| {
                 let mut table = crate::rows_in_view::Table::new(ui, self.id, self.cols.len())
-                    .spacing(help::GRID_SPACING[0], help::GRID_SPACING[1]);
+                    .spacing(help::GRID_SPACING[0], help::GRID_SPACING[1])
+                    .resizable(ui, self.id);
                 table.header_cells(ui, |c| {
                     for (k, col) in self.cols.iter().enumerate() {
                         c.cell(|ui| {
@@ -1775,9 +1777,14 @@ impl<'a> ResultTable<'a> {
                                     ui.label(egui::RichText::new(arrow).small());
                                 }
                                 let tip = if col.tip.is_empty() {
-                                    "Click to sort by this column (again: the other way)".to_owned()
+                                    format!(
+                                        "Click to sort by this column (again: the other way){WIDEN}"
+                                    )
                                 } else {
-                                    format!("{} — click to sort (again: the other way)", col.tip)
+                                    format!(
+                                        "{} — click to sort (again: the other way){WIDEN}",
+                                        col.tip
+                                    )
                                 };
                                 r.on_hover_text(tip)
                             };
@@ -1841,6 +1848,10 @@ impl<'a> ResultTable<'a> {
         clicked
     }
 }
+
+/// A result table's header tip, said last: its columns are widened by
+/// hand (2026-12-12, as the tables' since 2026-12-11).
+const WIDEN: &str = "; drag its right border to widen or narrow it (double-click: its own width)";
 
 /// `add` right-aligned in its cell (a number column).
 fn num<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -2281,6 +2292,92 @@ mod tests {
         h.get_by_label("S2 span 1").click();
         h.run();
         assert_eq!(*h.state(), Some(2));
+    }
+
+    /// Presses or releases the primary button at `at`.
+    fn button(h: &mut Harness<'_, Option<usize>>, at: egui::Pos2, pressed: bool) {
+        h.input_mut().events.extend([
+            egui::Event::PointerMoved(at),
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+        h.step();
+    }
+
+    /// A result list's column widened by hand, as the tables' (2026-12-12,
+    /// completing the decision of 2026-12-11): its header's right border
+    /// dragged moves the next column; narrowed below its text, the cells
+    /// clipped at the least width; double-clicked, its own width again;
+    /// the widths kept per list in the persisted memory.
+    #[test]
+    fn a_result_column_is_widened_by_dragging_its_border() {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(600.0, 400.0))
+            .build_ui_state(table, None);
+        h.run();
+        let heads = |h: &Harness<'_, Option<usize>>| {
+            (
+                h.get_by_label("Span").rect(),
+                h.get_by_label("Found [m]").rect(),
+            )
+        };
+        let hand = |h: &Harness<'_, Option<usize>>| ohl_ui::rows::hand_widths(&h.ctx, "test-table");
+        let (span, found) = heads(&h);
+        assert!(hand(&h).is_empty());
+        // The border: half a gap left of the next column (its header as
+        // wide as it).
+        let gap = help::GRID_SPACING[0];
+        let own = found.left() - gap - span.left();
+        let edge = |h: &Harness<'_, Option<usize>>| {
+            let (span, found) = heads(h);
+            egui::pos2(found.left() - gap / 2.0, span.center().y)
+        };
+        let at = edge(&h);
+        button(&mut h, at, true);
+        for k in 1..=3 {
+            h.input_mut().events.push(egui::Event::PointerMoved(
+                at + egui::vec2(20.0 * k as f32, 0.0),
+            ));
+            h.step();
+        }
+        button(&mut h, at + egui::vec2(60.0, 0.0), false);
+        h.run();
+        let w = hand(&h)[&0];
+        assert!((w - own - 60.0).abs() < 1.0, "{w} after {own}");
+        let (_, found2) = heads(&h);
+        assert!((found2.left() - found.left() - 60.0).abs() < 1.5);
+        // Far to the left: the least width, the cells clipped.
+        let at = edge(&h);
+        button(&mut h, at, true);
+        h.input_mut()
+            .events
+            .push(egui::Event::PointerMoved(at - egui::vec2(400.0, 0.0)));
+        h.step();
+        button(&mut h, at - egui::vec2(400.0, 0.0), false);
+        h.run();
+        assert_eq!(hand(&h)[&0], ohl_ui::rows::MIN_COLUMN_WIDTH);
+        let (span3, found3) = heads(&h);
+        assert!((found3.left() - span3.left() - ohl_ui::rows::MIN_COLUMN_WIDTH - gap).abs() < 1.5);
+        // Double-clicked (both clicks in one frame: the harness's frames
+        // are further apart than a double-click): its own width.
+        let at = edge(&h);
+        h.input_mut().events.push(egui::Event::PointerMoved(at));
+        for pressed in [true, false, true, false] {
+            h.input_mut().events.push(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        h.run();
+        assert!(hand(&h).is_empty());
+        let (_, found4) = heads(&h);
+        assert!((found4.left() - found.left()).abs() < 1.5);
     }
 
     /// Rows of three rules, for the kept-rows tests: `shift` moves the

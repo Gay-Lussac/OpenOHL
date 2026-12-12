@@ -233,8 +233,13 @@ desktop app's Project lines window), commit, then:
   in*), its **merge groups** and its **overlaps** with the other open
   branches: the same object changed by both, an object one deletes that
   the other's changed objects name, structures each added within 1 m of
-  each other. Overlaps are told, never blocking: whoever merges second
-  brings in and settles.
+  each other. An object **both added** under one id (two imports give
+  their new objects the same fresh ids) is the same object only at one
+  place — structures and points within 1 m, sections and jumpers on the
+  same structures; elsewhere they are two objects and no overlap
+  (2026-12-12; an object without a place, a spacer for one, is told).
+  Overlaps are told, never blocking: whoever merges second brings in and
+  settles.
 - **merge** (from the main line, its changes committed) merges the branch
   into the mains three-way, route by route — base: the branch's start on
   the route, ours: the route's main now, theirs: the branch — and writes
@@ -301,9 +306,12 @@ ohl project branch-summary example.ohl works-a --impact --temperature 40
   branch is next worked on), *changed by the branch* (as it was until
   brought in), *merged already*.
 - **Objects** added, changed, deleted and **replaced**, by kind; a
-  replacement is a new structure within 1 m of one the branch deleted
-  that the deleted one's sections now name (a rule of the page, not of
-  the file). An object only joining or leaving a route (an alignment
+  replacement is a new structure within 1 m of one the branch deleted, by
+  place alone (2026-12-12: a tower replaced in place by an import, its
+  sections made again under new ids, is a replacement, not a deletion and
+  an addition), each deleted one paired once with the nearest; its line
+  names the sections that named the old one and name the new one, if any
+  (a rule of the page, not of the file). An object only joining or leaving a route (an alignment
   moved near it) is not counted as changed; the route is (merge groups,
   routes reached).
 - **Wires and loads**: the sections whose wire changes (changed, or
@@ -317,7 +325,8 @@ ohl project branch-summary example.ohl works-a --impact --temperature 40
   several routes, the routes it reaches and whether their review is
   needed (a route the branch does not cover); each circuit changed or
   with sections changed, with its routes.
-- **Overlaps** with the other open branches: the same object changed, an
+- **Overlaps** with the other open branches: the same object changed (an
+  object both added under one id only where both lie at one place), an
   object one deletes that the other's changed objects name, structures
   each added within 1 m. Told, never blocking.
 - **Checks** (`--checks`, worked out when asked): each performed check

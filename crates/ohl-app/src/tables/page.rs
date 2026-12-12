@@ -277,6 +277,10 @@ pub struct TablePage {
     /// The columns hidden by hand (their keys), read from the app's
     /// memory on the first frame ([`HiddenColumns`]).
     hidden: Option<HiddenColumns>,
+    /// **String builder on**'s assemblies (Insulator assemblies, String
+    /// shapes): the search typed and the list.
+    pub builder_search: String,
+    builder_list: crate::string_builder::AssemblyList,
 }
 
 /// The columns hidden in a table (their keys; decided 2026-12-11, the
@@ -303,8 +307,8 @@ pub(crate) fn hidden_columns(ctx: &egui::Context, kind: TableKind) -> HiddenColu
 /// Nothing but the drawing reads them.
 pub(crate) type ColumnWidths = BTreeMap<String, f32>;
 
-/// The narrowest a column is dragged to, px.
-pub(crate) const MIN_COLUMN_WIDTH: f32 = 24.0;
+// The narrowest a column is dragged to, as the check windows' lists.
+pub(crate) use ohl_ui::rows::MIN_COLUMN_WIDTH;
 
 /// Where a table kind's [`ColumnWidths`] are kept in the app's memory.
 fn widths_id(kind: TableKind) -> egui::Id {
@@ -741,6 +745,7 @@ impl TablePage {
         route_note(ui, kind, model, self.left_out);
         stale_note(ui, kind, model);
         self.toolbar_ui(ui, &cx, &mut asks, &rows);
+        self.string_builder_ui(ui, kind, model, &mut asks);
         self.paste_ui(ui, &cx, &rows);
         self.confirm_ui(ui, &mut asks);
         weather_cases_note(ui, kind, model);
@@ -819,8 +824,51 @@ impl TablePage {
         action
     }
 
+    /// The String builder on an assembly (2026-10-31: the shapes built in
+    /// a window of their own, with a preview), from the Insulator
+    /// assemblies and String shapes tables: a row of its own under the
+    /// bar (the bar is wider than the page; a drop-down at its end was
+    /// cut off), its picker the String builder's own search (2026-12-12:
+    /// the line's assemblies first, the others by search, greyed).
+    fn string_builder_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        kind: TableKind,
+        model: &Model,
+        asks: &mut Asks,
+    ) {
+        if !matches!(kind, TableKind::StringShapes | TableKind::Insulators) {
+            return;
+        }
+        let Some((_, library)) = model.types.as_ref() else {
+            return;
+        };
+        let listed = self.builder_list.entries(model, library);
+        let entries: Vec<crate::pick_list::Entry> = listed.iter().map(|(_, e)| e.clone()).collect();
+        ui.horizontal(|ui| {
+            ui.label("String builder on").on_hover_text(
+                "An assembly's shapes in the String builder: presets, common fittings, a \
+                 grading ring (torus), each field explained, a preview",
+            );
+            if let Some(k) = crate::pick_list::picker(
+                ui,
+                ("table-string-builder", kind.key()),
+                &mut self.builder_search,
+                crate::pick_list::Words {
+                    one: "assembly",
+                    many: "assemblies",
+                },
+                &entries,
+                None,
+                "an assembly…",
+            ) {
+                asks.action = Some(TableAction::StringBuilder(listed[k].0.clone()));
+            }
+        });
+    }
+
     /// The bar above the table: the filter, Add row, Apply, Revert, the
-    /// number of rows, the String builder's menu.
+    /// number of rows, Columns, Copy, Paste….
     fn toolbar_ui(&mut self, ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, rows: &[Row]) {
         let Table {
             kind,
@@ -976,25 +1024,6 @@ impl TablePage {
                         false,
                     ));
                 }
-            }
-            // The String builder on an assembly (2026-10-31): the shapes
-            // built in a window of their own, with a preview.
-            if matches!(kind, TableKind::StringShapes | TableKind::Insulators)
-                && let Some((_, library)) = model.types.as_ref()
-            {
-                ui.separator();
-                ui.menu_button("String builder…", |ui| {
-                    for a in library.iter() {
-                        if ui.button(format!("{} — {}", a.id, a.name)).clicked() {
-                            asks.action = Some(TableAction::StringBuilder(a.id.clone()));
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(
-                    "An assembly's shapes in the String builder: presets, common fittings, a \
-                     grading ring (torus), each field explained, a preview",
-                );
             }
             if !editable {
                 ui.label(egui::RichText::new("read-only").small().weak());

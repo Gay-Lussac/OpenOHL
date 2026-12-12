@@ -338,6 +338,26 @@ fn tables_rendered_for_review() {
         )
         .unwrap();
         std::fs::write(dir.join(format!("{key}-controls.txt")), controls(&h, rect)).unwrap();
+        // A section's ⤴ clicked: the whole section selected, the table
+        // closed to show the views (2026-12-12).
+        if kind == TableKind::Sections {
+            h.get_all_by_label("⤴").next().unwrap().click();
+            h.run();
+            let dock = h.state_mut().dock();
+            let tab = dock.find_tab(&Tab::Table(kind)).unwrap();
+            dock.remove_tab(tab);
+            h.run_steps(8);
+            h.event(egui::Event::PointerGone);
+            h.run_steps(2);
+            let image = h.render().unwrap();
+            crate::write_png(
+                &dir.join("sections-go-to.png"),
+                image.width(),
+                image.height(),
+                image.as_raw(),
+            )
+            .unwrap();
+        }
         // The Structures table's Columns menu open, Type unticked
         // (shown again after the picture).
         if kind == TableKind::Structures {
