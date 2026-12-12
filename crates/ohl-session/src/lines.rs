@@ -1043,8 +1043,32 @@ impl Session {
             )));
         }
         let reviews = self.ref_deletion(name)?.reviews;
+        // O17's C4: a branch over routes goes with its line (its record
+        // would name a line no longer there) — not one another branch is
+        // made from (a stage of it).
+        let mut route_branches = self.route_branches()?;
+        if let Some((stage, _)) = route_branches
+            .iter()
+            .find(|(_, b)| b.parent.as_deref() == Some(name))
+        {
+            return Err(refused(format!(
+                "branch \"{stage}\" is made from \"{name}\": delete it first"
+            )));
+        }
+        let route_branch = route_branches.remove(name).is_some();
         let tx = crate::Step::begin(&*self.conn)?;
         tx.delete_line(name)?;
+        if route_branch {
+            let key = crate::route_branches::ROUTE_BRANCHES_KEY;
+            if route_branches.is_empty() {
+                tx.delete_meta(key)?;
+            } else {
+                tx.set_meta(
+                    key,
+                    &serde_json::to_string(&route_branches).expect("serialises"),
+                )?;
+            }
+        }
         for id in reviews {
             tx.set_review_state(id, "closed")?;
         }

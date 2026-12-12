@@ -72,6 +72,17 @@ with it as context, read-only (the notes say how many): so each structure
 of the working set carries all its wires, and its sections solve as they
 do on the whole line ([ADR-0013](../adr/0013-country-server.md)).
 
+**The routes it meets** (2026-12-12, built, in active development, not
+approved yet): every section of another route within the network's
+**perimeter** — 100 m by default (a network admin's setting
+`perimeter_m`, [on the command line](network-commands.md#operations-phase-13))
+— of your structures and spans comes too, whole and read-only, with
+what solving it reads: where your route crosses or runs beside another,
+that route's section is there in full, beyond the meeting point, solved
+under its own route's parameters. A note says how many sections and
+which routes were met. If you may not see all of them, none comes (the
+note says how many objects were left out, never which).
+
 **What is kept, and what can be lost**: the working set is written to a
 file of OHL-Design's own folder of joined projects (one per server
 address, user name and line), **replaced each time a working set of that
@@ -180,6 +191,24 @@ branch over your working set:
 [Offline working sets](server.md#offline-working-sets-phase-12-in-active-development)
 (in OHL-Design: Versions › Offline copy, [Offline working
 sets in OHL-Design](offline-working-set.md); or on the command line).
+
+**Chosen routes, and the work back as branches** (2026-12-12, built, in
+active development, not approved yet): `ohl network export-routes`
+writes chosen routes whole, with the routes they meet within the
+perimeter read-only, and records the export with the routes' revisions.
+Work on the file in OHL-Design as on any project — on main or on
+project lines of your own — then `ohl network import-branches` brings
+each project line changed back as a **new branch over those routes**,
+named after the file and the project line (`work-main`,
+`work-phase-2`), from the state you exported; its page shows *What this
+branch changes* against main, and it is submitted, approved and merged
+as any branch over routes. Objects you added under an id the model
+already has are renamed (`BRANCH-id`); library files and read-only
+objects you changed are left out; each is listed. A line brought back
+already is refused (its branch named); commit more and bring it back
+again for a further branch ([on the command
+line](network-commands.md#offline-working-sets-phase-12)). OHL-Design's
+Offline working set window brings such a file back later.
 
 ## What is not there yet
 

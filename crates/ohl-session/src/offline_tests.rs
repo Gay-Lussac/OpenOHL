@@ -59,6 +59,8 @@ fn exported(name: &str) -> (PathBuf, Session, OfflineMeta, String) {
         left_out: Default::default(),
         neighbour_lines: 0,
         neighbour_sections: 0,
+        route_revisions: Default::default(),
+        perimeter_m: 0.0,
     };
     let path = d.join("offline.ohl");
     let (summary, offline, tree) = Session::write_offline(

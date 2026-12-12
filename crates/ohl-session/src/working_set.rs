@@ -32,7 +32,19 @@
 //!   (another route's section ending at a jumper, a structure's routes);
 //!   the routes it is on with their alignments and points (the stations
 //!   need them: a point tied to a structure brings that structure too);
-//!   the line's settings and library files.
+//!   the line's settings and library files;
+//! - the **perimeter** (O17's C4, the one country-wide model's item 6;
+//!   decided 2026-12-09: "in a perimeter of at least 100m (variable value)
+//!   and minimum one full section"): every other section with a span
+//!   within [`PERIMETER_M`] (a network's setting, never less) of a span or
+//!   structure of the working set, **whole** (a section runs from tension
+//!   structure to tension structure: the full section beyond a meeting
+//!   point), with what solving it reads — a crossing's or a parallel's
+//!   wires solved whole beside the working set. Read-only in the replica,
+//!   listed apart ([`Extent::near`]) so that a server may leave it out
+//!   when its user may not see all of it; the routes the context meets are
+//!   named ([`ExtentSummary::met`]), each with its own parameters (its
+//!   route object).
 //!
 //! **The replica** is written by [`Session::write_working_set`]: the rows
 //! of the extent as the server holds them (their JSON and their places,
@@ -63,6 +75,12 @@ use crate::{Applied, Command, Kind, Role, Session, SessionError, refused};
 /// The `ols_meta` key of a replica holding its picks and its name (JSON,
 /// [`WorkingSetSpec`]).
 pub const WORKING_SET_KEY: &str = "network.working_set";
+
+/// The perimeter around a working set within which other routes' sections
+/// are taken in read-only, m: the default and the least a network may set
+/// (O17's C4; "at least 100m (variable value)" read as both, decided
+/// 2026-12-09).
+pub const PERIMETER_M: f64 = 100.0;
 
 /// A pick of a working set (decided 2026-11-16).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -175,6 +193,16 @@ pub struct ExtentSummary {
     pub spacers: usize,
     /// Objects of the context (read-only in the replica).
     pub context: usize,
+    /// The perimeter the context was taken within, m (0: none).
+    #[serde(default)]
+    pub perimeter_m: f64,
+    /// Sections taken in by the perimeter alone (whole, read-only).
+    #[serde(default)]
+    pub perimeter_sections: usize,
+    /// The routes the context meets that were not picked (read-only, each
+    /// on its own parameters).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<String>,
     /// The working set's structures' bounds in plan (x0, y0, x1, y1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bounds: Option<[f64; 4]>,
@@ -191,6 +219,9 @@ pub struct Extent {
     /// What the replica holds: the working set, its context, the line's
     /// settings and its library files.
     pub keep: BTreeSet<(Kind, String)>,
+    /// The objects of `keep` that are there only by the perimeter (other
+    /// routes' sections within it and what solving them reads).
+    pub near: BTreeSet<(Kind, String)>,
     /// In numbers.
     pub summary: ExtentSummary,
 }
@@ -324,6 +355,106 @@ fn segment_in(poly: &[[f64; 2]], a: [f64; 2], b: [f64; 2]) -> bool {
     (0..n).any(|i| touch_or_cross(a, b, poly[i], poly[(i + 1) % n]))
 }
 
+/// The distance in plan from point `p` to segment `a`–`b`.
+fn point_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
+}
+
+/// The distance in plan between segments `a`–`b` and `c`–`d` (0 where
+/// they cross or touch).
+fn segment_distance(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> f64 {
+    if touch_or_cross(a, b, c, d) {
+        return 0.0;
+    }
+    point_segment(a, c, d)
+        .min(point_segment(b, c, d))
+        .min(point_segment(c, a, b))
+        .min(point_segment(d, a, b))
+}
+
+/// The sections with a span within `perimeter` m of a span of `sections`
+/// or of a structure of `structures` (in plan), other than those and those
+/// `held` already: whole sections, by id (O17's C4).
+fn sections_within(
+    cands: &crate::places::Candidates<'_>,
+    index: &ohl_line::index::LineIndex,
+    line: &ohl_line::Line,
+    sections: &BTreeSet<String>,
+    structures: &BTreeSet<String>,
+    perimeter: f64,
+    held: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    let position = |id: &str| index.structure(line, id).map(|s| xy(&s.position));
+    let spans_of = |id: &str| -> Vec<([f64; 2], [f64; 2])> {
+        let Some(s) = index.section(line, id) else {
+            return Vec::new();
+        };
+        let pts: Vec<Option<[f64; 2]>> = s.points.iter().map(|p| position(&p.structure)).collect();
+        pts.windows(2)
+            .filter_map(|w| Some((w[0]?, w[1]?)))
+            .collect()
+    };
+    // The working set's segments (a lone structure: a point), one group
+    // per section or structure: each group asks the place index once.
+    let mut groups: Vec<Vec<([f64; 2], [f64; 2])>> = sections
+        .iter()
+        .map(|id| spans_of(id))
+        .filter(|v| !v.is_empty())
+        .collect();
+    groups.extend(
+        structures
+            .iter()
+            .filter_map(|id| position(id))
+            .map(|p| vec![(p, p)]),
+    );
+    let mut found: BTreeSet<String> = BTreeSet::new();
+    for group in &groups {
+        let mut b = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for (p, q) in group {
+            b = [
+                b[0].min(p[0]).min(q[0]),
+                b[1].min(p[1]).min(q[1]),
+                b[2].max(p[0]).max(q[0]),
+                b[3].max(p[1]).max(q[1]),
+            ];
+        }
+        for id in cands.sections_near(b, perimeter) {
+            if sections.contains(&id) || found.contains(&id) || held(&id) {
+                continue;
+            }
+            let near = spans_of(&id).iter().any(|(c, d)| {
+                group.iter().any(|(a, b)| {
+                    // Bounds first: boxes farther apart than the
+                    // perimeter are not near.
+                    let gap_x =
+                        (a[0].min(b[0]) - c[0].max(d[0])).max(c[0].min(d[0]) - a[0].max(b[0]));
+                    let gap_y =
+                        (a[1].min(b[1]) - c[1].max(d[1])).max(c[1].min(d[1]) - a[1].max(b[1]));
+                    gap_x <= perimeter
+                        && gap_y <= perimeter
+                        && segment_distance(*a, *b, *c, *d) <= perimeter
+                })
+            });
+            if near {
+                found.insert(id);
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
 fn xy(p: &[f64; 3]) -> [f64; 2] {
     [p[0], p[1]]
 }
@@ -345,7 +476,17 @@ impl Session {
     /// index and the alignments' grid), then what the picks touch; a few
     /// milliseconds for a line of a few hundred structures.
     pub fn pick_extent(&mut self, picks: &[Pick]) -> Result<Extent, SessionError> {
-        self.extent(picks, true)
+        self.extent(picks, true, PERIMETER_M)
+    }
+
+    /// [`Self::pick_extent`] with the perimeter `perimeter` m (a
+    /// network's setting; 0: none — the context only).
+    pub fn pick_extent_within(
+        &mut self,
+        picks: &[Pick],
+        perimeter: f64,
+    ) -> Result<Extent, SessionError> {
+        self.extent(picks, true, perimeter)
     }
 
     /// The working set of `picks` worked out again after the model
@@ -354,10 +495,25 @@ impl Session {
     /// said in the notes, and a working set left empty is empty (the
     /// replica then holds its context only) — never refused.
     pub fn extent_of(&mut self, picks: &[Pick]) -> Extent {
-        self.extent(picks, false).unwrap_or_default()
+        self.extent(picks, false, PERIMETER_M).unwrap_or_default()
     }
 
-    fn extent(&mut self, picks: &[Pick], strict: bool) -> Result<Extent, SessionError> {
+    /// [`Self::extent_of`] with the perimeter `perimeter` m (0: none).
+    pub fn extent_within(&mut self, picks: &[Pick], perimeter: f64) -> Extent {
+        self.extent(picks, false, perimeter).unwrap_or_default()
+    }
+
+    fn extent(
+        &mut self,
+        picks: &[Pick],
+        strict: bool,
+        perimeter: f64,
+    ) -> Result<Extent, SessionError> {
+        let perimeter = if perimeter.is_finite() {
+            perimeter.max(0.0)
+        } else {
+            0.0
+        };
         if picks.is_empty() && strict {
             return Err(refused(
                 "pick at least one route, a part of a route or an area",
@@ -637,24 +793,72 @@ impl Session {
             }
         }
         let mut keep_of: BTreeSet<(Of, String)> = BTreeSet::new();
-        while let Some((of, id)) = queue.pop() {
-            if index.position(of, &id).is_none() || !keep_of.insert((of, id.clone())) {
-                continue;
-            }
-            let Some(item) = index.get(line, of, &id) else {
-                continue;
-            };
-            for t in item.targets() {
-                let (of, id) = match t {
-                    ohl_line::index::Target::Object(of, id) => (of, id),
-                    ohl_line::index::Target::Point(structure, _) => (Of::Structure, structure),
-                };
-                if !keep_of.contains(&(of, id.clone())) {
-                    queue.push((of, id));
+        let close = |queue: &mut Vec<(Of, String)>, keep_of: &mut BTreeSet<(Of, String)>| {
+            while let Some((of, id)) = queue.pop() {
+                if index.position(of, &id).is_none() || !keep_of.insert((of, id.clone())) {
+                    continue;
                 }
+                let Some(item) = index.get(line, of, &id) else {
+                    continue;
+                };
+                for t in item.targets() {
+                    let (of, id) = match t {
+                        ohl_line::index::Target::Object(of, id) => (of, id),
+                        ohl_line::index::Target::Point(structure, _) => (Of::Structure, structure),
+                    };
+                    if !keep_of.contains(&(of, id.clone())) {
+                        queue.push((of, id));
+                    }
+                }
+            }
+        };
+        close(&mut queue, &mut keep_of);
+        // The perimeter (C4): other sections with a span within it of the
+        // working set's spans and structures, whole, with what solving
+        // them reads — after the context, so that what they add is known.
+        let mut perimeter_sections = 0usize;
+        let mut near_of: BTreeSet<(Of, String)> = BTreeSet::new();
+        if perimeter > 0.0 {
+            // The working set's own sections and structures (a whole
+            // route's are in `wanted` only).
+            let of = |kind: Kind| -> BTreeSet<String> {
+                wanted
+                    .iter()
+                    .filter(|(k, _)| *k == kind)
+                    .map(|(_, id)| id.clone())
+                    .collect()
+            };
+            let found = sections_within(
+                &cands,
+                index,
+                line,
+                &of(Kind::Section),
+                &of(Kind::Structure),
+                perimeter,
+                &|id: &str| keep_of.contains(&(Of::Section, id.to_owned())),
+            );
+            perimeter_sections = found.len();
+            if !found.is_empty() {
+                let before = keep_of.clone();
+                let mut queue: Vec<(Of, String)> =
+                    found.iter().map(|id| (Of::Section, id.clone())).collect();
+                queue.extend(crate::interest::solve_reads(
+                    line,
+                    index,
+                    &[],
+                    &found,
+                    &[],
+                    crate::interest::SOLVE_NEAR,
+                ));
+                close(&mut queue, &mut keep_of);
+                near_of = keep_of.difference(&before).cloned().collect();
             }
         }
         let mut keep: BTreeSet<(Kind, String)> = keep_of
+            .iter()
+            .map(|(of, id)| (kind_of(*of), id.clone()))
+            .collect();
+        let near: BTreeSet<(Kind, String)> = near_of
             .iter()
             .map(|(of, id)| (kind_of(*of), id.clone()))
             .collect();
@@ -699,6 +903,13 @@ impl Session {
         }
         summary.bounds = bounds;
         summary.context = keep.len() - wanted.len();
+        summary.perimeter_m = perimeter;
+        summary.perimeter_sections = perimeter_sections;
+        summary.met = keep
+            .iter()
+            .filter(|(k, id)| *k == Kind::Route && !routes.contains(id))
+            .map(|(_, id)| id.clone())
+            .collect();
         for r in &routes {
             let ours: Vec<&String> = wanted
                 .iter()
@@ -738,11 +949,52 @@ impl Session {
             }
             summary.routes.push(e);
         }
+        if perimeter_sections > 0 {
+            notes.push(format!(
+                "{perimeter_sections} section(s) of other routes within {perimeter:.0} m taken in \
+                 whole, read-only, with what solving them reads"
+            ));
+        }
         summary.notes = notes;
         Ok(Extent {
             wanted,
             keep,
+            near,
             summary,
+        })
+    }
+
+    /// Whether a change of `changed` may bring an object into the
+    /// perimeter `bounds` (x0, y0, x1, y1: a working set's bounds grown by
+    /// its perimeter, [`ExtentSummary::perimeter_m`]): a structure changed
+    /// now inside them, or a section changed with a structure within them
+    /// grown by the longest span (O17's C4: a section of a route the
+    /// working set did not meet yet, moved near it).
+    pub fn changes_near(&mut self, changed: &BTreeSet<(Kind, String)>, bounds: [f64; 4]) -> bool {
+        self.line_index();
+        if !self.whole_scan {
+            self.ensure_places();
+        }
+        let longest = match self.places.as_ref().filter(|_| !self.whole_scan) {
+            Some(p) => p.longest(),
+            None => f64::INFINITY,
+        };
+        let index = self.index.as_ref().expect("made above");
+        let line = &self.line;
+        let within = |id: &str, grow: f64| {
+            index.structure(line, id).is_some_and(|s| {
+                s.position[0] >= bounds[0] - grow
+                    && s.position[0] <= bounds[2] + grow
+                    && s.position[1] >= bounds[1] - grow
+                    && s.position[1] <= bounds[3] + grow
+            })
+        };
+        changed.iter().any(|(k, id)| match k {
+            Kind::Structure => within(id, 0.0),
+            Kind::Section => index
+                .section(line, id)
+                .is_some_and(|s| s.points.iter().any(|p| within(&p.structure, longest + 1.0))),
+            _ => false,
         })
     }
 

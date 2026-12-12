@@ -97,6 +97,53 @@ pub enum NetworkCommand {
         #[arg(long)]
         user: String,
     },
+    /// Export chosen routes as a standalone project file (O17's C4): the
+    /// routes whole and editable, what they meet within the network's
+    /// perimeter (`perimeter_m`, 100 m by default) and the checks' reach
+    /// read-only, filtered by the user's rights, the export recorded with
+    /// its routes' revisions and audited; its work comes back with
+    /// `import-branches`. Hosts the network in this process (refused while
+    /// its server runs).
+    ExportRoutes {
+        /// The line (model).
+        #[arg(long)]
+        line: String,
+        /// A route exported (repeatable).
+        #[arg(long = "route", required = true)]
+        routes: Vec<String>,
+        /// The checks' reach the neighbours are taken within, m (default
+        /// the field distance, 500 m; at most 10 000; never less than the
+        /// perimeter).
+        #[arg(long)]
+        reach: Option<f64>,
+        /// Project file to write (must not exist).
+        out: PathBuf,
+        /// Database (default: OHL_DATABASE_URL).
+        #[arg(long)]
+        database: Option<String>,
+        /// Who exports (the work comes back from them).
+        #[arg(long)]
+        user: String,
+    },
+    /// Bring an exported file's work back as new branches over its routes
+    /// (O17's C4): one branch per project line of the file
+    /// (FILE-PROJECTLINE), each from the export's base, compared with main
+    /// by its page (What this branch changes), never merged; ids clashing
+    /// with the model renamed BRANCH-id, library files and read-only
+    /// objects changed left out, each listed; a line not coming from a
+    /// recorded export of this network, or brought back already, refused.
+    /// Hosts the network in this process (refused while its server runs).
+    ImportBranches {
+        /// The exported project file (an offline working set or an export
+        /// of chosen routes).
+        file: PathBuf,
+        /// Database (default: OHL_DATABASE_URL).
+        #[arg(long)]
+        database: Option<String>,
+        /// Who brings it back (its exporter).
+        #[arg(long)]
+        user: String,
+    },
     /// The bundle of an offline working set's work (phase 12): the main
     /// line's revisions since the export and only the changes they need
     /// (the bundle format); uncommitted changes refuse it. No database.
@@ -718,6 +765,88 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
                     )
                 }
             );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+            );
+            Ok(())
+        }
+        NetworkCommand::ExportRoutes {
+            line,
+            routes,
+            reach,
+            out,
+            database: db,
+            user,
+        } => {
+            let spec = ohl_session::working_set::WorkingSetSpec {
+                name: String::new(),
+                model: line,
+                picks: routes
+                    .into_iter()
+                    .map(|route| ohl_session::working_set::Pick::Route { route })
+                    .collect(),
+            };
+            let server = crate::network_offline_run::host(&database(db)?)?;
+            let r = crate::network_offline_run::export(&server, &user, spec, reach, &out);
+            server.stop();
+            let r = r?;
+            eprintln!(
+                "export {} of routes {} of line {} written to {} ({:.1} MB, {:.2} s): {} objects \
+                 editable, {} read-only{}",
+                r.number,
+                r.routes.join(", "),
+                r.model,
+                out.display(),
+                r.bytes as f64 / 1e6,
+                r.seconds,
+                r.wanted,
+                r.context,
+                if r.left_out.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "; left out (you may not see them): {} of other lines, {} of this line \
+                         — checks offline say NOT ALL CHECKED",
+                        r.left_out.other_lines, r.left_out.this_line
+                    )
+                }
+            );
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?
+            );
+            Ok(())
+        }
+        NetworkCommand::ImportBranches {
+            file,
+            database: db,
+            user,
+        } => {
+            let server = crate::network_offline_run::host(&database(db)?)?;
+            let r = crate::network_offline_run::branches_back(&server, &user, &file);
+            server.stop();
+            let r = r?;
+            for l in &r.lines {
+                eprintln!(
+                    "{}: {}",
+                    l.line,
+                    match (&l.branch, &l.refused) {
+                        (Some(b), _) => format!(
+                            "branch {b} ({} put, {} deleted, {} renamed, {} library file(s) \
+                             and {} read-only object(s) left out, {} conflict(s) with main)",
+                            l.puts,
+                            l.deletes,
+                            l.renamed.len(),
+                            l.libraries_left_out.len(),
+                            l.read_only_ignored.len(),
+                            l.conflicts.len()
+                        ),
+                        (None, Some(why)) => format!("refused: {why}"),
+                        (None, None) => "nothing committed since the export".to_owned(),
+                    }
+                );
+            }
             println!(
                 "{}",
                 serde_json::to_string_pretty(&r).map_err(|e| e.to_string())?

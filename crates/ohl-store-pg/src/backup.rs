@@ -67,10 +67,23 @@ pub const DEFAULT_MAX_AGE_HOURS: f64 = 24.0;
 
 /// The settings an admin may change (`ohl network setting`): key, what it
 /// is, its check.
-pub const SETTINGS: &[(&str, &str)] = &[(
-    "backup_max_age_hours",
-    "the age of the last backup a schema migration accepts, hours (more than 0, at most 8760)",
-)];
+pub const SETTINGS: &[(&str, &str)] = &[
+    (
+        "backup_max_age_hours",
+        "the age of the last backup a schema migration accepts, hours (more than 0, at most 8760)",
+    ),
+    (
+        "perimeter_m",
+        "the perimeter around a working set or an export within which other routes' sections \
+         are taken in read-only, m (at least 100, the default; at most 10000)",
+    ),
+];
+
+/// The perimeter of working sets and exports (`perimeter_m`, O17's C4):
+/// its least and default value, m.
+pub const PERIMETER_MIN_M: f64 = 100.0;
+/// See [`PERIMETER_MIN_M`]: its largest, m (an export's largest reach).
+pub const PERIMETER_MAX_M: f64 = 10_000.0;
 
 /// A hash of rows (a model's, or the network's own tables').
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -779,6 +792,9 @@ impl Network {
             "backup_max_age_hours" => value
                 .parse::<f64>()
                 .is_ok_and(|h| h.is_finite() && h > 0.0 && h <= 8760.0),
+            "perimeter_m" => value
+                .parse::<f64>()
+                .is_ok_and(|m| (PERIMETER_MIN_M..=PERIMETER_MAX_M).contains(&m)),
             _ => false,
         };
         if !ok {
@@ -801,6 +817,16 @@ impl Network {
             key,
             &format!("{} → {value}", before.as_deref().unwrap_or("(default)")),
         )
+    }
+
+    /// The perimeter of working sets and exports, m (`perimeter_m`; its
+    /// default when not set or not readable as one).
+    pub fn perimeter(&self) -> Result<f64, NetError> {
+        Ok(self
+            .setting("perimeter_m")?
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|m| (PERIMETER_MIN_M..=PERIMETER_MAX_M).contains(m))
+            .unwrap_or(PERIMETER_MIN_M))
     }
 
     /// The last backup recorded (`net_meta` `last_backup`: time, schema,

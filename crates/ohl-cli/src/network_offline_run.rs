@@ -115,6 +115,22 @@ pub fn host(database: &str) -> Result<Server, String> {
     })
 }
 
+/// Brings exported project file `file` back for `user` as branches (O17's
+/// C4).
+pub fn branches_back(
+    server: &Server,
+    user: &str,
+    file: &Path,
+) -> Result<ohl_server::BranchesBack, String> {
+    let v = server.offline(
+        user,
+        OfflineJob::ImportBranches {
+            file: file.to_owned(),
+        },
+    )?;
+    serde_json::from_value(v).map_err(|e| e.to_string())
+}
+
 /// Exports `spec` for `user` into `out`.
 pub fn export(
     server: &Server,
