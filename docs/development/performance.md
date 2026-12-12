@@ -4100,6 +4100,36 @@ time, so the whole country stays usable. A pull of 50 sections (88
 structures): 0.12 s; finding how far a pull goes from a section: about
 80 ms (the line's conductor paths).
 
+## Reports (O34 part 2, 2026-12-12)
+
+The clearance report with its cross-sections and the wires' heights
+above the ground, on the same synthetic country (12 000 pylons, 50 936
+sections, 102 104 spans, the case *everyday*; optimised build, 5
+threads, load average 2 to 4). The ground a corridor TIN: each
+structure's base and four points 150 m off it, no triangle side above
+500 m (60 000 points) — a TIN over the hull of the bases alone holds
+triangles kilometres wide, which the ground clearance check's 5 m
+raster (`checks::GroundMax`) then fills cell by cell for minutes; no
+survey has such triangles.
+
+```bash
+OHL_BENCH_PART=2 cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored --nocapture
+```
+
+| Step | Time |
+|---|---|
+| The wires' heights above the ground (`heights::add_wires`, one ground profile per wire piece, the sections side by side) | 0.66 s for 102 104 spans (0.03 ms per span on one thread); its page 0.15 s, 29 MB |
+| The vertical check, a ground rule of 30 m (every span below: 96 177 findings) | 79 s |
+| … of which the cross-sections kept (`zone_cut::cuts`, the worst 1000) | 0.17 s (0.17 ms each) |
+| The clearance report's rows and page (96 177 rows, 1000 drawings) | 0.49 s, 47 MB |
+| Its shapefiles | 2.5 s, 15 MB |
+
+Two lookups were linear in the sections at first: the rows' and the
+wires' section by id (`Line::section_by_id`, `span_structures`) without
+the line's indexed lookups — the page took 67 s and the wires 8.8 s; both
+now run inside `ohl_line::lookups::indexed`. The window's estimate before
+the first run takes `reports::SECONDS_PER_DRAWING` (0.5 ms per drawing).
+
 ## Reports (O34 part 1, 2026-12-12)
 
 The line summary, the criteria report and the structure heights

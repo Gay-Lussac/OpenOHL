@@ -3,11 +3,16 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Structure heights (roadmap O34): each structure's highest point and
-//! its height above the ground, flagged above a limit (aviation marking).
-//! The limit is optional data: given by the user (or a plugin), never
-//! assumed; none given, nothing is checked, and the report says so.
+//! its height above the ground, and (part 2) each span's wire at its
+//! highest above the ground under it in one weather case (spans over
+//! valleys), flagged above a limit (aviation marking). The limit is
+//! optional data: typed, given with `--height-limit`, or a rule file's
+//! `[aviation]` table ([`ohl_clearance::rules::Aviation`], written by the
+//! user or a design code's preset), never assumed; none given, nothing is
+//! checked, and the report says so.
 
 use ohl_document::{Column, Document, Table};
+use ohl_line::solve::SectionShape;
 use ohl_line::{Line, Point, Structure};
 
 use crate::{Ground, fmt, opt};
@@ -48,6 +53,38 @@ pub struct Heights {
     pub limit_source: String,
     /// The structures, in the line's order.
     pub rows: Vec<HeightRow>,
+    /// The wires' highest above the ground, per span ([`add_wires`];
+    /// empty: not made).
+    pub wires: Vec<WireRow>,
+    /// The weather case of the wires (none: the wires not made).
+    pub wire_case: Option<String>,
+    /// Spans whose wire has no ground under it (left out, counted).
+    pub wires_without_ground: usize,
+}
+
+/// A span's wire at its highest above the ground under it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WireRow {
+    /// Its section and span (from 0).
+    pub section: String,
+    /// See `section`.
+    pub span: usize,
+    /// The structures at its ends.
+    pub from: String,
+    /// See `from`.
+    pub to: String,
+    /// Its circuit and phase.
+    pub circuit: String,
+    /// See `circuit`.
+    pub phase: String,
+    /// The wire's point there.
+    pub point: Point,
+    /// The ground under it, m.
+    pub ground: f64,
+    /// The wire's height above the ground there, m.
+    pub height: f64,
+    /// Above the limit (none: no limit given).
+    pub above: Option<bool>,
 }
 
 impl Heights {
@@ -55,6 +92,164 @@ impl Heights {
     pub fn above(&self) -> usize {
         self.rows.iter().filter(|r| r.above == Some(true)).count()
     }
+
+    /// The spans whose wire is above the limit.
+    pub fn wires_above(&self) -> usize {
+        self.wires.iter().filter(|r| r.above == Some(true)).count()
+    }
+}
+
+/// The weather case in which the wires hang highest, by its index in
+/// `cases`: the coldest without wind and without ice (the least sag of a
+/// wire in a given state); none without such a case.
+pub fn highest_wire_case(cases: &[ohl_weather::WeatherCase]) -> Option<usize> {
+    cases
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| {
+            c.wind_pressure.si() == 0.0 && c.ice_thickness.si() == 0.0 && c.ice_load.is_none()
+        })
+        .min_by(|a, b| {
+            a.1.temperature
+                .kelvin()
+                .total_cmp(&b.1.temperature.kelvin())
+        })
+        .map(|(k, _)| k)
+}
+
+/// The lowest aviation limit of `files` (each a file's name and its
+/// `[aviation]` table), with where it comes from in words: none when no
+/// file gives one.
+pub fn aviation_limit(files: &[(String, ohl_clearance::rules::Aviation)]) -> Option<(f64, String)> {
+    files
+        .iter()
+        .filter_map(|(name, a)| a.height_limit.map(|h| (h, name, &a.source)))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(h, name, source)| {
+            let more = files
+                .iter()
+                .filter(|(_, a)| a.height_limit.is_some())
+                .count();
+            (
+                h,
+                format!(
+                    "the rule file {name}, [aviation]{}{}",
+                    if source.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {source}")
+                    },
+                    if more > 1 {
+                        format!(" — the lowest of {more} rule files' limits")
+                    } else {
+                        String::new()
+                    }
+                ),
+            )
+        })
+}
+
+/// Adds to `h` each span's wire at its highest above the ground (of the
+/// sections in `sections`; none: every one), from `shapes` solved in the
+/// weather case `case`, flagged above `h`'s limit.
+///
+/// Sampled as the ground clearances are: along every piece of the wire's
+/// polyline at each crossing of the ground's triangles
+/// ([`ohl_terrain::Terrain::profile`]), where the ground and the piece are
+/// both straight, so the highest of their difference is at one of those
+/// points. The polyline lies on or above the wire (its points on the
+/// catenary, the wire sagging between them): the height is never less
+/// than the wire's.
+///
+/// The sections side by side on `threads`. Expected cost: one ground
+/// profile per wire piece (measured on the synthetic country:
+/// docs/development/performance.md).
+pub fn add_wires(
+    h: &mut Heights,
+    line: &Line,
+    shapes: &[SectionShape],
+    case: &str,
+    sections: Option<&[String]>,
+    ground: Ground<'_>,
+    threads: usize,
+) {
+    let wanted: Option<std::collections::HashSet<&str>> =
+        sections.map(|v| v.iter().map(String::as_str).collect());
+    let taken: Vec<&SectionShape> = shapes
+        .iter()
+        .filter(|s| {
+            wanted
+                .as_ref()
+                .is_none_or(|w| w.contains(s.section.as_str()))
+        })
+        .collect();
+    let limit = h.limit;
+    let made = ohl_construction::parallel(
+        &taken,
+        threads,
+        &|f| ohl_line::lookups::indexed(line, None, f),
+        &|shape: &&SectionShape| wire_rows(line, shape, limit, ground),
+        &|_| {},
+    );
+    let mut rows = Vec::new();
+    let mut without = 0;
+    for (r, n) in made {
+        rows.extend(r);
+        without += n;
+    }
+    h.wires = rows;
+    h.wire_case = Some(case.to_owned());
+    h.wires_without_ground = without;
+}
+
+/// One section's spans' wires at their highest above the ground, and how
+/// many spans have no ground under them.
+fn wire_rows(
+    line: &Line,
+    shape: &SectionShape,
+    limit: Option<f64>,
+    ground: Ground<'_>,
+) -> (Vec<WireRow>, usize) {
+    let (circuit, phase) = line
+        .section_by_id(&shape.section)
+        .map_or_else(Default::default, |s| {
+            (s.circuit_name.clone(), s.phase_label.clone())
+        });
+    let mut rows = Vec::new();
+    let mut without = 0;
+    for (k, span) in shape.spans.iter().enumerate() {
+        let mut best: Option<(f64, Point, f64)> = None;
+        for w in span.points.windows(2) {
+            let (p, q) = (w[0], w[1]);
+            for piece in ground.terrain.profile([p[0], p[1]], [q[0], q[1]]) {
+                for g in piece {
+                    let z = p[2] + g.t * (q[2] - p[2]);
+                    let above = z - g.point[2];
+                    if best.is_none_or(|b| above > b.0) {
+                        best = Some((above, [g.point[0], g.point[1], z], g.point[2]));
+                    }
+                }
+            }
+        }
+        let Some((height, point, g)) = best else {
+            without += 1;
+            continue;
+        };
+        let [from, to] = line.span_structures(&shape.section, k);
+        rows.push(WireRow {
+            section: shape.section.clone(),
+            span: k,
+            from,
+            to,
+            circuit: circuit.clone(),
+            phase: phase.clone(),
+            point,
+            ground: g,
+            height,
+            above: limit.map(|l| height > l),
+        });
+    }
+    (rows, without)
 }
 
 /// The highest point modelled of `s`: its points, members and wire
@@ -109,6 +304,9 @@ pub fn heights(
         limit,
         limit_source: limit_source.to_owned(),
         rows,
+        wires: Vec::new(),
+        wire_case: None,
+        wires_without_ground: 0,
     }
 }
 
@@ -127,27 +325,64 @@ pub fn definitions(h: &Heights) -> Vec<String> {
         },
         match h.limit {
             Some(l) => format!(
-                "Limit: {} m above the ground ({}); a structure higher is flagged.",
+                "Limit: {} m above the ground ({}); a structure{} higher is flagged.",
                 fmt(l, 2),
-                h.limit_source
+                h.limit_source,
+                if h.wire_case.is_some() {
+                    " or a wire"
+                } else {
+                    ""
+                }
             ),
             None => "Limit: none given — the heights are not checked against any limit (an \
-                     aviation height limit is given by the user or a design-code plugin, never \
+                     aviation height limit is typed, given with --height-limit or in a rule \
+                     file's [aviation] table by the user or a design code's preset, never \
                      assumed)."
                 .into(),
         },
     ]
+    .into_iter()
+    .chain(h.wire_case.as_ref().map(|case| {
+        format!(
+            "Wires: each span's wire at its highest above the ground under it, in the weather \
+             case {case} (each section in its own state), sampled at every crossing of the \
+             ground's triangles along the wire's polyline (on or above the wire: never less \
+             than its height){}.",
+            if h.wires_without_ground > 0 {
+                format!(
+                    "; {} span(s) without ground under them left out",
+                    h.wires_without_ground
+                )
+            } else {
+                String::new()
+            }
+        )
+    }))
+    .collect()
 }
 
 /// What is not on the safe side in the heights.
 pub fn not_safe(h: &Heights) -> Vec<String> {
-    let mut out = vec![
-        "NOT ON THE SAFE SIDE — the wires are not in it. Left out: the spans' wires. Why it \
-         can be unsafe: a span over a valley can stand higher above the ground than the \
-         structures at its ends, and a marking limit may concern the wires too. What makes \
-         it safe: read the wires' height above the ground in the profile (Plans & sheets › \
-         Profile sheets) where the ground falls away under a span."
+    let wires = match &h.wire_case {
+        Some(case) => format!(
+            "NOT ON THE SAFE SIDE — the wires in one weather case. Left out: the other weather \
+             cases and states. Why it can be unsafe: in a colder case, or with a section in an \
+             earlier state (initial rather than after creep), a wire over a valley hangs \
+             higher than in {case}. What makes it safe: take the coldest case without wind and \
+             ice (the default) and, for the highest wires, the sections in their initial \
+             state."
+        ),
+        None => "NOT ON THE SAFE SIDE — the wires are not in it. Left out: the spans' wires \
+                 (no weather case or no ground given). Why it can be unsafe: a span over a \
+                 valley can stand higher above the ground than the structures at its ends, \
+                 and a marking limit may concern the wires too. What makes it safe: make the \
+                 report with a weather case and the ground (the wires' height above the \
+                 ground is then in it), or read it in the profile (Plans & sheets › Profile \
+                 sheets) where the ground falls away under a span."
             .into(),
+    };
+    let mut out = vec![
+        wires,
         "NOT ON THE SAFE SIDE — what is not modelled. Left out: fittings, lightning rods, \
          antennas and lights not modelled as points or members. Why it can be unsafe: they \
          stand above the highest point modelled. What makes it safe: add the highest fitting's \
@@ -173,18 +408,79 @@ pub fn document(h: &Heights, title: &str, date: &str) -> Document {
     d.h2("What it holds");
     d.list(definitions(h));
     d.list(not_safe(h));
-    d.para(match h.limit {
-        Some(l) => format!(
-            "{} of {} structures above {} m.",
-            h.above(),
-            h.rows.len(),
-            fmt(l, 2)
-        ),
-        None => format!("{} structures; no limit given: not checked.", h.rows.len()),
-    });
+    d.para(verdict(h));
     d.h2("Structures");
     d.table(table(h));
+    if h.wire_case.is_some() {
+        d.h2("Wires");
+        d.table(wires_table(h));
+    }
     d
+}
+
+/// What the report found, in one line.
+pub fn verdict(h: &Heights) -> String {
+    let wires = |l: Option<f64>| {
+        if h.wire_case.is_none() {
+            return String::new();
+        }
+        match l {
+            Some(_) => format!("; {} of {} spans' wires", h.wires_above(), h.wires.len()),
+            None => format!("; {} spans' wires", h.wires.len()),
+        }
+    };
+    match h.limit {
+        Some(l) => format!(
+            "{} of {} structures{} above {} m.",
+            h.above(),
+            h.rows.len(),
+            wires(Some(l)),
+            fmt(l, 2)
+        ),
+        None => format!(
+            "{} structures{}; no limit given: not checked.",
+            h.rows.len(),
+            wires(None)
+        ),
+    }
+}
+
+/// The wires' table (those above the limit flagged).
+pub fn wires_table(h: &Heights) -> Table {
+    let mut t = Table::new(vec![
+        Column::text("Section"),
+        Column::num("Span"),
+        Column::text("From"),
+        Column::text("To"),
+        Column::text("Circuit"),
+        Column::text("Phase"),
+        Column::num("X (m)"),
+        Column::num("Y (m)"),
+        Column::num("Wire z (m)"),
+        Column::num("Ground (m)"),
+        Column::num("Height (m)"),
+        Column::text("Above the limit"),
+    ]);
+    for r in &h.wires {
+        t.row_flagged(
+            vec![
+                r.section.clone(),
+                (r.span + 1).to_string(),
+                r.from.clone(),
+                r.to.clone(),
+                r.circuit.clone(),
+                r.phase.clone(),
+                fmt(r.point[0], 3),
+                fmt(r.point[1], 3),
+                fmt(r.point[2], 2),
+                fmt(r.ground, 2),
+                fmt(r.height, 2),
+                flag_words(r.above).into(),
+            ],
+            r.above == Some(true),
+        );
+    }
+    t
 }
 
 /// The heights' table (rows above the limit flagged).
@@ -272,5 +568,79 @@ mod tests {
         // Only the structures asked.
         let one = heights(&line, Some(&["T1".to_owned()]), None, None, "");
         assert_eq!(one.rows.len(), 1);
+    }
+
+    /// The wires' highest above the ground (part 2, question c): every
+    /// span with ground under it, each at least the height of the wire's
+    /// low point above the ground there and of every polyline point above
+    /// the ground under it; the case where the wires hang highest the
+    /// coldest still one; the NOT ON THE SAFE SIDE note of the wires
+    /// narrowed to the one weather case.
+    #[test]
+    fn the_wires_height_above_the_ground() {
+        let (line, library, cases) = example();
+        let terrain = survey();
+        let ground = Ground {
+            terrain: &terrain,
+            words: "survey",
+        };
+        let k = highest_wire_case(&cases).unwrap();
+        let coldest = cases
+            .iter()
+            .filter(|c| c.wind_pressure.si() == 0.0 && c.ice_thickness.si() == 0.0)
+            .map(|c| c.temperature.kelvin())
+            .fold(f64::INFINITY, f64::min);
+        assert_eq!(cases[k].temperature.kelvin(), coldest);
+        let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &cases[k])
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let mut h = heights(&line, None, Some(ground), Some(20.0), "given");
+        add_wires(&mut h, &line, &shapes, &cases[k].name, None, ground, 2);
+        let spans: usize = shapes.iter().map(|s| s.spans.len()).sum();
+        assert_eq!(h.wires.len() + h.wires_without_ground, spans);
+        assert!(!h.wires.is_empty());
+        for r in &h.wires {
+            let s = shapes.iter().find(|s| s.section == r.section).unwrap();
+            for p in &s.spans[r.span].points {
+                if let Some(g) = terrain.height(p[0], p[1]) {
+                    assert!(r.height >= p[2] - g - 1e-9, "{} {}", r.section, r.span);
+                }
+            }
+            assert!((r.point[2] - r.ground - r.height).abs() < 1e-9);
+            assert_eq!(r.above, Some(r.height > 20.0));
+        }
+        let words = not_safe(&h).join(" ");
+        assert!(words.contains("the wires in one weather case"), "{words}");
+        assert!(!words.contains("the wires are not in it"));
+        let html = document(&h, "Example", "2026-12-12").html();
+        assert!(html.contains("<h2>Wires</h2>"));
+        assert!(verdict(&h).contains("spans' wires"));
+        // The aviation limit of rule files: the lowest, said where from.
+        use ohl_clearance::rules::Aviation;
+        let files = vec![
+            ("a.ohlr".to_owned(), Aviation::default()),
+            (
+                "b.ohlr".to_owned(),
+                Aviation {
+                    height_limit: Some(60.0),
+                    source: "rule 1".into(),
+                },
+            ),
+            (
+                "c.ohlr".to_owned(),
+                Aviation {
+                    height_limit: Some(45.0),
+                    source: String::new(),
+                },
+            ),
+        ];
+        let (l, words) = aviation_limit(&files).unwrap();
+        assert_eq!(l, 45.0);
+        assert!(
+            words.contains("c.ohlr") && words.contains("lowest of 2"),
+            "{words}"
+        );
+        assert_eq!(aviation_limit(&files[..1]), None);
     }
 }
