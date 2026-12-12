@@ -4054,3 +4054,48 @@ session's whole way** (1.8 s more, and the line taken whole): on this
 line the circuits are given only by the sections' names, and a section
 added there is taken by the session's whole way (as when String wire
 adds one); a line with circuits as objects takes it in place.
+
+## Stringing charts on the whole country (O30, 2026-12-12)
+
+The stringing chart and a pull's clipping offsets
+([user guide](../user-guide/stringing-charts.md)), measured on the
+synthetic country (12 000 pylons, 50 936 sections, 102 110 spans, made
+in memory by `ohl_synth::country`, the weather cases of the example;
+`bench-fast`, 5 threads — the window's default, half the computer's —,
+the machine shared with other work, load average 4 to 6):
+
+```bash
+cargo test --profile bench-fast -p ohl-construction --test country_speed -- --ignored --nocapture
+# OHL_BENCH_SECTIONS=N (every k-th section; default every one), OHL_BENCH_STATES=blocks,initial,…,
+# OHL_BENCH_THREADS=N, OHL_BENCH_PYLONS=N
+```
+
+| Chart, −20 to 80 °C every 5 °C (21 temperatures) | sections | time | per section and temperature, one thread | not made |
+|---|---|---|---|---|
+| Initial, in the blocks (the default) | 50 936 (every one) | 317 s | 1.48 ms | 1 355 sections (2.7 %) at some temperature |
+| Initial, as solved | 50 (every 1 000th) | 6.9 s | 32.9 ms | 0 |
+| Initial, as solved, before the lookups were opened | 50 | stopped after 3 min | about 1 s | — |
+
+The whole chart in the blocks: 2 060 100 rows; its CSV 285 MB in 2.3 s,
+its HTML page 405 MB in 1.5 s (for a whole country take the CSV; the
+page is for the sections of a pull or a circuit).
+
+**The lookups.** A section solved outside a line solve searched the whole
+line for every jumper end (`jumper::end_loads_on` → `first_section_at`
+→ `sections_at_points`, found by sampling): about 1 s per section and
+temperature on the country. Each thread of the chart now runs inside
+`ohl_line::lookups::indexed` (the line's lookups made once per thread,
+the same answers bit for bit, tested against the solve and the Sagging
+panel): 33 ms, 30 times faster. No core change.
+
+**Not made.** The sections not made fail the Sagging panel itself at
+that temperature ("the stretch of the wire … did not settle in 50
+passes"); the chart says which, and makes the rest.
+
+**The window.** Before Run it estimates from these numbers (2 ms in the
+blocks, 35 ms as solved per section and temperature, on half the
+threads), then from the last run; a bar with the time left while it
+runs. The results show one row per section and one section's chart at a
+time, so the whole country stays usable. A pull of 50 sections (88
+structures): 0.12 s; finding how far a pull goes from a section: about
+80 ms (the line's conductor paths).
