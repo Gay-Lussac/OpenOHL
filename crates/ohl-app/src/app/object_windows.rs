@@ -390,6 +390,12 @@ pub(super) fn editor_window(
                 false,
             ));
         }
+        Some(Outcome::SagToLimits) => {
+            r.editor = None;
+            if let Form::Section(f) = &form {
+                open_sag_limits(r, vec![f.id.clone()]);
+            }
+        }
         Some(Outcome::NewPylon) => {
             r.pylon_builder = Some(crate::pylon_builder::PylonBuilder::new(&r.model));
             r.editor = Some(form);
@@ -696,6 +702,52 @@ pub(super) fn spread_delete_window(ctx: &egui::Context, r: &mut Ready) {
 /// The "Move structure" window: E, N, z (or on the ground), previewed
 /// live; Apply (Enter) moves it with one command, Cancel (Escape) puts it
 /// back.
+/// **Sag to the limits** (roadmap O22 item 3), when open: Apply writes
+/// the stringings found as one change; Escape cancels, Enter applies
+/// (when it can).
+pub(super) fn sag_limits_window(ctx: &egui::Context, r: &mut Ready) {
+    use crate::sag_limits::Outcome;
+    if !r.sag_limits.open {
+        return;
+    }
+    let mut outcome = None;
+    tool_window(r, "sag-limits", "Sag to the limits").show(ctx, |ui| {
+        outcome = r.sag_limits.ui(ui, &r.model);
+    });
+    if outcome.is_none() {
+        outcome = ctx.input(|i| {
+            if i.key_pressed(egui::Key::Escape) {
+                Some(Outcome::Cancel)
+            } else if i.key_pressed(egui::Key::Enter) {
+                Some(Outcome::Apply)
+            } else {
+                None
+            }
+        });
+    }
+    match outcome {
+        // Enter with nothing to apply: the window stays, the reason is
+        // on the greyed Apply.
+        Some(Outcome::Apply) => {
+            if let Ok((what, command)) = r.sag_limits.command(&r.model)
+                && r.perform(crate::edit::Action::Command { what, command })
+            {
+                r.sag_limits.open = false;
+            }
+        }
+        Some(Outcome::Cancel) => r.sag_limits.open = false,
+        Some(Outcome::OpenRules) => r.wire_tensions.show(&r.model),
+        None => {}
+    }
+}
+
+/// Opens **Sag to the limits** for `sections`, with the Wire tensions
+/// window's rules (as shown there, else its rule file).
+pub(crate) fn open_sag_limits(r: &mut Ready, sections: Vec<String>) {
+    let shown = r.wire_tensions.rules.clone();
+    r.sag_limits.open_for(&r.model, sections, &shown);
+}
+
 pub(super) fn move_window(ctx: &egui::Context, r: &mut Ready) {
     use crate::edit::Action;
     let Some(mut d) = r.move_dialog.clone() else {

@@ -281,6 +281,176 @@ pub struct TablePage {
     /// shapes): the search typed and the list.
     pub builder_search: String,
     builder_list: crate::string_builder::AssemblyList,
+    /// The Sections table's initial tensions worked back, for the rows
+    /// drawn ([`InitialTensions`]).
+    pub(crate) initial: InitialTensions,
+}
+
+/// One cell of the Sections table's **initial kN**: its text and its
+/// hover (the line `ohl line` prints), or why it was not worked back.
+type InitialCell = Result<(String, String), String>;
+
+/// A run's answers: the key they were made for, the cells, how long it
+/// took.
+type InitialRun = ((u64, u64), Vec<(String, InitialCell)>, std::time::Duration);
+
+/// The initial tensions worked back of the Sections table's rows drawn
+/// (roadmap O22 item 3; lazy case solves: nothing is worked out for a row
+/// not drawn, nor while the column is hidden). A section strung to a
+/// value after creep or after load, or by catenary constant
+/// ([`ohl_line::Stringing::since_version_15`], in the blocks) needs its
+/// initial tension worked back
+/// ([`ohl_line::solve::worked_back`]: nothing after a solve of the
+/// section, from the solve's memo; else 6–12 section solves): done in
+/// the background, `…` meanwhile, kept until the line or the libraries
+/// change.
+#[derive(Default)]
+pub(crate) struct InitialTensions {
+    /// What they were worked out from: the line's version and the
+    /// libraries' revision.
+    key: (u64, u64),
+    /// Per section worked out.
+    done: std::collections::HashMap<String, InitialCell>,
+    /// The sections drawn this frame and not worked out yet.
+    asked: Vec<String>,
+    /// The run under way: its answers.
+    running: Option<std::sync::mpsc::Receiver<InitialRun>>,
+    /// The last run: its sections and how long it took (measured).
+    pub(crate) last: Option<(usize, std::time::Duration)>,
+}
+
+impl InitialTensions {
+    /// Whether section `s` has an initial tension to work back (as `ohl
+    /// line` says it): a value after creep or after load, or a catenary
+    /// constant, in the blocks.
+    pub(crate) fn needs(s: &ohl_line::Section) -> bool {
+        s.stringing.since_version_15() && !s.stringing.clipped()
+    }
+
+    /// Takes a run's answers; forgets what was worked out on another line
+    /// or libraries. Called once a frame, before the rows are drawn.
+    fn refresh(&mut self, model: &Model) {
+        let key = (model.line_version, model.revisions.libraries);
+        if key != self.key {
+            self.key = key;
+            self.done.clear();
+        }
+        if let Some(rx) = &self.running {
+            match rx.try_recv() {
+                Ok((k, cells, took)) => {
+                    self.last = Some((cells.len(), took));
+                    if k == self.key {
+                        self.done.extend(cells);
+                    }
+                    self.running = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.running = None,
+            }
+        }
+        self.asked.clear();
+    }
+
+    /// The cell of section `id` (none: nothing to work back; `…`: asked).
+    fn cell(&mut self, model: &Model, id: &str) -> Option<InitialCell> {
+        let s = model.line.section_by_id(id)?;
+        if !Self::needs(s) {
+            return None;
+        }
+        if let Some(c) = self.done.get(id) {
+            return Some(c.clone());
+        }
+        if !self.asked.iter().any(|a| a == id) {
+            self.asked.push(id.to_owned());
+        }
+        Some(Ok((
+            "…".into(),
+            "being worked back in the background".into(),
+        )))
+    }
+
+    /// The text **Copy** takes for section `id`: the value worked out, if
+    /// it was (none: not yet, or nothing to work back).
+    pub(crate) fn copied(&self, id: &str) -> Option<String> {
+        match self.done.get(id)? {
+            Ok((text, _)) => Some(text.clone()),
+            Err(_) => None,
+        }
+    }
+
+    /// Starts working back the sections asked this frame (one run at a
+    /// time); a repaint is asked while it runs.
+    fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        if self.running.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
+        if self.asked.is_empty() {
+            return;
+        }
+        let ids = std::mem::take(&mut self.asked);
+        // The sections asked and what they hang from (their holders,
+        // the line's creep-stretch cases and options): the line as it is.
+        let line = model.line.clone();
+        let library = model.library.clone();
+        let key = self.key;
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.running = Some(rx);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let started = std::time::Instant::now();
+            let budget = ohl_loads::default_budget();
+            let cells: Vec<(String, InitialCell)> = ids
+                .into_iter()
+                .map(|id| {
+                    let cell = worked_back_cell(&line, &library, &id, &budget);
+                    (id, cell)
+                })
+                .collect();
+            let took = started.elapsed();
+            log::info!(
+                "Sections table: {} initial tension(s) worked back in {:.3} s",
+                cells.len(),
+                took.as_secs_f64()
+            );
+            let _ = tx.send((key, cells, took));
+            ctx.request_repaint();
+        });
+    }
+}
+
+/// Section `id`'s initial tension worked back: its cell (kN, two
+/// decimals) and the line `ohl line` prints for it
+/// ([`ohl_line::solve::final_stringing_notes`]: the value given, its
+/// condition, the initial tension; a catenary constant said after it).
+pub(crate) fn worked_back_cell(
+    line: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    id: &str,
+    budget: &ohl_core::budget::Budget,
+) -> InitialCell {
+    let s = line
+        .section_by_id(id)
+        .ok_or_else(|| format!("no section {id}"))?;
+    let cable = library
+        .get(&s.cable)
+        .ok_or_else(|| format!("section {id}: no wire type {}", s.cable))?;
+    match ohl_line::solve::worked_back(line, s, cable, budget) {
+        Ok(Some(w)) => {
+            let constant = match &s.stringing {
+                ohl_line::Stringing::CatenaryConstant { constant, .. } => {
+                    format!(" (catenary constant {constant} m)")
+                }
+                _ => String::new(),
+            };
+            Ok((
+                format!("{:.2}", w.initial / 1000.0),
+                format!("section {id}: {}{constant}", w.text()),
+            ))
+        }
+        Ok(None) => Ok((String::new(), format!("section {id}: clipped in"))),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// The columns hidden in a table (their keys; decided 2026-12-11, the
@@ -299,6 +469,13 @@ fn hidden_id(kind: TableKind) -> egui::Id {
 pub(crate) fn hidden_columns(ctx: &egui::Context, kind: TableKind) -> HiddenColumns {
     ctx.data_mut(|d| d.get_persisted::<HiddenColumns>(hidden_id(kind)))
         .unwrap_or_default()
+}
+
+/// Hides `hidden` in the tables of `kind` opened after (as the Columns
+/// menu does).
+#[cfg(test)]
+pub(crate) fn hide_columns(ctx: &egui::Context, kind: TableKind, hidden: HiddenColumns) {
+    ctx.data_mut(|d| d.insert_persisted(hidden_id(kind), hidden));
 }
 
 /// The columns' widths dragged by hand in a table (column key → px;
@@ -476,6 +653,9 @@ pub enum TableAction {
     /// Open this page of the manual at this section (the table's
     /// **theory ↗**, [`TableKind::guide`]).
     OpenGuide(&'static str, &'static str),
+    /// Sag these sections to the limits of the tension rules (roadmap
+    /// O22 item 3).
+    SagToLimits(Vec<String>),
 }
 
 impl TablePage {
@@ -722,6 +902,9 @@ impl TablePage {
             cells.resize(columns.len(), String::new());
         }
         let rows = self.cached_rows(kind, model, case);
+        if kind == TableKind::Sections {
+            self.initial.refresh(model);
+        }
         let row_height = 20.0;
         let buttons = 52.0;
         let type_column = (kind == TableKind::Structures).then(|| kind.column("type"));
@@ -808,6 +991,10 @@ impl TablePage {
                     }
                 });
         });
+        // The initial tensions of the rows drawn, worked back meanwhile.
+        if kind == TableKind::Sections {
+            self.initial.start(model, ui.ctx());
+        }
         let Asks {
             action,
             open_tool,
@@ -918,6 +1105,38 @@ impl TablePage {
                     .small()
                     .weak(),
             );
+            // The sections selected sagged to the limits of the tension
+            // rules (roadmap O22 item 3).
+            if kind == TableKind::Sections {
+                let mut ids: Vec<String> = Vec::new();
+                for s in crate::selection::all_selected(cx.selection, model) {
+                    if let Selection::Span { section, .. } = s
+                        && !ids.contains(section)
+                    {
+                        ids.push(section.clone());
+                    }
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(
+                        editable && !ids.is_empty(),
+                        egui::Button::new("Sag to the limits…"),
+                    )
+                    .on_hover_text(format!(
+                        "The sections selected ({}): the highest stringing tension at which no \
+                         span exceeds a rule of Checks › Wire tensions, shown before Apply",
+                        ids.join(", ")
+                    ))
+                    .on_disabled_hover_text(if editable {
+                        "Select sections first: ⤴ on a row (Shift+⤴ adds one)"
+                    } else {
+                        "Read-only"
+                    })
+                    .clicked()
+                {
+                    asks.action = Some(TableAction::SagToLimits(ids));
+                }
+            }
             // Copy and paste with a spreadsheet ([`super::clip`]).
             ui.separator();
             self.columns_menu(ui, cx);
@@ -940,10 +1159,16 @@ impl TablePage {
                         visible
                             .iter()
                             .map(|&c| {
+                                // The initial tensions worked out so far.
+                                let initial = (kind == TableKind::Sections
+                                    && columns[c].0 == INITIAL_COLUMN)
+                                    .then(|| self.initial.copied(&r.key))
+                                    .flatten();
                                 self.edits
                                     .get(&r.key)
                                     .and_then(|e| e.get(&c))
                                     .cloned()
+                                    .or(initial)
                                     .or_else(|| r.cells.get(c).cloned())
                                     .unwrap_or_default()
                             })
@@ -1596,6 +1821,10 @@ impl TablePage {
                 if !cx.shown[c] {
                     continue;
                 }
+                if cx.kind == TableKind::Sections && col.0 == INITIAL_COLUMN && !deleted {
+                    self.initial_cell(ui, cx, row, c);
+                    continue;
+                }
                 if deleted || col.2 != Yes || !editable {
                     fixed_cell(ui, cx, row, c, deleted);
                     continue;
@@ -1603,6 +1832,36 @@ impl TablePage {
                 self.edit_cell(ui, cx, asks, row, c);
             }
         })
+    }
+
+    /// The Sections table's **initial kN** of `row` (column `c`): the
+    /// initial tension worked back, `…` while it is, why not in red.
+    fn initial_cell(&mut self, ui: &mut egui::Ui, cx: &Table<'_>, row: &Row, c: usize) {
+        let col = &cx.columns[c];
+        let (text, hover, bad) = match self.initial.cell(cx.model, &row.key) {
+            None => (
+                String::new(),
+                "strung to an initial tension or sag, or clipped in: nothing worked back"
+                    .to_owned(),
+                false,
+            ),
+            Some(Ok((t, h))) => (t, h, false),
+            Some(Err(e)) => ("not worked back".to_owned(), e, true),
+        };
+        let mut t = egui::RichText::new(text).weak();
+        if bad {
+            t = t.color(ui.visuals().error_fg_color);
+        }
+        ui.allocate_ui_with_layout(
+            egui::vec2(col.1, cx.row_height),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                ui.set_min_size(egui::vec2(col.1, cx.row_height));
+                ui.add(egui::Label::new(t).truncate())
+            },
+        )
+        .inner
+        .on_hover_text(hover);
     }
 
     /// A row's second button: Reverse (Conductor paths), else delete or
@@ -2116,7 +2375,23 @@ fn fixed_cell(ui: &mut egui::Ui, cx: &Table<'_>, row: &Row, c: usize, deleted: b
     } else if col.0 == "load cases" && original.starts_with(crate::load_case_sets::UNKNOWN_MARK) {
         // A set naming a case not in the library: not checked in it.
         t = egui::RichText::new(original).color(ui.visuals().error_fg_color);
+    } else if cx.kind == TableKind::Sections
+        && col.0 == BIMETALLIC_COLUMN
+        && original.contains("NOT ON THE SAFE SIDE")
+    {
+        // Not on the safe side: in the warning colour (roadmap O22 item 1).
+        t = egui::RichText::new(original).color(ui.visuals().warn_fg_color);
     }
+    // The bimetallic note in full, as the command line says it: made
+    // when hovered only (a search of the cases' shapes).
+    let note = cx.kind == TableKind::Sections && col.0 == BIMETALLIC_COLUMN && !deleted;
+    let hover = || {
+        note.then(|| {
+            let cable = cx.model.line.section_by_id(&row.key)?.cable.clone();
+            crate::wire_models::hover(cx.model, cx.case, &row.key, &cable)
+        })
+        .flatten()
+    };
     // A colour read-only: on its colour.
     let swatch = (col.0 == "colour" && !deleted)
         .then(|| ohl_core::text::parse_rgb(original.trim()))
@@ -2148,10 +2423,13 @@ fn fixed_cell(ui: &mut egui::Ui, cx: &Table<'_>, row: &Row, c: usize, deleted: b
         },
     )
     .inner
-    .on_hover_text(match col.2 {
-        Derived => format!("{original} — counted, not typed"),
-        New => format!("{original} — {}", col.3),
-        Yes => original.clone(),
+    .on_hover_ui(|ui| {
+        ui.label(match (hover(), col.2) {
+            (Some(h), _) => h,
+            (None, Derived) => format!("{original} — counted, not typed"),
+            (None, New) => format!("{original} — {}", col.3),
+            (None, Yes) => original.clone(),
+        });
     });
 }
 

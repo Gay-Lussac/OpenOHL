@@ -365,6 +365,9 @@ impl TableKind {
                             condition,
                             value,
                             f(s.stringing.temperature(), 1),
+                            // The initial tension worked back: drawn for
+                            // the rows shown only (roadmap O22 item 3).
+                            String::new(),
                             s.points.iter().map(point).collect::<Vec<_>>().join(", "),
                             s.display_cases.join("; "),
                             s.display_temperature_c
@@ -391,6 +394,14 @@ impl TableKind {
                                 .collect::<Vec<_>>()
                                 .join(" / "),
                             s.calculation.label().to_owned(),
+                            // Its bimetallic model (roadmap O22 item 1);
+                            // the default past the knee in a case drawn.
+                            crate::wire_models::cell(
+                                crate::wire_models::model_of(model, &s.cable),
+                                shapes.iter().any(|x| {
+                                    x.flags.iter().any(|f| crate::wire_models::is_past_knee(f))
+                                }),
+                            ),
                             s.color.clone().unwrap_or_default(),
                             s.description.clone(),
                             s.wind_factors_text(),

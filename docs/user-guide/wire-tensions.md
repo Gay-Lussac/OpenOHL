@@ -264,6 +264,32 @@ Not on the safe side, or not covered by this check:
 Separate from this check: every solve warns when a span's tension exceeds
 the RTS itself ([Sag-tension](../theory/sagtension.md)).
 
+## Sag to the limits
+
+A section's window (**Sag to these limits…**, [Edit on a
+section](tools-general.md#edit-on-a-section-a-span)) or the Sections
+table's bar (**Sag to the limits…**, for the sections selected) opens
+the window **Sag to the limits**: what `ohl tensions --sag-to-limits`
+does (below), for those sections, shown before anything changes.
+
+![Sag to the limits for section S1 of the example line after Run: the rule, the weather case, the stringing now and the one found, the rule, case and span that govern at 100 %, the trials, and the notes under them](../images/analyses/sag-to-limits.png)
+
+| Setting | What it is — and what it changes |
+|---|---|
+| **sections** (?) | The sections sagged: the section whose window it was, or those selected in the table. Each is sagged alone. |
+| **tension rules** (?), **Open Wire tensions…** | The rules of this window as shown (else its rule file): their limits are what the stringing is raised to. The button opens this window to change them; open Sag to the limits again after. |
+| **weather cases** (?) | The project's weather cases the rules apply to: each trial tension is solved in each. More cases: a longer run, never a looser answer. |
+| **Run** (footer) | Finds each section's stringing from the line as it is now, in the background: about 40 trial solves of the section per case, by bisection to 10⁻⁶, at most 60 s a section; the footer says how long it will take (from the last run) and Stop discards the run. Nothing changes. |
+| results: **section**, **now**, **found**, **governed by**, **trials** | Per section: its stringing now and the one found — the highest horizontal tension, rounded down to a newton, at its own temperature and condition — the rule, weather case and span that govern with the share of its limit used, and the solves made. *Not sagged*: a clipped-in section, a run stopped, or no tension found within the limits; the reason is under the row. The notes under the table hold for every result. |
+| **Apply** (Enter) / **Cancel** (Escape) | Apply writes the stringings found as one change of the project (Edit › Undo takes it back); greyed, with the reason, before a run, when nothing differs, or when the line changed since the run (Run again). Cancel changes nothing. |
+
+What is conservative and what is not: the result is the **tightest**
+line the rules allow — the least sag and the highest loads on the
+structures (check the clearances and the structures after it); each
+section is sagged alone, the sections sharing an assembly or a spacer as
+they are (check the wire tensions of the whole line after Apply)
+([theory](../theory/sagtension.md#sag-to-limits-on-the-line)).
+
 ## Without the window
 
 `ohl tensions` runs the same check from the command line on the window's
