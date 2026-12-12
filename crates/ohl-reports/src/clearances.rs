@@ -19,10 +19,10 @@ use std::fmt::Write as _;
 
 use ohl_clearance::zone::{Measure, ZoneCheckResult, ZoneFinding};
 use ohl_clearance::zone_cut::{CutWire, MAX_CUTS, ZoneCut};
-use ohl_document::{Column, Document, Table, esc};
+use ohl_document::{Column, Document, Table};
 use ohl_line::Line;
 
-use crate::figure::{Frame, ZONE_STYLE};
+use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around};
 use crate::fmt;
 
 /// What the report is made from.
@@ -418,7 +418,8 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
         };
         d.h3(heading(row));
         d.para(caption(row, cut));
-        d.figure(svg(cut, inp.measure, row), legend(cut, inp.measure));
+        let (drawing, words) = figure(cut, inp.measure, row);
+        d.figure(drawing, words);
     }
     d
 }
@@ -539,8 +540,8 @@ fn caption(row: &Row, cut: &ZoneCut) -> String {
     )
 }
 
-/// The words under a cross-section.
-fn legend(cut: &ZoneCut, measure: Measure) -> String {
+/// The words under a cross-section (drawn in `frame`).
+fn legend(cut: &ZoneCut, measure: Measure, frame: &Frame) -> String {
     let zone = match (cut.zone_width, measure, cut.finding.band) {
         (Some(b), _, Some(_)) => format!("the screen's band ±{} m in plan", fmt(b, 2)),
         (Some(w), Measure::Vertical, None) => format!(
@@ -555,9 +556,13 @@ fn legend(cut: &ZoneCut, measure: Measure) -> String {
             fmt(b.margin, 2)
         )
     });
+    let left_out = frame
+        .break_words()
+        .map_or(String::new(), |w| format!(" {w}"));
     format!(
         "Looking along the span, to scale, ±{} m across. Dots: the wires crossing here; \
-         red/blue: the wire point checked; ×: the target; brown: the ground; red area: {zone}{band}.",
+         red/blue: the wire point checked; ×: the target; brown: the ground; red area: \
+         {zone}{band}.{left_out}",
         fmt(cut.half_width, 0)
     )
 }
@@ -570,62 +575,64 @@ fn wire_label(w: &CutWire) -> String {
     }
 }
 
-/// The cross-section as an SVG element (to scale, no external reference).
-pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
+/// The frame of a cross-section: across its half width; up, the heights
+/// of the wire point, the target, the required zone, every wire crossing,
+/// the band and the ground — a long empty height between them left out
+/// ([`Frame::fitted`]).
+fn frame(cut: &ZoneCut, measure: Measure) -> Frame {
     let f = &cut.finding;
-    let hw = cut.half_width;
+    let w = cut.uz(f.wire)[1];
+    let t = cut.uz(f.target)[1];
+    let mut parts: Vec<(f64, f64)> = vec![(w, w), (t, t)];
+    parts.push(match (measure, cut.zone_width) {
+        (Measure::Vertical, Some(_)) if t <= w => (w - f.required, w),
+        (Measure::Vertical, Some(_)) => (w, w + f.required),
+        _ => (w - f.required, w + f.required),
+    });
+    parts.extend(cut.wires.iter().map(|x| (x.at[2], x.at[2])));
+    if let Some(b) = cut.band.as_ref().filter(|b| !b.outline.is_empty()) {
+        let z = b.outline.iter().map(|p| p[2]);
+        parts.push((
+            z.clone().fold(f64::INFINITY, f64::min),
+            z.fold(f64::NEG_INFINITY, f64::max),
+        ));
+    }
+    let gz = cut.ground.iter().flatten().map(|p| p[2]);
+    let (low, high) = (
+        gz.clone().fold(f64::INFINITY, f64::min),
+        gz.fold(f64::NEG_INFINITY, f64::max),
+    );
+    if high.is_finite() {
+        parts.push((low, high));
+    }
+    Frame::fitted((-cut.half_width, cut.half_width), &parts)
+}
+
+/// The cross-section as an SVG element (to scale but for a break in the
+/// heights, said under it; no external reference), drawn in `frame`; its
+/// labels clear of each other and of the lines ([`Labels`]).
+fn svg(cut: &ZoneCut, measure: Measure, row: &Row, frame: &Frame) -> String {
+    let f = &cut.finding;
     let w = cut.uz(f.wire);
     let t = cut.uz(f.target);
     let (drawn_w, drawn_t) = (cut.uz(row.drawn.0), cut.uz(row.drawn.1));
-    // The heights shown: the ground near the wire, every wire, the
-    // target, the zone and the band.
-    let mut zs: Vec<f64> = vec![w[1], t[1]];
     let below = t[1] <= w[1];
-    match (measure, cut.zone_width) {
-        (Measure::Radial, _) | (_, None) => {
-            zs.push(w[1] - f.required);
-            zs.push(w[1] + f.required);
-        }
-        (Measure::Vertical, Some(_)) => {
-            zs.push(if below {
-                w[1] - f.required
-            } else {
-                w[1] + f.required
-            });
-        }
-    }
-    zs.extend(cut.wires.iter().map(|x| x.at[2]));
-    if let Some(b) = &cut.band {
-        zs.extend(b.outline.iter().map(|p| p[2]));
-    }
     let ground: Vec<Vec<[f64; 2]>> = cut
         .ground
         .iter()
         .map(|piece| piece.iter().map(|p| cut.uz(*p)).collect())
         .collect();
-    let ground_low = ground
-        .iter()
-        .flatten()
-        .map(|p| p[1])
-        .fold(f64::INFINITY, f64::min);
-    if ground_low.is_finite() {
-        zs.push(ground_low);
-    }
-    let (mut z0, mut z1) = zs
-        .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| {
-            (a.min(*z), b.max(*z))
-        });
-    z0 -= 2.0;
-    z1 += 3.0;
-    let (u0, u1) = (-hw, hw);
-    let frame = Frame::new((u0, u1), (z0, z1));
+    let (z0, z1) = frame.heights();
     let (x, y) = (|u: f64| frame.x(u), |z: f64| frame.y(z));
     let s = frame.s;
     let mut o = String::new();
+    let mut labels = Labels::new(frame);
     frame.open(&mut o, "across (m), right looking along the span");
     // The ground: filled down to the bottom.
     frame.ground(&mut o, &ground);
+    for piece in frame.ground_px(&ground) {
+        labels.polyline(&piece);
+    }
     // The required zone.
     let zone_style = ZONE_STYLE;
     match (cut.zone_width, f.band, measure) {
@@ -636,7 +643,7 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
                 x(-b),
                 y(z1),
                 2.0 * b * s,
-                (z1 - z0) * s
+                y(z0) - y(z1)
             );
         }
         (Some(zw), None, Measure::Vertical) => {
@@ -651,7 +658,7 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
                 x(-zw),
                 y(hi),
                 2.0 * zw * s,
-                (hi - lo) * s
+                y(lo) - y(hi)
             );
         }
         _ => {
@@ -667,10 +674,16 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
     // The swing band.
     if let Some(b) = &cut.band {
         let mut pts = String::new();
+        let mut px: Vec<[f64; 2]> = Vec::new();
         for p in &b.outline {
             let q = cut.uz(*p);
+            px.push([x(q[0]), y(q[1])]);
             let _ = write!(pts, "{:.1},{:.1} ", x(q[0]), y(q[1]));
         }
+        if let Some(&first) = px.first() {
+            px.push(first);
+        }
+        labels.polyline(&px);
         let c = cut.uz(b.centre);
         let _ = write!(
             o,
@@ -680,68 +693,43 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
             y(c[1])
         );
     }
-    // The wires crossing here.
+    // The wires crossing here (their names written last).
     let label_all = cut.wires.len() <= 16;
+    let mut names: Vec<([f64; 2], String)> = Vec::new();
     for wire in &cut.wires {
         let q = cut.uz(wire.at);
+        let p = [x(q[0]), y(q[1])];
         let own = wire.section == f.section && wire.span == f.span;
         let _ = write!(
             o,
             "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3\" fill=\"{}\"/>",
-            x(q[0]),
-            y(q[1]),
+            p[0],
+            p[1],
             if own { "#555" } else { "#222" }
         );
+        labels.mark(p, 3.0);
         if label_all && !own {
-            let _ = write!(
-                o,
-                "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#333\" font-size=\"9\">{}</text>",
-                x(q[0]) + 5.0,
-                y(q[1]) - 4.0,
-                esc(&wire_label(wire))
-            );
+            names.push((p, wire_label(wire)));
         }
     }
+    // The target and the wire point checked: their marks first, so that
+    // no words go over them.
+    let (tp, wp) = ([x(t[0]), y(t[1])], [x(w[0]), y(w[1])]);
+    labels.mark(tp, 5.0);
+    labels.mark(wp, 4.5);
     // The distance as measured: from the wire to the target (vertical:
     // straight over the target, the wire's height carried across dotted).
-    let (dw, dt) = (
-        [x(drawn_w[0]), y(drawn_w[1])],
-        [x(drawn_t[0]), y(drawn_t[1])],
-    );
     if measure == Measure::Vertical && (drawn_w[0] - w[0]).abs() > 1e-6 {
+        let dw = [x(drawn_w[0]), y(drawn_w[1])];
         let _ = write!(
             o,
             "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#000\" \
              stroke-dasharray=\"2 2\"/>",
-            x(w[0]),
-            y(w[1]),
-            dw[0],
-            dw[1]
+            wp[0], wp[1], dw[0], dw[1]
         );
+        labels.line(wp, dw);
     }
-    let _ = write!(
-        o,
-        "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#000\" \
-         stroke-width=\"1.5\"/>",
-        dw[0], dw[1], dt[0], dt[1]
-    );
-    let mid = [(dw[0] + dt[0]) / 2.0, (dw[1] + dt[1]) / 2.0];
-    let words = if row.below {
-        format!("{} m < {} m", fmt(row.found, 2), fmt(row.required, 2))
-    } else {
-        format!("{} m ≥ {} m", fmt(row.found, 2), fmt(row.required, 2))
-    };
-    let _ = write!(
-        o,
-        "<text x=\"{:.1}\" y=\"{:.1}\" font-weight=\"bold\" fill=\"{}\" stroke=\"#fff\" \
-         stroke-width=\"3\" paint-order=\"stroke\">{}</text>",
-        mid[0] + 6.0,
-        mid[1],
-        if row.below { "#b00" } else { "#14529a" },
-        esc(&words)
-    );
-    // The target.
-    let (tx, ty) = (x(t[0]), y(t[1]));
+    // The target's cross and the wire point's dot, under the words.
     let colour = if f.class.is_some() {
         "#6a1b9a"
     } else {
@@ -750,33 +738,81 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
     let _ = write!(
         o,
         "<path d=\"M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"{colour}\" \
-         stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"{colour}\">{}</text>",
-        tx - 5.0,
-        ty - 5.0,
-        tx + 5.0,
-        ty + 5.0,
-        tx - 5.0,
-        ty + 5.0,
-        tx + 5.0,
-        ty - 5.0,
-        tx + 7.0,
-        ty + 12.0,
-        esc(&row.target)
-    );
-    // The wire point checked.
-    let _ = write!(
-        o,
-        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"{}\" stroke=\"#fff\" \
-         stroke-width=\"1\"/><text x=\"{:.1}\" y=\"{:.1}\" font-weight=\"bold\">{}</text>",
-        x(w[0]),
-        y(w[1]),
+         stroke-width=\"2\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"{}\" \
+         stroke=\"#fff\" stroke-width=\"1\"/>",
+        tp[0] - 5.0,
+        tp[1] - 5.0,
+        tp[0] + 5.0,
+        tp[1] + 5.0,
+        tp[0] - 5.0,
+        tp[1] + 5.0,
+        tp[0] + 5.0,
+        tp[1] - 5.0,
+        wp[0],
+        wp[1],
         if row.below { "#d32f2f" } else { "#1e63b4" },
-        x(w[0]) + 7.0,
-        y(w[1]) - 6.0,
-        esc(&row.span)
     );
+    // The words: the distance, the span, the target, the others.
+    // Clear of the zone round the wire point (the distance's own end
+    // may stand off it).
+    let clear = (w[0] - drawn_w[0]).abs()
+        + match (cut.zone_width, measure) {
+            (Some(zw), Measure::Vertical) => zw,
+            _ => f.required,
+        };
+    frame.distance(
+        &mut o,
+        &mut labels,
+        drawn_w,
+        drawn_t,
+        &if row.below {
+            format!("{} m < {} m", fmt(row.found, 2), fmt(row.required, 2))
+        } else {
+            format!("{} m ≥ {} m", fmt(row.found, 2), fmt(row.required, 2))
+        },
+        row.below,
+        clear,
+    );
+    labels.place(
+        &mut o,
+        &around(wp, 7.0),
+        &row.span,
+        Style {
+            bold: true,
+            fill: "#000",
+            size: 10.0,
+        },
+    );
+    labels.place(
+        &mut o,
+        &around(tp, 8.0),
+        &row.target,
+        Style {
+            bold: false,
+            fill: colour,
+            size: 10.0,
+        },
+    );
+    for (p, name) in &names {
+        labels.place(
+            &mut o,
+            &around(*p, 5.0),
+            name,
+            Style {
+                bold: false,
+                fill: "#333",
+                size: 9.0,
+            },
+        );
+    }
     o.push_str("</svg>");
     o
+}
+
+/// A cross-section's drawing and the words under it.
+pub fn figure(cut: &ZoneCut, measure: Measure, row: &Row) -> (String, String) {
+    let frame = frame(cut, measure);
+    (svg(cut, measure, row, &frame), legend(cut, measure, &frame))
 }
 
 #[cfg(test)]

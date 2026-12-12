@@ -25,10 +25,13 @@ fn shot(h: &mut Harness<'_, App>, name: &str) {
 
 /// Runs the window's report and waits for it.
 fn run_report(h: &mut Harness<'_, App>) {
+    // Its own answer, not the last report's (a run still on its thread
+    // under load left the last one in place).
+    let before = h.state_mut().ready().unwrap().reports.job.generation;
     h.get_by_label("Run").click();
     run_until(h, |a| {
         let r = a.ready().unwrap();
-        r.reports.job.result.is_some() && !r.reports.job.running()
+        r.reports.job.generation > before && !r.reports.job.running()
     });
     h.run_steps(SETTLE);
 }

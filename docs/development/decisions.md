@@ -8,6 +8,59 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (traced and fixed: a wire clearance finding's rule, a crossing at a wire's last point, the reports' drawings)
+
+Three corrections found by O34 part 3. No change of the line model, the
+solve, the plugin interface or the finite-element structures; no file
+format changes.
+
+- **A wire clearance finding is kept under its own rule (traced, fine).**
+  Checks › Wire clearances keeps, per rule, measure and wire (pair), the
+  lowest finding; the rule by an index. The question was whether rules
+  of two calculation groups (rules solving the wires by their own
+  calculation, decided 2026-11-01) can share that index, so that one
+  rule's finding would hide another's or its results, notes or drawing
+  be attached to the wrong rule. Traced: each group is checked on the
+  whole rule list with the other groups' rules kept in their places,
+  applying to no case (`ohl_clearance::calculation::only`), so the index
+  is the rule's place in the whole list and two rules never share it;
+  the findings, the rules' lowest in words, the notes and the case pairs
+  all go by that index, and `ohl report wires` checks each group with
+  its own envelope. Nothing was hidden or mixed; nothing NOT ON THE SAFE
+  SIDE found. Test: four rules, two in each group, which would collide
+  were each group listed alone — every rule's findings, lowest and
+  positions are those it has when run alone.
+- **A cross-section's ground is its own rule's (fixed).** Found on the
+  way: the wire clearance report's cross-section looked its rule up by
+  name to draw the ground the rule checks. A rule file may hold two
+  rules of one name — a Vertical clearances row with LiDAR classes and
+  the ground writes a point rule and a ground rule under the row's name,
+  the ground rule alone with a surface — and then the first one's
+  ground was drawn (a ground rule checking a named surface drawn over
+  the model's ground). Only the drawing was wrong: the distances, the
+  findings and the verdict were the check's own, each rule checked with
+  its own surface. Since 2026-12-12 (O34 part 3); now by the rule's
+  index, in the window's check and in `ohl report wires` (its band width
+  alike, by name there). Tested.
+- **A wire crossing a cross-section's plane exactly at its last point**
+  is drawn (the clearance report's cross-sections, O34 part 2, left it
+  out; the wire clearance report's already took it). One function finds
+  the crossings for both. Drawings only; tested.
+- **The reports' drawings** (the shared frame, all three reports'
+  drawings): labels are placed clear of the lines drawn, of the marks
+  and of each other (the first free place of a few round their point,
+  else the one crossing least; the target's name was crossed by its
+  wire and by the distance's words), and a long empty height between
+  the wires and the ground is **left out by a break in the height
+  axis**, drawn as two zigzag lines and said under the drawing. A break
+  was chosen over a second, smaller scale for the ground or an inset:
+  above and below it the drawing keeps one scale both ways (zones,
+  wires and ground can still be measured on paper), only a distance
+  across the break is not to scale and its value is written beside it;
+  the drawing gains the height it wasted (the example: 21 px a metre
+  instead of 13). A break is drawn only when the empty height, after
+  2 m kept each side, is at least 8 m and a third of the drawing.
+
 ## 2026-12-12 (built: the wire clearance and internal clearance reports with drawings, O34 part 3)
 
 Part 2's open questions were taken as recommended under **Decision
