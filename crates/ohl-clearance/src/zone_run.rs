@@ -63,6 +63,13 @@ pub struct ZoneCheckResult {
     pub solving: Duration,
     /// Time to check them (with the swing arcs made).
     pub checking: Duration,
+    /// The cross-sections at the findings (roadmap O24 item 3:
+    /// [`crate::zone_cut`]): the first [`crate::zone_cut::MAX_CUTS`]
+    /// below their requirement, worst first, then each rule's lowest
+    /// clearance.
+    pub cuts: Vec<crate::zone_cut::ZoneCut>,
+    /// Time to make them.
+    pub cutting: Duration,
 }
 
 impl ZoneCheckResult {
@@ -81,6 +88,7 @@ type Merged = (
     Vec<crate::zone_arc::ArcCase>,
     Duration,
     Duration,
+    (Vec<crate::zone_cut::ZoneCut>, Duration),
 );
 
 /// Whether jumpers were checked on swing bands with no margin while no
@@ -427,20 +435,35 @@ pub fn run_zone_check(
             report
                 .notes
                 .extend(ohl_line::bimetallic_notes(line, library));
+            let checking = started.elapsed();
+            // The cross-sections at the findings, while the wires are
+            // solved (roadmap O24 item 3): read only, no finding changed.
+            let started = Instant::now();
+            let cuts = crate::zone_cut::cuts(
+                &zone,
+                rules,
+                &solved.shapes,
+                &solved.jumpers,
+                &arcs,
+                ground,
+                surfaces,
+                &crate::zone_cut::wanted(&report),
+            );
             Ok((
                 report,
                 solved,
                 arcs.len(),
                 cases,
                 solving,
-                started.elapsed(),
+                checking,
+                (cuts, started.elapsed()),
             ))
         })()?;
-        let (report, solved, arc_spans, cases, solving, checking) = one;
+        let (report, solved, arc_spans, cases, solving, checking, cut) = one;
         let failed = solved.failed;
         merged = Some(match merged {
-            None => (report, failed, arc_spans, cases, solving, checking),
-            Some((mut r, mut f, a, c, s0, c0)) => {
+            None => (report, failed, arc_spans, cases, solving, checking, cut),
+            Some((mut r, mut f, a, c, s0, c0, (mut cuts, t0))) => {
                 r.findings.extend(report.findings);
                 r.findings.sort_by(|a, b| {
                     (a.distance - a.required).total_cmp(&(b.distance - b.required))
@@ -461,11 +484,27 @@ pub fn run_zone_check(
                 r.timing.checking += report.timing.checking;
                 r.timing.parts.extend(report.timing.parts);
                 f.extend(failed);
-                (r, f, a + arc_spans, c, s0 + solving, c0 + checking)
+                cuts.extend(cut.0);
+                (
+                    r,
+                    f,
+                    a + arc_spans,
+                    c,
+                    s0 + solving,
+                    c0 + checking,
+                    (cuts, t0 + cut.1),
+                )
             }
         });
     }
-    let (report, failed, arc_spans, cases, solving, checking) = merged.ok_or("no rule to check")?;
+    let (report, failed, arc_spans, cases, solving, checking, (cuts, cutting)) =
+        merged.ok_or("no rule to check")?;
+    // The cuts of the findings kept after merging the calculations, in
+    // the findings' order (worst first), then the rules' lowest.
+    let cuts = crate::zone_cut::wanted(&report)
+        .into_iter()
+        .filter_map(|(f, _)| cuts.iter().find(|c| c.finding == f).cloned())
+        .collect();
     Ok(ZoneCheckResult {
         rules,
         states,
@@ -477,6 +516,8 @@ pub fn run_zone_check(
         failed,
         solving,
         checking,
+        cuts,
+        cutting,
     })
 }
 

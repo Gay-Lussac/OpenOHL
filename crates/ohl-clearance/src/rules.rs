@@ -127,6 +127,14 @@
 //!   those cases there, raised to the least (decided 2026-11-04: "make the
 //!   wind study local"; before, the weather case groups' `structure_wind`
 //!   and `structure_wind_min`).
+//! - `[aviation]` (2026-12-12, optional; file version 3, written only
+//!   when the set has it): the **aviation height limit** the structure
+//!   heights report flags against ([`Aviation`]): `height_limit = "60 m"`
+//!   (the height above the ground above which a structure or a wire is
+//!   flagged for marking; not given: not checked, said) and `source` (where
+//!   it comes from, as written: a law's article, a code's clause). An
+//!   empty table is unchecked. The program assumes no number: a user or a
+//!   design code's preset writes it.
 //!
 //! ## Clearances by voltage
 //!
@@ -165,7 +173,9 @@ use serde::Deserialize;
 pub const RULE_FILE_EXTENSION: &str = "ohlr";
 /// Format identifier.
 pub const RULE_FILE_FORMAT: &str = "ohl-clearance-rules";
-/// Newest format version read: 2 (2026-11-11) adds a rule's `to_ground`
+/// Newest format version read: 3 (2026-12-12) adds the `[aviation]`
+/// table ([`Aviation`]), written only when a set has it. 2 (2026-11-11)
+/// adds a rule's `to_ground`
 /// and a tension rule's limit as a catenary constant or a tension in
 /// place of the factor of the RTS (`catenary_constant`, `tension`;
 /// roadmap O22 item 3) and an internal rule's `insulation` condition
@@ -174,7 +184,10 @@ pub const RULE_FILE_FORMAT: &str = "ohl-clearance-rules";
 /// unknown key) — written only when the set has one of them
 /// ([`RuleSet::written_version`]) — an older program then says "newer"
 /// instead of checking without it.
-pub const RULE_FILE_VERSION: u32 = 2;
+pub const RULE_FILE_VERSION: u32 = 3;
+/// The version of a rule file with a rule's `to_ground` (or such a
+/// tension, internal or string rule) and without `[aviation]`.
+pub const BEFORE_AVIATION_VERSION: u32 = 2;
 /// The version of a rule file without `to_ground` and without such a
 /// tension rule.
 pub const BEFORE_TO_GROUND_VERSION: u32 = 1;
@@ -1136,6 +1149,30 @@ struct RawRules {
     lightning_rules: Vec<crate::lightning::RawLightningRule>,
     #[serde(rename = "ice_shedding_rule", default)]
     ice_shedding_rules: Vec<crate::ice_shedding::RawIceSheddingRule>,
+    #[serde(default)]
+    aviation: Option<RawAviation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAviation {
+    #[serde(default)]
+    height_limit: Option<Length>,
+    #[serde(default)]
+    source: String,
+}
+
+/// The aviation height limit of a rule file (`[aviation]`, 2026-12-12,
+/// optional): the height above the ground above which a structure or a
+/// wire is flagged for marking, in the structure heights report. Optional
+/// data: none given, nothing is checked (said); never assumed.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Aviation {
+    /// The limit, m above the ground (none: not checked).
+    pub height_limit: Option<f64>,
+    /// Where it comes from, as written (a law's article, a code's
+    /// clause; empty: not said).
+    pub source: String,
 }
 
 #[derive(Deserialize)]
@@ -1375,6 +1412,9 @@ pub struct RuleSet {
     /// optional, since 2026-11-02: [`crate::ice_shedding`]); a file
     /// without them reads as before.
     pub ice_shedding_rules: Vec<crate::ice_shedding::IceSheddingRule>,
+    /// The aviation height limit (`[aviation]`, optional, since
+    /// 2026-12-12: [`Aviation`]); a file without it reads as before.
+    pub aviation: Option<Aviation>,
 }
 
 /// A check a rule file (a design code's preset) is for.
@@ -2047,6 +2087,19 @@ impl RuleSet {
             .into_iter()
             .map(crate::ice_shedding::RawIceSheddingRule::resolve)
             .collect::<Result<Vec<_>, _>>()?;
+        let aviation = match raw.aviation {
+            None => None,
+            Some(a) => {
+                let height_limit = a.height_limit.map(|l| l.si());
+                if height_limit.is_some_and(|h| !(h.is_finite() && h > 0.0)) {
+                    return Err("[aviation] height_limit: a height above 0".into());
+                }
+                Some(Aviation {
+                    height_limit,
+                    source: a.source,
+                })
+            }
+        };
         Ok(Self {
             name: raw.name,
             rules,
@@ -2059,6 +2112,7 @@ impl RuleSet {
             internal_rules,
             lightning_rules,
             ice_shedding_rules,
+            aviation,
         })
     }
 
@@ -2104,6 +2158,7 @@ impl RuleSet {
             internal_rules: Vec::new(),
             lightning_rules: Vec::new(),
             ice_shedding_rules: Vec::new(),
+            aviation: None,
         }
     }
 
@@ -2133,6 +2188,9 @@ impl RuleSet {
     /// a string rule's strength factor, else 1 — so a file without them
     /// is still read by an older program.
     pub fn written_version(&self) -> u32 {
+        if self.aviation.is_some() {
+            return RULE_FILE_VERSION;
+        }
         if self.rules.iter().any(|r| r.to_ground.given().is_some())
             || self.tension_rules.iter().any(|r| r.since_version_2())
             || self.internal_rules.iter().any(|r| r.insulation.is_some())
@@ -2141,7 +2199,7 @@ impl RuleSet {
                 .iter()
                 .any(|r| r.strength_factor.is_some())
         {
-            RULE_FILE_VERSION
+            BEFORE_AVIATION_VERSION
         } else {
             BEFORE_TO_GROUND_VERSION
         }
@@ -2265,6 +2323,17 @@ impl RuleSet {
         }
         for r in &self.ice_shedding_rules {
             t.push_str(&r.to_toml());
+        }
+        if let Some(a) = &self.aviation {
+            t.push_str(
+                "\n# The aviation height limit of the structure heights report.\n[aviation]\n",
+            );
+            if let Some(h) = a.height_limit {
+                let _ = writeln!(t, "height_limit = {}", length(h));
+            }
+            if !a.source.is_empty() {
+                let _ = writeln!(t, "source = {}", quoted(&a.source));
+            }
         }
         t
     }
@@ -2442,8 +2511,43 @@ mod to_ground_tests {
         let text = new.to_toml();
         assert!(text.contains("version = 2\n") && text.contains("to_ground = true\n"));
         assert_eq!(RuleSet::parse(&text).unwrap(), new);
-        let e = RuleSet::parse(&text.replace("version = 2", "version = 3")).unwrap_err();
+        let e = RuleSet::parse(&text.replace("version = 2", "version = 4")).unwrap_err();
         assert!(e.contains("newer than supported"), "{e}");
+    }
+
+    /// `[aviation]` (2026-12-12): optional; a file without it is written
+    /// and read as before; with it, version 3, read back the same; an
+    /// empty table is unchecked (no limit); a limit must be above 0.
+    #[test]
+    fn the_aviation_limit_is_optional_and_raises_the_version_only_when_given() {
+        let head = "format = \"ohl-clearance-rules\"\nversion = 3\nname = \"x\"\n";
+        let none = RuleSet::parse(&format!("{head}{POINTS}vertical = 5.0\n")).unwrap();
+        assert_eq!(none.aviation, None);
+        assert_eq!(none.written_version(), 1);
+        assert!(!none.to_toml().contains("[aviation]"));
+        let set = RuleSet::parse(&format!(
+            "{head}[aviation]\nheight_limit = \"60 m\"\nsource = \"a law, article 1\"\n"
+        ))
+        .unwrap();
+        assert_eq!(
+            set.aviation,
+            Some(Aviation {
+                height_limit: Some(60.0),
+                source: "a law, article 1".into(),
+            })
+        );
+        assert_eq!(set.written_version(), 3);
+        let text = set.to_toml();
+        assert!(text.contains("version = 3\n") && text.contains("height_limit = \"60 m\"\n"));
+        assert_eq!(RuleSet::parse(&text).unwrap(), set);
+        // Empty: no limit, not checked.
+        let empty = RuleSet::parse(&format!("{head}[aviation]\n")).unwrap();
+        assert_eq!(empty.aviation, Some(Aviation::default()));
+        assert_eq!(RuleSet::parse(&empty.to_toml()).unwrap(), empty);
+        let e = RuleSet::parse(&format!("{head}[aviation]\nheight_limit = \"0 m\"\n")).unwrap_err();
+        assert!(e.contains("height_limit"), "{e}");
+        let e = RuleSet::parse(&format!("{head}[aviation]\nlimit = 3\n")).unwrap_err();
+        assert!(e.contains("unknown field"), "{e}");
     }
 
     /// By the terrain's classes (decided 2026-11-11): a rule that does not

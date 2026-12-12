@@ -194,6 +194,28 @@ application the rule tables of the Wire clearances window and the clearance wind
 set every distance in the three forms below
 ([Distances by voltage](desktop-app.md#distances-by-voltage)).
 
+### The aviation height limit (`[aviation]`)
+
+Optional (2026-12-12; rule file version 3, written only when the file has
+it): the height above the ground above which the [structure heights
+report](reports.md#the-aviation-limit-in-a-rule-file) flags a structure
+or a span's wire for aviation marking.
+
+```toml
+[aviation]
+height_limit = "60 m"
+source = "where it comes from (a law's article, a code's clause)"
+```
+
+| Key | Meaning |
+|---|---|
+| `height_limit` | above the ground, above 0; not given: no limit (not checked, said) |
+| `source` | free text, said with the limit in the report |
+
+The report takes the lowest limit of the project's rule files; a limit
+typed in the Reports window or given with `--height-limit` overrides it.
+No number is assumed.
+
 ### Clearances by voltage
 
 Each section belongs to an electrical system ([systems](line-file.md#electrical-systems): AC or DC, voltage, phase angles) through its conductor path, independent of the wire type; its spans and jumpers are checked with the required clearance for the system's nominal voltage. `vertical` and `radial` can be a distance, a table by voltage, or a formula:

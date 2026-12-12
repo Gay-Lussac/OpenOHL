@@ -848,9 +848,17 @@ From a review on 2026-11-10.
 3. **A printable clearance report**: per finding a cross-section at its
    place (the wire positions checked, the target, the required zone),
    beside the tables, the CSV and the drawings.
-   *Not built yet: O34 part 2* (O34's part 1, the line summary, the
-   criteria report and the structure heights, is built: its printable
-   page and its KML and shapefile writers are there to take).
+   *Status (2026-12-12), built, in active development (not approved
+   yet), O34 part 2:* Plans & sheets › Reports… › Clearance report and
+   `ohl report clearances` ([Reports](docs/user-guide/reports.md#clearance-report)):
+   the findings of the last vertical or radial check as they are, a
+   cross-section to scale at each (the wires in the finding's wind
+   position, the wire point, the target, the ground, the required zone,
+   the swing band on an arc, found and required written), kept by the
+   check while its wires are solved; the worst 1000 findings below a rule
+   and every rule's lowest drawn, every finding in the table; KML and
+   shapefiles of the findings. The wire-to-wire checks (Wire clearances)
+   and the internal clearances have no such report yet (O34 question e).
 > **Decision (2026-11-10):** To work on next.
 
 ### O25. Vegetation and danger trees: questionable trees, work sites
@@ -1112,11 +1120,31 @@ report and the structure heights as one printable page each (HTML, no
 external resources, printed or saved as PDF by a web browser — the
 drawings' PDF has no flowing text and only Windows-1252 characters), the
 summary's and the heights' points and lines as KML and shapefiles; the
-height limit optional (empty: not checked, said). Part 2, the clearance
-report with a cross-section per finding (O24 item 3), is still to build:
-it can take `ohl_document::Document` for its page and
-`ohl_reports::gis` for its points.
-> **Open questions (2026-12-12):** (a) where the aviation height limit
+height limit optional (empty: not checked, said).
+*Part 2 built (2026-12-12), in active development, not approved yet:*
+the clearance report with a cross-section per finding (O24 item 3,
+above), `ohl report clearances`; questions (a)–(c) below taken as
+recommended (**Decision (2026-12-06):** "Unless it's very critical go
+ahead with recommendations"): the height limit kept as an optional
+`[aviation]` table of the rule file (version 3; the lowest of the
+project's rule files taken, a typed limit or `--height-limit` overriding
+it, said), no plugin interface change, and the wires' height above the
+ground in the structure heights (one weather case, by default the
+coldest without wind and ice); (d) one page stays.
+> **Open questions (2026-12-12, part 2):** (e) a report with
+> cross-sections for the wire-to-wire checks (Wire clearances: crossings,
+> parallel lines) and the internal clearances (recommended: next, the
+> same page and drawing, the pairs' two wires in the plane); (f) a
+> preset's `[aviation]` taken into the Vertical or Radial clearances
+> window's own rule file is not kept there (the windows write their
+> rules only; recommended: the window keeps a table it read and says
+> so); (g) the wires' height in more than one case or state (recommended:
+> the one case, its state said, as now — the coldest case without wind
+> and ice and the sections' initial state give the highest wires);
+> (h) the cap of 1000 drawings (recommended: keep it, said; a whole
+> country below a rule is a set-up error, the table keeps every finding).
+>
+> **Answered (2026-12-12, part 1):** (a) where the aviation height limit
 > is kept — today it is typed in the window (kept while the program
 > runs) or given with `--height-limit`; keeping it with the project needs
 > a place in a file (recommended: an optional `[aviation]` table of the

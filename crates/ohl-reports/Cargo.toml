@@ -1,6 +1,6 @@
 [package]
 name = "ohl-reports"
-description = "OpenOHL reports as documents: the line summary, the criteria report and the structure heights, printable and as KML and shapefile, from the line's own solves"
+description = "OpenOHL reports as documents: the line summary, the criteria report, the structure heights and the clearance report with its cross-sections, printable and as KML and shapefile, from the line's own solves and checks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

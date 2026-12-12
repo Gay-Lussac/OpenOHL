@@ -8,9 +8,13 @@
 
 use super::*;
 
+/// Frames run after a change: a wide table's columns grow over a few
+/// frames and its scroll bars settle (each asks for another frame).
+const SETTLE: usize = 10;
+
 /// The window as a picture for the docs (OHL_RENDER_PNG).
 fn shot(h: &mut Harness<'_, App>, name: &str) {
-    h.run();
+    h.run_steps(SETTLE);
     if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
         && let Ok(image) = h.render()
     {
@@ -26,8 +30,7 @@ fn run_report(h: &mut Harness<'_, App>) {
         let r = a.ready().unwrap();
         r.reports.job.result.is_some() && !r.reports.job.running()
     });
-    h.step();
-    h.run();
+    h.run_steps(SETTLE);
 }
 
 /// The Reports window from the menu: the line summary set up and run,
@@ -77,4 +80,50 @@ fn reports_window() {
         assert!(flagged > 0 && flagged < m.table.rows.len());
     }
     shot(&mut harness, "reports-heights.png");
+    // The clearance report (part 2): from the Vertical clearances
+    // window's last run — a ground rule of 30 m, every span below.
+    let ctx = harness.ctx.clone();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let w = &mut r.vertical_clearances;
+        w.show(&r.model);
+        let mut rule = crate::clearance_zones::first_rule();
+        rule.distance = ohl_clearance::rules::Requirement::Fixed(30.0);
+        w.rules = vec![rule];
+        w.start(&mut r.model, &ctx);
+        w.wait(std::time::Duration::from_secs(60), |_| {});
+        w.open = false;
+        let found = w.report.as_ref().unwrap().as_ref().unwrap();
+        assert!(!found.zone.findings.is_empty());
+        assert_eq!(found.cuts.len(), found.zone.findings.len());
+        r.reports.kind = crate::reports::Kind::Clearances;
+    }
+    harness.run();
+    harness.get_by_label("Setup").click();
+    harness.run();
+    harness.get_by_label_contains("to draw (the check's own rules");
+    shot(&mut harness, "reports-clearances-setup.png");
+    run_report(&mut harness);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let m = r.reports.job.result.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(m.kind, crate::reports::Kind::Clearances);
+        let found = r
+            .vertical_clearances
+            .report
+            .as_ref()
+            .unwrap()
+            .as_ref()
+            .unwrap();
+        assert_eq!(m.table.rows.len(), found.zone.findings.len());
+        // Its printable page with the drawings, for the guide.
+        if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG") {
+            std::fs::write(
+                std::path::PathBuf::from(dir).join("clearance-report.html"),
+                m.document.html(),
+            )
+            .unwrap();
+        }
+    }
+    shot(&mut harness, "reports-clearances.png");
 }

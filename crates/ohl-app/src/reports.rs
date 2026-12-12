@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Plans & sheets › Reports… (roadmap O34, part 1): the line summary, the
-//! criteria report and the structure heights ([`ohl_reports`]) as one
-//! printable page, their main table, and their points and lines as KML
-//! and shapefiles. Built as the check windows (Setup and Results, Run in
+//! Plans & sheets › Reports… (roadmap O34): the line summary, the
+//! criteria report, the structure heights (part 1) and the clearance
+//! report (part 2: the last vertical or radial clearance check's findings
+//! with a cross-section at each) ([`ohl_reports`]) as one printable page,
+//! their main table, and their points and lines as KML and shapefiles. Built as the check windows (Setup and Results, Run in
 //! the footer with what it computes and about how long, a progress bar
 //! and Stop while it runs). The line is not changed.
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use eframe::egui;
+use ohl_clearance::zone::{Measure, ZoneCheckResult};
 use ohl_document::{Document, Table};
 use ohl_reports::criteria::CriteriaFile;
 use ohl_reports::gis::ReportLayer;
@@ -68,11 +70,18 @@ pub enum Kind {
     Criteria,
     /// The structure heights.
     Heights,
+    /// The clearance report.
+    Clearances,
 }
 
 impl Kind {
     /// Every report, in the window's order.
-    pub const ALL: [Kind; 3] = [Kind::Summary, Kind::Criteria, Kind::Heights];
+    pub const ALL: [Kind; 4] = [
+        Kind::Summary,
+        Kind::Criteria,
+        Kind::Heights,
+        Kind::Clearances,
+    ];
 
     /// Its name.
     pub fn name(self) -> &'static str {
@@ -80,6 +89,7 @@ impl Kind {
             Kind::Summary => "Line summary",
             Kind::Criteria => "Criteria report",
             Kind::Heights => "Structure heights",
+            Kind::Clearances => "Clearance report",
         }
     }
 
@@ -96,8 +106,14 @@ impl Kind {
                  (each also as written), the load cases and the settings"
             }
             Kind::Heights => {
-                "Each structure's highest point and its height above the ground, flagged \
-                 above the limit given (aviation marking)"
+                "Each structure's highest point and its height above the ground, and each \
+                 span's wire at its highest above the ground, flagged above the limit given \
+                 (aviation marking)"
+            }
+            Kind::Clearances => {
+                "The findings of the last vertical or radial clearance check (Checks › Ground \
+                 clearances) with a cross-section drawn at each: the wires there in the \
+                 finding's wind, the target, the ground, the required zone"
             }
         }
     }
@@ -105,11 +121,14 @@ impl Kind {
 
 /// *1 Report*'s (?).
 const REPORT_HELP: (&str, &str) = (
-    "Which report: the line summary, the criteria report or the structure heights.",
+    "Which report: the line summary, the criteria report, the structure heights or the \
+     clearance report.",
     "Each is one printable page (open it in a web browser to print it or save it as PDF), \
      with what every value is, which state and weather case it is in, and what is NOT ON \
      THE SAFE SIDE. The line summary and the heights also go to KML (Google Earth, GIS; \
-     WGS84) and to shapefiles (the line's coordinates); the criteria have no points.",
+     WGS84) and to shapefiles (the line's coordinates); the criteria have no points. The \
+     clearance report is made from the last run of the Vertical or Radial clearances window \
+     (Checks › Ground clearances): its findings as they are, and a cross-section at each.",
 );
 
 /// *2 What it covers*' (?).
@@ -132,6 +151,32 @@ const OPTIONS_HELP: (&str, &str) = (
      above which a structure is flagged, m — from the aviation rules that apply to the line; \
      empty: not checked (said in the report). No number is assumed.",
 );
+
+/// A clearance check's last run: its result, and what changed since it
+/// ran (none: nothing).
+pub type LastCheck<'a> = (&'a Result<ZoneCheckResult, String>, Option<&'a str>);
+
+/// The clearance checks' last results the clearance report can take
+/// (Checks › Ground clearances).
+#[derive(Default, Clone, Copy)]
+pub struct Checks<'a> {
+    /// The Vertical clearances window's last run.
+    pub vertical: Option<LastCheck<'a>>,
+    /// The Radial clearances window's last run.
+    pub radial: Option<LastCheck<'a>>,
+}
+
+impl<'a> Checks<'a> {
+    /// The radial one, else the vertical one.
+    pub fn of(&self, radial: bool) -> Option<LastCheck<'a>> {
+        if radial { self.radial } else { self.vertical }
+    }
+}
+
+/// About how long one cross-section of the clearance report takes with
+/// its page, s (measured on the synthetic country, 2026-12-12,
+/// docs/development/performance.md; the check makes its cuts as it runs).
+pub const SECONDS_PER_DRAWING: f64 = 0.0005;
 
 /// What a run made.
 pub struct Made {
@@ -173,6 +218,13 @@ pub struct ReportsWindow {
     pub options: SummaryOptions,
     /// The height limit, m, as typed (empty: none).
     pub limit: String,
+    /// The clearance report of the radial check (else the vertical).
+    pub radial: bool,
+    /// The heights without the wires.
+    pub no_wires: bool,
+    /// The weather case of the wires (an index in the model's cases; none:
+    /// the coldest without wind and ice).
+    pub wire_case: Option<usize>,
     pub(crate) job: Job<Made>,
     /// Sections done in the run under way.
     done: Arc<AtomicUsize>,
@@ -209,6 +261,23 @@ pub fn rule_files(model: &Model) -> Vec<CriteriaFile> {
         }
     }
     out
+}
+
+/// The `[aviation]` tables of the project's rule files ([`rule_files`]),
+/// by file name (a file that does not read is left out: the criteria
+/// report says why).
+pub fn aviation_files(model: &Model) -> Vec<(String, ohl_clearance::rules::Aviation)> {
+    rule_files(model)
+        .into_iter()
+        .filter_map(|f| {
+            let set = ohl_clearance::RuleSet::load(&f.path).ok()?;
+            let name = f
+                .path
+                .file_name()
+                .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+            set.aviation.map(|a| (name, a))
+        })
+        .collect()
 }
 
 /// The ground of the checks, with where it comes from.
@@ -259,19 +328,45 @@ impl ReportsWindow {
         Ok(out)
     }
 
+    /// The weather case of the wires' heights: the one chosen, else the
+    /// coldest without wind and ice, else none.
+    pub fn wire_case(&self, model: &Model) -> Option<usize> {
+        self.wire_case
+            .filter(|k| *k < model.cases.len())
+            .or_else(|| {
+                let cases: Vec<ohl_weather::WeatherCase> =
+                    model.cases.iter().map(|c| c.case.clone()).collect();
+                ohl_reports::heights::highest_wire_case(&cases)
+            })
+    }
+
     /// Why it cannot run (none: it can).
-    fn why_not(&self, model: &Model) -> Option<String> {
+    fn why_not(&self, model: &Model, checks: &Checks<'_>) -> Option<String> {
         if let Err(e) = parse_limit(&self.limit)
             && self.kind == Kind::Heights
         {
             return Some(e);
         }
+        if self.kind == Kind::Clearances {
+            let window = check_window(self.radial);
+            return match checks.of(self.radial) {
+                None => Some(format!(
+                    "no {window} check run yet (Checks › Ground clearances)"
+                )),
+                Some((Err(e), _)) => Some(format!("the last {window} check did not run: {e}")),
+                Some((Ok(_), _)) => None,
+            };
+        }
         self.sections(&model.line).err()
     }
 
     /// Runs the report of the model as it is now, in the background.
-    pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if self.why_not(model).is_some() {
+    pub fn start(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        if self.why_not(model, checks).is_some() {
+            return;
+        }
+        if self.kind == Kind::Clearances {
+            self.start_clearances(model, ctx, checks);
             return;
         }
         let kind = self.kind;
@@ -284,7 +379,20 @@ impl ReportsWindow {
         let title = ohl_reports::title_of(&line, "Line");
         let date = ohl_drawing::today();
         let options = self.options;
-        let limit = parse_limit(&self.limit).ok().flatten();
+        // The limit: typed, else the rule files' [aviation] (the lowest).
+        let (limit, limit_source) = match parse_limit(&self.limit).ok().flatten() {
+            Some(l) => (Some(l), "given in the Reports window".to_owned()),
+            None => match ohl_reports::heights::aviation_limit(&aviation_files(model)) {
+                Some((l, words)) => (Some(l), words),
+                None => (None, String::new()),
+            },
+        };
+        // The wires' case (the heights): as solved now, else solved here.
+        let wire_case = (kind == Kind::Heights && !self.no_wires)
+            .then(|| self.wire_case(model))
+            .flatten()
+            .and_then(|k| model.cases.get(k))
+            .map(|c| (c.case.clone(), c.ready.then(|| c.shapes.clone())));
         // The case of the points: as solved now, else solved here.
         let case = model
             .cases
@@ -351,7 +459,7 @@ impl ReportsWindow {
                     })
                 }
                 Kind::Heights => {
-                    let h = ohl_reports::heights::heights(
+                    let mut h = ohl_reports::heights::heights(
                         &line,
                         (!whole)
                             .then_some(ids.as_slice())
@@ -368,20 +476,26 @@ impl ReportsWindow {
                             .as_deref(),
                         g,
                         limit,
-                        "given in the Reports window",
+                        &limit_source,
                     );
-                    let verdict = match h.limit {
-                        Some(l) => {
-                            format!("{} of {} structures above {l} m", h.above(), h.rows.len())
-                        }
-                        None => {
-                            format!("{} structures — no limit given: not checked", h.rows.len())
-                        }
-                    };
+                    if let (Some((c, shapes)), Some(g)) = (wire_case, g) {
+                        let shapes = shapes.unwrap_or_else(|| {
+                            crate::model::Solved::new_memo(&line, &library, c.clone()).shapes
+                        });
+                        ohl_reports::heights::add_wires(
+                            &mut h,
+                            &line,
+                            &shapes,
+                            &c.name,
+                            (!whole).then_some(ids.as_slice()),
+                            g,
+                            ohl_construction::default_threads(),
+                        );
+                    }
                     Ok(Made {
                         kind,
-                        verdict,
-                        flagged: h.above() > 0,
+                        verdict: ohl_reports::heights::verdict(&h),
+                        flagged: h.above() + h.wires_above() > 0,
                         table: ohl_reports::heights::table(&h),
                         layers: Some(ohl_reports::gis::heights_layers(&h)),
                         not_safe: ohl_reports::heights::not_safe(&h),
@@ -390,6 +504,7 @@ impl ReportsWindow {
                         crs,
                     })
                 }
+                Kind::Clearances => Err("made by the clearance report's own start".into()),
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
@@ -470,9 +585,87 @@ impl ReportsWindow {
         });
     }
 
+    /// The clearance report of the last check chosen, in the background
+    /// (its findings as they are, its cross-sections drawn).
+    fn start_clearances(&mut self, model: &Model, ctx: &egui::Context, checks: &Checks<'_>) {
+        let Some((Ok(result), stale)) = checks.of(self.radial) else {
+            return;
+        };
+        let result = result.clone();
+        let stale = stale.map(str::to_owned);
+        let measure = if self.radial {
+            Measure::Radial
+        } else {
+            Measure::Vertical
+        };
+        let line = model.line.clone();
+        let classes: Vec<(u8, String)> = model
+            .scheme
+            .classes
+            .iter()
+            .map(|c| (c.code, c.name.clone()))
+            .collect();
+        let title = ohl_reports::title_of(&line, "Line");
+        let date = ohl_drawing::today();
+        let source = format!(
+            "Checks › Ground clearances › {}, its last run",
+            check_window_title(self.radial)
+        );
+        self.done = Arc::new(AtomicUsize::new(0));
+        self.total = result.cuts.len();
+        self.job.run_units = result.cuts.len().max(1);
+        self.job.start_at(ctx, model.revision(), move || {
+            let inp = ohl_reports::clearances::Inputs {
+                line: &line,
+                result: &result,
+                measure,
+                classes: &classes,
+                source: &source,
+            };
+            let rows = ohl_reports::clearances::rows(&inp);
+            let mut not_safe = ohl_reports::clearances::not_safe(&inp);
+            let mut document = ohl_reports::clearances::document(&inp, &title, &date);
+            if let Some(what) = &stale {
+                let words = stale_words(what);
+                not_safe.insert(0, words.clone());
+                // Said first in the page too.
+                document
+                    .blocks
+                    .insert(0, ohl_document::Block::List(vec![words]));
+            }
+            let mut notes = ohl_reports::clearances::definitions(&inp);
+            notes.extend(ohl_reports::clearances::notes(&inp));
+            Ok(Made {
+                kind: Kind::Clearances,
+                verdict: ohl_reports::clearances::verdict(&inp),
+                flagged: !result.zone.findings.is_empty() || stale.is_some(),
+                table: ohl_reports::clearances::table(&rows),
+                layers: Some(ohl_reports::gis::clearance_layers(&rows)),
+                not_safe,
+                notes,
+                document,
+                crs: line.crs.clone(),
+            })
+        });
+    }
+
     /// The footer's words before Run: what a run computes and about how
     /// long (from the last run, else from the measured times).
-    fn plan_words(&self, model: &Model, sections: usize) -> String {
+    fn plan_words(&self, model: &Model, sections: usize, checks: &Checks<'_>) -> String {
+        if self.kind == Kind::Clearances {
+            let n = match checks.of(self.radial) {
+                Some((Ok(r), _)) => r.cuts.len(),
+                _ => 0,
+            };
+            let what = check_ui::count(n, "cross-section");
+            if self.job.estimate(n.max(1)).is_some() {
+                return check_ui::Plan::new(what, n.max(1)).words(&self.job);
+            }
+            return format!(
+                "{what} — {} (estimated)",
+                check_ui::plan_duration(n as f64 * SECONDS_PER_DRAWING)
+            );
+        }
         if self.kind != Kind::Summary {
             return format!("{} — under a second (estimated)", self.kind.name());
         }
@@ -495,15 +688,16 @@ impl ReportsWindow {
         )
     }
 
-    /// The window, when open.
-    pub fn ui(&mut self, ctx: &egui::Context, model: &Model) {
+    /// The window, when open; `checks` the clearance checks' last
+    /// results (the clearance report's).
+    pub fn ui(&mut self, ctx: &egui::Context, model: &Model, checks: &Checks<'_>) {
         if !self.open {
             return;
         }
         self.job.poll();
         let mut open = true;
         let mut run = false;
-        let why = self.why_not(model);
+        let why = self.why_not(model, checks);
         let sections = self.sections(&model.line);
         let stale = self.job.out_of_date(model, USES);
         let mut guide: Option<&'static str> = None;
@@ -558,10 +752,14 @@ impl ReportsWindow {
                                     .small()
                                     .weak(),
                             );
+                        } else if self.kind == Kind::Clearances {
+                            self.checks_ui(ui, checks);
                         } else {
                             let names: Vec<String> =
                                 model.cases.iter().map(|c| c.case.name.clone()).collect();
                             let before = self.case;
+                            let mut k = self.wire_case(model).unwrap_or(0);
+                            let wire_before = k;
                             let picker = check_ui::ScopePicker::new(WINDOW, &model.line)
                                 .route_of(model)
                                 .wires(&mut self.scope, true);
@@ -569,6 +767,14 @@ impl ReportsWindow {
                                 picker
                                     .cases(check_ui::Cases::One(&names, &mut self.case))
                                     .ui(ui);
+                            } else if self.kind == Kind::Heights
+                                && !self.no_wires
+                                && !names.is_empty()
+                            {
+                                picker.cases(check_ui::Cases::One(&names, &mut k)).ui(ui);
+                                if k != wire_before {
+                                    self.wire_case = Some(k);
+                                }
                             } else {
                                 picker.ui(ui);
                             }
@@ -619,10 +825,11 @@ impl ReportsWindow {
                     let running = self.job.elapsed().map(|t| {
                         check_ui::Progress::of(t, self.done.load(Ordering::Relaxed), self.total)
                     });
-                    let info = sections
-                        .as_ref()
-                        .ok()
-                        .map(|ids| self.plan_words(model, ids.len()));
+                    let info = match (&sections, self.kind) {
+                        (_, Kind::Clearances) => Some(self.plan_words(model, 0, checks)),
+                        (Ok(ids), _) => Some(self.plan_words(model, ids.len(), checks)),
+                        _ => None,
+                    };
                     let f = check_ui::RunFooter {
                         running,
                         why_not: why.clone(),
@@ -646,14 +853,75 @@ impl ReportsWindow {
             };
         }
         if run && why.is_none() {
-            self.start(model, ctx);
+            self.start(model, ctx, checks);
         }
         self.open = open;
+    }
+
+    /// *2 What it covers* of the clearance report: which check's last
+    /// run, and how it stands.
+    fn checks_ui(&mut self, ui: &mut egui::Ui, checks: &Checks<'_>) {
+        ui.horizontal(|ui| {
+            for radial in [false, true] {
+                let name = check_window_title(radial);
+                ui.radio_value(&mut self.radial, radial, name)
+                    .on_hover_text(format!(
+                        "The findings of the last run of Checks › Ground clearances › {name}…"
+                    ));
+            }
+        });
+        let (words, bad) = match checks.of(self.radial) {
+            None => (
+                format!(
+                    "Not run yet: run Checks › Ground clearances › {}… first.",
+                    check_window_title(self.radial)
+                ),
+                true,
+            ),
+            Some((Err(e), _)) => (format!("Its last run did not finish: {e}"), true),
+            Some((Ok(r), stale)) => {
+                let mut w = format!(
+                    "Its last run: {} — {} to draw (the check's own rules, wind, circuits and \
+                     routes, as its window shows them).",
+                    if r.zone.findings.is_empty() {
+                        "every span clear".to_owned()
+                    } else {
+                        format!(
+                            "{} below a rule",
+                            check_ui::count(r.zone.findings.len(), "span")
+                        )
+                    },
+                    check_ui::count(r.cuts.len(), "cross-section")
+                );
+                if let Some(what) = stale {
+                    w.push_str(&format!(
+                        " Out of date: {what} changed since — run it again."
+                    ));
+                }
+                (w, stale.is_some())
+            }
+        };
+        let colour = if bad {
+            ui.visuals().warn_fg_color
+        } else {
+            ui.visuals().weak_text_color()
+        };
+        ui.colored_label(colour, egui::RichText::new(words).small());
     }
 
     /// *3 Options*: the summary's parts, the height limit.
     fn options_ui(&mut self, ui: &mut egui::Ui) {
         match self.kind {
+            Kind::Clearances => {
+                ui.label(
+                    egui::RichText::new(
+                        "No options: the check's own settings (its window). Cross-sections: \
+                         the worst 1000 findings below a rule and each rule's lowest.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            }
             Kind::Summary => {
                 ui.checkbox(&mut self.options.sagging, "Sagging data")
                     .on_hover_text(
@@ -667,13 +935,25 @@ impl ReportsWindow {
                     );
             }
             Kind::Heights => {
+                let mut wires = !self.no_wires;
+                ui.checkbox(&mut wires, "Wires' height above the ground")
+                    .on_hover_text(
+                        "Each span's wire at its highest above the ground under it, in the \
+                         weather case chosen (2 What it covers; by default the coldest without \
+                         wind and ice, where the wires hang highest), flagged above the limit \
+                         too. About 0.03 ms per span on one thread, the sections side by side \
+                         (measured: 0.7 s for 100 000 spans on 5 threads); the case is solved \
+                         first when it is not solved yet.",
+                    );
+                self.no_wires = !wires;
                 ui.horizontal(|ui| {
                     ohl_ui::tool_window::label(
                         ui,
                         "Height limit (m)",
-                        "The height above the ground above which a structure is flagged \
-                         (aviation marking), from the rules that apply to the line; empty: \
-                         not checked",
+                        "The height above the ground above which a structure or a wire is \
+                         flagged (aviation marking), from the rules that apply to the line; \
+                         empty: the lowest [aviation] limit of the project's rule files, if one \
+                         gives it; else not checked",
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut self.limit)
@@ -787,6 +1067,7 @@ fn export_bytes(m: &Made, what: Export) -> Result<(String, Vec<u8>), String> {
         Kind::Summary => "line-summary",
         Kind::Criteria => "criteria",
         Kind::Heights => "structure-heights",
+        Kind::Clearances => "clearances",
     };
     let layers = || {
         m.layers
@@ -827,6 +1108,34 @@ fn save(m: &Made, what: Export) -> Option<(String, bool)> {
         Ok(()) => (format!("wrote {}", path.display()), false),
         Err(e) => (format!("{}: {e}", path.display()), true),
     })
+}
+
+/// "vertical clearance", "radial clearance".
+fn check_window(radial: bool) -> &'static str {
+    if radial {
+        "radial clearance"
+    } else {
+        "vertical clearance"
+    }
+}
+
+/// "Vertical clearances", "Radial clearances".
+fn check_window_title(radial: bool) -> &'static str {
+    if radial {
+        "Radial clearances"
+    } else {
+        "Vertical clearances"
+    }
+}
+
+/// The note of a check older than the model or its window's settings.
+fn stale_words(what: &str) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE — the check is out of date. Left out: what changed since it ran \
+         ({what}). Why it can be unsafe: the findings and drawings are those of the line and \
+         rules as they were; a change can bring a wire closer. What makes it safe: run the \
+         check again (Checks › Ground clearances) and make the report again."
+    )
 }
 
 /// The rows of a document's table (numbers kept as written).
@@ -892,10 +1201,10 @@ mod tests {
         let ctx = egui::Context::default();
         let mut w = ReportsWindow::default();
         w.show(&model, 0);
-        for kind in Kind::ALL {
+        for kind in [Kind::Summary, Kind::Criteria, Kind::Heights] {
             w.kind = kind;
             w.limit = "35".into();
-            w.start(&model, &ctx);
+            w.start(&model, &ctx, &Checks::default());
             while w.job.running() {
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 w.job.poll();
@@ -926,10 +1235,85 @@ mod tests {
         // No section ticked: the summary cannot run; the heights can.
         w.kind = Kind::Summary;
         w.scope.circuits = Some(Vec::new());
-        assert!(w.why_not(&model).is_some());
+        let none = Checks::default();
+        assert!(w.why_not(&model, &none).is_some());
         w.kind = Kind::Heights;
-        assert!(w.why_not(&model).is_none());
+        assert!(w.why_not(&model, &none).is_none());
         w.limit = "high".into();
-        assert!(w.why_not(&model).is_some());
+        assert!(w.why_not(&model, &none).is_some());
+        // The clearance report: none without a check run.
+        w.kind = Kind::Clearances;
+        assert!(
+            w.why_not(&model, &none)
+                .unwrap()
+                .contains("no vertical clearance check")
+        );
+    }
+
+    /// The clearance report from the Vertical clearances window's last
+    /// run: its findings as they are (the same spans, distances and
+    /// required values), a cross-section at each, its files; an out of
+    /// date check said NOT ON THE SAFE SIDE.
+    #[test]
+    fn the_clearance_report_takes_the_checks_last_run() {
+        use ohl_clearance::rules::Requirement;
+        let mut model = crate::bench::synthetic();
+        let ctx = egui::Context::default();
+        let mut check = crate::clearance_zones::ZoneWindow::new(Measure::Vertical);
+        check.show(&model);
+        let mut rule = crate::clearance_zones::first_rule();
+        rule.distance = Requirement::Fixed(30.0);
+        check.rules = vec![rule];
+        check.start(&mut model, &ctx);
+        check.wait(std::time::Duration::from_secs(60), |_| {});
+        let result = check.report.as_ref().unwrap().as_ref().unwrap();
+        assert!(!result.zone.findings.is_empty());
+        let mut w = ReportsWindow {
+            kind: Kind::Clearances,
+            ..Default::default()
+        };
+        w.show(&model, 0);
+        for stale in [None, Some("the line")] {
+            let checks = Checks {
+                vertical: check.report.as_ref().map(|r| (r, stale)),
+                radial: None,
+            };
+            assert!(w.why_not(&model, &checks).is_none());
+            w.start(&model, &ctx, &checks);
+            while w.job.running() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                w.job.poll();
+            }
+            let m = w.job.result.as_ref().unwrap().as_ref().unwrap();
+            assert_eq!(m.kind, Kind::Clearances);
+            assert_eq!(m.table.rows.len(), result.zone.findings.len());
+            for ((cells, flag), f) in m.table.rows.iter().zip(&result.zone.findings) {
+                assert!(flag);
+                assert_eq!(cells[10], format!("{:.2}", f.distance));
+                assert_eq!(cells[11], format!("{:.2}", f.required));
+            }
+            let (name, html) = export_bytes(m, Export::Html).unwrap();
+            assert_eq!(name, "clearances.html");
+            let html = String::from_utf8(html).unwrap();
+            assert_eq!(html.matches("<svg ").count(), result.cuts.len());
+            assert_eq!(
+                m.not_safe
+                    .iter()
+                    .any(|n| n.contains("the check is out of date")),
+                stale.is_some()
+            );
+            assert!(export_bytes(m, Export::Shapefiles).is_ok());
+        }
+        // The radial check not run: said.
+        w.radial = true;
+        let checks = Checks {
+            vertical: check.report.as_ref().map(|r| (r, None)),
+            radial: None,
+        };
+        assert!(
+            w.why_not(&model, &checks)
+                .unwrap()
+                .contains("no radial clearance check")
+        );
     }
 }

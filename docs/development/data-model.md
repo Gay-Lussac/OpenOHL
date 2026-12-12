@@ -1203,14 +1203,17 @@ app, the model's line, types and ground) and `ohl staking`.
 `ohl_reports::summary::summary(inputs, options, run)`,
 `ohl_reports::criteria::document(inputs, title, date)` and
 `ohl_reports::heights::heights(line, ids, ground, limit, source)`
-(2026-12-12, roadmap O34 part 1) read the line as it is, one solved
+(2026-12-12, roadmap O34 part 1) and `ohl_reports::clearances::document(inputs,
+title, date)` (part 2: a zone check's result, `clearances::Inputs { line,
+result, measure, classes, source }`) read the line as it is, one solved
 weather case (`summary::CaseShapes`: the case and its `SectionShape`s,
 the model's own or solved for the report) and the ground (`Ground`: a
 `Terrain` and where it comes from), and change nothing; no file format,
 no session change. Every report is an `ohl_document::Document` (title,
 kind, date, blocks: headings, paragraphs, notes, lists, `Table`s with
-flagged rows, preformatted text) written as one HTML page by
-`Document::html` — the printable page the stringing charts share
+flagged rows, preformatted text, and since part 2 `Block::Figure { svg,
+caption }` — an `<svg>` the program makes, written into the page as it is)
+written as one HTML page by `Document::html` — the printable page the stringing charts share
 (`ohl_document::{head, list, esc, STYLE, WARNING}`). Their points and
 lines are `ohl_reports::gis::ReportLayer`s (an `ohl_io::gis::Layer` and
 its flagged features), written by `gis::kml` (WGS84, from the line's
@@ -1236,6 +1239,9 @@ an EPSG system).
 | `HeightRow.top` | f64 | m | the highest point modelled (`heights::top_of`: points, members, wire points; none: the base) |
 | `HeightRow.height` | f64 | m | `top` above the lower of the base and the ground under the centre |
 | `HeightRow.above` | bool? | — | above the limit (none: no limit) |
+| `Heights.wires` | `[WireRow]` | m | part 2 (`heights::add_wires(h, line, shapes, case, sections, ground)`): per span `section`, `span`, `from`, `to`, `circuit`, `phase`, `point` (the wire at its highest above the ground: at a crossing of the ground's triangles along the solved polyline), `ground`, `height`, `above`; `Heights.wire_case` the weather case (none: not made; `heights::highest_wire_case` the default: the coldest without wind and ice), `Heights.wires_without_ground` spans left out |
+| limit from rule files | — | m | `heights::aviation_limit([(file, Aviation)])`: the lowest `[aviation] height_limit` with its file and source in words (the window's typed limit and `--height-limit` override it) |
+| `clearances::Row` | — | m | per finding (`clearances::findings(result)`: below their rule as the check lists them, then each rule's lowest that keeps it): `drawing` (the number of its cross-section), `below`, `rule`, `span`, `section`, `span_index`, `from`, `to`, `circuit`, `phase`, `case`, `position`, `target`, `found`, `required` (a screen: in plan and its band), `screen`, `count`, `wire`, `target_point`, `drawn` (`ZoneFinding::drawn`) |
 
 GIS layers: line summary `structures` (`id`, `type`, `extension`,
 `ground_m`, `routes`), `attachments` (`end`, `ground_m`, `above_m`),
@@ -1243,8 +1249,32 @@ GIS layers: line summary `structures` (`id`, `type`, `extension`,
 (lines: `sag_m`, `h_tens_n`, `max_tens_n`), each also `section`, `span`,
 `from`, `to`, `circuit`, `phase`, `state`, `case`; heights `heights`
 (`id`, `type`, `extension`, `ground_m`, `top_m`, `height_m`, `limit_m`,
-`above`: `above`, `no` or `unchecked`). Read by Plans & sheets ›
-Reports… (`crate::reports` in the app) and `ohl report`.
+`above`: `above`, `no` or `unchecked`) and, with the wires, `wire_heights`
+(`section`, `span`, `from`, `to`, `circuit`, `phase`, `case`, `ground_m`,
+`height_m`, `limit_m`, `above`); clearance report `clearance_points`
+(the wire point) and `clearance_marks` (the segment measured), each
+`drawing`, `status`, `rule`, `section`, `span`, `from`, `to`, `case`,
+`wind`, `target`, `found_m`, `req_m`, `margin_m`. Read by Plans & sheets ›
+Reports… (`crate::reports` in the app: the clearance report takes the
+Vertical or Radial clearances window's last `ZoneCheckResult`,
+`reports::Checks`) and `ohl report` (`clearances` runs `ohl zones`'
+check, `zones_run::run_full`).
+
+**Cross-sections of a zone check** (`ohl_clearance::zone_cut`, 2026-12-12,
+in memory, not stored): `ZoneCheckResult::cuts: [ZoneCut]` and `cutting`
+(the time), made by `run_zone_check` after each calculation's check while
+its wires are solved (`zone_cut::cuts`, `zone_cut::wanted`: the first
+`MAX_CUTS` = 1000 findings below their rule, then every rule's lowest that
+keeps it; after merging the calculations kept in that order). `ZoneCut`:
+`finding` (the `ZoneFinding`, unchanged), `below`, `along` (the span's
+direction in plan, the plane's normal; `across()` right looking along it;
+`uz(p)` a point's across offset and height, `off(p)` its distance along),
+`half_width` (15–100 m), `wires` (`CutWire { section, span, at }`: every
+span and jumper of the finding's wind position crossing the plane),
+`ground` (the rule's surface along the plane, `Terrain::profile` pieces),
+`band` (`CutBand { centre, outline, margin }`: the swing band there, a
+finding on an arc), `zone_width` (a vertical rule's zone, a screen's band;
+none radial). Nothing in a finding changes.
 
 ### Stringing charts and pulls (`ohl-construction`, computed, not stored)
 
@@ -1641,6 +1671,19 @@ between conductors: the core's part](phase-distance-check.md).
 
 Source: `crates/ohl-clearance/src/rules.rs` (`RuleSet`, `RuleSet::to_toml`
 writes one back). Full reference: [Terrain and clearances](../user-guide/terrain.md).
+
+- `[aviation]` (2026-12-12, optional, **file version 3**, written only
+  when a set has it — `RuleSet::written_version`; `RULE_FILE_VERSION` 3,
+  `BEFORE_AVIATION_VERSION` 2; older files read as before):
+  `RuleSet::aviation: Option<Aviation { height_limit: Option<f64> (m,
+  > 0), source: String }>` — the aviation height limit the structure
+  heights report flags structures and wires against
+  (`ohl_reports::heights::aviation_limit`: the lowest of the project's
+  rule files, said with its file; a typed limit or `--height-limit`
+  overrides it). Empty table: no limit. Written by the user or a design
+  code's preset (no plugin interface change); the Vertical and Radial
+  clearances windows' own files do not keep it (`zone::to_rule_set`
+  writes their rules only).
 
 - `[[rule]]`: a target (LiDAR `classes`, the ground, other wires), a
   distance (`vertical` / `radial`, fixed or by voltage), the weather

@@ -6,8 +6,9 @@
 //! (roadmap O34): a title, the day it was made, the pre-alpha warning, and
 //! blocks — headings, paragraphs, lists (what is NOT ON THE SAFE SIDE
 //! marked), tables (rows above a limit flagged) and preformatted text —
+//! drawings (SVG written into the page) —
 //! written as **one HTML page with no external resources** (styles inline,
-//! no scripts, no images, no fonts), printed or saved as PDF by any web
+//! no scripts, no image files, no fonts), printed or saved as PDF by any web
 //! browser (headings kept with what follows, table headers repeated on
 //! every printed page).
 //!
@@ -41,6 +42,8 @@ section{break-before:page}}";
 const DOCUMENT_STYLE: &str = "tr.flag td{background:#fdd;font-weight:bold}\
 pre{font-size:8.5pt;background:#f6f6f6;border:1px solid #ddd;padding:6px;white-space:pre-wrap}\
 caption{text-align:left;font-weight:bold;padding:2px 0}\
+figure{margin:4px 0 10px;break-inside:avoid}figure svg{max-width:100%;height:auto;display:block}\
+figcaption{font-size:8.5pt;color:#555}\
 @media print{thead{display:table-header-group}h3{break-after:avoid}}";
 
 /// HTML-escaped `s`.
@@ -202,6 +205,15 @@ pub enum Block {
     Table(Table),
     /// Text as it is (a file's content).
     Pre(String),
+    /// A drawing: SVG markup made by the program (written into the page
+    /// as it is: never text from a file or a user), with its caption.
+    Figure {
+        /// The `<svg>…</svg>` element (no `xmlns` needed in HTML, no
+        /// external reference).
+        svg: String,
+        /// Under it.
+        caption: String,
+    },
 }
 
 /// A printable document.
@@ -255,6 +267,15 @@ impl Document {
         }
     }
 
+    /// Adds a drawing: `svg` an `<svg>` element made by the program (see
+    /// [`Block::Figure`]), `caption` under it.
+    pub fn figure(&mut self, svg: String, caption: impl Into<String>) {
+        self.blocks.push(Block::Figure {
+            svg,
+            caption: caption.into(),
+        });
+    }
+
     /// Adds a table.
     pub fn table(&mut self, table: Table) {
         self.blocks.push(Block::Table(table));
@@ -291,6 +312,14 @@ impl Document {
                     let _ = writeln!(h, "<pre>{}</pre>", esc(text));
                 }
                 Block::Table(t) => table_html(&mut h, t),
+                Block::Figure { svg, caption } => {
+                    h.push_str("<figure>");
+                    h.push_str(svg);
+                    if !caption.is_empty() {
+                        let _ = write!(h, "<figcaption>{}</figcaption>", esc(caption));
+                    }
+                    h.push_str("</figure>\n");
+                }
             }
         }
         h.push_str("</body></html>\n");
@@ -341,6 +370,10 @@ mod tests {
         t.row_flagged(vec!["T2".into(), "70.00".into()], true);
         d.table(t);
         d.blocks.push(Block::Pre("a = \"b\"".into()));
+        d.figure(
+            "<svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"2\"/></svg>".into(),
+            "A <drawing>",
+        );
         let h = d.html();
         assert!(h.starts_with("<!DOCTYPE html>"));
         assert!(h.contains("Line summary — Example &lt;line&gt;"));
@@ -349,6 +382,10 @@ mod tests {
         assert!(h.contains("<tr class=\"flag\"><td>T2</td><td class=\"n\">70.00</td>"));
         assert!(h.contains("Two &amp; three."));
         assert!(h.contains("<pre>a = &quot;b&quot;</pre>"));
+        assert!(h.contains(
+            "<figure><svg viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"2\"/></svg>\
+             <figcaption>A &lt;drawing&gt;</figcaption></figure>"
+        ));
         assert!(!h.contains("http"), "no external resources");
         assert!(!h.contains("<script"), "no scripts");
         assert_eq!(d.tables().count(), 1);
