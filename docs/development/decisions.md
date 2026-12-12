@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: a section's, string's or alignment's row selects all of it)
+
+A correction completing the decision of 2026-12-11 (a conductor path's
+row selects the whole path): **Decision (2026-12-11):** "in the conductor
+paths table there is a button to select a path and bring the view to it
+but it only highlights one section where it should highlight the whole
+path"; the roadmap's recommendation for the other tables taken under
+**Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations".
+*Built (2026-12-12):* **⤴** on a Sections row selects every span of the
+section (before: its first span), on a Strings row every wire point the
+string holds — the sets of its wire point and of the wire points hung
+from it or it from them (before: the first set's), on an Alignments row
+every point of the alignment (before: its first). The views are widened
+to show them all, Shift+⤴ adds them, Cmd/Ctrl+⤴ takes them out, as for
+the paths. A row whose objects are not found selects its own object, as
+before. Display only: nothing changed in the line or a result.
+
 ## 2026-12-12 (built: C4, exports of chosen routes and the work coming back, O17)
 
 *Built, in active development (not approved yet).* **Decision
