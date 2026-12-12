@@ -270,6 +270,32 @@ check's. A target off the plane (a vertical rule takes the wire at its
 lowest over a slice 0.2 m deep) is drawn where it stands across and its
 distance along is said.
 
+Two things keep every drawing of the reports readable (this one, the
+wire clearance report's and the internal clearance report's; since
+2026-12-12):
+
+- **A long empty height is left out.** When the wires stand far above
+  the ground (more than about 12 m of nothing between the lowest wire
+  or zone and the ground's top, and at least a third of the drawing's
+  height), the height axis is **broken** there: two zigzag lines across
+  the drawing, no grid between them, and the words under the drawing
+  say which heights are left out (*The heights from 501 m to 517 m are
+  left out …*). Above and below the break the drawing stays to scale,
+  one scale both ways, so the zone, the wires and the ground can be
+  measured on paper; only a distance drawn across the break is not to
+  scale — its value is written. The heights shown are 2 m kept each
+  side of the break, in whole metres; the drawing is larger for it (the
+  wire clearance report's example: 21 px a metre instead of 13). In the
+  wire clearance report the ground is drawn to 40 m below its highest
+  point in the plane; lower ground runs along the drawing's bottom.
+- **Labels keep clear.** Each name and the distance's words go to the
+  first of a few places round their point (right, left, above, below,
+  then farther) that crosses no line drawn (the distance, the other
+  wire, the ground, the members) and no other label or mark, inside the
+  drawing; where none is free, the one crossing least. The distance's
+  words come first, then the wire found, the target, the other wires'
+  names. Every label has a white halo.
+
 ![The Reports window, Setup tab, the clearance report chosen: the Vertical clearances window's last run, its findings and cross-sections](../images/reports/reports-clearances-setup.png)
 
 ![The Reports window, Results tab: the clearance report of the synthetic example, every span below a ground rule of 30 m, its findings red](../images/reports/reports-clearances.png)
@@ -313,7 +339,7 @@ added for the worst 1000 only, [Time](#time)).
    read, …).
 5. **Cross-sections**, one per finding drawn.
 
-![A cross-section of the wire clearance report on the synthetic example: the wire found, the other wire of the pair crossing the plane beside it, the radial zone round the wire, the distance found and required](../images/reports/wire-clearance-cross-section.png)
+![A cross-section of the wire clearance report on the synthetic example: the wire found, the other wire of the pair crossing the plane beside it, the radial zone round the wire, the distance found and required, the ground far below set off by a break in the height axis](../images/reports/wire-clearance-cross-section.png)
 
 The drawing is to scale in the vertical plane through the wire point
 found, **square to that wire** in plan (the piece of it nearest the
@@ -329,6 +355,10 @@ point), looking along it (right is right), at least 15 m and up to
 | The ground | Brown, filled: the surface the rule checks (else the check's ground), when there is one |
 | The required zone | Red, dashed, from the wire's centre line: a vertical rule's zone (its band either side, its distance deep), a radial rule's circle, a screen's band |
 | The distance | Black, written *found < required*: between the two points found **in space**, drawn as seen along the wire (a vertical one straight over the target, the wire's height carried across dotted); a target off the plane has its distance along said under the heading |
+
+The ground far below the wires is set off by a break in the height
+axis, and the labels keep clear of the lines and of each other, as in
+the [clearance report](#clearance-report)'s drawings.
 
 Its GIS layers: `wire_clearance_points` (the wire point) and
 `wire_clearance_marks` (the segment measured), each with the drawing's

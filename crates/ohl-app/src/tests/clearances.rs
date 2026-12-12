@@ -159,6 +159,138 @@ fn a_clearance_rule_takes_its_own_calculation() {
     );
 }
 
+/// Two calculation groups whose rules would stand at the same place were
+/// each group listed alone (each section's own: A and C, the ruling span:
+/// B and D — A and B each first, C and D each second), all four finding
+/// the same wires by the same measure: every rule's findings are kept
+/// under it, as when it is run alone (none hidden by another rule's at
+/// the same wire), its lowest in words under its own name, each finding's
+/// position one of its own calculation's. Findings are kept by the
+/// rule's index in the whole list, which the groups keep (traced
+/// 2026-12-12).
+#[test]
+fn two_calculation_groups_keep_each_rules_findings() {
+    let m = synthetic();
+    let base = ohl_clearance::RuleSet::ground(100.0).rules.remove(0);
+    let rs = Some(ohl_line::condition::Calculation::INITIAL_RS);
+    let rule = |name: &str, vertical: f64, calculation| ohl_clearance::Rule {
+        name: name.into(),
+        vertical: Some(ohl_clearance::Requirement::Fixed(vertical)),
+        calculation,
+        ..base.clone()
+    };
+    let rules = vec![
+        rule("A", 100.0, None),
+        rule("B", 100.0, rs),
+        rule("C", 90.0, None),
+        rule("D", 90.0, rs),
+    ];
+    let all = crate::clearance::run(&clearance_input(&m, rules.clone())).unwrap();
+    type Row = (String, String, i64, i64, String, usize);
+    let rows = |r: &crate::clearance::Report, name: &str| -> Vec<Row> {
+        let mut v: Vec<Row> = r
+            .findings
+            .iter()
+            .filter(|f| f.rule == name)
+            .map(|f| {
+                (
+                    f.wire.describe(),
+                    f.measure.to_owned(),
+                    (f.distance * 1e6).round() as i64,
+                    (f.required * 1e6).round() as i64,
+                    f.case.clone(),
+                    f.positions,
+                )
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    for r in &rules {
+        let alone = crate::clearance::run(&clearance_input(&m, vec![r.clone()])).unwrap();
+        let (mine, own) = (rows(&all, &r.name), rows(&alone, &r.name));
+        assert!(!own.is_empty(), "{}", r.name);
+        assert_eq!(mine, own, "rule {}", r.name);
+        let words = |rep: &crate::clearance::Report| {
+            rep.rules
+                .iter()
+                .filter(|(n, _)| *n == r.name)
+                .map(|(_, w)| w.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(words(&all), words(&alone), "rule {}", r.name);
+        assert_eq!(words(&all).len(), 1, "rule {}", r.name);
+    }
+    for f in &all.findings {
+        let state = all.states[f.state].describe();
+        let of_rs = f.rule == "B" || f.rule == "D";
+        assert!(f.case.starts_with(&state), "{} / {state}", f.case);
+        assert_eq!(f.case.ends_with(", Initial RS"), of_rs, "{}", f.case);
+    }
+}
+
+/// A finding's cross-section takes the ground of its own rule, not of the
+/// first rule of its name (a Vertical clearances row writes a point rule
+/// and a ground rule of one name, the ground rule alone with a surface):
+/// here a ground rule without a surface finding nothing, then one of the
+/// same name checking a surface 20 m below the ground — its drawings'
+/// ground is that surface (until 2026-12-12 the first rule's: the model's
+/// ground, 20 m above the target found).
+#[test]
+fn a_cross_section_takes_its_own_rules_ground() {
+    let m = synthetic();
+    let ground = m.ground.clone().expect("the synthetic line has a ground");
+    let low: Vec<[f64; 3]> = ground
+        .points()
+        .iter()
+        .map(|p| [p[0], p[1], p[2] - 20.0])
+        .collect();
+    let low = ohl_terrain::Terrain::from_xyz(&low, None).unwrap();
+    let base = ohl_clearance::RuleSet::ground(0.001).rules.remove(0);
+    let rules = vec![
+        ohl_clearance::Rule {
+            name: "R".into(),
+            ..base.clone()
+        },
+        ohl_clearance::Rule {
+            name: "R".into(),
+            vertical: Some(ohl_clearance::Requirement::Fixed(100.0)),
+            surface: Some("low".into()),
+            ..base
+        },
+    ];
+    let input = crate::clearance::Input {
+        surfaces: crate::model::NamedSurfaces {
+            held: vec![("low".into(), std::sync::Arc::new(low))],
+            ..Default::default()
+        },
+        ..clearance_input(&m, rules)
+    };
+    let rep = crate::clearance::run(&input).unwrap();
+    let mut drawn = 0;
+    for f in &rep.findings {
+        let Some(cut) = &f.cut else { continue };
+        // The ground point nearest the target in plan: at its height.
+        let near = cut
+            .ground
+            .iter()
+            .flatten()
+            .min_by(|a, b| {
+                let d = |p: &[f64; 3]| (p[0] - f.target[0]).hypot(p[1] - f.target[1]);
+                d(a).total_cmp(&d(b))
+            })
+            .expect("the ground along the plane");
+        assert!(
+            (near[2] - f.target[2]).abs() < 5.0,
+            "ground drawn at {:.2}, target at {:.2}",
+            near[2],
+            f.target[2]
+        );
+        drawn += 1;
+    }
+    assert!(drawn > 0);
+}
+
 /// Wire clearances in every weather case of the rules (decided 2026-10-28:
 /// on the ground windows' design): each case solved and checked, per rule
 /// and wire pair the lowest with the position that governs and how many

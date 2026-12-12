@@ -22,9 +22,9 @@ use std::fmt::Write as _;
 use ohl_clearance::internal::{InternalReport, InternalRow, InternalRule};
 use ohl_clearance::internal_view::InternalView;
 use ohl_clearance::zone_cut::MAX_CUTS;
-use ohl_document::{Column, Document, Table, esc};
+use ohl_document::{Column, Document, Table};
 
-use crate::figure::{Frame, ZONE_STYLE, found_words};
+use crate::figure::{Anchor, Frame, Labels, Style, ZONE_STYLE, around, found_words};
 use crate::fmt;
 
 /// What the report is made from.
@@ -359,23 +359,25 @@ fn legend(v: &InternalView) -> String {
     )
 }
 
-/// The view as an SVG element (to scale, no external reference).
+/// The view as an SVG element (to scale, no external reference); its
+/// labels clear of each other and of the lines ([`Labels`]).
 pub fn svg(v: &InternalView) -> String {
     let row = &v.row;
     let (h, z) = (v.half, row.at[2]);
     let frame = Frame::new((-h, h), (z - h, z + h));
     let (x, y) = (|u: f64| frame.x(u), |z: f64| frame.y(z));
+    let px = |p: [f64; 2]| [x(p[0]), y(p[1])];
     let mut o = String::new();
+    let mut labels = Labels::new(&frame);
     frame.open(&mut o, "across (m), right looking along the line");
-    let line = |o: &mut String, a: [f64; 2], b: [f64; 2], style: &str| {
+    let mut line = |o: &mut String, a: [f64; 2], b: [f64; 2], style: &str| {
+        let (a, b) = (px(a), px(b));
         let _ = write!(
             o,
             "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" {style}/>",
-            x(a[0]),
-            y(a[1]),
-            x(b[0]),
-            y(b[1])
+            a[0], a[1], b[0], b[1]
         );
+        labels.line(a, b);
     };
     // The members, the nearest last (on top).
     for nearest in [false, true] {
@@ -404,12 +406,13 @@ pub fn svg(v: &InternalView) -> String {
             "stroke=\"#333\" stroke-width=\"1.2\""
         };
         for (points, _) in v.wires.iter().filter(|(_, m)| *m == own) {
-            let mut pts = String::new();
-            for p in points {
-                let q = v.uz(*p);
-                let _ = write!(pts, "{:.1},{:.1} ", x(q[0]), y(q[1]));
+            let pts: Vec<[f64; 2]> = points.iter().map(|p| px(v.uz(*p))).collect();
+            let mut text = String::new();
+            for p in &pts {
+                let _ = write!(text, "{:.1},{:.1} ", p[0], p[1]);
             }
-            let _ = write!(o, "<polyline points=\"{pts}\" fill=\"none\" {style}/>");
+            let _ = write!(o, "<polyline points=\"{text}\" fill=\"none\" {style}/>");
+            labels.polyline(&pts);
         }
     }
     // The required distance round the part's point.
@@ -421,40 +424,50 @@ pub fn svg(v: &InternalView) -> String {
         y(a[1]),
         row.required.max(0.0) * frame.s
     );
+    // The structure's nearest point and the part's point: their marks
+    // before the words.
     let m = v.uz(row.on_member);
+    let (tp, ap) = (px(m), px(a));
+    labels.mark(tp, 5.0);
+    labels.mark(ap, 4.5);
+    let _ = write!(
+        o,
+        "<path d=\"M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"#6a1b9a\" \
+         stroke-width=\"2\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"{}\" \
+         stroke=\"#fff\" stroke-width=\"1\"/>",
+        tp[0] - 5.0,
+        tp[1] - 5.0,
+        tp[0] + 5.0,
+        tp[1] + 5.0,
+        tp[0] - 5.0,
+        tp[1] + 5.0,
+        tp[0] + 5.0,
+        tp[1] - 5.0,
+        ap[0],
+        ap[1],
+        if row.pass() { "#1e63b4" } else { "#d32f2f" },
+    );
     frame.distance(
         &mut o,
+        &mut labels,
         a,
         m,
         &found_words(row.distance, row.required),
         !row.pass(),
         row.required.max(0.0),
     );
-    let (tx, ty) = (x(m[0]), y(m[1]));
-    let _ = write!(
-        o,
-        "<path d=\"M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"#6a1b9a\" \
-         stroke-width=\"2\"/>",
-        tx - 5.0,
-        ty - 5.0,
-        tx + 5.0,
-        ty + 5.0,
-        tx - 5.0,
-        ty + 5.0,
-        tx + 5.0,
-        ty - 5.0,
-    );
-    let _ = write!(
-        o,
-        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"{}\" stroke=\"#fff\" \
-         stroke-width=\"1\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" \
-         font-weight=\"bold\" stroke=\"#fff\" stroke-width=\"3\" paint-order=\"stroke\">{}</text>",
-        x(a[0]),
-        y(a[1]),
-        if row.pass() { "#1e63b4" } else { "#d32f2f" },
-        x(a[0]) - 7.0,
-        y(a[1]) + 14.0,
-        esc(&row.part.to_string())
+    let mut spots = around(ap, 7.0);
+    // Below left first, as before the labels were placed.
+    spots.insert(0, (ap[0] - 7.0, ap[1] + 14.0, Anchor::End));
+    labels.place(
+        &mut o,
+        &spots,
+        &row.part.to_string(),
+        Style {
+            bold: true,
+            fill: "#000",
+            size: 10.0,
+        },
     );
     o.push_str("</svg>");
     o

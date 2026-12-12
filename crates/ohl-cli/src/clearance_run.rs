@@ -998,9 +998,11 @@ fn named_wire(name: &str) -> (String, usize) {
 /// the wires meeting its plane (each case's wires indexed once).
 pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]) -> ForReport {
     use ohl_clearance::wire_cut::{WireIndex, add_ground, cut};
+    // With the rule's index: names need not be unique.
     let mut findings: Vec<(
         ohl_reports::wire_clearances::Finding,
         Option<ohl_clearance::Hit>,
+        usize,
     )> = Vec::new();
     let mut rules = Vec::new();
     for (ri, rule) in p.rules.iter().enumerate() {
@@ -1054,6 +1056,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
                         cut: None,
                     },
                     Some(*h),
+                    ri,
                 ));
             }
         }
@@ -1062,7 +1065,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
         .sort_by(|a, b| (a.0.distance - a.0.required).total_cmp(&(b.0.distance - b.0.required)));
     let started = std::time::Instant::now();
     let mut index: std::collections::HashMap<usize, WireIndex<'_>> = Default::default();
-    for (f, hit) in findings.iter_mut().take(ohl_clearance::zone_cut::MAX_CUTS) {
+    for (f, hit, ri) in findings.iter_mut().take(ohl_clearance::zone_cut::MAX_CUTS) {
         let Some(h) = hit else { continue };
         // The case of each wire (a case pair: the first's, the second's).
         let (ca, cb) = f
@@ -1086,7 +1089,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
                 .chain(&all[kb].other)
                 .find(|w| &name(w) == o)
         });
-        let rule = p.rules.iter().find(|r| r.name == f.rule);
+        let rule = p.rules.get(*ri);
         let zone_width = (f.measure == "vertical")
             .then(|| f.band.unwrap_or(rule.map_or(0.0, |r| r.vertical_band)));
         let mut c = cut(a, b, h.wire, h.target, f.required, zone_width);
@@ -1101,7 +1104,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
     }
     let cases: Vec<&String> = env.cases().iter().collect();
     ForReport {
-        findings: findings.into_iter().map(|(f, _)| f).collect(),
+        findings: findings.into_iter().map(|(f, _, _)| f).collect(),
         rules,
         cases: format!(
             "{} weather case{} and case pair{} ({})",
