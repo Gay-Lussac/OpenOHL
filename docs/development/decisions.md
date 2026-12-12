@@ -8,6 +8,58 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: stringing charts and the clipping offsets of a pull, O30.1–2)
+
+Roadmap O30.1 "Stringing charts for chosen sections, structures or
+circuits over a range of temperatures — initial or final, sags,
+tensions, catenary constants, wave times — as a report" and O30.2
+"Clipping offsets for one pull through several sections or a range of
+structures". **Decision (2026-12-08):** "In some of the examples from
+[the established line-design program] the data can give you insights I
+don't know what more can be needed"; **Decision (2026-12-06):** "Unless
+it's very critical go ahead with recommendations" (the points below
+taken as recommended). No change of the line model, the solve or any
+file format: a new crate, `ohl-construction`, reads the line's own
+results.
+*Built (2026-12-12)* ([user guide](../user-guide/stringing-charts.md),
+[theory](../theory/sagtension.md#stringing-charts-and-the-clipping-offsets-of-a-pull)):
+- **The numbers are the line's**: in the blocks the section window's
+  Sagging panel's at each temperature (`sagging_table`, bit for bit,
+  tested), the other states the line's solve with the section's
+  condition set to the state (`solve_section`, bit for bit, tested). No
+  formula of the solve is new; the catenary constant H / w, the second
+  number of waves (the time is linear in n) and the ruling span are
+  read off.
+- **States** named in every column and report: *Initial, in the
+  blocks* (the default: what a chart is sagged by), *Initial, as solved*,
+  *Final after creep*, *Final after load* (the final ones need the cases
+  of Creep-Stretch; a missing one is said and the rest made).
+- **Not on the safe side**, written above every result and in every
+  report with what is left out, why it can be unsafe and what makes it
+  safe: sheave friction (in the blocks), the return-wave time of a taut
+  string, one wire temperature along a pull.
+- **A pull**: consecutive sections of one wire on one conductor path,
+  each beginning where the one before ends (`pick::pull_chain`; where
+  two could follow, it stops and says so); each section sagged and
+  dead-ended on its own, its offsets the Sagging panel's; a pull with
+  two wires refused, differing tensions and a section clipped in said.
+- **Sign**: positive ahead (towards the pull's end), as the Sagging
+  panel; some practice counts positive back, which every report says.
+  The total is the sizes added up, with the largest and its sign.
+- **Long runs**: the window estimates the time before Run (from the
+  measured time per solve, then from the last run), shows a bar with
+  the time left, runs sections side by side on half the computer's
+  threads; Stop keeps the previous results. The Results tab lists one
+  row per section and one section's chart at a time, so a country-wide
+  chart stays usable; the whole chart goes to CSV and one printable
+  HTML page.
+- **Command line**: `ohl stringing` (chart; `--pull` for the offsets);
+  `ohl sagtension`'s output unchanged.
+- Open questions with recommendations: roadmap O30 (plumb strings at
+  clipping, a pull over several sections' sheaves at once or ending in a
+  section, sagging to a tension, the sign, a faster chart by stringing
+  once).
+
 ## 2026-12-12 (built: a structure put into a strung span joins its wires, O27.2)
 
 Roadmap O27.2 as written: "A structure put into a strung span joins its

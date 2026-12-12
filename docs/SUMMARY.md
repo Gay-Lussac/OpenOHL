@@ -75,6 +75,7 @@
 
 - [Wire library files (.ohlw)](user-guide/wire-library.md)
   - [Sagging outputs](user-guide/sagging.md)
+  - [Stringing charts and clipping offsets](user-guide/stringing-charts.md)
   - [Wire colours from a plugin](user-guide/wire-colours.md)
 - [Weather cases (.ohlwc)](user-guide/weather.md)
   - [The Weather cases window](user-guide/weather-cases-window.md)
