@@ -206,8 +206,16 @@ wire points); a used entry deleted is confirmed first, and its strings
 keep its values under a matching or new label. See [Insulator
 assemblies](structure-library.md#insulator-assemblies-ohli) and [Library
 labels](structure-library.md#library-labels-every-string-in-the-library).
-**String builder…** above the table opens the [String
-builder](string-builder.md) on an assembly (its shapes with a preview).
+**String builder on** under the bar above the table — a drop-down with
+a search at its top, as the String builder's own assembly picker: the
+assemblies the line worked on uses, the others found by the search only,
+greyed, after them — opens the [String builder](string-builder.md) on the
+assembly picked (its shapes with a preview).
+
+![The Insulator assemblies table of the synthetic example line: under its bar the row String builder on with the drop-down an assembly…, open above it, its search field holding -i-volumes, the count 1 of the line's 1, 0 of 1 of other lines, and the one assembly it matches, invented-i-volumes, with its kind and length](../images/tables/string-builder-picker.png)
+
+*String builder on: the drop-down's search keeps the assemblies it matches.*
+
 The same assemblies file by file, with their volumes, are edited in the
 [Insulator assemblies library](library-editors.md#the-insulator-assemblies-library)
 (one name for both since 2026-12-09; before, *String library table* and
@@ -245,8 +253,9 @@ Project › Structures › **String shapes table**: one row per shape on an
 insulator assembly — the clamp, yoke, horns and grading rings the
 internal clearances measure to. Every string with the assembly's label
 carries them; each Apply writes the assemblies changed (one undo).
-**String builder…** opens the [String builder](string-builder.md) on an
-assembly, with presets and a preview. See [Volumes on the
+**String builder on** (a drop-down with a search, as in the Insulator
+assemblies table) opens the [String builder](string-builder.md) on the
+assembly picked, with presets and a preview. See [Volumes on the
 strings](structure-library.md#volumes-on-the-strings).
 
 ![The String shapes table: the clamp, a grading ring and a horn of the suspension assembly, each with its kind, state, place along the string and sizes](../images/tables/string_shapes.png)

@@ -347,3 +347,66 @@ fn the_library_lists_the_line_s_assemblies_and_finds_the_others_by_search() {
             .ends_with("invented-ii-volumes.ohli")
     );
 }
+
+/// The Insulator assemblies table's **String builder** (decided
+/// 2026-12-11): a drop-down with the String builder's search — typed, it
+/// keeps the assemblies it matches; one clicked opens the String builder
+/// on it.
+#[test]
+fn the_tables_string_builder_picks_an_assembly_by_search() {
+    use crate::tables::TableKind;
+    let model = project_with_assemblies("table-string-builder");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    let kind = TableKind::Insulators;
+    h.state_mut()
+        .dock()
+        .push_to_focused_leaf(crate::app::Tab::Table(kind));
+    h.run();
+    let label = {
+        let r = h.state_mut().ready().unwrap();
+        let a = r
+            .model
+            .types
+            .as_ref()
+            .unwrap()
+            .1
+            .get("invented-i-volumes")
+            .unwrap();
+        format!("{} —", a.id)
+    };
+    let at = h
+        .query_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| n.accesskit_node().value().as_deref() == Some("an assembly…"))
+        .expect("the String builder drop-down")
+        .rect()
+        .center();
+    click_at(&mut h, at, egui::PointerButton::Primary);
+    h.run();
+    // The search at the top of its list: typed, the list keeps what it
+    // matches.
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .tables
+        .get_mut(&kind)
+        .unwrap()
+        .builder_search = "-i-volumes".into();
+    h.run();
+    // The drop-down as drawn (OHL_RENDER_PNG set: a picture for the docs).
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = h.render()
+    {
+        let path = PathBuf::from(dir).join("string-builder-picker.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    assert!(h.query_by_label_contains("invented-ii-volumes —").is_none());
+    h.get_by_label_contains(&label).click();
+    h.run();
+    h.run();
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.string_builder.open);
+    assert_eq!(r.string_builder.assembly, "invented-i-volumes");
+}
