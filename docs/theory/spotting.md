@@ -177,6 +177,17 @@ with its vertical load only: a larger parameter than with the resultant,
 the low points shifted more, a smaller weight span. *Exact:* the swung
 wire's vertical part.
 
+**NOT ON THE SAFE SIDE unless the line's coldest case is checked.**
+*Left out:* every weather case not chosen — uplift is checked in the design
+condition and the cases checked too only. *Why it can be unsafe:* a colder
+case left out has a higher tension and a larger parameter, which pulls the
+low points farther and a structure in a hollow up harder than any
+condition checked. *What makes it safe:* the line's coldest weather case
+chosen (as the design condition or in *Also checked in*, `--check-case`),
+and the saved line's structure loads checked in all its weather cases.
+**Said** in the notes whenever uplift is checked (*NOT ON THE SAFE SIDE
+unless the line's coldest weather case …*).
+
 **Not checked: dead-ends.** Their strings pull along the line, and the
 uplift of a strain structure is a structure load, not a string that lifts
 off. **Said** in the notes (*uplift checked: … dead-ends are not checked

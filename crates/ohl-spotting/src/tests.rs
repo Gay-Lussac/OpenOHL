@@ -932,6 +932,8 @@ fn several_weather_cases_on_the_synthetic_route() {
             .any(|n| n.contains("kept in the design condition and in glaze ice, cold, hot"))
     );
     assert!(rp.notes.iter().any(|n| n.starts_with("uplift checked")));
+    // Uplift is checked in the conditions chosen only: said NOT ON THE SAFE SIDE.
+    assert!(rp.notes.iter().any(|n| n == route::UPLIFT_CONDITIONS_NOTE));
     assert!(rp.notes.iter().any(|n| n.contains("spotting round(s)")));
     assert!(!rp.notes.iter().any(|n| n == route::ONE_CONDITION_NOTE));
     let resolved = spotted.resolve(&types, &insulators).unwrap();

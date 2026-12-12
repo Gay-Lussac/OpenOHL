@@ -70,6 +70,15 @@ pub const TEMPERATURE_RANGE: std::ops::RangeInclusive<f64> = -50.0..=250.0;
 pub const ONE_CONDITION_NOTE: &str = "the ground clearance is kept in this one design condition \
      only: check the saved line in all its weather cases (Vertical clearances)";
 
+/// Said whenever uplift is checked: only the conditions chosen are
+/// checked, and a colder case left out pulls harder (the safe side
+/// needs the line's coldest case among them).
+pub const UPLIFT_CONDITIONS_NOTE: &str = "NOT ON THE SAFE SIDE unless the line's coldest \
+     weather case is the design condition or a case chosen: uplift is checked in these \
+     conditions only; a colder case left out has a higher tension, which pulls a structure in a \
+     hollow up harder; choose the coldest case in Also checked in (--check-case), and check the \
+     saved line's structure loads in all its weather cases";
+
 /// The most spotting rounds of a run with weather cases besides the
 /// design condition ([`spot_route`]).
 pub const MAX_ROUNDS: usize = 4;
@@ -360,6 +369,7 @@ pub fn route_problem(
              out: conservative); dead-ends are not checked (their strings pull along the line)"
                 .to_owned(),
         );
+        notes.push(UPLIFT_CONDITIONS_NOTE.to_owned());
     } else {
         notes.push(
             "uplift not checked: a structure can be pulled up in a cold case (tick Uplift, or \
