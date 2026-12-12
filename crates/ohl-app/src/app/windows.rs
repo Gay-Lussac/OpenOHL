@@ -131,6 +131,7 @@ pub(super) fn popups(ctx: &egui::Context, r: &mut Ready) {
         || r.coord_dialog.is_some()
         || r.route_choice.is_some()
         || r.move_dialog.is_some()
+        || r.station.is_some()
         || r.point_delete.is_some()
         || r.spread_delete.is_some()
         || r.confirm.is_some()
@@ -918,6 +919,7 @@ pub(super) fn tool_windows(
         }
         w.ui(ctx, &r.model, r.case, r.drawings.settings());
     }
+    super::station::station_frame(ctx, r);
     measuring_frame(ctx, r);
     if let Some((path, text)) = r.case_groups.ui(ctx, &r.model)
         && r.write_table_file(&path, &text)
@@ -1371,6 +1373,7 @@ pub(super) fn escape_busy(ctx: &egui::Context, r: &Ready) -> bool {
         || r.coord_dialog.is_some()
         || r.route_choice.is_some()
         || r.move_dialog.is_some()
+        || r.station.is_some()
         || r.point_delete.is_some()
         || r.spread_delete.is_some()
         || r.confirm.is_some()

@@ -86,6 +86,10 @@ pub struct View3d {
     /// What the On span window would add, where (drawn before it is
     /// added: display only).
     pub ghost: crate::span_tool::Ghost,
+    /// Place by station held: the cursor snapped to the alignment and its
+    /// station and offset in words, set by the application each frame
+    /// ([`crate::station_place::snap`]).
+    pub station_hover: Option<([f64; 3], String)>,
     /// A measuring tool is held: what is under the cursor is found every
     /// frame the pointer moves ([`View3d::hover_use`]).
     pub measuring: bool,
@@ -2110,6 +2114,20 @@ impl View3d {
         // the point, with the offset and its moment arm.
         if let Some(link) = &self.link {
             Self::paint_link(link, &painter, screen);
+        }
+        // Place by station: where the cursor snapped on the alignment,
+        // its station and offset beside it.
+        if let Some((at, text)) = &self.station_hover
+            && let Some(p) = screen(*at)
+        {
+            let [r, g, b, _] = crate::scene::GHOST_COLOR;
+            let c = egui::Color32::from_rgb(r, g, b);
+            painter.circle_stroke(p, 8.0, egui::Stroke::new(2.5, c));
+            painter.line_segment(
+                [p - egui::vec2(0.0, 14.0), p + egui::vec2(0.0, 14.0)],
+                egui::Stroke::new(1.5, c),
+            );
+            Self::label_inside(&painter, p + egui::vec2(14.0, 10.0), text.clone());
         }
         // The handles: over everything, the one under the pointer (or
         // dragged) larger and outlined; a drag's way from where it was,

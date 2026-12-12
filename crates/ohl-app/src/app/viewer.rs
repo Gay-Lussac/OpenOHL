@@ -138,7 +138,9 @@ impl TabViewer for Viewer<'_> {
         // A measuring tool held: the views find what is under the cursor
         // and draw the measurement (made only for the views drawing it;
         // the kept ones shared, made when they change).
-        let measuring = r.hotbar.tool().measuring();
+        // (Place by station too: the cursor snaps to the alignment.)
+        let measuring =
+            r.hotbar.tool().measuring() || r.hotbar.tool() == crate::tools::Tool::Station;
         // (A cut's panel is the 3D view clipped to its slab, decided
         // 2026-11-12: "just an extraction of the 3D view": it measures and
         // draws the measurements as the 3D view.)

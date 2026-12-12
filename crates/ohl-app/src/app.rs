@@ -27,6 +27,7 @@ mod link_windows;
 mod menu_bar;
 mod object_windows;
 mod settings_windows;
+mod station;
 pub(crate) mod stop_hosting;
 mod structure_edit;
 mod tool_use;
@@ -266,6 +267,11 @@ pub struct Ready {
     pub inventory: bool,
     /// The "Move structure" window, when open.
     pub move_dialog: Option<MoveDialog>,
+    /// The Place by station window, when open ([`crate::station_place`]).
+    pub station: Option<crate::station_place::StationWindow>,
+    /// What it would place as last drawn, and what that was made from
+    /// (made again only when that changes).
+    station_drawn: Option<(u64, crate::span_tool::Ghost)>,
     /// Turns wheel events into hotbar steps.
     wheel: crate::tools::WheelSteps,
     /// Where tool windows open (the crosshair, or the mouse).
@@ -551,6 +557,8 @@ impl Ready {
             escape_busy: false,
             inventory: false,
             move_dialog: None,
+            station: None,
+            station_drawn: None,
             wheel: Default::default(),
             popup_at: egui::pos2(400.0, 200.0),
             popup_serial: 0,

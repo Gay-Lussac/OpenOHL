@@ -1,8 +1,9 @@
 # Tools: Structures
 
-*Built, in active development (not approved yet).* The seven tools of the
+*Built, in active development (not approved yet).* The eight tools of the
 **Structures** theme place and change structures: **Add structure**
-stands a new one on the line, **Move structure** moves one, **Replace
+stands a new one on the line, **Place by station** stands one at a
+station and offset on an alignment, **Move structure** moves one, **Replace
 structure** puts another structure type in its place, **Link attachment
 point** links an attachment point to a joint of its type, **Move
 attachment point** moves one to another joint of its type, **Add
@@ -79,6 +80,64 @@ line file ([Structures](line-file.md#structures)).
   the placement in **Properties › Placement…**.
 - **Undo**: the structure (and those on the other points ticked, and a
   new route) is one step.
+
+## Place by station
+
+![The Place by station window: alignment, station and offset, id, type, orientation, the cursor's snap step, where it goes, Place and Cancel](../images/tools/tool-station.png)
+
+**What it is for.** Place by station stands a new structure at a
+**station** and an **offset** on an alignment, typed or clicked, instead
+of where the mouse happens to be. While the tool is held, the 3D view
+**snaps the cursor to the alignment** and writes the station and the
+offset under it; what the window would place is drawn where it goes
+(light blue: its base, a line across it along its cross-arms, its type's
+outline) before you place it.
+
+![Place by station in the 3D view: the cursor snapped to the alignment with its station and offset beside it, and the structure the window would place drawn in light blue where it goes](../images/tools/station-drawn.png)
+
+**How to use it**
+
+1. Hold **Place by station** (Edit › Tools, or the inventory: theme
+   Structures).
+2. Move the mouse in the 3D view (or a cross-section): a ring shows
+   where the cursor snaps on the nearest alignment, with its alignment,
+   station and offset (*main st. 0+152.0 · on the alignment*).
+3. Click: the **Place by station** window opens there. Another click
+   takes the station and offset clicked into the open window.
+4. Type the station or the offset exactly, choose the type, check where
+   it goes (the line above the buttons), then **Place** (Enter).
+
+**The window**
+
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section. |
+| **Alignment** (?) | — | the one clicked nearest | the line's alignments with a length | The stations are along it, ahead from its first point to its last. |
+| **Station** (?) | m | where you clicked (snapped) | from the alignment's first station to its last; not in a gap of its station equations | As shown along the alignment: its start station and its station equations ([Alignments table](tables.md#the-alignments-table)). What is kept is the distance from its first point. Beside it: the station as written and the alignment's first and last. |
+| **Offset (m)** (?) | m | where you clicked (snapped) | −10 000 – 10 000 | Horizontal and square to the alignment: **positive to the right** looking ahead, negative to the left, 0 on it. Within 5 m the structure is on the alignment; farther it stands **beside** it, on its route by itself (a connection beside the line), not in the run of the line along it. |
+| **Id** | — | the next after the line's last (`T7` → `T8`) | unique in the line | Its name in every view, table and file. |
+| **Type** (?) and its **extension** | — | the nearest structure's type; *(base)* | the library's structure types, *(none)* | The type brings its attachment points, strings, wire points, body and loads ([Add structure](#add-structure)); *(none)*: a structure without a type, its points given later in its window. |
+| **Orientation** (?): **along the alignment** / **given** and its angle | ° | along the alignment | any (counter-clockwise from east) | Along the alignment: it faces ahead along it, its right (the cross-arms) square to it — **at an angle point on the bisector of the line angle**. Given: the direction of its right (local x), counter-clockwise from east ([theory](../theory/conventions.md#coordinate-conventions)). |
+| **Cursor snaps every** (?) | m | 1 | 0.01 – 1 000 | In the 3D view the cursor goes onto the alignment when it is within 5 m of it and to the stations every so many metres as shown (an alignment point within 2 m: onto the point); farther off, the offset to every so many metres too. It changes only where a click puts the station, nothing computed. |
+| the line **At E …, N …, z …** | m, ° | — | — | Where its base goes, whether on the ground (else at the alignment's height there: no ground known), how it is turned, and when it stands on an alignment point (tied to it) or beside the alignment. |
+| **Place** (Enter) / **Cancel** (Escape) | — | — | Place greyed, with the reason in red, while it cannot be placed | Place adds the structure as **one step**; the window closes, the tool stays held for the next. Cancel changes nothing. |
+
+**Good to know**
+
+- **On an alignment point**: a station within 5 cm of an alignment
+  point's, with no offset, is the point itself — the structure stands
+  on it and is **tied** to it, as [Add structure](#add-structure) ties
+  it (the alignment then follows the structure when it moves).
+- **Refused**: a place within 1 m of a structure already standing there
+  (the window says which), a station in a gap of the station equations,
+  an id taken.
+- **The base** stands on the ground where the ground is known;
+  elsewhere at the alignment's height at that station (between its
+  points' heights). Change it later in **Properties › Placement…**.
+- Nothing is strung: the new structure's wires are strung with
+  [String wire](tools-wires.md#string-wire); a structure placed into a
+  strung span does not join its wires yet (roadmap O27.2).
+- **Undo**: the structure (and its alignment point tied) is one step.
 
 ## Move structure
 
