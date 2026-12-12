@@ -145,6 +145,7 @@ cargo run -p ohl-cli -- plugin info plugins/examples/hello-wasm   # the example 
 | `ohl spot` | optimum structure spotting along a route | [Spotting](spotting.md) |
 | `ohl staking` | the staking table: each structure's station, offset, line angle, spans, coordinates, ground and bearing, and the feet of the typed structures | [Staking table](staking-table.md#without-the-window-ohl-staking) |
 | `ohl stringing` | the stringing chart of chosen sections over a range of temperatures (sag, horizontal tension, catenary constant, return-wave times; initial or final), or with `--pull` the clipping offsets of one pull | [Stringing charts](stringing-charts.md#on-the-command-line) |
+| `ohl report` | reports as documents: the line summary, the criteria report or the structure heights flagged above a limit; a printable page, CSV, KML and shapefiles | [Reports](reports.md#on-the-command-line) |
 | `ohl clearance` | galloping ellipses, blowout against the right of way | [Analyses](analyses.md) |
 | `ohl lidar` | LAS/LAZ information, classification, vegetation, as-built wires | [Analyses](analyses.md), [Terrain](terrain.md) |
 | `ohl project`, `ohl pointcloud`, `ohl surface` | the project file: commands, undo, versions, point clouds, terrain surfaces | [Project files](project.md), [Versions](versions.md) |

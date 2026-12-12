@@ -140,6 +140,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Radial clearances | OHL-Design | Checks › Ground clearances › Radial clearances… | [radial-clearances](radial-clearances.md) |
 | Remove backgrounds | OHL-Design | Project › Terrain › Backgrounds | [backgrounds#remove-backgrounds](backgrounds.md#remove-backgrounds) |
 | Replace structure | OHL-Design | tool Replace structure | [tools-structures#replace-structure](tools-structures.md#replace-structure) |
+| Reports | OHL-Design | Plans & sheets › Reports… | [reports#1-report](reports.md#1-report) |
 | Reproject project | OHL-Design | Project › Terrain › Coordinate system | [coordinates#reproject-project](coordinates.md#reproject-project) |
 | Review the joints left | OHL-Structure | Design › Review the joints left… | [joint-review#review-the-joints-left](joint-review.md#review-the-joints-left) |
 | Revisions, tags and reviews | OHL-Design | Versions menu | [versions#the-revisions-tags-and-reviews-window](versions.md#the-revisions-tags-and-reviews-window) |

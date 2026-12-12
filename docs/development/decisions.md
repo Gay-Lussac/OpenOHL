@@ -8,6 +8,68 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: reports as documents, O34 part 1)
+
+Roadmap O34 asks for "A line summary (criteria, statistics, structures,
+attachment points with mid-span and low points and the ground under
+them, sections with sagging data, wire lengths, circuits), a criteria
+report, structure heights with a flag above a limit (aviation marking),
+printed or PDF, and any report to KML or shapefile. With O24.3." — in
+the equivalence list ordered on 2026-11-14. **Decision (2026-12-06):**
+"Unless it's very critical go ahead with recommendations". No change of
+the line model, the solve, the plugin interface or a file format: the
+reports read what the line and its solves give.
+
+*Built (2026-12-12)*, in two new crates, the window **Plans & sheets ›
+Reports…** and `ohl report summary|criteria|heights`
+([user guide](../user-guide/reports.md)):
+
+- **One printable page for every report** (`ohl-document`): a document
+  of headings, paragraphs, lists (NOT ON THE SAFE SIDE marked), tables
+  (rows above a limit flagged) and preformatted text, written as one HTML
+  page with no external resources; the stringing charts' page now comes
+  from it too (the same bytes). Not the drawings' PDF: it writes the
+  standard Helvetica without embedding a font, so every character outside
+  Windows-1252 (√, Σ, ≥, μ) prints as `?`, and it places text on sheets
+  without flowing text or tables over pages. A web browser prints the
+  page, or saves it as PDF, with page breaks and the table headers
+  repeated.
+- **The line summary**: statistics, circuits, structures, per span the
+  attachment points, mid point and low point in one weather case chosen
+  with the ground under them, the sections with their stringing, ruling
+  span, sagging data and wire lengths. Every value the program's own,
+  tested equal: the spans' points, sags and tensions are the solved
+  case's (`ohl line --spans-csv`), the sagging data the Sagging panel's,
+  the wire lengths the bill of materials'. Its notes say each section's
+  state and the weather case; NOT ON THE SAFE SIDE: one weather case
+  (other cases hang lower), the height above the ground under a point is
+  not a clearance, sheave friction in the sagging data.
+- **The criteria report**: the weather cases, the final conditions, the
+  sections' states, every rule file of the project (the clearance rules
+  as a table, the others by name, each file as written), the load cases
+  and the settings. Nothing computed.
+- **The structure heights**: each structure's highest point modelled and
+  its height above the lower of its base and the ground under its
+  centre, flagged above a **limit that is optional data**: given in the
+  window or with `--height-limit`, never assumed; none given, not
+  checked, said. NOT ON THE SAFE SIDE: the wires are not in it, what is
+  not modelled, the ground under the centre only.
+- **KML and shapefiles** of the summary's and the heights' points and
+  lines (the criteria have none): KML in WGS84 from the line's
+  coordinate system as the line's KML export, shapefiles in the line's
+  coordinates with a `.prj` for an EPSG system.
+
+Measured on the synthetic country (12 000 pylons, 50 936 sections, 5
+threads): the line summary 2.1 s, 22.5 s with the sagging data, 21.5 s
+with the wire lengths (after the weather case is solved, 15.8 s); its
+page 70–101 MB; the structure heights 14 ms
+([performance](performance.md#reports-o34-part-1-2026-12-12)).
+
+Open questions (in the roadmap under O34): where the height limit is
+kept, and whether a design-code plugin gives it.
+O24 item 3 (the clearance report with a cross-section per finding) is
+part 2.
+
 ## 2026-12-12 (built: the further cable models in OHL-Design, O22 items 1, 3 and 7)
 
 The models of roadmap O22 were built on 2026-11-11 for the files and the

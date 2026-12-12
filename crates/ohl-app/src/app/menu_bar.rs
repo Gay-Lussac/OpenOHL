@@ -243,6 +243,18 @@ pub(super) fn plans_menu(ui: &mut egui::Ui, r: &mut Ready) {
         }
     }
     ui.separator();
+    if ui
+        .button("Reports…")
+        .on_hover_text(
+            "The line summary, the criteria report and the structure heights as printable \
+             pages, KML and shapefiles",
+        )
+        .clicked()
+    {
+        r.reports.show(&r.model, r.case);
+        ui.close();
+    }
+    ui.separator();
     ui.menu_button("Bill of materials", |ui| {
         if ui
             .button("Wires…")

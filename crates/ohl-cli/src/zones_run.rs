@@ -311,6 +311,44 @@ fn stored_surface(session: &ohl_session::Session, name: &str) -> Result<Terrain,
     Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))
 }
 
+/// A surface stored in the project as the ground: `surface` by name, else
+/// the project's surface of the checks, else its active surface (none:
+/// no such setting); with where it comes from, in words. Also `ohl
+/// report`'s.
+pub(crate) fn stored_ground(
+    s: &ohl_session::Session,
+    surface: Option<&str>,
+) -> Result<Option<(Terrain, String)>, String> {
+    // A stored surface in words: built from LiDAR said (help review
+    // 2026-12-06, Q12).
+    let named = |s: &ohl_session::Session, name: &str| {
+        let cell = s
+            .surfaces()
+            .ok()
+            .and_then(|v| v.into_iter().find(|i| i.name == name))
+            .and_then(|i| ohl_lidar::cell_of_source(&i.source));
+        match cell {
+            Some(c) => format!("surface {name} (built from LiDAR: lowest point per {c} m cell)"),
+            None => format!("surface {name}"),
+        }
+    };
+    if let Some(name) = surface {
+        return Ok(Some((stored_surface(s, name)?, named(s, name))));
+    }
+    let check = s.setting(CHECK_SURFACE_SETTING).ok().flatten();
+    let active = || {
+        s.setting(SURFACES_SETTING)
+            .ok()
+            .flatten()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
+    };
+    match check.or_else(active) {
+        Some(name) => Ok(Some((stored_surface(s, &name)?, named(s, &name)))),
+        None => Ok(None),
+    }
+}
+
 /// The ground: survey points given, a surface named, the project's surface
 /// of the checks, its active surface, else built from the ground classes
 /// of the point cloud along the spans (as the desktop application does);
@@ -327,35 +365,13 @@ fn ground_of(
         let t = Terrain::load(p).map_err(|e| format!("{}: {e}", p.display()))?;
         return Ok(Some((t, format!("survey file {}", p.display()))));
     }
-    // A stored surface in words: built from LiDAR said (help review
-    // 2026-12-06, Q12).
-    let named = |s: &ohl_session::Session, name: &str| {
-        let cell = s
-            .surfaces()
-            .ok()
-            .and_then(|v| v.into_iter().find(|i| i.name == name))
-            .and_then(|i| ohl_lidar::cell_of_source(&i.source));
-        match cell {
-            Some(c) => format!("surface {name} (built from LiDAR: lowest point per {c} m cell)"),
-            None => format!("surface {name}"),
-        }
-    };
-    if let Some(name) = &args.surface {
-        let s = session.ok_or("--surface: a project file holds the surfaces")?;
-        return Ok(Some((stored_surface(s, name)?, named(s, name))));
+    if let Some(s) = session
+        && let Some(g) = stored_ground(s, args.surface.as_deref())?
+    {
+        return Ok(Some(g));
     }
-    if let Some(s) = session {
-        let check = s.setting(CHECK_SURFACE_SETTING).ok().flatten();
-        let active = || {
-            s.setting(SURFACES_SETTING)
-                .ok()
-                .flatten()
-                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-                .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
-        };
-        if let Some(name) = check.or_else(active) {
-            return Ok(Some((stored_surface(s, &name)?, named(s, &name))));
-        }
+    if args.surface.is_some() {
+        return Err("--surface: a project file holds the surfaces".into());
     }
     let Some(spec) = cloud else {
         return Ok(None);
