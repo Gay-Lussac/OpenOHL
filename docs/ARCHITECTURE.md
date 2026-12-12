@@ -84,6 +84,7 @@ Every core module is a Rust crate under `crates/` (workspace members, with `apps
 | `ohl-clearance` | Clearances of solved wires by rule (`.ohlr`: ground, points, other lines, same line), envelopes; galloping ellipses, blowout against the right of way, vegetation, as-built wire fits |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE TB 601 / TB 207, transient, solar position, ambient cases (`.ohlta`), clearance-limited temperature |
 | `ohl-spotting` | Optimum structure spotting: least-cost structure positions, types and extensions along a route profile (dynamic programming) |
+| `ohl-construction` | Construction outputs from the line's own solves: stringing charts of chosen sections over a range of temperatures (initial in the blocks, initial and final as solved) and the clipping offsets of one pull; CSV, text and a printable HTML page |
 | `ohl-bom` | Bill of materials (structures, insulators, cut lengths, hardware) and cost estimate (`.ohlcost`) |
 | `ohl-drawing` | Plan and profile drawings per route and profile exports: SVG, DXF, PDF, PNG, CSV, XML |
 | `ohl-background` | Backgrounds in the project file: orthophotos (GeoTIFF / world files, JPEG tiles with a zoom pyramid) and DXF drawings |

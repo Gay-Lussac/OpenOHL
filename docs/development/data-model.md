@@ -1198,6 +1198,43 @@ height function (easting, northing → elevation) and gives a `Staking`:
 --json`. Read by Project › Structures › Staking table… (`crate::staking` in the
 app, the model's line, types and ground) and `ohl staking`.
 
+### Stringing charts and pulls (`ohl-construction`, computed, not stored)
+
+`ohl_construction::chart::chart(line, library, ids, options, run)`
+(2026-12-12, roadmap O30.1) and `ohl_construction::pull::pull(line,
+library, sections, options, cancel)` (O30.2) read the line as it is
+(with its weather cases set for the final states) and change nothing; no
+file format, no session change. The numbers are the line's own:
+`ohl_line::sagging::sagging_table` (in the blocks) and
+`ohl_line::solve::solve_section` (as solved, the section's
+`calculation.condition` set to the state on a copy).
+
+| Entity.field | Type | Unit | Meaning |
+|---|---|---|---|
+| `ChartOptions.temperatures` | `[f64]` | °C | the chart's temperatures (`chart::temperatures(from, to, step)`, both ends, at most 401) |
+| `ChartOptions.states` | `[ChartState]` | — | `blocks` (initial, in the blocks), `initial`, `creep`, `load` (as solved); `ChartState::{name, key, parse, words, condition}` |
+| `ChartOptions.waves` | `[u32; 2]` | — | the two numbers of return waves timed |
+| `Chart.blocks` | `InTheBlocks` | — | the line's `solver.blocks` the chart was made with |
+| `Chart.stopped` | bool | — | stopped before every section was made |
+| `SectionChart.section`, `.circuit`, `.phase`, `.wire` | string | — | the section and what it carries (`pick::wire_of`) |
+| `SectionChart.weight` | f64 | N/m | the bare wire's weight per metre as strung (C = H / w) |
+| `SectionChart.ruling_span` | f64? | m | √(Σ S³ / Σ S) of `spans` |
+| `SectionChart.spans` | `[ChartSpan]` | m | per span `from`, `to` (structures), `span` (horizontal), `rise`, as in the blocks at stringing |
+| `SectionChart.states` | `[StateChart]` | — | per state `values`: per temperature, per span `ChartValue { horizontal_tension (N), sag (m), catenary_constant (m), waves: [f64; 2] (s) }`, or why not made; `warnings` |
+| `SectionChart.error` | string? | — | why the section was not made at all |
+| `PullOptions.sag_temperature`, `.clip_temperature` | f64 | °C | sagged at, clipped in at |
+| `Pull.sections`, `.wire`, `.blocks` | `[string]`, string, `InTheBlocks` | — | the pull (`pick::pull_chain`: same conductor path and wire, each section starting where the one before ends) |
+| `PullRow.structure`, `.section`, `.point` | string, string, `PullPoint` | — | per structure of the pull in order; `start`, `suspension`, `joint` (written once, "A \| B"), `end` |
+| `PullRow.offset` | f64 | m | the Sagging panel's `clip_offset`, positive ahead, along the unstressed wire; 0 at dead-ends |
+| `PullRow.span_ahead`, `.tension_ahead`, `.sag_ahead` | f64? | m, N, m | the span ahead at sagging |
+| `Pull.total`, `.largest`, `.warnings` | f64, (string, f64)?, `[string]` | m | Σ \|offset\|; the largest in size with its structure; differing tensions, a section clipped in |
+
+`report::{chart_csv, chart_text, chart_html, pull_csv, pull_text,
+pull_html}` and `chart_definitions`, `chart_not_safe`,
+`pull_definitions`, `pull_not_safe`. Read by Project › Sections ›
+Stringing chart… and Clipping offsets of a pull… (`crate::stringing_chart`,
+`crate::clipping_offsets` in the app) and `ohl stringing`.
+
 ## References and ownership
 
 ### How objects point at each other

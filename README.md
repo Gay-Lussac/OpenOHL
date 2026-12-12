@@ -101,6 +101,7 @@ One Rust crate per module, in [`crates/`](crates/) (the structure application's 
 | `ohl-clearance` | Clearance rules (`.ohlr`), envelopes, galloping, blowout, vegetation, wire fits |
 | `ohl-thermal` | Thermal rating: IEEE 738, CIGRE, clearance-limited temperature (`.ohlta`) |
 | `ohl-spotting` | Optimum structure spotting along a route profile |
+| `ohl-construction` | Stringing charts over a range of temperatures and the clipping offsets of a pull |
 | `ohl-bom` | Bill of materials and cost estimate (`.ohlcost`) |
 | `ohl-drawing` | Plan and profile drawings (SVG, DXF, PDF, PNG) and profile exports |
 | `ohl-background` | Orthophotos and DXF drawings kept in the project file |
