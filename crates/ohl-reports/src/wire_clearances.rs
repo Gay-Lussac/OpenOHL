@@ -22,11 +22,11 @@ use std::fmt::Write as _;
 
 use ohl_clearance::wire_cut::WireCut;
 use ohl_clearance::zone_cut::MAX_CUTS;
-use ohl_document::{Column, Document, Table, esc};
+use ohl_document::{Column, Document, Table};
 use ohl_line::Line;
 
 use crate::clearances::target_name;
-use crate::figure::{Frame, ZONE_STYLE, found_words};
+use crate::figure::{Frame, Labels, Style, ZONE_STYLE, around, found_words};
 use crate::fmt;
 
 /// One finding as the check gives it.
@@ -391,7 +391,8 @@ pub fn document(inp: &Inputs<'_>, title: &str, date: &str) -> Document {
             row.margin()
         ));
         d.para(caption(row, cut));
-        d.figure(svg(cut, f, row), legend(cut, f));
+        let (drawing, words) = figure(cut, f, row);
+        d.figure(drawing, words);
     }
     d
 }
@@ -434,8 +435,8 @@ fn caption(row: &Row, cut: &WireCut) -> String {
     )
 }
 
-/// The words under a cross-section.
-fn legend(cut: &WireCut, f: &Finding) -> String {
+/// The words under a cross-section (drawn in `frame`).
+fn legend(cut: &WireCut, f: &Finding, frame: &Frame) -> String {
     let zone = match (cut.zone_width, f.band) {
         (Some(b), Some(_)) => format!("the screen's band ±{} m in plan", fmt(b, 2)),
         (Some(w), None) => format!(
@@ -454,60 +455,71 @@ fn legend(cut: &WireCut, f: &Finding) -> String {
     } else {
         "; brown: the ground"
     };
+    let left_out = frame
+        .break_words()
+        .map_or(String::new(), |w| format!(" {w}"));
     format!(
         "Looking along the wire, to scale, ±{} m across. Red dot: the wire point found; dots: \
-         the wires crossing here{other}; ×: the target{ground}; red area: {zone}.",
+         the wires crossing here{other}; ×: the target{ground}; red area: {zone}.{left_out}",
         fmt(cut.half_width, 0)
     )
 }
 
-/// The cross-section as an SVG element (to scale, no external reference).
-pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
+/// The frame of a cross-section: across its half width; up, the heights
+/// of the wire point, the target, the required zone, the wires crossing,
+/// the other wire's piece and the ground's top 40 m (lower ground along
+/// the frame's bottom) — a long empty height between them left out
+/// ([`Frame::fitted`]).
+fn frame(cut: &WireCut, f: &Finding) -> Frame {
+    let w = cut.uz(cut.origin)[1];
+    let t = cut.uz(f.target)[1];
+    let mut parts: Vec<(f64, f64)> = vec![(w, w), (t, t)];
+    parts.push(match (f.measure == "vertical", cut.zone_width) {
+        (true, Some(_)) if t <= w => (w - f.required, w),
+        (true, Some(_)) => (w, w + f.required),
+        _ => (w - f.required, w + f.required),
+    });
+    parts.extend(cut.wires.iter().map(|x| (x.at[2], x.at[2])));
+    if let Some(o) = cut.other.as_ref().filter(|o| !o.near.is_empty()) {
+        let z = o.near.iter().map(|p| p[2]);
+        parts.push((
+            z.clone().fold(f64::INFINITY, f64::min),
+            z.fold(f64::NEG_INFINITY, f64::max),
+        ));
+    }
+    let gz = cut.ground.iter().flatten().map(|p| p[2]);
+    let (low, high) = (
+        gz.clone().fold(f64::INFINITY, f64::min),
+        gz.fold(f64::NEG_INFINITY, f64::max),
+    );
+    if high.is_finite() {
+        parts.push((low.max(high - 40.0), high));
+    }
+    Frame::fitted((-cut.half_width, cut.half_width), &parts)
+}
+
+/// The cross-section as an SVG element (to scale but for a break in the
+/// heights, said under it; no external reference), drawn in `frame`; its
+/// labels clear of each other and of the lines ([`Labels`]).
+fn svg(cut: &WireCut, f: &Finding, row: &Row, frame: &Frame) -> String {
     let w = cut.uz(cut.origin);
     let t = cut.uz(f.target);
     let vertical = f.measure == "vertical";
     let below_target = t[1] <= w[1];
-    let mut zs: Vec<f64> = vec![w[1], t[1]];
-    match (vertical, cut.zone_width) {
-        (true, Some(_)) => zs.push(if below_target {
-            w[1] - f.required
-        } else {
-            w[1] + f.required
-        }),
-        _ => {
-            zs.push(w[1] - f.required);
-            zs.push(w[1] + f.required);
-        }
-    }
-    zs.extend(cut.wires.iter().map(|x| x.at[2]));
-    if let Some(o) = &cut.other {
-        zs.extend(o.near.iter().map(|p| p[2]));
-    }
     let ground: Vec<Vec<[f64; 2]>> = cut
         .ground
         .iter()
         .map(|piece| piece.iter().map(|p| cut.uz(*p)).collect())
         .collect();
-    let low = ground
-        .iter()
-        .flatten()
-        .map(|p| p[1])
-        .fold(f64::INFINITY, f64::min);
-    if low.is_finite() {
-        // The ground only near the wires (not a valley's bottom far down).
-        zs.push(low.max(w[1].min(t[1]) - 40.0));
-    }
-    let (z0, z1) = zs
-        .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| {
-            (a.min(*z), b.max(*z))
-        });
-    let (hw, z0, z1) = (cut.half_width, z0 - 2.0, z1 + 3.0);
-    let frame = Frame::new((-hw, hw), (z0, z1));
+    let (z0, z1) = frame.heights();
     let (x, y, s) = (|u: f64| frame.x(u), |z: f64| frame.y(z), frame.s);
     let mut o = String::new();
+    let mut labels = Labels::new(frame);
     frame.open(&mut o, "across (m), right looking along the wire");
     frame.ground(&mut o, &ground);
+    for piece in frame.ground_px(&ground) {
+        labels.polyline(&piece);
+    }
     // The required zone, from the wire's centre line.
     match (cut.zone_width, f.band, vertical) {
         (Some(b), Some(_), _) => {
@@ -517,7 +529,7 @@ pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
                 x(-b),
                 y(z1),
                 2.0 * b * s,
-                (z1 - z0) * s
+                y(z0) - y(z1)
             );
         }
         (Some(zw), None, true) => {
@@ -532,7 +544,7 @@ pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
                 x(-zw),
                 y(hi),
                 2.0 * zw * s,
-                (hi - lo) * s
+                y(lo) - y(hi)
             );
         }
         _ => {
@@ -547,16 +559,24 @@ pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
     }
     // The other wire near the plane, seen along the wire.
     if let Some(other) = &cut.other {
-        let mut pts = String::new();
-        for p in &other.near {
-            let q = cut.uz(*p);
-            let _ = write!(pts, "{:.1},{:.1} ", x(q[0]), y(q[1]));
+        let pts: Vec<[f64; 2]> = other
+            .near
+            .iter()
+            .map(|p| {
+                let q = cut.uz(*p);
+                [x(q[0]), y(q[1])]
+            })
+            .collect();
+        let mut line = String::new();
+        for p in &pts {
+            let _ = write!(line, "{:.1},{:.1} ", p[0], p[1]);
         }
         let _ = write!(
             o,
-            "<polyline points=\"{pts}\" fill=\"none\" stroke=\"#3a6ea8\" stroke-width=\"2\" \
+            "<polyline points=\"{line}\" fill=\"none\" stroke=\"#3a6ea8\" stroke-width=\"2\" \
              stroke-opacity=\"0.6\"/>"
         );
+        labels.polyline(&pts);
         if let Some(at) = other.at {
             let q = cut.uz(at);
             let _ = write!(
@@ -565,29 +585,31 @@ pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
                 x(q[0]),
                 y(q[1])
             );
+            labels.mark([x(q[0]), y(q[1])], 4.0);
         }
     }
-    // The wires crossing here.
+    // The wires crossing here (their names written last).
     let label_all = cut.wires.len() <= 16;
+    let mut names: Vec<([f64; 2], String)> = Vec::new();
     for wire in &cut.wires {
         let q = cut.uz(wire.at);
+        let p = [x(q[0]), y(q[1])];
         let own = (&wire.section, wire.span) == (&f.wire.0, f.wire.1);
         let _ = write!(
             o,
             "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"3\" fill=\"#222\"/>",
-            x(q[0]),
-            y(q[1])
+            p[0], p[1]
         );
+        labels.mark(p, 3.0);
         if label_all && !own {
-            let _ = write!(
-                o,
-                "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"#333\" font-size=\"9\">{}</text>",
-                x(q[0]) + 5.0,
-                y(q[1]) - 4.0,
-                esc(&wire_name(&(wire.section.clone(), wire.span)))
-            );
+            names.push((p, wire_name(&(wire.section.clone(), wire.span))));
         }
     }
+    // The target and the wire point found: their marks first, so that no
+    // words go over them.
+    let (tp, wp) = ([x(t[0]), y(t[1])], [x(w[0]), y(w[1])]);
+    labels.mark(tp, 5.0);
+    labels.mark(wp, 4.5);
     // The distance as measured (a vertical one: straight over the target,
     // the wire's height carried across dotted).
     let a = cut.uz(f.at);
@@ -596,56 +618,87 @@ pub fn svg(cut: &WireCut, f: &Finding, row: &Row) -> String {
             o,
             "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#000\" \
              stroke-dasharray=\"2 2\"/>",
-            x(w[0]),
-            y(w[1]),
+            wp[0],
+            wp[1],
             x(a[0]),
             y(a[1])
         );
+        labels.line(wp, [x(a[0]), y(a[1])]);
     }
-    let clear = match (cut.zone_width, vertical) {
-        (Some(zw), true) => zw,
-        _ => f.required,
-    };
+    // Clear of the zone round the wire point (the distance's own end
+    // may stand off it).
+    let clear = (w[0] - a[0]).abs()
+        + match (cut.zone_width, vertical) {
+            (Some(zw), true) => zw,
+            _ => f.required,
+        };
+    // The target's cross and the wire point's dot, under the words.
+    let _ = write!(
+        o,
+        "<path d=\"M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"#6a1b9a\" \
+         stroke-width=\"2\"/><circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"#d32f2f\" \
+         stroke=\"#fff\" stroke-width=\"1\"/>",
+        tp[0] - 5.0,
+        tp[1] - 5.0,
+        tp[0] + 5.0,
+        tp[1] + 5.0,
+        tp[0] - 5.0,
+        tp[1] + 5.0,
+        tp[0] + 5.0,
+        tp[1] - 5.0,
+        wp[0],
+        wp[1]
+    );
+    // The words: the distance, the wire found, the target, the others.
     frame.distance(
         &mut o,
+        &mut labels,
         a,
         t,
         &found_words(row.found, row.required),
         true,
         clear,
     );
-    // The target.
-    let (tx, ty) = (x(t[0]), y(t[1]));
-    let _ = write!(
-        o,
-        "<path d=\"M{:.1} {:.1}L{:.1} {:.1}M{:.1} {:.1}L{:.1} {:.1}\" stroke=\"#6a1b9a\" \
-         stroke-width=\"2\"/><text x=\"{:.1}\" y=\"{:.1}\" fill=\"#6a1b9a\">{}</text>",
-        tx - 5.0,
-        ty - 5.0,
-        tx + 5.0,
-        ty + 5.0,
-        tx - 5.0,
-        ty + 5.0,
-        tx + 5.0,
-        ty - 5.0,
-        tx + 7.0,
-        ty + 12.0,
-        esc(&row.target)
+    labels.place(
+        &mut o,
+        &around(wp, 7.0),
+        &row.wire,
+        Style {
+            bold: true,
+            fill: "#000",
+            size: 10.0,
+        },
     );
-    // The wire point found.
-    let _ = write!(
-        o,
-        "<circle cx=\"{:.1}\" cy=\"{:.1}\" r=\"4.5\" fill=\"#d32f2f\" stroke=\"#fff\" \
-         stroke-width=\"1\"/><text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" \
-         font-weight=\"bold\" stroke=\"#fff\" stroke-width=\"3\" paint-order=\"stroke\">{}</text>",
-        x(w[0]),
-        y(w[1]),
-        x(w[0]) - 7.0,
-        y(w[1]) - 6.0,
-        esc(&row.wire)
+    labels.place(
+        &mut o,
+        &around(tp, 8.0),
+        &row.target,
+        Style {
+            bold: false,
+            fill: "#6a1b9a",
+            size: 10.0,
+        },
     );
+    for (p, name) in &names {
+        labels.place(
+            &mut o,
+            &around(*p, 5.0),
+            name,
+            Style {
+                bold: false,
+                fill: "#333",
+                size: 9.0,
+            },
+        );
+    }
     o.push_str("</svg>");
     o
+}
+
+/// A finding's cross-section and the words under it.
+pub fn figure(cut: &WireCut, f: &Finding, row: &Row) -> (String, String) {
+    let frame = frame(cut, f);
+    (svg(cut, f, row, &frame), legend(cut, f, &frame))
 }
 
 #[cfg(test)]
