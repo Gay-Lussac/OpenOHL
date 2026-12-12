@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (fixed: local winds and ice when a section's points change, O27.2 question 3)
+
+A section's local winds and local ice (and a load case's own weather on
+its spans, set only on a solve's copy) are kept per span index. When its
+points changed (`Section::set_points`: String wire restringing, a
+structure put in or taken out) the local ice stayed at its old span
+indices, and a span split by a structure put in lost its local wind
+(the case's wind there again: NOT ON THE SAFE SIDE where the factor was
+above 1); a piece of a section (`Section::piece`: the import's pieces)
+renumbered its winds but not its ice. **Decision (2026-12-12):** "Yes
+please fix" (on the recommendation: ice factors moved as the wind ones,
+a split span's factors kept on both halves).
+*Fixed (2026-12-12)* (line model, no file format change):
+- **They follow the ground**: each new span takes the factors of the
+  old span it lies in — kept, turned, or one piece of a span split by a
+  structure put in (both pieces keep it).
+- **Spans joined** (a structure taken out) take the **largest** of
+  theirs, a span without its own counting as 1 (on the safe side, as a
+  span takes the worse of its two structures' local conditions). A
+  load case's own weather is left out on joined spans (its unbalance is
+  between spans; no one value stands for two).
+- **A piece** takes the winds, ice and a load case's own weather of its
+  spans, renumbered.
+- A span on no old span (the section extended) takes the case's, as
+  before. Lines whose sections were not changed solve as before, bit
+  for bit; a section changed before this fix keeps what it was given
+  (its factors can be checked in the Sections table).
+
 ## 2026-12-12 (built: stringing charts and the clipping offsets of a pull, O30.1–2)
 
 Roadmap O30.1 "Stringing charts for chosen sections, structures or
