@@ -1004,8 +1004,31 @@ obstacles in the clearance line and in spotting. (M)
    range of temperatures — initial or final, sags, tensions, catenary
    constants, wave times — as a report (today: one temperature per
    section in its window, a range through `ohl sagtension` only). (M)
+   *Built (2026-12-12), in active development, not approved yet:*
+   Project › Sections › Stringing chart… and `ohl stringing`
+   ([Stringing charts](docs/user-guide/stringing-charts.md)); the states
+   initial in the blocks (the Sagging panel's numbers) and initial, after
+   creep, after load as the line is solved.
 2. **Clipping offsets for one pull** through several sections or a range
    of structures. (M with 1)
+   *Built (2026-12-12), in active development, not approved yet:*
+   Project › Sections › Clipping offsets of a pull… and `ohl stringing
+   --pull`, each section of the pull sagged and dead-ended on its own.
+   > **Open questions (2026-12-12):** (a) offsets that make the strings
+   > hang plumb at the chart's tension, instead of clipping in as the wire
+   > lies (needs the solve's clipped-in state changed; recommended: keep
+   > clipping in as it lies, every result of the line is for that state;
+   > an option later); (b) a wire sagged over the blocks of several
+   > sections at once, or a pull ending inside a section (temporary snub)
+   > — needs a solve over the sheaves of several sections (recommended:
+   > later, with sheave friction); (c) sagging to a tension or a sag
+   > instead of a temperature (recommended: later; the chart gives the
+   > temperature of a measured sag); (d) the offsets' sign: positive ahead
+   > here, some practice positive back (recommended: keep ahead, said in
+   > every report and column); (e) the chart's time: each temperature
+   > sags the section anew; a solve that strings the section once and
+   > changes only the temperature would be about 4× faster in the blocks
+   > (a change of the solve: asked, not built).
 3. **Staking, further**: reference stakes (left and right, ahead and
    back), hubs, guy anchors with lead lengths, offsets at angle
    structures, a sheet per structure. (M)

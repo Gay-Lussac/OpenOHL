@@ -620,6 +620,35 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
                 ui.close();
             }
             ui.separator();
+            ui.label(egui::RichText::new("Construction").small().weak());
+            if ui
+                .button("Stringing chart…")
+                .on_hover_text(
+                    "Per span the sag, horizontal tension, catenary constant and return-wave \
+                     times of chosen sections over a range of temperatures, initial or final; \
+                     CSV and a printable page",
+                )
+                .clicked()
+            {
+                r.stringing_chart.show();
+                ui.close();
+            }
+            if ui
+                .button("Clipping offsets of a pull…")
+                .on_hover_text(
+                    "The clipping offset at each suspension structure of one pull through one \
+                     or several sections, sagged at one temperature and clipped in at another",
+                )
+                .clicked()
+            {
+                let section = match &r.selection {
+                    crate::selection::Selection::Span { section, .. } => Some(section.clone()),
+                    _ => None,
+                };
+                r.clipping_offsets.show(&r.model, section.as_deref());
+                ui.close();
+            }
+            ui.separator();
             crate::menu::options_menu(ui, "Display options", |ui| {
                 ui.label(
                     egui::RichText::new("How the wires are drawn and what is written next to them, in each view (yours only)")
