@@ -54,8 +54,23 @@ const SHOTS: &[Shot] = &[
         name: "station",
         title: "Place by station",
         open: |h| {
+            // A suspension type into the span T1–T2: its wires clamped in.
             let at = ground_by(h, "T1", "T2", 1.0);
             use_tool(h, Tool::Station, Selection::None, Some(at));
+            let r = h.state_mut().ready().unwrap();
+            r.station.as_mut().unwrap().structure_type = Some("type-02".into());
+        },
+    },
+    Shot {
+        name: "station-split",
+        title: "Place by station",
+        open: |h| {
+            // A dead-end type (both sets on strain strings) into the
+            // span T1–T2: S1 and S2 split there.
+            let at = ground_by(h, "T1", "T2", 1.0);
+            use_tool(h, Tool::Station, Selection::None, Some(at));
+            let r = h.state_mut().ready().unwrap();
+            r.station.as_mut().unwrap().structure_type = Some("type-04".into());
         },
     },
     Shot {

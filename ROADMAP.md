@@ -933,6 +933,46 @@ one step; stations where a structure stands left out and listed; more
 than 200 at once asked first (a tick), more than 5 000 refused; the
 sections between them not strung yet (O27.2, said in the window).
 
+**2 built 2026-12-12** (in active development, not approved yet;
+[user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-structures.md#place-by-station),
+the [decision log](docs/development/decisions.md)): a new structure, a
+copy or a structure moved by station put into a **strung span** (between
+two structures one after the other along the alignment with sections
+running between them, within 5 m of the line joining them) **joins the
+wires** in the same step (**Join the wires**, ticked by default; the
+window says per place the span, per section suspension or dead-end at
+which set, and what each section becomes before Place). Each section
+is matched to a wire point as Replace structure proposes (the same set,
+else the same side in the same height order). **Suspension**: clamped
+in, the section keeps its ends and its own tension rule (a clipped-in
+one back in the blocks, as String wire does, said). **Dead-end**: split
+in two, the part ahead under the next free id, each part keeping the
+cable, rule, weather and every other setting; two dead-end wire points
+on one attachment point take the two sides, a new jumper joining them.
+Nothing joined at a place where a section finds no wire point, has span
+points on that span or is sagged in it (said). Local wind and ice of a
+span split kept on both halves; taps and spacers on span points moved
+to a new part follow it. Copies every *n* m: every copy in a strung span
+joined, several in one span in order, all one step. No core change
+(puts in one batch). A structure moved that is strung stays in its
+sections; taking one out of a section, or deleting one, is not built.
+> **Open questions (2026-12-12):**
+> 1. **Span points on the span a structure goes into**: today nothing
+>    is joined there (their places would change). Recommended: keep
+>    refusing; later move each to the half it falls in, by its station.
+> 2. **A sag given in the span a structure goes into**: refused today.
+>    Recommended: keep (the sag of half a span is another tension).
+> 3. **Core, `Section::set_points` and `Section::piece`** (ohl_line):
+>    they keep the local **wind** factors on their spans but leave the
+>    local **ice** factors at their old span indices, and `set_points`
+>    drops a split span's wind factor (the case's wind there again,
+>    NOT ON THE SAFE SIDE where the factor was above 1). String wire's
+>    restringing and the import's pieces go through them. The joins
+>    here do not use them for the factors (kept on both halves).
+>    Recommended: in ohl_line, ice factors moved as the wind ones, and
+>    a split span's factors kept on both halves (small; tests in
+>    ohl-line).
+
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
 building, a crossing line) with its height and the clearances it needs,
