@@ -2681,6 +2681,37 @@ command, by the maker and by the member in turn. The machine was shared
   grant and asked again for each target (three times the time of a
   target on main, still a tenth of a microsecond).
 
+## Versions per route, R3 corrected: replacements and objects added under one id (2026-12-12)
+
+Two corrections of R3's branch page ([decision log](decisions.md#2026-12-12-built-a-structure-replaced-in-place-counted-by-place-alone),
+[and](decisions.md#2026-12-12-built-objects-added-by-two-branches-under-one-id-compared-by-place);
+built, in active development, not approved yet): a structure replaced in
+place found by place alone (its sections read at the bases with the
+deleted structures), and objects both branches added under one id
+compared by place. The same country and command as R3 below, split
+trees, with `--replace N`: on both branches the first N moved structures
+whose sections and jumpers lie on the branch's routes alone (85 of 100
+asked) replaced in place — a copy `ID-r` at the same place, their
+sections strung on it, the old one deleted — so both branches add the
+same new ids at the same places (3 287 objects on the page). Before:
+the code of R3 (2026-12-11); load 1.4–3.9.
+
+| Measure (p50 of 5; 40 for commands in a row) | Before, none replaced | After, none replaced | Before, 85 replaced | After, 85 replaced |
+|---|---|---|---|---|
+| Replacements on the page | 0 | 0 | 0 | **85** |
+| The page made whole | 102 ms | 105 ms | 1 307 ms | **1 501 ms** |
+| The page as kept, read again | 1.5 ms | 1.5 ms | 56 ms | 57 ms |
+| The page brought up to date after a command, in a row | 1.5 ms | 1.5 ms | 1.5 ms | 1.5 ms |
+| The overlap index after a command | 1.8 ms | 1.9 ms | 56 ms | 57 ms |
+
+- Without replacements, no cost (within the runs' spread).
+- With 85 replacements the page made whole takes 0.19 s more (+15 %):
+  the sections of the deleted structures read at the bases. The rest of
+  its 1.3 s, and the 56 ms of the page kept and of the index, were there
+  before: the 2 000 objects added and deleted on each branch, not the
+  corrections. The places of the added objects in the overlap index cost
+  nothing measurable.
+
 ## Versions per route, R3: what this branch changes (2026-12-11)
 
 R3 of O17's *Versions per route* ([decision log](decisions.md#2026-12-11-built-r3-of-the-versions-per-route-what-this-branch-changes-o17);

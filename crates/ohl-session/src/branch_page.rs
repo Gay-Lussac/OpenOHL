@@ -41,7 +41,9 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::route_branches::{BranchState, NEAR_M, Overlap, Overlaps, RouteBranch};
+use crate::route_branches::{
+    BranchState, NEAR_M, Overlap, Overlaps, Place, RouteBranch, place, position, same_place,
+};
 use crate::route_histories::MODEL;
 use crate::trees::{H, Side as TreeSide, sha};
 use crate::versions::{MAIN, State, canonical};
@@ -126,6 +128,9 @@ struct Indexed {
     named: BTreeMap<Key, BTreeSet<String>>,
     /// Structures added: id and position.
     added: BTreeMap<String, (f64, f64)>,
+    /// Per object added: its place (two branches' objects added under one
+    /// id compared by it, [`crate::route_branches::same_place`]).
+    places: BTreeMap<Key, Place>,
 }
 
 /// How an object changed.
@@ -389,11 +394,6 @@ fn texts(v: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
-fn position(v: &Value) -> Option<(f64, f64)> {
-    let p = v.get("position")?.as_array()?;
-    Some((p.first()?.as_f64()?, p.get(1)?.as_f64()?))
-}
-
 fn cell(x: f64, y: f64) -> (i64, i64) {
     #[allow(clippy::cast_possible_truncation)]
     ((x / NEAR_M).floor() as i64, (y / NEAR_M).floor() as i64)
@@ -406,6 +406,7 @@ impl OverlapIndex {
             return;
         };
         part.keys.remove(k);
+        part.places.remove(k);
         if let Some(b) = self.by_key.get_mut(k) {
             b.remove(name);
             if b.is_empty() {
@@ -443,6 +444,9 @@ impl OverlapIndex {
         };
         let mine = self.of.entry(name.to_owned()).or_default();
         mine.keys.insert(k.clone(), *h);
+        if let Some(p) = part.places.get(k) {
+            mine.places.insert(k.clone(), p.clone());
+        }
         self.by_key
             .entry(k.clone())
             .or_default()
@@ -507,13 +511,23 @@ impl OverlapIndex {
             return Vec::new();
         };
         let mut out: BTreeMap<String, Vec<Overlap>> = BTreeMap::new();
-        for k in mine.keys.keys() {
+        for (k, h) in &mine.keys {
             for other in self.by_key.get(k).into_iter().flatten() {
-                if other != name && open.contains(other) {
-                    out.entry(other.clone())
-                        .or_default()
-                        .push(Overlap::Same(k.clone()));
+                if other == name || !open.contains(other) {
+                    continue;
                 }
+                // Added by both under one id: the same object only at one
+                // place.
+                if *h == How::Added
+                    && let Some(theirs) = self.of.get(other)
+                    && theirs.keys.get(k) == Some(&How::Added)
+                    && !same_place(mine.places.get(k), theirs.places.get(k))
+                {
+                    continue;
+                }
+                out.entry(other.clone())
+                    .or_default()
+                    .push(Overlap::Same(k.clone()));
             }
         }
         // One deleted what the other's changed objects name.
@@ -973,6 +987,11 @@ impl Session {
                     && let Some(p) = position(&o.value)
                 {
                     out.added.insert(k.1.clone(), p);
+                }
+                if h == How::Added
+                    && let Some(p) = place(&o.value)
+                {
+                    out.places.insert(k.clone(), p);
                 }
             }
         }

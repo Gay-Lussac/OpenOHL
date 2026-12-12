@@ -9,14 +9,17 @@
 //! this branch changes* made whole, read again with nothing changed, read
 //! again after one command (the update), the overlap index after one
 //! command, the page with the work not committed, and the routes read
-//! live. Edits the project (branches made).
+//! live. With `--replace N`, N of the structures are also replaced in
+//! place on both branches (the replacements found by place, the objects
+//! added under one id compared by place). Edits the project (branches
+//! made).
 
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Instant;
 
-use ohl_session::Session;
 use ohl_session::versions::MAIN;
+use ohl_session::{Command, Kind, Session};
 use serde_json::{Value, json};
 
 use crate::bench_util::{err, move_all, ms};
@@ -30,6 +33,7 @@ pub(crate) fn run(
     routes: usize,
     rounds: usize,
     flat: bool,
+    replace: usize,
 ) -> Result<Value, String> {
     let mut s = Session::open(project).map_err(err)?;
     s.set_split_trees(!flat);
@@ -78,12 +82,26 @@ pub(crate) fn run(
     s.select_line(&other).map_err(err)?;
     let some: Vec<String> = moved.iter().step_by(10).cloned().collect();
     move_all(&mut s, user, &some, 0.02)?;
+    // One by one, those the branch may replace (one whose sections or
+    // jumpers lie on another route is refused and left).
+    let mut replaced: Vec<String> = Vec::new();
+    for id in &some {
+        if replaced.len() == replace {
+            break;
+        }
+        if replace_in_place(&mut s, user, id).is_ok() {
+            replaced.push(id.clone());
+        }
+    }
     s.commit(user, "bench: the other branch").map_err(err)?;
     s.select_line(MAIN).map_err(err)?;
     s.create_route_branch(user, &name, &on, MAIN, "bench")
         .map_err(err)?;
     s.select_line(&name).map_err(err)?;
     move_all(&mut s, user, &moved, 0.01)?;
+    for id in &replaced {
+        replace_in_place(&mut s, user, id)?;
+    }
     // Not committed yet: the page with the work not committed.
     let mut uncommitted_ms = Vec::new();
     for _ in 0..rounds {
@@ -96,6 +114,10 @@ pub(crate) fn run(
     let (mut whole_ms, mut kept_ms, mut update_ms, mut command_ms, mut overlap_ms) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut page = s.branch_page(&name).map_err(err)?;
+    let moved: Vec<String> = moved
+        .into_iter()
+        .filter(|id| !replaced.contains(id))
+        .collect();
     for k in 0..rounds {
         // This branch's page made whole (the other branch's kept, as it
         // is between commands).
@@ -154,6 +176,8 @@ pub(crate) fn run(
         "objects": s.object_keys().count(),
         "routes": on,
         "structures_moved": moved.len(),
+        "structures_replaced": replaced.len(),
+        "page_replacements": page.replaced.len(),
         "page_objects": page.objects.len(),
         "page_sections": page.sections.len(),
         "page_structures_loaded": page.structures.len(),
@@ -171,4 +195,45 @@ pub(crate) fn run(
         "checks": checks.len(),
         "checks_ms": checks_ms,
     }))
+}
+
+/// Replaces structure `id` where it stands, in one command: a copy named
+/// `ID-r` at the same place, the sections naming it strung on the copy,
+/// the old one deleted (refused when any of them is not the user's to
+/// change).
+fn replace_in_place(s: &mut Session, user: &str, id: &str) -> Result<(), String> {
+    let Some(t) = s.line().structure(id) else {
+        return Ok(());
+    };
+    let new = format!("{id}-r");
+    let mut t = t.clone();
+    t.id = new.clone();
+    let mut commands = vec![Command::Put {
+        kind: Kind::Structure,
+        id: new.clone(),
+        value: serde_json::to_value(&t).map_err(err)?,
+        ord: None,
+    }];
+    for x in &s.line().sections {
+        if !x.points.iter().any(|p| p.structure == id) {
+            continue;
+        }
+        let mut x = x.clone();
+        for p in x.points.iter_mut().filter(|p| p.structure == id) {
+            p.structure = new.clone();
+        }
+        commands.push(Command::Put {
+            kind: Kind::Section,
+            id: x.id.clone(),
+            value: serde_json::to_value(&x).map_err(err)?,
+            ord: None,
+        });
+    }
+    commands.push(Command::Delete {
+        kind: Kind::Structure,
+        id: id.to_owned(),
+        confirm: true,
+    });
+    s.apply(user, Command::Batch { commands }).map_err(err)?;
+    Ok(())
 }
