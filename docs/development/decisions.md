@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the tables' String builder picks an assembly by search)
+
+The decision of 2026-12-11 on the assembly lists, for a place it had not
+reached: **Decision (2026-12-11):** "in insulator assemblies menu, it
+also. needs a search possibility on the existing elements instead of just
+a scrollable dropdown list" and "okay just add the serach bar for the
+assemblies".
+*Built (2026-12-12):* the Insulator assemblies and String shapes tables'
+**String builder…** listed every assembly in a plain menu; it is now
+**String builder on** with a drop-down holding the search of the String
+builder's own assembly picker: the line's assemblies first, the others
+found by the search only, greyed, after them, each saying who uses it;
+one picked opens the String builder on it. It has a row of its own under
+the table's bar: at the end of the bar (wider than the page) the
+drop-down was cut off and did not open. The list is the String builder's
+(`AssemblyList`, one piece of code for both).
+
 ## 2026-12-12 (built: objects added by two branches under one id compared by place)
 
 A correction of the overlaps between branches (R2's question 24, R3,

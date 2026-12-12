@@ -4,7 +4,7 @@
 
 //! **String builder** (decided 2026-10-31, "the builder window with a
 //! torus"): Project › Structures › String builder…, and the String shapes and
-//! String library tables' **String builder** button. An insulator
+//! Insulator assemblies tables' **String builder on** picker. An insulator
 //! assembly's **volumes on the strings** ([`ohl_structures::StringVolumes`])
 //! built from basic shapes — sphere, cylinder, box, cone and torus (a
 //! grading ring) —, each grounded, electrified or insulated, as the
@@ -356,59 +356,26 @@ pub struct StringBuilder {
     /// An assembly picked while the one shown has changes not saved:
     /// asked first (discard them, or stay).
     pub pending: Option<String>,
-    /// What the line worked on reads ([`crate::library::LineUses`]), with
-    /// the line's version and the routes worked on it was worked out for.
+    /// The assemblies as its picker lists them.
+    assemblies: AssemblyList,
+}
+
+/// The insulator assemblies as a search picker lists them (the String
+/// builder's, the Insulator assemblies and String shapes tables'
+/// **String builder on**): what the line worked on reads
+/// ([`crate::library::LineUses`]), kept with the line's version and the
+/// routes worked on it was worked out for.
+#[derive(Default)]
+pub struct AssemblyList {
     uses: Option<((u64, Vec<String>), crate::library::LineUses)>,
 }
 
-impl Default for StringBuilder {
-    fn default() -> Self {
-        Self {
-            open: false,
-            assembly: String::new(),
-            draft: None,
-            selected: None,
-            add_kind: ShapeKind::Sphere,
-            message: None,
-            search: String::new(),
-            pending: None,
-            uses: None,
-        }
-    }
-}
-
-impl StringBuilder {
-    /// Opens the window on assembly `id` (empty: the one shown before, else
-    /// the library's first).
-    pub fn open_on(&mut self, id: &str) {
-        self.open = true;
-        if !id.is_empty() && id != self.assembly {
-            self.assembly = id.to_owned();
-            self.draft = None;
-            self.selected = None;
-            self.message = None;
-            self.pending = None;
-        }
-    }
-
-    /// An assembly picked in the picker: shown, or asked first when the
-    /// one shown has changes not saved.
-    fn pick(&mut self, id: &str) {
-        if id == self.assembly {
-            return;
-        }
-        if self.draft.as_ref().is_some_and(Draft::changed) {
-            self.pending = Some(id.to_owned());
-        } else {
-            self.open_on(id);
-        }
-    }
-
+impl AssemblyList {
     /// The assemblies as the picker lists them: `id — name`, the kind and
     /// the length; those the line worked on does not read said so (found
     /// by the search only). [`crate::library::LineUses`] is worked out
     /// again only when the line or the routes worked on changed.
-    fn entries(
+    pub fn entries(
         &mut self,
         model: &Model,
         library: &ohl_structures::InsulatorLibrary,
@@ -446,6 +413,50 @@ impl StringBuilder {
                 )
             })
             .collect()
+    }
+}
+
+impl Default for StringBuilder {
+    fn default() -> Self {
+        Self {
+            open: false,
+            assembly: String::new(),
+            draft: None,
+            selected: None,
+            add_kind: ShapeKind::Sphere,
+            message: None,
+            search: String::new(),
+            pending: None,
+            assemblies: AssemblyList::default(),
+        }
+    }
+}
+
+impl StringBuilder {
+    /// Opens the window on assembly `id` (empty: the one shown before, else
+    /// the library's first).
+    pub fn open_on(&mut self, id: &str) {
+        self.open = true;
+        if !id.is_empty() && id != self.assembly {
+            self.assembly = id.to_owned();
+            self.draft = None;
+            self.selected = None;
+            self.message = None;
+            self.pending = None;
+        }
+    }
+
+    /// An assembly picked in the picker: shown, or asked first when the
+    /// one shown has changes not saved.
+    fn pick(&mut self, id: &str) {
+        if id == self.assembly {
+            return;
+        }
+        if self.draft.as_ref().is_some_and(Draft::changed) {
+            self.pending = Some(id.to_owned());
+        } else {
+            self.open_on(id);
+        }
     }
 
     /// The draft of the assembly shown, taken from the library when there
@@ -666,7 +677,7 @@ impl StringBuilder {
             );
             return;
         };
-        let listed = self.entries(model, library);
+        let listed = self.assemblies.entries(model, library);
         ui.horizontal(|ui| {
             ui.label("Assembly");
             let shown = self.draft.as_ref().map_or(String::new(), |d| {
