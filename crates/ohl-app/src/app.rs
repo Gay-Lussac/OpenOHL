@@ -359,6 +359,10 @@ pub struct Ready {
     pub staking: crate::staking::StakingWindow,
     /// Project › Structures › Spot structures.
     pub spot: crate::spot::SpotWindow,
+    /// Project › Sections › Stringing chart… (roadmap O30.1).
+    pub stringing_chart: crate::stringing_chart::StringingChartWindow,
+    /// Project › Sections › Clipping offsets of a pull… (roadmap O30.2).
+    pub clipping_offsets: crate::clipping_offsets::ClippingOffsetsWindow,
     /// Project › Structures › String builder (2026-10-31).
     pub string_builder: crate::string_builder::StringBuilder,
     /// Edit › Tools › New pylon from a template…, when open.
@@ -601,6 +605,8 @@ impl Ready {
             bom: Default::default(),
             staking: Default::default(),
             spot: Default::default(),
+            stringing_chart: Default::default(),
+            clipping_offsets: Default::default(),
             string_builder: Default::default(),
             pylon_builder: None,
             galloping: Default::default(),

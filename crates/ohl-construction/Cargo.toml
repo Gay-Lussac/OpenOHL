@@ -1,0 +1,23 @@
+[package]
+name = "ohl-construction"
+description = "OpenOHL construction outputs: stringing charts over a range of temperatures and clipping offsets for one pull, from the line's own solves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+ohl-core.workspace = true
+ohl-cables.workspace = true
+ohl-line.workspace = true
+ohl-sagtension.workspace = true
+ohl-weather.workspace = true
+ohl-wirefe.workspace = true
+
+[dev-dependencies]
+ohl-synth.workspace = true
+
+[lints]
+workspace = true

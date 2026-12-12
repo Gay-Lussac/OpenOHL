@@ -26,6 +26,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Choose the members | OHL-Structure | Design › Choose the members… | [member-sizing#choose-the-members](member-sizing.md#choose-the-members) |
 | Circuits table | OHL-Design | Tables menu / quick bar | [tables#the-circuits-table](tables.md#the-circuits-table) |
 | Class colours | OHL-Design | Project › Terrain › Survey data › Class colours… | [lidar-points#class-colours](lidar-points.md#class-colours) |
+| Clipping offsets of a pull | OHL-Design | Project › Sections › Clipping offsets of a pull… | [stringing-charts#clipping-offsets-of-a-pull](stringing-charts.md#clipping-offsets-of-a-pull) |
 | Colour tool | OHL-Design | any colour cell or colour button | [colour-tool](colour-tool.md#colour-tool) |
 | Conductor paths table | OHL-Design | Tables menu / quick bar | [tables#the-conductor-paths-table](tables.md#the-conductor-paths-table) |
 | Connection | OHL-Server | Connect mode | the top bar's User guide: [ohl-server](ohl-server.md) |
@@ -162,6 +163,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | String builder | OHL-Design | Edit › String builder…; String library table | [string-builder](string-builder.md#string-builder) |
 | String checks | OHL-Design | Checks › String checks… | [string-checks](string-checks.md) |
 | String shapes table | OHL-Design | Tables menu / quick bar | [tables#the-string-shapes-table](tables.md#the-string-shapes-table) |
+| Stringing chart | OHL-Design | Project › Sections › Stringing chart… | [stringing-charts#1-what-it-gives](stringing-charts.md#1-what-it-gives) |
 | Strings table | OHL-Design | Tables menu / quick bar | [tables#the-strings-table](tables.md#the-strings-table) |
 | Structure editor (pylon editor page) | OHL-Design | a structure without a type › Edit; a type's Structure view | [structure-screen](structure-screen.md#the-structure-screen) |
 | Structure fields | OHL-Structure | Geometry menu | [structure-geometry#structure-fields](structure-geometry.md#structure-fields) |
