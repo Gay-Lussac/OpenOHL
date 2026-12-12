@@ -58,6 +58,8 @@ fn flat(length: f64, candidates: Vec<Candidate>) -> Problem {
         clearance: 5.0,
         horizontal_tension: 21_000.0,
         weight: 15.0,
+        cases: Vec::new(),
+        uplift: false,
         span_cost: 0.0,
         wire_cost_per_m: 0.0,
     }
@@ -238,6 +240,8 @@ fn matches_exhaustive_search_on_hilly_ground() {
             clearance: 6.0,
             horizontal_tension: 18_000.0,
             weight: 15.0,
+            cases: Vec::new(),
+            uplift: false,
             span_cost: 1.0,
             wire_cost_per_m: 0.001,
         };
@@ -319,6 +323,8 @@ fn timing_of_a_long_route() {
         clearance: 7.0,
         horizontal_tension: 25_000.0,
         weight: 16.0,
+        cases: Vec::new(),
+        uplift: false,
         span_cost: 3.0,
         wire_cost_per_m: 0.01,
     };
@@ -337,6 +343,33 @@ fn timing_of_a_long_route() {
         .map(|s| (s.station, s.candidate))
         .collect();
     p.evaluate(&placement).unwrap();
+    // With a case of more sag, a cold case and uplift (roadmap O33): the
+    // same span checks, two more catenaries each (the design condition's
+    // and the uplift condition's).
+    let mut cases = p.clone();
+    cases.cases = vec![
+        CheckCase {
+            name: "hot".into(),
+            parameter: 1400.0,
+            uplift_parameter: 1400.0,
+        },
+        CheckCase {
+            name: "cold".into(),
+            parameter: 2200.0,
+            uplift_parameter: 2600.0,
+        },
+    ];
+    cases.uplift = true;
+    let c = spot(&cases, &default_budget()).unwrap();
+    eprintln!(
+        "5 km with two cases and uplift: {} states, {} structures, {:.2?} ({:.2}× one condition)",
+        c.states,
+        c.structures.len(),
+        c.elapsed,
+        c.elapsed.as_secs_f64() / r.elapsed.as_secs_f64()
+    );
+    assert!(c.elapsed < Duration::from_secs(30));
+    assert_eq!(c.clearance_condition, Condition::Case(0));
 }
 
 #[test]
@@ -430,6 +463,8 @@ fn spots_the_synthetic_main_route() {
         min_span: 50.0,
         forbidden: Vec::new(),
         conductors: None,
+        cases: Vec::new(),
+        uplift: false,
     };
     let mut rp = route::route_problem(
         &line,
@@ -536,6 +571,8 @@ fn an_iced_design_condition_is_spotted_with_its_ice() {
         min_span: 50.0,
         forbidden: Vec::new(),
         conductors: None,
+        cases: Vec::new(),
+        uplift: false,
     };
     let problem = |o: &route::RouteOptions| {
         route::route_problem(&line, &terrain, &types, &insulators, &cables, &cost, o)
@@ -596,4 +633,343 @@ fn an_iced_design_condition_is_spotted_with_its_ice() {
         let e = problem(&at(t)).unwrap_err();
         assert!(e.contains("give -50 to 250 °C"), "{e}");
     }
+}
+
+fn case(name: &str, parameter: f64, uplift_parameter: f64) -> CheckCase {
+    CheckCase {
+        name: name.into(),
+        parameter,
+        uplift_parameter,
+    }
+}
+
+/// Several conditions (decided 2026-12-06, roadmap O33): the case of the
+/// smallest catenary parameter governs every span — the result is that of
+/// the design condition with its parameter, and says the case; a case
+/// that sags less changes nothing.
+#[test]
+fn the_case_of_the_largest_sag_governs_the_clearance() {
+    let cands = vec![
+        candidate("DE", None, 25.0, 30.0, None),
+        candidate("TAN", None, 20.0, 10.0, None),
+    ];
+    let base = flat(2000.0, cands);
+    let alone = spot(&base, &default_budget()).unwrap();
+    assert_eq!(alone.clearance_condition, Condition::Design);
+    assert_eq!(alone.uplift, None);
+    // A case sagging less (a larger parameter): the same placement.
+    let mut less = base.clone();
+    less.cases = vec![case("cold", 2000.0, 2000.0)];
+    let r = spot(&less, &default_budget()).unwrap();
+    assert_eq!(stations(&r), stations(&alone));
+    assert_eq!(r.clearance_condition, Condition::Design);
+    // A case sagging more: as the design condition with its parameter.
+    let mut more = base.clone();
+    more.cases = vec![case("cold", 2000.0, 2000.0), case("hot", 900.0, 900.0)];
+    let r = spot(&more, &default_budget()).unwrap();
+    let mut as_design = base.clone();
+    as_design.horizontal_tension = 900.0 * as_design.weight;
+    let d = spot(&as_design, &default_budget()).unwrap();
+    assert_eq!(stations(&r), stations(&d));
+    assert_eq!(r.clearance_condition, Condition::Case(1));
+    assert!(r.structures.len() > alone.structures.len());
+    for (a, b) in r.spans.iter().zip(&d.spans) {
+        assert!((a.clearance - b.clearance).abs() < 1e-9);
+        assert!(a.clearance >= 5.0 - 1e-9);
+    }
+    // The wire's length and cost stay the design condition's.
+    let placement: Vec<(f64, usize)> = r
+        .structures
+        .iter()
+        .map(|p| (p.station, p.candidate))
+        .collect();
+    let design_only = base.evaluate(&placement).unwrap();
+    assert_eq!(design_only.wire_cost, r.wire_cost);
+    for (a, b) in r.spans.iter().zip(&design_only.spans) {
+        assert_eq!(a.wire_length, b.wire_length);
+    }
+    // A case's parameters must be above 0.
+    let mut bad = base.clone();
+    bad.cases = vec![case("broken", 0.0, 1.0)];
+    assert!(
+        matches!(spot(&bad, &default_budget()), Err(SpotError::Invalid(m)) if m.contains("broken"))
+    );
+}
+
+/// A smaller catenary parameter hangs lower everywhere between the same two
+/// points, and its low point lies nearer the middle: what makes the case of
+/// the smallest parameter govern the clearance and the largest the uplift.
+#[test]
+fn catenaries_are_ordered_by_their_parameter() {
+    for (length, rise) in [(300.0, 0.0), (400.0, 60.0), (250.0, -90.0), (500.0, 150.0)] {
+        let mut prev: Option<ohl_sagtension::SpanSolution> = None;
+        for c in [300.0, 600.0, 1200.0, 2400.0] {
+            let s = Problem::catenary(c, length, rise).unwrap();
+            if let Some(p) = &prev {
+                for k in 1..50 {
+                    let x = Length::from_si(length * k as f64 / 50.0);
+                    assert!(p.elevation(x).si() <= s.elevation(x).si() + 1e-9);
+                }
+                let mid = length / 2.0;
+                assert!(
+                    (p.low_point_x().si() - mid).abs() <= (s.low_point_x().si() - mid).abs() + 1e-9
+                );
+            }
+            prev = Some(s);
+        }
+    }
+}
+
+/// Uplift (roadmap O33): a suspension structure in a hollow between two
+/// hills is pulled up in a cold case (its weight span below 0); with the
+/// check on it is not placed there, and the placement that has it is
+/// refused by `evaluate`, saying so. Dead-ends are not checked.
+#[test]
+fn uplift_keeps_suspension_structures_out_of_hollows() {
+    let mut p = flat(
+        1200.0,
+        vec![
+            candidate("DE", None, 20.0, 50.0, None),
+            candidate("TAN", None, 20.0, 10.0, None),
+        ],
+    );
+    // Two hills at 300 and 900 m, a hollow at 600 m.
+    p.ground = vec![
+        [0.0, 100.0],
+        [300.0, 160.0],
+        [600.0, 80.0],
+        [900.0, 160.0],
+        [1200.0, 100.0],
+    ];
+    p.max_span = 400.0;
+    p.step = 100.0;
+    p.cases = vec![case("cold", 1400.0, 6000.0)];
+    let placement = [(0.0, 0), (300.0, 1), (600.0, 1), (900.0, 1), (1200.0, 0)];
+    let free = p.evaluate(&placement).unwrap();
+    assert!(free.structures[2].uplift_span.is_none());
+    p.uplift = true;
+    let e = p.evaluate(&placement).unwrap_err();
+    assert!(e.contains("600.0 m") && e.contains("pulled up"), "{e}");
+    let r = spot(&p, &default_budget()).unwrap();
+    assert_eq!(r.uplift, Some(Condition::Case(0)));
+    for s in &r.structures {
+        let up = s.uplift_span.unwrap();
+        assert!(up >= -1e-9 || p.candidates[s.candidate].dead_end, "{r:?}");
+    }
+    // A dead-end may stand in the hollow, pulled up.
+    let mut de = placement;
+    de[2].1 = 0;
+    let r = p.evaluate(&de).unwrap();
+    assert!(r.structures[2].uplift_span.unwrap() < 0.0);
+}
+
+/// The dynamic programme with a case of more sag and an uplift case
+/// against every placement, as `matches_exhaustive_search_on_hilly_ground`.
+#[test]
+fn matches_exhaustive_search_with_cases_and_uplift() {
+    for seed in 0..6u64 {
+        let mut x = seed
+            .wrapping_mul(2862933555777941757)
+            .wrapping_add(3037000493);
+        let mut rnd = || {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (x >> 33) as f64 / (1u64 << 31) as f64
+        };
+        let ground: Vec<[f64; 2]> = (0..=24)
+            .map(|k| [k as f64 * 25.0, 100.0 + 25.0 * rnd()])
+            .collect();
+        let p = Problem {
+            ground,
+            required: Vec::new(),
+            forbidden: Vec::new(),
+            candidates: vec![
+                candidate("DE", None, 20.0, 10.0, None),
+                candidate("TAN", None, 18.0, 4.0, Some(limits(260.0, 380.0, None))),
+                candidate(
+                    "TAN",
+                    Some("+5"),
+                    23.0,
+                    5.5,
+                    Some(limits(250.0, 360.0, None)),
+                ),
+            ],
+            step: 75.0,
+            max_span: 320.0,
+            min_span: 0.0,
+            clearance: 6.0,
+            horizontal_tension: 18_000.0,
+            weight: 15.0,
+            cases: vec![case("hot", 1000.0, 1000.0), case("cold", 1500.0, 4000.0)],
+            uplift: true,
+            span_cost: 1.0,
+            wire_cost_per_m: 0.001,
+        };
+        let inner: Vec<f64> = (1..8).map(|k| k as f64 * 75.0).collect();
+        let mut best: Option<f64> = None;
+        for code in 0..4usize.pow(7) {
+            let mut placement = vec![(0.0, 0)];
+            let mut c = code;
+            for &s in &inner {
+                if c % 4 > 0 {
+                    placement.push((s, c % 4 - 1));
+                }
+                c /= 4;
+            }
+            placement.push((600.0, 0));
+            if let Ok(r) = p.evaluate(&placement) {
+                best = Some(best.map_or(r.total, |b: f64| b.min(r.total)));
+            }
+        }
+        match (spot(&p, &default_budget()), best) {
+            (Ok(r), Some(b)) => assert!(
+                (r.total - b).abs() < 1e-9,
+                "seed {seed}: {} vs {b}",
+                r.total
+            ),
+            (Err(SpotError::Infeasible(_)), None) => {}
+            (r, b) => panic!("seed {seed}: {r:?} vs {b:?}"),
+        }
+    }
+}
+
+type Example = (
+    ohl_line::Line,
+    ohl_terrain::Terrain,
+    ohl_structures::StructureLibrary,
+    ohl_structures::InsulatorLibrary,
+    ohl_cables::Library,
+    ohl_bom::CostData,
+);
+
+fn synthetic_example() -> Example {
+    use std::path::Path;
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+    (
+        ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap(),
+        ohl_terrain::Terrain::load(&ex.join("synthetic-survey.csv")).unwrap(),
+        ohl_structures::StructureLibrary::load_dir(&ex.join("Structures")).unwrap(),
+        ohl_structures::InsulatorLibrary::default(),
+        ohl_cables::Library::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+        )
+        .unwrap(),
+        ohl_bom::CostData::load(&ex.join("unit-costs.ohlcost")).unwrap(),
+    )
+}
+
+/// The synthetic main route with an iced, a cold and a hotter case besides
+/// the design condition (still air at 80 °C), uplift checked: each case's
+/// tension is the one the proposal's own spans give, the proposal keeps the
+/// clearance in every condition with them (checked again here), the notes
+/// say the cases and the rounds; and the saved line, solved in the ice,
+/// keeps about the clearance over the surface (its wires run 6 m aside).
+#[test]
+fn several_weather_cases_on_the_synthetic_route() {
+    use ohl_core::units::{Density, Temperature};
+    let (line, terrain, types, insulators, cables, cost) = synthetic_example();
+    let mut ice = ohl_weather::WeatherCase::still("glaze ice", Temperature::from_celsius(-5.0));
+    ice.ice_thickness = Length::from_si(0.02);
+    ice.ice_density = Some(Density::from_kilograms_per_cubic_meter(913.0));
+    let cold = ohl_weather::WeatherCase::still("cold", Temperature::from_celsius(-20.0));
+    let hot = ohl_weather::WeatherCase::still("hot", Temperature::from_celsius(120.0));
+    let options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: vec![ice.clone(), cold, hot.clone()],
+        uplift: true,
+        clearance: 7.0,
+        step: 20.0,
+        max_span: Some(450.0),
+        min_span: 50.0,
+        forbidden: Vec::new(),
+        conductors: None,
+    };
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    assert_eq!(
+        rp.condition_names,
+        ["still air at 80 °C", "glaze ice", "cold", "hot"]
+    );
+    let run = route::spot_route(
+        &mut rp,
+        &cables,
+        &options,
+        std::time::Duration::from_secs(300),
+        None,
+    )
+    .unwrap();
+    assert!(run.kept && run.rounds >= 1 && run.rounds <= route::MAX_ROUNDS);
+    let r = &run.result;
+    let text = route::report(&rp, r, &cost.currency);
+    // 120 °C sags most here (20 mm of ice at -5 °C less than 80 °C), the
+    // cold case lifts most.
+    assert_eq!(rp.condition_name(r.clearance_condition), "hot", "{text}");
+    assert_eq!(rp.condition_name(r.uplift.unwrap()), "cold", "{text}");
+    let placement: Vec<(f64, usize)> = r
+        .structures
+        .iter()
+        .map(|p| (p.station, p.candidate))
+        .collect();
+    // The cases are those of the proposal's own spans: checked again.
+    let spotted = route::spotted_line(&line, &mut rp, r, &types, &cables, &options).unwrap();
+    rp.problem.evaluate(&placement).unwrap();
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.contains("kept in the design condition and in glaze ice, cold, hot"))
+    );
+    assert!(rp.notes.iter().any(|n| n.starts_with("uplift checked")));
+    // Uplift is checked in the conditions chosen only: said NOT ON THE SAFE SIDE.
+    assert!(rp.notes.iter().any(|n| n == route::UPLIFT_CONDITIONS_NOTE));
+    assert!(rp.notes.iter().any(|n| n.contains("spotting round(s)")));
+    assert!(!rp.notes.iter().any(|n| n == route::ONE_CONDITION_NOTE));
+    let resolved = spotted.resolve(&types, &insulators).unwrap();
+    let mut lowest = f64::INFINITY;
+    for case in [&ice, &hot] {
+        for shape in ohl_line::solve::solve_line(&resolved, &cables, case) {
+            for span in shape.unwrap().spans {
+                for p in span.points {
+                    if let Some(z) = terrain.height(p[0], p[1]) {
+                        lowest = lowest.min(p[2] - z);
+                    }
+                }
+            }
+        }
+    }
+    assert!(lowest > 7.0 - 1.5, "{lowest}\n{text}");
+    // Without the cases the same run gives one round, the old proposal.
+    let one = route::RouteOptions {
+        cases: Vec::new(),
+        uplift: false,
+        ..options.clone()
+    };
+    let mut rp1 =
+        route::route_problem(&line, &terrain, &types, &insulators, &cables, &cost, &one).unwrap();
+    assert!(rp1.problem.cases.is_empty());
+    let run1 = route::spot_route(
+        &mut rp1,
+        &cables,
+        &one,
+        std::time::Duration::from_secs(300),
+        None,
+    )
+    .unwrap();
+    assert_eq!(run1.rounds, 1);
+    assert_eq!(
+        run1.result.structures,
+        spot(&rp1.problem, &default_budget()).unwrap().structures
+    );
 }

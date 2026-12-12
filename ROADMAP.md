@@ -1174,6 +1174,68 @@ tension giving the design tension in that case; every proposal's notes
 say that the clearance is kept in that one condition only. Still one
 condition per run: several weather cases at once stay for this item.
 
+*Part 1 built (2026-12-12), in active development, not approved yet*
+([Spot structures](docs/user-guide/spotting.md#in-the-application),
+[theory](docs/theory/spotting.md#several-weather-cases)): **several
+weather cases** in one run (*Also checked in*, `ohl spot --check-case`),
+each at the tension the spotted spans give it (one tension section
+strung to the design tension in the design condition), the largest sag
+governing every span (one check per span whatever the number of cases),
+the tensions refined in rounds by the spans found (at most 4; a proposal
+that does not keep every limit with its own spans' tensions marked NOT
+KEPT); **uplift** of structures with a suspension string checked in
+every condition (on by default, `--no-uplift`), the coldest governing;
+what governed said under the results and by `ohl spot`.
+
+Left for part 2 (in this order):
+1. **Clearance to obstacles in plan**: the coded survey objects (O28)
+   and the LiDAR classes the rule file's point rules check, within the
+   line's width, by the same rules (`ohl-clearance`'s rules, required
+   distances, altitude, down to the ground, the rules' cases). Planned:
+   every target projected on the route and taken in the wire's vertical
+   plane (on the safe side across the line); a requirement profile per
+   group of rules with the same cases (vertical: a plateau at the
+   target's station, its vertical depth wide; radial: the circumscribed
+   polygon of the circle around it); each span checked against it by
+   branch and bound on a segment tree of the profile (the wire's least
+   height over an interval against the profile's greatest), so that
+   dense LiDAR stays fast; targets above the wire taken as passed over
+   (stricter, said); screens not used (a band in plan the placement
+   cannot change, said).
+2. **Insulator swing limits** of the types' strings (`max_swing`,
+   `max_swing_across`; empty: not checked, said) in the wind cases,
+   from each structure's wind and weight spans.
+3. **Required structures and positions**: points the user pins (with a
+   type or not) kept besides every angle point.
+4. **A report of what governed** each span and structure (case,
+   obstacle and rule, swing, uplift) in the window and as `ohl spot
+   --report FILE`.
+5. Then: extra-cost zones (a price per structure within an area),
+   constraints from drawings (areas where none may stand, from a layer),
+   terrain slope at a site (a limit per type), tension sections broken
+   at dead-ends with their own tensions (the rounds iterate one section
+   now), the pole selector (the lightest class for each place) and the
+   choice of body and leg extensions (the per-leg extension needs the
+   line file: a core question already asked, not built). The time of a
+   run estimated before **Run**.
+
+Questions (part 1), each with a recommendation:
+- (a) Uplift on by default in the window and `ohl spot` (the output
+  gains a line and a note; a proposal changes only where a suspension
+  structure is pulled up in the design condition). *Recommended: keep
+  on (the safe side).*
+- (b) Dead-ends not checked for uplift (their strings pull along the
+  line; their uplift is a structure load, checked with the saved line's
+  loads). *Recommended: keep, said in the notes.*
+- (c) The types' allowable weight spans are checked in the design
+  condition only, as before; the weight span is largest in the coldest
+  or iced case. *Recommended: check the allowable wind and weight spans
+  in every condition (the most unfavourable), in part 2.*
+- (d) The weather cases are refined in at most 4 rounds; a run that does
+  not settle is marked NOT KEPT. *Recommended: keep 4 (2 on the
+  example); say the rounds' time before Run with the estimate of part
+  2.*
+
 ### O34. Reports as documents
 A line summary (criteria, statistics, structures, attachment points with
 mid-span and low points and the ground under them, sections with sagging

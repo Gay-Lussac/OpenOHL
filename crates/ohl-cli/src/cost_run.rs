@@ -83,13 +83,23 @@ pub struct SpotArgs {
     /// with --case (the case's temperature is).
     #[arg(long, default_value_t = 80.0, allow_hyphen_values = true)]
     temperature: f64,
-    /// Weather case file (.ohlwc) holding the design condition (--case).
-    #[arg(long, requires = "case")]
+    /// Weather case file (.ohlwc) holding the design condition (--case)
+    /// and the cases checked besides it (--check-case).
+    #[arg(long)]
     weather: Option<PathBuf>,
     /// The design condition as a weather case of --weather: its
     /// temperature, ice and wind (default: still air at --temperature).
     #[arg(long, requires = "weather")]
     case: Option<String>,
+    /// A weather case of --weather whose ground clearance is kept too, at
+    /// the tension the spotted spans give it (repeatable; `*` `?` match
+    /// several).
+    #[arg(long = "check-case", requires = "weather")]
+    check_case: Vec<String>,
+    /// Do not check uplift (a structure with a suspension string pulled up
+    /// in the design condition or a case checked).
+    #[arg(long)]
+    no_uplift: bool,
     /// Smallest vertical ground clearance, m.
     #[arg(long)]
     clearance: f64,
@@ -237,9 +247,17 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             Ok([at(a)?, at(b)?])
         })
         .collect::<Result<Vec<_>, String>>()?;
-    let weather = match (&args.weather, &args.case) {
-        (Some(path), Some(name)) => Some(
-            ohl_weather::WeatherCases::load(path)?
+    let file = args
+        .weather
+        .as_deref()
+        .map(ohl_weather::WeatherCases::load)
+        .transpose()?;
+    if file.is_some() && args.case.is_none() && args.check_case.is_empty() {
+        return Err("--weather: give --case, --check-case or both".into());
+    }
+    let weather = match (&file, &args.case) {
+        (Some(cases), Some(name)) => Some(
+            cases
                 .select(std::slice::from_ref(name), &[])?
                 .into_iter()
                 .next()
@@ -247,12 +265,22 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         ),
         _ => None,
     };
+    let cases = match &file {
+        // Every name must match a case (`select` refuses one that none
+        // matches).
+        Some(file) if !args.check_case.is_empty() => file
+            .select(&args.check_case, &[])
+            .map_err(|e| format!("--check-case: {e}"))?,
+        _ => Vec::new(),
+    };
     let options = ohl_spotting::route::RouteOptions {
         route,
         cable: args.cable.clone(),
         horizontal_tension: args.tension * 1000.0,
         temperature: args.temperature,
         weather,
+        cases,
+        uplift: !args.no_uplift,
         clearance: args.clearance,
         step: args.step,
         max_span: args.max_span,
@@ -270,8 +298,14 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         rp.problem.candidates.len(),
         rp.problem.required.len()
     );
-    let budget = ohl_spotting::default_budget().time_limit(Duration::from_secs(args.seconds));
-    let result = ohl_spotting::spot(&rp.problem, &budget).map_err(|e| e.to_string())?;
+    let run = ohl_spotting::route::spot_route(
+        &mut rp,
+        &library,
+        &options,
+        Duration::from_secs(args.seconds),
+        None,
+    )?;
+    let result = run.result;
     // The stringing (and its note, with ice or wind in the design
     // condition) before the report.
     let spotted =

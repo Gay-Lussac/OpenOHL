@@ -12,8 +12,7 @@ use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
-use ohl_spotting::Spotting;
-use ohl_spotting::route::{RouteOptions, RouteProblem};
+use ohl_spotting::route::{RouteOptions, RouteProblem, RouteRun};
 
 use crate::check_help as help;
 use crate::model::Model;
@@ -37,7 +36,11 @@ pub const STEP_RANGE: std::ops::RangeInclusive<f64> = 0.1..=1_000.0;
 /// The longest span, m (0: worked out from the types).
 pub const MAX_SPAN_RANGE: std::ops::RangeInclusive<f64> = 0.0..=10_000.0;
 
-type Answer = Result<(RouteProblem, Spotting, ohl_line::Line), String>;
+type Answer = Result<(RouteProblem, RouteRun, ohl_line::Line), String>;
+
+/// The time limit of a run (500 million states too:
+/// [`ohl_spotting::default_budget`]).
+const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// The Spot structures window.
 pub struct SpotWindow {
@@ -51,6 +54,10 @@ pub struct SpotWindow {
     /// The design condition: a weather case of the model, by name (none:
     /// still air at `temperature`).
     condition: Option<String>,
+    /// The model's weather cases whose clearance is kept too, by name.
+    pub(crate) cases: Vec<String>,
+    /// Whether uplift is checked (on by default: the safe side).
+    pub(crate) uplift: bool,
     /// Ground clearance, m ([`CLEARANCE_RANGE`]).
     pub(crate) clearance: f64,
     /// Step between candidate stations, m ([`STEP_RANGE`]).
@@ -76,6 +83,8 @@ impl Default for SpotWindow {
             tension_kn: 20.0,
             temperature: 80.0,
             condition: None,
+            cases: Vec::new(),
+            uplift: true,
             clearance: 7.0,
             step: 10.0,
             max_span: 0.0,
@@ -114,13 +123,19 @@ impl SpotWindow {
         self.running.is_some()
     }
 
-    fn options(&self, weather: Option<ohl_weather::WeatherCase>) -> RouteOptions {
+    fn options(
+        &self,
+        weather: Option<ohl_weather::WeatherCase>,
+        cases: Vec<ohl_weather::WeatherCase>,
+    ) -> RouteOptions {
         RouteOptions {
             route: self.route.clone(),
             cable: self.cable.clone(),
             horizontal_tension: self.tension_kn * 1000.0,
             temperature: self.temperature,
             weather,
+            cases,
+            uplift: self.uplift,
             clearance: self.clearance,
             step: self.step,
             max_span: (self.max_span > 0.0).then_some(self.max_span),
@@ -149,10 +164,12 @@ impl SpotWindow {
             self.result = fail("choose a cost file (.ohlcost) first");
             return;
         };
-        // The design condition: the model's weather case of that name.
+        // The design condition and the cases checked: the model's weather
+        // cases of those names.
+        let case = |name: &str| model.cases.iter().find(|c| c.case.name == name);
         let weather = match &self.condition {
             None => None,
-            Some(name) => match model.cases.iter().find(|c| &c.case.name == name) {
+            Some(name) => match case(name) {
                 Some(c) => Some(c.case.clone()),
                 None => {
                     self.result = Some(Err(format!(
@@ -162,11 +179,23 @@ impl SpotWindow {
                 }
             },
         };
+        let mut cases = Vec::new();
+        for name in &self.cases {
+            match case(name) {
+                Some(c) => cases.push(c.case.clone()),
+                None => {
+                    self.result = Some(Err(format!(
+                        "weather cases checked: the model has no weather case {name} (untick it)"
+                    )));
+                    return;
+                }
+            }
+        }
         let line = model.line.clone();
         let cables = model.library.clone();
-        let options = self.options(weather);
+        let options = self.options(weather, cases);
         let token = CancelToken::new();
-        let budget = ohl_spotting::default_budget().cancel_token(token.clone());
+        let cancel = token.clone();
         let (tx, rx) = channel();
         let c = ctx.clone();
         self.stamp.started(model.revision());
@@ -182,11 +211,22 @@ impl SpotWindow {
                     &cost,
                     &options,
                 )?;
-                let s = ohl_spotting::spot(&rp.problem, &budget).map_err(|e| e.to_string())?;
-                let spotted = ohl_spotting::route::spotted_line(
-                    &line, &mut rp, &s, &types, &cables, &options,
+                let run = ohl_spotting::route::spot_route(
+                    &mut rp,
+                    &cables,
+                    &options,
+                    TIME_LIMIT,
+                    Some(&cancel),
                 )?;
-                Ok((rp, s, spotted))
+                let spotted = ohl_spotting::route::spotted_line(
+                    &line,
+                    &mut rp,
+                    &run.result,
+                    &types,
+                    &cables,
+                    &options,
+                )?;
+                Ok((rp, run, spotted))
             })();
             let _ = tx.send(r);
             c.request_repaint();
@@ -348,6 +388,44 @@ impl SpotWindow {
                     .on_hover_text(hint);
                 });
                 ui.end_row();
+                let hint = "Weather cases whose ground clearance is kept too, each at the \
+                            tension the spotted spans give it (strung to the design tension in \
+                            the design condition); the largest sag governs. Each case adds a \
+                            spotting round or none (the tensions refined by the spans found)";
+                ui.label("Also checked in").on_hover_text(hint);
+                let title = match self.cases.len() {
+                    0 => "no other case".to_owned(),
+                    1 => "1 weather case".to_owned(),
+                    n => format!("{n} weather cases"),
+                };
+                crate::menu::options_menu(ui, &title, |ui| {
+                    ui.set_min_width(260.0);
+                    if model.cases.is_empty() {
+                        ui.label("The model has no weather cases");
+                    }
+                    for c in &model.cases {
+                        let name = &c.case.name;
+                        let mut on = self.cases.contains(name);
+                        if ui
+                            .checkbox(&mut on, name)
+                            .on_hover_text(c.case.summary())
+                            .changed()
+                        {
+                            if on {
+                                self.cases.push(name.clone());
+                            } else {
+                                self.cases.retain(|n| n != name);
+                            }
+                        }
+                    }
+                });
+                ui.end_row();
+                let hint = "No structure with a suspension string pulled up: its weight span \
+                            0 or more in the design condition and every case checked (the \
+                            coldest governs; dead-ends not checked)";
+                ui.label("Uplift").on_hover_text(hint);
+                ui.checkbox(&mut self.uplift, "checked").on_hover_text(hint);
+                ui.end_row();
                 number(
                     ui,
                     "Ground clearance",
@@ -421,7 +499,15 @@ impl SpotWindow {
             Some(Err(e)) => {
                 ui.colored_label(ui.visuals().error_fg_color, e);
             }
-            Some(Ok((rp, s, _))) => {
+            Some(Ok((rp, run, _))) => {
+                let s = &run.result;
+                if !run.kept {
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        "NOT KEPT: this proposal breaks a limit with the tensions its own spans \
+                         give (the notes say which)",
+                    );
+                }
                 help::list(
                     ui,
                     "spot-list-1",
@@ -478,10 +564,17 @@ impl SpotWindow {
                     s.span_cost,
                     s.wire_cost
                 ));
+                for line in ohl_spotting::route::conditions_summary(rp, s) {
+                    ui.label(line);
+                }
                 ui.label(
                     egui::RichText::new(format!(
-                        "{} candidate stations, {} states, {:.2?}",
-                        s.stations, s.states, s.elapsed
+                        "{} candidate stations, {} states, {} round{}, {:.2?}",
+                        s.stations,
+                        s.states,
+                        run.rounds,
+                        if run.rounds == 1 { "" } else { "s" },
+                        s.elapsed
                     ))
                     .small()
                     .weak(),

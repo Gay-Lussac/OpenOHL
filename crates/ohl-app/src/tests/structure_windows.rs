@@ -225,6 +225,7 @@ fn surveyed_example(_name: &str) -> model::Model {
             library: Some(root().join("libraries/cables")),
             structures: Some(ex.join("Structures")),
             terrain: Some(ex.join("synthetic-survey.csv")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
             point_budget: 1000,
             corridor: 60.0,
             user: Some("tester".into()),
@@ -270,6 +271,35 @@ const SHOTS: &[Shot] = &[
                 h.step();
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
+        },
+    },
+    Shot {
+        name: "spot-structures-cases",
+        title: Some("Spot structures"),
+        project: surveyed_example,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.spot.open(&r.model);
+                r.spot.cases = ["glaze ice", "rime ice + wind", "everyday"]
+                    .map(String::from)
+                    .to_vec();
+                let ctx = h.ctx.clone();
+                let r = h.state_mut().ready().unwrap();
+                r.spot.start(&r.model, &ctx);
+            }
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().spot.running() {
+                assert!(t0.elapsed().as_secs() < 300, "no proposal in 300 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let r = h.state_mut().ready().unwrap();
+            assert!(
+                matches!(&r.spot.result, Some(Ok((_, run, _))) if run.kept),
+                "{:?}",
+                r.spot.result.as_ref().map(|x| x.as_ref().err())
+            );
         },
     },
     Shot {
