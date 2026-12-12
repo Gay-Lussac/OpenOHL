@@ -2220,6 +2220,10 @@ pub fn draft(
     if ghost.stretch.len() > 1 {
         s.polyline(&ghost.stretch, GHOST_COLOR, 6.0);
     }
+    // What Place by station would place: outlines and the lines across.
+    for l in ghost.lines.iter().filter(|l| l.len() > 1) {
+        s.polyline(l, GHOST_COLOR, 2.0);
+    }
     for d in &ghost.drops {
         s.polyline(d, GHOST_COLOR, 1.5);
     }

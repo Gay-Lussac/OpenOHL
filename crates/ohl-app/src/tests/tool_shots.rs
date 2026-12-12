@@ -51,6 +51,37 @@ const SHOTS: &[Shot] = &[
         open: |h| use_tool(h, Tool::GoTo, Selection::Structure("T3".into()), None),
     },
     Shot {
+        name: "station",
+        title: "Place by station",
+        open: |h| {
+            let at = ground_by(h, "T1", "T2", 1.0);
+            use_tool(h, Tool::Station, Selection::None, Some(at));
+        },
+    },
+    Shot {
+        name: "station-move",
+        title: "Move T3 by station",
+        open: |h| {
+            use_tool(h, Tool::Station, Selection::Structure("T3".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            r.station.as_mut().unwrap().station = 700.0;
+        },
+    },
+    Shot {
+        name: "station-copies",
+        title: "Copies of T2",
+        open: |h| {
+            use_tool(h, Tool::Station, Selection::Structure("T2".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            let w = r.station.as_mut().unwrap();
+            w.mode = crate::station_place::Mode::Copy;
+            w.copies = crate::station_place::Copies::Every;
+            w.from = 340.0;
+            w.to = 1200.0;
+            w.every = 100.0;
+        },
+    },
+    Shot {
         name: "move",
         title: "Move structure T3",
         open: |h| use_tool(h, Tool::Move, Selection::Structure("T3".into()), None),
@@ -403,7 +434,7 @@ fn tools_drawn_in_3d_rendered_for_review() {
     let dir = PathBuf::from(dir);
     let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
     type Open = fn(&mut Harness<'_, App>) -> (Vec<[f64; 3]>, f64, &'static str);
-    let shots: [(&str, Open); 2] = [
+    let shots: [(&str, Open); 4] = [
         ("add-jumper-drawn", |h| {
             use_tool(h, Tool::AddJumper, string_at("T5", 1), None);
             use_tool(h, Tool::AddJumper, string_at("T5", 11), None);
@@ -433,6 +464,40 @@ fn tools_drawn_in_3d_rendered_for_review() {
             around.extend(g.drops.iter().map(|d| d[1]));
             (around, 45.0, "On span")
         }),
+        ("station-drawn", |h| {
+            // The cursor between T1 and T2, 1 m off the line (snapped onto
+            // it); a click there opens the window.
+            let at = ground_by(h, "T1", "T2", 1.0);
+            let r = h.state_mut().ready().unwrap();
+            r.hotbar.hold(Tool::Station);
+            r.use_tool(crate::selection::Use {
+                target: Selection::None,
+                at: Some(at),
+                on: None,
+            });
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let mut around = r.view3d.ghost.points.clone();
+            around.extend(r.view3d.ghost.lines.iter().flatten().copied());
+            (around, 120.0, "Place by station")
+        }),
+        ("station-copies-drawn", |h| {
+            // Copies of T2 every 100 m from 100 m after it: four drawn
+            // before they are placed.
+            use_tool(h, Tool::Station, Selection::Structure("T2".into()), None);
+            let r = h.state_mut().ready().unwrap();
+            let w = r.station.as_mut().unwrap();
+            w.mode = crate::station_place::Mode::Copy;
+            w.every = 100.0;
+            w.pick(&r.model, "T2");
+            w.copies = crate::station_place::Copies::Every;
+            w.to = w.from + 300.0;
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let mut around = r.view3d.ghost.points.clone();
+            around.push(r.model.line.structure("T2").unwrap().position);
+            (around, 520.0, "Copies of T2")
+        }),
     ];
     for (name, open) in shots {
         if only
@@ -441,8 +506,13 @@ fn tools_drawn_in_3d_rendered_for_review() {
         {
             continue;
         }
-        // On the survey: the ground under the wires.
-        let model = synthetic_project_on_ground(&format!("tool-shots-{name}"));
+        // On the survey: the ground under the wires (Place by station:
+        // the typed line, its types' outlines drawn).
+        let model = if name.starts_with("station-") {
+            typed_project(&format!("tool-shots-{name}"))
+        } else {
+            synthetic_project_on_ground(&format!("tool-shots-{name}"))
+        };
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1300.0, 900.0))
             .wgpu()
@@ -479,6 +549,26 @@ fn tools_drawn_in_3d_rendered_for_review() {
         }
         for _ in 0..30 {
             harness.step();
+        }
+        // Place by station: the pointer on the place, the cursor snapped
+        // there with its station.
+        if name == "station-drawn" {
+            // (No ground in the typed line: the pointer meets the plane
+            // through the camera's target, put at the base's height.)
+            let r = harness.state_mut().ready().unwrap();
+            let p = r.view3d.ghost.points[0];
+            r.view3d.camera.as_mut().unwrap().target[2] = p[2];
+            harness.step();
+            let r = harness.state_mut().ready().unwrap();
+            let (rect, cam) = (r.view3d.rect.unwrap(), r.view3d.camera.unwrap());
+            let size = [f64::from(rect.width()), f64::from(rect.height())];
+            let (q, _) = cam.project(p, size).unwrap();
+            harness.event(egui::Event::PointerMoved(
+                rect.min + egui::vec2(q[0] as f32 + 3.0, q[1] as f32 - 2.0),
+            ));
+            for _ in 0..10 {
+                harness.step();
+            }
         }
         harness.run_steps(6);
         let image = harness.render().unwrap();

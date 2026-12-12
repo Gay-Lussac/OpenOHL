@@ -264,6 +264,10 @@ impl Ready {
                 self.select(target);
                 self.use_tool_on(&id);
             }
+            (Tool::Station, _) => {
+                let target = target.clone();
+                self.station_click(&target, u.at);
+            }
             (Tool::Replace, Selection::Structure(id)) => {
                 let id = id.clone();
                 self.select(target);
