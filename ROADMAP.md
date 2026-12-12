@@ -12506,14 +12506,76 @@ or three, L four or more. The phases, in order:
         already take the least. **Recommended:** rate such a section
         under each version and keep the hottest temperature and the
         lowest rating, named with its route.
-      - [ ] C4 Working sets, exports of chosen routes and the work coming
+      - [x] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
         parameters, the routes met as read-only neighbours, the standalone
         export recorded, the file imported as new branches (one per
         project line) compared with main; network schema 12 (9 is C2's,
         10 the route histories', R1, 11 the branches over routes', R5);
-        protocol additive.
+        protocol additive. **Built 2026-12-12** (in active development,
+        not approved yet;
+        [decision log](docs/development/decisions.md#2026-12-12-built-c4-exports-of-chosen-routes-and-the-work-coming-back-o17),
+        [security review](docs/development/server-security-review.md#exported-files-coming-back-as-branches-o17-c4-2026-12-12),
+        [measured](docs/development/performance.md#c4-exports-of-chosen-routes-and-the-work-coming-back-2026-12-12)).
+        **Decision (2026-12-12):** "Unless it's very critical go ahead
+        with recommendations" — new questions 1–5 below taken as
+        recommended. **The perimeter**: a working set over any routes
+        takes in, whole and read-only, every section of another route
+        within the network's `perimeter_m` (100 m by default, 100 to
+        10 000, a network admin's setting) of its own structures and
+        spans, with what solving it reads (each section on its own
+        route's parameters); the routes met named in its summary; none
+        taken (counted) when its user may not see all of it; a working
+        set followed on the server told of changes within it. **The
+        export** (`ohl network export-routes`): whole routes, recorded
+        with the routes' revisions at the base and the perimeter
+        (**network schema 12**: `offline_export.route_revisions`,
+        `perimeter`; schema 11 brought to 12, tested). **The work
+        back** (`ohl network import-branches`; protocol 4 with
+        `import_branches` / `branches_imported` added): one branch over
+        the export's routes per project line changed since the export,
+        `FILE-PROJECTLINE`, made by the importing user from the export's
+        base (its bases the recorded route revisions), its changes one
+        revision; questions 1–5 as decided; read-only objects changed
+        left out and listed; a line touching what its user may not edit
+        now refused whole, nothing kept (a property test over random
+        edits and rights); a branch over routes deleted takes its record
+        with it. Measured at 12 000 pylons: an export of 1 route 0.19 s
+        (2.9 MB), of 10 routes 10.6 s (135 MB: their area holds most of
+        the country read-only), of all 147 routes 14.6 s (156 MB); a file
+        back as a branch 1.5 s (1 route) and 4.7 s (10 routes); the
+        process 3.9 GB with the model, 7.6 GB at the most. OHL-Design's
+        windows for it stay with C9. **Open questions** (C4, 2026-12-12):
+        34. **Read-only objects changed in the file.** The bundle path
+        refuses a bundle changing a read-only neighbour; the branches'
+        path leaves such changes out and lists them, the line's own
+        work coming back. **Recommended:** keep (as question 3 does for
+        library files).
+        35. **A line touching an object its user may no longer edit**
+        (rights taken away since the export) is refused whole, nothing
+        kept, rather than coming back without that object.
+        **Recommended:** keep: a part of a line's work may not hold
+        together.
+        36. **The renamed list names the model's id** an added object
+        clashed with, which may belong to a part its user may not see
+        (only that an id is taken is said). **Recommended:** keep: the
+        id is the one the user chose; naming nothing would leave the
+        rename unexplained.
+        37. **Clashing ids of other kinds than the network's
+        renameable ones** (routes, alignments and their points,
+        structures, sections, jumpers, spacers and systems, as the join
+        renames them) refuse the line.
+        **Recommended:** keep: the join's rule, nothing guessed.
+        38. **The perimeter left out whole** when its user may not see
+        all of it (counted, the checks offline say NOT ALL CHECKED),
+        rather than the visible part taken. **Recommended:** keep: a
+        part of the perimeter would say where the hidden objects are.
+        39. **An export's area over spread routes.** Ten routes spread
+        over the country take most of it read-only (82 018 objects,
+        135 MB, 10.6 s), the area being one bounding box (phase 12).
+        **Recommended:** an area per route (each route's bounds grown by
+        the reach), measured before it is kept; a later step, not C4's.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
       - [ ] C6 History and versions in one model (M): the log's routes,
@@ -12631,6 +12693,8 @@ or three, L four or more. The phases, in order:
       very critical go ahead with recommendations" — questions 6 and 8 as
       recommended. Part 1 built under C3 above; question 6's library kinds
       enforced by default are part 2 (C3's question 12).
+      **Decision (2026-12-12):** "Unless it's very critical go ahead with
+      recommendations" — questions 1–5 as recommended; C4 built above.
 - [ ] **Versions per route (plan 2026-12-09)** — a plan, approved
   2026-12-09 (decision at item 13); R1 to R4 and R6a built 2026-12-11, in active
   development, not approved yet (item 11). Asked (2026-12-09): "i was just thinking

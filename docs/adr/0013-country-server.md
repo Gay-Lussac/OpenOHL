@@ -759,6 +759,32 @@ network locks the library kinds a computation reads (`ohl network
 init`); a network admin's change of a locked parameter carries the
 routes' own sets with it in the same command.
 
+**C4 built 2026-12-12** (*Working sets, exports of chosen routes and the
+work coming back*; in active development, not approved yet;
+[decision log](../development/decisions.md#2026-12-12-built-c4-exports-of-chosen-routes-and-the-work-coming-back-o17)).
+**Decision (2026-12-12):** "Unless it's very critical go ahead with
+recommendations" — the plan's questions 1–5 for C4 as recommended. A
+working set over any routes takes in, read-only and whole, every section
+of another route within the network's **perimeter** (`perimeter_m`,
+100 m by default, at least 100 and at most 10 000, a network admin's
+setting) of its own structures and spans, with what solving it reads —
+the section beyond the meeting point in full, each section solved under
+its own route's parameters; the routes met are named. A user who may not
+see all of it gets no perimeter (left out, counted). An **export of
+chosen routes** (`ohl network export-routes`) is an offline working set
+of whole routes, recorded with its routes' revisions at the base and
+its perimeter (network schema 12). Its **work comes back as new
+branches over its routes**, one per project line of the file changed
+since the export (`ohl network import-branches`, the protocol's
+`import_branches`), each from the export's base and compared with main
+by its page, never merged by the import: a file not from a recorded
+export of this network, or another user's, refused whole; an id the
+file added that the model has renamed `BRANCH-id`; library files and
+read-only objects changed left out and listed; a line brought back
+twice refused, naming its branch; the importing user's rights now cap
+what comes back (a line touching an object they may not edit refused
+whole, nothing kept). The project file's format is unchanged.
+
 ### Versions per route (plan of 2026-12-09, proposed)
 
 **Proposed, not approved; nothing built.** Asked on 2026-12-09: "it

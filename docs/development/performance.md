@@ -2584,6 +2584,40 @@ load 12–28.)
   way (a jumper's cut length kept under a key without the other jumpers on
   its end sections, question 21's recommendation 2).
 
+## C4: exports of chosen routes and the work coming back (2026-12-12)
+
+*In active development, not approved yet.* Measured through a network's
+server hosted in the test's process (`cargo test --profile bench-fast -p
+ohl-server --features network back_tests::measured_c4 -- --ignored`,
+`OHL_C4_BENCH_PYLONS=12000`): the 12 000-pylon synthetic country (147
+routes) imported as one model (31 s) on a throwaway PostgreSQL cluster;
+a designer of the whole model exports the route with the most structures
+of its own, the ten such routes, and all routes; the file of one route
+and of ten comes back with 20 structures moved on the one route, 5 on
+each of the ten (a fresh copy of the export each round). Load average
+11 before the first run, 2.8 before the second; the two runs agree
+within 2 %; the second's figures:
+
+| Measure | Time (p50 of 3) | The file |
+|---|---|---|
+| Export of 1 route | 0.19 s | 2.9 MB: 1 201 objects editable, 820 read-only |
+| Export of 10 routes | 10.6 s | 135 MB: 13 513 editable, 82 018 read-only (875 sections met within the perimeter) |
+| Export of all 147 routes (one run) | 14.6 s | 156 MB: 108 773 editable, 315 read-only |
+| The file of 1 route back as a branch (25 objects changed) | 1.5 s | |
+| The file of 10 routes back as a branch (58 objects changed) | 4.7 s | |
+
+The process's memory (resident, `ps`): 3.9 GB with the model loaded,
+5.0 GB after the exports, 7.6 GB at the most (while a file came back).
+The ten routes' export holds most of the country read-only: the line's
+own sections within the export's area are taken as the offline working
+sets' neighbours (phase 12) and the area is the bounding box of the ten
+routes grown by the checks' reach — routes spread over the country cover
+most of it; the perimeter adds 875 sections. The time back grows with the
+file (it is read whole and compared with the export's recorded tree)
+more than with the changes. No before: the export of whole routes is the
+offline working set's export (phase 12) with the perimeter; bringing a
+file back as branches is new.
+
 ## Versions per route, R5: on the server (2026-12-11)
 
 *In active development, not approved yet.* Measured through a network's

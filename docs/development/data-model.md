@@ -4654,6 +4654,46 @@ since the export's and the blobs they need that the export does not hold
 (an object as exported stays behind) — `Session::offline_bundle`;
 uncommitted changes refuse it.
 
+#### Exports of chosen routes and the work coming back (C4, 2026-12-12)
+
+Built 2026-12-12 (in active development, not approved yet; [ADR-0013](../adr/0013-country-server.md),
+the [decision log](decisions.md#2026-12-12-built-c4-exports-of-chosen-routes-and-the-work-coming-back-o17)).
+The project file's format is unchanged: an export of chosen routes is an
+offline working set (above) whose picks are whole routes
+(`ohl network export-routes`). New:
+
+- **The perimeter** (`ohl_session::working_set`): a working set's
+  extent takes in, read-only and whole, every section of another route
+  within the network's `perimeter_m` (100 m by default) of its own
+  structures and spans, with what solving each reads (its structures,
+  wires, route and the route's parameters) — the section beyond the
+  meeting point in full. `ExtentSummary` gains `perimeter_m`,
+  `perimeter_sections` and `met` (the routes met); `Extent` gains `near`
+  (what the perimeter alone takes in). When its user may not see all of
+  it, the perimeter is left out whole and counted (`left_out`), nothing
+  named.
+- **`network.offline`** gains `route_revisions` (route → its revision at
+  the base, the export's record) and `perimeter_m` (both absent in files
+  of before: read as none).
+- **The work coming back** (`ohl network import-branches`, the server's
+  `import_branches`; protocol messages `import_branches` /
+  `branches_imported`): each project line of the file that changed since
+  the export becomes a **branch over the export's routes**
+  (`CreateRouteBranch` from the export's base, its bases the recorded
+  route revisions; record `route_branches` as [above](#route-histories-schema-8-2026-12-11)),
+  named `FILE-PROJECTLINE` (`-2`, `-3` … when taken), its maker the
+  importing user; the line's changes since the export one logged
+  command and one revision on it — never on main. An object the file
+  added under an id the model has is renamed `BRANCH-id` (what refers to
+  it following, on a scratch copy of the file); library files changed
+  and read-only objects changed are left out, each listed; the head
+  brought back is recorded in `offline_export.brought_back` (a line
+  brought back twice is refused, naming its branch). A line refused
+  leaves nothing (its branch, if made, deleted with its record).
+- **A branch deleted** (`Session::delete_line`) takes its record in
+  `route_branches` with it, in the same unit; refused while a stage is
+  made from it.
+
 #### Towers shared by several routes (2026-11-18)
 
 Country server phase 8 (`ohl_session::shared`; [ADR-0013](../adr/0013-country-server.md),
@@ -5156,9 +5196,9 @@ See [OHL-Structure](../user-guide/structure-app.md#libraries).
 
 ### Server database (PostgreSQL)
 
-**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9, 2026-12-11 schemas 10 and 11** ([ADR-0013](../adr/0013-country-server.md),
+**Built 2026-11-19 for phases 4 to 6, 2026-11-20 for phases 7, 9, 11, 12 and 13, 2026-11-21 schema 8, 2026-12-10 schema 9, 2026-12-11 schemas 10 and 11, 2026-12-12 schema 12** ([ADR-0013](../adr/0013-country-server.md),
 in active development, not approved yet): the crate `ohl-store-pg`,
-network schema 11 (schema 1: phase 4's tables; schema 2: what the server
+network schema 12 (schema 1: phase 4's tables; schema 2: what the server
 on the network keeps for its clients' interest — `object.routes`,
 `oplog.lines`, `oplog.tiles`, `stream`; schema 3, phase 6: saved working
 sets — `working_set.line_id`, `working_set.picks`; schema 4, phase 7:
@@ -5188,7 +5228,12 @@ authority's refs per route, `route_branch` (`line_id`, `name`, `maker`,
 `base`, `merged`; indexed by route), written by the store whenever the
 session writes its record of branches over routes (`line_meta`
 `route_branches`, as a project file's `ols_meta` keeps it) in the same
-unit, and filled by the migration from the records already kept). A schema migration
+unit, and filled by the migration from the records already kept;
+schema 12, 2026-12-12, C4 of the one country-wide model: an export's
+routes' revisions and perimeter — `offline_export.route_revisions`
+(JSON: route → its revision at the export's base) and
+`offline_export.perimeter` (m; 0 for the exports of before, read as
+none), [below](#exports-of-chosen-routes-and-the-work-coming-back-c4-2026-12-12)). A schema migration
 needs a backup newer than `backup_max_age_hours` recorded (`last_backup`,
 which every schema's `net_meta` holds), or an admin's
 `--i-have-a-backup` (in the audit). A country server keeps every model and model element of
@@ -5473,7 +5518,10 @@ offline_export (id bigserial PRIMARY KEY, line_id text REFERENCES line ON DELETE
                 wanted text NOT NULL,                        -- JSON [[kind, id], …]: editable
                 routes text NOT NULL, spec text NOT NULL,    -- JSON: its routes, its picks
                 reach double precision NOT NULL,             -- m
-                brought_back text NOT NULL DEFAULT '[]')     -- JSON [[head, branch], …]
+                brought_back text NOT NULL DEFAULT '[]',     -- JSON [[head, branch], …]
+                route_revisions text NOT NULL DEFAULT '{}',  -- schema 12 (C4): JSON
+                                                             -- {route: its revision at base}
+                perimeter double precision NOT NULL DEFAULT 0) -- schema 12: m (0: none)
                -- an export is in the audit (`export working set`), a bundle
                -- brought back too (`import bundle`); refusals as `refused`
 
@@ -5493,6 +5541,9 @@ net_backup     (id bigserial PRIMARY KEY,
                 models integer NOT NULL, seconds double precision NOT NULL,
                 note text NOT NULL DEFAULT '')               -- "data of TIME"
 net_meta 'backup_max_age_hours' = '24'                       -- a setting (ohl network setting)
+net_meta 'perimeter_m' = '100'                               -- a setting (C4, 2026-12-12): the
+                                                             -- working sets' perimeter, m
+                                                             -- (100 when absent; 100…10 000)
 net_meta 'last_backup' = '{"epoch":…,"time":…,"schema":…,"sha256":…,"user":…}'
                                                              -- read by a migration (any schema)
 
@@ -5757,6 +5808,8 @@ Phase 12 (2026-11-20): two messages each way, and `create_working_set_branch`'s
 | server `working_set_exported` | `id`, `result` (`Ok`: `report` — `model`, `number`, `bytes`, `wanted`, `context`, `neighbour_lines`, `neighbour_sections`, `left_out` (`other_lines`, `this_line`), `base`, `export`, `recorded_first`, `seconds`, phase 14 `changed_meanwhile` and `stale` (objects of it or within its reach changed on the server while it was written on the exports' thread — not in the file; absent from a server of before: 0 and false) — and `file`, the project file in base64 (at most what a message carries, 64 MB); `Err`: why, naming nothing its user may not see) | the file written and recorded; the main line's changes recorded first when it had some (by the exporter, by phase 11's rule) |
 | client `import_bundle` | `id`, `bundle` (the bundle format), `branch`? (default `offline-USER-N-K`) | an offline working set's work brought back |
 | server `bundle_imported` | `id`, `result` (`Ok`: `model`, `branch`, `revisions`, `puts`, `deletes`, `conflicts` (the objects it changes that changed on main since the export, as its user may see them), `context_changed`, `seconds`; `Err`: why) | applied on a new branch over the working set made from the export's base, committed; or refused, nothing kept |
+| client `import_branches` (C4, 2026-12-12) | `id`, `name` (the file's name: the branches' stem), `file` (the exported project file, base64, one file: its log folded in) | an exported file's work brought back as branches |
+| server `branches_imported` (C4) | `id`, `result` (`Ok`: `model`, `export`, `routes`, `lines` — per project line: `line`, `branch` or `refused`, `unchanged`, `revisions`, `puts`, `deletes`, `renamed` (`kind from → to`), `libraries_left_out`, `read_only_ignored`, `conflicts`, `routes_changed`, `routes_reached` —, `seconds`; `Err`: why the whole file is refused) | one branch over the export's routes per project line changed since the export; a line refused leaves nothing |
 
 OHL-Design's Offline working set window (2026-11-21) sends
 `export_working_set` and `import_bundle` on its joined connection (one
