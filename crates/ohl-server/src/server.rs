@@ -386,7 +386,11 @@ pub(crate) enum NetAsk {
         branch: Option<String>,
     },
     /// O17's C4: an exported file brought back as branches (base64).
-    Branches { id: u64, name: String, file: String },
+    Branches {
+        id: u64,
+        name: String,
+        file: String,
+    },
 }
 
 #[cfg_attr(not(feature = "network"), allow(dead_code))]

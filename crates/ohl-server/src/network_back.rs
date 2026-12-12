@@ -169,7 +169,12 @@ impl NetHost {
         };
         let file = match Session::open_read_only(path) {
             Ok(f) => f,
-            Err(e) => return Err(refuse(self, format!("{file_name}: not a project file ({e})"))),
+            Err(e) => {
+                return Err(refuse(
+                    self,
+                    format!("{file_name}: not a project file ({e})"),
+                ));
+            }
         };
         let Some(meta) = file.offline_meta().map_err(s)? else {
             return Err(refuse(
@@ -193,7 +198,9 @@ impl NetHost {
         if row.base != meta.base || row.model != meta.model {
             return Err(refuse(
                 self,
-                format!("{file_name}: its export record differs from the network's (changed by hand)"),
+                format!(
+                    "{file_name}: its export record differs from the network's (changed by hand)"
+                ),
             ));
         }
         if row.user != user {
@@ -219,7 +226,12 @@ impl NetHost {
         let wanted: BTreeSet<(Kind, String)> = row.wanted.iter().cloned().collect();
         let stem = word(file_name);
         let mut lines = Vec::new();
-        let names: Vec<String> = file.lines().map_err(s)?.into_iter().map(|l| l.name).collect();
+        let names: Vec<String> = file
+            .lines()
+            .map_err(s)?
+            .into_iter()
+            .map(|l| l.name)
+            .collect();
         for line in names {
             let back = self.line_back(
                 user, rights, path, &file, &meta.user, &row, &exported, &wanted, &stem, &line,
@@ -349,7 +361,7 @@ impl NetHost {
             let clashes = self.clashes(&code, &name, &changes, exported);
             if !clashes.is_empty() {
                 let (renamed, again) =
-                    self.renamed_changes(path, file_user, line, &name, &row, &clashes)?;
+                    self.renamed_changes(path, file_user, line, &name, row, &clashes)?;
                 back.renamed = renamed;
                 changes = again;
             }
@@ -397,11 +409,16 @@ impl NetHost {
                     ord: None,
                 })
                 .collect();
-            commands.extend(sorted.deletes.into_iter().map(|(kind, id)| Command::Delete {
-                kind,
-                id,
-                confirm: false,
-            }));
+            commands.extend(
+                sorted
+                    .deletes
+                    .into_iter()
+                    .map(|(kind, id)| Command::Delete {
+                        kind,
+                        id,
+                        confirm: false,
+                    }),
+            );
             let message = format!(
                 "Brought back from {stem}, branch {line} (export {}, {} revision(s), head {}): {}",
                 row.id,
@@ -487,8 +504,7 @@ impl NetHost {
         let code = &row.model;
         let mut renames: Vec<(Kind, String, String)> = Vec::new();
         for (kind, id) in clashes {
-            let renamable =
-                NETWORK_KINDS.contains(&kind.as_str()) || *kind == Kind::System;
+            let renamable = NETWORK_KINDS.contains(&kind.as_str()) || *kind == Kind::System;
             if !renamable {
                 return Err(format!(
                     "{} {id} added on the desktop has an id the model has: rename it there and \

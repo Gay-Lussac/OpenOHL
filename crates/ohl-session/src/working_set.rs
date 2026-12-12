@@ -438,10 +438,10 @@ fn sections_within(
                 group.iter().any(|(a, b)| {
                     // Bounds first: boxes farther apart than the
                     // perimeter are not near.
-                    let gap_x = (a[0].min(b[0]) - c[0].max(d[0]))
-                        .max(c[0].min(d[0]) - a[0].max(b[0]));
-                    let gap_y = (a[1].min(b[1]) - c[1].max(d[1]))
-                        .max(c[1].min(d[1]) - a[1].max(b[1]));
+                    let gap_x =
+                        (a[0].min(b[0]) - c[0].max(d[0])).max(c[0].min(d[0]) - a[0].max(b[0]));
+                    let gap_y =
+                        (a[1].min(b[1]) - c[1].max(d[1])).max(c[1].min(d[1]) - a[1].max(b[1]));
                     gap_x <= perimeter
                         && gap_y <= perimeter
                         && segment_distance(*a, *b, *c, *d) <= perimeter

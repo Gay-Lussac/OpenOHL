@@ -1063,7 +1063,10 @@ impl Session {
             if route_branches.is_empty() {
                 tx.delete_meta(key)?;
             } else {
-                tx.set_meta(key, &serde_json::to_string(&route_branches).expect("serialises"))?;
+                tx.set_meta(
+                    key,
+                    &serde_json::to_string(&route_branches).expect("serialises"),
+                )?;
             }
         }
         for id in reviews {
