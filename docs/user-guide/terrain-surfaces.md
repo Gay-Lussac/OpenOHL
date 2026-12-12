@@ -62,14 +62,14 @@ there is none.**
 |---|---|---|
 | **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
 | **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
-| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). |
+| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`. |
 | **Import…** | — | Chooses the file and imports it in the background. |
 
 | Format | Extension | What is read |
 |---|---|---|
 | LandXML | `.xml` | every TIN surface of the file (`<Surface>` with `<Faces>`; points are *northing easting elevation*) |
 | OBJ | `.obj` | a mesh (`v x y z`, `f a b c …`) |
-| Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles |
+| Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles; **the points are kept with the surface**, with their codes ([Survey points](#survey-points)) |
 | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
 
 **Its coordinate system** (*built, in active development — not approved
@@ -122,6 +122,98 @@ chosen for them (*surface of the checks*, else your active surface), and
 every result names it ([The ground in the results](#the-ground-in-the-results)).
 To check against the other, choose it for the checks or give a rule its
 own surface.
+
+**Survey points filtered on import** (O37, *built, in active
+development — not approved yet*). The options of a survey file's import
+leave points out:
+
+| Option | Example | Leaves out |
+|---|---|---|
+| `codes_only` | `codes_only=GND;ROAD*` | every point whose code matches none of the patterns (`*` any text, `?` one character, any case), and every point without a code |
+| `codes_out` | `codes_out=TREE*;VEG` | every point whose code matches one of the patterns |
+| `area` | `area=2600000 1200000 2601500 1200800` | every point outside the rectangle *x min, y min, x max, y max* (m, the project's system, after the conversion) |
+| `z_min`, `z_max` | `z_min=350` | every point below or above the height (m) |
+
+Lists are separated by `;` or spaces (the commas separate the options).
+A point is counted once, for the first reason in the table's order. The
+points left out are **kept in the project, filtered out**: in neither
+the terrain nor the targets, turned on again in the [Survey
+points](#survey-points) window like a point turned off. The import says
+how many and why under the window (*6 of 25 survey points filtered out on
+import (1 by their code, 5 outside the area) — kept in the project,
+turned off: …*), and every check reading the survey says so again (*NOT
+ON THE SAFE SIDE: … filtered out on import are in neither the terrain nor
+the targets …*). A mesh format refuses the filter options.
+
+## Survey points
+
+![The Survey points window: the surface's counts, an area drawn in the plan with the ROAD codes, the points inside listed, one point being changed](../images/terrain/survey-points.png)
+
+**What it is for**: the survey points kept with the ground surface (a
+survey file imported into the project, O28 and O37; *built, in active
+development — not approved yet*): change one point, turn points off or
+on, or change their code inside an area, without importing the file
+again. **Project › Terrain › Survey points…**.
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — a survey imported as a surface keeps its coded points
+beside the surface's mesh, sorted by the class scheme's survey codes when
+the project opens ([Survey codes](lidar-points.md#survey-codes)), as a
+survey file opened with the project is.
+
+How to use it:
+
+1. Make the surface imported from survey points the ground (**Active** in
+   [Terrain surfaces (TIN)](#terrain-surfaces-tin)). The window says so
+   when the ground keeps no survey points.
+2. Open **Project › Terrain › Survey points…**, or draw an area in the
+   **plan**: **Alt + drag** a box, **Alt + Shift + drag** a lasso (the
+   window opens on it when the ground keeps survey points).
+3. Choose which points (area, codes, states) and what they become, then
+   **Apply to N point(s)** — or **Edit** in a row of the list, change the
+   point under **One point** and **Apply to the point**.
+
+| Field | What it does |
+|---|---|
+| *Surface … points — on, turned off, filtered out* | the surface and its counts |
+| **Area** | *Whole survey*; *Rectangle* (x min, y min, x max, y max, m); *Drawn in the plan* (the last box or lasso drawn there with Alt + drag) |
+| **Codes** | patterns separated by commas (`ROAD*, BLD?`); empty: every code |
+| **Points** | *all*, those *on*, those *off or filtered* |
+| **Make them** | *off*, *on*, or *of code* … (the class scheme then sorts them) |
+| **Apply to N point(s)** | one change of the project: only the points it changes are counted and logged |
+| the list | the first 200 points inside: number, x, y, z, code, state, **Edit** |
+| **One point** | x, y, z (m), code, **on**; **Apply to the point** |
+| **Close** (Escape) | closes; what was applied stays |
+
+Good to know:
+
+- **One undo step** per Apply (Edit › Undo, Ctrl+Z), however many points
+  it changed; the change is logged with only the points it changes,
+  never a copy of the survey, and every project line sees it (the
+  surfaces belong to the project, as the point clouds do).
+- After each change (and its undo) the **ground and the coded targets are
+  made again** from the points on, and the clearance results on the
+  ground are out of date (the wire clearances checked again; the other
+  checks say so).
+- **Points turned off or filtered out are never silently gone**: every
+  check reading the survey (Wire clearances, Vertical and Radial
+  clearances) says how many: *NOT ON THE SAFE SIDE: n survey point(s)
+  turned off and m filtered out on import are in neither the terrain nor
+  the targets — a point left out that is real ground or a real obstacle
+  higher than the terrain kept would be nearer the wires than checked;
+  safe when each was a wrong point (a mis-measurement, a duplicate) or
+  lies away from the line*.
+- The **stored mesh** of the surface (what `ohl zones`, the exports and
+  the other surfaces' readers take) is the points **on**, triangulated
+  with their codes unsorted: a coded object is a bump in it — higher
+  ground, on the safe side for the ground clearances.
+- Refused, said under the window: a point changed since (by someone
+  else, or the surface imported again: undo then refuses too), fewer than
+  three points left on.
+- A user whose edit rights are limited to kinds, objects or an area
+  cannot change survey points (they have no area of their own yet).
+- Reading a surface with survey points needs this version (project file
+  version 10): an older program refuses the project.
 
 ## Build from LiDAR
 

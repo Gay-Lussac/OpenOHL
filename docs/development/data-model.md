@@ -1697,8 +1697,31 @@ survey file stays as it was. The app keeps them as `Model::survey`
 (`ohl_app::model::Survey`: the points read, the split, the file's codes
 with their counts); the ground of a survey file (`Sources::terrain`, the
 app's `--terrain`, `ohl line --terrain`, `ohl zones --terrain`) is
-triangulated from `SurveySplit::ground`. A surface stored in a project
-keeps no codes (as before).
+triangulated from `SurveySplit::ground`.
+
+**Survey points kept with a surface** (session schema **10**,
+2026-12-12, O28 question 1 and O37): a surface imported from survey
+points (`ohl_io::surfaces::import_into` with an importer whose
+`SurfaceImporter::survey` gives points: the built-in CSV/XYZ) keeps every
+point read after its mesh in the `surface.data` blob
+(`ohl_session::survey::StoredSurvey` {`points`: `SurveyRow` {`xyz` m,
+`code`, `line` (breakline), `state` `On` | `Off` | `Filtered`},
+`max_edge`}). `Session::surface_survey(name)` reads it (none: a surface
+imported as a mesh, every surface of an older project); `put_surface_with`
+stores it; `rename_surface`, `delete_surface` and `reproject` carry it.
+The mesh stored beside it is the points **on** triangulated with
+`max_edge`, codes unsorted (`StoredSurvey::mesh`: a coded object is a
+bump, on the safe side for the ground clearances; every reader of
+`Session::surface` takes it). The desktop sorts the points on by the class
+scheme's survey codes when the surface is the ground
+(`ohl_app::model::Survey::from_kept`, `Survey::kept` = the surface's name
+and its points; `ohl_app::surfaces::load_ground`). The import's filter
+(`ohl_io::surfaces::SurveyFilter` from the options `codes_only`,
+`codes_out`, `area` (`xmin ymin xmax ymax`), `z_min`, `z_max`; counts
+`Filtered`) marks the points it leaves out `Filtered`: kept, in neither
+the terrain nor the targets, said (`Filtered::words`,
+`Survey::left_out_note`). `ohl_io::surfaces::Stored::survey` = the counts
+on, off, filtered.
 
 The joint options of a structure model (stage 4.4, 2026-11-23; **no file format change**: options of a run, stored in no file): `Analysis::end_releases`, `Analysis::bolt_slip` (both false by default, never read from a file); `joint_stiffness::apply` sets each member's `Member::releases` (`[EndRelease; 2]`, per end the local bending rotations released: `about_y`, `about_z`) and `Member::slip` (m, the ends' hole clearances together) and keeps `Model::joint_stiffness` (`joint_stiffness::Summary`: pinned, one-row, held, not-known ends, joints kept rigid, slipping members, ends running on); a member pinned both ways at both ends is a bar (`Member::is_frame` false; `Member::bends_by_kind` its kind's); the solve condenses the released rotations out of the element (`Prepared::released`, `Prepared::frame_local`) and runs the slip's secant passes on the members' `axial_share` (crate-private) — `Solution::slip_passes`, `slip_settled`, `taken_back` (joints where releases and slip were taken back; `FeError::Unstable::straining`, the members a buckling mode strains most, taken back where the rings reach nothing, 2026-11-24); notes `joint_stiffness_note`, `joint_stiffness::case_note` (in `convergence_note`), `joint_stiffness::Effect` (with against without, with `governed`: members whose usage governs in each), `joint_stiffness::governs_without` (each member's usage the larger of with and without the options, 2026-11-24; OHL-Structure's link `joint_envelope::envelope` and `Governed` — members and joint checks' rows from the solve where their usage is larger, joints' larger displacement, reactions' larger components; OHL-Structure's link `JointOptions`, `analyse_structure_with`, `joint_option_effect`; `ohl structures fe --end-releases --bolt-slip`; the validation's `structures.fe` inputs `end_releases`, `bolt_slip`, output `slip_passes`).
 
@@ -3960,7 +3983,7 @@ keeps them equal to what the exporter writes):
 |---|---|---|---|
 | Line file `*.ohl.json` | JSON, `ohl_line::Line` (serde; unknown fields refused) | one line | [Line files](../user-guide/line-file.md) |
 | OHL XML | XML, namespace `urn:openohl:ohl-line:1`, schema `docs/schema/ohl-line.xsd` | the same content as the line file, lossless round trip (`crates/ohl-io/src/ohlxml.rs`): objects are elements, plain values attributes named like the JSON keys, points `x`/`y`/`z` attributes | [OHL XML schema](../schema/ohl-line.md) |
-| Project file `*.ohl` | SQLite (ADR-0004), session schema 9 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
+| Project file `*.ohl` | SQLite (ADR-0004), session schema 10 | project lines, operation log, users, libraries, versions and reviews, edit rights, spatial index, surfaces, point clouds, backgrounds, settings | [below](#project-file-tables-cratesohl-session), [Project files](../user-guide/project.md) |
 | Libraries | TOML directories | see above | — |
 | Plugin settings `settings.toml` (in the user's plugin folder, the line application's data folder `plugins/` — storage id "OLS CAD", kept from before OpenOHL) | TOML, `ohl_plugins::PluginSettings` (unknown fields refused) | `folders` (plugin folders used in place), `disabled` (plugin names turned off), since 2026-10-26 `allowed` (`[allowed."name@version"]`: `unsandboxed = true` for a Python plugin, `seconds`, `memory-mib` for a WebAssembly plugin's larger limits — what the user allowed in the plugin manager, `ohl_plugins::Consent`; written only when something is allowed, so a file without it reads as before); read and written by `ohl-design` and `ohl-structure` alike |
 | Server key file (`ohl serve --keys FILE`; with `--code` alone `PROJECT.ohl.server-key` beside the project; 2026-10-26) | text, 64 hexadecimal digits (the 256-bit key of the personal invitations), mode 0600, made when missing | personal access code = HMAC-SHA-256(key, `user:NAME`), first 16 bytes in hexadecimal; the general code stays the first 6 bytes of SHA-256(secret, `\n*`) | [Server mode](../user-guide/server.md#invitations) | [Writing plugins](plugins.md#where-plugins-are-found-and-the-shared-settings) |
@@ -4045,7 +4068,7 @@ themselves.
 `ohl-design`, `ohl-structure`, the `ohl project …` commands that change it,
 the server) does, in this order:
 
-1. A file whose `session_schema` is higher than 9 (or not a number) is
+1. A file whose `session_schema` is higher than 10 (or not a number) is
    **refused before anything in it changes**.
 2. `PRAGMA journal_mode = WAL`; `ols_meta`, `session_user`, `model_object`
    and `oplog` made when missing.
@@ -4062,7 +4085,8 @@ the server) does, in this order:
    (`lines::migrate_descriptions`).
 5. `grid_size` written when missing (256 m, `Grid::DEFAULT_SIZE`; fixed
    for the project from then on).
-6. `session_schema` written (a new file) or raised to 9 (an older one).
+6. `session_schema` written (a new file) or raised to 10 (an older one;
+   10 since 2026-12-12: a surface may keep its survey points).
    From then on **an older program refuses the file**, whatever was done
    in it.
 7. `versions::init`: the branch `main` and `vc_head` = `branch:main` when
@@ -4209,7 +4233,7 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
 | `model_object` | the objects of each project line (below) | every command (`Session::apply_as` → `lines::write_row`), import, `create_line`, `rename_line`, `delete_line`, the upgrades | `Session::open` (all lines at once) |
 | `oplog` | every applied command with its inverse, per project line (below) | every command, in the same transaction as its objects | undo, redo, rollback, `ohl project log`, the History window; `MAX(seq)` is the revision's `seq` |
 | `spatial_index` | plan bounds and home tile of every object with a place (ADR-0008), per project line | every command (`spatial::write_diff`); a line's rows when it is first worked on | `Session::objects_in` (`ohl project query`, `tiles`), partial loading, the server |
-| `surface` | terrain surfaces (TINs) by name; shared by every line, not logged, not undone | `Session::put_surface`, `rename_surface`, `delete_surface` (Terrain menu, `ohl surface import`, `rename`, `delete`; a designer) | the views, the checks (the surface of the checks, a rule's `surface`) |
+| `surface` | terrain surfaces (TINs) by name; shared by every line, not logged, not undone (their survey points' changes are: `change_survey`) | `Session::put_surface`, `rename_surface`, `delete_surface` (Terrain menu, `ohl surface import`, `rename`, `delete`; a designer) | the views, the checks (the surface of the checks, a rule's `surface`) |
 | `vc_blob` | content-addressed texts of the version control: each object's canonical JSON, each library file, each revision's tree | `commit`, merges, bundle imports (`write_blob`, only when the hash is new) | checkout, diff, merge, lines kept as differences (their base) |
 | `vc_revision` | the revisions (commits) | `commit`, `merge`, `revert`, bundle imports | history, diff, merge, `create_line` from a revision |
 | `vc_ref` | the branches — the project lines — and tags | `create_line`, `rename_line`, `delete_line`, `set_line_description`, `tag`, protecting, `commit` (moves the branch) | every open (which lines exist), the Project lines window, `ohl project branch` |
@@ -4259,7 +4283,12 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   `xmin` … `ymax` the plan bounds, m, project coordinates.
 - `surface`: `bounds` JSON `[[xmin, ymin, zmin], [xmax, ymax, zmax]]` (or
   `null`); `data` zstd of the point and triangle counts (u64 each), the
-  points (3 × f64) and the triangles (3 × u32), little-endian.
+  points (3 × f64) and the triangles (3 × u32), little-endian; since
+  session schema 10 optionally followed by the survey points
+  (`ohl_session::survey`): `OHLSRV01`, `max_edge` (f64, NaN: none), the
+  count (u64), then per point x, y, z (f64), the state (u8: 0 on, 1 off,
+  2 filtered), the code and the breakline id (u16 length + UTF-8 each).
+  An older program refuses such data (and the project, by its schema).
 - `vc_blob`: `hash` SHA-256 (hex) of the text; `data` the text compressed
   with zstd.
 - `vc_revision`: `id` SHA-256 of the canonical JSON of tree, parents,
@@ -5266,7 +5295,7 @@ points; `wires`: a typed new structure's wire points as placed,
 `{label, set}` — the session does not read the structure library;
 `sets`: `{from, to}` old set → new set, `to` left out: removed;
 `confirm`), `rename`, `rename_attachment`, `rename_point`, `rename_system`,
-`replace_line`, `change_points`, `batch`; (2026-10-21) `link_point`
+`replace_line`, `change_points`, `change_survey` (2026-12-12), `batch`; (2026-10-21) `link_point`
 (`structure`, `label`, `joint`, `offset`, `position`: the attachment
 point made the structure's own, linked — also a relink), `unlink_point`
 (`structure`, `label`, `position`), `relink_points` (`structure`,
@@ -5279,6 +5308,23 @@ computes positions and matches (`ohl_line::links`: `placed_joints`,
 nearest attach joint offered with its offset — `with_points`). Each is expanded into puts and deletes, the whole
 line is validated, and the log keeps the command, its inverse, the objects
 changed and the sections to recalculate.
+
+`change_survey` (`ohl_session::survey`, session schema 10, O37) changes
+survey points kept with the project's surface `surface`: `points`, a list
+of `{index, from, to}` (`SurveyChange`: the point's place in the survey,
+the `SurveyRow` exactly as kept, as it becomes; at most
+`survey::MAX_POINTS` = 200 000), each place once. Applied in the
+transaction of the log entry: every `from` checked (else refused: changed
+since, or the surface imported again), the rows changed, the mesh
+triangulated again from the points on (fewer than three on: refused) and
+the surface's data written (its user and source kept). The entry's
+objects are `(surface, name)` (`Kind::Surface`, no `model_object` row;
+`put` and `delete` refuse it); its inverse is the changes back; an undo
+applies only while the points are as the entry left them. Refused for a
+user whose edit rights are limited (no area of its own yet,
+`require_unrestricted`). The desktop's **Survey points** window
+(`ohl_app::survey_points`) makes it; `Model::take_survey_change` reads
+the survey again after it, its undo and its redo.
 
 `change_points` (`ohl_session::points`) changes points of the project's
 point cloud, not objects of the line: `cloud` (its name) and `points`, a

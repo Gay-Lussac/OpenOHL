@@ -8,6 +8,48 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: survey points kept with a surface, edited and filtered, O28 question 1 and O37 part 1)
+
+Roadmap O37 "Survey points edited, turned off and on, filtered on import,
+codes changed inside an area; survey points from DXF, shapefiles and KML;
+shapefile backgrounds and map services (WMS); contour lines of the
+terrain; a terrain from a profile only (old paper profiles); an arbitrary
+profile between two points", and O28's open question 1 (a survey imported
+into a project kept no codes). **Decision (2026-12-06):** "Unless it's
+very critical go ahead with recommendations" (question 1 taken as
+recommended: the coded points kept beside the surface's mesh, sorted when
+the project opens — a project-format addition, not a core change).
+*Built (2026-12-12)* ([user guide](../user-guide/terrain-surfaces.md#survey-points),
+[theory](../theory/terrain.md#survey-points-kept-with-a-surface),
+[data model](data-model.md)):
+- **Session schema 10**: a surface's data may carry its survey points
+  after its mesh (coordinates, code, breakline, on / turned off /
+  filtered out); an older program refuses such a project; an older
+  project's surfaces keep their meshes only and read as before.
+- **A survey file imported as a surface keeps its points**; the stored
+  mesh is the points on, codes unsorted (a coded object a bump:
+  conservative for every reader that does not sort codes); the desktop
+  sorts them by the class scheme when the surface is the ground. The
+  user's class scheme is now read when the project opens without a point
+  cloud too (before, only with one).
+- **Changes of survey points** are one command (`change_survey`): logged
+  with only the points changed (no copy of the survey), undone and
+  redone in one step, refused when the points changed since; the mesh
+  triangulated again in the same transaction; the ground and targets made
+  again in the desktop, the clearance results on the ground out of date.
+  Refused for a user whose edit rights are limited (survey points have no
+  area of their own yet).
+- **The Survey points window** (Project › Terrain › Survey points…): one
+  point changed, points turned off or on, codes changed inside an area
+  (the whole survey, a rectangle typed, or a box or lasso drawn in the
+  plan with Alt + drag).
+- **Filtered on import** (`codes_only`, `codes_out`, `area`, `z_min`,
+  `z_max`): the points left out kept, filtered out, counted by reason and
+  said.
+- **NOT ON THE SAFE SIDE**, said by every check reading the survey: the
+  points turned off and filtered out are in neither the terrain nor the
+  targets (what is left out, why it can be unsafe, what makes it safe).
+
 ## 2026-12-12 (built: staking further, legs and guys to the ground, O30.3–4)
 
 Roadmap O30.3 "Staking, further: reference stakes (left and right, ahead
