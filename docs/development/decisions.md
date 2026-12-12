@@ -8,6 +8,65 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (built: the spotting in several weather cases with uplift, O33 part 1)
+
+Roadmap O33: "Several weather cases (clearance, uplift); … a report of
+what governed." **Decision (2026-12-06):** "Unless it's very critical go
+ahead with recommendations" — the design condition of 2026-12-07 was one
+condition per run; this part keeps the clearance in several weather cases
+in one run and checks uplift on every proposal. No core change: the
+spotting crate, the window and `ohl spot` only (the sag-tension math
+used as it is). *Built (2026-12-12)* ([user guide](../user-guide/spotting.md#in-the-application),
+[theory](../theory/spotting.md#several-weather-cases)):
+- **Several weather cases**: Spot structures' *Also checked in* (a menu
+  of the model's weather cases to tick, staying open) and `ohl spot
+  --weather FILE --check-case NAME` (repeatable). The design tension
+  stays given in the design condition. Each case is taken at the tension
+  the spotted spans give it: one tension section in the blocks, linear
+  elastic, strung to the design tension in the design condition, as the
+  saved line is strung.
+- **The largest sag governs**: between two given points a catenary's
+  shape depends on its parameter \\( C = H/w \\) only, and the smaller
+  \\( C \\) hangs lower everywhere between them (tested). So the dynamic
+  programme checks one catenary per candidate pair, the condition of the
+  smallest \\( C \\), whatever the number of cases. The results name it
+  (*clearance governed by …*).
+- **Rounds**: a case's tension depends on the spans found. A run spots
+  with the cases' parameters of the spans of the round before (the first
+  round: one level span of half the longest span). It checks the
+  placement again with the parameters of its own spans and keeps the
+  cheapest placement that keeps every limit. It stops when the
+  parameters no longer change, after 4 rounds, or when a stricter round
+  finds nothing. A placement that breaks a limit makes the next round
+  stricter. When no round keeps every limit, the last is marked **NOT
+  KEPT** with the limit it breaks, never claimed.
+- **Uplift** (on by default; the window's *Uplift*, `--no-uplift`): no
+  structure with a suspension string may have a weight span below 0 in
+  the design condition or any case checked. The dynamic programme keeps
+  each state's low point in the uplift condition beside the design
+  condition's. The condition of the largest \\( H/v \\) governs, with
+  \\( v \\) the vertical load only: the wind is left out, conservative.
+  Dead-ends are not checked: said, and their uplift is a structure load.
+  The results give the smallest weight span and where it is.
+- The notes say the conditions the clearance is kept in (no other), the
+  rounds, and whether uplift was checked. A run without cases and with
+  uplift gives the same proposal as before wherever no suspension
+  structure is pulled up in the design condition. On the example, the
+  proposal, stations and costs are unchanged.
+
+Measured (load average 3–6): the example's main route (1.26 km, 10 m
+step, 6 candidates) 71 ms with one condition, 127 ms in 2 rounds with
+three cases and uplift; a 5 km profile at 20 m (4 candidates) 67 ms with
+one condition, 48 ms with two cases and uplift (one round: the same span
+checks, the hotter case rejecting spans sooner). The time is the rounds:
+each as long as a run with one condition, at most 4.
+
+The guide's sample output was taken again: the clearances 11.70, 7.60,
+15.21 and 9.05 m and the wire 9223.41 EUR (the page said 11.69, 7.59,
+15.20, 9.04 m and 9223.47 EUR, from an earlier version).
+
+Open questions (in the roadmap under O33).
+
 ## 2026-12-12 (built: survey and terrain housekeeping continued, O37 part 2)
 
 Roadmap O37 part 2: survey points from DXF, shapefiles and KML; contour

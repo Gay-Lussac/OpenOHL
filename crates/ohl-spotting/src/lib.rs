@@ -100,6 +100,36 @@ pub struct RequiredPoint {
     pub angle_deg: f64,
 }
 
+/// A weather case checked besides the design condition: the wire's
+/// catenary in it, by its parameter \\( C = H/w \\) (m). The shape of a
+/// catenary between two given points depends only on \\( C \\), and a
+/// smaller \\( C \\) hangs lower everywhere between them: the case of the
+/// smallest parameter governs every span's clearance, the largest the
+/// shift of the low points (uplift).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckCase {
+    /// Its name, for the report.
+    pub name: String,
+    /// \\( H/w \\) with \\( w \\) the resultant load per metre (the
+    /// weight, the ice and the wind; the whole sag taken as vertical,
+    /// conservative), m: its clearance.
+    pub parameter: f64,
+    /// \\( H/w_v \\) with \\( w_v \\) the vertical load per metre only
+    /// (the weight and the ice: a larger parameter, the low point shifted
+    /// more, conservative for uplift), m.
+    pub uplift_parameter: f64,
+}
+
+/// A condition of a run: the design condition or one of
+/// [`Problem::cases`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Condition {
+    /// The design condition (`horizontal_tension`, `weight`).
+    Design,
+    /// [`Problem::cases`]`[k]`.
+    Case(usize),
+}
+
 /// A spotting problem along one route.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Problem {
@@ -126,6 +156,16 @@ pub struct Problem {
     pub horizontal_tension: f64,
     /// Weight of the wire per metre in that condition, N/m.
     pub weight: f64,
+    /// Further weather cases whose ground clearance is kept too (the
+    /// design condition's always is), each by its catenary parameters
+    /// (decided 2026-12-06, roadmap O33: several weather cases in one
+    /// run). Empty: the design condition only, as before.
+    pub cases: Vec<CheckCase>,
+    /// Whether **uplift** is checked: no structure with a suspension
+    /// string (not a [`Candidate::dead_end`]) may have a weight span below
+    /// 0 in any condition, each by its [`CheckCase::uplift_parameter`]
+    /// (the design condition by `horizontal_tension / weight`).
+    pub uplift: bool,
     /// Cost of each span (stringing labour).
     pub span_cost: f64,
     /// Cost per metre of wire length of a span (all its wires).
@@ -145,8 +185,11 @@ pub struct Placed {
     pub angle_deg: f64,
     /// Wind span, m.
     pub wind_span: f64,
-    /// Weight span, m.
+    /// Weight span, m (in the design condition).
     pub weight_span: f64,
+    /// Weight span in the uplift condition ([`Spotting::uplift`]), m;
+    /// none when uplift is not checked.
+    pub uplift_span: Option<f64>,
 }
 
 /// A span of the result.
@@ -156,7 +199,8 @@ pub struct SpanResult {
     pub length: f64,
     /// Length of the wire, m.
     pub wire_length: f64,
-    /// Smallest vertical distance from the wire to the ground, m.
+    /// Smallest vertical distance from the wire to the ground, m, in the
+    /// condition of the largest sag ([`Spotting::clearance_condition`]).
     pub clearance: f64,
     /// Station where it is, m.
     pub clearance_at: f64,
@@ -177,6 +221,12 @@ pub struct Spotting {
     pub wire_cost: f64,
     /// Everything.
     pub total: f64,
+    /// The condition whose clearance governed every span (the smallest
+    /// catenary parameter: the largest sag).
+    pub clearance_condition: Condition,
+    /// The condition uplift was checked in (the largest uplift
+    /// parameter); none when not checked.
+    pub uplift: Option<Condition>,
     /// Candidate stations looked at.
     pub stations: usize,
     /// States of the dynamic programme.
@@ -219,11 +269,24 @@ pub fn default_budget() -> Budget {
 #[derive(Debug, Clone, Copy)]
 struct SpanCheck {
     /// Horizontal position of the catenary's low point from the back
-    /// structure, m.
+    /// structure, m (the design condition).
     low_x: f64,
+    /// The same in the uplift condition (the design's when not checked).
+    low_x_up: f64,
+    /// In the design condition.
     wire_length: f64,
+    /// In the condition of the largest sag.
     clearance: f64,
     clearance_at: f64,
+}
+
+/// The catenary parameters of a run, m: the design condition's, the
+/// largest sag's and the uplift condition's.
+#[derive(Debug, Clone, Copy)]
+struct Params {
+    design: f64,
+    sag: (f64, Condition),
+    uplift: Option<(f64, Condition)>,
 }
 
 /// A candidate station.
@@ -266,6 +329,16 @@ impl Problem {
         if !(positive(self.horizontal_tension) && positive(self.weight)) {
             return bad("tension and weight must be above 0");
         }
+        if let Some(c) = self
+            .cases
+            .iter()
+            .find(|c| !(positive(c.parameter) && positive(c.uplift_parameter)))
+        {
+            return Err(SpotError::Invalid(format!(
+                "weather case {}: its catenary parameters must be above 0",
+                c.name
+            )));
+        }
         if self.candidates.is_empty() {
             return bad("no candidate structures");
         }
@@ -289,11 +362,53 @@ impl Problem {
         a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0])
     }
 
-    /// The span from station `si` (wire at `zi`) to `sj` (wire at `zj`);
-    /// `None` if the clearance falls below `stop_below` on the way (when
-    /// given) or the catenary cannot be solved.
+    /// The catenary parameters: the design condition's, the smallest of
+    /// it and the cases' (the largest sag) and, with uplift, the largest
+    /// uplift parameter. The first condition wins a tie.
+    fn params(&self) -> Params {
+        let design = self.horizontal_tension / self.weight;
+        let mut sag = (design, Condition::Design);
+        for (k, c) in self.cases.iter().enumerate() {
+            if c.parameter < sag.0 {
+                sag = (c.parameter, Condition::Case(k));
+            }
+        }
+        let uplift = self.uplift.then(|| {
+            let mut up = (design, Condition::Design);
+            for (k, c) in self.cases.iter().enumerate() {
+                if c.uplift_parameter > up.0 {
+                    up = (c.uplift_parameter, Condition::Case(k));
+                }
+            }
+            up
+        });
+        Params {
+            design,
+            sag,
+            uplift,
+        }
+    }
+
+    /// The catenary of parameter `c` (m) over a span of `length` and
+    /// `rise`: its solution (the shape depends on `c` only).
+    fn catenary(c: f64, length: f64, rise: f64) -> Option<ohl_sagtension::SpanSolution> {
+        Catenary::new(Force::from_si(c), ForcePerLength::from_si(1.0))
+            .and_then(|cat| {
+                cat.solve(SpanGeometry::inclined(
+                    Length::from_si(length),
+                    Length::from_si(rise),
+                ))
+            })
+            .ok()
+    }
+
+    /// The span from station `si` (wire at `zi`) to `sj` (wire at `zj`)
+    /// in every condition of `p`; `None` if the clearance falls below
+    /// `stop_below` on the way (when given) or a catenary cannot be
+    /// solved.
     fn span(
         &self,
+        p: &Params,
         si: f64,
         zi: f64,
         sj: f64,
@@ -301,18 +416,8 @@ impl Problem {
         stop_below: Option<f64>,
     ) -> Option<SpanCheck> {
         let length = sj - si;
-        let sol = Catenary::new(
-            Force::from_si(self.horizontal_tension),
-            ForcePerLength::from_si(self.weight),
-        )
-        .and_then(|c| {
-            c.solve(SpanGeometry::inclined(
-                Length::from_si(length),
-                Length::from_si(zj - zi),
-            ))
-        })
-        .ok()?;
-        let c = self.horizontal_tension / self.weight;
+        let c = p.sag.0;
+        let sol = Self::catenary(c, length, zj - zi)?;
         let low_x = sol.low_point_x().si();
         let wire = |x: f64| zi + sol.elevation(Length::from_si(x)).si();
         let mut best = (f64::INFINITY, si);
@@ -336,9 +441,24 @@ impl Problem {
             }
             k += 1;
         }
+        // The design condition's low point and length, and the uplift
+        // condition's low point: the same catenary when the parameter is.
+        let (low_d, wire_length) = if p.design == c {
+            (low_x, sol.length().si())
+        } else {
+            let d = Self::catenary(p.design, length, zj - zi)?;
+            (d.low_point_x().si(), d.length().si())
+        };
+        let low_x_up = match p.uplift {
+            None => low_d,
+            Some((u, _)) if u == c => low_x,
+            Some((u, _)) if u == p.design => low_d,
+            Some((u, _)) => Self::catenary(u, length, zj - zi)?.low_point_x().si(),
+        };
         Some(SpanCheck {
-            low_x,
-            wire_length: sol.length().si(),
+            low_x: low_d,
+            low_x_up,
+            wire_length,
             clearance: best.0,
             clearance_at: best.1,
         })
@@ -430,6 +550,7 @@ impl Problem {
         {
             return Err(format!("{:.1} m is in a forbidden zone", p.0));
         }
+        let params = self.params();
         let mut checks = Vec::new();
         for w in placement.windows(2) {
             let ((si, ki), (sj, kj)) = (w[0], w[1]);
@@ -442,6 +563,7 @@ impl Problem {
             }
             let span = self
                 .span(
+                    &params,
                     si,
                     self.ground_at(si) + ci.height,
                     sj,
@@ -472,8 +594,15 @@ impl Problem {
                     cand.structure_type
                 ));
             }
+            let up = uplift_span_at(&checks, k);
+            if params.uplift.is_some() && !cand.dead_end && up < -1e-9 {
+                return Err(format!(
+                    "{s:.1} m: weight span {up:.1} m in the uplift condition: {} pulled up",
+                    cand.structure_type
+                ));
+            }
         }
-        Ok(self.assemble(placement, &checks, angle))
+        Ok(self.assemble(placement, &checks, angle, &params))
     }
 
     fn assemble(
@@ -481,6 +610,7 @@ impl Problem {
         placement: &[(f64, usize)],
         checks: &[(f64, SpanCheck)],
         angle: impl Fn(f64) -> f64,
+        params: &Params,
     ) -> Spotting {
         let structures: Vec<Placed> = placement
             .iter()
@@ -494,6 +624,7 @@ impl Problem {
                     angle_deg: angle(s),
                     wind_span,
                     weight_span,
+                    uplift_span: params.uplift.map(|_| uplift_span_at(checks, k)),
                 }
             })
             .collect();
@@ -519,6 +650,8 @@ impl Problem {
             span_cost,
             wire_cost,
             total: structure_cost + span_cost + wire_cost,
+            clearance_condition: params.sag.1,
+            uplift: params.uplift.map(|u| u.1),
             stations: 0,
             states: 0,
             elapsed: Duration::ZERO,
@@ -535,6 +668,12 @@ fn spans_at(checks: &[(f64, SpanCheck)], k: usize) -> (f64, f64) {
     (wind, weight)
 }
 
+/// Weight span of structure `k` in the uplift condition.
+fn uplift_span_at(checks: &[(f64, SpanCheck)], k: usize) -> f64 {
+    let back = k.checked_sub(1).map(|b| checks[b]);
+    back.map_or(0.0, |(l, c)| l - c.low_x_up) + checks.get(k).map_or(0.0, |(_, c)| c.low_x_up)
+}
+
 const NONE: u32 = u32::MAX;
 
 /// The most stations a route is divided into by its step (a limit of the
@@ -545,6 +684,8 @@ pub const MAX_STATIONS: usize = 1_000_000;
 pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     problem.check()?;
     let mut run = budget.start();
+    let params = problem.params();
+    let uplift = params.uplift.is_some();
     let st = problem.stations()?;
     let n = st.len();
     // Stations within reach behind each station, not beyond a required one.
@@ -565,10 +706,15 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
         .collect();
     // Per station, per (allowed candidate a, predecessor p): best cost,
     // where it came from (a, p at the predecessor), and the distance from
-    // the back span's low point to this station.
+    // the back span's low point to this station (in the design condition,
+    // and in the uplift condition when checked).
     let mut value: Vec<Vec<f64>> = Vec::with_capacity(n);
     let mut back: Vec<Vec<(u32, u32)>> = Vec::with_capacity(n);
     let mut low_to_here: Vec<Vec<f64>> = Vec::with_capacity(n);
+    let mut up_to_here: Vec<Vec<f64>> = Vec::with_capacity(n);
+    // A structure with a suspension string may not be pulled up.
+    let holds =
+        |c: usize, weight_up: f64| !uplift || problem.candidates[c].dead_end || weight_up >= -1e-9;
     let span_cost = |c: &SpanCheck| problem.span_cost + problem.wire_cost_per_m * c.wire_length;
     // The start: one state per allowed candidate.
     value.push(
@@ -580,6 +726,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     );
     back.push(vec![(NONE, NONE); st[0].allowed.len()]);
     low_to_here.push(vec![0.0; st[0].allowed.len()]);
+    up_to_here.push(vec![0.0; st[0].allowed.len()]);
     let mut states = 0u64;
     for j in 1..n {
         let pj = preds[j].len();
@@ -587,25 +734,30 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
         let mut v = vec![f64::INFINITY; width];
         let mut b = vec![(NONE, NONE); width];
         let mut lo = vec![0.0; width];
+        let mut lo_up = vec![0.0; if uplift { width } else { 0 }];
         for (a, &(cj, _)) in st[j].allowed.iter().enumerate() {
             let zj = st[j].z + problem.candidates[cj].height;
             for (p, &i) in preds[j].iter().enumerate() {
                 run.step().map_err(SpotError::Stopped)?;
                 states += 1;
                 let length = st[j].s - st[i].s;
-                let mut best = (f64::INFINITY, (NONE, NONE), 0.0);
+                let mut best = (f64::INFINITY, (NONE, NONE), 0.0, 0.0);
                 for (ai, &(ci, limits)) in st[i].allowed.iter().enumerate() {
                     let zi = st[i].z + problem.candidates[ci].height;
                     let Some(span) =
-                        problem.span(st[i].s, zi, st[j].s, zj, Some(problem.clearance))
+                        problem.span(&params, st[i].s, zi, st[j].s, zj, Some(problem.clearance))
                     else {
                         continue;
                     };
                     let add = span_cost(&span);
+                    let ahead = (length - span.low_x, length - span.low_x_up);
                     if i == 0 {
                         let total = value[0][ai] + add;
-                        if total < best.0 && within(limits, length / 2.0, span.low_x) {
-                            best = (total, (ai as u32, NONE), length - span.low_x);
+                        if total < best.0
+                            && within(limits, length / 2.0, span.low_x)
+                            && holds(ci, span.low_x_up)
+                        {
+                            best = (total, (ai as u32, NONE), ahead.0, ahead.1);
                         }
                         continue;
                     }
@@ -617,8 +769,13 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
                         }
                         let wind = (st[i].s - st[h].s + length) / 2.0;
                         let weight = low_to_here[i][ai * pi_n + pi] + span.low_x;
-                        if within(limits, wind, weight) {
-                            best = (prev + add, (ai as u32, pi as u32), length - span.low_x);
+                        let weight_up = if uplift {
+                            up_to_here[i][ai * pi_n + pi] + span.low_x_up
+                        } else {
+                            0.0
+                        };
+                        if within(limits, wind, weight) && holds(ci, weight_up) {
+                            best = (prev + add, (ai as u32, pi as u32), ahead.0, ahead.1);
                         }
                     }
                 }
@@ -627,23 +784,30 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
                     v[k] = best.0 + problem.candidates[cj].cost;
                     b[k] = best.1;
                     lo[k] = best.2;
+                    if uplift {
+                        lo_up[k] = best.3;
+                    }
                 }
             }
         }
         value.push(v);
         back.push(b);
         low_to_here.push(lo);
+        up_to_here.push(lo_up);
     }
     // The end: its own spans checked.
     let last = n - 1;
     let pl = preds[last].len();
     let mut end = (f64::INFINITY, 0, 0);
-    for (a, &(_, limits)) in st[last].allowed.iter().enumerate() {
+    for (a, &(c, limits)) in st[last].allowed.iter().enumerate() {
         for (p, &i) in preds[last].iter().enumerate() {
             let k = a * pl + p;
             let total = value[last][k];
             let length = st[last].s - st[i].s;
-            if total < end.0 && within(limits, length / 2.0, low_to_here[last][k]) {
+            if total < end.0
+                && within(limits, length / 2.0, low_to_here[last][k])
+                && (!uplift || holds(c, up_to_here[last][k]))
+            {
                 end = (total, a, p);
             }
         }
@@ -676,7 +840,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
             let zi = problem.ground_at(w[0].0) + ci.height;
             let zj = problem.ground_at(w[1].0) + cj.height;
             let c = problem
-                .span(w[0].0, zi, w[1].0, zj, None)
+                .span(&params, w[0].0, zi, w[1].0, zj, None)
                 .expect("checked while solving");
             (w[1].0 - w[0].0, c)
         })
@@ -686,7 +850,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
             .find(|x| (x.s - s).abs() < 1e-9)
             .map_or(0.0, |x| x.angle)
     };
-    let mut out = problem.assemble(&placement, &checks, angle);
+    let mut out = problem.assemble(&placement, &checks, angle, &params);
     out.stations = n;
     out.states = states;
     out.elapsed = run.elapsed();

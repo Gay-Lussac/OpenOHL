@@ -573,7 +573,9 @@ fn bill_of_materials_and_spotting_windows() {
     });
     harness.step();
     let r = harness.state_mut().ready().unwrap();
-    let (_, s, line) = r.spot.result.as_ref().unwrap().as_ref().unwrap();
+    let (_, run, line) = r.spot.result.as_ref().unwrap().as_ref().unwrap();
+    let s = &run.result;
+    assert!(run.kept);
     assert!(s.structures.len() >= 3);
     assert_eq!(line.structures.len(), s.structures.len());
     assert!(s.spans.iter().all(|x| x.clearance >= 7.0 - 1e-9));

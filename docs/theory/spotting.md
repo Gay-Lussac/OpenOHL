@@ -76,12 +76,115 @@ line, which the vertical-plane profile cannot hold: see *one catenary for
 every span* above). **Said** in the notes with the angle (*Conservative:
 with the wind of the design condition …*).
 
-**One condition only.** The spotting keeps the clearance in the design
-condition and in no other weather case. **Said** in every spotted route's
-notes (*the ground clearance is kept in this one design condition only:
-check the saved line in all its weather cases (Vertical clearances)*); the
+**The conditions checked.** The spotting keeps the clearance in the design
+condition and in the weather cases checked too ([Several weather
+cases](#several-weather-cases)), and in no other weather case. **Said** in
+every spotted route's notes (*the ground clearance is kept in this one
+design condition only …*, or *… in the design condition and in …*, with
+*check the saved line in all its weather cases (Vertical clearances)*); the
 [vertical clearances](../user-guide/vertical-clearances.md) of the saved
 line in all its weather cases are the clearance of the line.
+
+## Several weather cases
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — the clearance kept in several weather cases in one run
+and uplift checked on each proposal (roadmap O33, its first part). The
+design tension \\( H \\) is given in the design condition. Every case
+checked too is taken at the tension \\( H_k \\) the spotted spans give it:
+the spans between the lowest wire points of the structures form one
+tension section in the blocks, strung to \\( H \\) in the design condition,
+linear elastic, as the saved line is strung
+([The proposal as a line](#the-proposal-as-a-line);
+[Tension sections](sagtension.md#tension-sections)). The wire's own weight
+per metre is that at the design temperature, conserved as the wire
+lengthens; the case brings its temperature, ice and wind.
+
+**The largest sag governs.** Between two given wire points a catenary's
+shape depends only on its parameter \\( C = H/w \\), and of two catenaries
+through the same points the one with the smaller \\( C \\) hangs lower
+everywhere between them. (The difference of two such catenaries vanishes
+at both ends and has one sign between them; the test
+`catenaries_are_ordered_by_their_parameter` checks it on level and
+inclined spans.) So of the design condition and the cases, the one with
+the smallest
+
+\\[ C_k = \min_i \frac{H_k}{w_{k,i}} \\]
+
+over the spans \\( i \\) — \\( w_{k,i} \\) the resultant load per metre of
+span \\( i \\) in case \\( k \\), its own weight spread over its stretched
+length — keeps the least clearance in **every** span. The dynamic programme
+checks that one only: one span check per candidate pair whatever the
+number of cases, the same cost as one condition. The results name it
+(*clearance governed by …*).
+
+**The tensions refined by the spans found.** \\( H_k \\) depends on the
+spans, which the spotting chooses. A run therefore goes in **rounds**:
+
+1. The first round takes each case's \\( C_k \\) of one level span of half
+   the longest span.
+2. A round spots with its \\( C_k \\). The placement found is checked again
+   with the \\( C_k \\) of **its own spans**: every span's clearance and
+   every structure's limits (`Problem::evaluate`).
+3. If it keeps them all, it is a valid proposal; the cheapest valid one
+   of the rounds is given. If the \\( C_k \\) did not change, the rounds
+   stop; otherwise the next round spots with the new ones.
+4. If it breaks one, the next round is stricter: each case's smaller
+   \\( C_k \\) of the two (more sag) and larger uplift parameter.
+5. At most 4 rounds, or until a stricter round finds nothing.
+
+When no round's placement keeps every limit with its own tensions, the
+last is given and marked **NOT KEPT**, with the limit it breaks in the
+notes. Its clearance is never claimed. On the example two rounds suffice:
+the second finds the first's placement again.
+
+**NOT ON THE SAFE SIDE — the tensions of one tension section.** *Left
+out:* the line's own solve. The spotted spans are one tension section,
+linear elastic, every span at one tension. *Why it can be unsafe:* the
+saved line is solved with its wire's stress-strain curves and creep, the
+strings' swing and each span's own tension. In a case it can then sag more
+than the spotting took. *What makes it safe:* the saved line checked with
+the [vertical clearances](../user-guide/vertical-clearances.md) in all its
+weather cases. **Said** with the stringing in the notes.
+
+**Conservative — the wind** in a case checked too, as in the design
+condition: the whole sag of the swung wire taken as vertical (the
+resultant load). *Exact:* the swung plane's vertical part.
+
+## Uplift
+
+A structure is **pulled up** when its weight span (from the low point of
+its back span to the low point of the span ahead, [The
+problem](#the-problem)) is below 0: its wires pull it upwards. With
+**Uplift** ticked (the default; `--no-uplift` turns it off), no structure
+with a suspension string may have a weight span below 0 in the design
+condition or any case checked. The dynamic programme keeps each state's
+low point in the uplift condition too, beside the design condition's.
+
+**The coldest case governs.** Between the same two points, a catenary with
+a larger parameter has its low point farther from the middle. The low
+point is pulled toward the lower structure, so the weight span of a
+structure in a hollow shrinks. The condition with the largest
+
+\\[ C^{up}_k = \max_i \frac{H_k}{v_{k,i}} \\]
+
+governs, with \\( v_{k,i} \\) the **vertical** load per metre only (the
+weight and the ice). This is normally the coldest case: the highest
+tension without ice.
+
+**Conservative — the wind left out of uplift.** A case with wind is taken
+with its vertical load only: a larger parameter than with the resultant,
+the low points shifted more, a smaller weight span. *Exact:* the swung
+wire's vertical part.
+
+**Not checked: dead-ends.** Their strings pull along the line, and the
+uplift of a strain structure is a structure load, not a string that lifts
+off. **Said** in the notes (*uplift checked: … dead-ends are not checked
+…*). Check the saved line's structure loads.
+
+The allowable weight spans of the types (Method 1, [The
+problem](#the-problem)) are checked in the design condition, as before. A
+type's own least weight span (`min_weight_span`) is checked there too.
 
 ## The proposal as a line
 
@@ -109,12 +212,13 @@ in all its weather cases. **Said** in the notes with the tension
 (*NOT ON THE SAFE SIDE: strung to … kN at … °C in still air, the tension
 giving the design tension …*).
 
-**NOT ON THE SAFE SIDE** when the design condition is not the condition of
-the **largest sag**. *Left out:* every other weather case — the spotting
-keeps the clearance in this one condition only. *Why it can be unsafe:* a
-hotter or an iced case sags more than the design condition given, and the
-ground clearance found is then larger than the line has. *What makes it
-safe:* the design condition of the largest sag — the hot case at the
+**NOT ON THE SAFE SIDE** when neither the design condition nor a case
+checked too is the condition of the **largest sag**. *Left out:* every
+weather case not checked — the spotting keeps the clearance in the design
+condition and the cases checked only. *Why it can be unsafe:* a hotter or
+an iced case not checked sags more, and the ground clearance found is then
+larger than the line has. *What makes it safe:* the case of the largest
+sag checked (as the design condition or too) — the hot case at the
 maximum conductor temperature (EN 50341-1:2001, 5.4.2.2.1, p. 82) or the
 iced case (5.4.2.2.2, pp. 82–83), whichever sags more; and in every case
 the saved line checked with the [vertical clearances](../user-guide/vertical-clearances.md)
@@ -148,3 +252,6 @@ A 5 km route at 20 m steps with four candidates takes about 0.15 s in a debug bu
 - Exhaustive search: on six rough profiles (seven inner stations, three candidates with wind, weight and uplift limits), every placement is evaluated and the least cost compared with the dynamic programme's (`ohl-spotting` tests).
 - Level ground (`benchmarks/spotting/flat.toml`, reference by hand in `reference_spotting.py`): the longest span keeping the clearance is \\( L_{max} = 2C \operatorname{acosh}(1 + (h - c)/C) \\), the optimum is the fewest spans of the longest grid length.
 - A hill under a span: the optimum takes a taller extension (or, without one, an extra structure).
+- Several conditions: a case that sags more gives the placement of the design condition with its parameter, and is named as governing; one that sags less changes nothing (`the_case_of_the_largest_sag_governs_the_clearance`). Exhaustive search as above with a case of more sag and an uplift case (`matches_exhaustive_search_with_cases_and_uplift`).
+- Uplift: a suspension structure in a hollow between two hills, pulled up in a cold case, is refused by `evaluate` and not placed by the dynamic programme (`uplift_keeps_suspension_structures_out_of_hollows`).
+- The example's main route with an iced, a cold and a 120 °C case and uplift: the proposal kept with its own spans' tensions (checked again), the hot case governing the clearance and the cold one the uplift, and the saved line solved in the ice and at 120 °C within 1.5 m of the clearance over the surface (its wires run 6 m aside of the centreline) (`several_weather_cases_on_the_synthetic_route`).

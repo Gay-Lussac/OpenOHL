@@ -14,7 +14,7 @@ use ohl_line::{Line, Point, Section, SectionPoint, Stringing, Structure};
 use ohl_structures::{InsulatorLibrary, StructureLibrary};
 use ohl_terrain::Terrain;
 
-use crate::{Candidate, Problem, RequiredPoint, Spotting};
+use crate::{Candidate, CheckCase, Condition, Problem, RequiredPoint, SpotError, Spotting};
 
 /// What the user chooses for a spotting run along a route.
 #[derive(Debug, Clone, PartialEq)]
@@ -35,6 +35,15 @@ pub struct RouteOptions {
     /// wind (decided 2026-12-06: an iced largest-sag case can be given);
     /// none: the bare wire in still air at `temperature`, as before.
     pub weather: Option<ohl_weather::WeatherCase>,
+    /// Further weather cases whose ground clearance is kept too, each at
+    /// the tension it gives the spotted spans strung to the design tension
+    /// in the design condition (decided 2026-12-06, roadmap O33: several
+    /// weather cases in one run). Empty: the design condition only.
+    pub cases: Vec<ohl_weather::WeatherCase>,
+    /// Whether uplift is checked: no structure with a suspension string
+    /// pulled up (a weight span below 0) in the design condition or any
+    /// case — the coldest governs ([`crate::Problem::uplift`]).
+    pub uplift: bool,
     /// Smallest vertical ground clearance, m.
     pub clearance: f64,
     /// Distance between candidate stations, m.
@@ -56,10 +65,14 @@ pub struct RouteOptions {
 /// 250 °C; before, 0 °C up).
 pub const TEMPERATURE_RANGE: std::ops::RangeInclusive<f64> = -50.0..=250.0;
 
-/// The note every spotted route carries: the clearance is kept in the
-/// design condition only.
+/// The note every spotted route carries when it keeps the clearance in
+/// the design condition only.
 pub const ONE_CONDITION_NOTE: &str = "the ground clearance is kept in this one design condition \
      only: check the saved line in all its weather cases (Vertical clearances)";
+
+/// The most spotting rounds of a run with weather cases besides the
+/// design condition ([`spot_route`]).
+pub const MAX_ROUNDS: usize = 4;
 
 impl RouteOptions {
     /// The design condition: the weather case given, else still air at
@@ -101,6 +114,22 @@ pub struct RouteProblem {
     pub route: AlignmentView,
     /// What was assumed or left out.
     pub notes: Vec<String>,
+    /// The conditions of [`Problem::cases`] by name, in order: the design
+    /// condition first (when there are cases), then the cases chosen.
+    pub condition_names: Vec<String>,
+}
+
+impl RouteProblem {
+    /// The name of a condition of the run.
+    pub fn condition_name(&self, c: Condition) -> &str {
+        match c {
+            Condition::Design => self
+                .condition_names
+                .first()
+                .map_or("design condition", |n| n),
+            Condition::Case(k) => self.condition_names.get(k).map_or("?", |n| n),
+        }
+    }
 }
 
 fn length2(a: Point, b: Point) -> f64 {
@@ -286,7 +315,58 @@ pub fn route_problem(
             wind.atan2(own + ice).to_degrees()
         ));
     }
-    notes.push(ONE_CONDITION_NOTE.to_owned());
+    for c in &options.cases {
+        if !TEMPERATURE_RANGE.contains(&c.temperature.celsius()) {
+            return Err(format!(
+                "weather case {}: {} °C: give {} to {} °C",
+                c.name,
+                c.temperature.celsius(),
+                TEMPERATURE_RANGE.start(),
+                TEMPERATURE_RANGE.end()
+            ));
+        }
+    }
+    let design_name = match &options.weather {
+        None => format!("still air at {t} °C"),
+        Some(c) => c.name.clone(),
+    };
+    let condition_names: Vec<String> = if options.cases.is_empty() && !options.uplift {
+        Vec::new()
+    } else {
+        std::iter::once(design_name)
+            .chain(options.cases.iter().map(|c| c.name.clone()))
+            .collect()
+    };
+    if options.cases.is_empty() {
+        notes.push(ONE_CONDITION_NOTE.to_owned());
+    } else {
+        notes.push(format!(
+            "the ground clearance is kept in the design condition and in {}, each at the \
+             tension the spotted spans give it (one tension section strung to the design \
+             tension in the design condition); not in any other weather case: check the saved \
+             line in all its weather cases (Vertical clearances)",
+            options
+                .cases
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if options.uplift {
+        notes.push(
+            "uplift checked: no structure with a suspension string has a weight span below 0 in \
+             the design condition or a case chosen (the wire's vertical load only, the wind left \
+             out: conservative); dead-ends are not checked (their strings pull along the line)"
+                .to_owned(),
+        );
+    } else {
+        notes.push(
+            "uplift not checked: a structure can be pulled up in a cold case (tick Uplift, or \
+             check the saved line's structure loads)"
+                .to_owned(),
+        );
+    }
     let found = candidates(types, insulators, cost, &mut notes);
     if found.is_empty() {
         return Err("no structure type has a price in the cost file".into());
@@ -316,6 +396,16 @@ pub fn route_problem(
         .filter(|(_, a)| a.abs() > 1e-3)
         .map(|(station, angle_deg)| RequiredPoint { station, angle_deg })
         .collect();
+    // The cases' first estimate: one level span of half the longest span
+    // (refined by the spans found, [`spot_route`]).
+    let cases = if condition_names.is_empty() {
+        Vec::new()
+    } else {
+        let estimate = [ohl_sagtension::SpanGeometry::level(
+            ohl_core::units::Length::from_si(max_span / 2.0),
+        )];
+        case_parameters(cable, options, &condition_names, &estimate)?
+    };
     Ok(RouteProblem {
         problem: Problem {
             ground,
@@ -331,12 +421,242 @@ pub fn route_problem(
             // the spotted sections are strung (decision 2026-10-21), with
             // the condition's ice and wind.
             weight,
+            cases,
+            uplift: options.uplift,
             span_cost: cost.labour.per_span.unwrap_or(0.0),
             wire_cost_per_m: cable_price * f64::from(conductors),
         },
         centreline,
         route,
         notes,
+        condition_names,
+    })
+}
+
+/// The catenary parameters of the design condition and of every case of
+/// `options` (in that order, named by `names`) over `spans`, strung as one
+/// tension section to the design tension in the design condition (linear
+/// elastic, equal horizontal tension; [`ohl_sagtension::TensionSection`]):
+/// each case's parameter the smallest over the spans (its clearance), its
+/// uplift parameter the largest (the vertical load only).
+fn case_parameters(
+    cable: &ohl_cables::Cable,
+    options: &RouteOptions,
+    names: &[String],
+    spans: &[ohl_sagtension::SpanGeometry],
+) -> Result<Vec<CheckCase>, String> {
+    use ohl_core::units::{Force, ForcePerLength};
+    use ohl_sagtension::{ElasticCable, LoadState, TensionSection};
+    let design = options.condition();
+    let (own, ice, wind) = condition_loads(cable, &design);
+    let h = options.horizontal_tension;
+    let at = ForcePerLength::from_si;
+    let mut out = vec![CheckCase {
+        name: names[0].clone(),
+        parameter: h / (own + ice).hypot(wind),
+        uplift_parameter: h / (own + ice),
+    }];
+    if options.cases.is_empty() {
+        return Ok(out);
+    }
+    let elastic = ElasticCable {
+        axial_stiffness: cable.axial_stiffness(),
+        thermal_expansion: cable.thermal_expansion(),
+    };
+    let t = design.temperature;
+    let section = TensionSection::from_known_state(
+        spans.to_vec(),
+        elastic,
+        LoadState::loaded(at(own), at(ice), at(wind), t),
+        Force::from_si(h),
+    )
+    .map_err(|e| format!("the weather cases from the design condition: {e}"))?;
+    for (case, name) in options.cases.iter().zip(&names[1..]) {
+        // The own weight per metre at the design temperature (that of the
+        // known state, conserved as it lengthens); the case's ice and wind.
+        let (_, ice_k, wind_k) = condition_loads(cable, case);
+        let solved = section
+            .solve(
+                LoadState::loaded(at(own), at(ice_k), at(wind_k), case.temperature),
+                &ohl_sagtension::catenary::default_solver_budget(),
+            )
+            .map_err(|e| format!("weather case {}: {e}", case.name))?;
+        let (mut sag, mut up) = (f64::INFINITY, 0.0_f64);
+        for s in &solved.spans {
+            let (hk, w) = (s.catenary.horizontal_tension.si(), s.catenary.weight.si());
+            sag = sag.min(hk / w);
+            up = up.max(hk / (w * w - wind_k * wind_k).max(1e-12).sqrt());
+        }
+        out.push(CheckCase {
+            name: name.clone(),
+            parameter: sag,
+            uplift_parameter: up,
+        });
+    }
+    Ok(out)
+}
+
+/// The spans of a result between the lowest wire points of its
+/// structures.
+fn result_spans(rp: &RouteProblem, result: &Spotting) -> Vec<ohl_sagtension::SpanGeometry> {
+    use ohl_core::units::Length;
+    let wire = |p: &crate::Placed| p.ground + rp.problem.candidates[p.candidate].height;
+    result
+        .structures
+        .windows(2)
+        .map(|w| {
+            ohl_sagtension::SpanGeometry::inclined(
+                Length::from_si(w[1].station - w[0].station),
+                Length::from_si(wire(&w[1]) - wire(&w[0])),
+            )
+        })
+        .collect()
+}
+
+/// How a run with several conditions went ([`spot_route`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteRun {
+    /// The proposal.
+    pub result: Spotting,
+    /// Spotting rounds taken.
+    pub rounds: usize,
+    /// Whether the proposal keeps every limit in every condition at the
+    /// tensions its own spans give ([`Problem::evaluate`] with them);
+    /// false: what it breaks is in the notes (NOT KEPT).
+    pub kept: bool,
+}
+
+/// Spots the route ([`crate::spot`]) and, with weather cases besides the
+/// design condition, refines the cases' tensions by the spans found.
+///
+/// Each case's tension depends on the spans (one tension section strung
+/// in the design condition), so a round spots with the cases' parameters
+/// of the spans of the round before (the first: one level span of half the
+/// longest span), and the placement found is then checked with the
+/// parameters its own spans give ([`Problem::evaluate`]). A placement that
+/// keeps every limit with them is kept (the cheapest of the rounds); the
+/// rounds stop when the parameters no longer change, after
+/// [`MAX_ROUNDS`], or when one finds nothing. A round whose placement
+/// breaks a limit makes the next one stricter: each case's smaller
+/// parameter of the two (more sag) and larger uplift parameter. When no
+/// round's placement keeps every limit, the last is given with what it
+/// breaks said (NOT KEPT) — never claimed.
+///
+/// `limit` is the time of the whole run; `token` cancels it. On return
+/// `rp.problem.cases` are those of the proposal's own spans and its notes
+/// say the rounds.
+pub fn spot_route(
+    rp: &mut RouteProblem,
+    cables: &ohl_cables::Library,
+    options: &RouteOptions,
+    limit: std::time::Duration,
+    token: Option<&ohl_core::budget::CancelToken>,
+) -> Result<RouteRun, String> {
+    let started = std::time::Instant::now();
+    let budget = || {
+        let left = limit.saturating_sub(started.elapsed());
+        let b = crate::default_budget().time_limit(left);
+        match token {
+            Some(t) => b.cancel_token(t.clone()),
+            None => b,
+        }
+    };
+    if options.cases.is_empty() {
+        let result = crate::spot(&rp.problem, &budget()).map_err(|e| e.to_string())?;
+        return Ok(RouteRun {
+            result,
+            rounds: 1,
+            kept: true,
+        });
+    }
+    let cable = cables
+        .get(&options.cable)
+        .ok_or_else(|| format!("wire type {} not in the wire library", options.cable))?;
+    let names = rp.condition_names.clone();
+    let mut best: Option<(Spotting, Vec<CheckCase>)> = None;
+    let mut last: Option<(Spotting, Vec<CheckCase>, String)> = None;
+    let mut rounds = 0;
+    let (mut states, mut elapsed) = (0, std::time::Duration::ZERO);
+    while rounds < MAX_ROUNDS {
+        rounds += 1;
+        let result = match crate::spot(&rp.problem, &budget()) {
+            Ok(r) => r,
+            // A stricter round that finds nothing: the rounds before stand.
+            Err(SpotError::Infeasible(_)) if best.is_some() || last.is_some() => break,
+            Err(e) => return Err(e.to_string()),
+        };
+        states += result.states;
+        elapsed += result.elapsed;
+        let exact = case_parameters(cable, options, &names, &result_spans(rp, &result))?;
+        let placement: Vec<(f64, usize)> = result
+            .structures
+            .iter()
+            .map(|p| (p.station, p.candidate))
+            .collect();
+        let mut checked = rp.problem.clone();
+        checked.cases = exact.clone();
+        let same = exact.iter().zip(&rp.problem.cases).all(|(a, b)| {
+            (a.parameter - b.parameter).abs() <= 1e-9 * b.parameter
+                && (a.uplift_parameter - b.uplift_parameter).abs() <= 1e-9 * b.uplift_parameter
+        });
+        match checked.evaluate(&placement) {
+            Ok(mut kept) => {
+                kept.stations = result.stations;
+                if best
+                    .as_ref()
+                    .is_none_or(|(b, _)| kept.total < b.total - 1e-9)
+                {
+                    best = Some((kept, exact.clone()));
+                }
+                if same {
+                    break;
+                }
+                // Spot again with the tensions of these spans.
+                rp.problem.cases = exact;
+            }
+            Err(broken) => {
+                // Stricter: more sag and more uplift of the two.
+                let stricter = rp
+                    .problem
+                    .cases
+                    .iter()
+                    .zip(&exact)
+                    .map(|(a, b)| CheckCase {
+                        name: a.name.clone(),
+                        parameter: a.parameter.min(b.parameter),
+                        uplift_parameter: a.uplift_parameter.max(b.uplift_parameter),
+                    })
+                    .collect();
+                last = Some((result, exact, broken));
+                rp.problem.cases = stricter;
+            }
+        }
+    }
+    let (mut result, cases, kept) = match (best, last) {
+        (Some((r, c)), _) => (r, c, true),
+        (None, Some((r, c, broken))) => {
+            rp.notes.push(format!(
+                "NOT KEPT: with the tensions its own spans give in the weather cases, the \
+                 proposal breaks a limit ({broken}) after {rounds} round(s): the clearance or \
+                 uplift shown is not met — give a smaller step, more types or the case of the \
+                 largest sag as the design condition"
+            ));
+            (r, c, false)
+        }
+        (None, None) => return Err("spotting found no placement".into()),
+    };
+    rp.problem.cases = cases;
+    result.states = states;
+    result.elapsed = elapsed;
+    rp.notes.push(format!(
+        "the weather cases' tensions refined by the spans found: {rounds} spotting round(s) \
+         (at most {MAX_ROUNDS}), {:.2?} in all",
+        started.elapsed()
+    ));
+    Ok(RouteRun {
+        result,
+        rounds,
+        kept,
     })
 }
 
@@ -588,8 +908,47 @@ pub fn report(rp: &RouteProblem, result: &Spotting, currency: &str) -> String {
         result.states,
         result.elapsed
     );
+    for line in conditions_summary(rp, result) {
+        let _ = writeln!(out, "{line}");
+    }
     for n in &rp.notes {
         let _ = writeln!(out, "note: {n}");
+    }
+    out
+}
+
+/// What governed, in words, when the run had weather cases or checked
+/// uplift: the condition of the largest sag (every span's clearance) and
+/// the uplift condition with the smallest weight span of a structure with
+/// a suspension string.
+pub fn conditions_summary(rp: &RouteProblem, result: &Spotting) -> Vec<String> {
+    let mut out = Vec::new();
+    if rp.condition_names.len() > 1 {
+        out.push(format!(
+            "clearance governed by {} (the largest sag of the {} conditions)",
+            rp.condition_name(result.clearance_condition),
+            rp.condition_names.len()
+        ));
+    }
+    if let Some(c) = result.uplift {
+        let least = result
+            .structures
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !rp.problem.candidates[p.candidate].dead_end)
+            .filter_map(|(k, p)| Some((k, p.uplift_span?)))
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        out.push(match least {
+            Some((k, w)) => format!(
+                "uplift checked in {}: smallest weight span {w:.1} m at #{}",
+                rp.condition_name(c),
+                k + 1
+            ),
+            None => format!(
+                "uplift checked in {}: no structure with a suspension string",
+                rp.condition_name(c)
+            ),
+        });
     }
     out
 }
