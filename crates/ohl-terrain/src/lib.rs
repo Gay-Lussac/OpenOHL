@@ -23,6 +23,7 @@
 
 use std::fmt;
 
+pub mod contours;
 pub mod formats;
 mod overlaps;
 
