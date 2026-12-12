@@ -8,6 +8,68 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-12 (fixed: the stretch of a span that went round two values, O30 question (f))
+
+**Decision (2026-12-12):** "If it doesn't reduce precision then go ahead"
+— a second stop of the stretch's fixed point, for the two-value cycles
+found on the synthetic country; the only change of the sag-tension solve.
+
+**Decision (2026-12-12):** "Let's say if the impact is 10^-12 instead of
+10^-15 it's still way less than a millimetre and fine" — a value newly
+settled may differ from a higher-precision reference by up to 10⁻¹²
+relative; anything farther stays not settled.
+
+*Fixed (2026-12-12), in active development, not approved yet*
+([theory](../theory/sagtension.md#the-wires-own-weight-is-conserved));
+`ohl_sagtension::change_of_state::span_at`, its stop test only; no
+change of the line model, the file formats, the plugin interface or the
+finite-element structures.
+
+- **What failed.** 1338 of the synthetic country's 50 936 sections
+  (`ohl synth country`, seed 1) were not made in the blocks at some
+  temperature between −20 and 80 °C (the Sagging panel, the stringing
+  chart; 58 sections' sagging data in the line summary): "the stretch
+  of the wire (its own weight spread over it) did not settle in 50
+  passes". Every one was a two-value cycle: the passes jumped between
+  two neighbouring values of \( k \) 5, 8 or 9 ulp apart (about
+  10⁻¹⁵), at ordinary tensions. Cause: a wire with stress-strain curves
+  finds its strain at a tension to 10⁻¹⁵ (`Mechanics::strain`, about
+  4.5 ulp of \( k \)), so its stretch is a staircase, and the first
+  stop (a change of at most 4 × 2⁻⁵²) never comes.
+- **The second stop.** A pass that gives back exactly the \( k \) of
+  two passes before, the two at most 16 × 2⁻⁵² apart: the larger of the
+  two and its catenary (the same whichever comes first). 16 ulp: the
+  widest cycle found is 9 ulp; 16 keeps a margin for one more step of
+  the strain's staircase (4.5 ulp) and is still 3.6·10⁻¹⁵, far inside
+  10⁻¹². A wider or longer oscillation stays an error.
+- **Not where a trial is far too slack** (\( H/q \) below half the
+  span). The first form took cycles there too: then 73 of the
+  1 068 283 results made before changed in their last bits, because the
+  section over the sheaves takes a far too slack trial's error as "too
+  slack" (bisecting) and a value as a step of its secant, so its path
+  changed. Such trials keep the error, as before; with that, no result
+  made before changes.
+- **Precision, shown.** Every section and temperature of the synthetic
+  country (−20…80 °C step 5, 1 069 656 Sagging panel tables) before and
+  after, compared by their full values: the 1 068 283 made before
+  identical bit for bit; the 1373 not made before (1338 sections) made;
+  none left. Each of the 1920 cycles taken checked against a
+  double-double reference of the fixed point (about 32 digits; the
+  catenary, the mean tension and the stretch in it, the strain at a
+  tension found to adjacent `f64`; test-only, `ohl_sagtension`'s
+  `reference` module): the \( k \) taken within 6.8·10⁻¹⁶ of it,
+  the sag within 4.4·10⁻¹⁵ (9.1·10⁻¹¹ mm at most), the larger clamp
+  tension within 5.7·10⁻¹⁶ — the rounding of `f64`, 10⁻¹² allowed.
+- **Time.** The same: every section of the country in the blocks at
+  21 temperatures, 8 threads, 209.5 s before, 210.0 s after.
+- **Alternatives not taken.** Finding the strain more finely
+  (`ohl_cables`, another core change, every strain slower); widening
+  the first stop (it would change results made before); more passes
+  (a cycle never ends).
+- **Left.** The line summary's 3 sections without wire lengths on the
+  synthetic country have another cause (the finite-element wire over the
+  sheaves does not converge there).
+
 ## 2026-12-12 (built: survey points with feature codes, O28 part 1)
 
 **Decision (2026-12-08):** as suggested — survey codes (O28): "the same

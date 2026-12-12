@@ -24,6 +24,9 @@ pub mod sagging;
 pub mod section;
 pub mod sheaves;
 
+#[cfg(test)]
+mod reference;
+
 pub use catenary::{Catenary, SagTensionError, SpanGeometry, SpanSolution};
 pub use change_of_state::{ElasticCable, InstalledSpan, LoadState};
 pub use criteria::{Governing, TensionCriterion, TensionLimit, governing_tension};
