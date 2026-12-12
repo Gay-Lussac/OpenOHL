@@ -106,6 +106,7 @@ pub mod wire_arc;
 pub mod wirefit;
 pub mod zone;
 pub mod zone_arc;
+pub mod zone_cut;
 pub mod zone_progress;
 pub mod zone_run;
 
