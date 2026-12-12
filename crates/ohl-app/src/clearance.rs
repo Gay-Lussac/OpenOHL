@@ -73,6 +73,11 @@ pub struct Finding {
     pub state: usize,
     /// How many wind positions (and case pairs) are below the rule.
     pub positions: usize,
+    /// Its cross-section (the printable wire clearance report, O34 part
+    /// 3), kept from the wires measured; the worst
+    /// [`ohl_clearance::zone_cut::MAX_CUTS`] findings only (none: past
+    /// them).
+    pub cut: Option<Box<ohl_clearance::wire_cut::WireCut>>,
 }
 
 /// The result of a check.
@@ -96,6 +101,9 @@ pub struct Report {
     pub neighbours: Vec<String>,
     /// How long it took.
     pub took: Duration,
+    /// Of which making the findings' cross-sections' surroundings (the
+    /// wires crossing their planes, the ground).
+    pub cutting: Duration,
 }
 
 impl Report {
@@ -445,6 +453,24 @@ fn findings(
             // A vertical clearance drawn vertical: its wire end straight
             // above (below) the target (decided 2026-10-22).
             let (at, target) = h.drawn(measure == "vertical");
+            let key = (
+                k,
+                measure,
+                wire_selection(a).describe(),
+                b.map(|w| wire_selection(w).describe()),
+            );
+            // Its cross-section, from the wires measured: only when it is
+            // kept (the lowest so far of its key).
+            let kept = out
+                .get(&key)
+                .is_none_or(|o| h.distance - req < o.distance - o.required);
+            let zone_width =
+                (measure == "vertical").then(|| r.required.band.unwrap_or(rule.vertical_band));
+            let cut = kept.then(|| {
+                Box::new(ohl_clearance::wire_cut::cut(
+                    a, b, h.wire, h.target, req, zone_width,
+                ))
+            });
             let f = Finding {
                 rule: rule.name.clone(),
                 measure,
@@ -464,13 +490,8 @@ fn findings(
                 case: case.to_owned(),
                 state,
                 positions: 1,
+                cut,
             };
-            let key = (
-                k,
-                measure,
-                f.wire.describe(),
-                f.other.as_ref().map(Selection::describe),
-            );
             keep(out, key, f);
         }
     }
@@ -663,6 +684,9 @@ fn swing_findings(
         }
         for (key, mut f) in local {
             f.positions = 1;
+            if let Some(c) = f.cut.as_deref_mut() {
+                c.swing = true;
+            }
             keep(found, key, f);
         }
         for (k, r) in lowest.into_iter().enumerate() {
@@ -971,6 +995,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
             }
         }
         report.took += r.took;
+        report.cutting += r.cutting;
         report.notes.push(format!(
             "Section(s) {} on routes of different parameters: checked again under {words} — \
              the line's other wires within the rules' reach read as targets, solved under the \
@@ -979,6 +1004,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
             again.join(", ")
         ));
     }
+    trim_cuts(&mut report.findings);
     Ok(report)
 }
 
@@ -1423,6 +1449,18 @@ fn run_one(input: &Input) -> Result<Report, String> {
             results[c.rule].extend(c.pairs.iter().filter(kept).map(|p| p.result.clone()));
         }
         paired.extend(pairs.iter().map(|c| c.rule));
+        // The cross-sections' surroundings (O34 part 3) while the wires are
+        // at hand: this group's worst findings only.
+        let t = Instant::now();
+        add_surroundings(
+            &mut found,
+            offset..offset + states.len(),
+            &wires,
+            rules,
+            input.ground.as_deref(),
+            &surfaces,
+        );
+        report.cutting += t.elapsed();
     }
     for (k, rule) in rules.iter().enumerate() {
         if rule.case_pairs.is_empty() {
@@ -1496,8 +1534,74 @@ fn run_one(input: &Input) -> Result<Report, String> {
     report
         .findings
         .sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
+    trim_cuts(&mut report.findings);
     report.took = started.elapsed();
     Ok(report)
+}
+
+/// The cross-sections of the findings of positions `states` (one
+/// calculation group's): the [`MAX_CUTS`] worst keep theirs, given the
+/// wires crossing their planes in their wind position (`wires`, by
+/// position less the group's offset) and the ground their rule checks
+/// (its surface, else `ground`); the others' are dropped.
+///
+/// [`MAX_CUTS`]: ohl_clearance::zone_cut::MAX_CUTS
+fn add_surroundings(
+    found: &mut BTreeMap<Key, Finding>,
+    states: std::ops::Range<usize>,
+    wires: &[Vec<Wire>],
+    rules: &[Rule],
+    ground: Option<&Terrain>,
+    surfaces: &[(String, &Terrain)],
+) {
+    let mut mine: Vec<&mut Finding> = found
+        .values_mut()
+        .filter(|f| states.contains(&f.state) && f.cut.is_some())
+        .collect();
+    mine.sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
+    let mut index: BTreeMap<usize, ohl_clearance::wire_cut::WireIndex<'_>> = BTreeMap::new();
+    for (n, f) in mine.into_iter().enumerate() {
+        if n >= ohl_clearance::zone_cut::MAX_CUTS {
+            f.cut = None;
+            continue;
+        }
+        let Some(cut) = f.cut.as_deref_mut() else {
+            continue;
+        };
+        let k = f.state - states.start;
+        if !cut.swing
+            && let Some(w) = wires.get(k)
+        {
+            index
+                .entry(k)
+                .or_insert_with(|| ohl_clearance::wire_cut::WireIndex::new(w))
+                .add_wires(cut);
+        }
+        let surface = rules
+            .iter()
+            .find(|r| r.name == f.rule)
+            .and_then(|r| r.surface.as_deref())
+            .and_then(|name| surfaces.iter().find(|(n, _)| n == name).map(|(_, t)| *t));
+        if let Some(t) = surface.or(ground) {
+            ohl_clearance::wire_cut::add_ground(cut, t);
+        }
+    }
+}
+
+/// Only the [`MAX_CUTS`] worst `findings` keep their cross-section.
+///
+/// [`MAX_CUTS`]: ohl_clearance::zone_cut::MAX_CUTS
+fn trim_cuts(findings: &mut [Finding]) {
+    let mut order: Vec<usize> = (0..findings.len())
+        .filter(|&k| findings[k].cut.is_some())
+        .collect();
+    order.sort_by(|&a, &b| {
+        let m = |f: &Finding| f.distance - f.required;
+        m(&findings[a]).total_cmp(&m(&findings[b]))
+    });
+    for &k in order.iter().skip(ohl_clearance::zone_cut::MAX_CUTS) {
+        findings[k].cut = None;
+    }
 }
 
 /// Rule files to choose from: the one given, then the project's clearance

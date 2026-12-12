@@ -47,6 +47,10 @@ pub struct Report {
     pub report: InternalReport,
     /// The rules checked.
     pub rules: Vec<InternalRule>,
+    /// The views at its worst rows and each rule's lowest (the printable
+    /// internal clearance report, O34 part 3), kept from what the check
+    /// read.
+    pub views: Vec<ohl_clearance::internal_view::InternalView>,
 }
 
 /// What the window asks of the app.
@@ -611,6 +615,8 @@ impl InternalClearancesWindow {
                 ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
             let mut report =
                 internal::check(line, &views, &bodies, &fits, &rules, &filter, &budget)?;
+            // The views at its rows (O34 part 3) while the cases are solved.
+            let mut drawn = ohl_clearance::internal_view::views(&report, &views, &bodies);
             // The wind study's structures: their rows of the study's cases
             // taken from a run at their own wind instead.
             let studied = |st: &str| study.at.values().any(|ids| ids.iter().any(|i| i == st));
@@ -640,13 +646,22 @@ impl InternalClearancesWindow {
                     .cloned()
                     .collect();
                 let part = internal::check(line, &views, &these, &fits, &rules, &filter, &budget)?;
+                let rename = |case: &str| format!("{case} (wind study {pa} Pa)");
+                drawn.extend(
+                    ohl_clearance::internal_view::views(&part, &views, &these)
+                        .into_iter()
+                        .map(|mut v| {
+                            v.row.case = rename(&v.row.case);
+                            v
+                        }),
+                );
                 for n in part.notes {
                     if !report.notes.contains(&n) {
                         report.notes.push(n);
                     }
                 }
                 report.rows.extend(part.rows.into_iter().map(|mut r| {
-                    r.case = format!("{} (wind study {pa} Pa)", r.case);
+                    r.case = rename(&r.case);
                     r
                 }));
             }
@@ -660,8 +675,15 @@ impl InternalClearancesWindow {
                 });
             }
             report.notes.splice(0..0, notes);
+            // The views of the rows the report draws, as they stand now.
+            let wanted = ohl_clearance::internal_view::wanted(&report);
+            drawn.retain(|v| wanted.iter().any(|(k, _)| report.rows[*k] == v.row));
             local.finish(LOCAL.1, started.elapsed());
-            Ok(Report { report, rules })
+            Ok(Report {
+                report,
+                rules,
+                views: drawn,
+            })
         });
     }
 
@@ -1818,5 +1840,58 @@ mod app_tests {
         r.model.undo().unwrap();
         assert_eq!(at(r, &a), None);
         assert_eq!(at(r, &b), None);
+    }
+
+    /// The internal clearance report (O34 part 3) from the window's last
+    /// run: every row as the check gives it (the same parts, distances and
+    /// required values in the same order), a view at each row drawn (the
+    /// rows below first, each rule's lowest), the members round the part;
+    /// out of date: said NOT ON THE SAFE SIDE.
+    #[test]
+    fn the_internal_clearance_report_takes_the_checks_last_run() {
+        let model = crate::tests::typed_project("internal-report");
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1500.0, 950.0))
+            .build_eframe(|_| crate::app::App::with_model(model, None));
+        h.run();
+        let report = run(&mut h, false);
+        assert!(report.failures().next().is_some(), "50 m: parts too near");
+        let r = h.state_mut().ready().unwrap();
+        let last = r.internal_clearances.job.result.clone().unwrap();
+        let views = &last.as_ref().unwrap().views;
+        let below = report.failures().count();
+        assert_eq!(views.len(), below.min(ohl_clearance::zone_cut::MAX_CUTS));
+        assert!(views.iter().all(|v| !v.members.is_empty()), "members drawn");
+        assert!(views.iter().all(|v| report.rows.contains(&v.row)));
+        let ctx = egui::Context::default();
+        let mut w = crate::reports::ReportsWindow::default();
+        w.kind = crate::reports::Kind::Internal;
+        for stale in [None, Some("the line")] {
+            let checks = crate::reports::Checks {
+                internal: Some((&last, stale)),
+                ..Default::default()
+            };
+            w.start(&r.model, &ctx, &checks);
+            while w.job.running() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                w.job.poll();
+            }
+            let m = w.job.result.as_ref().unwrap().as_ref().unwrap();
+            assert_eq!(m.table.rows.len(), report.rows.len());
+            for ((cells, flag), row) in m.table.rows.iter().zip(&report.rows) {
+                assert_eq!(*flag, !row.pass());
+                assert_eq!(cells[4], row.structure);
+                assert_eq!(cells[7], format!("{:.3}", row.distance));
+                assert_eq!(cells[8], format!("{:.3}", row.required));
+            }
+            let html = m.document.html();
+            assert_eq!(html.matches("<svg ").count(), views.len());
+            assert_eq!(
+                m.not_safe
+                    .iter()
+                    .any(|n| n.contains("the check is out of date")),
+                stale.is_some()
+            );
+        }
     }
 }

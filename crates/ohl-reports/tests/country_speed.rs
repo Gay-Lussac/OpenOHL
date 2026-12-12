@@ -11,7 +11,8 @@
 //!
 //! `OHL_BENCH_PYLONS` (default 12 000), `OHL_BENCH_THREADS` (default:
 //! half the computer's), `OHL_BENCH_PART=2` (the clearance report and the
-//! wires' heights only).
+//! wires' heights only), `OHL_BENCH_PART=3` (the wire clearance report's
+//! cross-sections and page only).
 
 use std::path::Path;
 use std::time::Instant;
@@ -61,8 +62,13 @@ fn reports_on_the_country() {
         ids.len(),
         t.elapsed()
     );
+    let part = var("OHL_BENCH_PART");
+    if part.as_deref() == Some("3") {
+        wire_clearance_report(&line, &shapes, threads);
+        return;
+    }
     // OHL_BENCH_PART=2: part 2's reports only.
-    let summaries: &[(bool, bool)] = if var("OHL_BENCH_PART").as_deref() == Some("2") {
+    let summaries: &[(bool, bool)] = if part.as_deref() == Some("2") {
         &[]
     } else {
         &[(false, false), (true, false), (false, true)]
@@ -237,4 +243,114 @@ fn reports_on_the_country() {
         t.elapsed()
     );
     assert_eq!(rows.len(), r.zone.findings.len());
+    wire_clearance_report(&line, &shapes, threads);
+}
+
+/// Part 3: the wire clearance report's cross-sections as the check makes
+/// them — one at every finding recorded (each wire against the next wire
+/// of the list, both at their middle point: a finding per wire, the most
+/// a check records), the wires crossing the plane and the ground added for
+/// the worst 1000 — then its rows, page and shapefiles.
+fn wire_clearance_report(
+    line: &ohl_line::Line,
+    shapes: &[ohl_line::solve::SectionShape],
+    _threads: usize,
+) {
+    use ohl_clearance::wire_cut;
+    let wires = ohl_clearance::wires_of(line, shapes, &[]);
+    let mut points: Vec<[f64; 3]> = Vec::new();
+    for s in &line.structures {
+        let [x, y, z] = s.position;
+        for [dx, dy] in [
+            [0.0, 0.0],
+            [150.0, 0.0],
+            [-150.0, 0.0],
+            [0.0, 150.0],
+            [0.0, -150.0],
+        ] {
+            points.push([x + dx, y + dy, z]);
+        }
+    }
+    let terrain = ohl_terrain::Terrain::from_xyz(&points, Some(500.0)).unwrap();
+    let mid = |w: &ohl_clearance::Wire| w.points[w.points.len() / 2];
+    let t = Instant::now();
+    let mut findings: Vec<ohl_reports::wire_clearances::Finding> = wires
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let b = &wires[(i + 1) % wires.len()];
+            let (at, target) = (mid(a), mid(b));
+            let d = ((at[0] - target[0]).powi(2)
+                + (at[1] - target[1]).powi(2)
+                + (at[2] - target[2]).powi(2))
+            .sqrt();
+            ohl_reports::wire_clearances::Finding {
+                rule: "pairs".into(),
+                measure: "radial".into(),
+                wire: (a.section.clone(), a.span),
+                other: Some((b.section.clone(), b.span)),
+                case: "bench".into(),
+                distance: d,
+                required: d + 1.0,
+                at,
+                target,
+                class: None,
+                count: Some(1),
+                band: None,
+                positions: 1,
+                cut: Some(wire_cut::cut(a, Some(b), at, target, d + 1.0, None)),
+            }
+        })
+        .collect();
+    let cutting = t.elapsed();
+    findings.sort_by(|a, b| (a.distance - a.required).total_cmp(&(b.distance - b.required)));
+    let t = Instant::now();
+    let index = wire_cut::WireIndex::new(&wires);
+    let indexed = t.elapsed();
+    let t = Instant::now();
+    for f in &mut findings[..ohl_clearance::zone_cut::MAX_CUTS] {
+        let c = f.cut.as_mut().unwrap();
+        index.add_wires(c);
+        wire_cut::add_ground(c, &terrain);
+    }
+    for f in &mut findings[ohl_clearance::zone_cut::MAX_CUTS..] {
+        f.cut = None;
+    }
+    let around = t.elapsed();
+    eprintln!(
+        "wire cuts: {} findings cut in {cutting:.1?} ({:.1} µs each); index of {} wires in \
+         {indexed:.1?}; wires crossing and ground for {} in {around:.1?}",
+        findings.len(),
+        cutting.as_secs_f64() * 1e6 / findings.len().max(1) as f64,
+        wires.len(),
+        ohl_clearance::zone_cut::MAX_CUTS
+    );
+    let rules = [("pairs".to_string(), "bench".to_string())];
+    let inputs = ohl_reports::wire_clearances::Inputs {
+        line,
+        findings: &findings,
+        rules: &rules,
+        notes: &[],
+        not_all_checked: &[],
+        classes: &[],
+        cases: "bench",
+        source: "bench",
+    };
+    let t = Instant::now();
+    let rows = ohl_reports::wire_clearances::rows(&inputs);
+    let html = ohl_reports::wire_clearances::document(&inputs, "country", "2026-12-12").html();
+    let page = t.elapsed();
+    let t = Instant::now();
+    let layers = ohl_reports::gis::wire_clearance_layers(&rows);
+    let zip = ohl_reports::gis::shapefiles(&layers, &line.crs).unwrap();
+    eprintln!(
+        "wire clearance report: {} rows, {} drawings; page {} MB in {page:.1?}; shapefiles {} \
+         MB in {:.1?}",
+        rows.len(),
+        html.matches("<svg").count(),
+        html.len() / 1_000_000,
+        zip.len() / 1_000_000,
+        t.elapsed()
+    );
+    assert_eq!(rows.len(), findings.len());
 }

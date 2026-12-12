@@ -22,6 +22,7 @@ use ohl_clearance::zone_cut::{CutWire, MAX_CUTS, ZoneCut};
 use ohl_document::{Column, Document, Table, esc};
 use ohl_line::Line;
 
+use crate::figure::{Frame, ZONE_STYLE};
 use crate::fmt;
 
 /// What the report is made from.
@@ -561,14 +562,6 @@ fn legend(cut: &ZoneCut, measure: Measure) -> String {
     )
 }
 
-/// A grid step of about a tenth of `span`.
-fn grid_step(span: f64) -> f64 {
-    [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0]
-        .into_iter()
-        .find(|s| span / s <= 10.0)
-        .unwrap_or(500.0)
-}
-
 /// A short label of a wire crossing.
 fn wire_label(w: &CutWire) -> String {
     match w.section.strip_prefix("jumper:") {
@@ -626,94 +619,15 @@ pub fn svg(cut: &ZoneCut, measure: Measure, row: &Row) -> String {
     z0 -= 2.0;
     z1 += 3.0;
     let (u0, u1) = (-hw, hw);
-    // One scale both ways (to scale), at most 640 × 440 px of drawing.
-    let s = (640.0 / (u1 - u0)).min(440.0 / (z1 - z0));
-    let (left, top, bottom, right) = (48.0, 10.0, 34.0, 12.0);
-    let width = (u1 - u0) * s + left + right;
-    let height = (z1 - z0) * s + top + bottom;
-    let x = |u: f64| left + (u - u0) * s;
-    let y = |z: f64| top + (z1 - z) * s;
+    let frame = Frame::new((u0, u1), (z0, z1));
+    let (x, y) = (|u: f64| frame.x(u), |z: f64| frame.y(z));
+    let s = frame.s;
     let mut o = String::new();
-    let _ = write!(
-        o,
-        "<svg viewBox=\"0 0 {width:.0} {height:.0}\" width=\"{width:.0}\" height=\"{height:.0}\" \
-         font-family=\"sans-serif\" font-size=\"10\" role=\"img\">"
-    );
-    // The grid, every few metres, labelled.
-    let step = grid_step((u1 - u0).max(z1 - z0));
-    o.push_str("<g stroke=\"#e2e2e2\" stroke-width=\"1\">");
-    let mut u = (u0 / step).ceil() * step;
-    while u <= u1 + 1e-9 {
-        let _ = write!(
-            o,
-            "<line x1=\"{0:.1}\" y1=\"{1:.1}\" x2=\"{0:.1}\" y2=\"{2:.1}\"/>",
-            x(u),
-            y(z1),
-            y(z0)
-        );
-        u += step;
-    }
-    let mut z = (z0 / step).ceil() * step;
-    while z <= z1 + 1e-9 {
-        let _ = write!(
-            o,
-            "<line x1=\"{1:.1}\" y1=\"{0:.1}\" x2=\"{2:.1}\" y2=\"{0:.1}\"/>",
-            y(z),
-            x(u0),
-            x(u1)
-        );
-        z += step;
-    }
-    o.push_str("</g><g fill=\"#666\">");
-    let mut u = (u0 / step).ceil() * step;
-    while u <= u1 + 1e-9 {
-        let _ = write!(
-            o,
-            "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\">{}</text>",
-            x(u),
-            y(z0) + 12.0,
-            fmt(u, if step < 1.0 { 1 } else { 0 })
-        );
-        u += step;
-    }
-    let mut z = (z0 / step).ceil() * step;
-    while z <= z1 + 1e-9 {
-        let _ = write!(
-            o,
-            "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\">{}</text>",
-            left - 4.0,
-            y(z) + 3.5,
-            fmt(z, if step < 1.0 { 1 } else { 0 })
-        );
-        z += step;
-    }
-    let _ = write!(
-        o,
-        "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\">across (m), right looking along \
-         the span</text></g>",
-        x(0.0),
-        height - 4.0
-    );
+    frame.open(&mut o, "across (m), right looking along the span");
     // The ground: filled down to the bottom.
-    for piece in &ground {
-        let mut pts = String::new();
-        for p in piece {
-            let _ = write!(pts, "{:.1},{:.1} ", x(p[0]), y(p[1]));
-        }
-        let (a, b) = (piece[0], piece[piece.len() - 1]);
-        let _ = write!(
-            o,
-            "<polygon points=\"{pts}{:.1},{:.1} {:.1},{:.1}\" fill=\"#efe4d0\" stroke=\"none\"/>\
-             <polyline points=\"{pts}\" fill=\"none\" stroke=\"#7a5a2a\" stroke-width=\"1.5\"/>",
-            x(b[0]),
-            y(z0),
-            x(a[0]),
-            y(z0)
-        );
-    }
+    frame.ground(&mut o, &ground);
     // The required zone.
-    let zone_style = "fill=\"#e53935\" fill-opacity=\"0.18\" stroke=\"#c62828\" \
-                      stroke-dasharray=\"4 3\" stroke-width=\"1\"";
+    let zone_style = ZONE_STYLE;
     match (cut.zone_width, f.band, measure) {
         (Some(b), Some(_), _) => {
             let _ = write!(
