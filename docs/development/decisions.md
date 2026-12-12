@@ -31,23 +31,24 @@ finite-element structures.
   chart; 58 sections' sagging data in the line summary): "the stretch
   of the wire (its own weight spread over it) did not settle in 50
   passes". Every one was a two-value cycle: the passes jumped between
-  two neighbouring values of \( k \) 5, 8 or 9 ulp apart (about
+  two neighbouring values of \\( k \\) 5, 8 or 9 ulp apart (about
   10⁻¹⁵), at ordinary tensions. Cause: a wire with stress-strain curves
   finds its strain at a tension to 10⁻¹⁵ (`Mechanics::strain`, about
-  4.5 ulp of \( k \)), so its stretch is a staircase, and the first
+  4.5 ulp of \\( k \\)), so its stretch is a staircase, and the first
   stop (a change of at most 4 × 2⁻⁵²) never comes.
-- **The second stop.** A pass that gives back exactly the \( k \) of
+- **The second stop.** A pass that gives back exactly the \\( k \\) of
   two passes before, the two at most 16 × 2⁻⁵² apart: the larger of the
   two and its catenary (the same whichever comes first). 16 ulp: the
   widest cycle found is 9 ulp; 16 keeps a margin for one more step of
   the strain's staircase (4.5 ulp) and is still 3.6·10⁻¹⁵, far inside
   10⁻¹². A wider or longer oscillation stays an error.
-- **Not where a trial is far too slack** (\( H/q \) below half the
+- **Not where a trial is far too slack** (\\( H/q \\) below half the
   span). The first form took cycles there too: then 73 of the
-  1 068 283 results made before changed in their last bits, because the
-  section over the sheaves takes a far too slack trial's error as "too
-  slack" (bisecting) and a value as a step of its secant, so its path
-  changed. Such trials keep the error, as before; with that, no result
+  1 068 283 results made before changed (tensions and sags by up to
+  2.3·10⁻¹³ of them, 1.2·10⁻⁸ mm; the sag per kelvin, a difference of
+  two solves, by up to 3.9·10⁻⁹ of it): the section over the sheaves
+  takes a far too slack trial's error as "too slack" (bisecting) and a
+  value as a step of its secant (to 10⁻¹³), so its path changed. Such trials keep the error, as before; with that, no result
   made before changes.
 - **Precision, shown.** Every section and temperature of the synthetic
   country (−20…80 °C step 5, 1 069 656 Sagging panel tables) before and
@@ -57,7 +58,7 @@ finite-element structures.
   double-double reference of the fixed point (about 32 digits; the
   catenary, the mean tension and the stretch in it, the strain at a
   tension found to adjacent `f64`; test-only, `ohl_sagtension`'s
-  `reference` module): the \( k \) taken within 6.8·10⁻¹⁶ of it,
+  `reference` module): the \\( k \\) taken within 6.8·10⁻¹⁶ of it,
   the sag within 4.4·10⁻¹⁵ (9.1·10⁻¹¹ mm at most), the larger clamp
   tension within 5.7·10⁻¹⁶ — the rounding of `f64`, 10⁻¹² allowed.
 - **Time.** The same: every section of the country in the blocks at
