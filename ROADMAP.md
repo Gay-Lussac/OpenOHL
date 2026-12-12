@@ -13278,7 +13278,12 @@ or three, L four or more. The phases, in order:
         the page kept 1.5 ms, made whole 105 ms (1 000 structures
         committed; target 50 ms not met), brought up to date after a
         command 1.5 ms p50 in a row (target 1 ms not met), the overlap
-        index 1.9 ms (target 5 ms met).
+        index 1.9 ms (target 5 ms met). **Corrected 2026-12-12** (built,
+        in active development, not approved yet): a structure added within
+        1 m of one deleted counted *replaced* by place alone, each paired
+        once, the nearest first (before: only when the old one's sections
+        named it, and their values before were never read: no replacement
+        was ever found; [decision log](docs/development/decisions.md#2026-12-12-built-a-structure-replaced-in-place-counted-by-place-alone)).
         **Open questions (R3, 2026-12-11)**, each with a recommendation:
         29. The page made whole takes 105 ms with 1 000 objects committed
             (target 50 ms); it is made whole only on opening, commit,
