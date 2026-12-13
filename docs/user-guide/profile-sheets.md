@@ -192,7 +192,7 @@ computed number changes with them.
 | **Elevations**: **at** | °, 90 (−180 to 180) | The angle between the line and the elevation's height (90°: perpendicular; 0°: along the line). Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
 | **PNG** | dpi, 150 (30 to 600) | The PNG images' resolution (also the route plan's and the other plans'). Higher: larger images, longer to write. | — |
 | **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**, **CSV**, **XML** (each says what it writes on hover). PNG renders each sheet: the longest. | [The files](#the-files) |
-| **DXF version** (with DXF ticked) | as the template (R12 in the built-in one) | **as the template (…)**, **R12** or **R2010** (each says what it holds on hover), for the sheets and the model space; the Route plan, Situation plans and Phase plan windows write the version chosen here too (else their own template's). R12 opens in every CAD program but has no line weights, true colours, fills or images; R2010 keeps the pens' weights and colours, the tables' white ground, the logos and the orthophoto (as image files beside each DXF: keep them in its folder). Same drawing, about the same time and size ([measured](#what-the-dxf-version-costs)). Neither has been opened in a given CAD program yet. | [Files](drawings.md#files) |
+| **DXF version** (with DXF ticked) | as the template (R12 in the built-in one) | **as the template (…)**, **R12** or **R2010** (each says what it holds on hover), for the sheets and the model space; the Route plan, Situation plans and Phase plan windows write the version chosen here too (else their own template's). R12 opens in every CAD program but has no line weights, true colours, fills or images; R2010 keeps the pens' weights and colours, the tables' white ground, the logos and the orthophoto (as image files beside each DXF: keep them in its folder). Same drawing, the same time, smaller files ([measured](#what-the-dxf-version-costs)). Neither has been opened in a given CAD program yet. | [Files](drawings.md#files) |
 
 ![The plan of a sheet: the axis, the line width either side, the corridor's edges, the side profiles; a structure beside the line within the line width drawn, one beyond it not, a crossing wire cut at the edge](../images/plans/line-width-band.svg)
 
@@ -802,6 +802,18 @@ four formats, about as long as a sheet takes). The pages need no solve of
 their own; the bill of the line in full solves each section once in still
 air. The app's export runs in the background with its progress bar, as
 before.
+
+## What the DXF version costs
+
+The example line's whole set in DXF alone (both routes, six sheets and
+four model-space files, A3 at 1:1000, `ohl drawing`, release build, three
+runs each, alternating) took 0.117–0.118 s in R12 and 0.117–0.118 s in
+R2010: the same. The R2010 files are smaller — 1.04 MB against 1.43 MB
+in all (−27 %; a sheet 69 kB against 107 kB) — because a polyline is
+one entity with its points in R2010 and one entity per point in R12; the
+handles, owners and tables R2010 adds weigh less than that. With PNG or
+JPEG logos or the orthophoto, R2010 writes each image's file beside the
+sheet as well (its size as it came).
 
 ## The files
 

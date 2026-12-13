@@ -1066,7 +1066,10 @@ dots, every character (UTF-8), and PNG/JPEG logos and the plan's
 orthophoto as images written beside the file and referred to by name.
 Tested by reading both back (the project's own DXF reader, the file's
 sections, handles and owners); **not opened in any CAD program yet**
-(none can be run here).
+(none can be run here). Measured on the typed synthetic line (both
+routes, A3 1:1000, DXF only, 3 runs): 0.117–0.118 s in either version;
+R2010's files 27 % smaller (1.04 MB against 1.43 MB: one polyline
+entity in place of one per point).
 
 Still to build, in order (sizes as in the equivalence list):
 - **Item 5, the true plan and a plan detail inset** (L).
