@@ -1015,9 +1015,64 @@ four formats, 3 runs): 1.13 s without, 1.49 s with a title, notes and
 appendix page per route. Not in the Sheet preview; one title page per
 route.
 
+> **Open question (2026-12-13, part 4's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) a field
+> value given wins over empty project info — built in part 5 (below);
+> (2) one title page per route, a combined index over routes only if
+> asked; (3) the extra pages (0, 0.1, A1 …) in the Sheet preview's sheet
+> picker — part 5; (4) names and stations over a tall tower's outline
+> left as they are unless asked; (5) a plugin's own table stays an open
+> core question (below).
+
+*Status (2026-12-13), part 5: part 4's question 1 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/sheet-templates.md#fields)): the fields
+the project's info fills (`project`, `line`, `date`, `cases`, `crs`,
+`height_datum`) take a value given for them (`--field`, a fields file,
+the sheet's values) where the project's info is empty — a command-line
+run on a line file no longer loses a `--fields` file's `project`; the
+project's info, where given, still wins.
+
+*Status (2026-12-13), part 5: part 4's question 3 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#the-sheet-preview-window)):
+the Sheet preview lists the set's title page, notes and appendix pages
+before and after its sheets (*Page 0: title page and drawing list* …
+*Sheet n of N* … *Page A1: appendix …*), ◀ ▶ stepping through them all;
+a page chosen is drawn as the export draws it (made from the sheets'
+layout, without drawing the sheets: milliseconds); the annotation tools
+act on the sheets only.
+
+*Status (2026-12-13), part 5: part 2's question 1 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#how-they-are-drawn)):
+a filled area in the drawing model (a polygon filled without an
+outline), drawn by SVG, PDF and PNG; every table on a sheet (and in the
+appendix pages) lies on a white ground as large as its frame, so the
+plan, the profile or the orthophoto under it no longer shows through.
+DXF R12 cannot fill: the ground is left out there and said (the file's
+comments, the export's warnings).
+
+*Status (2026-12-13), part 5: item 6 built, in active development (not
+approved yet)*
+([user guide](docs/user-guide/drawings.md#files)): DXF R2010 (`AC1024`)
+beside R12, written by OpenOHL itself (no library), chosen by the
+export window's **DXF version**, `ohl drawing --dxf-version` or the
+template's `[dxf] version`; R12 stays the default (it opens in every CAD
+program). R2010 holds each pen's line weight (the nearest standard
+weight) and true colour, the tables' white ground (solid hatch), filled
+dots, every character (UTF-8), and PNG/JPEG logos and the plan's
+orthophoto as images written beside the file and referred to by name.
+Tested by reading both back (the project's own DXF reader, the file's
+sections, handles and owners); **not opened in any CAD program yet**
+(none can be run here). Measured on the typed synthetic line (both
+routes, A3 1:1000, DXF only, 3 runs): 0.117–0.118 s in either version;
+R2010's files 27 % smaller (1.04 MB against 1.43 MB: one polyline
+entity in place of one per point).
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
-  detail inset** (L).
+- **Item 5, the true plan and a plan detail inset** (L).
 
 > **Open question (2026-12-13, part 2's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**

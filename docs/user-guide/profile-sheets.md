@@ -143,7 +143,11 @@ orientation](drawings.md#paper-size-and-orientation).
 ### 7. The files
 
 The drawing is written in the formats ticked, one set of files per route
-([The files](#the-files)), into the folder chosen.
+([The files](#the-files)), into the folder chosen. With **DXF** ticked,
+**DXF version** chooses R12 (opens everywhere) or R2010 (line weights,
+true colours, fills and images):
+
+![The Profile sheets window with PDF and DXF ticked and the DXF version list open under the formats: as the template (R12), R12, R2010](../images/plans/profile-sheets-dxf-version.png)
 
 ## The window, setting by setting
 
@@ -182,12 +186,13 @@ computed number changes with them.
 | **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
 | **Side profiles** | m, none (−2000 to 2000 each) | **+** adds a ground profile beside the axis at an offset (right positive looking ahead; the first at 10 m, the next on the other side), dashed in the profile; **×** removes it. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
 | **Plan across** **own scale 1:** | off; half the horizontal scale's number when ticked (10 to 100 000) | The plan across the line at its own scale (along it the horizontal scale stays, to line up with the profile): a wider or narrower band on the same paper. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
-| **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF holds no images: PNG and JPEG logos are left out of it. | — |
+| **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF R12 holds no images: PNG and JPEG logos are left out of it (DXF R2010: an image file beside the DXF). | — |
 | **Elevations** | **off** | **off**, **above**, **below**: each structure seen along the line on the plan, a leader from where it stands. The plan panel grows to hold them. See [Elevations](drawings.md#elevations). | [Elevations](../theory/drawings.md#elevations) |
 | **Elevations**: **base** | mm on paper, 10 (0 to 500) | From the line to the elevation's base. Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
 | **Elevations**: **at** | °, 90 (−180 to 180) | The angle between the line and the elevation's height (90°: perpendicular; 0°: along the line). Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
 | **PNG** | dpi, 150 (30 to 600) | The PNG images' resolution (also the route plan's and the other plans'). Higher: larger images, longer to write. | — |
 | **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**, **CSV**, **XML** (each says what it writes on hover). PNG renders each sheet: the longest. | [The files](#the-files) |
+| **DXF version** (with DXF ticked) | as the template (R12 in the built-in one) | **as the template (…)**, **R12** or **R2010** (each says what it holds on hover), for the sheets and the model space; the Route plan, Situation plans and Phase plan windows write the version chosen here too (else their own template's). R12 opens in every CAD program but has no line weights, true colours, fills or images; R2010 keeps the pens' weights and colours, the tables' white ground, the logos and the orthophoto (as image files beside each DXF: keep them in its folder). Same drawing, the same time, smaller files ([measured](#what-the-dxf-version-costs)). Neither has been opened in a given CAD program yet. | [Files](drawings.md#files) |
 
 ![The plan of a sheet: the axis, the line width either side, the corridor's edges, the side profiles; a structure beside the line within the line width drawn, one beyond it not, a crossing wire cut at the edge](../images/plans/line-width-band.svg)
 
@@ -332,6 +337,11 @@ Each key: [Sheet templates](sheet-templates.md).
 *Sheet 1 of the example line, A3 at 1:2000 / 1:200 (the Profile sheets
 window open beside it).*
 
+![The Sheet preview window showing page 0, the title page with its drawing list, its pages list open with Page 0: title page and drawing list, Page 0.1: notes, Sheet 1 of 2, Sheet 2 of 2 and Page A1: appendix](../images/plans/sheet-preview-pages.png)
+
+*A set with a title page, notes and an appendix: page 0 shown, the pages
+list open.*
+
 **Preview sheet** (in the ticks above) opens it: **one sheet drawn by
 the export itself** with the window's settings, as a picture, with the
 export's warnings for it. Nothing is written.
@@ -340,7 +350,8 @@ export's warnings for it. Nothing is written.
 |---|---|
 | **Sheet preview: user guide ↗** | Opens this section. |
 | **Route** (when the drawing has more than one route) | The route whose sheet is shown; choosing one shows its sheet 1. |
-| **◀**, **Sheet n of N**, **▶** | The sheet before or after (greyed at the ends); the number is also the window's **sheet** n. |
+| **◀**, **Sheet n of N**, **▶** | The sheet before or after (greyed at the ends); the number is also the window's **sheet** n. With [title, notes and appendix pages](#title-notes-and-appendix-pages) ◀ ▶ step through every page of the set in order — `0`, `0.1` …, the sheets, `A1` … |
+| the pages list (in place of **Sheet n of N** when the set has [title, notes or appendix pages](#title-notes-and-appendix-pages)) | Every page of the set in order, *Page 0: title page and drawing list*, *Page 0.1: notes*, *Sheet 1 of N* …, *Page A1: appendix*; choosing one shows it as the export draws it. The annotation tools act on the plan and profile sheets only. |
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
@@ -612,8 +623,15 @@ heading, numbers right-aligned, the columns as wide as their widest text
 wide is made smaller, then shortened with "…". On their own layer
 `OHL_TABLES` (black, 0.25 mm; a template's
 [`[layers.OHL_TABLES]`](sheet-templates.md) changes the pen), in the
-template's text colour; the warnings in red. A table is drawn over what
-is under it, without a white ground: place it on free paper.
+template's text colour; the warnings in red. **On a white ground**: a
+white rectangle as large as its frame lies under it, so the plan's grid,
+the wires or the orthophoto under a table do not show through (SVG, PDF,
+PNG, the preview, DXF R2010 as a solid hatch). DXF R12 cannot fill:
+there the ground is left out and said (the file's comments, the export's
+warning "the tables' white ground left out"), and the drawing under a
+table shows through it — place it on free paper for an R12 file, or
+choose **DXF version** R2010. (The ground is the same in the appendix
+pages, white on white.)
 
 ### From the command line
 
@@ -755,8 +773,9 @@ Old templates and projects have none: no extra pages, drawn as before.
 **Files.** The PDF holds every page in order (title, notes, sheets,
 appendix); SVG, PNG and DXF write a file per page, numbered
 `R-sheet-00`, `R-sheet-00.1` …, `R-sheet-01` …, `R-sheet-A1` …. The
-pages are not in the **Sheet preview** (it shows the plan and profile
-sheets); one continuous drawing has none.
+**Sheet preview** lists them before and after the sheets and shows each
+as the export draws it ([The Sheet preview window](#the-sheet-preview-window));
+one continuous drawing has none.
 
 **From the command line.** `ohl drawing … --fields values.toml` with
 
@@ -784,6 +803,18 @@ their own; the bill of the line in full solves each section once in still
 air. The app's export runs in the background with its progress bar, as
 before.
 
+## What the DXF version costs
+
+The example line's whole set in DXF alone (both routes, six sheets and
+four model-space files, A3 at 1:1000, `ohl drawing`, release build, three
+runs each, alternating) took 0.117–0.118 s in R12 and 0.117–0.118 s in
+R2010: the same. The R2010 files are smaller — 1.04 MB against 1.43 MB
+in all (−27 %; a sheet 69 kB against 107 kB) — because a polyline is
+one entity with its points in R2010 and one entity per point in R12; the
+handles, owners and tables R2010 adds weigh less than that. With PNG or
+JPEG logos or the orthophoto, R2010 writes each image's file beside the
+sheet as well (its size as it came).
+
 ## The files
 
 For route `R` (`R-profile…` with the profile alone; a **Name** in place of
@@ -794,6 +825,7 @@ For route `R` (`R-profile…` with the profile alone; a **Name** in place of
 | SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … (with [title, notes and appendix pages](#title-notes-and-appendix-pages): `R-sheet-00`, `R-sheet-00.1` … before, `R-sheet-A1` … after) |
 | PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet (and per extra page, in order) |
 | DXF model space | `R-plan-model.dxf` (not with the profile alone), `R-profile-model.dxf` | the same |
+| DXF R2010's images | `R-image-1.png` … | `R-sheet-01-image-1.png` … (a sheet's logos and orthophoto, `.png` or `.jpg` as they came; the DXF refers to them by name) |
 | CSV, XML | `R-profile.csv`, `R-profile.xml` | the same |
 
 What each format holds: [Files](drawings.md#files).
@@ -843,23 +875,23 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 
 ## What is not there yet
 
-- No DWG files (DXF R12 only, without line weights, true colours or
-  images: the orthophotos and PNG/JPEG logos are left out of it, with a
-  warning).
+- No DWG files. DXF R12 has no line weights, true colours, fills or
+  images (the orthophotos and PNG/JPEG logos are left out of it, with a
+  warning); DXF R2010 has them, but neither version has been opened in a
+  given CAD program yet.
 - No title block editor in the app: the template file is edited
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points and rotated texts are not
-  there yet; a leader has one point (not several heads). A table on a
-  sheet has no white ground (drawn over what is under it), and a
-  plugin's check report shows generic columns (the first eight plain
-  fields of its results).
+  there yet; a leader has one point (not several heads). A plugin's
+  check report shows generic columns (the first eight plain fields of
+  its results); in DXF R12 a table has no white ground.
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
-- The title, notes and appendix pages are not in the Sheet preview; a
-  title page is per route (no one title page over several routes exported
-  together); a plugin's own table is not offered for the appendix.
+- A title page is per route (no one title page over several routes
+  exported together); a plugin's own table is not offered for the
+  appendix.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or
   structure tops cut are drawn anyway and warned: change the scales or the
   paper.

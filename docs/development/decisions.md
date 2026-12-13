@@ -8,6 +8,99 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: DXF R2010 beside R12, O26 part 5)
+
+Item 6 of O26, its choices taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **R2010 (`AC1024`), not R2000 or R2018**: the first version with
+  UTF-8 text (no code page to choose), and true colours, line weights,
+  solid hatches and images in the form every later version still reads;
+  the oldest such version keeps the widest set of programs that open it
+  (programs reading DWG-era DXF read 2010 and later alike). R2018 adds
+  nothing the sheets use.
+- **R12 stays the default**: it opens in every program, including old
+  and simple ones, and nothing in a sheet is wrong in it — what it cannot
+  hold is said. R2010 is chosen in the window, on the command line or in
+  the template (a house style).
+- **Written by OpenOHL itself**: no DXF library (none in the project,
+  and the format part needed is small); validated by reading back with
+  the project's own DXF reader (`ohl-background`) and by checking every
+  handle is unique, every entity owned by the model space, every line
+  weight a standard one. Not opened in a CAD program: none can be run
+  where OpenOHL is built and tested — said in the guide.
+- **Images beside the file**, referred to by their bare name (relative,
+  so a folder moved whole keeps them): DXF cannot embed a raster image.
+  The orthophoto is cut to the plan panel by the image's clip boundary.
+- **Black stays index 7** (black on paper, white on a dark model
+  space), as do dark greys; other colours get their true colour beside
+  the nearest indexed one, so a program without true colours still draws
+  close.
+- **A filled dot keeps its circle** (the fill's colour, the thinnest
+  weight) beside its hatch, so a reader that skips hatches still has
+  the dot.
+
+## 2026-12-13 (built: tables on a white ground, O26 part 5)
+
+Part 2's question 1, taken 2026-12-13 as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **A filled area in the drawing model** (`Item::Fill`: a polygon, one
+  colour, no outline) rather than a fill on every path: it is one
+  primitive every writer handles once, and the outline stays what it was
+  (the table's frame, its own pen).
+- **Under every table**: the tables placed on the sheets (and so the
+  appendix pages, white on white), as large as the frame drawn (the rows
+  written, not the room placed). The title block and the revision and
+  stringing tables are not filled: they lie in the frame's own room, not
+  over the drawing. Annotation texts are not filled either (a remark over
+  a line should still show the line).
+- **DXF R12 cannot fill**: left out, said in the file's comments and the
+  export's warnings — never silently; DXF R2010 fills it (built the
+  same day, above).
+
+## 2026-12-13 (built: the set's other pages in the Sheet preview, O26 part 5)
+
+Part 4's question 3, taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **One list, in the set's order**: the pages before the sheets (`0`,
+  `0.1` …), the sheets, the pages after (`A1` …) — ◀ ▶ step through all
+  of them, so the set is looked through as it is printed; the list
+  replaces *Sheet n of N* only when the set has such pages (a set
+  without them looks as before).
+- **Made as the export makes them**: from the sheets' layout, the same
+  code as the export (`pages::of_layout`, tested equal to the export's
+  pages), without drawing the sheets themselves (the pages need their
+  stretches, ends, ranges and paper only).
+- **Annotations on the sheets only**: a title, notes or appendix page has
+  no plan or profile to anchor to; the tools do nothing there.
+
+## 2026-12-13 (built: a given field value over empty project info, O26 part 5)
+
+Part 4's questions answered under the standing go-ahead, **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) a field value given wins over empty project info —
+built (below); (2) one title page per route, a combined index over
+routes only if asked; (3) the extra pages (0, 0.1, A1 …) in the Sheet
+preview's sheet picker — built in this part; (4) names and stations over
+a tall tower's outline left as they are unless asked; (5) a plugin's own
+table stays an open core question.
+
+- **Which fields**: those the project's info fills — `project`, `line`,
+  `date`, `cases`, `crs`, `height_datum`. Where the project gives one,
+  the project's wins (it is the project's own, and the app's sheets keep
+  showing what the project says); where it is empty, a value given for
+  that field (`--field`, a fields file's values, a sheet's own value) is
+  used; with neither, the fallback as before (today's date, the
+  coordinate system's height datum, `[if_empty]` or "–").
+- **Why**: a command-line run on a line file has no project info, so a
+  `--fields` file's `project` was overwritten by the empty info and the
+  title page said "–" — the value the user gave was lost silently.
+
 ## 2026-12-13 (built: title, notes and appendix pages, O26 part 4)
 
 Roadmap O26 item 3 (first half), from **Decision (2026-11-10):** "To

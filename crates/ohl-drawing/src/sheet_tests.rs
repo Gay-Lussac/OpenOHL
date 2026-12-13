@@ -239,6 +239,75 @@ fn empty_fields_leave_no_gap() {
     assert!(bad.unwrap_err().contains("if_empty: no field \"nothing\""));
 }
 
+/// A value given for a field the project's info fills (a fields file's
+/// `project`, a sheet's own `date` …) is kept where the project's info is
+/// empty, and gives way to the info where that is given (decided
+/// 2026-12-13); with neither, the field's own fallback as before.
+#[test]
+fn given_field_values_win_over_empty_project_info() {
+    let head = "format = \"ohl-sheet-template\"\nversion = 1\n[title_block]\ncolumns = \
+                [\"*\"]\nrows = [\"30 mm\"]\n[[title_block.cell]]\nat = [0, 0]\ntext = \
+                \"P {project}|L {line}|D {date}|K {cases}|C {crs}|H {height_datum}|\"\n";
+    let mut fields = SheetFields::default();
+    for (k, v) in [
+        ("project", "Example project"),
+        ("line", "Line 7"),
+        ("cases", "case 1"),
+        ("crs", "local grid"),
+        ("height_datum", "local datum"),
+    ] {
+        fields.values.insert(k.into(), v.into());
+    }
+    fields
+        .per_sheet
+        .entry("date".into())
+        .or_default()
+        .insert(1, "2026-01-02".into());
+    let svg = |info: SheetInfo| {
+        let o = Options {
+            info,
+            fields: fields.clone(),
+            ..Options::default()
+        }
+        .with_template(template(head));
+        sheets(&main_route(&o), &o, &page_format("A3").unwrap())[0].svg()
+    };
+    // No project info (a command-line run): the given values.
+    let s = svg(SheetInfo::default());
+    assert!(
+        s.contains("P Example project|L Line 7|D 2026-01-02|K case 1|C local grid|H local datum|"),
+        "{}",
+        &s[s.find("P ").unwrap()..][..120]
+    );
+    // The project's info where given wins (it is the project's own).
+    let s = svg(SheetInfo {
+        project: "From the project".into(),
+        crs: "EPSG:2056+5728".into(),
+        ..SheetInfo::default()
+    });
+    assert!(s.contains(
+        "P From the project|L Line 7|D 2026-01-02|K case 1|C EPSG:2056+5728|H local datum|"
+    ));
+    // Neither: the fallbacks as before (the crs's datum, today, "–").
+    let o = Options {
+        info: SheetInfo {
+            crs: "EPSG:2056+5728".into(),
+            ..SheetInfo::default()
+        },
+        ..Options::default()
+    }
+    .with_template(template(head));
+    let s = sheets(&main_route(&o), &o, &page_format("A3").unwrap())[0].svg();
+    assert!(
+        s.contains(&format!(
+            "P –|L –|D {}|K –|C EPSG:2056+5728|H EPSG:5728|",
+            crate::today()
+        )),
+        "{}",
+        &s[s.find("P ").unwrap()..][..120]
+    );
+}
+
 /// `text` as an SVG holds it: escaped, but a leading `>` and a trailing
 /// `<` (the element's ends) kept.
 fn in_svg(text: &str) -> String {
@@ -1354,6 +1423,12 @@ fn title_notes_and_appendix_pages() {
         ]
     );
     let set = crate::pages::set_pages(&d, &o, &drawn);
+    // The Sheet preview's pages, made from the sheets' layout without
+    // drawing them: the export's pages exactly.
+    assert_eq!(
+        crate::pages::of_layout(&d, &o, &crate::sheet_layout(&d, &o, &page)),
+        crate::pages::set_pages(&d.shown(o.plan_half_width), &o, &drawn)
+    );
     let labels: Vec<&str> = set
         .front
         .iter()

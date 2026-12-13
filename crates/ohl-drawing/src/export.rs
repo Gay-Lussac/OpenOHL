@@ -10,6 +10,7 @@
 //! | format | one continuous drawing | sheets (`--page`) |
 //! |---|---|---|
 //! | SVG, PNG, DXF | `R.svg` … | `R-sheet-01.svg` … |
+//! | DXF R2010's images | `R-image-1.png` … | `R-sheet-01-image-1.png` … |
 //! | PDF | `R.pdf` (one page) | `R.pdf` (a page per sheet) |
 //! | DXF model space | `R-plan-model.dxf`, `R-profile-model.dxf` | the same |
 //! | CSV, XML | `R-profile.csv`, `R-profile.xml` | the same |
@@ -23,7 +24,6 @@ use std::path::{Path, PathBuf};
 
 use ohl_core::budget::Budget;
 
-use crate::model::Item;
 use crate::{Options, Page, RouteDrawing};
 
 /// An output format.
@@ -31,7 +31,7 @@ use crate::{Options, Page, RouteDrawing};
 pub enum Format {
     /// SVG sheets.
     Svg,
-    /// DXF (R12) sheets and model space.
+    /// DXF sheets and model space (R12, or R2010: [`Export::dxf`]).
     Dxf,
     /// Vector PDF, a page per sheet.
     Pdf,
@@ -70,7 +70,7 @@ impl Format {
     pub fn description(self) -> &'static str {
         match self {
             Self::Svg => "SVG sheets",
-            Self::Dxf => "DXF (R12): sheets in mm, plan and profile in model space",
+            Self::Dxf => "DXF (R12 or R2010): sheets in mm, plan and profile in model space",
             Self::Pdf => "PDF, a page per sheet",
             Self::Png => "PNG images of the sheets",
             Self::Csv => "profile numbers (CSV)",
@@ -99,6 +99,9 @@ pub struct Export {
     pub optimise: Option<crate::paper::Optimise>,
     /// Resolution of PNG images, dots per inch.
     pub dpi: f64,
+    /// The DXF version written (none: the sheet template's `[dxf]
+    /// version`, R12 when it gives none; the other plans: R12).
+    pub dxf: Option<crate::dxf::DxfVersion>,
     /// After the route's (or the plan's) name in every file name: a plan
     /// set's second drawing of a kind `-2`, its third `-3` … (empty: the
     /// names as always).
@@ -114,6 +117,12 @@ pub struct Export {
 }
 
 impl Export {
+    /// The DXF version it writes with template `t`: its own, else the
+    /// template's.
+    pub fn dxf_version(&self, t: &crate::template::SheetTemplate) -> crate::dxf::DxfVersion {
+        self.dxf.unwrap_or(t.dxf.version)
+    }
+
     /// Whether the export writes sheets (not one continuous drawing).
     pub fn paged(&self) -> bool {
         self.page.is_some() || self.optimise.is_some()
@@ -127,6 +136,7 @@ impl Default for Export {
             page: None,
             optimise: None,
             dpi: 150.0,
+            dxf: None,
             suffix: String::new(),
             name: String::new(),
             keep_pages: false,
@@ -334,46 +344,28 @@ pub fn write_route(
                 }
             }
             Format::Dxf => {
-                let mut left_out = 0;
+                let version = e.dxf_version(&o.template);
+                let mut said = DxfLeftOut::default();
                 for (k, drawing) in drawings.iter().enumerate() {
-                    let (text, images) = crate::dxf::write_counted(drawing);
-                    left_out += images;
-                    put(name(k, "dxf"), text.as_bytes(), &mut run)?;
+                    let file = name(k, "dxf");
+                    let x = crate::dxf::write_dxf(drawing, version, file_stem_of(&file));
+                    said.add(&x);
+                    for (image, bytes) in &x.images {
+                        put(image.clone(), bytes, &mut run)?;
+                    }
+                    put(file, x.text.as_bytes(), &mut run)?;
                 }
-                if left_out > 0 {
-                    written.warnings.push(format!(
-                        "DXF: {left_out} PNG/JPEG logo image(s) left out of the sheets (R12 has \
-                         no images; SVG logos are written as outlines)"
-                    ));
-                }
-                let photos = drawings
-                    .iter()
-                    .filter(|d| {
-                        d.flat()
-                            .iter()
-                            .any(|(i, _)| matches!(i, Item::Image(x) if x.pixels.is_some()))
-                    })
-                    .count();
-                if photos > 0 {
-                    written.warnings.push(format!(
-                        "DXF: the orthophoto under the plan left out of {photos} sheet(s) (R12 \
-                         has no images; the SVG, PDF and PNG hold it)"
-                    ));
-                }
+                written.warnings.extend(said.warnings());
                 if o.plan {
                     let plan = crate::plan_model(d, o);
-                    put(
-                        format!("{route}-plan-model.dxf"),
-                        crate::dxf::write(&plan).as_bytes(),
-                        &mut run,
-                    )?;
+                    let file = format!("{route}-plan-model.dxf");
+                    let x = crate::dxf::write_dxf(&plan, version, file_stem_of(&file));
+                    put(file, x.text.as_bytes(), &mut run)?;
                 }
                 let profile = crate::profile_model(d, o);
-                put(
-                    format!("{route}-profile-model.dxf"),
-                    crate::dxf::write(&profile).as_bytes(),
-                    &mut run,
-                )?;
+                let file = format!("{route}-profile-model.dxf");
+                let x = crate::dxf::write_dxf(&profile, version, file_stem_of(&file));
+                put(file, x.text.as_bytes(), &mut run)?;
             }
             Format::Pdf => {
                 let pages: Vec<&crate::model::Drawing> = drawings.iter().collect();
@@ -416,6 +408,58 @@ pub fn write_route(
         written.pages = drawings;
     }
     Ok(written)
+}
+
+/// `file` without its extension.
+fn file_stem_of(file: &str) -> &str {
+    file.rsplit_once('.').map_or(file, |(stem, _)| stem)
+}
+
+/// What the DXF files of an export left out (R12), file by file.
+#[derive(Default)]
+struct DxfLeftOut {
+    /// Files without the tables' white ground.
+    fills: usize,
+    /// PNG/JPEG logos left out.
+    logos: usize,
+    /// Files without the orthophoto.
+    photos: usize,
+}
+
+impl DxfLeftOut {
+    fn add(&mut self, x: &crate::dxf::Dxf) {
+        self.fills += usize::from(x.fills_left_out > 0);
+        self.logos += x.logos_left_out;
+        self.photos += usize::from(x.photos_left_out > 0);
+    }
+
+    /// The export's warnings about them (none: nothing left out).
+    fn warnings(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.fills > 0 {
+            out.push(format!(
+                "DXF: the tables' white ground left out of {} sheet(s) (R12 cannot fill: the plan \
+                 or profile under a table shows through it there; DXF R2010, the SVG, PDF and PNG \
+                 hold it)",
+                self.fills
+            ));
+        }
+        if self.logos > 0 {
+            out.push(format!(
+                "DXF: {} PNG/JPEG logo image(s) left out of the sheets (R12 has no images; SVG \
+                 logos are written as outlines; DXF R2010 holds them)",
+                self.logos
+            ));
+        }
+        if self.photos > 0 {
+            out.push(format!(
+                "DXF: the orthophoto under the plan left out of {} sheet(s) (R12 has no images; \
+                 DXF R2010, the SVG, PDF and PNG hold it)",
+                self.photos
+            ));
+        }
+        out
+    }
 }
 
 /// Writes the sheets of one of the other plans (the phase plan, the route
@@ -462,10 +506,18 @@ pub fn write_plan(
                 }
             }
             Format::Dxf => {
+                let version = e.dxf.unwrap_or_default();
+                let mut said = DxfLeftOut::default();
                 for s in &sheets {
                     let name = format!("{stem}-{:02}.dxf", s.number);
-                    put(name, crate::dxf::write(&s.drawing).as_bytes(), &mut run)?;
+                    let x = crate::dxf::write_dxf(&s.drawing, version, file_stem_of(&name));
+                    said.add(&x);
+                    for (image, bytes) in &x.images {
+                        put(image.clone(), bytes, &mut run)?;
+                    }
+                    put(name, x.text.as_bytes(), &mut run)?;
                 }
+                written.warnings.extend(said.warnings());
             }
             Format::Pdf => {
                 let pages: Vec<&crate::model::Drawing> =
@@ -512,6 +564,7 @@ pub fn write_one_pdf(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Drawing;
     use crate::page_format;
     use crate::tests::main_route;
 
@@ -578,6 +631,80 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(file_stem("a/b c"), "a_b_c");
         assert_eq!(Format::parse("PDF"), Some(Format::Pdf));
+    }
+
+    /// The DXF version (O26 item 6): R12 by default, the template's
+    /// `[dxf] version`, the export's own over it; in R2010 the sheets and
+    /// the model space, a PNG logo's image file written beside its sheet.
+    #[test]
+    fn dxf_versions_are_chosen() {
+        use crate::dxf::DxfVersion;
+        let mut d = Drawing::sheet(4.0, 2.0);
+        d.items
+            .push(crate::model::Item::Fill(crate::model::Fill::rect(
+                crate::model::Layer::Logo,
+                [0.0, 0.0, 4.0, 2.0],
+                crate::model::Color(0, 90, 160),
+            )));
+        let (png, _) = crate::png::render(&d, 25.4).unwrap();
+        let o = Options {
+            vertical_scale: 500.0,
+            stations: Some([100.0, 1000.0]),
+            logos: vec![crate::Logo {
+                href: format!("data:image/png;base64,{}", crate::base64(&png)),
+                width: 30.0,
+            }],
+            ..Options::default()
+        };
+        let route = main_route(&o);
+        let dir = std::env::temp_dir().join(format!("ohl-drawing-dxf-{}", std::process::id()));
+        let e = Export {
+            formats: vec![Format::Dxf],
+            page: page_format("A3"),
+            ..Default::default()
+        };
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
+        let w = write_route(&route, &o, &e, &dir, &Budget::new()).unwrap();
+        assert!(read("main-sheet-01.dxf").contains("AC1009"));
+        assert!(
+            w.warnings
+                .iter()
+                .any(|x| x.contains("PNG/JPEG logo image(s) left out")),
+            "{:?}",
+            w.warnings
+        );
+        // The template's.
+        let mut t = (*o.template).clone();
+        t.dxf.version = DxfVersion::R2010;
+        let newer = Options {
+            template: std::sync::Arc::new(t),
+            ..o.clone()
+        };
+        let w = write_route(&route, &newer, &e, &dir, &Budget::new()).unwrap();
+        for f in [
+            "main-sheet-01.dxf",
+            "main-plan-model.dxf",
+            "main-profile-model.dxf",
+        ] {
+            assert!(read(f).contains("AC1024"), "{f}");
+        }
+        assert!(
+            w.warnings.iter().all(|x| !x.starts_with("DXF")),
+            "{:?}",
+            w.warnings
+        );
+        let image = dir.join("main-sheet-01-image-1.png");
+        assert_eq!(std::fs::read(&image).unwrap(), png);
+        assert!(w.files.contains(&image));
+        assert!(read("main-sheet-01.dxf").contains("main-sheet-01-image-1.png"));
+        // The export's own over the template's.
+        let older = Export {
+            dxf: Some(DxfVersion::R12),
+            ..e.clone()
+        };
+        write_route(&route, &newer, &older, &dir, &Budget::new()).unwrap();
+        assert!(read("main-sheet-01.dxf").contains("AC1009"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A plan set's one PDF (decided 2026-10-25): the pages of two drawings

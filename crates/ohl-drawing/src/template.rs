@@ -1694,6 +1694,18 @@ fn materials_size() -> Mm {
     Mm(1.8)
 }
 
+/// `[dxf]`: the DXF files written of the sheets (roadmap O26 item 6;
+/// [`crate::dxf`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DxfSpec {
+    /// The version: `"R12"` (default) or `"R2010"` (line weights, true
+    /// colours, fills, images beside the file). The export window and
+    /// `ohl drawing --dxf-version` may choose another.
+    #[serde(default)]
+    pub version: crate::dxf::DxfVersion,
+}
+
 /// The pages of a set of sheets besides the plan and profile sheets
 /// (`[set_pages]`; roadmap O26 item 3, [`crate::pages`]): a title page
 /// with the drawing list, notes pages, the appendix — the house style
@@ -1965,6 +1977,9 @@ pub struct SheetTemplate {
     /// The title, notes and appendix pages of a set of sheets.
     #[serde(default)]
     pub set_pages: SetPagesSpec,
+    /// The DXF files' version.
+    #[serde(default)]
+    pub dxf: DxfSpec,
     /// Free texts.
     #[serde(default, rename = "note")]
     pub notes: Vec<NoteSpec>,

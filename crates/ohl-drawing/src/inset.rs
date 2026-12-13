@@ -26,8 +26,10 @@
 //!   source that cannot be read says why ("NOT AVAILABLE"); both are in
 //!   the sheet's warnings too.
 //!
-//! The table is framed down to its last row; the rectangle placed is the
-//! room it may take. Columns get their widths from their widest text over
+//! The table is framed down to its last row, on a white ground (a filled
+//! rectangle under it: the plan's grid, wires or photo under a table do
+//! not show through; DXF R12 cannot fill and says so); the rectangle
+//! placed is the room it may take. Columns get their widths from their widest text over
 //! every row (the same on each continued sheet), scaled to the room; a
 //! text still too wide is made smaller, then shortened with "…".
 
@@ -37,12 +39,21 @@ use ohl_document::Table;
 
 use crate::annotation::{Shape, SheetAnnotation, SheetPlace, Source};
 use crate::furniture::fit_line;
-use crate::model::{Anchor, Color, Item, Layer, Path, Pen, Text};
+use crate::model::{Anchor, Color, Fill, Item, Layer, Path, Pen, Text};
 use crate::template::SheetTemplate;
 
 /// The colour of what a table says about itself (out of date, not
 /// available, rows left out).
 pub const WARN_COLOR: Color = Color(0xcc, 0x00, 0x00);
+
+/// The colour of a table's ground.
+pub const GROUND: Color = Color(255, 255, 255);
+
+/// The white ground under a table framed by `r` (left, top, width,
+/// height), put under the items drawn from `start` on.
+fn ground(items: &mut Vec<Item>, start: usize, r: [f64; 4]) {
+    items.insert(start, Item::Fill(Fill::rect(Layer::Tables, r, GROUND)));
+}
 
 /// A row's height for text size `s`, mm.
 pub(crate) fn row_height(s: f64) -> f64 {
@@ -229,6 +240,7 @@ pub(crate) fn draw(
                     continue;
                 }
                 let lines = wrapped(&format!("NOT AVAILABLE: {why}"), s, width - 4.0);
+                let start = items.len();
                 let mut y = b[1];
                 text(
                     items,
@@ -253,6 +265,7 @@ pub(crate) fn draw(
                     y += rh;
                 }
                 items.push(frame([b[0], b[1], width, y - b[1]], &pen));
+                ground(items, start, [b[0], b[1], width, y - b[1]]);
                 if say {
                     warnings.push(format!("table {} ({name}) not available: {why}", a.id));
                 }
@@ -477,6 +490,7 @@ fn draw_one(
     let [x0, y0, width] = at;
     let rh = row_height(s);
     let base = |y: f64| y + rh / 2.0 + 0.36 * s;
+    let start = items.len();
     let mut y = y0;
     text(items, [x0 + 1.0, base(y)], s, title, true, color, width);
     y += rh;
@@ -545,6 +559,7 @@ fn draw_one(
         items.push(rule([x, head], [x, rows_end], pen));
     }
     items.push(frame([x0, y0, width, y - y0], pen));
+    ground(items, start, [x0, y0, width, y - y0]);
 }
 
 /// One cell: its text in `at` = (left, baseline, width), at the left or,

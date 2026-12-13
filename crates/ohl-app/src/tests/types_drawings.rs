@@ -1689,3 +1689,43 @@ fn provisional_bolts_hold_a_type_at_level_3_in_the_picker() {
     assert_eq!(row.level, 4);
     assert!(row.lacks.is_empty(), "{:?}", row.lacks);
 }
+
+/// The DXF version (O26 item 6): the template's (R12 in the built-in
+/// one) unless the window chooses another; kept with the drawing
+/// settings, none in settings saved before it.
+#[test]
+fn the_dxf_version_is_chosen_in_the_window() {
+    use crate::drawings::{DrawingSettings, DrawingsWindow, Input};
+    use ohl_drawing::dxf::DxfVersion;
+    let m = synthetic_project("dxf-version");
+    let dir = std::env::temp_dir().join(format!("ohl-app-dxf-version-{}", std::process::id()));
+    let mut w = DrawingsWindow {
+        route: Some(0),
+        formats: vec![ohl_drawing::export::Format::Dxf],
+        out: Some(dir.clone()),
+        ..DrawingsWindow::default()
+    };
+    assert_eq!(w.dxf_version, None);
+    let input = Input::new(&m, 0, &w).unwrap();
+    assert_eq!(input.export.dxf, Some(DxfVersion::R12));
+    w.dxf_version = Some(DxfVersion::R2010);
+    let input = Input::new(&m, 0, &w).unwrap();
+    assert_eq!(input.export.dxf, Some(DxfVersion::R2010));
+    let report = crate::drawings::run(&input, &|_, _| {}).unwrap();
+    assert!(report.contains("files written"), "{report}");
+    let dxf = std::fs::read_to_string(dir.join("main-sheet-01.dxf")).unwrap();
+    assert!(dxf.contains("$ACADVER\n  1\nAC1024"));
+    let _ = std::fs::remove_dir_all(&dir);
+    // Kept with the settings; older settings: the template's.
+    let text = serde_json::to_string(&DrawingSettings::of(&w, false)).unwrap();
+    assert!(text.contains("\"dxf_version\":\"R2010\""), "{text}");
+    let back: DrawingSettings = serde_json::from_str(&text).unwrap();
+    let mut again = DrawingsWindow::default();
+    back.apply(&mut again);
+    assert_eq!(again.dxf_version, Some(DxfVersion::R2010));
+    let old = serde_json::to_string(&DrawingSettings::default()).unwrap();
+    assert!(!old.contains("dxf_version"), "{old}");
+    let back: DrawingSettings = serde_json::from_str(&old).unwrap();
+    back.apply(&mut again);
+    assert_eq!(again.dxf_version, None);
+}

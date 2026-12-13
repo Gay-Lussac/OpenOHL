@@ -9,7 +9,7 @@
 //! once the line changes after it was saved.
 
 use super::ground_windows::harness;
-use super::sheet_annotations::{preview, put_shape};
+use super::sheet_annotations::{preview, put_shape, until};
 use super::*;
 
 use ohl_drawing::annotation::Shape;
@@ -121,4 +121,77 @@ fn tables_placed_on_the_preview_follow_the_line() {
             .any(|w| w.contains("out of date: changed since:") && w.contains("structure")),
         "{w:?}"
     );
+}
+
+/// The set's title page, notes and appendix in the Sheet preview (part 4's
+/// question 3): listed before and after the sheets in its picker, each
+/// drawn when chosen as the export writes it; a sheet chosen again shows
+/// the sheet.
+#[test]
+fn the_sets_other_pages_are_in_the_preview() {
+    let mut h = harness(synthetic_project("sheet-set-pages"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.drawings.open();
+        r.drawings.window.as_mut().unwrap().sheet.fields.pages =
+            ohl_drawing::template::SetPagesChoice {
+                title_page: Some(true),
+                notes: "Heights above the datum named in the title block.".into(),
+                appendix: vec!["heights".into()],
+            };
+    }
+    preview(&mut h);
+    let listed = |h: &mut egui_kittest::Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.drawings.sheet_previewed_pages().unwrap()
+    };
+    let ((front, back), shown) = listed(&mut h);
+    let labels: Vec<&str> = front.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(labels, ["0", "0.1"], "{front:?}");
+    assert_eq!(front[0].1, "title page and drawing list");
+    assert_eq!(
+        back.first().map(|(l, _)| l.as_str()),
+        Some("A1"),
+        "{back:?}"
+    );
+    assert_eq!(shown, None);
+    // The appendix's first page chosen: drawn in place of the sheet.
+    let show = |h: &mut egui_kittest::Harness<'_, App>, page: Option<&str>| {
+        {
+            let r = h.state_mut().ready().unwrap();
+            r.drawings.window.as_mut().unwrap().preview_page = page.map(String::from);
+        }
+        let want = page.map(String::from);
+        until(h, move |r| {
+            !r.drawings.sheet_drawing()
+                && r.drawings
+                    .sheet_previewed_pages()
+                    .is_some_and(|(_, p)| p == want)
+        });
+    };
+    show(&mut h, Some("A1"));
+    let r = h.state_mut().ready().unwrap();
+    assert!(
+        r.drawings.sheet_place().is_none(),
+        "no plan or profile on A1"
+    );
+    show(&mut h, Some("0"));
+    // Back to the sheet: its plan and profile again.
+    show(&mut h, None);
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.drawings.sheet_place().is_some());
+    // A page the set does not have (the title page switched off): the
+    // sheet.
+    {
+        let r = h.state_mut().ready().unwrap();
+        let w = r.drawings.window.as_mut().unwrap();
+        w.sheet.fields.pages.title_page = Some(false);
+        w.preview_page = Some("0".into());
+    }
+    until(&mut h, |r| {
+        !r.drawings.sheet_drawing()
+            && r.drawings
+                .sheet_previewed_pages()
+                .is_some_and(|((f, _), p)| p.is_none() && f.iter().all(|(l, _)| l != "0"))
+    });
 }

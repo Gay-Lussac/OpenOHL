@@ -1586,6 +1586,7 @@ fn the_ground_is_seen_on_every_sheet() {
                         Item::Path(p) => p.points.clone(),
                         Item::Text(t) => vec![t.at],
                         Item::Circle(c) => vec![c.centre],
+                        Item::Fill(f) => f.points.clone(),
                         Item::Image(i) => vec![i.at],
                         Item::Clip(_) => Vec::new(),
                     };
@@ -1816,6 +1817,7 @@ fn the_example_template_draws_every_option() {
                 Item::Path(p) => p.layer == layer,
                 Item::Text(t) => t.layer == layer,
                 Item::Circle(c) => c.layer == layer,
+                Item::Fill(f) => f.layer == layer,
                 Item::Image(i) => i.layer == layer,
                 Item::Clip(_) => false,
             })
