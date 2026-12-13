@@ -468,7 +468,7 @@ impl StructureApp {
         };
         ui.heading(format!("Wire point {label}"));
         let revision = self.file.as_ref().map_or(0, StructureFile::revision);
-        let g = self.geometry_of(t, revision, None);
+        let g = self.geometry_of(t, revision, None, Default::default());
         let Some(f) = &mut self.file else {
             return;
         };

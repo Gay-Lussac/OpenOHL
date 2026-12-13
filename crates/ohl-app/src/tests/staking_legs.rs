@@ -4,7 +4,8 @@
 
 //! Tests: a leg extension per leg (roadmap O30.4, decided 2026-12-13) —
 //! the Staking table's Extensions tab choosing each leg on its own and
-//! **Apply the extension chosen** (one undoable edit), Properties' legs.
+//! **Apply the extension chosen** (one undoable edit), Properties' legs,
+//! the 3D body drawn with the legs chosen.
 
 use ohl_construction::legs::{LegOptions, Verdict};
 
@@ -51,17 +52,26 @@ fn legs_project(name: &str) -> model::Model {
     )
 }
 
+/// The lowest point of the members structure `id` is drawn with.
+fn lowest_drawn(m: &model::Model, id: &str) -> f64 {
+    crate::scene::placed_members(&m.bodies, m.line.structure(id).unwrap())
+        .iter()
+        .flat_map(|(_, p)| p.iter().map(|q| q[2]))
+        .fold(f64::INFINITY, f64::min)
+}
+
 /// Staking table › Extensions: with the reveals 0.15 to 0.35 m, T4's legs
 /// are chosen one by one from type-02's set (its highest foot lowered),
 /// T2 kept. **Apply the extension chosen** waits for a row; T4's applied
 /// as one edit (the line's T4 takes the legs, the window says the
-/// structure checks are run again, a run then keeps them); Edit › Undo
-/// gives the project's line back byte for
+/// structure checks are run again, the 3D body is drawn with them, a run
+/// then keeps them); Edit › Undo gives the project's line back byte for
 /// byte. With OHL_RENDER_PNG: the tab with the edit applied, for the docs.
 #[test]
 fn the_extension_chosen_is_applied_as_one_edit() {
     let model = legs_project("apply-legs");
     let before = model.stored_line().unwrap().to_json();
+    let drawn_before = lowest_drawn(&model, "T4");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -114,6 +124,17 @@ fn the_extension_chosen_is_applied_as_one_edit() {
         let t4 = r.model.stored_line().unwrap().structure("T4").unwrap();
         assert_eq!(t4.legs, chosen.legs);
         assert_eq!(t4.extension, chosen.extension);
+        // Drawn with its legs: the lowered foot lower than the type's.
+        let lower = chosen
+            .legs
+            .values()
+            .map(|n| if n == "+0.2" { 0.2 } else { 0.1 })
+            .fold(0.0, f64::max);
+        let now = lowest_drawn(&r.model, "T4");
+        assert!(
+            (drawn_before - now - lower).abs() < 1e-6,
+            "{drawn_before} {now} {lower}"
+        );
     }
     harness
         .query_by_label_contains("Run the structure checks again")
@@ -143,10 +164,12 @@ fn the_extension_chosen_is_applied_as_one_edit() {
         let path = std::path::PathBuf::from(dir).join("staking-apply.png");
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
     }
-    // Undone: the project's line as before, byte for byte.
+    // Undone: the project's line as before, byte for byte; drawn as the
+    // type again.
     let r = harness.state_mut().ready().unwrap();
     assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
     assert_eq!(r.model.stored_line().unwrap().to_json(), before);
+    assert!((lowest_drawn(&r.model, "T4") - drawn_before).abs() < 1e-9);
 }
 
 /// Properties of T4 (type-02 has a set of leg extensions): a row per leg

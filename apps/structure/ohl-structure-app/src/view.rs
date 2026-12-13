@@ -1311,7 +1311,8 @@ pub fn scene_for_tests(
 
 /// The solid `m` still fits the member drawn from `a` to `b`: its work
 /// points where the member's ends are (within 1 mm; else the file has
-/// moved them since, or an extension is shown).
+/// moved them since, an extension is shown, or a leg is lowered by a leg
+/// extension chosen in the line).
 fn fits(m: &ohl_structure_link::MemberSolid, a: [f64; 3], b: [f64; 3]) -> bool {
     let near = |p: [f64; 3], q: [f64; 3]| (0..3).all(|k| (p[k] - q[k]).abs() <= 1e-3);
     near(m.work[0], a) && near(m.work[1], b)
@@ -1338,8 +1339,9 @@ fn member_words(g: &Geometry, solids: &[ohl_structure_link::MemberSolid], id: &s
         ),
         None if *section => format!(
             "{id}: drawn as its work line (a stick) — its profile is not placed: Display \
-             options › Profiles as placed off, below level 3, an extension shown, or the joint \
-             details still being worked out"
+             options › Profiles as placed off, below level 3, an extension shown, its leg \
+             lowered by a leg extension chosen in the line, or the joint details still being \
+             worked out"
         ),
         None => format!("{id}: no cross-section — drawn as its work line (a stick)"),
     }

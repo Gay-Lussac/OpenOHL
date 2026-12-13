@@ -493,11 +493,11 @@ pub fn frame(r: &mut crate::app::Ready, ctx: &egui::Context) {
                             let Some(st) = r.model.line.structure(id) else {
                                 continue;
                             };
-                            let Some(b) = st
-                                .structure_type
-                                .as_deref()
-                                .and_then(|t| r.model.bodies.get(t, st.extension.as_deref()))
-                            else {
+                            let Some(b) = st.structure_type.as_deref().and_then(|t| {
+                                r.model
+                                    .bodies
+                                    .get_placed(t, st.extension.as_deref(), &st.legs)
+                            }) else {
                                 continue;
                             };
                             placed.insert(id.clone(), b.deflected(d));

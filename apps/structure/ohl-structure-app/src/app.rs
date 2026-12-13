@@ -14,8 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui;
 use eframe::egui_wgpu;
 use ohl_structure_edit::{
-    Geometry, Handle, Missing, Need, Place, Removal, StructureFile, geometry_with, missing,
-    next_level_of,
+    Geometry, Handle, Missing, Need, Place, Removal, StructureFile, missing, next_level_of,
 };
 use ohl_structure_loads::PlacedValues;
 use ohl_structures::InsulatorLibrary;
@@ -75,7 +74,7 @@ pub enum Sheet {
 
 /// What a geometry is kept for: the file's revision, the libraries'
 /// stamp, the extension shown.
-type GeometryKey = (u64, u64, Option<String>);
+type GeometryKey = (u64, u64, Option<String>, ohl_structures::LegChoice);
 
 /// What the list of what the next level lacks is kept for: the file's
 /// revision, the level.
@@ -152,8 +151,8 @@ pub struct StructureApp {
     /// Changes when the libraries are read again (what is kept from them
     /// is worked out again).
     pub(crate) libs_stamp: u64,
-    /// The geometry of the file's revision, the libraries' stamp and the
-    /// extension shown (worked out again when one changes, not every
+    /// The geometry of the file's revision, the libraries' stamp, the
+    /// extension shown and the placed structure's legs (worked out again when one changes, not every
     /// frame: a large lattice took tens of ms).
     geometry: Option<(GeometryKey, std::sync::Arc<Geometry>)>,
     /// What the next level lacks, for the file's revision and that level.
@@ -1359,22 +1358,39 @@ impl StructureApp {
         }
     }
 
+    /// The legs the placed structure opened from the line chooses one by
+    /// one (empty: none, or not opened from the line).
+    pub(crate) fn placed_legs(&self) -> ohl_structures::LegChoice {
+        self.loads
+            .info
+            .as_ref()
+            .map(|i| i.legs.clone())
+            .unwrap_or_default()
+    }
+
     /// The geometry of structure `t` (the file's at `revision`), standing
-    /// on extension `shown`: kept until one of them or the libraries
-    /// change.
+    /// on extension `shown` with legs `legs` chosen one by one (a placed
+    /// structure's, from the line; empty: the type's): kept until one of
+    /// them or the libraries change.
     pub(crate) fn geometry_of(
         &mut self,
         t: &ohl_structures::StructureType,
         revision: u64,
         shown: Option<String>,
+        legs: ohl_structures::LegChoice,
     ) -> std::sync::Arc<Geometry> {
-        let key = (revision, self.libs_stamp, shown);
+        let key = (revision, self.libs_stamp, shown, legs);
         if let Some((k, g)) = &self.geometry
             && *k == key
         {
             return std::sync::Arc::clone(g);
         }
-        let g = std::sync::Arc::new(geometry_with(t, &self.insulators, key.2.as_deref()));
+        let g = std::sync::Arc::new(ohl_structure_edit::geometry::geometry_placed(
+            t,
+            &self.insulators,
+            key.2.as_deref(),
+            &key.3,
+        ));
         self.geometry = Some((key, std::sync::Arc::clone(&g)));
         g
     }
@@ -1388,7 +1404,16 @@ impl StructureApp {
         let t = f.structure_arc();
         let shown = self.ext.shown.clone().filter(|n| t.extension(n).is_some());
         let revision = f.revision();
-        let g = self.geometry_of(&t, revision, shown.clone());
+        // A placed structure's legs chosen one by one (from the line): drawn
+        // as its Results solve them (decided 2026-12-13).
+        let legs = self.placed_legs();
+        let legs_stamp = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            legs.hash(&mut h);
+            h.finish()
+        };
+        let g = self.geometry_of(&t, revision, shown.clone(), legs);
         // The members' steel as the joint details place it, and their
         // colours by usage with results shown.
         let solids = self.member_solids(ui.ctx());
@@ -1434,7 +1459,9 @@ impl StructureApp {
                 ^ (u64::from(self.joint_colors) << 2)
                 ^ (u64::from(self.clash_colors) << 63)
                 ^ (self.libs_stamp << 3),
-            self.body.preview_stamp() ^ shown.as_ref().map_or(0, |n| n.len() + 1),
+            self.body.preview_stamp()
+                ^ shown.as_ref().map_or(0, |n| n.len() + 1)
+                ^ (legs_stamp as usize),
             usage_key,
         );
         if self.drawn.as_ref() != Some(&key) {

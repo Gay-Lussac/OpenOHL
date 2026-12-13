@@ -28,14 +28,21 @@
 //!
 //! The geometry is made once per type and extension ([`Bodies::load`]) and
 //! only moved to each placed structure ([`DrawnBody::placed_lines`],
-//! [`DrawnBody::placed_triangles`]): structures of one type share it.
+//! [`DrawnBody::placed_triangles`]): structures of one type share it. A
+//! placed structure choosing its legs one by one from its type's set of
+//! leg extensions (decided 2026-12-13) has its body made with them
+//! ([`Bodies::with_legs`], [`Bodies::get_placed`]): the stick
+//! ([`StructureType::stick_parts_legs`]) and the members' solids from the
+//! type's model with those legs ([`Model::load_placed`]); a type whose
+//! model is a separate `.ohlfe` file has no legs in it: its members drawn
+//! as that model has them (its analysis says the legs are not modelled).
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
 use ohl_sections::{SectionLibrary, Shape};
 use ohl_structures::structures::to_global;
-use ohl_structures::{PoleRef, PoleWall, StructureLibrary, StructureType};
+use ohl_structures::{LegChoice, PoleRef, PoleWall, StructureLibrary, StructureType};
 
 use crate::model::{Member, Model, cross, norm, sub};
 
@@ -129,9 +136,21 @@ impl DrawnBody {
     /// extension, when it has one); none when `t` is at level 1 (no
     /// member, no 3D body, no model with members).
     pub fn of(t: &StructureType, extension: Option<&str>, model: Option<&Model>) -> Option<Self> {
+        Self::of_legs(t, extension, &LegChoice::new(), model)
+    }
+
+    /// [`DrawnBody::of`] with each leg's own leg extension `legs` (a
+    /// placed structure's; [`StructureType::stick_parts_legs`]), `model`
+    /// made with them; empty: the same as [`DrawnBody::of`].
+    pub fn of_legs(
+        t: &StructureType,
+        extension: Option<&str>,
+        legs: &LegChoice,
+        model: Option<&Model>,
+    ) -> Option<Self> {
         let mut members: Vec<DrawnMember> = Vec::new();
         if !t.members.is_empty() || !t.body.is_empty() {
-            for (id, points) in t.stick_parts(extension).ok()? {
+            for (id, points) in t.stick_parts_legs(extension, legs).ok()? {
                 let solid = match (&id, model) {
                     (Some(id), Some(m)) => solid(m, id, &points),
                     _ => Vec::new(),
@@ -798,10 +817,17 @@ pub fn ring(d: f64, sides: Option<u32>) -> Vec<[f64; 2]> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bodies {
     bodies: BTreeMap<(String, Option<String>), DrawnBody>,
+    /// Bodies with legs chosen one by one, by type, extension and legs
+    /// ([`Bodies::with_legs`]).
+    legged: BTreeMap<LegKey, DrawnBody>,
     /// Placed structures drawn with a body of their own (deflected: the
     /// line's reference state, [`Bodies::with_placed`]), by structure id.
     placed: BTreeMap<String, DrawnBody>,
 }
+
+/// A type, an extension and legs chosen one by one: what a placed
+/// structure's body is made with.
+pub type LegKey = (String, Option<String>, LegChoice);
 
 impl Bodies {
     /// The bodies of every type of `types` at level 2 or 3, as written and
@@ -817,17 +843,7 @@ impl Bodies {
         for t in types.iter() {
             let path = types.path(&t.id);
             let pole = PoleOutline::of(t, path.and_then(|p| p.parent()), sections);
-            let read = |extension: Option<&str>| -> Option<Model> {
-                let path = path?;
-                if let Some(file) = &t.model {
-                    let dir = path.parent()?;
-                    return Model::load_with(&dir.join(file), sections).ok();
-                }
-                if !t.members_designed() {
-                    return None;
-                }
-                Model::load_extended(path, sections, extension).ok()
-            };
+            let read = |extension: Option<&str>| read_model(types, t, sections, extension, None);
             let base = read(None);
             out.add(t, None, base.as_ref(), pole.as_ref());
             for e in &t.extensions {
@@ -866,6 +882,81 @@ impl Bodies {
         }
     }
 
+    /// These bodies with those of `wanted` too (type, extension, legs
+    /// chosen one by one: the line's structures choosing legs), the members'
+    /// profiles from `sections`: those already made kept, the others made
+    /// (the type's model read with the legs), those not wanted any more
+    /// left out. A combination the type refuses has none (the structure is
+    /// drawn as its type).
+    ///
+    /// Expected cost: reading the type's model once per new combination (a
+    /// few milliseconds for a lattice tower); nothing for a line without
+    /// legs chosen.
+    pub fn with_legs<'a>(
+        &self,
+        types: &StructureLibrary,
+        sections: &SectionLibrary,
+        wanted: impl IntoIterator<Item = &'a LegKey>,
+    ) -> Self {
+        let mut legged = BTreeMap::new();
+        for key in wanted {
+            if key.2.is_empty() || legged.contains_key(key) {
+                continue;
+            }
+            if let Some(b) = self.legged.get(key) {
+                legged.insert(key.clone(), b.clone());
+                continue;
+            }
+            let Some(t) = types.get(&key.0) else {
+                continue;
+            };
+            let ext = key.1.as_deref();
+            let model = read_model(types, t, sections, ext, Some(&key.2));
+            let pole = self.get(&key.0, ext).and_then(|b| b.pole.clone());
+            if let Some(mut b) = DrawnBody::of_legs(t, ext, &key.2, model.as_ref()) {
+                b.pole = pole;
+                legged.insert(key.clone(), b);
+            }
+        }
+        Self {
+            bodies: self.bodies.clone(),
+            legged,
+            placed: self.placed.clone(),
+        }
+    }
+
+    /// Whether the bodies with legs chosen are those of `wanted` exactly
+    /// (nothing to make again, [`Bodies::with_legs`]).
+    pub fn has_legs_of<'a>(&self, wanted: impl IntoIterator<Item = &'a LegKey>) -> bool {
+        let mut n = 0;
+        for k in wanted {
+            if !self.legged.contains_key(k) {
+                return false;
+            }
+            n += 1;
+        }
+        n == self.legged.len()
+    }
+
+    /// The body a placed structure of type `id` on `extension` with legs
+    /// `legs` chosen one by one is drawn with ([`Bodies::with_legs`]);
+    /// without legs, or without its body made, [`Bodies::get`].
+    pub fn get_placed(
+        &self,
+        id: &str,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Option<&DrawnBody> {
+        if !legs.is_empty()
+            && let Some(b) =
+                self.legged
+                    .get(&(id.to_owned(), extension.map(str::to_owned), legs.clone()))
+        {
+            return Some(b);
+        }
+        self.get(id, extension)
+    }
+
     /// The body of type `id` on `extension` (none: as written); none at
     /// level 1.
     pub fn get(&self, id: &str, extension: Option<&str>) -> Option<&DrawnBody> {
@@ -884,6 +975,7 @@ impl Bodies {
     pub fn with_placed(&self, placed: BTreeMap<String, DrawnBody>) -> Self {
         Self {
             bodies: self.bodies.clone(),
+            legged: self.legged.clone(),
             placed,
         }
     }
@@ -900,6 +992,31 @@ impl Bodies {
     }
 }
 
+/// The model type `t` of `types` is drawn with on `extension` with legs
+/// `legs` (none: the type's own): its separate `.ohlfe` file as written
+/// (it has neither), else its own file when its members are designed;
+/// none when it does not read.
+fn read_model(
+    types: &StructureLibrary,
+    t: &StructureType,
+    sections: &SectionLibrary,
+    extension: Option<&str>,
+    legs: Option<&LegChoice>,
+) -> Option<Model> {
+    let path = types.path(&t.id)?;
+    if let Some(file) = &t.model {
+        let dir = path.parent()?;
+        return Model::load_with(&dir.join(file), sections).ok();
+    }
+    if !t.members_designed() {
+        return None;
+    }
+    match legs {
+        Some(l) => Model::load_placed(path, sections, None, extension, l).ok(),
+        None => Model::load_extended(path, sections, extension).ok(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -912,6 +1029,51 @@ mod tests {
             StructureLibrary::load_dir(&root.join("examples/synthetic-line/Structures")).unwrap();
         let sections = SectionLibrary::load(&root.join("libraries/sections")).unwrap();
         (types, sections)
+    }
+
+    /// A placed structure choosing its legs one by one (decided
+    /// 2026-12-13): type-02 with leg A 1 m longer is drawn with the stick
+    /// the line is resolved with for it — that leg's foot 1 m lower, every
+    /// other line as the type's; without legs, the type's body; made once
+    /// per combination, and none kept when no structure wants it any more.
+    #[test]
+    fn a_placed_structure_is_drawn_with_its_legs() {
+        let (types, sections) = example();
+        let bodies = Bodies::load(&types, &sections);
+        let t = types.get("type-02").unwrap();
+        let legs: LegChoice = [("A".to_owned(), "+1.0".to_owned())].into();
+        let key: LegKey = ("type-02".into(), None, legs.clone());
+        assert!(bodies.has_legs_of([]));
+        assert!(!bodies.has_legs_of([&key]));
+        let with = bodies.with_legs(&types, &sections, [&key]);
+        assert!(with.has_legs_of([&key]));
+        let plain = with.get("type-02", None).unwrap();
+        assert_eq!(
+            with.get_placed("type-02", None, &LegChoice::new()),
+            Some(plain)
+        );
+        let b = with.get_placed("type-02", None, &legs).unwrap();
+        let stick = t.stick_parts_legs(None, &legs).unwrap();
+        let lines: Vec<_> = b.members.iter().map(|m| m.points.clone()).collect();
+        assert_eq!(lines, stick.into_iter().map(|p| p.1).collect::<Vec<_>>());
+        let lowest = |b: &DrawnBody| {
+            b.members
+                .iter()
+                .flat_map(|m| m.points.iter().map(|p| p[2]))
+                .fold(f64::INFINITY, f64::min)
+        };
+        assert!((lowest(plain) - lowest(b) - 1.0).abs() < 1e-9);
+        let moved = plain
+            .members
+            .iter()
+            .zip(&b.members)
+            .filter(|(a, b)| a.points != b.points)
+            .count();
+        assert!((1..=4).contains(&moved), "{moved}");
+        // No structure wants them any more: none kept.
+        let none = with.with_legs(&types, &sections, []);
+        assert!(none.has_legs_of([]));
+        assert_eq!(none.get_placed("type-02", None, &legs), Some(plain));
     }
 
     #[test]

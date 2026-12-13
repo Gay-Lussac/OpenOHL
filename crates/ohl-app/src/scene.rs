@@ -281,7 +281,11 @@ pub fn drawn_body<'a>(
     if let Some(b) = bodies.placed(&st.id) {
         return Some(b);
     }
-    bodies.get(st.structure_type.as_deref()?, st.extension.as_deref())
+    bodies.get_placed(
+        st.structure_type.as_deref()?,
+        st.extension.as_deref(),
+        &st.legs,
+    )
 }
 
 /// The members of a structure as placed (levels 2 and 3), each with its

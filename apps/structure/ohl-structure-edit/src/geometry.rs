@@ -145,9 +145,24 @@ pub fn geometry_with(
     insulators: &InsulatorLibrary,
     extension: Option<&str>,
 ) -> Geometry {
+    geometry_placed(t, insulators, extension, &ohl_structures::LegChoice::new())
+}
+
+/// The same for a placed structure choosing its legs one by one (`legs`,
+/// from the line; decided 2026-12-13): each chosen leg lowered along its
+/// leg member as the finite-element model of the placed structure has it
+/// ([`StructureType::extended_legs`]); legs that do not resolve show the
+/// structure on its extension without them.
+pub fn geometry_placed(
+    t: &StructureType,
+    insulators: &InsulatorLibrary,
+    extension: Option<&str>,
+    legs: &ohl_structures::LegChoice,
+) -> Geometry {
     let si = |p: &[ohl_core::units::Length; 3]| p.map(|v| v.si());
     let body = t
-        .extended(extension)
+        .extended_legs(extension, legs)
+        .or_else(|_| t.extended(extension))
         .or_else(|_| t.extended(None))
         .expect("the body as written");
     let mut g = Geometry {
