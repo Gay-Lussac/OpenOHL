@@ -38,6 +38,7 @@ mod network_library_run;
 mod network_offline_run;
 mod network_rights_run;
 mod network_run;
+mod parts_run;
 mod pointcloud_dedup;
 mod project;
 mod reference_run;
@@ -106,6 +107,11 @@ enum Command {
     Line(Box<LineArgs>),
     /// Bill of materials of a line, priced with a cost file (.ohlcost).
     Bom(Box<cost_run::BomArgs>),
+    /// Bill of parts of a line from a parts library (.ohlparts): per part
+    /// over the line, a route or chosen structures, each row traceable to
+    /// its structure, type or insulator assembly; CSV and an exchange file
+    /// (JSON).
+    Parts(Box<parts_run::PartsArgs>),
     /// Optimum structure spotting along a route: the least-cost structures
     /// (types, extensions, positions) keeping the ground clearance.
     Spot(Box<cost_run::SpotArgs>),
@@ -1435,6 +1441,7 @@ fn main() -> ExitCode {
         },
         Some(Command::SafetyVolume(args)) => report(safety_run::run(*args)),
         Some(Command::Bom(args)) => report(cost_run::bom(&args)),
+        Some(Command::Parts(args)) => report(parts_run::parts(&args)),
         Some(Command::Spot(args)) => report(cost_run::spot(&args)),
         Some(Command::Staking(args)) => report(staking_run::run(&args)),
         Some(Command::Stringing(args)) => report(stringing_run::run(&args)),

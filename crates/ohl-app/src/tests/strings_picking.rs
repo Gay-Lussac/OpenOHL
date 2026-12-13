@@ -628,7 +628,7 @@ pub(super) fn with_weight(h: &mut Harness<'_, App>) {
 #[test]
 fn a_new_string_is_labelled_from_the_library() {
     use crate::tools::Tool;
-    let model = synthetic_project("string-library");
+    let model = synthetic_project("string-picking-library");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 1000.0))
         .build_eframe(|_| App::with_model(model, None));

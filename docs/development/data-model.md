@@ -1453,7 +1453,7 @@ references that `Line::resolve` / validation report.
 
 One directory per kind; TOML with units in the values. Each item has an
 `id` of letters, digits, `-`, `_` and `.`. The app's library editors
-(`crates/ohl-app/src/library.rs`, `LibraryKind`) cover the first five.
+(`crates/ohl-app/src/library.rs`, `LibraryKind`) cover the first five and the parts library (`LibraryKind::Parts`, 2026-12-13).
 
 | Kind (`LibraryKind`) | Extension | Format id | Items per file | Rust type | Guide |
 |---|---|---|---|---|---|
@@ -1467,6 +1467,7 @@ One directory per kind; TOML with units in the values. Each item has an
 | (structure application; not a library kind yet) | `.ohlslc` | `ohl-structure-load-cases` | several (`[[load_case]]`) | `ohl_structure_loads::LoadCaseRecipe` | [Structure load cases](../user-guide/structure-load-cases.md) |
 | (structure application: typed loads; project kind `loads`, beside the structure types) | `*.loads.csv` | CSV, the load table's columns | typed rows (`Override`) of one structure type or one placed structure | `ohl_structure_loads::LoadTable` | [Structure load cases](../user-guide/structure-load-cases.md#the-load-table) |
 | (line application → structure application, derived, not kept) | `*.line-values.json` | `ohl-structure-line-values` (JSON) | one placed structure | `ohl_structure_loads::PlacedValues` | [Structure application](../user-guide/structure-app.md#started-for-a-placed-structure) |
+| `Parts` (2026-12-13, roadmap O31; project kind `parts`; example `examples/synthetic-line/parts.ohlparts`, never copied into a project) | `.ohlparts` | `ohl-parts` (version 1) | several lists (`[[part]]`, `[[assembly]]`, `[[structure_type]]`, `[[insulator]]`) | `ohl_bom::parts::{PartsFile, Part, Assembly, TypeParts, InsulatorParts, PartsLibrary}` | [The parts library](../user-guide/library-editors.md#the-parts-library) |
 
 **Wire library version 2** (decided 2026-10-21): a wire type's
 optional `reference_temperature` (`Cable::reference_temperature`,
@@ -1732,6 +1733,79 @@ the terrain nor the targets, said (`Filtered::words`,
 on, off, filtered.
 
 The joint options of a structure model (stage 4.4, 2026-11-23; **no file format change**: options of a run, stored in no file): `Analysis::end_releases`, `Analysis::bolt_slip` (both false by default, never read from a file); `joint_stiffness::apply` sets each member's `Member::releases` (`[EndRelease; 2]`, per end the local bending rotations released: `about_y`, `about_z`) and `Member::slip` (m, the ends' hole clearances together) and keeps `Model::joint_stiffness` (`joint_stiffness::Summary`: pinned, one-row, held, not-known ends, joints kept rigid, slipping members, ends running on); a member pinned both ways at both ends is a bar (`Member::is_frame` false; `Member::bends_by_kind` its kind's); the solve condenses the released rotations out of the element (`Prepared::released`, `Prepared::frame_local`) and runs the slip's secant passes on the members' `axial_share` (crate-private) — `Solution::slip_passes`, `slip_settled`, `taken_back` (joints where releases and slip were taken back; `FeError::Unstable::straining`, the members a buckling mode strains most, taken back where the rings reach nothing, 2026-11-24); notes `joint_stiffness_note`, `joint_stiffness::case_note` (in `convergence_note`), `joint_stiffness::Effect` (with against without, with `governed`: members whose usage governs in each), `joint_stiffness::governs_without` (each member's usage the larger of with and without the options, 2026-11-24; OHL-Structure's link `joint_envelope::envelope` and `Governed` — members and joint checks' rows from the solve where their usage is larger, joints' larger displacement, reactions' larger components; OHL-Structure's link `JointOptions`, `analyse_structure_with`, `joint_option_effect`; `ohl structures fe --end-releases --bolt-slip`; the validation's `structures.fe` inputs `end_releases`, `bolt_slip`, output `slip_passes`).
+
+### Parts library (`.ohlparts`) and the bill of parts
+
+Roadmap O31, part 1 (2026-12-13; `crates/ohl-bom/src/parts.rs`).
+**Decision (2026-12-08):** "Probably a library can be necessary or at
+least implementable with also the possibility to simply connect an erp
+let's keep it flexible". TOML, format `ohl-parts`, version 1
+(`PARTS_FILE_VERSION`; a newer version refused, "update OpenOHL"):
+`format?`, `version?`, `name?` and four arrays of tables, each
+`deny_unknown_fields`:
+
+| Table | Fields | Rust type |
+|---|---|---|
+| `[[part]]` | `id` (letters, numbers, `-` `_` `.`; unique among parts and assemblies), `description`, `unit` (a label, not empty), `mass?` (per unit: a number in kg or `"… g/kg/t"`, ≥ 0; `Part::mass_kg`), `keys?` (inline table of text, integer, float or boolean values, kept as text) | `Part` |
+| `[[assembly]]` | `id`, `description`, `items`, `keys?` | `Assembly` |
+| `[[structure_type]]` | `type` (a structure type id), `extension?` (none: the type's own; given: added for that extension), `items`; (type, extension) unique | `TypeParts` |
+| `[[insulator]]` | `id` (an insulator assembly id, or an inline string's name as `ohl_bom::structure_parts` names it, `string strain 5.025 m`; any text), `items`; unique | `InsulatorParts` |
+
+An item (`Item`) is `{ part = "…" | assembly = "…", quantity = 1.0 }`:
+exactly one of the two, `quantity` finite and above 0 (default 1). A
+file is checked alone (`PartsFile::parse`: header, ids, units, masses,
+quantities, duplicates); a library (`PartsLibrary::from_texts`,
+`PartsLibrary::load` of a file or a folder's `*.ohlparts` sorted by name)
+refuses an id in two files and an assembly holding itself (also through
+others, the cycle named). **References are not checked on reading** (a
+file may refer to another's parts): `PartsLibrary::missing_references`
+lists them, and the bill keeps them as rows and totals with `missing`
+(description `NOT_IN_LIBRARY`) and a note.
+
+**Why the references live in the parts library.** The structure types
+(`.ohls`, `deny_unknown_fields`) and insulator assemblies (`.ohli`) are
+**not changed**: a `parts` field there would be a format change of
+`ohl-structures` read and written by both applications (an older
+program would refuse every type with it). The parts library names the
+type and extension ids instead. A type renamed leaves its entry without
+structures: the bill says so for every structure whose type the library
+does not list, never silently.
+
+**The bill** (`parts_bill(line, library) -> PartsBill`; computed, never
+stored): per structure of `ohl_bom::structure_parts(line)` (its type,
+extension, insulator assemblies strung — the bill of materials' own
+count), the lists of its type, of its type and extension and of each
+insulator assembly × its count, opened down to parts
+(`PartsLibrary::expand`, the assemblies' quantities multiplied).
+`PartRow { structure, routes (Line::structure_routes), structure_type,
+extension, source ("structure type T", "structure type T extension E",
+"insulator I × n"), via (assemblies, outermost first), part,
+description, unit, quantity, mass_kg?, missing }`; `PartTotal { part,
+description, unit, quantity, mass_kg? (none when a row has none),
+structures, keys, missing }` per part (sorted by id); `Note { structure?,
+text }`; `PartsBill { line, scope ("line", "route <id>", "structures"),
+library (file names), rows, totals, notes }`. `for_route(line, id)` and
+`for_structures(ids)` keep the rows and notes of those structures (the
+bill's own notes too) and add up again; `per_structure()` the totals per
+structure; `mass()` the mass and the parts without one.
+
+Writers: `rows_csv()` (`PartsBill::ROWS_HEADER` + `key:<name>` per key
+of the library's parts, sorted; `routes` and `via` joined by `;`;
+`missing` `yes`), `totals_csv()` (`TOTALS_HEADER` + the key columns),
+the notes as last lines `# …` in both; `text()`; `exchange()` → the
+**exchange file** (JSON, format `ohl-parts-bill` version 1:
+`EXCHANGE_FORMAT`, `EXCHANGE_VERSION`): `format`, `version`, `line`,
+`scope`, `library`, `mass_kg`, `parts_without_mass`, `totals`, `rows`,
+`notes` (the serde shapes above; `missing` and empty `keys` left out).
+Quantities in the CSV to the millionth without trailing zeros
+(`quantity_text`), masses to the gram.
+
+Where it is read: the project kind `parts` (`ohl_app::model::
+PROJECT_LIBRARIES`, `ohl_io::projects::LIBRARY_EXTENSIONS`, the CLI's
+`PROJECT_LIBRARY_KINDS`; folder `parts/`), `Sources::parts` (the
+working copies' folder; none for a line file: the files next to it),
+`LibraryKind::Parts` (the page's four lists, `LibraryKind::lists`,
+`LibraryPage::list`), `ohl_app::parts_bill` (the window), `ohl parts`.
 
 ### Phase distance codes (`.ohlpd`)
 
@@ -4544,7 +4618,7 @@ One row per object of a project line — or, for a line kept as differences (sch
 #### Library files (`library` objects)
 
 `model_object` rows of kind `library`, id `kind/name`, JSON `{"id",
-"kind", "name", "text"}`: the project line's library files: `kind` `cables`, `structures`, `insulators`, `weather`, `loadcases`, `objects` (`project.ohlload`, the project's point and spread load types), `phase-distance` (an admin's copy of a `.ohlpd`), `rules` (`.ohlr`), `galloping` (`.ohlg`), `ambient` (`.ohlta`), `costs` (`.ohlcost`), `poles` (`.ohlp`), `femodels` (`.ohlfe`), `sections` (`.ohlsec`, the cross-section library), `bolts` (`.ohlb`, the bolt libraries; 2026-11-02), `field-plans` (`.ohlfp`, the [field plan templates](#field-plan-template); 2026-11-02; in `field-plans/` of the working copies; also the Buildings (fields) window's setup: project setting `app.building_fields.<line>` — JSON `plugin`, `preset`, `parameters`, `plan`, since 2026-11-03 `building_classes` / `ground_classes` (point cloud classes ticked; absent: the plugin's roles), `building_codes` / `ground_codes` (survey codes ticked); the keys of 2026-11-02 `currents`, `earth_wires`, `towers`, `ground`, `out` are no longer read), `sheet-templates` (`.ohlsheet`, the drawings' sheet templates with their images embedded; 2026-10-20), `plugin-preset-edits` (`<plugin>.toml`, format `ohl-plugin-preset-edits` version 1: `plugin`, `[[edit]]` `item` — `rules:<preset>`, `weather:<preset>`, `sheet:<template>` —, `path` (keys; an array-of-tables element `name=<its name>`, else `#k`), `original` and `value` (TOML values: the plugin's when changed, the project's), `note?`: the project's values of a plugin's presets, applied when the presets and the plugin's sheet templates are read, `crate::preset_edits` in the app; 2026-10-25), `loads` (`*.loads.csv`: values typed over a structure's load table in the structure application, per structure type and per placed structure, [below](#structure-load-cases-load_case-ohlslc)); each project line has its own (a new line starts with those of the line it is made from); changed as logged commands (`put_library_file`, `delete_library_file`: undone as any change; `keep_library_files`: what the program does on its own — files next to the project copied in when it opens, an older form converted — logged as `library`, not undone by Undo); by the "library" edit grant; revisions keep them apart (`State::libraries`). Schema 3 kept them in a `library_file(kind, name, time, user, text)` table shared by all lines: copied into every line when the project opens, the table dropped (schema 2 kept frozen lines in `line_snapshot`: made lines, the table dropped; new files have neither table). When the project opens, the app copies in the kinds it lacks from next to the project (never the shipped libraries; `poles`, `femodels`, `loads` from its structure folder; `sections` from the `Sections/` folder next to it, else the files next to it; `bolts` from `Bolts/` in its structure folder) and writes each line's files to a working folder (`poles`, `femodels`, `loads` next to the `structures`; `bolts` in `structures/Bolts/`, where `BoltLibrary::beside` finds them for OHL-Structure and the structure checks — `ohl_app::model::library_folder`, the CLI's `PROJECT_LIBRARY_KINDS` alike; `sections` in its own folder), which it reads from then on; File › Export › Libraries writes the same folders (bolts in `structures/Bolts/`). Bolt libraries imported in OHL-Structure into `Bolts/` beside a working structure file are stored back (`structure_app::LIBRARY_EXTENSIONS` has `ohlb`; that folder is watched).
+"kind", "name", "text"}`: the project line's library files: `kind` `cables`, `structures`, `insulators`, `weather`, `loadcases`, `objects` (`project.ohlload`, the project's point and spread load types), `phase-distance` (an admin's copy of a `.ohlpd`), `rules` (`.ohlr`), `galloping` (`.ohlg`), `ambient` (`.ohlta`), `costs` (`.ohlcost`), `poles` (`.ohlp`), `femodels` (`.ohlfe`), `sections` (`.ohlsec`, the cross-section library), `bolts` (`.ohlb`, the bolt libraries; 2026-11-02), `parts` (`.ohlparts`, the [parts libraries](#parts-library-ohlparts-and-the-bill-of-parts); 2026-12-13; in `parts/` of the working copies, read from there by the app's Bill of materials › Parts and by `ohl parts`; not among the kinds a network enforces by default, as the costs), `field-plans` (`.ohlfp`, the [field plan templates](#field-plan-template); 2026-11-02; in `field-plans/` of the working copies; also the Buildings (fields) window's setup: project setting `app.building_fields.<line>` — JSON `plugin`, `preset`, `parameters`, `plan`, since 2026-11-03 `building_classes` / `ground_classes` (point cloud classes ticked; absent: the plugin's roles), `building_codes` / `ground_codes` (survey codes ticked); the keys of 2026-11-02 `currents`, `earth_wires`, `towers`, `ground`, `out` are no longer read), `sheet-templates` (`.ohlsheet`, the drawings' sheet templates with their images embedded; 2026-10-20), `plugin-preset-edits` (`<plugin>.toml`, format `ohl-plugin-preset-edits` version 1: `plugin`, `[[edit]]` `item` — `rules:<preset>`, `weather:<preset>`, `sheet:<template>` —, `path` (keys; an array-of-tables element `name=<its name>`, else `#k`), `original` and `value` (TOML values: the plugin's when changed, the project's), `note?`: the project's values of a plugin's presets, applied when the presets and the plugin's sheet templates are read, `crate::preset_edits` in the app; 2026-10-25), `loads` (`*.loads.csv`: values typed over a structure's load table in the structure application, per structure type and per placed structure, [below](#structure-load-cases-load_case-ohlslc)); each project line has its own (a new line starts with those of the line it is made from); changed as logged commands (`put_library_file`, `delete_library_file`: undone as any change; `keep_library_files`: what the program does on its own — files next to the project copied in when it opens, an older form converted — logged as `library`, not undone by Undo); by the "library" edit grant; revisions keep them apart (`State::libraries`). Schema 3 kept them in a `library_file(kind, name, time, user, text)` table shared by all lines: copied into every line when the project opens, the table dropped (schema 2 kept frozen lines in `line_snapshot`: made lines, the table dropped; new files have neither table). When the project opens, the app copies in the kinds it lacks from next to the project (never the shipped libraries; `poles`, `femodels`, `loads` from its structure folder; `sections` from the `Sections/` folder next to it, else the files next to it; `bolts` from `Bolts/` in its structure folder) and writes each line's files to a working folder (`poles`, `femodels`, `loads` next to the `structures`; `bolts` in `structures/Bolts/`, where `BoltLibrary::beside` finds them for OHL-Structure and the structure checks — `ohl_app::model::library_folder`, the CLI's `PROJECT_LIBRARY_KINDS` alike; `sections` in its own folder), which it reads from then on; File › Export › Libraries writes the same folders (bolts in `structures/Bolts/`). Bolt libraries imported in OHL-Structure into `Bolts/` beside a working structure file are stored back (`structure_app::LIBRARY_EXTENSIONS` has `ohlb`; that folder is watched).
 
 #### A route's library entries (session schema 9, 2026-12-11)
 
@@ -5586,6 +5660,7 @@ Example (synthetic):
 | `weather` | given `.ohlwc`, else one case at 15 °C (a new project made with the New project tick holds the default weather cases, 2026-11-15) |
 | `load_cases` | the project's own, else the first `.ohllc` next to the file |
 | `rules`, `terrain`, `pointcloud`, `class_scheme` | clearance rules, survey points, point cloud, LiDAR classes |
+| `parts` (2026-12-13) | the project's parts libraries (their working copies' folder), else the `.ohlparts` files next to the file; none shipped |
 
 A project line keeps its libraries as `library` objects; on opening, kinds
 it lacks are copied in from these places (one `library` log entry), and the

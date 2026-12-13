@@ -355,6 +355,8 @@ pub struct Ready {
     pub thermal: crate::thermal::ThermalWindow,
     /// Plans & sheets › Bill of materials › Cables.
     pub bom: crate::bom::BomWindow,
+    /// Plans & sheets › Bill of materials › Parts (roadmap O31).
+    pub parts: crate::parts_bill::PartsWindow,
     /// Project › Structures › Staking table… (2026-11-14).
     pub staking: crate::staking::StakingWindow,
     /// Project › Structures › Spot structures.
@@ -629,6 +631,7 @@ impl Ready {
             loads: Default::default(),
             thermal: Default::default(),
             bom: Default::default(),
+            parts: Default::default(),
             staking: Default::default(),
             spot: Default::default(),
             stringing_chart: Default::default(),

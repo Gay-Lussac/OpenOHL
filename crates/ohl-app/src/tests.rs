@@ -48,6 +48,7 @@ mod network;
 mod network_windows;
 mod objects;
 mod other_line_winds;
+mod parts_window;
 mod placed_apply;
 mod plugins_hosting;
 mod project;

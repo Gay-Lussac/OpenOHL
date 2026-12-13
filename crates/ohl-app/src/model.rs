@@ -53,6 +53,10 @@ pub struct Sources {
     /// Class scheme (`.ohlc`: names, roles, colours) used instead of the
     /// point cloud's own (this user's choice).
     pub class_scheme: Option<PathBuf>,
+    /// Parts library folder (`.ohlparts`, roadmap O31); default: the
+    /// project's own (its working copies), else the files next to the
+    /// file.
+    pub parts: Option<PathBuf>,
 }
 
 /// What one user shows of a project — the ground surface used and the
@@ -1092,8 +1096,10 @@ pub fn remember_weather(session: &ohl_session::Session, path: &Path) {
 /// where OHL-Structure and the structure checks read a structure's bolts
 /// ([`ohl_structures::bolts::BoltLibrary::beside`]). `field-plans`: the
 /// field plan templates (2026-11-02, `.ohlfp`), how the fields' cuts are
-/// drawn and in which weather the wires hang.
-pub const PROJECT_LIBRARIES: [(&str, &str); 15] = [
+/// drawn and in which weather the wires hang. `parts`: the parts libraries
+/// (2026-12-13, `.ohlparts`, roadmap O31), what the bill of parts is made
+/// from.
+pub const PROJECT_LIBRARIES: [(&str, &str); 16] = [
     ("cables", ohl_cables::WIRE_FILE_EXTENSION),
     (
         "structures",
@@ -1120,6 +1126,7 @@ pub const PROJECT_LIBRARIES: [(&str, &str); 15] = [
         ohl_electrical::field_plan::KIND,
         ohl_electrical::field_plan::EXTENSION,
     ),
+    (ohl_bom::parts::KIND, ohl_bom::parts::PARTS_FILE_EXTENSION),
     ("loads", "csv"),
 ];
 
@@ -1340,6 +1347,10 @@ fn project_libraries(
                 // Its own empty folder: none read from next to the project.
                 let dir = work.join(library_folder(kind));
                 std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                if kind == ohl_bom::parts::KIND {
+                    // The parts library's page saves its new files there.
+                    sources.parts = Some(dir);
+                }
             }
             continue;
         }
@@ -1399,6 +1410,7 @@ fn project_libraries(
                     .unwrap_or_else(|| stored[0].0.clone());
                 sources.weather = Some(dir.join(name));
             }
+            k if k == ohl_bom::parts::KIND => sources.parts = Some(dir),
             // Read from the working folder ([`Model::project_files`]).
             _ => {}
         }

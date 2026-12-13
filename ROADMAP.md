@@ -1150,11 +1150,13 @@ alternating) 0.494–0.500 s without insets, 0.702–0.703 s with two (about
 s); the files 1.908 MB against 2.196 MB (+15 %, mostly the SVG holding
 each window's wires again).
 
-> **Open question (2026-12-13, part 7):** a crossing has no object of
-> its own (a crossing line, a road or a survey point coded as an
-> obstacle is not kept as such until O28), so an inset shows it as a
-> point picked. **Recommended:** add `at=obstacle:<id>` (followed as a
-> structure is) when O28 keeps obstacles as objects; nothing before.
+> **Open question (2026-12-13, part 7's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) a
+> crossing gets `at=obstacle:<id>` (followed as a structure is) only once
+> O28 keeps obstacles as objects, nothing before; (2) the PNG's cost per
+> inset (about 0.1 s) left as is; (3) the texts in an inset stay upright;
+> (4) an inset is drawn on the sheet holding its place.
 
 > **Open question (2026-12-13, part 2's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**
@@ -1457,6 +1459,87 @@ on the sheets with O26.4. (L)
 > let's keep it flexible" — a parts library of OpenOHL's own possible,
 > and a connection to an ERP; kept flexible. (Status per object or two
 > project lines: still open.)
+
+*Survey (2026-12-13), part 1.* What exists: the bill of materials
+(`ohl bom`, Bill of materials › Wires) counts structures by type and
+extension, insulator assemblies (by id, an inline string by its kind and
+length), wire lengths per wire type, section and jumper (cut and order
+lengths, drums), hardware by rule and spans, priced by a cost file; the
+same structures and assemblies per structure feed the sheets' material
+lists, bill tables and appendix (O26); OHL-Structure weighs one lattice
+structure from its members and joint details (heavy and light counts).
+No part had an id, a unit or an ERP key; nothing carried a status. In
+line design and utilities' systems, material is usually kept as a
+material master (item number, description, unit), assemblies (kits)
+referred to by the structures and insulator sets, and per job a list
+per location with an action per item (install, remove, transfer or
+reuse, scrap); assets carry a life-cycle status (planned, being built,
+in service, retired). Weighed for the open question: **(A) a status per
+object** reads at once on one line, but a removed structure kept in the
+line would be solved and checked unless the solve skips it (a core
+change of the line file), a moved one needs its old place kept, and a
+stored status goes stale when the line changes; **(B) two project lines
+(as built, as planned) and their difference** needs no format or core
+change — the project lines are branches with revisions, a branch is
+already kept as its differences from its base — each line solves and
+checks as it is (the as-built one is the existing line, also for
+uprating studies), and the status is derived each time (new: only in
+the planned line; removed: only in the as built; moved: the same id at
+another place or turned; type or extension changed: its old parts
+removed, the new ones new; else existing), never stored, so never
+stale. Its costs: matching by structure id (a structure renumbered reads
+as removed and new — a match by place within a tolerance as the
+fallback, said), and two bills (milliseconds each, no solve).
+Recommended: (B); reuse or scrap of a removed part, where wanted, later
+as a small side table per structure and part (no core change).
+
+*Status (2026-12-13), part 1: the parts library and the bill of parts
+built, in active development (not approved yet)*
+([user guide](docs/user-guide/bom-and-cost.md#parts),
+[library](docs/user-guide/library-editors.md#the-parts-library)): a
+parts library of OpenOHL's own (`.ohlparts`, kept in the project as kind
+`parts`): parts (id, description, unit, mass per unit, free keys such as
+an ERP item number), assemblies of parts and of other assemblies (a
+cycle refused), and what each structure type, extension and insulator
+assembly holds — named from the parts library, the `.ohls` and `.ohli`
+files not changed; its page under Project › Structures › Parts library
+with its four lists, each searchable. The bill of parts per part over
+the line or a route, and per structure, every row traceable (structure,
+type, extension or insulator assembly, the assemblies it came through);
+what is not counted said (a structure without a type, a type, extension
+or insulator assembly not listed, a part or assembly not in the library
+— listed as NOT IN THE PARTS LIBRARY, never dropped, a part without a
+mass); the window Bill of materials › Parts, `ohl parts`; the CSV of
+every row and of the totals (each key a column) and an exchange file
+(JSON, `ohl-parts-bill` version 1) an ERP connection could read — no
+connection built. No status yet: the open question below. Made in
+milliseconds (no solve): `ohl parts` on the typed example
+line, reading the line and the libraries included, under 0.01 s
+(optimised build, 5 runs; `ohl bom` 0.01 s).
+
+> **Open question (2026-12-13, part 1):** the status of an item (new,
+> existing, moved, removed) — kept per object, or derived from two
+> project lines (as built, as planned) and their difference?
+> **Recommended:** two project lines and their difference (the survey
+> above: no core change, each line solves as it is, nothing stored to go
+> stale); a bill per status and the difference between two designs from
+> it (`ohl parts --against`, the window's *Compared with* a project
+> line); structures matched by id, by place within a tolerance as the
+> fallback, said.
+
+> **Open question (2026-12-13, part 1):** the parts of a structure type
+> are named from the parts library (no change of the `.ohls` format). A
+> list kept in the structure type's own file would move with the type
+> when it is shared — a format change of `ohl-structures` read and
+> written by both applications. **Recommended:** keep them in the parts
+> library; a type's parts shown on its library page (read from the parts
+> library) if asked.
+
+> **Open question (2026-12-13, part 1):** the sheets' material lists and
+> bill tables (O26) count types and insulator assemblies. **Recommended:**
+> a template choice `[structure_materials] form = "parts"` listing a
+> structure's parts from the parts library, and the bill of parts as a
+> table source on the sheets, in a later part.
 
 ### O32. Units other than SI in the application
 Every view, table, report and export in US customary units on request

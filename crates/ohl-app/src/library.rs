@@ -26,7 +26,7 @@ fn route_kind(kind: LibraryKind) -> Option<&'static str> {
         LibraryKind::Cables => Some("cables"),
         LibraryKind::StructureTypes => Some("structures"),
         LibraryKind::Insulators => Some("insulators"),
-        LibraryKind::WeatherCases | LibraryKind::LoadCases => None,
+        LibraryKind::WeatherCases | LibraryKind::LoadCases | LibraryKind::Parts => None,
     }
 }
 
@@ -297,6 +297,10 @@ pub enum LibraryKind {
     WeatherCases,
     /// Load cases (`.ohllc`, several per file).
     LoadCases,
+    /// Parts, assemblies and what structure types and insulator
+    /// assemblies are built from (`.ohlparts`, several lists per file;
+    /// roadmap O31, 2026-12-13).
+    Parts,
 }
 
 /// A field that can be added: key, example value (TOML), help.
@@ -522,6 +526,82 @@ const WEATHER_FILE: &[Field] = &[
     ("format", "\"ohl-weather-cases\"", "file format"),
     ("version", "1", "format version"),
     ("name", "\"Weather cases\"", "name of the set"),
+];
+
+const PARTS_FILE: &[Field] = &[
+    ("format", "\"ohl-parts\"", "file format"),
+    ("version", "1", "format version"),
+    ("name", "\"Parts\"", "name of the file"),
+];
+
+const PART: &[Field] = &[
+    (
+        "id",
+        "\"new-part\"",
+        "unique id (also among the assemblies), used by the assemblies and lists (letters, \
+         digits, - _ .)",
+    ),
+    ("description", "\"New part\"", "what it is"),
+    (
+        "unit",
+        "\"pcs\"",
+        "what one counts it in: pcs, m, kg, set … (a label: nothing is converted)",
+    ),
+    (
+        "mass",
+        "\"0.5 kg\"",
+        "mass per unit, in g, kg or t (optional; the bill's mass leaves a part without it out \
+         and says so)",
+    ),
+    (
+        "keys",
+        "{ erp = \"100234\", supplier = \"S-0001\" }",
+        "free keys: the ERP's item number, a supplier's code … (each a column of the exports)",
+    ),
+];
+
+/// The items of an assembly or a list: what each of them holds.
+const PART_ITEMS: Field = (
+    "items",
+    "[{ part = \"new-part\", quantity = 1 }]",
+    "what it holds: each a part or an assembly (part = \"…\" or assembly = \"…\") and how \
+     many (quantity, in the part's unit; default 1)",
+);
+
+const ASSEMBLY: &[Field] = &[
+    (
+        "id",
+        "\"new-assembly\"",
+        "unique id (also among the parts) (letters, digits, - _ .)",
+    ),
+    ("description", "\"New assembly\"", "what it is"),
+    PART_ITEMS,
+    ("keys", "{ erp = \"100235\" }", "free keys, as a part's"),
+];
+
+const TYPE_PARTS: &[Field] = &[
+    (
+        "type",
+        "\"type-02\"",
+        "the structure type's id (as in the structure library)",
+    ),
+    (
+        "extension",
+        "\"+3\"",
+        "an extension of the type: its items added to the type's own for a structure with it \
+         (optional; none: the type's own, for every extension)",
+    ),
+    PART_ITEMS,
+];
+
+const INSULATOR_PARTS: &[Field] = &[
+    (
+        "id",
+        "\"I-220-single\"",
+        "the insulator assembly's id, or an inline string's name as the bill of materials \
+         names it (string suspension 3.500 m)",
+    ),
+    PART_ITEMS,
 ];
 
 const INSULATOR: &[Field] = &[
@@ -793,13 +873,31 @@ const BODY: &[Field] = &[(
 
 impl LibraryKind {
     /// Every kind (the Libraries menu).
-    pub const ALL: [LibraryKind; 5] = [
+    pub const ALL: [LibraryKind; 6] = [
         LibraryKind::Cables,
         LibraryKind::Insulators,
         LibraryKind::StructureTypes,
         LibraryKind::WeatherCases,
         LibraryKind::LoadCases,
+        LibraryKind::Parts,
     ];
+
+    /// The lists of items of a file (its arrays of tables): key, one,
+    /// many. The parts library has four, the other several-per-file kinds
+    /// one, a kind of one item per file none.
+    pub fn lists(self) -> &'static [(&'static str, &'static str, &'static str)] {
+        match self {
+            LibraryKind::Cables => &[("cable", "wire type", "wire types")],
+            LibraryKind::WeatherCases | LibraryKind::LoadCases => &[("case", "case", "cases")],
+            LibraryKind::Parts => &[
+                ("part", "part", "parts"),
+                ("assembly", "assembly", "assemblies"),
+                ("structure_type", "structure type", "structure types"),
+                ("insulator", "insulator", "insulators"),
+            ],
+            LibraryKind::Insulators | LibraryKind::StructureTypes => &[],
+        }
+    }
 
     /// The page and section its page's **… library: user guide ↗** opens
     /// (the library editors' page, a section per kind).
@@ -813,6 +911,7 @@ impl LibraryKind {
             LibraryKind::StructureTypes => ("user-guide/library-editors", "the-structure-library"),
             LibraryKind::WeatherCases => ("user-guide/library-editors", "the-weather-case-library"),
             LibraryKind::LoadCases => crate::guides::LOAD_CASES,
+            LibraryKind::Parts => ("user-guide/library-editors", "the-parts-library"),
         }
     }
 
@@ -835,6 +934,7 @@ impl LibraryKind {
             LibraryKind::StructureTypes => "examples/starter/structures",
             LibraryKind::WeatherCases => "examples/starter/weather",
             LibraryKind::LoadCases => "examples/starter/loadcases",
+            LibraryKind::Parts => "examples/synthetic-line",
         })
     }
 
@@ -848,6 +948,7 @@ impl LibraryKind {
             LibraryKind::StructureTypes => "Structure library",
             LibraryKind::WeatherCases => "Weather cases",
             LibraryKind::LoadCases => "Load cases",
+            LibraryKind::Parts => "Parts",
         }
     }
 
@@ -859,16 +960,14 @@ impl LibraryKind {
             LibraryKind::StructureTypes => ohl_structures::structures::STRUCTURE_FILE_EXTENSION,
             LibraryKind::WeatherCases => ohl_weather::WEATHER_FILE_EXTENSION,
             LibraryKind::LoadCases => ohl_loads::LOAD_CASE_FILE_EXTENSION,
+            LibraryKind::Parts => ohl_bom::parts::PARTS_FILE_EXTENSION,
         }
     }
 
-    /// Several items per file: the array of tables holding them.
+    /// Several items per file: the array of tables holding them (the
+    /// parts library: its first, the parts; [`LibraryKind::lists`]).
     fn items_key(self) -> Option<&'static str> {
-        match self {
-            LibraryKind::Cables => Some("cable"),
-            LibraryKind::WeatherCases | LibraryKind::LoadCases => Some("case"),
-            _ => None,
-        }
+        self.lists().first().map(|(k, _, _)| *k)
     }
 
     /// Fields that can be added to a table at `context` (the array key,
@@ -896,6 +995,11 @@ impl LibraryKind {
             (LibraryKind::StructureTypes, "member") => MEMBER,
             (LibraryKind::StructureTypes, "material") => MATERIAL,
             (LibraryKind::StructureTypes, "section") => SECTION,
+            (LibraryKind::Parts, "") => PARTS_FILE,
+            (LibraryKind::Parts, "part") => PART,
+            (LibraryKind::Parts, "assembly") => ASSEMBLY,
+            (LibraryKind::Parts, "structure_type") => TYPE_PARTS,
+            (LibraryKind::Parts, "insulator") => INSULATOR_PARTS,
             _ => &[],
         }
     }
@@ -932,6 +1036,12 @@ impl LibraryKind {
                 .load_cases
                 .clone()
                 .unwrap_or_else(|| crate::model::model_dir(sources)),
+            // The project's own (its working copies), else the files next
+            // to the line.
+            LibraryKind::Parts => sources
+                .parts
+                .clone()
+                .unwrap_or_else(|| crate::model::model_dir(sources)),
         }
     }
 
@@ -942,7 +1052,10 @@ impl LibraryKind {
         match self {
             LibraryKind::Insulators => Some(crate::tables::TableKind::Insulators),
             LibraryKind::WeatherCases => Some(crate::tables::TableKind::WeatherCases),
-            LibraryKind::Cables | LibraryKind::StructureTypes | LibraryKind::LoadCases => None,
+            LibraryKind::Cables
+            | LibraryKind::StructureTypes
+            | LibraryKind::LoadCases
+            | LibraryKind::Parts => None,
         }
     }
 
@@ -984,6 +1097,7 @@ impl LibraryKind {
             LibraryKind::LoadCases => sources.load_cases = Some(path.to_path_buf()),
             LibraryKind::Insulators => sources.insulators = folder(),
             LibraryKind::StructureTypes => sources.structures = folder(),
+            LibraryKind::Parts => sources.parts = folder(),
         }
     }
 
@@ -1008,6 +1122,9 @@ impl LibraryKind {
             LibraryKind::Insulators => ohl_structures::InsulatorAssembly::parse(path, text)
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
+            // The file on its own: what its items refer to may be in
+            // another file of the library (checked when the bill is made).
+            LibraryKind::Parts => ohl_bom::parts::PartsFile::parse(text).map(|_| ()),
         }
     }
 
@@ -1029,9 +1146,32 @@ impl LibraryKind {
             LibraryKind::Insulators => format!(
                 "format = \"ohl-insulator\"\nversion = 1\nid = \"{id}\"\nname = \"{id}\"\nkind = \"suspension\"\nlength = \"4.5 m\"\nweight = \"1500 N\"\n"
             ),
+            LibraryKind::Parts => format!(
+                "# OpenOHL parts library (.ohlparts)\nformat = \"ohl-parts\"\nversion = 1\nname = \"{id}\"\n\n{}",
+                self.item_template_of("part", "new-part")
+            ),
             LibraryKind::StructureTypes => format!(
                 "format = \"ohl-structure\"\nversion = 1\nid = \"{id}\"\nname = \"{id}\"\nkind = \"lattice\"\n\n[[attachment]]\nset = 1\nphase = 1\nlabel = \"\"\npoint = [\"6 m\", \"0 m\", \"30 m\"]\nstring = {{ length = \"4 m\", weight = \"1000 N\" }}\n"
             ),
+        }
+    }
+
+    /// A new item of list `key` of a several-per-file kind.
+    fn item_template_of(self, key: &str, id: &str) -> String {
+        match (self, key) {
+            (LibraryKind::Parts, "part") => {
+                format!("[[part]]\nid = \"{id}\"\ndescription = \"New part\"\nunit = \"pcs\"\n")
+            }
+            (LibraryKind::Parts, "assembly") => {
+                format!("[[assembly]]\nid = \"{id}\"\ndescription = \"New assembly\"\nitems = []\n")
+            }
+            (LibraryKind::Parts, "structure_type") => {
+                format!("[[structure_type]]\ntype = \"{id}\"\nitems = []\n")
+            }
+            (LibraryKind::Parts, "insulator") => {
+                format!("[[insulator]]\nid = \"{id}\"\nitems = []\n")
+            }
+            _ => self.item_template(id),
         }
     }
 
@@ -1182,6 +1322,9 @@ pub struct LibraryPage {
     edited: edited::Edited,
     /// The item shown (several-per-file kinds).
     item: usize,
+    /// The list of the file shown ([`LibraryKind::lists`]: the parts
+    /// library's parts, assemblies, structure types or insulators).
+    pub list: usize,
     /// Why the file does not read, as edited.
     pub error: Option<String>,
     /// What reads but is worth a look (e.g. curves not starting at zero).
@@ -1299,6 +1442,7 @@ impl LibraryPage {
             file: None,
             edited: Default::default(),
             item: 0,
+            list: 0,
             error: None,
             warning: None,
             message: None,
@@ -1577,12 +1721,15 @@ impl LibraryPage {
     /// The items of a several-per-file kind, as listed: `id — name`, a
     /// fact (a wire's diameter, a weather case's temperature).
     fn items(&self) -> Vec<crate::pick_list::Entry> {
-        let Some(key) = self.kind.items_key() else {
+        let Some(key) = self.items_key() else {
             return Vec::new();
         };
-        let fact = match self.kind {
-            LibraryKind::Cables => "diameter",
-            LibraryKind::WeatherCases => "temperature",
+        let fact = match (self.kind, key) {
+            (LibraryKind::Cables, _) => "diameter",
+            (LibraryKind::WeatherCases, _) => "temperature",
+            (LibraryKind::Parts, "part") => "unit",
+            (LibraryKind::Parts, "structure_type") => "extension",
+            (LibraryKind::Parts, _) => "",
             _ => "weather",
         };
         self.edited
@@ -1593,10 +1740,17 @@ impl LibraryPage {
             .unwrap_or_default()
     }
 
+    /// The array of tables of the items listed: the kind's, for the parts
+    /// library the list chosen ([`LibraryPage::list`]).
+    fn items_key(&self) -> Option<&'static str> {
+        let lists = self.kind.lists();
+        lists.get(self.list).or(lists.first()).map(|(k, _, _)| *k)
+    }
+
     /// Adds an item (a copy of the one shown with a new id, or the
     /// template).
     fn add_item(&mut self, copy: bool) {
-        let Some(key) = self.kind.items_key() else {
+        let Some(key) = self.items_key() else {
             return;
         };
         let Some(doc) = self.edited.edit() else {
@@ -1607,14 +1761,18 @@ impl LibraryPage {
             .and_then(Item::as_array_of_tables)
             .map(|a| a.iter().map(label_of).collect())
             .unwrap_or_default();
-        let id_key = if key == "case" { "name" } else { "id" };
+        let id_key = match key {
+            "case" => "name",
+            "structure_type" => "type",
+            _ => "id",
+        };
         let mut table = match (copy, doc.get(key).and_then(Item::as_array_of_tables)) {
             (true, Some(a)) if a.get(self.item).is_some() => {
                 a.get(self.item).expect("checked").clone()
             }
             _ => self
                 .kind
-                .item_template("new")
+                .item_template_of(key, "new")
                 .parse::<DocumentMut>()
                 .ok()
                 .and_then(|d| d.get(key)?.as_array_of_tables()?.get(0).cloned())
@@ -1641,7 +1799,7 @@ impl LibraryPage {
     }
 
     fn remove_item(&mut self) {
-        let Some(key) = self.kind.items_key() else {
+        let Some(key) = self.items_key() else {
             return;
         };
         if let Some(a) = self
@@ -1745,6 +1903,7 @@ impl LibraryPage {
             LibraryKind::StructureTypes => ("structure type", "structure types"),
             LibraryKind::WeatherCases => ("weather case file", "weather case files"),
             LibraryKind::LoadCases => ("load case file", "load case files"),
+            LibraryKind::Parts => ("parts file", "parts files"),
         };
         crate::pick_list::Words { one, many }
     }
@@ -1981,6 +2140,7 @@ impl LibraryPage {
                         LibraryKind::StructureTypes => {
                             "Read the structure types from this file's folder"
                         }
+                        LibraryKind::Parts => "Read the parts from this file's folder",
                     })
                     .clicked()
             {
@@ -2171,13 +2331,33 @@ impl LibraryPage {
                 return action.or(self.edit_in_app());
             }
         }
-        match kind.items_key() {
+        match self.items_key() {
             Some(key) => {
                 let items = self.items();
                 egui::Panel::left(egui::Id::new(("library-items", kind)))
                     .resizable(true)
                     .default_size(200.0)
                     .show(ui, |ui| {
+                        // The parts library's lists (2026-12-13): one
+                        // shown at a time, each with its own search.
+                        let lists = kind.lists();
+                        if lists.len() > 1 {
+                            ui.horizontal_wrapped(|ui| {
+                                for (k, (_, _, many)) in lists.iter().enumerate() {
+                                    if ui
+                                        .selectable_label(self.list == k, capitalised(many))
+                                        .clicked()
+                                        && self.list != k
+                                    {
+                                        self.list = k;
+                                        self.item = 0;
+                                        self.search_items.clear();
+                                        self.buffers.clear();
+                                    }
+                                }
+                            });
+                            ui.separator();
+                        }
                         ui.horizontal(|ui| {
                             if ui.button("Add").clicked() {
                                 self.add_item(false);
@@ -2189,10 +2369,9 @@ impl LibraryPage {
                                 self.remove_item();
                             }
                         });
-                        let (one, many) = match kind {
-                            LibraryKind::Cables => ("wire type", "wire types"),
-                            _ => ("case", "cases"),
-                        };
+                        let (one, many) = lists
+                            .get(self.list)
+                            .map_or(("item", "items"), |(_, one, many)| (*one, *many));
                         let entries: Vec<crate::pick_list::Entry> = items
                             .iter()
                             .map(|it| crate::pick_list::Entry {
@@ -2378,11 +2557,18 @@ fn curves_ui(ui: &mut egui::Ui, text: &str, id: &str, temperature: &mut Option<f
 
 /// An item's label: its id or name.
 fn label_of(t: &Table) -> String {
-    ["id", "name"]
+    ["id", "name", "type"]
         .iter()
         .find_map(|k| t.get(k).and_then(Item::as_str))
         .unwrap_or("(no id)")
         .to_owned()
+}
+
+/// `parts` → `Parts`.
+fn capitalised(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
 /// An item's line in its list: `id — name` (or the one given), its id,
@@ -2390,7 +2576,7 @@ fn label_of(t: &Table) -> String {
 fn item_entry(t: &Table, fact: &str) -> crate::pick_list::Entry {
     let s = |k: &str| t.get(k).and_then(Item::as_str).map(str::to_owned);
     let id = label_of(t);
-    let label = match (s("id"), s("name")) {
+    let label = match (s("id"), s("name").or_else(|| s("description"))) {
         (Some(i), Some(n)) if i != n => format!("{i} — {n}"),
         _ => id.clone(),
     };
@@ -2480,6 +2666,11 @@ fn file_entry(kind: LibraryKind, path: &Path) -> crate::pick_list::Entry {
 fn repr(v: &Value) -> String {
     let mut c = v.clone();
     c.decor_mut().clear();
+    // A list written over several lines shown on one: a field is one line
+    // (its line breaks were drawn as boxes).
+    if let Some(a) = c.as_array_mut() {
+        a.fmt();
+    }
     c.to_string()
 }
 

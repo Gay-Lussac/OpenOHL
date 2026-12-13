@@ -1,0 +1,188 @@
+# Parts library for the synthetic example line. Every part, mass and key
+# is INVENTED for the example; use your own parts for real work.
+format = "ohl-parts"
+version = 1
+name = "Synthetic example parts (invented)"
+
+[[part]]
+id = "EX-BODY-01"
+description = "Lattice body of a dead-end structure, type 01, galvanised steel"
+unit = "set"
+mass = "9.8 t"
+keys = { erp = "900101", drawing = "EX-D-0101" }
+
+[[part]]
+id = "EX-BODY-02"
+description = "Lattice body of a suspension structure, type 02, galvanised steel"
+unit = "set"
+mass = "4.2 t"
+keys = { erp = "900102", drawing = "EX-D-0102" }
+
+[[part]]
+id = "EX-BODY-03"
+description = "Lattice body of a Y structure, type 03, galvanised steel"
+unit = "set"
+mass = "12.5 t"
+keys = { erp = "900103", drawing = "EX-D-0103" }
+
+[[part]]
+id = "EX-ANCHOR-M30"
+description = "Anchor bolt M30 x 1200 with two nuts and a plate washer"
+unit = "pcs"
+mass = "8.1 kg"
+keys = { erp = "900210", supplier = "S-0001" }
+
+[[part]]
+id = "EX-EARTH-ROD"
+description = "Earth rod, copper-bonded steel, 1.5 m"
+unit = "pcs"
+mass = "2.9 kg"
+keys = { erp = "900301" }
+
+[[part]]
+id = "EX-EARTH-TAPE"
+description = "Earthing tape, galvanised steel 30 x 3.5 mm"
+unit = "m"
+mass = "0.82 kg"
+keys = { erp = "900302" }
+
+[[part]]
+id = "EX-SIGN-DANGER"
+description = "Danger sign with its bracket"
+unit = "pcs"
+mass = "1.4 kg"
+keys = { erp = "900401" }
+
+[[part]]
+id = "EX-NUMBER-PLATE"
+description = "Structure number plate"
+unit = "pcs"
+mass = "0.6 kg"
+keys = { erp = "900402" }
+
+[[part]]
+id = "EX-ANTI-CLIMB"
+description = "Anti-climbing guard, one leg"
+unit = "pcs"
+mass = "18 kg"
+keys = { erp = "900403" }
+
+[[part]]
+id = "EX-SHACKLE-120"
+description = "Shackle, 120 kN"
+unit = "pcs"
+mass = "0.9 kg"
+keys = { erp = "900501" }
+
+[[part]]
+id = "EX-SOCKET-EYE-120"
+description = "Socket eye, 120 kN"
+unit = "pcs"
+mass = "1.1 kg"
+keys = { erp = "900502" }
+
+[[part]]
+id = "EX-SUSP-CLAMP"
+description = "Suspension clamp with armour rods"
+unit = "pcs"
+mass = "3.2 kg"
+keys = { erp = "900503" }
+
+[[part]]
+id = "EX-TENSION-CLAMP"
+description = "Compression dead-end clamp with jumper terminal"
+unit = "pcs"
+mass = "4.6 kg"
+keys = { erp = "900504" }
+
+[[part]]
+id = "EX-INSULATOR-LR"
+description = "Composite long-rod insulator"
+unit = "pcs"
+mass = "14 kg"
+keys = { erp = "900601" }
+
+# Assemblies: parts used together.
+[[assembly]]
+id = "EX-EARTHING"
+description = "Earthing of one structure: four rods and a ring of tape"
+items = [
+  { part = "EX-EARTH-ROD", quantity = 4 },
+  { part = "EX-EARTH-TAPE", quantity = 32.5 },
+]
+
+[[assembly]]
+id = "EX-FOUNDATION-BOLTS"
+description = "Anchor bolts of four legs"
+items = [{ part = "EX-ANCHOR-M30", quantity = 16 }]
+
+[[assembly]]
+id = "EX-SIGNS"
+description = "Signs of one structure"
+items = [
+  { part = "EX-SIGN-DANGER" },
+  { part = "EX-NUMBER-PLATE" },
+]
+
+[[assembly]]
+id = "EX-STRUCTURE-KIT"
+description = "What every lattice structure gets: earthing, anchor bolts, signs"
+items = [
+  { assembly = "EX-EARTHING" },
+  { assembly = "EX-FOUNDATION-BOLTS" },
+  { assembly = "EX-SIGNS" },
+]
+
+[[assembly]]
+id = "EX-SUSPENSION-SET"
+description = "Suspension set: insulator, fittings and clamp"
+items = [
+  { part = "EX-SHACKLE-120" },
+  { part = "EX-SOCKET-EYE-120" },
+  { part = "EX-INSULATOR-LR" },
+  { part = "EX-SUSP-CLAMP" },
+]
+
+[[assembly]]
+id = "EX-STRAIN-SET"
+description = "Strain set: insulator, fittings and dead-end clamp"
+items = [
+  { part = "EX-SHACKLE-120", quantity = 2 },
+  { part = "EX-SOCKET-EYE-120" },
+  { part = "EX-INSULATOR-LR" },
+  { part = "EX-TENSION-CLAMP" },
+]
+
+# What the structure types are built from.
+[[structure_type]]
+type = "type-01"
+items = [
+  { part = "EX-BODY-01" },
+  { assembly = "EX-STRUCTURE-KIT" },
+  { part = "EX-ANTI-CLIMB", quantity = 4 },
+]
+
+[[structure_type]]
+type = "type-02"
+items = [
+  { part = "EX-BODY-02" },
+  { assembly = "EX-STRUCTURE-KIT" },
+]
+
+[[structure_type]]
+type = "type-03"
+items = [
+  { part = "EX-BODY-03" },
+  { assembly = "EX-STRUCTURE-KIT" },
+  { part = "EX-ANTI-CLIMB", quantity = 4 },
+]
+
+# The insulator strings as the bill of materials names them (the
+# example's strings are given in the structure types, not as assemblies).
+[[insulator]]
+id = "string suspension 3.500 m"
+items = [{ assembly = "EX-SUSPENSION-SET" }]
+
+[[insulator]]
+id = "string strain 5.025 m"
+items = [{ assembly = "EX-STRAIN-SET" }]

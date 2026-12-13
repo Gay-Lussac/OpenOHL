@@ -106,6 +106,7 @@ mod octree;
 mod offline_copy;
 mod offline_neighbours;
 mod own_case;
+mod parts_bill;
 mod perf;
 mod phase_distance;
 mod pick_list;
@@ -327,6 +328,7 @@ fn main() -> std::process::ExitCode {
         load_cases: args.load_cases,
         view: None,
         class_scheme: args.class_scheme,
+        parts: None,
     };
     if let Some(path) = args.screenshot {
         if !open {

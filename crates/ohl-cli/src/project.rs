@@ -987,7 +987,7 @@ pub fn open_read_only(path: &Path) -> Result<Session, String> {
 /// application's `PROJECT_LIBRARIES`), each written to its folder of the
 /// working copies: poles, structure models and load tables go with the
 /// structure types, bolt libraries into `Bolts/` beside them.
-const PROJECT_LIBRARY_KINDS: [(&str, &str); 15] = [
+const PROJECT_LIBRARY_KINDS: [(&str, &str); 16] = [
     ("cables", "cables"),
     ("structures", "structures"),
     ("insulators", "insulators"),
@@ -1002,6 +1002,7 @@ const PROJECT_LIBRARY_KINDS: [(&str, &str); 15] = [
     ("sections", "sections"),
     ("bolts", "structures/Bolts"),
     ("field-plans", "field-plans"),
+    ("parts", "parts"),
     ("loads", "structures"),
 ];
 
@@ -1172,6 +1173,17 @@ impl Libraries {
             sections,
             sources,
         })
+    }
+
+    /// The folder of the project's own files of library `kind` (its
+    /// working copies), when the project holds any.
+    pub fn kind_folder(&self, kind: &str) -> Option<PathBuf> {
+        let folder = PROJECT_LIBRARY_KINDS
+            .iter()
+            .find(|(k, _)| *k == kind)
+            .map(|(_, f)| *f)?;
+        let dir = self.work.as_ref()?.join(folder);
+        dir.is_dir().then_some(dir)
     }
 
     /// A file named on the command line: the path when it exists, else

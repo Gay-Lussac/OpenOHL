@@ -1000,6 +1000,9 @@ pub(super) fn tool_windows(
     if let Some(go) = r.bom.show(ctx, &r.model) {
         r.go_to_all(go);
     }
+    if let Some(go) = r.parts.show(ctx, &r.model) {
+        r.go_to_all(go);
+    }
     r.staking.show(ctx, &r.model);
     r.spot.show(ctx, &r.model);
     r.stringing_chart.ui(ctx, &r.model);
