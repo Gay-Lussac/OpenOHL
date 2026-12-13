@@ -438,9 +438,9 @@ impl DxfLeftOut {
         let mut out = Vec::new();
         if self.fills > 0 {
             out.push(format!(
-                "DXF: the tables' white ground left out of {} sheet(s) (R12 cannot fill: the plan \
-                 or profile under a table shows through it there; DXF R2010, the SVG, PDF and PNG \
-                 hold it)",
+                "DXF: the white ground of tables and detail insets left out of {} sheet(s) \
+                 (R12 cannot fill: the plan or profile under them shows through there; DXF \
+                 R2010, the SVG, PDF and PNG hold it)",
                 self.fills
             ));
         }

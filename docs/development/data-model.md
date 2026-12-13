@@ -5283,6 +5283,29 @@ the paper, the head on the paper, of another route, without text. No
 schema change; an older program refuses a `leader` put and leaves one
 kept out.
 
+**Sheet detail insets** (2026-12-13, roadmap O26 item 5): `tool`
+`detail` (in `SHEET_SHAPES`), three anchors of one route: two `paper`
+(the opposite corners of its box), then one `plan` (the place it shows,
+by `along` and `offset`); the paper anchors' `along` is its place's (the
+program keeps them equal: the inset is drawn on the sheet holding its
+place). Its `text` (required) says what it shows, as `key=value` pairs
+separated by `;`: `at=structure:<id>` (a structure of the route: the
+inset follows it, drawn on the sheet holding where it stands now) or
+`at=point` (the plan anchor), `scale=<denominator>` (10 to 10 000; none:
+500), `label=<text>` (none: no label), `turn=sheet` (as the sheet's true
+plan, the default) or `turn=north`; keys not known are read past
+(`ohl_drawing::detail::Detail`). `size` its title's text size (none:
+2.5 mm). Drawn by `ohl_drawing::detail` on the new layer `OHL_DETAIL`
+(frame, title, scale, north arrow, white ground, the mark on the sheet's
+plan; what the window shows keeps its own layers), from the current data
+each time — a structure not on the route, a point beyond its ends or a
+text that does not read is drawn NOT AVAILABLE and said in the sheet's
+warnings. `SheetPlace` gains `structures` (id, along, offset of the
+route's structures) and `followed` (the insets showing a structure, with
+where it stands now). Refused: the corners not on the paper, the place
+not in the plan or of another route, no text. No schema change; an
+older program refuses a `detail` put and leaves one kept out.
+
 ### Performed checks (`ohl_session::reports`)
 
 A check's saved run: a `model_object` of kind `report` on the project

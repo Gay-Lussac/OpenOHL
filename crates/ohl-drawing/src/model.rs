@@ -125,11 +125,15 @@ pub enum Layer {
     /// The material lists of the structures in their text blocks
     /// ([`crate::materials`]).
     Materials,
+    /// The plan detail insets placed on the sheets: their frame, title,
+    /// scale, north arrow and white ground, and their mark on the sheet's
+    /// plan ([`crate::detail`]; what they show keeps its own layers).
+    Detail,
 }
 
 impl Layer {
     /// Every layer.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Frame,
         Self::Title,
         Self::Logo,
@@ -163,6 +167,7 @@ impl Layer {
         Self::Annotation,
         Self::Tables,
         Self::Materials,
+        Self::Detail,
     ];
 
     /// Layer name in DXF.
@@ -201,6 +206,7 @@ impl Layer {
             Self::Annotation => "OHL_ANNOTATION",
             Self::Tables => "OHL_TABLES",
             Self::Materials => "OHL_MATERIALS",
+            Self::Detail => "OHL_DETAIL",
         }
     }
 
@@ -218,6 +224,7 @@ impl Layer {
             | Self::Stringing
             | Self::Tables
             | Self::Materials
+            | Self::Detail
             | Self::Bands
             | Self::Legend
             | Self::KeyMap => Color::BLACK,

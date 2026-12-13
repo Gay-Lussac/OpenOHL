@@ -972,7 +972,8 @@ fn r12_file(
         w.pair(
             999,
             format!(
-                "{} filled area(s) (the tables' white ground) not written: R12 cannot fill",
+                "{} filled area(s) (the white ground of tables and detail insets) not written: \
+                 R12 cannot fill",
                 x.fills_left_out
             ),
         );

@@ -1146,6 +1146,61 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
     (plan, ends, names)
 }
 
+/// The true plan of route `d` in window `rect` (left, top, width, height
+/// on paper, mm) as `turn` puts the ground on paper — a plan detail
+/// inset's ([`crate::detail`]): the project's drawings and orthophotos
+/// under it, then what the sheets' plan holds (the axis with its station
+/// ticks between `s0` and `s1`, the corridor's edges, side lines,
+/// isoclearance lines, wires, structures and their names, markers, LiDAR
+/// points), all of it cut at the window's edge (one clip region). Its
+/// legend entries are the sheet's own (not added again).
+pub(crate) fn plan_window(
+    d: &RouteDrawing,
+    o: &Options,
+    turn: crate::true_plan::PlanTurn,
+    rect: [f64; 4],
+    (s0, s1): (f64, f64),
+) -> Item {
+    let k = turn.turn.k;
+    let f = Frame {
+        s0,
+        s1,
+        left: rect[0],
+        plan: true,
+        plan_top: rect[1],
+        plan_h: rect[3],
+        plan_axis: turn.turn.centre[1],
+        prof_top: 0.0,
+        prof_h: 0.0,
+        parts: vec![Part {
+            s0,
+            s1,
+            z0: 0.0,
+            z1: 1.0,
+            step: 1.0,
+        }],
+        h: k,
+        plan_k: k,
+        v: 1.0,
+        whole_ends: false,
+        paper_end: s1,
+        bands_h: 0.0,
+        bands_top: 0.0,
+        elev_axis: None,
+        turn: Some(turn),
+        legend: Default::default(),
+    };
+    let mut items: Vec<Item> = crate::background::photo_item(d, o, &f, rect)
+        .into_iter()
+        .collect();
+    items.extend(crate::background::drawing_items(d, o, &f, rect));
+    let (plan, ends, names) = plan_content(d, o, &f);
+    items.extend(plan);
+    items.extend(ends);
+    items.extend(names);
+    Item::Clip(Clip { rect, items })
+}
+
 /// A station standing this far apart (mm along the paper) in the true
 /// plan and the profile is said on the sheet ([`misfit_note`]).
 pub(crate) const MISFIT_SAID_MM: f64 = 0.5;
@@ -3052,6 +3107,8 @@ impl Frame {
             ),
             continued: Vec::new(),
             turn: self.turn.clone(),
+            structures: Vec::new(),
+            followed: Vec::new(),
         }
     }
 }
@@ -4117,6 +4174,7 @@ fn draw_some(
                 [page.width, page.height],
                 ends_series(&stretches, k),
             );
+            crate::detail::prepare(&mut place, d, &o.annotations);
             if o.annotations
                 .iter()
                 .any(|a| a.shape == crate::annotation::Shape::Table)
@@ -4140,6 +4198,14 @@ fn draw_some(
                     &o.annotations,
                     &o.tables,
                 ));
+            }
+            // The plan detail insets over the tables, under the
+            // annotations drawn by hand.
+            if o.annotations
+                .iter()
+                .any(|a| a.shape == crate::annotation::Shape::Detail)
+            {
+                warnings.extend(crate::detail::draw(items, d, o, &place, &o.annotations));
             }
             crate::annotation::draw(items, &place, &o.annotations, &annotation_pen);
             warnings.extend(not_shown.take());
@@ -4175,11 +4241,13 @@ fn annotations_not_shown(d: &RouteDrawing, o: &Options, layout: &[SheetLayout]) 
         .map(|(k, sl)| {
             let paper = Paper::new(d, o, &sl.page);
             let f = paper.frame(d, o, sl.from, sl.to, sl.parts.clone());
-            f.place(
+            let mut place = f.place(
                 &d.route,
                 [sl.page.width, sl.page.height],
                 ends_series(&stretches, k),
-            )
+            );
+            crate::detail::prepare(&mut place, d, &o.annotations);
+            place
         })
         .collect();
     let ids = crate::annotation::not_shown(&d.route, &o.annotations, &places);

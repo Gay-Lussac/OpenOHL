@@ -32,7 +32,13 @@
 //! ([`Source`]); its rows are made when the sheets are drawn and drawn by
 //! [`crate::inset`].
 //!
-//! A **leader** ([`Shape::Leader`], roadmap O26 part 3) is the one shape
+//! A **plan detail inset** ([`Shape::Detail`], roadmap O26 item 5) is
+//! the other shape of two places: two opposite corners on the paper (its
+//! box) and the place it shows in the plan (its third point), its text
+//! what it shows, at what scale and how turned ([`crate::detail::Detail`]);
+//! drawn by [`crate::detail`] on the sheet holding its place.
+//!
+//! A **leader** ([`Shape::Leader`], roadmap O26 part 3) is a shape
 //! of two places: its text on the paper (its first point) and a line with
 //! an arrow head from the text to a point of the plan or the profile (its
 //! second point). It is drawn on the one sheet holding that point's
@@ -76,11 +82,15 @@ pub enum Shape {
     /// A text on the paper (its first point) with a line and an arrow
     /// head to a point of the plan or the profile (its second point).
     Leader,
+    /// A plan detail inset: two opposite corners on the paper and the
+    /// place it shows in the plan, its text what it shows
+    /// ([`crate::detail::Detail`]; drawn by [`crate::detail`]).
+    Detail,
 }
 
 impl Shape {
     /// Every shape, in the tool row's order.
-    pub const ALL: [Shape; 7] = [
+    pub const ALL: [Shape; 8] = [
         Shape::Text,
         Shape::Leader,
         Shape::Arrow,
@@ -88,6 +98,7 @@ impl Shape {
         Shape::Dimension,
         Shape::Cloud,
         Shape::Table,
+        Shape::Detail,
     ];
 
     /// Its key as kept.
@@ -100,6 +111,7 @@ impl Shape {
             Shape::Text => "text",
             Shape::Table => "table",
             Shape::Leader => "leader",
+            Shape::Detail => "detail",
         }
     }
 
@@ -113,6 +125,7 @@ impl Shape {
             Shape::Text => "Text",
             Shape::Table => "Table",
             Shape::Leader => "Leader",
+            Shape::Detail => "Detail",
         }
     }
 
@@ -120,6 +133,7 @@ impl Shape {
     pub fn points(self) -> usize {
         match self {
             Shape::Text => 1,
+            Shape::Detail => 3,
             _ => 2,
         }
     }
@@ -303,11 +317,12 @@ impl SheetAnnotation {
         self.points.first().map(SheetPoint::place)
     }
 
-    /// Where it points to: a leader's head (in the plan or the profile),
-    /// else where its points are.
+    /// Where it points to: a leader's head (in the plan or the profile), a
+    /// detail inset's place (in the plan), else where its points are.
     pub fn target_place(&self) -> Option<Place> {
         match self.shape {
             Shape::Leader => self.points.get(1).map(SheetPoint::place),
+            Shape::Detail => self.points.get(2).map(SheetPoint::place),
             _ => self.place(),
         }
     }
@@ -320,6 +335,20 @@ impl SheetAnnotation {
                 self.points.as_slice(),
                 [SheetPoint::Paper { route: r0, .. }, head]
                     if head.place() != Place::Paper && head.route() == r0
+            )
+    }
+
+    /// Whether it is a detail inset as kept: two corners on the paper and
+    /// its place in the plan, all of one route.
+    pub(crate) fn is_detail(&self) -> bool {
+        self.shape == Shape::Detail
+            && matches!(
+                self.points.as_slice(),
+                [
+                    SheetPoint::Paper { route: r0, .. },
+                    SheetPoint::Paper { route: r1, .. },
+                    SheetPoint::Plan { route: r2, .. },
+                ] if r0 == r1 && r1 == r2
             )
     }
 
@@ -338,8 +367,8 @@ impl SheetAnnotation {
             .flatten()
     }
 
-    /// A table's rectangle on the paper: left, top, right, bottom, mm
-    /// (none: not a table on the paper).
+    /// A table's or a detail inset's rectangle on the paper: left, top,
+    /// right, bottom, mm (none: neither, or not on the paper).
     pub fn table_box(&self) -> Option<[f64; 4]> {
         match (self.shape, self.points.as_slice()) {
             (
@@ -347,6 +376,14 @@ impl SheetAnnotation {
                 [
                     SheetPoint::Paper { at: a, .. },
                     SheetPoint::Paper { at: b, .. },
+                ],
+            )
+            | (
+                Shape::Detail,
+                [
+                    SheetPoint::Paper { at: a, .. },
+                    SheetPoint::Paper { at: b, .. },
+                    _,
                 ],
             ) => Some([
                 a[0].min(b[0]),
@@ -416,6 +453,13 @@ pub struct SheetPlace {
     /// route): a point in the plan stands where its station and offset
     /// are on the ground ([`crate::true_plan`]).
     pub turn: Option<crate::true_plan::PlanTurn>,
+    /// The route's structures: id, distance along the route and offset,
+    /// m (a detail inset placed at one shows it: [`crate::detail`]).
+    pub structures: Vec<(String, f64, f64)>,
+    /// The detail insets showing a structure, each with the distance
+    /// along the route where that structure stands now (id, m): the
+    /// sheet holding it shows the inset ([`crate::detail::follow`]).
+    pub followed: Vec<(String, f64)>,
 }
 
 impl SheetPlace {
@@ -542,6 +586,16 @@ impl SheetPlace {
                 && self.holds(a.points[1].along())
                 && (a.points[1].place() != Place::Plan || self.plan.is_some());
         }
+        if a.shape == Shape::Detail {
+            // On the sheet holding its place (a structure: where it
+            // stands now).
+            let along = self
+                .followed
+                .iter()
+                .find(|(id, _)| *id == a.id)
+                .map_or(a.points[2].along(), |(_, s)| *s);
+            return a.is_detail() && self.holds(along);
+        }
         if a.shape == Shape::Table {
             // A table of the sheet's structures is on every sheet; one of
             // the line on its sheet and those it continues on.
@@ -564,7 +618,7 @@ impl SheetPlace {
     /// The rectangle annotation `a` is clipped to (its panel; none: the
     /// paper).
     fn clip(&self, a: &SheetAnnotation) -> Option<[f64; 4]> {
-        if a.shape == Shape::Leader {
+        if matches!(a.shape, Shape::Leader | Shape::Detail) {
             return None;
         }
         match a.place()? {
@@ -756,8 +810,9 @@ fn items_of(a: &SheetAnnotation, p: &[[f64; 2]], place: &SheetPlace, pen: &Pen) 
             }
         }
         Shape::Cloud => items.push(path(cloud(p[0], p[1]), true, pen)),
-        // Its rows are made when the sheets are drawn: [`crate::inset`].
-        Shape::Table => {}
+        // Its rows are made when the sheets are drawn: [`crate::inset`];
+        // a detail inset's window: [`crate::detail`].
+        Shape::Table | Shape::Detail => {}
         Shape::Leader => {
             lines(&mut items, p[0], size, Anchor::Start, color, &a.text);
             let tail = leader_tail(a, p[0], p[1]);
@@ -843,11 +898,10 @@ pub fn off_paper(place: &SheetPlace, list: &[SheetAnnotation]) -> Vec<String> {
     list.iter()
         .filter(|a| a.place() == Some(Place::Paper) && place.shows(a))
         .filter_map(|a| {
-            let p = place.paper_points(a)?;
             let b = match (a.shape, a.table_box()) {
-                (Shape::Table, Some(b)) => b,
-                (Shape::Text | Shape::Leader, _) => text_box(a, p[0]),
-                _ => p.iter().fold(
+                (Shape::Table | Shape::Detail, Some(b)) => b,
+                (Shape::Text | Shape::Leader, _) => text_box(a, place.paper_points(a)?[0]),
+                _ => place.paper_points(a)?.iter().fold(
                     [
                         f64::INFINITY,
                         f64::INFINITY,
@@ -885,6 +939,19 @@ pub fn off_paper(place: &SheetPlace, list: &[SheetAnnotation]) -> Vec<String> {
 pub fn hit(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], tolerance: f64) -> bool {
     if !place.shows(a) {
         return false;
+    }
+    if a.shape == Shape::Detail {
+        // Its box, or its place's mark in the plan.
+        let on_mark = place
+            .to_paper(&a.points[2])
+            .is_some_and(|p| (p[0] - mm[0]).hypot(p[1] - mm[1]) <= 2.0 * tolerance);
+        return on_mark
+            || a.table_box().is_some_and(|b| {
+                mm[0] >= b[0] - tolerance
+                    && mm[0] <= b[2] + tolerance
+                    && mm[1] >= b[1] - tolerance
+                    && mm[1] <= b[3] + tolerance
+            });
     }
     let Some(p) = place.paper_points(a) else {
         return false;
@@ -939,13 +1006,18 @@ pub fn text_box(a: &SheetAnnotation, at: [f64; 2]) -> [f64; 4] {
 }
 
 /// Annotation `a` moved by `d` mm on the paper of `place`: each point
-/// where it lands, in its own place (none: it cannot be placed there).
+/// where it lands, in its own place (none: it cannot be placed there); a
+/// detail inset its box only (its place stays).
 pub fn moved(a: &SheetAnnotation, place: &SheetPlace, d: [f64; 2]) -> Option<SheetAnnotation> {
+    if a.shape == Shape::Detail {
+        return moved_points(a, place, d, &|k| k < 2);
+    }
     moved_points(a, place, d, &|_| true)
 }
 
 /// Annotation `a` with only its point `k` moved by `d` mm on the paper of
-/// `place` (a leader's text, or its head): as [`moved`].
+/// `place` (a leader's text, or its head; a detail inset's place, 2): as
+/// [`moved`].
 pub fn moved_point(
     a: &SheetAnnotation,
     place: &SheetPlace,
@@ -957,15 +1029,27 @@ pub fn moved_point(
 
 /// Annotation `a` with the points `which` takes moved by `d` mm: each in
 /// its own place; on the paper it keeps its sheet, a leader's text the
-/// sheet of its head.
+/// sheet of its head, a detail inset's box the sheet of its place.
 fn moved_points(
     a: &SheetAnnotation,
     place: &SheetPlace,
     d: [f64; 2],
     which: &dyn Fn(usize) -> bool,
 ) -> Option<SheetAnnotation> {
-    let mut points = place
-        .paper_points(a)?
+    let mut points = a
+        .points
+        .iter()
+        .enumerate()
+        .map(|(k, p)| {
+            // (A point that stays need not be on this sheet's paper: a
+            // detail's place on a sheet drawing the profile alone.)
+            if which(k) {
+                place.to_paper(p)
+            } else {
+                Some([0.0, 0.0])
+            }
+        })
+        .collect::<Option<Vec<_>>>()?
         .into_iter()
         .zip(&a.points)
         .enumerate()
@@ -991,6 +1075,15 @@ fn moved_points(
         && let [SheetPoint::Paper { along, .. }, head] = points.as_mut_slice()
     {
         *along = head.along();
+    }
+    if a.shape == Shape::Detail
+        && let [
+            SheetPoint::Paper { along: a0, .. },
+            SheetPoint::Paper { along: a1, .. },
+            at,
+        ] = points.as_mut_slice()
+    {
+        (*a0, *a1) = (at.along(), at.along());
     }
     Some(SheetAnnotation {
         points,

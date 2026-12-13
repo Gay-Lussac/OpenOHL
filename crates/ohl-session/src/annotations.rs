@@ -233,9 +233,13 @@ pub enum AnnotationKind {
 /// O26 item 2: `report:<name>` a saved check report, `bom` the bill of
 /// materials of the sheet's structures, `heights` their heights) and a
 /// leader (roadmap O26 part 3: its text on the paper, its head in the plan
-/// or the profile — the one shape of two places; the paper point's
-/// `along` is its head's, the sheet it is drawn on).
-pub const SHEET_SHAPES: [(&str, usize); 7] = [
+/// or the profile — a shape of two places; the paper point's `along` is
+/// its head's, the sheet it is drawn on) and a plan detail inset (roadmap
+/// O26 item 5: two opposite corners on the paper, then the place it shows
+/// in the plan; the paper points' `along` its place's; its text what it
+/// shows, `at=structure:<id>` or `at=point`, with `scale=`, `label=` and
+/// `turn=`, separated by `;`).
+pub const SHEET_SHAPES: [(&str, usize); 8] = [
     ("line", 2),
     ("arrow", 2),
     ("cloud", 2),
@@ -243,6 +247,7 @@ pub const SHEET_SHAPES: [(&str, usize); 7] = [
     ("text", 1),
     ("table", 2),
     ("leader", 2),
+    ("detail", 3),
 ];
 
 /// The text sizes of a sheet annotation, mm on paper.
@@ -439,7 +444,7 @@ fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
         )));
     }
     let mut first: Option<(&str, &str)> = None;
-    for x in &a.anchors {
+    for (k, x) in a.anchors.iter().enumerate() {
         let Some((route, along)) = x.on_sheet() else {
             return Err(refused(format!(
                 "annotation {id}: a sheet annotation's points are on the plan, the profile or \
@@ -448,7 +453,16 @@ fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
         };
         // A leader's head: in the plan or the profile of its text's route.
         let leader_head = a.tool == "leader" && first.is_some();
-        if leader_head {
+        if a.tool == "detail" {
+            // Two corners on the paper, then its place in the plan.
+            let wanted = if k == 2 { "plan" } else { "paper" };
+            if first.is_some_and(|q| q.0 != route) || x.place() != wanted {
+                return Err(refused(format!(
+                    "annotation {id}: a detail inset's two corners are on the paper, its place \
+                     in the plan of the same route"
+                )));
+            }
+        } else if leader_head {
             if first.is_some_and(|q| q.0 != route) || !matches!(x.place(), "plan" | "profile") {
                 return Err(refused(format!(
                     "annotation {id}: a leader's text is on the paper, its head in the plan or \
@@ -466,7 +480,9 @@ fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
                  profile or all on the paper"
             )));
         }
-        first = Some((route, x.place()));
+        if first.is_none() || a.tool != "detail" {
+            first = Some((route, x.place()));
+        }
         let finite = match x {
             Anchor::Plan { offset, .. } => offset.is_finite(),
             Anchor::Profile { height, .. } => height.is_finite(),
@@ -481,6 +497,11 @@ fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
         return Err(refused(format!(
             "annotation {id}: a {} without its text",
             a.tool
+        )));
+    }
+    if a.tool == "detail" && a.text.trim().is_empty() {
+        return Err(refused(format!(
+            "annotation {id}: a detail inset without what it shows (at=…)"
         )));
     }
     if a.tool == "table" {
