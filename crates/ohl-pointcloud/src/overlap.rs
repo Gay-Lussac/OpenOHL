@@ -238,7 +238,7 @@ impl Store {
 
     /// Withholds the stored points of `cloud` inside the footprints `feet`
     /// (*replace the area*): footprint by footprint, in bands of chunk
-    /// columns of about [`BAND`] points, each band selected and withheld
+    /// columns of about 10⁶ points, each band selected and withheld
     /// in a transaction of its own. Returns the points withheld per class.
     ///
     /// Cost: selecting the bands (blocks wholly inside taken whole) and

@@ -4337,3 +4337,32 @@ load average 3.1):
   cloud with a band): median 0.95 ms, slowest 2.5 ms (the harness's
   frames, without the 3D view's drawing) — the preview never holds a
   frame.
+
+## Duplicate LiDAR points and overlapping tiles (O41 phase 3, 2026-12-13)
+
+The synthetic country's LiDAR sample (four tiles of 256 m at 16 points
+per m², 4 194 304 points, chunks of 64 m), with duplicates planted after
+it: an exact copy of every 1000th point, a copy of every 3001st of
+another class, a point 3 mm above every 2003rd — 4 201 992 points in all
+(`make_measure_duplicates_cloud`, an ignored test of `ohl-app`). Release
+`ohl`, load average 4–5, `/usr/bin/time -l`:
+
+| Run | Time | Peak memory (process) |
+|---|---|---|
+| `ohl pointcloud dedup --report-only` (68 chunks, 1 578 points near an edge) | 0.20 s (1.25 s the first run, the file read from disk) | 250 MB |
+| `ohl pointcloud dedup` withholding the 4 196 exact copies | 0.68 s | 387 MB |
+| import of a 256 m tile of 1 050 496 points over the cloud, `--overlap add` | 0.50 s | 108 MB |
+| the same, `--overlap skip-duplicates` (all 1 050 496 skipped) | 0.50 s | 91 MB |
+| the same, `--overlap replace` (1 050 498 stored points withheld first) | 0.89 s | 378 MB |
+
+Found: 4 196 exact copies (the 4 195 planted and one in the sample),
+2 798 points at a place shared with another class (the 1 398 planted
+pairs and one), 4 455 near points (the 2 095 planted pairs and pairs of
+the sample's own points within 5 mm). The search holds about 10⁶ points
+at a time (some 100 bytes each while sorted) whatever the cloud's size;
+the window's estimate before *Find duplicates* takes 0.3 s per 10⁶
+points (the first run). Counting the overlap before an import (the
+footprints from the headers, the stored points in them) is part of the
+times above; the exact duplicates among the files' points read the
+overlapping files once more (about the import's own reading time).
+Nothing was coarsened.

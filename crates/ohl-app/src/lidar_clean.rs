@@ -33,10 +33,11 @@ use ohl_session::points::{MAX_ACTION, Watch};
 use crate::lidar_window::{Action, Asked};
 use crate::model::Model;
 
-/// Seconds a million points take to look through (measured 2026-12-13
-/// on the synthetic country's cloud, rounded up; the estimate shown
+/// Seconds a million points take to look through (measured 2026-12-13:
+/// 0.05 s, 0.3 s the first time after opening, the file read from disk;
+/// the latter taken; the estimate shown
 /// before Find).
-pub const SECONDS_PER_MILLION: f64 = 0.5;
+pub const SECONDS_PER_MILLION: f64 = 0.3;
 
 /// A cloud's points per class and withheld points per class.
 pub type CloudCounts = (Vec<(u8, u64)>, Vec<(u8, u64)>);
@@ -84,6 +85,8 @@ pub struct Clean {
     pub split: bool,
     /// What the last search or action said; whether it is an error.
     pub status: Option<(String, bool)>,
+    /// The section is to open (a search started while it was closed).
+    pub reveal: bool,
 }
 
 /// The estimate of a search over `n` points, in words.
@@ -117,6 +120,7 @@ impl Clean {
             handle: Some(handle),
         });
         self.status = None;
+        self.reveal = true;
         Ok(())
     }
 

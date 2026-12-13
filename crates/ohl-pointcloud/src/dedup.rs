@@ -38,7 +38,7 @@
 //! chunk size of them: 0.03 % for 5 mm in 64 m chunks) and compared with
 //! those of the neighbouring chunks at the end, so a pair across a chunk
 //! border is found as one inside a chunk is. Chunks are decided in
-//! parallel, in batches of about [`BATCH`] points; the result is the same
+//! parallel, in batches of about 10⁶ points; the result is the same
 //! every time (merged in chunk order).
 //!
 //! Withheld points ([`crate::edit`]) are not looked at: they are already
@@ -528,7 +528,7 @@ fn across_edges(edges: &[Edge], tol: Tol, report: &mut Report) {
 ///
 /// Cost: decoding every block once and sorting each chunk's points (~1 s
 /// per 10⁷ points per core, on up to 8 cores). Memory: about 100 bytes a
-/// point of a batch ([`BATCH`] points, or one chunk when larger), the
+/// point of a batch (about 10⁶ points, or one chunk when larger), the
 /// copies collected (some 40 bytes each) and the points near the chunks'
 /// edges.
 pub fn find(
