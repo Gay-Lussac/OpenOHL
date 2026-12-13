@@ -143,3 +143,154 @@ fn the_parts_library_page_shows_its_four_lists() {
     assert!(text.contains("[[structure_type]]\ntype = \"new"), "{text}");
     assert!(ohl_bom::parts::PartsFile::parse(&text).is_ok());
 }
+
+/// The typed example as a project with the parts library, kept as built
+/// on the main line (with an old structure T9 of type 02 that the plan
+/// takes down) and as planned on the project line `planned`, worked on:
+/// T2 moved 12 m along, T4 of type 01 instead of 02, T9 removed and a new
+/// T8 (type 02) put up. Everything INVENTED.
+pub(super) fn project_with_status(name: &str) -> model::Model {
+    use ohl_session::{Command, Kind};
+    let mut m = super::types_drawings::typed_project_edited(
+        name,
+        |structures| {
+            let ex = root().join("examples/synthetic-line/parts.ohlparts");
+            std::fs::copy(ex, structures.parent().unwrap().join("parts.ohlparts")).unwrap();
+        },
+        |line| {
+            let mut old = line.structure("T2").unwrap().clone();
+            old.id = "T9".into();
+            old.position = [150.0, -60.0, 502.0];
+            line.structures.push(old);
+        },
+    );
+    let session = &mut m.editing.as_mut().unwrap().session;
+    session.create_line("tester", "planned", "main").unwrap();
+    session
+        .with_line("planned", |s| {
+            let line = s.export();
+            let mut t2 = line.structure("T2").unwrap().position;
+            t2[0] += 12.0;
+            s.apply(
+                "tester",
+                Command::MoveStructure {
+                    id: "T2".into(),
+                    position: t2,
+                },
+            )?;
+            let mut t4 = line.structure("T4").unwrap().clone();
+            t4.structure_type = Some("type-01".into());
+            let mut t8 = line.structure("T2").unwrap().clone();
+            t8.id = "T8".into();
+            t8.position = [470.0, 40.0, 503.0];
+            for one in [t4, t8] {
+                s.apply(
+                    "tester",
+                    Command::Put {
+                        kind: Kind::Structure,
+                        id: one.id.clone(),
+                        value: serde_json::to_value(&one).unwrap(),
+                        ord: None,
+                    },
+                )?;
+            }
+            s.apply(
+                "tester",
+                Command::Delete {
+                    kind: Kind::Structure,
+                    id: "T9".into(),
+                    confirm: true,
+                },
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    m.switch_line("planned").unwrap();
+    // The line worked on solved, as the other tests' projects are.
+    solved_all(m)
+}
+
+/// Compared with the main line (as built): each structure's status and
+/// what is done with each part, from the two project lines as they are; a
+/// bill per status; the statuses table; a line that cannot be read said.
+#[test]
+fn the_parts_window_compares_with_another_project_line() {
+    use ohl_bom::parts_status::{Action, Status};
+    let m = project_with_status("parts-status");
+    assert_eq!(m.project_line(), "planned");
+    let mut h = app(m);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.parts.against = Some("main".into());
+        r.parts.open(&r.model);
+        assert!(
+            r.parts
+                .compared_note
+                .starts_with("Compared with project line main in "),
+            "{}",
+            r.parts.compared_note
+        );
+        let d = r.parts.shown_difference().expect("compared");
+        let status = |id: &str| {
+            d.structures
+                .iter()
+                .find(|s| s.structure == id)
+                .unwrap()
+                .status
+        };
+        assert_eq!(status("T8"), Status::New);
+        assert_eq!(status("T9"), Status::Removed);
+        assert_eq!(status("T2"), Status::Moved);
+        assert_eq!(status("T4"), Status::TypeChanged);
+        for id in ["T1", "T3", "T5", "T6", "T7"] {
+            assert_eq!(status(id), Status::Existing, "{id}");
+        }
+        let total = |a: Action, p: &str| {
+            d.totals
+                .iter()
+                .find(|t| t.action == a && t.part == p)
+                .map(|t| t.quantity)
+        };
+        assert_eq!(total(Action::Order, "EX-BODY-01"), Some(1.0));
+        assert_eq!(total(Action::Dismantle, "EX-BODY-02"), Some(2.0));
+        assert_eq!(total(Action::Reuse, "EX-BODY-02"), Some(1.0));
+        assert_eq!(total(Action::Order, "EX-BODY-02"), Some(1.0));
+    }
+    h.run();
+    h.run();
+    assert!(h.query_by_label_contains("re-use").is_some());
+    assert!(
+        h.query_by_label_contains("1 new, 5 existing, 1 moved, 1 type changed, 1 removed")
+            .is_some()
+    );
+    // A bill per status; the statuses table.
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.parts.status = Some(Status::Removed);
+        r.parts.make(&r.model);
+        let d = r.parts.shown_difference().unwrap();
+        assert_eq!(d.structures.len(), 1);
+        assert!(d.totals.iter().all(|t| t.action == Action::Dismantle));
+        r.parts.status = None;
+        r.parts.per_structure = true;
+        r.parts.make(&r.model);
+    }
+    h.run();
+    h.run();
+    assert!(h.query_by_label("type changed").is_some());
+    assert!(h.query_by_label("Matched by").is_some());
+    // A line or tag that cannot be read: said, no difference shown as if
+    // made.
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.parts.against = Some("no-such-line".into());
+        r.parts.make(&r.model);
+        assert!(matches!(r.parts.difference, Some(Err(_))));
+        assert!(r.parts.shown_difference().is_none());
+    }
+    h.run();
+    assert!(
+        h.query_by_label_contains("Not compared: no-such-line")
+            .is_some()
+    );
+}

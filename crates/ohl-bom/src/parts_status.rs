@@ -226,6 +226,29 @@ pub struct StructureStatus {
     pub routes: Vec<String>,
 }
 
+impl StructureStatus {
+    /// Its status in words, with what changed beyond `tol`: `type changed
+    /// (was T4-old): type-03 → type-02, moved 12.00 m, turned 5.0°`.
+    pub fn words(&self, tol: Tolerance) -> String {
+        let mut what = self.status.words().to_owned();
+        if let Some(c) = &self.compared {
+            let _ = write!(what, " (was {c})");
+        }
+        if let (Some(b), Some(a)) = (&self.before, &self.after)
+            && b != a
+        {
+            let _ = write!(what, ": {b} → {a}");
+        }
+        if let Some(m) = self.moved_m.filter(|m| *m > tol.place_m) {
+            let _ = write!(what, ", moved {m:.2} m");
+        }
+        if let Some(t) = self.turned_deg.filter(|t| t.abs() > tol.angle_deg) {
+            let _ = write!(what, ", turned {t:.1}°");
+        }
+        what
+    }
+}
+
 /// One row of the difference: a part on a structure, from one source,
 /// and what is done with it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
