@@ -229,8 +229,8 @@ pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
 }
 
 /// A column of a known check's rows: its heading, numeric, and how a
-/// row's cell is written.
-type Col = (&'static str, bool, fn(&Value) -> String);
+/// row's cell is written (from the row and the whole results).
+type Col = (&'static str, bool, fn(&Value, &Value) -> String);
 
 /// `v` as text: a number to `d` decimals, a string as it is, a list
 /// joined with " / ", else empty.
@@ -253,7 +253,7 @@ fn text(v: &Value, d: usize) -> String {
 
 /// A pair's two spans: each its first and last structure (`T1–T2`), or,
 /// in a report saved before they were kept, its section and span index.
-fn spans(r: &Value) -> String {
+fn spans(r: &Value, _: &Value) -> String {
     (0..2)
         .map(|k| {
             let s = &r["structures"][k];
@@ -275,30 +275,148 @@ fn spans(r: &Value) -> String {
 /// The phase distances' (and unequal wind's) rows: the pairs below z or
 /// near it, worst first.
 const PHASE_DISTANCE: [Col; 6] = [
-    ("Case", false, |r| text(&r["case"], 0)),
+    ("Case", false, |r, _| text(&r["case"], 0)),
     ("Spans", false, spans),
-    ("Conductors", false, |r| text(&r["what"], 0)),
-    ("Distance (m)", true, |r| text(&r["distance"], 2)),
-    ("z (m)", true, |r| text(&r["required"], 2)),
-    ("Below z (m)", true, |r| text(&r["length_below"], 1)),
+    ("Conductors", false, |r, _| text(&r["what"], 0)),
+    ("Distance (m)", true, |r, _| text(&r["distance"], 2)),
+    ("z (m)", true, |r, _| text(&r["required"], 2)),
+    ("Below z (m)", true, |r, _| text(&r["length_below"], 1)),
 ];
 
 /// The vegetation check's spans.
 const VEGETATION: [Col; 6] = [
-    ("Section", false, |r| text(&r["section"], 0)),
-    ("Span", true, |r| text(&r["span"], 0)),
-    ("Required (m)", true, |r| text(&r["required"], 2)),
-    ("Grow-in", true, |r| text(&r["encroaching"], 0)),
-    ("Fall-in", true, |r| text(&r["fall_in"], 0)),
-    ("Nearest (m)", true, |r| text(&r["nearest"]["distance"], 2)),
+    ("Section", false, |r, _| text(&r["section"], 0)),
+    ("Span", true, |r, _| text(&r["span"], 0)),
+    ("Required (m)", true, |r, _| text(&r["required"], 2)),
+    ("Grow-in", true, |r, _| text(&r["encroaching"], 0)),
+    ("Fall-in", true, |r, _| text(&r["fall_in"], 0)),
+    ("Nearest (m)", true, |r, _| {
+        text(&r["nearest"]["distance"], 2)
+    }),
 ];
 
-/// The rows of a known check: the list in its results and its columns.
-fn known(check: &str) -> Option<(&'static str, &'static [Col])> {
+/// A span of a section by its index from 0, as the windows write it
+/// counted from 1: `S1 span 3`.
+fn section_span(section: &Value, span: &Value) -> String {
+    match span.as_u64() {
+        Some(k) => format!("{} span {}", text(section, 0), k + 1),
+        None => text(section, 0),
+    }
+}
+
+/// The ice shedding check's pairs (its window's table, without the rule's
+/// index and where along the span): the smallest margin first, as saved.
+const ICE_SHEDDING: [Col; 7] = [
+    ("Span", false, |r, _| {
+        section_span(&r["section"], &r["span"])
+    }),
+    ("Other wire", false, |r, _| {
+        section_span(&r["other"], &r["other_span"])
+    }),
+    ("Case", false, |r, _| text(&r["case"], 0)),
+    ("Jump (m)", true, |r, _| text(&r["jump"], 2)),
+    ("Before (m)", true, |r, _| text(&r["before"], 2)),
+    ("After (m)", true, |r, _| text(&r["after"], 2)),
+    ("Required (m)", true, |r, _| text(&r["required"], 2)),
+];
+
+/// The safety volumes (their window's table, without the mesh's own
+/// figures but its volume).
+const SAFETY_VOLUME: [Col; 5] = [
+    ("Volume", false, |r, _| text(&r["name"], 0)),
+    ("Circuit", false, |r, _| text(&r["circuit"], 0)),
+    ("Voltage (kV)", true, |r, _| text(&r["kv"], 0)),
+    ("Distance (m)", true, |r, _| text(&r["distance"], 2)),
+    ("Volume (m³)", true, |r, _| text(&r["volume_m3"], 0)),
+];
+
+/// A span's two structures: `T1–T2`.
+fn span_of(r: &Value, _: &Value) -> String {
+    format!("{}–{}", text(&r["from"], 0), text(&r["to"], 0))
+}
+
+/// The magnetic field's profiles (its window's table).
+const MAGNETIC_FIELD: [Col; 6] = [
+    ("Span", false, span_of),
+    ("Station (m)", true, |r, _| text(&r["at"], 1)),
+    ("Along the line (m)", true, |r, _| text(&r["along_line"], 1)),
+    ("Max (µT)", true, |r, _| text(&r["max_ut"], 3)),
+    ("At (m)", true, |r, _| text(&r["max_offset"], 1)),
+    ("Limit line (m)", false, |r, all| {
+        let l = &r["limit"];
+        if l.is_object() {
+            format!(
+                "{} … {}{}",
+                text(&l["left"], 1),
+                text(&l["right"], 1),
+                if l["beyond"].as_bool() == Some(true) {
+                    " (beyond)"
+                } else {
+                    ""
+                }
+            )
+        } else if all["field"]["limit_ut"].is_number() {
+            "below the limit".into()
+        } else {
+            String::new()
+        }
+    }),
+];
+
+/// The electric field's profiles (its window's table).
+const ELECTRIC_FIELD: [Col; 5] = [
+    ("Span", false, span_of),
+    ("Station (m)", true, |r, _| text(&r["at"], 1)),
+    ("Max (kV/m)", true, |r, _| text(&r["max_kv_m"], 3)),
+    ("At (m)", true, |r, _| text(&r["max_offset"], 1)),
+    ("Margin (kV/m)", true, |r, all| {
+        match (all["field"]["limit_kv_m"].as_f64(), r["max_kv_m"].as_f64()) {
+            (Some(l), Some(e)) => format!("{:.3}", l - e),
+            _ => String::new(),
+        }
+    }),
+];
+
+/// A known check's rows: where the list is in its results (keys joined
+/// by dots), its columns and which rows are flagged (bold on the sheet:
+/// below what is required, at or above a limit).
+struct Known {
+    list: &'static str,
+    cols: &'static [Col],
+    flag: fn(&Value, &Value) -> bool,
+}
+
+/// The rows of a known check (none: a check not known here — a plugin's,
+/// whose results have no form the program knows: generic columns).
+fn known(check: &str) -> Option<Known> {
+    let never: fn(&Value, &Value) -> bool = |_, _| false;
+    let k = |list, cols, flag| Some(Known { list, cols, flag });
     if check.ends_with("phase-distance") || check.ends_with("unequal-wind") {
-        Some(("rows", &PHASE_DISTANCE))
+        k("rows", &PHASE_DISTANCE, |r, _| {
+            r["length_below"].as_f64().is_some_and(|l| l > 0.0)
+        })
     } else if check == "ohl.vegetation" {
-        Some(("spans", &VEGETATION))
+        k("spans", &VEGETATION, never)
+    } else if check == "ohl.ice-shedding" {
+        k("report.rows", &ICE_SHEDDING, |r, _| {
+            matches!(
+                (r["after"].as_f64(), r["required"].as_f64()),
+                (Some(a), Some(q)) if a < q
+            )
+        })
+    } else if check == "ohl.safety-volume" {
+        k("volumes", &SAFETY_VOLUME, never)
+    } else if check == "ohl.magnetic-field" {
+        k("field.profiles", &MAGNETIC_FIELD, |r, _| {
+            r["limit"].is_object()
+        })
+    } else if check == "ohl.electric-field" {
+        k("field.profiles", &ELECTRIC_FIELD, |r, all| {
+            matches!(
+                (all["field"]["limit_kv_m"].as_f64(), r["max_kv_m"].as_f64()),
+                (Some(l), Some(e)) if e > l
+            )
+        })
     } else {
         None
     }
@@ -338,9 +456,13 @@ fn longest_list(v: &Value, depth: usize) -> Option<&Vec<Value>> {
 }
 
 /// A check report's table: its title (the check, the name, its status,
-/// when and by whom) and its rows — a known check's columns, else the
-/// first [`MAX_COLUMNS`] plain fields (by name) of the longest list in its results,
-/// else its result in one line.
+/// when and by whom) and its rows — a built-in check's columns, chosen
+/// from its window's results table (the phase distance and unequal wind
+/// pairs, the vegetation spans, the ice shedding pairs, the safety
+/// volumes, the magnetic and the electric field's profiles; the rows below
+/// what is required, at or above a limit, flagged), else (a plugin's
+/// check) the first [`MAX_COLUMNS`] plain fields (by name) of the longest
+/// list in its results, else its result in one line.
 pub fn report(r: &CheckReport) -> SheetTable {
     let date = r.time.get(..10).unwrap_or(&r.time);
     let title = format!(
@@ -351,17 +473,23 @@ pub fn report(r: &CheckReport) -> SheetTable {
         r.user
     );
     let table = match known(&r.check) {
-        Some((list, cols)) => {
+        Some(k) => {
             let mut t = Table::new(
-                cols.iter()
+                k.cols
+                    .iter()
                     .map(|(h, num, _)| Column {
                         name: (*h).into(),
                         numeric: *num,
                     })
                     .collect(),
             );
-            for row in r.results[list].as_array().into_iter().flatten() {
-                t.row(cols.iter().map(|(_, _, f)| f(row)).collect());
+            let all = &r.results;
+            let list = k.list.split('.').fold(all, |v, key| &v[key]);
+            for row in list.as_array().into_iter().flatten() {
+                t.row_flagged(
+                    k.cols.iter().map(|(_, _, f)| f(row, all)).collect(),
+                    (k.flag)(row, all),
+                );
             }
             t
         }
@@ -498,6 +626,121 @@ mod tests {
         );
         // A report saved before the structures were kept: the spans.
         assert_eq!(t.table.rows[1].0[1], "S1 1 / S2 1");
+    }
+
+    /// The built-in checks' columns, each from its results as saved: the
+    /// ice shedding pairs (the ones below their requirement flagged), the
+    /// safety volumes, the magnetic field's profiles (at or above the
+    /// limit flagged), the electric field's (over the limit flagged, the
+    /// margin from the field's limit).
+    #[test]
+    fn the_built_in_checks_columns() {
+        let heads = |t: &Table| -> Vec<String> {
+            t.columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>()
+        };
+        let ice = report(&saved(
+            "ohl.ice-shedding",
+            json!({"report": {"rows": [
+                {"rule": 0, "case": "ice", "bare": "bare", "section": "S1", "span": 2,
+                 "other": "S1", "other_span": 2, "rise": 1.2, "jump": 0.6, "before": 3.1,
+                 "after": 2.4, "required": 2.5, "kv": 220.0, "at": 0.5},
+                {"rule": 0, "case": "ice", "bare": "bare", "section": "S2", "span": 0,
+                 "other": "S3", "other_span": 1, "rise": 0.5, "jump": 0.25, "before": 4.0,
+                 "after": 3.75, "required": 2.5, "kv": 220.0, "at": 0.4}
+            ], "jumped": [], "notes": []}}),
+        ))
+        .table;
+        assert_eq!(
+            heads(&ice),
+            [
+                "Span",
+                "Other wire",
+                "Case",
+                "Jump (m)",
+                "Before (m)",
+                "After (m)",
+                "Required (m)"
+            ]
+        );
+        assert_eq!(
+            ice.rows[0].0,
+            [
+                "S1 span 3",
+                "S1 span 3",
+                "ice",
+                "0.60",
+                "3.10",
+                "2.40",
+                "2.50"
+            ]
+        );
+        assert!(ice.rows[0].1 && !ice.rows[1].1, "the pair below flagged");
+        let volumes = report(&saved(
+            "ohl.safety-volume",
+            json!({"volumes": [{"name": "C1", "circuit": "C1", "kv": 220.0,
+                "distance": 3.5, "volume_m3": 123456.7, "triangles": 9}],
+                "positions": [], "notes": []}),
+        ))
+        .table;
+        assert_eq!(
+            heads(&volumes),
+            [
+                "Volume",
+                "Circuit",
+                "Voltage (kV)",
+                "Distance (m)",
+                "Volume (m³)"
+            ]
+        );
+        assert_eq!(volumes.rows[0].0, ["C1", "C1", "220", "3.50", "123457"]);
+        let magnetic = report(&saved(
+            "ohl.magnetic-field",
+            json!({"case": "summer", "field": {"limit_ut": 1.0, "profiles": [
+                {"from": "T1", "to": "T2", "at": 150.0, "along_line": 150.0, "max_ut": 4.25,
+                 "max_offset": 2.0, "limit": {"left": -21.5, "right": 23.0, "beyond": false},
+                 "points": []},
+                {"from": "T2", "to": "T3", "at": 10.0, "along_line": 410.0, "max_ut": 0.5,
+                 "max_offset": 0.0, "limit": null, "points": []}
+            ]}}),
+        ))
+        .table;
+        assert_eq!(
+            heads(&magnetic),
+            [
+                "Span",
+                "Station (m)",
+                "Along the line (m)",
+                "Max (µT)",
+                "At (m)",
+                "Limit line (m)"
+            ]
+        );
+        assert_eq!(magnetic.rows[0].0[5], "-21.5 … 23.0");
+        assert_eq!(magnetic.rows[1].0[5], "below the limit");
+        assert!(magnetic.rows[0].1 && !magnetic.rows[1].1);
+        let electric = report(&saved(
+            "ohl.electric-field",
+            json!({"case": "summer", "field": {"limit_kv_m": 5.0, "profiles": [
+                {"from": "T1", "to": "T2", "at": 150.0, "max_kv_m": 5.5, "max_offset": -3.0,
+                 "points": []}
+            ]}}),
+        ))
+        .table;
+        assert_eq!(
+            heads(&electric),
+            [
+                "Span",
+                "Station (m)",
+                "Max (kV/m)",
+                "At (m)",
+                "Margin (kV/m)"
+            ]
+        );
+        assert_eq!(
+            electric.rows[0].0,
+            ["T1–T2", "150.0", "5.500", "-3.0", "-0.500"]
+        );
+        assert!(electric.rows[0].1, "over the limit flagged");
     }
 
     /// A check not known: the longest list's plain fields (one object

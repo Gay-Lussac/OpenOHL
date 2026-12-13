@@ -988,20 +988,37 @@ Still to build, in order (sizes as in the equivalence list):
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).
 
-> **Open question (2026-12-13):** a table is drawn over what lies under
-> it (the plan's grid, a wire), with no white ground: the drawing model
-> has no filled shape but circles. **Recommended:** a filled rectangle in
-> the drawing model (SVG, PDF and PNG filled; DXF R12 left as lines, said)
-> under tables and, as an option, under the annotations' texts — with
-> item 6.
+> **Open question (2026-12-13, part 2's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) a
+> filled rectangle in the drawing model under tables (SVG, PDF and PNG
+> filled; DXF R12 cannot and says so) — with item 6, not yet; (2) chosen
+> columns for the other built-in checks — built in part 3 (below); a
+> table given with a plugin's results changes the plugin interface: not
+> built, asked (below); (3) the bill and heights tables stay on every
+> sheet of their route.
 
-> **Open question (2026-12-13):** a report's table shows the columns
-> chosen here for the phase distance, unequal wind and vegetation
-> checks; the field checks, safety volumes, ice shedding and plugins'
-> checks show the first eight plain fields of their results' longest
-> list. **Recommended:** chosen columns for the built-in checks next
-> (each from its window's results table), and a `table` a plugin may
-> give with its results (a plugin-interface change, asked first).
+*Status (2026-12-13), part 3: part 2's question 2 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#a-check-reports-columns)):
+a saved report's table on a sheet takes, for every built-in check, the
+columns of its window's results table — the ice shedding pairs, the
+safety volumes, the magnetic and the electric field's profiles, besides
+the phase distance, unequal wind and vegetation of part 2 — the rows
+below what is required, or at or above a limit, in bold. A plugin's
+check keeps the generic columns.
+
+> **Open question (2026-12-13):** a plugin's check report shows the first
+> eight plain fields of its results on a sheet. **Recommended:** an
+> optional `table` (columns, rows, which rows flagged) a plugin may give
+> with its results, used on the sheets when given — a change of the
+> plugin interface (core): asked, not built.
+
+> **Open question (2026-12-13):** a material list keeps clear of the
+> other lists and of the structures' names and stations, not of the sag
+> labels, the curves' labels or the wires (it lies over the structure's
+> top, where those rarely are). **Recommended:** keep; add the sag
+> labels' boxes to what a list avoids if a sheet shows a clash.
 
 ### Equivalence with the established line-design program (2026-11-14)
 From a chapter-by-chapter review on 2026-11-14 of the user manual of the

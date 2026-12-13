@@ -533,13 +533,35 @@ shared like any edit.
 |---|---|---|
 | **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
 | **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
-| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line: a phase distance or unequal wind check its pairs (case, spans, conductors, distance, z, conductor below z), the vegetation check its spans (section, span, required distance, grow-in and fall-in points, nearest); another check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
+| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
 
 A structure on a match line is counted on the sheet it starts (the
 route's last one on the last sheet), so the bills of all the sheets add
 up to the line's structures and insulator assemblies. Wire lengths,
 hardware and spans are per section, not per structure: they are in the
 line's [bill of materials](bom-and-cost.md), not on a sheet.
+
+### A check report's columns
+
+*Built, in active development (not approved yet).* Each built-in check's
+table on a sheet takes the columns of the results table in its own window,
+as saved with the report; rows **in bold** are those below what is required
+or at or above a limit:
+
+| Check | Rows | Columns | Bold |
+|---|---|---|---|
+| Distance between conductors, unequal wind | the pairs below z or near it, worst first | case, spans, conductors, distance (m), z (m), conductor below z (m) | a conductor below z |
+| Vegetation | the spans | section, span, required (m), grow-in, fall-in, nearest (m) | — |
+| Ice shedding | the pairs, smallest margin first | span, other wire (each *section span n*, counted from 1), case, jump (m), before (m), after (m), required (m) | after the jump below the required clearance |
+| Safety volume | the volumes | volume, circuit, voltage (kV), distance (m), volume (m³) | — |
+| Magnetic field | the profiles | span, station (m), along the line (m), max (µT), at (m), limit line (m) — from … to, or *below the limit* | at or above the limit |
+| Electric field | the profiles | span, station (m), max (kV/m), at (m), margin (kV/m) to the limit | over the limit |
+
+Left out on a sheet, kept in the window: the rule's number and where along
+the span (ice shedding), the meshes' own figures (safety volume), the points
+of each profile (the fields). A **plugin's check** keeps the generic columns:
+a plugin giving its own table with its results would change the plugin
+interface, an open question in the [roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md).
 
 ### Out of date, not available, too long — always said
 
@@ -701,9 +723,10 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - PDF fonts are not embedded.
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points and rotated texts are not
-  there yet; a leader has one point (not several heads). A table on a sheet has no white ground (drawn over what is under
-  it), and a check report's table shows chosen columns only for the
-  phase distance, unequal wind and vegetation checks.
+  there yet; a leader has one point (not several heads). A table on a
+  sheet has no white ground (drawn over what is under it), and a
+  plugin's check report shows generic columns (the first eight plain
+  fields of its results).
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or

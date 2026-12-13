@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: a check report's columns on the sheets, O26 part 3)
+
+Part 2's questions 1–3 answered: taken as recommended under the
+standing go-ahead, **Decision (2026-12-06):** "Unless it's very critical
+go ahead with recommendations" — (1) a filled shape in the drawing model
+under tables (SVG, PDF and PNG filled; DXF R12 cannot and says so), with
+item 6, not this part; (2) chosen columns for the other built-in checks,
+this part; a table in a plugin's results changes the plugin interface
+(core): not built, kept as an open question; (3) the bill and heights
+tables stay on every sheet of their route.
+
+- **Columns**: each built-in check's from its own window's results
+  table, as saved in the report — the ice shedding pairs (span, other
+  wire, case, jump, before, after, required), the safety volumes
+  (volume, circuit, voltage, distance, volume m³), the magnetic field's
+  profiles (span, station, along the line, max µT, at, limit line), the
+  electric field's (span, station, max kV/m, at, margin to the limit);
+  what is the window's detail (a rule's number, a mesh's figures, each
+  profile's points) is left out.
+- **Bold rows**: below what is required (ice shedding after the jump, a
+  conductor below z) or at or above a limit (the fields): what a reader
+  looks for first on a sheet.
+
 ## 2026-12-13 (built: material lists per structure, O26 part 3)
 
 Roadmap O26 item 4, from **Decision (2026-11-10):** "To work on next."
