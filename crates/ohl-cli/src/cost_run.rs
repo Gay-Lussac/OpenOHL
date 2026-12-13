@@ -155,6 +155,11 @@ pub struct SpotArgs {
     /// Write the spotted line (.ohl.json).
     #[arg(long)]
     out: Option<PathBuf>,
+    /// Write the report of what governed (CSV): every structure and span,
+    /// each limit with its value, its condition and the share used, the
+    /// one used most; then what governed the run and every note.
+    #[arg(long)]
+    report: Option<PathBuf>,
 }
 
 fn structure_dir(file: &Path, given: Option<&PathBuf>) -> PathBuf {
@@ -446,6 +451,11 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         "{}",
         ohl_spotting::route::report(&rp, &result, &cost.currency)
     );
+    if let Some(path) = &args.report {
+        std::fs::write(path, ohl_spotting::governed::report_csv(&rp, &result))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("wrote {} (what governed)", path.display());
+    }
     if let Some(path) = &args.out {
         spotted
             .resolve(&types, &ins)

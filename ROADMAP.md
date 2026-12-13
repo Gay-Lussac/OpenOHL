@@ -1220,11 +1220,20 @@ STATION[:TYPE]`: stations (as shown along the route) where a structure must
 stand besides the alignment points, of a type or any; the rest placed
 between.
 
-Left for part 2 (in this order; the obstacles, allowable spans and pins
-built above):
-4. **A report of what governed** each span and structure (case,
-   obstacle and rule, swing, uplift, allowable span) in the window and
-   as `ohl spot --report FILE`.
+*Part 2, piece 4 built (2026-12-13), in active development, not approved
+yet* ([user guide](docs/user-guide/spotting.md#what-governed),
+[theory](docs/theory/spotting.md#what-governed)): **a report of what
+governed** — every structure and span of the proposal with every limit it
+was checked against (allowable wind and weight spans, least weight span,
+uplift, string swing, ground clearance, each obstacle's rule), its value,
+the limit, the condition and the share used, the one used most named:
+Spot structures' columns *structure governed by* and *span governed by*
+(every limit on hover) and *Save the report (CSV)…*; `ohl spot` prints the
+two columns and writes the CSV with `--report FILE` (the run's summary and
+every note with it).
+
+Left for part 2 (in this order; the obstacles, allowable spans, pins and
+the report built above):
 5. **The time of a run estimated before Run** and progress with Stop
    during it (part 1 question d): the states, the rounds and the
    obstacles' reading.

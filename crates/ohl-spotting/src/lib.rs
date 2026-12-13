@@ -48,6 +48,7 @@
 //! [`Budget`]: the run stops at its iteration or time limit, or when
 //! cancelled, and says why.
 
+pub mod governed;
 pub mod obstacles;
 pub mod route;
 pub mod spans;

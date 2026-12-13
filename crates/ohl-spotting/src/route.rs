@@ -1157,17 +1157,25 @@ pub fn spotted_line(
 pub fn report(rp: &RouteProblem, result: &Spotting, currency: &str) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
+    let governed = crate::governed::governed(&rp.problem, result);
     let _ = writeln!(
         out,
-        "  {:>4}  {:>9}  {:<12} {:<5} {:>7}  {:>8}  {:>9}  {:>11}",
-        "#", "station m", "type", "ext", "angle°", "span m", "clear. m", "cost"
+        "  {:>4}  {:>9}  {:<12} {:<5} {:>7}  {:>8}  {:>9}  {:>11}  {:<30}  span governed by",
+        "#",
+        "station m",
+        "type",
+        "ext",
+        "angle°",
+        "span m",
+        "clear. m",
+        "cost",
+        "structure governed by",
     );
     for (k, p) in result.structures.iter().enumerate() {
         let c = &rp.problem.candidates[p.candidate];
         let span = result.spans.get(k);
-        let _ = writeln!(
-            out,
-            "  {:>4}  {:>9.1}  {:<12} {:<5} {:>7.1}  {:>8}  {:>9}  {:>11.2}",
+        let row = format!(
+            "  {:>4}  {:>9.1}  {:<12} {:<5} {:>7.1}  {:>8}  {:>9}  {:>11.2}  {:<30}  {}",
             k + 1,
             // As shown along the route (its start station and equations).
             rp.route.stationing.shown(p.station),
@@ -1176,8 +1184,14 @@ pub fn report(rp: &RouteProblem, result: &Spotting, currency: &str) -> String {
             p.angle_deg,
             span.map_or(String::new(), |s| format!("{:.1}", s.length)),
             span.map_or(String::new(), |s| format!("{:.2}", s.clearance)),
-            c.cost
+            c.cost,
+            crate::governed::short(rp, &governed.structures[k]),
+            governed
+                .spans
+                .get(k)
+                .map_or(String::new(), |u| crate::governed::short(rp, u)),
         );
+        let _ = writeln!(out, "{}", row.trim_end());
     }
     let _ = writeln!(
         out,

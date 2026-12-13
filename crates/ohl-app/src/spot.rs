@@ -321,7 +321,7 @@ impl SpotWindow {
             ctx,
             crate::dockable::Panel::Spot,
             crate::dockable::Panel::Spot.name(),
-            [860.0, 760.0],
+            [1180.0, 760.0],
             &mut open,
             |ui| {
                 // Run in the footer at the bottom left, always visible
@@ -556,6 +556,26 @@ impl SpotWindow {
                     Err(e) => format!("{}: {e}", path.display()),
                 };
             }
+            if ui
+                .add_enabled(ready, egui::Button::new("Save the report (CSV)…"))
+                .on_hover_text(
+                    "What governed: every structure and span with each limit, its value, its \
+                     condition and the share used, the one used most; then what governed the \
+                     run and every note (as ohl spot --report writes it)",
+                )
+                .clicked()
+                && let Some(Ok((rp, run, _))) = &self.result
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("CSV", &["csv"])
+                    .set_file_name("spotting-report.csv")
+                    .save_file()
+            {
+                let text = ohl_spotting::governed::report_csv(rp, &run.result);
+                self.status = match std::fs::write(&path, text) {
+                    Ok(()) => format!("wrote {}", path.display()),
+                    Err(e) => format!("{}: {e}", path.display()),
+                };
+            }
         });
         if !self.status.is_empty() {
             ui.label(egui::RichText::new(&self.status).small().weak());
@@ -602,7 +622,18 @@ impl SpotWindow {
                                 ] {
                                     ui.strong(h);
                                 }
+                                ui.strong("structure governed by").on_hover_text(
+                                    "Of the structure's limits (allowable wind and weight spans, \
+                                     least weight span, uplift, string swing), the one it uses \
+                                     most and in which condition; every limit on hover",
+                                );
+                                ui.strong("span governed by").on_hover_text(
+                                    "Of the span's limits (the ground clearance, each obstacle's \
+                                     rule), the one it uses most and in which condition; every \
+                                     limit on hover",
+                                );
                                 ui.end_row();
+                                let governed = ohl_spotting::governed::governed(&rp.problem, s);
                                 for (k, p) in s.structures.iter().enumerate() {
                                     let c = &rp.problem.candidates[p.candidate];
                                     let span = s.spans.get(k);
@@ -634,6 +665,20 @@ impl SpotWindow {
                                         "How far the wire passes above what the nearest \
                                          obstacle's rule requires, m",
                                     );
+                                    let uses = &governed.structures[k];
+                                    ui.label(ohl_spotting::governed::short(rp, uses))
+                                        .on_hover_text(ohl_spotting::governed::detail(rp, uses));
+                                    match governed.spans.get(k) {
+                                        Some(uses) => {
+                                            ui.label(ohl_spotting::governed::short(rp, uses))
+                                                .on_hover_text(ohl_spotting::governed::detail(
+                                                    rp, uses,
+                                                ));
+                                        }
+                                        None => {
+                                            ui.label("");
+                                        }
+                                    }
                                     ui.end_row();
                                 }
                             });

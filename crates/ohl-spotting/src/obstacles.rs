@@ -118,6 +118,10 @@ pub struct ObstacleHit {
     pub target: usize,
     /// Station of the wire point, m.
     pub at: f64,
+    /// The condition whose wire was taken: of the target's rule's
+    /// conditions, the one of the largest sag (the smallest catenary
+    /// parameter; the first of equal ones).
+    pub condition: Condition,
 }
 
 /// Sides of the polygon circumscribed about a radial clearance's circle.
@@ -270,6 +274,8 @@ impl Item {
 #[derive(Debug, Clone)]
 struct Group {
     c: f64,
+    /// The condition of parameter `c` ([`ObstacleHit::condition`]).
+    cond: Condition,
     tree: Tree,
 }
 
@@ -364,13 +370,16 @@ impl Problem {
         let mut swing = Vec::new();
         for k in &keys {
             let (mut c, mut cos) = (f64::INFINITY, 1.0_f64);
+            let mut which = Condition::Design;
             for &cond in *k {
                 let (ck, cosk) = self.condition(p, cond);
-                c = c.min(ck);
+                if ck < c {
+                    (c, which) = (ck, cond);
+                }
                 cos = cos.min(cosk);
             }
             swing.push(self.swing_bound(c, cos));
-            groups.push(c);
+            groups.push((c, which));
         }
         for (k, t) in o.targets.iter().enumerate() {
             let Some(g) = rule_group[t.rule] else {
@@ -421,11 +430,12 @@ impl Problem {
             }
             items[g].push(item);
         }
-        for (c, it) in groups.into_iter().zip(items) {
+        for ((c, cond), it) in groups.into_iter().zip(items) {
             ix.kept += it.len();
             if !it.is_empty() {
                 ix.groups.push(Group {
                     c,
+                    cond,
                     tree: Tree::new(it),
                 });
             }
@@ -517,6 +527,7 @@ impl Problem {
                                     margin: m,
                                     target: it.target as usize,
                                     at,
+                                    condition: g.cond,
                                 };
                                 if stop {
                                     return Ok(Some(hit));

@@ -472,6 +472,40 @@ placement without a structure at a pin or with another type there. The
 proposal is then the least-cost placement **with** the pins — never cheaper
 than the free one; the notes list the pins kept.
 
+## What governed
+
+**Decision (2026-12-13):** "Unless it's very critical go ahead with
+recommendations" (the standing go-ahead of 2026-12-06) — roadmap O33's "a
+report of what governed". After a run,
+every structure and every span of the proposal is listed with **every limit
+it was checked against** — the value, the limit and the condition the value
+is the most unfavourable in — and the **share used** of each (1 at the
+limit; the proposal kept never exceeds 1):
+
+| Limit | Value | Share used |
+|---|---|---|
+| allowable wind span | the wind span (the same in every condition) | value / allowable |
+| allowable weight span | the largest weight span over the conditions | value / allowable |
+| least weight span | the smallest weight span | least / value |
+| uplift (suspension structures, when checked) | the smallest weight span, against 0 | \\( 1 - w_{min} / a \\) |
+| string swing | the largest swing across the line, for its limit | angle / limit |
+| ground clearance | the span's smallest vertical clearance, in the condition of the largest sag | required / clearance |
+| an obstacle | the rule's distance plus the margin the wire keeps above what the target requires, in the condition its rule's wire was taken in | distance / (distance + margin) |
+
+For uplift the limit is 0, so the share is taken against the wind span
+\\( a \\): on level ground a structure's weight span is its wind span
+(share 0), at the point of being pulled up it is 0 (share 1). An obstacle's
+condition is, of the conditions its rule applies to, the one of the largest
+sag (the smallest catenary parameter), whose wire the span was checked
+with ([Obstacles in plan](#obstacles-in-plan)).
+
+The limit of the **largest share governs** the structure or the span — the
+nearest to stopping a cheaper placement there. The shares compare limits of
+different kinds by how much of each is used; they do not say which limit
+the optimum would move first if it were relaxed (that would need a run per
+limit). The values are those the run checked (the proposal's own spans'
+tensions in every case): the report adds no check and leaves out none.
+
 ## Dynamic programming
 
 The state is \\( (j, l, i) \\): a structure of candidate \\( l \\) at station \\( j \\) whose back span starts at station \\( i \\). Its value \\( V(j, l, i) \\) is the least cost of a chain of structures from the start to it:
@@ -496,6 +530,7 @@ A 5 km route at 20 m steps with four candidates takes about 0.15 s in a debug bu
 
 ## Validation
 
+- What governed: on level ground with the tangents' allowable wind span 400 m and the clearance allowing 400 m spans, every inner structure uses its wind span whole (share 1, governing), its weight span (the wire between the low points, \\( 2C \sinh(L/2C) \\) = 401.36 m) of 500 m, every span the ground (required over the clearance kept); with uplift, level ground uses about none of it (`the_report_says_what_governed`). On the example's route with the coded road, a span is governed by the road's rule, every share at most 1, and the CSV report has one whole row per structure and span, the summary and every note (`coded_survey_objects_are_kept_by_the_spans`); with three weather cases, every span's ground in the hot case (`several_weather_cases_on_the_synthetic_route`).
 - Pinned structures: a pinned station with a type gets that type, a placement without it or with another type is refused, two pins at one station are refused (`pinned_structures_are_kept`); on the example's route a pin with a type between the alignment points and one at the alignment point (keeping its angle), a pin outside the route and one of a type that is no candidate refused with their stations (`pins_on_the_synthetic_route`).
 - Exhaustive search: on six rough profiles (seven inner stations, three candidates with wind, weight and uplift limits), every placement is evaluated and the least cost compared with the dynamic programme's (`ohl-spotting` tests).
 - Level ground (`benchmarks/spotting/flat.toml`, reference by hand in `reference_spotting.py`): the longest span keeping the clearance is \\( L_{max} = 2C \operatorname{acosh}(1 + (h - c)/C) \\), the optimum is the fewest spans of the longest grid length.

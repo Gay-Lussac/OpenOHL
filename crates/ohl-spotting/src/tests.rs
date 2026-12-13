@@ -103,6 +103,82 @@ fn flat_ground_gives_equal_longest_spans() {
     assert_eq!(p.evaluate(&placement).unwrap().total, r.total);
 }
 
+/// The report of what governed (roadmap O33 part 2): on flat ground with
+/// the tangents' allowable wind span 400 m and the clearance allowing
+/// 400 m spans, every inner structure uses its wind span whole (100 %,
+/// governing), its weight span a little over 400 m of 500 m, and every
+/// span is governed by the ground (5 m required of the clearance it
+/// keeps).
+#[test]
+fn the_report_says_what_governed() {
+    let p = flat(
+        2000.0,
+        vec![
+            candidate("DE", None, 20.0, 10.0, Some(dead_end_limits())),
+            candidate("TAN", None, 20.0, 5.0, Some(limits(400.0, 500.0, None))),
+        ],
+    );
+    let r = spot(&p, &default_budget()).unwrap();
+    assert_eq!(
+        stations(&r),
+        vec![0.0, 400.0, 800.0, 1200.0, 1600.0, 2000.0]
+    );
+    let g = governed::governed(&p, &r);
+    assert_eq!(g.structures.len(), 6);
+    assert_eq!(g.spans.len(), 5);
+    for uses in &g.structures[1..5] {
+        let most = governed::most(uses).unwrap();
+        assert_eq!(most.limit, governed::Limit::WindSpan);
+        assert!((most.share - 1.0).abs() < 1e-9, "{uses:?}");
+        let weight = uses
+            .iter()
+            .find(|u| u.limit == governed::Limit::WeightSpan)
+            .unwrap();
+        // The wire between the low points: 2c sinh(L/2c) = 401.36 m.
+        assert!(weight.value > 401.0 && weight.value < 402.0, "{weight:?}");
+        assert!((weight.share - weight.value / 500.0).abs() < 1e-12);
+        assert_eq!(weight.condition, Some(Condition::Design));
+        // No uplift, no swing checked: not listed.
+        assert!(
+            uses.iter()
+                .all(|u| !matches!(u.limit, governed::Limit::Uplift | governed::Limit::Swing))
+        );
+    }
+    // The dead-ends: half a span of wind span (200 of 450 m), the weight
+    // span a little over 200 m of 600 m.
+    let end = governed::most(&g.structures[0]).unwrap();
+    assert_eq!(
+        end.limit,
+        governed::Limit::WindSpan,
+        "{:?}",
+        g.structures[0]
+    );
+    assert!((end.share - 200.0 / 450.0).abs() < 1e-12);
+    for (s, uses) in r.spans.iter().zip(&g.spans) {
+        assert_eq!(uses.len(), 1);
+        let u = &uses[0];
+        assert_eq!(u.limit, governed::Limit::Ground);
+        assert_eq!((u.value, u.allowed), (s.clearance, 5.0));
+        assert!((u.share - 5.0 / s.clearance).abs() < 1e-12 && u.share < 1.0);
+    }
+    // Uplift checked: listed for the tangents (level ground: about 0 %),
+    // not for the dead-ends.
+    let mut up = p.clone();
+    up.uplift = true;
+    let r = spot(&up, &default_budget()).unwrap();
+    let g = governed::governed(&up, &r);
+    assert!(
+        g.structures[0]
+            .iter()
+            .all(|u| u.limit != governed::Limit::Uplift)
+    );
+    let lift = g.structures[2]
+        .iter()
+        .find(|u| u.limit == governed::Limit::Uplift)
+        .unwrap();
+    assert!(lift.share < 0.01, "{lift:?}");
+}
+
 /// A 3 m hill in the middle of the first span takes 3 m of its clearance:
 /// the cheapest answer is the same spans with a 6 m taller structure at
 /// 400 m (the wire at the hill is then 3 m higher).
@@ -982,6 +1058,20 @@ fn several_weather_cases_on_the_synthetic_route() {
         .unwrap();
     assert_eq!(rp.condition_name(least.weight_smallest.1), "cold", "{text}");
     assert!(text.contains("uplift checked in every condition"), "{text}");
+    // The report of what governed: every limit kept with the proposal's
+    // own tensions, each in its condition; the spans' ground in the hot
+    // case.
+    assert!(text.contains("structure governed by"), "{text}");
+    let g = governed::governed(&rp.problem, r);
+    for u in g.structures.iter().chain(&g.spans).flatten() {
+        assert!(u.share <= 1.0 + 1e-9, "{u:?}");
+    }
+    for uses in &g.spans {
+        let ground = &uses[0];
+        assert_eq!(ground.limit, governed::Limit::Ground);
+        assert_eq!(rp.condition_name(ground.condition.unwrap()), "hot");
+    }
+    report_rows_are_whole(&rp, r);
     let placement: Vec<(f64, usize)> = r
         .structures
         .iter()
@@ -1171,6 +1261,59 @@ cases = ["glaze ice"]
         r.total,
         plain.total
     );
+    // The report of what governed: a span governed by the road's rule,
+    // in the design condition (the route's first case: uplift is
+    // checked); every limit kept.
+    let g = governed::governed(&rp.problem, r);
+    let road = g
+        .spans
+        .iter()
+        .filter_map(|u| governed::most(u))
+        .find(|u| matches!(u.limit, governed::Limit::Obstacle(_)))
+        .expect("a span governed by the road");
+    assert_eq!(
+        rp.condition_name(road.condition.unwrap()),
+        "still air at 80 °C"
+    );
+    assert!(road.share <= 1.0 + 1e-9 && road.share > 0.9, "{road:?}");
+    for u in g.structures.iter().chain(&g.spans).flatten() {
+        assert!(u.share <= 1.0 + 1e-9, "{u:?}");
+    }
+    let text = route::report(&rp, r, &cost.currency);
+    assert!(text.contains("rule Road "), "{text}");
+    report_rows_are_whole(&rp, r);
+}
+
+/// The CSV report of `r`: every row as many fields as the header, one row
+/// per structure and span, then the summary and every note.
+fn report_rows_are_whole(rp: &route::RouteProblem, r: &Spotting) {
+    let csv = governed::report_csv(rp, r);
+    let fields = |line: &str| {
+        let (mut n, mut quoted) = (1, false);
+        for ch in line.chars() {
+            match ch {
+                '"' => quoted = !quoted,
+                ',' if !quoted => n += 1,
+                _ => {}
+            }
+        }
+        n
+    };
+    let mut lines = csv.lines();
+    let width = fields(lines.next().unwrap());
+    assert_eq!(width, 34);
+    let rows: Vec<&str> = lines.collect();
+    let kind = |k: &str| rows.iter().filter(|l| l.starts_with(k)).count();
+    assert_eq!(kind("structure,"), r.structures.len());
+    assert_eq!(kind("span,"), r.spans.len());
+    assert_eq!(kind("note,"), rp.notes.len());
+    assert_eq!(kind("summary,"), route::conditions_summary(rp, r).len());
+    for l in rows
+        .iter()
+        .filter(|l| l.starts_with("structure,") || l.starts_with("span,"))
+    {
+        assert_eq!(fields(l), width, "{l}");
+    }
 }
 
 /// The types' allowable weight spans in every condition (roadmap O33 part

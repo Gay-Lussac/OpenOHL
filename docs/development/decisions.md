@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the report of what governed in the spotting, O33 part 2)
+
+Roadmap O33: "a report of what governed". **Decision (2026-12-06):**
+"Unless it's very critical go ahead with recommendations". No core change:
+the spotting crate (a new module, and each obstacle hit now names the
+condition its rule's wire was taken in), the window and `ohl spot`. No file
+format change. *Built (2026-12-13)*
+([user guide](../user-guide/spotting.md#what-governed),
+[theory](../theory/spotting.md#what-governed)): every structure and span of
+a proposal listed with every limit it was checked against — the allowable
+wind and weight spans, the least weight span, uplift, the strings' swing,
+the ground clearance, each obstacle's rule — with its value, the limit, the
+condition and the **share used** (1 at the limit; uplift's, whose limit is
+0, against the wind span: 0 on level ground, 1 when pulled up); the limit of
+the largest share named as governing. In the window: the columns
+*structure governed by* and *span governed by* (every limit on hover) and
+*Save the report (CSV)…*; `ohl spot` prints the two columns and writes the
+CSV with `--report FILE`: one row per structure and per span, then the
+run's summary and every note (the NOT ON THE SAFE SIDE marks with them).
+The shares compare limits of different kinds by how much of each is used;
+which limit would move a structure if relaxed is not computed (a run per
+limit).
+
 ## 2026-12-13 (built: pinned structures in the spotting, O33 part 2)
 
 Roadmap O33: "required structures and positions (every angle point)".
