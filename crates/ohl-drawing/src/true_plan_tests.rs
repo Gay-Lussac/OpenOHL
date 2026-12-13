@@ -201,6 +201,19 @@ fn what_the_true_plan_cuts_is_said() {
         "{turned:?}"
     );
     assert!(!narrow(None).iter().any(|w| w.contains("true plan")));
+    // The whole route at the default line width: the sheets end at T3 (each
+    // straight), nothing cut across; the crossarms at a bend reaching a
+    // little past the match line are no cut (the next sheet goes on).
+    let o = Options {
+        stations: None,
+        ..options(Some(PlanView::True))
+    };
+    let d = main_route(&o);
+    let all: Vec<String> = sheets(&d, &o, &page_format("A3").unwrap())
+        .into_iter()
+        .flat_map(|s| s.warnings)
+        .collect();
+    assert!(!all.iter().any(|w| w.contains("true plan")), "{all:?}");
 }
 
 /// An annotation's point clicked in the true plan is kept by its station

@@ -213,24 +213,20 @@ impl PlanTurn {
     }
 }
 
-/// A point of the sheet's plan: inside its panel `rect` (left, top,
-/// width, height), with a hundredth of a millimetre to spare.
+/// A point of the sheet's plan within its panel `rect` (left, top,
+/// width, height) across the paper, with a hundredth of a millimetre to
+/// spare. Along the paper the panel ends at the match lines, where the
+/// next sheet goes on (a structure at the sheet's end is drawn whole, a
+/// crossarm at a bend reaching a little past it): nothing of the stretch
+/// is cut there.
 pub(crate) fn inside(p: [f64; 2], rect: [f64; 4]) -> bool {
-    crate::model::inside(
-        p,
-        [
-            rect[0] - 0.01,
-            rect[1] - 0.01,
-            rect[2] + 0.02,
-            rect[3] + 0.02,
-        ],
-    )
+    p[1] >= rect[1] - 0.01 && p[1] <= rect[1] + rect[3] + 0.01
 }
 
 /// What the true plan of stretch `s0`–`s1` cuts at its panel's edge
 /// `rect`, in words (none: nothing): the structures of the stretch whose
-/// position lies outside the panel, the wires with a point of the
-/// stretch outside it; `at` puts a ground point on paper.
+/// position lies above or below the panel, the wires with a point of the
+/// stretch there; `at` puts a ground point on paper.
 pub(crate) fn cuts(
     d: &crate::RouteDrawing,
     (s0, s1): (f64, f64),
