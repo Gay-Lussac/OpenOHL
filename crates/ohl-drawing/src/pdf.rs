@@ -289,6 +289,19 @@ fn page_content(d: &Drawing) -> Content {
                 });
                 c.op(&ops);
             }
+            Item::Fill(fill) => {
+                // Cut to what can be seen (a polygon stays one: filled).
+                let run = crate::model::clip_polygon(&fill.points, wide);
+                if run.is_empty() {
+                    return;
+                }
+                let mut ops = format!("{} rg ", rgb(fill.color));
+                for (k, q) in run.iter().enumerate() {
+                    let _ = write!(ops, "{} {} ", p(*q), if k == 0 { "m" } else { "l" });
+                }
+                ops.push_str("h f");
+                c.op(&ops);
+            }
             Item::Text(t) => {
                 let size = t.size * PT;
                 let w = text_width(&t.text, size, t.bold);

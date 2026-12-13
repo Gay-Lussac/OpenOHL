@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: tables on a white ground, O26 part 5)
+
+Part 2's question 1, taken 2026-12-13 as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **A filled area in the drawing model** (`Item::Fill`: a polygon, one
+  colour, no outline) rather than a fill on every path: it is one
+  primitive every writer handles once, and the outline stays what it was
+  (the table's frame, its own pen).
+- **Under every table**: the tables placed on the sheets (and so the
+  appendix pages, white on white), as large as the frame drawn (the rows
+  written, not the room placed). The title block and the revision and
+  stringing tables are not filled: they lie in the frame's own room, not
+  over the drawing. Annotation texts are not filled either (a remark over
+  a line should still show the line).
+- **DXF R12 cannot fill**: left out, said in the file's comments and the
+  export's warnings — never silently; DXF R2010 fills it (built the
+  same day, above).
+
 ## 2026-12-13 (built: the set's other pages in the Sheet preview, O26 part 5)
 
 Part 4's question 3, taken as recommended under **Decision

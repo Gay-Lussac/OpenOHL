@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The drawing model shared by every output format: paths, texts, circles
-//! and images on layers, with pens (colour, width, dash) and clip regions.
+//! The drawing model shared by every output format: paths, texts, circles,
+//! filled areas and images on layers, with pens (colour, width, dash) and
+//! clip regions.
 //!
 //! A [`Drawing`] is either a **sheet** (mm, y down from the top left
 //! corner, like SVG) or **model space** (project units, y up). SVG, PDF and
@@ -358,6 +359,35 @@ pub struct Image {
     pub pixels: Option<[u32; 2]>,
 }
 
+/// An area filled in one colour, without an outline: the inside of a
+/// polygon (a table's white ground over what lies under it). DXF R12
+/// cannot fill: left out there, and said ([`crate::dxf::Dxf::notes`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fill {
+    /// Layer.
+    pub layer: Layer,
+    /// The polygon's corners (closed back to the first).
+    pub points: Vec<[f64; 2]>,
+    /// Colour.
+    pub color: Color,
+}
+
+impl Fill {
+    /// Rectangle `r` (left, top, width, height) filled with `color`.
+    pub fn rect(layer: Layer, r: [f64; 4], color: Color) -> Self {
+        Self {
+            layer,
+            points: vec![
+                [r[0], r[1]],
+                [r[0] + r[2], r[1]],
+                [r[0] + r[2], r[1] + r[3]],
+                [r[0], r[1] + r[3]],
+            ],
+            color,
+        }
+    }
+}
+
 /// Items drawn only inside a rectangle.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
@@ -376,6 +406,8 @@ pub enum Item {
     Text(Text),
     /// A circle.
     Circle(Circle),
+    /// A filled area.
+    Fill(Fill),
     /// An image.
     Image(Image),
     /// Items clipped to a rectangle.
@@ -466,6 +498,10 @@ impl Drawing {
                 Item::Circle(x) => Item::Circle(Circle {
                     centre: p(x.centre),
                     radius: x.radius * scale,
+                    ..x.clone()
+                }),
+                Item::Fill(x) => Item::Fill(Fill {
+                    points: x.points.iter().map(|q| p(*q)).collect(),
                     ..x.clone()
                 }),
                 Item::Image(x) => {
@@ -637,6 +673,24 @@ fn svg_item(out: &mut String, item: &Item, clips: &mut usize) {
                 }
             );
         }
+        Item::Fill(f) => {
+            let mut d = String::new();
+            for (k, q) in f.points.iter().enumerate() {
+                let _ = write!(
+                    d,
+                    "{}{:.2},{:.2} ",
+                    if k == 0 { "M" } else { "L" },
+                    q[0],
+                    q[1]
+                );
+            }
+            let _ = writeln!(
+                out,
+                r#"<path d="{}Z" fill="{}" stroke="none"/>"#,
+                d,
+                f.color.hex()
+            );
+        }
         Item::Image(i) if i.pixels.is_some() => {
             let _ = writeln!(
                 out,
@@ -727,6 +781,41 @@ pub fn clip_polyline(points: &[[f64; 2]], rect: [f64; 4]) -> Vec<Vec<[f64; 2]>> 
     runs
 }
 
+/// Polygon `points` cut to rectangle `rect` (left, top, width, height):
+/// its part inside (Sutherland-Hodgman; empty when none is).
+pub fn clip_polygon(points: &[[f64; 2]], rect: [f64; 4]) -> Vec<[f64; 2]> {
+    let (x0, y0, x1, y1) = (rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]);
+    // Each edge: which side is kept, the axis it cuts and where.
+    let edges: [(bool, usize, f64); 4] =
+        [(true, 0, x0), (false, 0, x1), (true, 1, y0), (false, 1, y1)];
+    let mut out = points.to_vec();
+    for (above, axis, at) in edges {
+        let input = std::mem::take(&mut out);
+        let Some(&last) = input.last() else {
+            break;
+        };
+        let keep = |p: [f64; 2]| if above { p[axis] >= at } else { p[axis] <= at };
+        let cross = |a: [f64; 2], b: [f64; 2]| {
+            let t = (at - a[axis]) / (b[axis] - a[axis]);
+            [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+        };
+        let mut prev = last;
+        for &q in &input {
+            match (keep(q), keep(prev)) {
+                (true, true) => out.push(q),
+                (true, false) => {
+                    out.push(cross(prev, q));
+                    out.push(q);
+                }
+                (false, true) => out.push(cross(prev, q)),
+                (false, false) => {}
+            }
+            prev = q;
+        }
+    }
+    if out.len() < 3 { Vec::new() } else { out }
+}
+
 /// Whether point `p` lies inside rectangle `rect` (left, top, width,
 /// height).
 pub fn inside(p: [f64; 2], rect: [f64; 4]) -> bool {
@@ -755,6 +844,23 @@ mod tests {
         assert!((runs[1][0][1] - 10.0).abs() < 1e-12 && runs[1][1] == [8.0, 5.0]);
         assert!(clip_polyline(&[[20.0, 0.0], [30.0, 5.0]], r).is_empty());
         assert!(inside([10.0, 0.0], r) && !inside([10.1, 0.0], r));
+    }
+
+    #[test]
+    fn polygons_clip_to_rectangles() {
+        let r = [0.0, 0.0, 10.0, 10.0];
+        let cut = clip_polygon(&[[-5.0, 2.0], [5.0, 2.0], [5.0, 8.0], [-5.0, 8.0]], r);
+        assert_eq!(cut, vec![[0.0, 2.0], [5.0, 2.0], [5.0, 8.0], [0.0, 8.0]]);
+        assert!(clip_polygon(&[[20.0, 0.0], [30.0, 0.0], [30.0, 5.0]], r).is_empty());
+        let mut d = Drawing::sheet(20.0, 20.0);
+        d.items.push(Item::Fill(Fill::rect(
+            Layer::Tables,
+            [1.0, 2.0, 3.0, 4.0],
+            Color(255, 255, 255),
+        )));
+        assert!(d.svg().contains(
+            r##"<path d="M1.00,2.00 L4.00,2.00 L4.00,6.00 L1.00,6.00 Z" fill="#ffffff" stroke="none"/>"##
+        ));
     }
 
     #[test]

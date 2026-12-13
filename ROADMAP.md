@@ -1044,6 +1044,16 @@ a page chosen is drawn as the export draws it (made from the sheets'
 layout, without drawing the sheets: milliseconds); the annotation tools
 act on the sheets only.
 
+*Status (2026-12-13), part 5: part 2's question 1 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#how-they-are-drawn)):
+a filled area in the drawing model (a polygon filled without an
+outline), drawn by SVG, PDF and PNG; every table on a sheet (and in the
+appendix pages) lies on a white ground as large as its frame, so the
+plan, the profile or the orthophoto under it no longer shows through.
+DXF R12 cannot fill: the ground is left out there and said (the file's
+comments, the export's warnings).
+
 Still to build, in order (sizes as in the equivalence list):
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).

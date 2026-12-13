@@ -2715,6 +2715,15 @@ Sheet layers added (DXF names): `OHL_TITLE_FIELDS`, `OHL_TITLE_IMAGE`
 `%%d`, `%%p`, `%%c`, `%%%`) instead of `\U+XXXX`; `dxf::write_counted`
 also says how many raster images were left out.
 
+The drawing model (`ohl_drawing::model::Item`) gained `Fill(Fill {
+layer, points, color })` on 2026-12-13 (O26 part 5): an area filled
+without an outline, the tables' white ground (`inset::GROUND`, under
+every table on a sheet and in the appendix pages). SVG writes it as a
+`<path … fill stroke="none">`, PDF as a filled path (cut to its clip
+region), PNG from the SVG; DXF R12 leaves it out (`dxf::Dxf
+{ fills_left_out }`, a `999` comment, the export's warning). No file
+format changes.
+
 Project templates: `library` objects of kind `sheet-templates` (name
 `NAME.ohlsheet`, text with the images embedded), per project line; the
 app's choice key: `default`, `project:NAME`, `library:NAME`,

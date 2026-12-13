@@ -618,8 +618,14 @@ heading, numbers right-aligned, the columns as wide as their widest text
 wide is made smaller, then shortened with "…". On their own layer
 `OHL_TABLES` (black, 0.25 mm; a template's
 [`[layers.OHL_TABLES]`](sheet-templates.md) changes the pen), in the
-template's text colour; the warnings in red. A table is drawn over what
-is under it, without a white ground: place it on free paper.
+template's text colour; the warnings in red. **On a white ground**: a
+white rectangle as large as its frame lies under it, so the plan's grid,
+the wires or the orthophoto under a table do not show through (SVG, PDF,
+PNG, the preview). DXF R12 cannot fill: there the ground is left out and
+said (the file's comments, the export's warning "the tables' white
+ground left out"), and the drawing under a table shows through it —
+place it on free paper for an R12 file. (The ground is the same in the
+appendix pages, white on white.)
 
 ### From the command line
 
@@ -858,10 +864,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - PDF fonts are not embedded.
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points and rotated texts are not
-  there yet; a leader has one point (not several heads). A table on a
-  sheet has no white ground (drawn over what is under it), and a
-  plugin's check report shows generic columns (the first eight plain
-  fields of its results).
+  there yet; a leader has one point (not several heads). A plugin's
+  check report shows generic columns (the first eight plain fields of
+  its results); in DXF R12 a table has no white ground.
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
 - A title page is per route (no one title page over several routes

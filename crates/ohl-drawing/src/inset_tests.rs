@@ -294,3 +294,72 @@ fn every_output_holds_the_table() {
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
+
+/// A table lies on a white ground (part 2's question 1, 2026-12-13): a
+/// filled rectangle as large as its frame under its texts and rules, in
+/// SVG, PDF and PNG; DXF R12 cannot fill — left out there and said in the
+/// file and the export's warnings.
+#[test]
+fn tables_lie_on_a_white_ground() {
+    let page = page_format("A4").unwrap();
+    let base = options(Vec::new(), Tables::new());
+    let d = main_route(&base);
+    let along = sheets(&d, &base, &page)[0].from + 10.0;
+    let o = options(
+        vec![table("t", "report:r1", along, [20.0, 20.0, 90.0, 40.0])],
+        BTreeMap::from([("report:r1".to_owned(), Ok(report(3, None)))]),
+    );
+    let with = sheets(&d, &o, &page).remove(0);
+    let items = &with.drawing.items;
+    let ground = items
+        .iter()
+        .position(|i| matches!(i, Item::Fill(f) if f.layer == Layer::Tables))
+        .expect("a ground under the table");
+    let Item::Fill(f) = &items[ground] else {
+        unreachable!()
+    };
+    assert_eq!(f.color, crate::inset::GROUND);
+    // As wide as the box placed, from its top; under every text of the
+    // table (drawn before them).
+    let xs: Vec<f64> = f.points.iter().map(|p| p[0]).collect();
+    assert_eq!((xs[0], xs[1]), (20.0, 110.0), "{:?}", f.points);
+    assert_eq!(f.points[0][1], 20.0);
+    let first_text = items
+        .iter()
+        .position(|i| matches!(i, Item::Text(t) if t.layer == Layer::Tables))
+        .unwrap();
+    assert!(ground < first_text);
+    // SVG and PDF fill it; the PNG differs from the sheet without it.
+    assert!(with.svg().contains(r##"fill="#ffffff" stroke="none"/>"##));
+    let pdf = crate::pdf::write(&[&with.drawing], "test");
+    let mut filled = false;
+    let mut k = 0;
+    while let Some(i) = find(&pdf[k..], b"stream\n") {
+        let start = k + i + 7;
+        let Some(end) = find(&pdf[start..], b"endstream") else {
+            break;
+        };
+        if let Ok(data) = miniz_oxide::inflate::decompress_to_vec_zlib(&pdf[start..start + end]) {
+            filled |= String::from_utf8_lossy(&data).contains("1.000 1.000 1.000 rg 56.693");
+        }
+        k = start + end;
+    }
+    assert!(
+        filled,
+        "the PDF fills the ground (its first corner at 20 mm)"
+    );
+    let mut bare = with.drawing.clone();
+    bare.items.retain(|i| !matches!(i, Item::Fill(_)));
+    let (a, ..) = crate::png::render(&with.drawing, 72.0).unwrap();
+    let (b, ..) = crate::png::render(&bare, 72.0).unwrap();
+    assert_ne!(a, b, "the ground hides what lies under the table");
+    // DXF R12: left out, said in the file.
+    let r12 = crate::dxf::write_dxf(&with.drawing, crate::dxf::DxfVersion::R12, "s");
+    assert_eq!(r12.fills_left_out, 1);
+    assert!(
+        r12.text.contains(
+            "999\n1 filled area(s) (the tables' white ground) not written: R12 cannot fill"
+        )
+    );
+    assert!(!r12.text.contains("HATCH"));
+}

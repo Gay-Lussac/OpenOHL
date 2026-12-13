@@ -334,11 +334,21 @@ pub fn write_route(
                 }
             }
             Format::Dxf => {
-                let mut left_out = 0;
+                let (mut left_out, mut fills) = (0, 0);
                 for (k, drawing) in drawings.iter().enumerate() {
-                    let (text, images) = crate::dxf::write_counted(drawing);
-                    left_out += images;
-                    put(name(k, "dxf"), text.as_bytes(), &mut run)?;
+                    let x = crate::dxf::write_dxf(drawing, crate::dxf::DxfVersion::R12, "");
+                    left_out += x.logos_left_out;
+                    if x.fills_left_out > 0 {
+                        fills += 1;
+                    }
+                    put(name(k, "dxf"), x.text.as_bytes(), &mut run)?;
+                }
+                if fills > 0 {
+                    written.warnings.push(format!(
+                        "DXF: the tables' white ground left out of {fills} sheet(s) (R12 cannot \
+                         fill: the plan or profile under a table shows through it there; the SVG, \
+                         PDF and PNG hold it)"
+                    ));
                 }
                 if left_out > 0 {
                     written.warnings.push(format!(
