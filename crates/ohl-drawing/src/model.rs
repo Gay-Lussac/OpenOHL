@@ -121,11 +121,14 @@ pub enum Layer {
     Annotation,
     /// Tables placed on the sheets as insets ([`crate::inset`]).
     Tables,
+    /// The material lists of the structures in their text blocks
+    /// ([`crate::materials`]).
+    Materials,
 }
 
 impl Layer {
     /// Every layer.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::Frame,
         Self::Title,
         Self::Logo,
@@ -158,6 +161,7 @@ impl Layer {
         Self::BackgroundPhoto,
         Self::Annotation,
         Self::Tables,
+        Self::Materials,
     ];
 
     /// Layer name in DXF.
@@ -195,6 +199,7 @@ impl Layer {
             Self::BackgroundPhoto => "OHL_BACKGROUND_PHOTO",
             Self::Annotation => "OHL_ANNOTATION",
             Self::Tables => "OHL_TABLES",
+            Self::Materials => "OHL_MATERIALS",
         }
     }
 
@@ -211,6 +216,7 @@ impl Layer {
             | Self::Revisions
             | Self::Stringing
             | Self::Tables
+            | Self::Materials
             | Self::Bands
             | Self::Legend
             | Self::KeyMap => Color::BLACK,

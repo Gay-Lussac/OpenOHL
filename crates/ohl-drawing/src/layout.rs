@@ -108,6 +108,51 @@ impl Frame {
 /// Room above a structure's top for its name and station on paper, mm.
 pub(crate) const LABEL_ROOM_MM: f64 = 7.0;
 
+/// Room above a structure's top for its text block on paper, mm: its name
+/// and station, and its material list when the template shows them (the
+/// longest list's lines over all the structures: [`crate::materials`]).
+pub(crate) fn label_room(o: &Options) -> f64 {
+    let spec = &o.template.structure_materials;
+    if !spec.show {
+        return LABEL_ROOM_MM;
+    }
+    // A structure not in the lists says one line ("parts not known").
+    let lines = o.materials.as_ref().map_or(0, |m| {
+        m.values()
+            .map(|x| 1 + x.assemblies.len() + x.problems.len())
+            .max()
+            .unwrap_or(1)
+    });
+    if lines == 0 {
+        return LABEL_ROOM_MM;
+    }
+    LABEL_ROOM_MM + 0.6 + crate::materials::pitch(spec.size.0) * lines as f64
+}
+
+/// Where a structure's name goes over its top at `top_y` (paper, mm) in
+/// frame `f` with `room` mm over the tops: its point, its anchor (at the
+/// panel's ends inside it), whether its top is cut by the panel's top.
+fn name_at(f: &Frame, cx: f64, top_y: f64, room: f64) -> ([f64; 2], Anchor, bool) {
+    let cut = top_y < f.prof_top + room - 1e-6;
+    let y = top_y.max(f.prof_top + room);
+    let anchor = if cx < f.left + 6.0 {
+        Anchor::Start
+    } else if cx > f.left + f.width() - 6.0 {
+        Anchor::End
+    } else {
+        Anchor::Middle
+    };
+    let dx = match anchor {
+        Anchor::Start => 0.8,
+        Anchor::End => -0.8,
+        Anchor::Middle => 0.0,
+    };
+    ([cx + dx, y - 4.0], anchor, cut)
+}
+
+/// The size of a structure's name in the profile, mm.
+const NAME_SIZE: f64 = 2.5;
+
 /// The height ranges of what lies between stations `a` and `b`: what must
 /// be seen (the ground and side ground, the clearance line, each wire's
 /// lowest point, markers) and everything (the whole wires, the structures
@@ -246,7 +291,7 @@ impl StretchHeights {
         let v = 1000.0 / o.vertical_scale;
         let room = (avail / v).max(1e-3);
         let (essential, full) = self.between(i, j);
-        if !full[0].is_finite() || full[1] + LABEL_ROOM_MM / v - full[0] <= room + 1e-9 {
+        if !full[0].is_finite() || full[1] + label_room(o) / v - full[0] <= room + 1e-9 {
             0
         } else if !essential[0].is_finite() || essential[1] - essential[0] <= room + 1e-9 {
             1
@@ -266,7 +311,7 @@ pub(crate) fn height_range(d: &RouteDrawing, o: &Options, s0: f64, s1: f64) -> P
         (z0, z1) = (0.0, 10.0);
     }
     let v = 1000.0 / o.vertical_scale;
-    z1 += LABEL_ROOM_MM / v;
+    z1 += label_room(o) / v;
     let step = nice_step((z1 - z0).max(1.0), 8.0);
     Part {
         s0,
@@ -294,7 +339,7 @@ pub(crate) fn fit(
 ) -> (Vec<Part>, Vec<String>) {
     let v = 1000.0 / o.vertical_scale;
     let room = (avail / v).max(1e-3);
-    let label = LABEL_ROOM_MM / v;
+    let label = label_room(o) / v;
     let step = nice_step(room, 8.0);
     // A part from `a` to `b` showing `lo` to `hi` (kept within it if it
     // can be, at a grid line below `lo` if that keeps `hi` in).
@@ -1267,6 +1312,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     // Structures' names over their tops, inside the panel (a top cut at
     // the panel's top: a break mark there).
     let mut prof_names = Vec::new();
+    let room = label_room(o);
     for (m, _, named, _) in all_structures(d, o) {
         if !named || m.station < s0 - 1e-6 || m.station > s1 + 1e-6 {
             continue;
@@ -1274,32 +1320,13 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
         let p = f.part_at(m.station);
         let cx = f.x(m.station);
         let top_y = f.y_in(p, structure_top(m));
-        let cut = top_y < f.prof_top + LABEL_ROOM_MM - 1e-6;
-        let y = top_y.max(f.prof_top + LABEL_ROOM_MM);
-        let anchor = if cx < f.left + 6.0 {
-            Anchor::Start
-        } else if cx > f.left + f.width() - 6.0 {
-            Anchor::End
-        } else {
-            Anchor::Middle
-        };
-        let dx = match anchor {
-            Anchor::Start => 0.8,
-            Anchor::End => -0.8,
-            Anchor::Middle => 0.0,
-        };
+        let ([x, y], anchor, cut) = name_at(f, cx, top_y, room);
         let mut sink = Vec::new();
-        let name = text(
-            Layer::Structures,
-            [cx + dx, y - 4.0],
-            2.5,
-            anchor,
-            m.id.clone(),
-        );
+        let name = text(Layer::Structures, [x, y], NAME_SIZE, anchor, m.id.clone());
         inside_or(&mut prof_names, &mut sink, name, prof_rect);
         if let Item::Text(mut t) = text(
             Layer::Structures,
-            [cx + dx, y - 1.5],
+            [x, y + 2.5],
             2.0,
             anchor,
             d.station_text(m.station),
@@ -1324,6 +1351,78 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     }
     items.extend(prof_names);
     items.extend(names);
+}
+
+/// The material lists of the line's structures on frame `f` over their
+/// names in the profile, when the template shows them
+/// ([`crate::materials`]): clear of the names and of each other where they
+/// can be; what is not known or still lies over another list said.
+fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
+    let spec = &o.template.structure_materials;
+    if !spec.show {
+        return Vec::new();
+    }
+    let Some(lists) = o.materials.as_deref() else {
+        return vec![
+            "material lists: the template shows them, but they were not made for these sheets"
+                .into(),
+        ];
+    };
+    let room = label_room(o);
+    // Inside the panel, clear of its edges as the names are.
+    let (left, right) = (f.left + 0.8, f.left + f.width() - 0.8);
+    let color = Color::hex_or_black(&o.template.text.colour);
+    let size = spec.size.0;
+    // The names' boxes on the paper first (a list keeps clear of each).
+    let mut own: Vec<(&crate::Mark, f64, [f64; 4])> = Vec::new();
+    let mut taken: Vec<[f64; 4]> = Vec::new();
+    for (m, _, named, version) in all_structures(d, o) {
+        if !named || m.station < f.s0 - 1e-6 || m.station > f.s1 + 1e-6 {
+            continue;
+        }
+        let cx = f.x(m.station);
+        let top_y = f.y_in(f.part_at(m.station), structure_top(m));
+        let ([x, y], anchor, _) = name_at(f, cx, top_y, room);
+        // The name over its station.
+        let w = crate::pdf::text_width(&m.id, NAME_SIZE, false).max(crate::pdf::text_width(
+            &d.station_text(m.station),
+            2.0,
+            false,
+        ));
+        let x0 = match anchor {
+            Anchor::Start => x,
+            Anchor::End => x - w,
+            Anchor::Middle => x - 0.5 * w,
+        };
+        let b = [x0, y - NAME_SIZE, x0 + w, y + 2.5];
+        taken.push(b);
+        if !version {
+            own.push((m, cx, b));
+        }
+    }
+    let mut warnings = Vec::new();
+    let mut over = Vec::new();
+    for (m, cx, name) in own {
+        let list = lists.get(&m.id);
+        let lines = crate::materials::lines(list, spec.form);
+        let (b, clash) = crate::materials::place(&lines, cx, name, size, (left, right), &taken);
+        if clash {
+            over.push(m.id.clone());
+        }
+        if let Some(why) = crate::materials::unknown(list) {
+            warnings.push(format!("material list of {}: {why}", m.id));
+        }
+        items.extend(crate::materials::items(&lines, b, size, color));
+        taken.push(b);
+    }
+    if !over.is_empty() {
+        warnings.push(format!(
+            "material lists of {} lie over another text in the profile: a larger horizontal \
+             scale, a smaller text or the short form",
+            over.join(", ")
+        ));
+    }
+    warnings
 }
 
 /// Items with their colours faded to 30 % (what lies beyond the match
@@ -1413,7 +1512,7 @@ fn profile_obstacles(
             continue;
         }
         let hw = half_width_mm(m, f.h);
-        let top = y(m.station, structure_top(m)) - LABEL_ROOM_MM;
+        let top = y(m.station, structure_top(m)) - label_room(o);
         let base = y(m.station, m.base);
         boxes.push([f.x(m.station) - hw, top, 2.0 * hw, base - top]);
     }
@@ -2519,7 +2618,8 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
         scales_text(o),
     ));
     draw(items, d, o, &f);
-    let mut warnings = draw_elevations(items, d, o, &f);
+    let mut warnings = draw_materials(items, d, o, &f);
+    warnings.extend(draw_elevations(items, d, o, &f));
     warnings.extend(d.profile_line_notes.iter().cloned());
     (drawing, f, warnings)
 }
@@ -3257,7 +3357,7 @@ pub(crate) fn profile_mm(o: &Options, (essential, full): ([f64; 2], [f64; 2])) -
     let v = 1000.0 / o.vertical_scale;
     let r = if full[0].is_finite() { full } else { essential };
     if r[0].is_finite() {
-        (r[1] - r[0]) * v + LABEL_ROOM_MM
+        (r[1] - r[0]) * v + label_room(o)
     } else {
         0.0
     }
@@ -3469,6 +3569,7 @@ fn draw_some(
                 ));
             }
             draw(items, d, o, &f);
+            let materials = draw_materials(items, d, o, &f);
             if o.bands && !t.bands.is_empty() {
                 furniture::bands(items, t, &f, d, o, f.bands_top, sl.number);
             }
@@ -3548,6 +3649,7 @@ fn draw_some(
             }
             let notes = furniture::notes(items, t, paper.inner, paper.drawing_bottom, &values);
             let mut warnings = sl.warnings.clone();
+            warnings.extend(materials);
             warnings.extend(paper.bottom_row_overlap.clone());
             if let Some(r) = paper.stringing_table {
                 warnings.extend(furniture::stringing_table(items, t, r, &values, d, s0, s1));

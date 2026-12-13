@@ -8,6 +8,73 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: a check report's columns on the sheets, O26 part 3)
+
+Part 2's questions 1–3 answered: taken as recommended under the
+standing go-ahead, **Decision (2026-12-06):** "Unless it's very critical
+go ahead with recommendations" — (1) a filled shape in the drawing model
+under tables (SVG, PDF and PNG filled; DXF R12 cannot and says so), with
+item 6, not this part; (2) chosen columns for the other built-in checks,
+this part; a table in a plugin's results changes the plugin interface
+(core): not built, kept as an open question; (3) the bill and heights
+tables stay on every sheet of their route.
+
+- **Columns**: each built-in check's from its own window's results
+  table, as saved in the report — the ice shedding pairs (span, other
+  wire, case, jump, before, after, required), the safety volumes
+  (volume, circuit, voltage, distance, volume m³), the magnetic field's
+  profiles (span, station, along the line, max µT, at, limit line), the
+  electric field's (span, station, max kV/m, at, margin to the limit);
+  what is the window's detail (a rule's number, a mesh's figures, each
+  profile's points) is left out.
+- **Bold rows**: below what is required (ice shedding after the jump, a
+  conductor below z) or at or above a limit (the fields): what a reader
+  looks for first on a sheet.
+
+## 2026-12-13 (built: material lists per structure, O26 part 3)
+
+Roadmap O26 item 4, from **Decision (2026-11-10):** "To work on next."
+
+- **Where**: in the structure's text block in the profile — over its
+  name and station — as the item says; not a band row (the structures
+  band's `format` stays for one line of text).
+- **What**: what the bill of materials counts for the structure, from
+  the line as saved (`ohl_bom::structure_parts`): its type and extension
+  and its insulator assemblies. Wire lengths, hardware and spans are per
+  section, not per structure: left out (in the line's bill).
+- **Template setting** `[structure_materials]`: off by default; `form`
+  `short` by default (the type and the assemblies counted), `full` adds
+  each assembly's wire points; `size` 1.8 mm.
+- **Never silent**: a type not known, a set without its wire point, a
+  structure not on the line said in the list and in the sheet's
+  warnings; the template on and the lists not made said.
+- **Room and overlaps**: the profile keeps room for the longest list
+  (the heights a sheet needs grow, said as before when they do not fit);
+  a list moves beside its mast, right then left, to keep clear of the
+  other lists and names; one that cannot is said.
+
+## 2026-12-13 (built: leaders on the sheets, O26 part 3)
+
+Part 1's question 1, taken as recommended under the standing go-ahead
+(**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations"; recorded with part 2): **a leader** from a text on the
+paper to a point of the plan or the profile, its paper end on the sheet
+holding the other end's station.
+
+- **Its own tool** (**Leader**, beside Text and Arrow), not an option of
+  the Text tool: its clicks differ (the point first — it decides the
+  sheet —, then the text) and a text alone stays one click.
+- **Kept** as a sheet annotation `leader` of two anchors: the text on
+  the paper, the head in the plan or the profile, the paper anchor's
+  station kept equal to the head's ([data model](data-model.md)).
+- **Drawn** on the one sheet holding the head's station, the text at its
+  place on that paper; the line leaves the text's side facing the head,
+  so it follows the text moved; not cut at the panels' edges (it runs
+  from the paper into the panel). Dragged on its text, the text alone
+  moves; on its head, the head alone (onto another sheet's stretch: the
+  leader goes there); on its line, both.
+- Not a check: nothing on or off the safe side.
+
 ## 2026-12-13 (built: tables on the sheets, O26 part 2)
 
 Roadmap O26 item 2, from **Decision (2026-11-10):** "To work on next."

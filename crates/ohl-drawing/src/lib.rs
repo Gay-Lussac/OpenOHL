@@ -56,6 +56,7 @@ pub mod export;
 mod furniture;
 pub mod inset;
 mod layout;
+pub mod materials;
 pub mod model;
 mod outline;
 pub mod paper;
@@ -186,6 +187,11 @@ pub struct Options {
     /// The tables placed on the sheets by their source ([`inset`]): made
     /// by the program drawing them, for the sources the annotations take.
     pub tables: Arc<inset::Tables>,
+    /// The structures' material lists ([`materials`]), made by the program
+    /// drawing the sheets from the line as saved when the template's
+    /// `[structure_materials]` shows them (none: not made — said on the
+    /// sheets when the template asks for them).
+    pub materials: Option<Arc<materials::Materials>>,
 }
 
 impl Options {
@@ -521,6 +527,7 @@ impl Default for Options {
             key_map_photo: None,
             annotations: Arc::new(Vec::new()),
             tables: Arc::new(inset::Tables::new()),
+            materials: None,
         }
     }
 }

@@ -332,7 +332,7 @@ other preview: [Sheet preview](drawings.md#sheet-preview).
 ## Annotations on a sheet
 
 *Built, in active development (not approved yet).* **Lines, arrows,
-clouds, dimensions and texts drawn by hand on the sheets** — a remark
+clouds, dimensions, texts and leaders drawn by hand on the sheets** — a remark
 for the builder, a cloud round what changed, a height marked — kept with
 the project and drawn on every output of the sheets (PDF, SVG, DXF, PNG)
 exactly as in the preview, without a CAD program afterwards. They are
@@ -354,6 +354,7 @@ text; the arrow selected, the Text tool's window open.*
    |---|---|---|
    | **Select** | click an annotation; drag it; double-click it | selected (outlined, said above the sheet with **Edit…** and **Delete**); moved where it is dropped; its window to edit it |
    | **Text** | where the text starts | its window: the text and its size, **Add the text** |
+   | **Leader** | the point it shows (in the plan or the profile), then where its text goes (on the paper) | its window: the text and its size, **Add the leader** ([below](#leaders)) |
    | **Arrow** | its tail (where its text goes), then its head | its window: the text at its tail (may be empty), **Add the arrow** |
    | **Line** | its two ends | added at once |
    | **Dimension** | its two ends | its window: the text in place of the length (empty: the length), **Add the dimension** |
@@ -390,14 +391,48 @@ partly / lies wholly outside the paper*; move it on the Sheet preview). An annot
 *n annotations on no sheet* with their names. Deleting the route's
 alignment deletes its annotations in the same undo step.
 
-### The window (Text, Arrow, Dimension; Edit…)
+### Leaders
+
+*Built, in active development (not approved yet).* A **leader** is a
+text on the paper with a line and an arrow head to a point of the plan
+or the profile — the usual remark on a sheet ("road crossing", "access
+gate"): the text stays where there is room, the head on what it names.
+
+![The Sheet preview window with two leaders: Road crossing, required 7.0 m, its line to a point of the profile, and Access gate, its line to a point of the plan; the first selected, and the Add a leader window open for a third](../images/plans/sheet-leaders.png)
+
+*Sheet 1 of the example line with a leader to the profile and one to the
+plan; the first selected, the Leader tool's window open for a third.*
+
+- **Placing**: the **Leader** tool, then a click on **the point it
+  shows** in the plan or the profile (a click on the paper first is
+  refused and said), then a click **where its text goes** — anywhere on
+  the paper, the panels too — then its text in the window (required).
+- **Which sheet**: the leader is drawn on the one sheet holding its
+  point's station. Its text keeps its place on the paper (mm from the top
+  left corner); when the set is made again with other stations or
+  scales, the leader goes with its point to the sheet now holding it,
+  its text at the same place on that paper (its line may then run
+  longer or cross the sheet: move the text). A leader to the plan on
+  sheets with **the profile alone** is on no sheet, said as the other
+  annotations.
+- **Its line** leaves the text's side facing the point (the right side
+  when the point lies right of the text's middle, else the left), level
+  with the middle of its first line, 1 mm from the text, and is not cut
+  at the panels' edges.
+- **Moving** (Select): pressed on **its text**, the text alone moves and
+  its line follows; pressed on **its head**, the point alone moves (in
+  its plan or profile; dragged onto the next sheet's stretch, the
+  leader goes to that sheet); pressed on **its line**, both move.
+  **Edit…** changes the text and size.
+
+### The window (Text, Leader, Arrow, Dimension; Edit…)
 
 | Field | What it does |
 |---|---|
-| **Text** | A text's text (required; a line break starts a new line); an arrow's text at its tail; a dimension's text in place of the length. |
+| **Text** | A text's or a leader's text (required; a line break starts a new line); an arrow's text at its tail; a dimension's text in place of the length. |
 | **Size (mm)** | The text's height on paper, 1 to 20 mm, 2.5 by default. |
 | **Delete** (editing) | Takes it off the sheets (Undo brings it back). |
-| **Add the text** / **Add the arrow** / **Add the dimension** / **Apply** | Keeps it (greyed for a text without text). Enter starts a new line of the text, so the action is clicked. |
+| **Add the text** / **Add the leader** / **Add the arrow** / **Add the dimension** / **Apply** | Keeps it (greyed for a text or a leader without text). Enter starts a new line of the text, so the action is clicked. |
 | **Cancel** | Closes the window; nothing changes (also Escape). |
 
 ### What a dimension writes
@@ -498,13 +533,35 @@ shared like any edit.
 |---|---|---|
 | **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
 | **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
-| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line: a phase distance or unequal wind check its pairs (case, spans, conductors, distance, z, conductor below z), the vegetation check its spans (section, span, required distance, grow-in and fall-in points, nearest); another check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
+| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
 
 A structure on a match line is counted on the sheet it starts (the
 route's last one on the last sheet), so the bills of all the sheets add
 up to the line's structures and insulator assemblies. Wire lengths,
 hardware and spans are per section, not per structure: they are in the
 line's [bill of materials](bom-and-cost.md), not on a sheet.
+
+### A check report's columns
+
+*Built, in active development (not approved yet).* Each built-in check's
+table on a sheet takes the columns of the results table in its own window,
+as saved with the report; rows **in bold** are those below what is required
+or at or above a limit:
+
+| Check | Rows | Columns | Bold |
+|---|---|---|---|
+| Distance between conductors, unequal wind | the pairs below z or near it, worst first | case, spans, conductors, distance (m), z (m), conductor below z (m) | a conductor below z |
+| Vegetation | the spans | section, span, required (m), grow-in, fall-in, nearest (m) | — |
+| Ice shedding | the pairs, smallest margin first | span, other wire (each *section span n*, counted from 1), case, jump (m), before (m), after (m), required (m) | after the jump below the required clearance |
+| Safety volume | the volumes | volume, circuit, voltage (kV), distance (m), volume (m³) | — |
+| Magnetic field | the profiles | span, station (m), along the line (m), max (µT), at (m), limit line (m) — from … to, or *below the limit* | at or above the limit |
+| Electric field | the profiles | span, station (m), max (kV/m), at (m), margin (kV/m) to the limit | over the limit |
+
+Left out on a sheet, kept in the window: the rule's number and where along
+the span (ice shedding), the meshes' own figures (safety volume), the points
+of each profile (the fields). A **plugin's check** keeps the generic columns:
+a plugin giving its own table with its results would change the plugin
+interface, an open question in the [roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md).
 
 ### Out of date, not available, too long — always said
 
@@ -553,6 +610,52 @@ over the main route's four sheets. The difference is the PNG's text:
 without PNG both took 0.12–0.13 s. Reading the two sources took 0.3 ms.
 The Sheet preview draws a sheet the same way (its image), so a sheet
 with a long table takes a few hundredths of a second longer to show.
+
+## Material lists over the structures
+
+*Built, in active development (not approved yet).* **A material list per
+structure** in its text block: over each structure's name and station in the
+profile, what the [bill of materials](bom-and-cost.md) counts for it —
+its type and extension, and its insulator assemblies, counted. The template
+turns them on and chooses what they list
+([`[structure_materials]`](sheet-templates.md#material-lists-over-the-structures)):
+
+| Form | Lists |
+|---|---|
+| `short` (default) | the type and extension (`DA 400 +3`), each assembly counted (`3 × I-123`) |
+| `full` | as short, each assembly with the wire points it holds (`3 × I-123: L1 L2 L3`) |
+
+![Part of sheet 1 of the example line with the material lists on: over each structure's name and station, its type and its insulator assemblies counted](../images/plans/sheet-material-lists.png)
+
+*Part of sheet 1 of the example line with `[structure_materials] show = true`
+(short form).*
+
+- **From the line as saved**, each time the sheets are drawn (the preview, the
+  export, `ohl drawing` — a line file too): what the bill counts, structure by
+  structure. Wire lengths, hardware and spans are counted per section, not per
+  structure: they are not in the lists (the line's bill has them).
+- **Never an empty list printed silently**: a structure without a type says
+  *type not known*; a section point whose wire point the structure does not have
+  says *set n: no wire point, strings not counted*; a structure drawn that is not
+  on the line drawn says *parts not known*. Each is said in the sheet's warnings
+  too (*material list of T5: …*). Template on but the lists not made: said.
+- **Room**: the profile keeps room for the longest list over the tops, as for
+  the names (the heights a sheet needs grow: a stepped datum or tops cut may come
+  sooner, said as before). A list goes centred over its name; when it would lie
+  over a neighbour's list or name, beside its mast on the right, else on the
+  left; when none is clear it is drawn centred and said: *material lists of T3,
+  T4 lie over another text in the profile* — a larger horizontal scale, a
+  smaller text (`size`) or the short form.
+- Drawn on the layer `OHL_MATERIALS`, in every output, on the sheets and on one
+  continuous drawing; not for the other versions of the line drawn.
+- The time they take: see [below](#the-time-material-lists-take).
+
+### The time material lists take
+
+Measured on the example line (`synthetic-line-typed.ohl.json`, A3 at 1:1000,
+PDF, SVG, DXF and PNG, 7 sheets, `ohl drawing`, release build, three runs each
+after a first one): the whole sheet set 1.12 s with the built-in template,
+1.13 s with `[structure_materials] show = true` (+0.01 s).
 
 ## The files
 
@@ -619,11 +722,11 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
 - Annotations are drawn on the sheets only, not on one continuous
-  drawing; a polyline of more than two points, rotated texts and leaders
-  from the paper to a point of the plan or the profile are not there
-  yet. A table on a sheet has no white ground (drawn over what is under
-  it), and a check report's table shows chosen columns only for the
-  phase distance, unequal wind and vegetation checks.
+  drawing; a polyline of more than two points and rotated texts are not
+  there yet; a leader has one point (not several heads). A table on a
+  sheet has no white ground (drawn over what is under it), and a
+  plugin's check report shows generic columns (the first eight plain
+  fields of its results).
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or

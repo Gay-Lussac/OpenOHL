@@ -20,6 +20,11 @@
 //! bill of materials or the heights of the sheet's structures:
 //! [`ohl_reports::sheet_tables::offered`]); selected, its corners are
 //! dragged to resize it.
+//!
+//! **Leader** (roadmap O26 part 3) takes the point it shows first (in the
+//! plan or the profile), then where its text goes on the paper; it is
+//! drawn on the sheet holding that point. Selected, its text is dragged
+//! alone (the line follows it), its head alone, or the whole by its line.
 
 use eframe::egui;
 use ohl_drawing::annotation::{self, Shape, SheetAnnotation, SheetPlace, SheetPoint};
@@ -104,6 +109,9 @@ pub struct Annotate {
     /// A selected table's corner dragged (0 top left, 1 top right, 2
     /// bottom right, 3 bottom left): resized, not moved.
     corner: Option<usize>,
+    /// A selected leader's point dragged alone (0 its text, 1 its head;
+    /// none: the whole).
+    part: Option<usize>,
     /// The tables' sources offered (key, name), set by the window while
     /// [`Self::wants_sources`].
     pub sources: Vec<(String, String)>,
@@ -121,8 +129,8 @@ impl Annotate {
             ohl_ui::tool_window::label(
                 ui,
                 "Annotate",
-                "Lines, arrows, clouds, dimensions and texts drawn by hand on the sheets, kept \
-                 with the project. Where the first click falls decides where the annotation \
+                "Lines, arrows, clouds, dimensions, texts and leaders drawn by hand on the \
+                 sheets, kept with the project. Where the first click falls decides where the annotation \
                  stays: in the plan (by station and offset), in the profile (by station and \
                  height) — on every sheet showing that stretch, whatever the stations, paper \
                  or scales — or on the paper (on the sheet holding the station it was placed \
@@ -148,6 +156,10 @@ impl Annotate {
             for s in Shape::ALL {
                 let hover = match s {
                     Shape::Text => "Click where the text starts, then type it",
+                    Shape::Leader => {
+                        "Click the point it shows in the plan or the profile, then where its \
+                         text goes on the paper, then type it"
+                    }
                     Shape::Arrow => "Click the arrow's tail (where its text goes), then its head",
                     Shape::Line => "Click the line's two ends",
                     Shape::Dimension => {
@@ -246,7 +258,11 @@ impl Annotate {
             let d = self.drag.unwrap_or([0.0, 0.0]);
             let moved: Vec<egui::Pos2> = points
                 .iter()
-                .map(|p| screen([p[0] + d[0], p[1] + d[1]]))
+                .enumerate()
+                .map(|(k, p)| match self.part {
+                    Some(j) if j != k => screen(*p),
+                    _ => screen([p[0] + d[0], p[1] + d[1]]),
+                })
                 .collect();
             let resized = self
                 .corner
@@ -279,6 +295,15 @@ impl Annotate {
                     let b = annotation::text_box(a, [points[0][0] + d[0], points[0][1] + d[1]]);
                     egui::Rect::from_two_pos(screen([b[0], b[1]]), screen([b[2], b[3]]))
                 }
+                Shape::Leader => {
+                    let at = match self.part {
+                        Some(1) => points[0],
+                        _ => [points[0][0] + d[0], points[0][1] + d[1]],
+                    };
+                    let b = annotation::text_box(a, at);
+                    egui::Rect::from_two_pos(screen([b[0], b[1]]), screen([b[2], b[3]]))
+                        .union(egui::Rect::from_center_size(moved[1], egui::Vec2::ZERO))
+                }
                 _ => egui::Rect::from_two_pos(moved[0], moved[moved.len() - 1]),
             };
             painter.rect_stroke(
@@ -287,7 +312,10 @@ impl Annotate {
                 egui::Stroke::new(1.5, mark),
                 egui::StrokeKind::Outside,
             );
-            if !matches!(a.shape, Shape::Text | Shape::Cloud | Shape::Table) {
+            if !matches!(
+                a.shape,
+                Shape::Text | Shape::Cloud | Shape::Table | Shape::Leader
+            ) {
                 painter.line_segment([moved[0], moved[1]], egui::Stroke::new(1.0, mark));
             }
         }
@@ -333,6 +361,11 @@ impl Annotate {
                 self.corner = corner;
                 self.drag = Some([0.0, 0.0]);
             } else if hit.is_some() {
+                // A leader: its text or its head alone when pressed on it.
+                self.part = list
+                    .iter()
+                    .find(|a| Some(&a.id) == hit.as_ref())
+                    .and_then(|a| leader_part(a, place, mm, tolerance));
                 self.selected = hit;
                 self.corner = None;
                 self.drag = Some([0.0, 0.0]);
@@ -366,7 +399,11 @@ impl Annotate {
                 });
                 return;
             }
-            match annotation::moved(a, place, d) {
+            let moved = match self.part.take() {
+                Some(k) => annotation::moved_point(a, place, d, k),
+                None => annotation::moved(a, place, d),
+            };
+            match moved {
                 Some(m) => self.change(kept(&id), "moved", |a| {
                     a.anchors = m.points.iter().filter_map(anchor).collect();
                 }),
@@ -400,6 +437,17 @@ impl Annotate {
         time: &dyn Fn() -> String,
     ) {
         let point = match &self.first {
+            // A leader's text on the paper, on the sheet holding its head.
+            Some((first, _)) if shape == Shape::Leader => {
+                place.point(annotation::Place::Paper, mm).map(|p| match p {
+                    SheetPoint::Paper { route, at, .. } => SheetPoint::Paper {
+                        route,
+                        along: first.along(),
+                        at,
+                    },
+                    other => other,
+                })
+            }
             // The second point in the first's place (the plan, the
             // profile or the paper).
             Some((first, _)) => place.point(first.place(), mm),
@@ -411,12 +459,23 @@ impl Annotate {
             self.error = Some("no plan on this sheet: the profile alone is drawn".into());
             return;
         };
+        if shape == Shape::Leader
+            && self.first.is_none()
+            && point.place() == annotation::Place::Paper
+        {
+            self.error = Some(
+                "a leader starts at the point it shows: click in the plan or the profile".into(),
+            );
+            return;
+        }
         let points = match self.first.take() {
             None if shape.points() == 2 => {
                 self.first = Some((point, mm));
                 return;
             }
             None => vec![point],
+            // A leader keeps its text first, its head second.
+            Some((first, _)) if shape == Shape::Leader => vec![point, first],
             Some((first, _)) => vec![first, point],
         };
         let new = SheetAnnotation {
@@ -457,7 +516,13 @@ impl Annotate {
             last: None,
             size: new.size,
         };
-        let place = new.place().map_or("", |p| p.words());
+        let place = match new.shape {
+            Shape::Leader => match new.target_place() {
+                Some(annotation::Place::Plan) => "to the plan",
+                _ => "to the profile",
+            },
+            _ => new.place().map_or("", |p| p.words()),
+        };
         self.actions.push((
             format!("{} {place} of the sheets", new.shape.name().to_lowercase()),
             kept.put(),
@@ -515,7 +580,7 @@ impl Annotate {
                     format!(
                         "The {} {}: give its text and size, then add it.",
                         a.shape.name().to_lowercase(),
-                        a.place().map_or("", |p| p.words())
+                        a.target_place().map_or("", |p| p.words())
                     )
                 },
                 a.shape,
@@ -537,6 +602,10 @@ impl Annotate {
         let text_help = match shape {
             Shape::Text => "The text; a line break starts a new line.",
             Shape::Arrow => "Written at the arrow's tail (may be left empty).",
+            Shape::Leader => {
+                "Written on the paper; its line goes from the side facing the point it shows. A \
+                 line break starts a new line."
+            }
             Shape::Dimension => {
                 "Written at its middle in place of the length measured (empty: the length)."
             }
@@ -548,7 +617,7 @@ impl Annotate {
             }
             _ => "Not drawn for this shape.",
         };
-        let needs_text = matches!(shape, Shape::Text | Shape::Table);
+        let needs_text = matches!(shape, Shape::Text | Shape::Table | Shape::Leader);
         let why_not = (needs_text && text.trim().is_empty()).then_some(if shape == Shape::Table {
             "Choose the table first"
         } else {
@@ -626,6 +695,7 @@ impl Annotate {
                 } else {
                     match shape {
                         Shape::Text => "Add the text",
+                        Shape::Leader => "Add the leader",
                         Shape::Arrow => "Add the arrow",
                         Shape::Table => "Add the table",
                         _ => "Add the dimension",
@@ -689,7 +759,7 @@ impl Annotate {
                 "Selected: {} {} {}{}",
                 a.shape.name(),
                 id,
-                a.place().map_or("", |p| p.words()),
+                a.target_place().map_or("", |p| p.words()),
                 match a.source() {
                     Some(source) => format!(" — {}", source.name()),
                     None if a.text.is_empty() => String::new(),
@@ -764,6 +834,23 @@ impl Annotate {
             format!("deleted sheet annotation {id}"),
             ohl_session::annotations::delete(id),
         ));
+    }
+}
+
+/// The point of leader `a` pressed at `mm` on `place` (`t` mm near):
+/// 0 its text, 1 its head; none: its line (or not a leader).
+fn leader_part(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], t: f64) -> Option<usize> {
+    if a.shape != Shape::Leader {
+        return None;
+    }
+    let p = place.paper_points(a)?;
+    let b = annotation::text_box(a, p[0]);
+    if mm[0] >= b[0] - t && mm[0] <= b[2] + t && mm[1] >= b[1] - t && mm[1] <= b[3] + t {
+        Some(0)
+    } else if (mm[0] - p[1][0]).hypot(mm[1] - p[1][1]) <= 2.0 * t {
+        Some(1)
+    } else {
+        None
     }
 }
 
@@ -911,6 +998,44 @@ mod tests {
         let b = [50.0, 100.0, 150.0, 160.0];
         assert_eq!(resized(b, 2, [10.0, -5.0]), [50.0, 100.0, 160.0, 155.0]);
         assert_eq!(resized(b, 0, [120.0, 0.0]), [150.0, 100.0, 170.0, 160.0]);
+    }
+
+    /// A leader: its first click the point it shows (a click on the paper
+    /// first is refused, said), its second its text on the paper of the
+    /// sheet holding that point; kept text first, head second. Pressed on
+    /// its text or its head, that point alone is dragged.
+    #[test]
+    fn a_leader_is_placed_point_first() {
+        let mut a = Annotate::default();
+        let now = || "t".to_owned();
+        a.place_point(Shape::Leader, &place(), [5.0, 5.0], "ana", &now);
+        assert!(a.first.is_none());
+        assert!(a.error.as_deref().unwrap().contains("plan or the profile"));
+        a.error = None;
+        a.place_point(Shape::Leader, &place(), [130.0, 120.0], "ana", &now);
+        assert!(a.first.is_some());
+        a.place_point(Shape::Leader, &place(), [200.0, 190.0], "ana", &now);
+        let Some(Dialog::New(new, ..)) = &a.dialog else {
+            panic!("{:?}", a.dialog);
+        };
+        assert_eq!(new.place(), Some(Place::Paper));
+        assert_eq!(new.target_place(), Some(Place::Profile));
+        assert_eq!(
+            new.points[0],
+            SheetPoint::Paper {
+                route: "main".into(),
+                along: 200.0,
+                at: [200.0, 190.0],
+            }
+        );
+        a.fill_window("Joint", "ana", &now);
+        let (what, c) = a.actions.pop().unwrap();
+        assert_eq!(what, "leader to the profile of the sheets");
+        let shown = drawn(&put_of(&c)).unwrap();
+        assert_eq!(shown.shape, Shape::Leader);
+        assert_eq!(leader_part(&shown, &place(), [201.0, 189.0], 0.5), Some(0));
+        assert_eq!(leader_part(&shown, &place(), [130.0, 120.0], 0.5), Some(1));
+        assert_eq!(leader_part(&shown, &place(), [165.0, 155.0], 0.5), None);
     }
 
     /// Moved and changed: the kept annotation with its new points or

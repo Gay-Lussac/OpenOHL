@@ -112,6 +112,26 @@ fn structure_parts_add_up_to_the_bill() {
         2,
         "{t1:?}"
     );
+    // Each assembly's wire points: as many as it counts at most (one
+    // wire point may hold two strings), every one a wire of the structure.
+    for p in &parts {
+        let s = line.structure(&p.structure).unwrap();
+        assert!(p.missing.is_empty());
+        for i in &p.insulators {
+            let wires = &p.holding[&i.id];
+            assert!(!wires.is_empty() && wires.len() <= i.count, "{p:?}");
+            assert!(wires.iter().all(|w| s.wire(w).is_some()), "{wires:?}");
+        }
+    }
+    // A section point without its wire point: said for its structure.
+    let mut broken = line.clone();
+    broken.sections[0].points[0].set = 999;
+    let mut notes = Vec::new();
+    let parts = structure_parts(&broken, &mut notes);
+    let first = &broken.sections[0].points[0].structure;
+    let p = parts.iter().find(|p| &p.structure == first).unwrap();
+    assert_eq!(p.missing, ["999"]);
+    assert_eq!(notes.len(), 1, "{notes:?}");
 }
 
 /// Wire lengths: S2 is clipped in with given lengths (their sum exactly);

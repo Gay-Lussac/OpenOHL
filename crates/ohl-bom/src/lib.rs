@@ -268,7 +268,21 @@ fn parabolic_length(c: f64, d: f64) -> f64 {
 /// share them: (structure, string index); a section point without its
 /// wire point said in `notes`.
 fn strings_used(line: &Line, notes: &mut Vec<String>) -> BTreeSet<(String, usize)> {
+    let (used, missing) = strings_found(line);
+    notes.extend(missing.iter().map(|(structure, set)| {
+        format!("{structure} set {set}: no such wire point (strings not counted)")
+    }));
+    used
+}
+
+/// The strings used (structure, string index) and the section points
+/// without their wire point (structure, set).
+type Found = (BTreeSet<(String, usize)>, Vec<(String, String)>);
+
+/// [`strings_used`], and the section points without their wire point.
+fn strings_found(line: &Line) -> Found {
     let mut used: BTreeSet<(String, usize)> = BTreeSet::new();
+    let mut missing = Vec::new();
     for sec in &line.sections {
         for p in &sec.points {
             let wire = line
@@ -280,14 +294,11 @@ fn strings_used(line: &Line, notes: &mut Vec<String>) -> BTreeSet<(String, usize
                         used.insert((s.id.clone(), i));
                     }
                 }
-                None => notes.push(format!(
-                    "{} set {}: no such wire point (strings not counted)",
-                    p.structure, p.set
-                )),
+                None => missing.push((p.structure.clone(), p.set.to_string())),
             }
         }
     }
-    used
+    (used, missing)
 }
 
 /// What one structure is counted as in the bill of materials: its type
@@ -303,6 +314,11 @@ pub struct StructureParts {
     pub extension: Option<String>,
     /// Its insulator assemblies strung: name and count.
     pub insulators: Vec<InsulatorCount>,
+    /// The wire points each assembly holds (their labels), by its name.
+    pub holding: BTreeMap<String, Vec<String>>,
+    /// Its section points whose wire point it does not have (the set):
+    /// their strings not counted.
+    pub missing: Vec<String>,
 }
 
 /// The structures and insulator assemblies of the bill of materials,
@@ -317,16 +333,31 @@ pub struct StructureParts {
 pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructureParts> {
     let read = line.reading_wires();
     let line = &*read;
-    let used = strings_used(line, notes);
+    let (used, missing) = strings_found(line);
+    notes.extend(missing.iter().map(|(structure, set)| {
+        format!("{structure} set {set}: no such wire point (strings not counted)")
+    }));
     line.structures
         .iter()
         .map(|s| {
             let mut insulators: BTreeMap<String, usize> = BTreeMap::new();
+            let mut holding: BTreeMap<String, Vec<String>> = BTreeMap::new();
             for (_, i) in used.range((s.id.clone(), 0)..=(s.id.clone(), usize::MAX)) {
-                if let Some(name) = insulator_name(s, &s.strings[*i]) {
-                    *insulators.entry(name).or_default() += 1;
+                let string = &s.strings[*i];
+                if let Some(name) = insulator_name(s, string) {
+                    *insulators.entry(name.clone()).or_default() += 1;
+                    let wires = holding.entry(name).or_default();
+                    if !wires.contains(&string.wire) {
+                        wires.push(string.wire.clone());
+                    }
                 }
             }
+            let mut missing: Vec<String> = missing
+                .iter()
+                .filter(|(id, _)| *id == s.id)
+                .map(|(_, set)| set.clone())
+                .collect();
+            missing.dedup();
             StructureParts {
                 structure: s.id.clone(),
                 structure_type: s.structure_type.clone(),
@@ -335,6 +366,8 @@ pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructurePar
                     .into_iter()
                     .map(|(id, count)| InsulatorCount { id, count })
                     .collect(),
+                holding,
+                missing,
             }
         })
         .collect()

@@ -941,3 +941,147 @@ fn the_plan_stands_between_the_profile_and_the_bands() {
         "{e:?} on the plan {plan} to {profile}"
     );
 }
+
+/// The material lists of the structures (roadmap O26 item 4): off by
+/// default (the sheets as before); shown by the template, each over its
+/// structure's name inside the profile, the profile keeping room for the
+/// longest; a structure not in the lists says "parts not known", on the
+/// sheet and in the warnings; lists not made said; lists that cannot keep
+/// clear of each other said.
+#[test]
+fn material_lists_over_the_structures() {
+    use crate::materials::{Assembly, Materials, StructureMaterials};
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let d = main_route(&plain);
+    let page = page_format("A3").unwrap();
+    let lists = |d: &crate::RouteDrawing, name: &str| -> Materials {
+        d.structures
+            .iter()
+            .skip(1)
+            .map(|m| {
+                (
+                    m.id.clone(),
+                    StructureMaterials {
+                        structure_type: Some("DA 400".into()),
+                        extension: Some("+3".into()),
+                        assemblies: vec![Assembly {
+                            name: name.into(),
+                            count: 3,
+                            wires: vec!["L1".into(), "L2".into(), "L3".into()],
+                        }],
+                        problems: Vec::new(),
+                    },
+                )
+            })
+            .collect()
+    };
+    let shown = |o: &Options| -> Options {
+        let mut t = (*o.template).clone();
+        t.structure_materials.show = true;
+        Options {
+            template: Arc::new(t),
+            ..o.clone()
+        }
+    };
+    // Off: no list, the sheets as without lists made.
+    let with_lists = Options {
+        materials: Some(Arc::new(lists(&d, "I-123"))),
+        ..plain.clone()
+    };
+    let a = sheets(&d, &plain, &page);
+    let b = sheets(&d, &with_lists, &page);
+    assert_eq!(a[0].svg(), b[0].svg());
+    // Shown: over each name, inside the profile.
+    let o = shown(&with_lists);
+    let all = sheets(&d, &o, &page);
+    let s = &all[0];
+    let flat = s.drawing.flat();
+    let texts_on = |layer: Layer| -> Vec<(String, [f64; 2])> {
+        flat.iter()
+            .filter_map(|(i, _)| match i {
+                Item::Text(t) if t.layer == layer => Some((t.text.clone(), t.at)),
+                _ => None,
+            })
+            .collect()
+    };
+    let lists_drawn = texts_on(Layer::Materials);
+    let names = texts_on(Layer::Structures);
+    let place = s.place.as_ref().unwrap();
+    let top = place.profile.0.rect[1];
+    let first = &d.structures[0].id;
+    let mut seen = 0;
+    for m in d
+        .structures
+        .iter()
+        .filter(|m| s.from <= m.station && m.station <= s.to)
+    {
+        // Its name in the profile (the plan writes it too).
+        let r = place.profile.0.rect;
+        let Some((_, name_at)) = names
+            .iter()
+            .find(|(t, at)| t == &m.id && at[1] > r[1] && at[1] < r[1] + r[3])
+        else {
+            continue;
+        };
+        seen += 1;
+        let x = place.left + (m.station - place.from) * place.h;
+        // The list's lines: within 25 mm of the mast, over the name.
+        let own: Vec<&(String, [f64; 2])> = lists_drawn
+            .iter()
+            .filter(|(_, at)| (at[0] - x).abs() < 25.0 && at[1] < name_at[1] - 2.0)
+            .collect();
+        let words: Vec<&str> = own.iter().map(|(t, _)| t.as_str()).collect();
+        if &m.id == first {
+            assert!(words.contains(&"parts not known"), "{words:?}");
+        } else {
+            assert!(
+                words.contains(&"DA 400 +3") && words.contains(&"3 × I-123"),
+                "{words:?}"
+            );
+        }
+        assert!(own.iter().all(|(_, at)| at[1] > top), "inside the profile");
+    }
+    assert!(seen >= 2, "{seen}");
+    assert!(
+        all.iter()
+            .flat_map(|s| &s.warnings)
+            .any(|w| w.starts_with(&format!("material list of {first}: parts not known"))),
+        "{:?}",
+        all[0].warnings
+    );
+    // The full form: the wire points too.
+    let mut t = (*o.template).clone();
+    t.structure_materials.form = crate::materials::Form::Full;
+    let full = Options {
+        template: Arc::new(t),
+        ..o.clone()
+    };
+    let svg = sheets(&d, &full, &page)[0].svg();
+    assert!(svg.contains("3 × I-123: L1 L2 L3"));
+    // Shown but not made: said.
+    let missing = shown(&plain);
+    let said = &sheets(&d, &missing, &page)[0].warnings;
+    assert!(
+        said.iter().any(|w| w.contains("not made for these sheets")),
+        "{said:?}"
+    );
+    // Long lists of structures close on paper: said.
+    let small = shown(&Options {
+        horizontal_scale: 20000.0,
+        materials: Some(Arc::new(lists(
+            &d,
+            "a long insulator assembly name 1234567890",
+        ))),
+        ..plain.clone()
+    });
+    let d = main_route(&small);
+    let said: Vec<String> = sheets(&d, &small, &page)
+        .into_iter()
+        .flat_map(|s| s.warnings)
+        .filter(|w| w.contains("lie over another text"))
+        .collect();
+    assert!(!said.is_empty());
+}
