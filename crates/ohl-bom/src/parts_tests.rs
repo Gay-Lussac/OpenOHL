@@ -351,7 +351,7 @@ fn exports() {
         == "EX-BODY-02,\"Lattice body of a suspension structure, type 02, galvanised steel\",set,2,8400.000,2,T2;T4,,EX-D-0102,900102,"));
     let json = serde_json::to_value(bill.exchange()).unwrap();
     assert_eq!(json["format"], "ohl-parts-bill");
-    assert_eq!(json["version"], 1);
+    assert_eq!(json["version"], 2);
     assert_eq!(json["scope"], "line");
     assert_eq!(json["totals"][0]["part"], "EX-ANCHOR-M30");
     assert_eq!(json["totals"][0]["keys"]["erp"], "900210");

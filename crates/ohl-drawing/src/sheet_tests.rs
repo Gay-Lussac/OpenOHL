@@ -1042,6 +1042,7 @@ fn material_lists_over_the_structures() {
                             wires: vec!["L1".into(), "L2".into(), "L3".into()],
                         }],
                         problems: Vec::new(),
+                        ..Default::default()
                     },
                 )
             })
@@ -1200,6 +1201,7 @@ fn material_lists_keep_clear_of_the_structures_drawn() {
                         wires: Vec::new(),
                     }],
                     problems: Vec::new(),
+                    ..Default::default()
                 },
             )
         })

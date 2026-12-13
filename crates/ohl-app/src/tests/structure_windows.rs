@@ -547,6 +547,27 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
+        name: "bom-parts-compared",
+        title: Some("Bill of materials: parts"),
+        project: super::parts_window::project_with_status,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.parts.against = Some("main".into());
+            r.parts.open(&r.model);
+        },
+    },
+    Shot {
+        name: "bom-parts-statuses",
+        title: Some("Bill of materials: parts"),
+        project: super::parts_window::project_with_status,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.parts.against = Some("main".into());
+            r.parts.per_structure = true;
+            r.parts.open(&r.model);
+        },
+    },
+    Shot {
         name: "library-parts",
         title: None,
         project: super::parts_window::project_with_parts,

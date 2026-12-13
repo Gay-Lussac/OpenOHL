@@ -48,6 +48,14 @@ pub struct StructureMaterials {
     pub assemblies: Vec<Assembly>,
     /// What could not be counted, in words (a string not found …).
     pub problems: Vec<String>,
+    /// Its parts from the parts library (`form = "parts"`, roadmap O31
+    /// part 2), each a line `4 pcs EX-EARTH-ROD` (quantity, unit, part);
+    /// none: not made (no parts library — why in `parts_problems`).
+    pub parts: Option<Vec<String>>,
+    /// What the parts library does not give for it, in words (its type not
+    /// listed, a part not in the library, no parts library): said under
+    /// its parts and in the sheet's warnings.
+    pub parts_problems: Vec<String>,
 }
 
 /// The material lists by structure id.
@@ -62,6 +70,9 @@ pub enum Form {
     Short,
     /// As short, each assembly with the wire points it holds.
     Full,
+    /// The type and extension, then the structure's parts from the parts
+    /// library, each counted in its unit (roadmap O31 part 2).
+    Parts,
 }
 
 /// The lines of a structure's list (`m` none: its parts not known).
@@ -74,31 +85,46 @@ pub fn lines(m: Option<&StructureMaterials>, form: Form) -> Vec<String> {
         (Some(t), None) => t.clone(),
         (None, _) => "type not known".into(),
     }];
+    if form == Form::Parts {
+        match &m.parts {
+            Some(parts) => out.extend(parts.iter().cloned()),
+            None => out.push("parts not known".into()),
+        }
+        out.extend(m.problems.iter().cloned());
+        out.extend(m.parts_problems.iter().cloned());
+        return out;
+    }
     for a in &m.assemblies {
         out.push(match form {
-            Form::Short => format!("{} × {}", a.count, a.name),
-            Form::Full if a.wires.is_empty() => format!("{} × {}", a.count, a.name),
-            Form::Full => format!("{} × {}: {}", a.count, a.name, a.wires.join(" ")),
+            Form::Full if !a.wires.is_empty() => {
+                format!("{} × {}: {}", a.count, a.name, a.wires.join(" "))
+            }
+            _ => format!("{} × {}", a.count, a.name),
         });
     }
     out.extend(m.problems.iter().cloned());
     out
 }
 
-/// Whether a structure's parts are not all known (said in the warnings).
-pub fn unknown(m: Option<&StructureMaterials>) -> Option<String> {
-    match m {
-        None => Some("parts not known (not on the line drawn)".into()),
-        Some(m) if m.structure_type.is_none() || !m.problems.is_empty() => {
-            let mut what = Vec::new();
-            if m.structure_type.is_none() {
-                what.push("type not known".to_owned());
-            }
-            what.extend(m.problems.iter().cloned());
-            Some(what.join("; "))
-        }
-        Some(_) => None,
+/// Whether a structure's parts are not all known in `form` (said in the
+/// warnings).
+pub fn unknown(m: Option<&StructureMaterials>, form: Form) -> Option<String> {
+    let m = match m {
+        None => return Some("parts not known (not on the line drawn)".into()),
+        Some(m) => m,
+    };
+    let mut what = Vec::new();
+    if m.structure_type.is_none() {
+        what.push("type not known".to_owned());
     }
+    what.extend(m.problems.iter().cloned());
+    if form == Form::Parts {
+        if m.parts.is_none() && m.parts_problems.is_empty() {
+            what.push("parts not known".to_owned());
+        }
+        what.extend(m.parts_problems.iter().cloned());
+    }
+    (!what.is_empty()).then(|| what.join("; "))
 }
 
 /// The line pitch of a list at text size `s`, mm.
@@ -245,6 +271,8 @@ mod tests {
                 wires: vec!["L1".into(), "L2".into(), "L3".into()],
             }],
             problems: Vec::new(),
+            parts: Some(vec!["1 set EX-BODY".into(), "4 pcs EX-ROD".into()]),
+            parts_problems: Vec::new(),
         }
     }
 
@@ -258,9 +286,9 @@ mod tests {
             lines(Some(&t), Form::Full),
             ["DA 400 +3", "3 × I-123: L1 L2 L3"]
         );
-        assert_eq!(unknown(Some(&t)), None);
+        assert_eq!(unknown(Some(&t), Form::Short), None);
         assert_eq!(lines(None, Form::Short), ["parts not known"]);
-        assert!(unknown(None).is_some());
+        assert!(unknown(None, Form::Short).is_some());
         let odd = StructureMaterials {
             structure_type: None,
             problems: vec!["a string not found".into()],
@@ -271,8 +299,47 @@ mod tests {
             ["type not known", "3 × I-123", "a string not found"]
         );
         assert_eq!(
-            unknown(Some(&odd)).unwrap(),
+            unknown(Some(&odd), Form::Short).unwrap(),
             "type not known; a string not found"
+        );
+    }
+
+    /// The parts form: the type, then its parts from the parts library;
+    /// what the library does not give said, in the list and the warnings;
+    /// no parts library: parts not known.
+    #[test]
+    fn parts_form() {
+        let t = tower();
+        assert_eq!(
+            lines(Some(&t), Form::Parts),
+            ["DA 400 +3", "1 set EX-BODY", "4 pcs EX-ROD"]
+        );
+        assert_eq!(unknown(Some(&t), Form::Parts), None);
+        let gap = StructureMaterials {
+            parts_problems: vec!["insulator I-123 not in the parts library".into()],
+            ..tower()
+        };
+        assert_eq!(
+            lines(Some(&gap), Form::Parts).last().unwrap(),
+            "insulator I-123 not in the parts library"
+        );
+        assert_eq!(
+            unknown(Some(&gap), Form::Parts).unwrap(),
+            "insulator I-123 not in the parts library"
+        );
+        // Another form does not say what only the parts form lists.
+        assert_eq!(unknown(Some(&gap), Form::Short), None);
+        let none = StructureMaterials {
+            parts: None,
+            ..tower()
+        };
+        assert_eq!(
+            lines(Some(&none), Form::Parts),
+            ["DA 400 +3", "parts not known"]
+        );
+        assert_eq!(
+            unknown(Some(&none), Form::Parts).unwrap(),
+            "parts not known"
         );
     }
 

@@ -1793,10 +1793,18 @@ Writers: `rows_csv()` (`PartsBill::ROWS_HEADER` + `key:<name>` per key
 of the library's parts, sorted; `routes` and `via` joined by `;`;
 `missing` `yes`), `totals_csv()` (`TOTALS_HEADER` + the key columns),
 the notes as last lines `# …` in both; `text()`; `exchange()` → the
-**exchange file** (JSON, format `ohl-parts-bill` version 1:
-`EXCHANGE_FORMAT`, `EXCHANGE_VERSION`): `format`, `version`, `line`,
-`scope`, `library`, `mass_kg`, `parts_without_mass`, `totals`, `rows`,
-`notes` (the serde shapes above; `missing` and empty `keys` left out).
+**exchange file** (JSON, format `ohl-parts-bill`, `EXCHANGE_FORMAT`,
+`EXCHANGE_VERSION`): `format`, `version`, `line`, `scope`, `library`,
+`mass_kg`, `parts_without_mass`, `totals`, `rows`, `notes` (the serde
+shapes above; `missing` and empty `keys` left out). **Version 2**
+(2026-12-13, O31 part 2): `exchange_with(Some(&DifferenceBill))` adds
+`compared` (`ComparedExchange { with, scope, tolerance_m,
+angle_tolerance_deg, library, structures, totals, rows, notes }`, the
+shapes below); without a comparison the fields are version 1's (the bill's
+own `totals` and `rows` stay the planned line's in both, so a version-1
+reader reads them right). `PartRow::source_key` (the source without its
+count, `insulator I`; not serialised) is what the comparison matches rows
+by.
 Quantities in the CSV to the millionth without trailing zeros
 (`quantity_text`), masses to the gram.
 
@@ -1806,6 +1814,50 @@ PROJECT_LIBRARIES`, `ohl_io::projects::LIBRARY_EXTENSIONS`, the CLI's
 working copies' folder; none for a line file: the files next to it),
 `LibraryKind::Parts` (the page's four lists, `LibraryKind::lists`,
 `LibraryPage::list`), `ohl_app::parts_bill` (the window), `ohl parts`.
+
+**Status from two lines** (O31 part 2, 2026-12-13;
+`crates/ohl-bom/src/parts_status.rs`; **no format change, nothing
+stored**): `difference(planned, planned_bill, compared, compared_bill,
+compared_with, Tolerance { place_m (0.5), angle_deg (1.0) }) ->
+DifferenceBill`. Structures matched by id, else by place (the one
+unmatched structure of the other line within `place_m` horizontally, one
+each way; two or more: ambiguous, not matched, a note). `Status` (`new`,
+`existing`, `moved`, `type_changed`, `removed`; `key()`, `words()`,
+`parse`), `Action` (`order`, `dismantle`, `reuse`, `keep`), `MatchedBy`
+(`id`, `place`); `StructureStatus { structure, compared?, status,
+matched_by?, moved_m?, turned_deg?, before?, after?, routes }` (the
+planned line's in its order, then the removed ones), `StatusRow {
+structure, compared?, status, action, routes, source, via, part,
+description, unit, quantity, mass_kg?, missing }` (per structure: the
+rows keyed by (`source_key`, `via`, `part`) of both bills; new → order,
+removed → dismantle, type changed → old dismantled + new ordered, moved
+→ common re-used, existing → common kept, the rest ordered or
+dismantled), `ActionTotal { action, part, description, unit, quantity,
+mass_kg?, structures, keys, missing }` per (action, part); `DifferenceBill
+{ line, compared_with, scope, tolerance, library, compared_library,
+structures, rows, totals, notes }` (both bills' notes, the compared one's
+prefixed with its name, and the matching's); `only_statuses`,
+`for_route` (a removed structure on the compared line's routes),
+`for_structures` (either id), `counts`, `masses`, `structures_csv`
+(`STRUCTURES_HEADER`), `rows_csv` (`ROWS_HEADER` + keys), `totals_csv`
+(`TOTALS_HEADER` + keys), `text`, `exchange`. Read where: `ohl parts
+--against` (a project line — `Session::line_named`,
+`line_library_files` —, a tag or revision — `revision_state` —, or a
+line or project file), the window's *Compared with*
+(`ohl_app::parts_bill::compared_line`: project lines and tags).
+
+**On the sheets** (O31 part 2): `[structure_materials] form = "parts"`
+(`materials::Form::Parts`; still sheet template version 1): the type and
+extension, then `StructureMaterials::parts` (`Option<Vec<String>>`, a line
+per part `4 pcs EX-EARTH-ROD`; none: not made) and `parts_problems`
+(what the parts library does not give for the structure, or why there is
+no library) — `materials::unknown(m, form)` takes the form;
+`ohl_reports::sheet_tables::materials_with_parts(line, Result<&PartsLibrary,
+&str>)`. The table source `parts` (`annotation::Source::Parts`, per
+sheet): `sheet_tables::parts_table` (a row per structure and part:
+`Part, Description, Quantity, Unit, Structures`, merged `(2, 4)`, the
+bill's notes the caption); `sheet_tables::tables` takes the parts library
+(or why there is none) as its last argument.
 
 ### Phase distance codes (`.ohlpd`)
 
@@ -2754,7 +2806,7 @@ SheetFields { values, per_sheet: key → sheet → value, revisions:
 Vec<Revision { index, date, text, by, checked }>, pages }` (since
 2026-12-13 `pages: SetPagesChoice { title_page: Option<bool>, notes:
 String, appendix: Vec<String> }`: the project's title page, notes and
-appendix table keys (`bill`, `bom`, `heights`, `report:NAME`), `[pages]`
+appendix table keys (`bill`, `bom`, `parts` (2026-12-13), `heights`, `report:NAME`), `[pages]`
 in a fields file and in the app's `sheet.fields`, written only when set;
 the template's house style is `SheetTemplate::set_pages: SetPagesSpec {
 title_page, title, title_size, notes, size }` (`[set_pages]`, serde
@@ -5331,7 +5383,7 @@ read) and its server refuses one put.
 `SHEET_SHAPES`): two `paper` anchors, the opposite corners of the room
 it may take (refused in the plan or the profile), its `text` the table's
 source (required): `bom` (the bill of materials of the sheet's
-structures), `heights` (their heights) or `report:<name>` (the check
+structures), `parts` (their bill of parts, 2026-12-13), `heights` (their heights) or `report:<name>` (the check
 report of that name on the project line); `size` its text size (none:
 2 mm). Only the source is kept, never rows: they are made each time the
 sheets are drawn (`ohl_reports::sheet_tables::tables` → the drawing's

@@ -76,7 +76,7 @@ fn tables_placed_on_the_preview_follow_the_line() {
         .iter()
         .map(|s| s.0.clone())
         .collect();
-    assert_eq!(offered, ["bom", "heights", "report:pairs"]);
+    assert_eq!(offered, ["bom", "parts", "heights", "report:pairs"]);
     put_shape(&mut h, Shape::Table, &[[30.0, 20.0], [150.0, 70.0]], "bom");
     put_shape(
         &mut h,

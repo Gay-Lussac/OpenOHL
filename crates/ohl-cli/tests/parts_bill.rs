@@ -133,5 +133,144 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
         "{text}"
     );
     assert!(text.contains("EX-BODY-03"), "{text}");
+
+    // Compared with a project line (its own parts library: the same) and
+    // with a revision: nothing changed, every structure existing.
+    let (ok, text) = ohl(&[
+        "project".as_ref(),
+        "branch".as_ref(),
+        project.as_os_str(),
+        "as-built".as_ref(),
+        "--user".as_ref(),
+        "tester".as_ref(),
+    ]);
+    assert!(ok, "{text}");
+    let (ok, text) = ohl(&[
+        "parts".as_ref(),
+        project.as_os_str(),
+        "--against".as_ref(),
+        "as-built".as_ref(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(
+        text.contains("compared with project line as-built in "),
+        "{text}"
+    );
+    assert!(
+        text.contains("0 new, 7 existing, 0 moved, 0 type changed, 0 removed"),
+        "{text}"
+    );
+    // Its own parts library; the structure types are next to the
+    // project, not in it: the planned line's, said.
+    assert!(!text.contains("keeps no parts library"), "{text}");
+    assert!(
+        text.contains(
+            "project line as-built: keeps no structure types of its own: the planned line's used"
+        ),
+        "{text}"
+    );
+    let (ok, text) = ohl(&[
+        "parts".as_ref(),
+        project.as_os_str(),
+        "--against".as_ref(),
+        "no-such-line".as_ref(),
+    ]);
+    assert!(!ok && text.contains("--against no-such-line: "), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `ohl parts --against` a line file: T3's type changed in the plan, T4
+/// numbered T4-old as built (matched by place, said); the statuses, a
+/// status kept, the CSVs and the exchange file with the comparison.
+#[test]
+fn ohl_parts_against_a_line_file() {
+    let ex = root().join("examples/synthetic-line");
+    let dir = std::env::temp_dir().join(format!("ohl-parts-against-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = std::fs::read_to_string(ex.join("synthetic-line-typed.ohl.json")).unwrap();
+    let planned = dir.join("planned.ohl.json");
+    let built = dir.join("built.ohl.json");
+    assert!(text.contains("\"type\": \"type-03\""));
+    std::fs::write(
+        &planned,
+        text.replacen("\"type\": \"type-03\"", "\"type\": \"type-02\"", 1),
+    )
+    .unwrap();
+    std::fs::write(&built, text.replace("\"T4\"", "\"T4-old\"")).unwrap();
+    let (structures, parts) = (ex.join("Structures"), ex.join("parts.ohlparts"));
+    let (csv, totals, statuses, json) = (
+        dir.join("rows.csv"),
+        dir.join("totals.csv"),
+        dir.join("statuses.csv"),
+        dir.join("bill.json"),
+    );
+    let base: Vec<&std::ffi::OsStr> = vec![
+        "parts".as_ref(),
+        planned.as_os_str(),
+        "--structures".as_ref(),
+        structures.as_os_str(),
+        "--parts".as_ref(),
+        parts.as_os_str(),
+        "--against".as_ref(),
+        built.as_os_str(),
+    ];
+    let mut args = base.clone();
+    args.extend::<[&std::ffi::OsStr; 9]>([
+        "--per-structure".as_ref(),
+        "--csv".as_ref(),
+        csv.as_os_str(),
+        "--totals-csv".as_ref(),
+        totals.as_os_str(),
+        "--statuses-csv".as_ref(),
+        statuses.as_os_str(),
+        "--json".as_ref(),
+        json.as_os_str(),
+    ]);
+    let (ok, out) = ohl(&args);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("0 new, 6 existing, 0 moved, 1 type changed, 0 removed"),
+        "{out}"
+    );
+    assert!(
+        out.contains("T3: type changed: type-03 → type-02\n"),
+        "{out}"
+    );
+    assert!(out.contains("T4: existing (was T4-old)\n"), "{out}");
+    assert!(
+        out.contains("note: T4: matched by place with T4-old of "),
+        "{out}"
+    );
+    let rows = std::fs::read_to_string(&csv).unwrap();
+    assert!(rows.contains("\nT3,,type_changed,dismantle,"), "{rows}");
+    assert!(rows.contains("\nT3,,type_changed,order,"), "{rows}");
+    let totals = std::fs::read_to_string(&totals).unwrap();
+    assert!(totals.contains("\norder,EX-BODY-02,"), "{totals}");
+    assert!(totals.contains("\ndismantle,EX-BODY-03,"), "{totals}");
+    let statuses = std::fs::read_to_string(&statuses).unwrap();
+    assert!(
+        statuses.contains("\nT4,T4-old,existing,place,0.00,"),
+        "{statuses}"
+    );
+    let exchange: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+    assert_eq!(exchange["version"], 2);
+    assert_eq!(
+        exchange["compared"]["structures"].as_array().unwrap().len(),
+        7
+    );
+    // One status kept: only T3's rows.
+    let mut args = base.clone();
+    args.extend::<[&std::ffi::OsStr; 2]>(["--status".as_ref(), "type-changed".as_ref()]);
+    let (ok, out) = ohl(&args);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("0 new, 0 existing, 0 moved, 1 type changed, 0 removed"),
+        "{out}"
+    );
+    let mut args = base.clone();
+    args.extend::<[&std::ffi::OsStr; 2]>(["--status".as_ref(), "gone".as_ref()]);
+    let (ok, out) = ohl(&args);
+    assert!(!ok && out.contains("--status gone: give new"), "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }

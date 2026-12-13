@@ -16,7 +16,9 @@
 //!   ([`ohl_bom::structure_parts`]; wire lengths, hardware and spans are
 //!   per section: in the line's bill of materials);
 //! - `heights` — the heights of the sheet's structures
-//!   ([`crate::heights::heights`], above the ground when there is one).
+//!   ([`crate::heights::heights`], above the ground when there is one);
+//! - `parts` — the bill of parts of the sheet's structures from the
+//!   parts library ([`ohl_bom::parts::parts_bill`], roadmap O31 part 2).
 //!
 //! The same code makes them for the desktop application and for `ohl
 //! drawing`, and the structures' material lists in their text blocks
@@ -39,7 +41,7 @@ pub const MAX_COLUMNS: usize = 8;
 /// The sources a table may take on project `session` (none: a line file,
 /// no reports): key and name, the reports by name.
 pub fn offered(session: Option<&Session>) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = [Source::Bom, Source::Heights]
+    let mut out: Vec<(String, String)> = [Source::Bom, Source::Parts, Source::Heights]
         .into_iter()
         .map(|s| (s.key(), s.name()))
         .collect();
@@ -62,9 +64,10 @@ pub fn offered_appendix(session: Option<&Session>) -> Vec<(String, String)> {
 
 /// The tables of sources `keys` (each key once): made from `line` (as
 /// saved), the check reports of `session` (none: a line file), the
-/// ground `ground` (none: heights above the structures' bases) and the
+/// ground `ground` (none: heights above the structures' bases), the
 /// wire library `library` (the bill in full's wire lengths; none: that
-/// bill not made, said); a source that cannot be made says why.
+/// bill not made, said) and the parts library `parts` (the bill of
+/// parts; else why there is none); a source that cannot be made says why.
 ///
 /// Expected cost: the line's state fingerprinted once when a report is
 /// asked for (one hash per object), a report's rows read; the bill and the
@@ -75,6 +78,7 @@ pub fn tables(
     session: Option<&Session>,
     ground: Option<Ground<'_>>,
     library: Option<&ohl_cables::Library>,
+    parts: Result<&ohl_bom::parts::PartsLibrary, &str>,
 ) -> Tables {
     let mut now = None;
     let mut out = Tables::new();
@@ -83,6 +87,9 @@ pub fn tables(
             None => Err(format!("unknown source \"{key}\"")),
             Some(Source::Bom) => Ok(bom(line)),
             Some(Source::Heights) => Ok(heights(line, ground)),
+            Some(Source::Parts) => parts
+                .map(|lib| parts_table(line, lib))
+                .map_err(str::to_owned),
             Some(Source::Bill) => library
                 .map(|l| bill(line, l))
                 .ok_or_else(|| "no wire library to count the wires' lengths with".into()),
@@ -234,6 +241,111 @@ pub fn bom(line: &Line) -> SheetTable {
     }
 }
 
+/// The bill of parts of the structures from the parts library `library`,
+/// a row per structure and part (its quantity in its unit): merged on a
+/// sheet over the structures it holds. What the library does not give
+/// (a type or insulator assembly not listed, a part not in it) said in
+/// the table's caption.
+///
+/// Expected cost: as [`ohl_bom::parts::parts_bill`], linear in the
+/// structures and the items expanded (no solve).
+pub fn parts_table(line: &Line, library: &ohl_bom::parts::PartsLibrary) -> SheetTable {
+    use ohl_bom::parts::{parts_bill, quantity_text};
+    let bill = parts_bill(line, library);
+    let mut t = Table::new(vec![
+        Column::text("Part"),
+        Column::text("Description"),
+        Column::num("Quantity"),
+        Column::text("Unit"),
+        Column::text("Structures"),
+    ]);
+    let mut of = Vec::new();
+    for (s, p) in bill.per_structure() {
+        t.row(vec![
+            p.part.clone(),
+            p.description.clone(),
+            quantity_text(p.quantity),
+            p.unit.clone(),
+            s.clone(),
+        ]);
+        of.push(s);
+    }
+    let notes: Vec<&str> = bill.notes.iter().map(|n| n.text.as_str()).collect();
+    t.caption = notes.join("; ");
+    SheetTable {
+        title: format!(
+            "Bill of parts of the sheet's structures ({})",
+            bill.library.join(", ")
+        ),
+        table: t,
+        structures: Some(of),
+        merge: Some((2, 4)),
+        out_of_date: None,
+    }
+}
+
+/// [`materials`] with each structure's parts from the parts library
+/// `parts` for `[structure_materials] form = "parts"` (roadmap O31 part
+/// 2): a line per part (`4 pcs EX-EARTH-ROD`), what the library does not
+/// give said with them; no library (`parts` the reason): the parts not
+/// known, the reason said for each structure.
+///
+/// Expected cost: as [`materials`] and [`ohl_bom::parts::parts_bill`]
+/// (no solve).
+pub fn materials_with_parts(
+    line: &Line,
+    parts: Result<&ohl_bom::parts::PartsLibrary, &str>,
+) -> ohl_drawing::materials::Materials {
+    use ohl_bom::parts::{parts_bill, quantity_text};
+    let mut out = materials(line);
+    let library = match parts {
+        Ok(l) => l,
+        Err(why) => {
+            for m in out.values_mut() {
+                m.parts_problems.push(why.to_owned());
+            }
+            return out;
+        }
+    };
+    let bill = parts_bill(line, library);
+    let mut lists: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (s, p) in bill.per_structure() {
+        let text = if p.unit.is_empty() {
+            format!("{} {}", quantity_text(p.quantity), p.part)
+        } else {
+            format!("{} {} {}", quantity_text(p.quantity), p.unit, p.part)
+        };
+        lists.entry(s).or_default().push(text);
+    }
+    for (id, m) in out.iter_mut() {
+        m.parts = Some(lists.remove(id).unwrap_or_default());
+        // Said for this structure: its own notes, and what the library
+        // lacks of its extension and insulator assemblies (the bill says
+        // those once for the line).
+        let own = format!("{id}: ");
+        m.parts_problems.extend(
+            bill.notes
+                .iter()
+                .filter(|n| n.structure.as_deref() == Some(id.as_str()))
+                .map(|n| n.text.strip_prefix(&own).unwrap_or(&n.text).to_owned()),
+        );
+        if let (Some(t), Some(e)) = (&m.structure_type, &m.extension)
+            && !library.types.contains_key(&(t.clone(), Some(e.clone())))
+        {
+            m.parts_problems.push(format!(
+                "extension {e} not in the parts library (the type's parts only)"
+            ));
+        }
+        for a in &m.assemblies {
+            if !library.insulators.contains_key(&a.name) {
+                m.parts_problems
+                    .push(format!("insulator {} not in the parts library", a.name));
+            }
+        }
+    }
+    out
+}
+
 /// The material list of each structure of `line` (as saved) for its text
 /// block on the sheets ([`ohl_drawing::materials`]): its type and
 /// extension and its insulator assemblies, each with the wire points it
@@ -273,6 +385,7 @@ pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
                     extension: p.extension,
                     assemblies,
                     problems,
+                    ..Default::default()
                 },
             )
         })
@@ -878,7 +991,14 @@ mod tests {
         let keys: Vec<String> = ["report:r1", "report:gone", "bom", "heights"]
             .map(String::from)
             .into();
-        let t = tables(&keys, s.line(), Some(&s), None, None);
+        let t = tables(
+            &keys,
+            s.line(),
+            Some(&s),
+            None,
+            None,
+            Err("no parts library"),
+        );
         assert_eq!(t["report:r1"].as_ref().unwrap().out_of_date, None);
         let gone = t["report:gone"].as_ref().unwrap_err();
         assert!(gone.contains("no check report \"gone\""), "{gone}");
@@ -903,7 +1023,14 @@ mod tests {
             },
         )
         .unwrap();
-        let t = tables(&keys[..1], s.line(), Some(&s), None, None);
+        let t = tables(
+            &keys[..1],
+            s.line(),
+            Some(&s),
+            None,
+            None,
+            Err("no parts library"),
+        );
         let stale = t["report:r1"]
             .as_ref()
             .unwrap()
@@ -912,10 +1039,17 @@ mod tests {
             .unwrap();
         assert!(stale.contains("structure"), "{stale}");
         // A line file keeps no reports.
-        let t = tables(&keys[..1], s.line(), None, None, None);
+        let t = tables(
+            &keys[..1],
+            s.line(),
+            None,
+            None,
+            None,
+            Err("no parts library"),
+        );
         assert!(t["report:r1"].is_err());
         let offered: Vec<String> = offered(Some(&s)).into_iter().map(|o| o.0).collect();
-        assert_eq!(offered, ["bom", "heights", "report:r1"]);
+        assert_eq!(offered, ["bom", "parts", "heights", "report:r1"]);
         drop(s);
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -952,6 +1086,96 @@ mod tests {
                 .all(|a| !a.wires.is_empty())
         );
         assert!(m.values().all(|x| x.problems.is_empty()));
+    }
+
+    /// The parts form of the material lists and the bill of parts of the
+    /// sheet's structures (O31 part 2), by hand: the first structure typed
+    /// `type-01` (a body and two rods), its insulator assemblies one
+    /// shackle each; the others without a type and the second's
+    /// assemblies not in the library, said; no library: said for each.
+    #[test]
+    fn parts_on_the_sheets() {
+        let mut line = Line::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+        )
+        .unwrap();
+        line.structures[0].structure_type = Some("type-01".into());
+        let plain = materials(&line);
+        let first = &line.structures[0].id;
+        let names: Vec<String> = plain[first]
+            .assemblies
+            .iter()
+            .map(|a| a.name.clone())
+            .collect();
+        assert!(!names.is_empty());
+        let mut text = String::from(
+            "[[part]]\nid = \"BODY\"\ndescription = \"Body\"\nunit = \"set\"\n\n\
+             [[part]]\nid = \"ROD\"\ndescription = \"Earth rod\"\nunit = \"pcs\"\n\n\
+             [[part]]\nid = \"SHACKLE\"\ndescription = \"Shackle\"\nunit = \"pcs\"\n\n\
+             [[structure_type]]\ntype = \"type-01\"\n\
+             items = [{ part = \"BODY\" }, { part = \"ROD\", quantity = 2 }]\n",
+        );
+        for n in &names {
+            text.push_str(&format!(
+                "\n[[insulator]]\nid = \"{n}\"\nitems = [{{ part = \"SHACKLE\" }}]\n"
+            ));
+        }
+        let lib = ohl_bom::parts::PartsLibrary::from_texts(&[("p.ohlparts".into(), text)]).unwrap();
+        let m = materials_with_parts(&line, Ok(&lib));
+        let count: usize = plain[first].assemblies.iter().map(|a| a.count).sum();
+        let parts = m[first].parts.as_ref().unwrap();
+        assert_eq!(parts[0], "1 set BODY");
+        assert_eq!(parts[1], "2 pcs ROD");
+        assert_eq!(parts[2], format!("{count} pcs SHACKLE"));
+        assert!(
+            m[first].parts_problems.is_empty(),
+            "{:?}",
+            m[first].parts_problems
+        );
+        let lines =
+            ohl_drawing::materials::lines(m.get(first), ohl_drawing::materials::Form::Parts);
+        assert_eq!(lines[0], "type-01");
+        // Another structure: no type, said (its assemblies too when the
+        // library does not list them).
+        let second = &line.structures[1].id;
+        let why =
+            ohl_drawing::materials::unknown(m.get(second), ohl_drawing::materials::Form::Parts)
+                .unwrap();
+        assert!(why.contains("type not known"), "{why}");
+        for a in &m[second].assemblies {
+            if !names.contains(&a.name) {
+                assert!(why.contains(&format!("insulator {} not in the parts library", a.name)));
+            }
+        }
+        // No library: the reason on every structure.
+        let none = materials_with_parts(&line, Err("no parts library"));
+        assert!(
+            none.values()
+                .all(|x| x.parts.is_none() && x.parts_problems == ["no parts library"])
+        );
+        // The table: a row per structure and part, merged on a sheet.
+        let t = parts_table(&line, &lib);
+        assert_eq!(t.merge, Some((2, 4)));
+        let of = t.structures.as_ref().unwrap();
+        assert_eq!(of.len(), t.table.rows.len());
+        assert!(
+            t.table
+                .rows
+                .iter()
+                .zip(of)
+                .any(|((r, _), s)| s == first && r[0] == "BODY" && r[2] == "1" && r[3] == "set")
+        );
+        assert!(
+            t.table.caption.contains("no structure type"),
+            "{}",
+            t.table.caption
+        );
+        let keys = vec!["parts".to_owned()];
+        let made = tables(&keys, &line, None, None, None, Ok(&lib));
+        assert!(made["parts"].is_ok());
+        let made = tables(&keys, &line, None, None, None, Err("no parts library"));
+        assert_eq!(made["parts"].as_ref().unwrap_err(), "no parts library");
     }
 
     #[test]

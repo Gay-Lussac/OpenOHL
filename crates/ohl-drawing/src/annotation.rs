@@ -153,6 +153,9 @@ pub enum Source {
     Bom,
     /// The heights of the sheet's structures (`heights`): as the bill.
     Heights,
+    /// The bill of parts of the sheet's structures (`parts`, roadmap O31
+    /// part 2): their parts from the parts library, as the bill.
+    Parts,
     /// The bill of materials of the whole line in full (`bill`: its
     /// structures, insulator assemblies and wire lengths), for a set's
     /// appendix ([`crate::pages`]).
@@ -165,6 +168,7 @@ impl Source {
         match key.trim() {
             "bom" => Some(Self::Bom),
             "heights" => Some(Self::Heights),
+            "parts" => Some(Self::Parts),
             "bill" => Some(Self::Bill),
             k => k
                 .strip_prefix("report:")
@@ -179,6 +183,7 @@ impl Source {
             Self::Report(n) => format!("report:{n}"),
             Self::Bom => "bom".into(),
             Self::Heights => "heights".into(),
+            Self::Parts => "parts".into(),
             Self::Bill => "bill".into(),
         }
     }
@@ -189,6 +194,7 @@ impl Source {
             Self::Report(n) => format!("Check report \"{n}\""),
             Self::Bom => "Bill of materials of the sheet's structures".into(),
             Self::Heights => "Heights of the sheet's structures".into(),
+            Self::Parts => "Bill of parts of the sheet's structures".into(),
             Self::Bill => "Bill of materials of the line in full".into(),
         }
     }
@@ -197,7 +203,7 @@ impl Source {
     /// every sheet of the route), else of the whole line (drawn on the
     /// sheet it was placed on, continued on the next ones).
     pub fn per_sheet(&self) -> bool {
-        matches!(self, Self::Bom | Self::Heights)
+        matches!(self, Self::Bom | Self::Heights | Self::Parts)
     }
 }
 
