@@ -518,7 +518,7 @@ pub type SheetPreviewed = (usize, Vec<String>, usize);
 
 /// What a sheet preview was made for: the settings (without the sheet
 /// and route shown), the case, the route, the sheet and the project's
-/// annotations ([`crate::sheet_annotate::stamp`]).
+/// annotations, line and reports ([`crate::sheet_annotate::stamp`]).
 type SheetKey = (DrawingsWindow, usize, Option<String>, usize, u64);
 
 /// How long the settings must stay unchanged before a preview is drawn
@@ -1092,6 +1092,31 @@ pub struct Version {
     pub solved: Vec<(String, Vec<SectionShape>, Vec<JumperShape>)>,
 }
 
+/// The tables the annotations `list` place on the sheets (roadmap O26
+/// item 2), made from `model`'s line as saved, its project's check
+/// reports and the checks' ground ([`ohl_reports::sheet_tables`]); none
+/// placed: none made.
+pub fn sheet_tables(
+    model: &Model,
+    list: &[ohl_drawing::annotation::SheetAnnotation],
+) -> ohl_drawing::inset::Tables {
+    let keys = ohl_drawing::inset::sources(list);
+    if keys.is_empty() {
+        return Default::default();
+    }
+    let ground = model.ground_for_checks();
+    let words = crate::reports::ground_words(model);
+    ohl_reports::sheet_tables::tables(
+        &keys,
+        &model.line,
+        model.session(),
+        ground.as_deref().map(|t| ohl_reports::Ground {
+            terrain: t,
+            words: &words,
+        }),
+    )
+}
+
 impl Input {
     /// The export the window asks for, from `model` showing case `case`.
     pub fn new(model: &Model, case: usize, w: &DrawingsWindow) -> Result<Self, String> {
@@ -1416,6 +1441,10 @@ impl Input {
                 solved,
             });
         }
+        // The annotations drawn by hand and the tables they place, made
+        // from the line as saved and the reports kept with it.
+        let annotations = crate::sheet_annotate::of_model(model);
+        let tables = sheet_tables(model, &annotations);
         let mut options = ohl_drawing::Options {
             horizontal_scale: w.hscale,
             vertical_scale: w.vscale,
@@ -1469,7 +1498,8 @@ impl Input {
                     )
                 })
                 .collect(),
-            annotations: Arc::new(crate::sheet_annotate::of_model(model)),
+            annotations: Arc::new(annotations),
+            tables: Arc::new(tables),
             ..Default::default()
         }
         .with_template(template);
@@ -3667,8 +3697,8 @@ impl Drawings {
         );
         let current = self.sheet_image.as_ref().map(|(k, _)| k);
         if current != Some(&key) {
-            // Only the sheet, the route or the annotations: at once; other
-            // settings: once they settle.
+            // Only the sheet, the route, the annotations, the line or its
+            // reports: at once; other settings: once they settle.
             let navigation = current.is_some_and(|k| k.0 == key.0 && k.1 == key.1);
             let settled = match &self.sheet_pending {
                 Some((k, since)) if *k == key => since.elapsed() >= PREVIEW_SETTLE,
@@ -3717,6 +3747,9 @@ impl Drawings {
         let annotations = crate::sheet_annotate::of_model(model);
         let annotate = &mut self.annotate;
         annotate.set_known(&annotations);
+        if annotate.wants_sources() {
+            annotate.sources = ohl_reports::sheet_tables::offered(model.session());
+        }
         let user = model.user_name();
         let kept = |id: &str| {
             model

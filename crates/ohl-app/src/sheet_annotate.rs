@@ -14,6 +14,12 @@
 //! annotations ([`ohl_session::annotations`]): logged, undone and shared
 //! as every edit. Escape takes back the first point, the selection, a
 //! window.
+//!
+//! **Table** (roadmap O26 item 2) places a table inset by two opposite
+//! corners on the paper, then asks its source (a saved check report, the
+//! bill of materials or the heights of the sheet's structures:
+//! [`ohl_reports::sheet_tables::offered`]); selected, its corners are
+//! dragged to resize it.
 
 use eframe::egui;
 use ohl_drawing::annotation::{self, Shape, SheetAnnotation, SheetPlace, SheetPoint};
@@ -55,10 +61,17 @@ pub fn anchor(p: &SheetPoint) -> Option<Anchor> {
         .and_then(|v| serde_json::from_value(v).ok())
 }
 
-/// A stamp that changes with the project's annotations (the preview is
-/// drawn again then).
+/// A stamp that changes with the project's annotations, its line and its
+/// check reports (the preview is drawn again then: a table's rows and
+/// whether it is out of date follow them).
 pub fn stamp(model: &Model) -> u64 {
-    model.session().map_or(0, |s| s.annotations_stamp())
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    if let Some(s) = model.session() {
+        (s.annotations_stamp(), s.reports_stamp()).hash(&mut h);
+    }
+    model.line_version.hash(&mut h);
+    h.finish()
 }
 
 /// A window over the sheet: a new annotation's text, or one being
@@ -88,6 +101,12 @@ pub struct Annotate {
     pub error: Option<String>,
     /// The sheet annotations' ids kept now.
     known: Vec<String>,
+    /// A selected table's corner dragged (0 top left, 1 top right, 2
+    /// bottom right, 3 bottom left): resized, not moved.
+    corner: Option<usize>,
+    /// The tables' sources offered (key, name), set by the window while
+    /// [`Self::wants_sources`].
+    pub sources: Vec<(String, String)>,
     /// The pointer was over the sheet (the keys are the tools' then).
     hovered: bool,
     /// The changes to make: what, the command (the application performs
@@ -136,6 +155,11 @@ impl Annotate {
                          the height when it stands upright), or the text you give"
                     }
                     Shape::Cloud => "Click two opposite corners of what it encloses",
+                    Shape::Table => {
+                        "Click two opposite corners of its room on the paper, then choose the \
+                         table: a saved check report, the bill of materials or the heights of \
+                         the sheet's structures"
+                    }
                 };
                 pick(ui, Some(s), s.name(), hover);
             }
@@ -224,7 +248,33 @@ impl Annotate {
                 .iter()
                 .map(|p| screen([p[0] + d[0], p[1] + d[1]]))
                 .collect();
+            let resized = self
+                .corner
+                .zip(a.table_box())
+                .map(|(c, b)| resized(b, c, d));
             let bounds = match a.shape {
+                Shape::Table => {
+                    let b = resized.or(a.table_box()).unwrap_or_default();
+                    let b = match resized {
+                        Some(_) => b,
+                        None => [b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1]],
+                    };
+                    let r = egui::Rect::from_two_pos(screen([b[0], b[1]]), screen([b[2], b[3]]));
+                    // Its corners: dragged to resize it.
+                    for c in [
+                        r.left_top(),
+                        r.right_top(),
+                        r.right_bottom(),
+                        r.left_bottom(),
+                    ] {
+                        painter.rect_filled(
+                            egui::Rect::from_center_size(c, egui::vec2(6.0, 6.0)),
+                            0.0,
+                            mark,
+                        );
+                    }
+                    r.shrink(3.0)
+                }
                 Shape::Text => {
                     let b = annotation::text_box(a, [points[0][0] + d[0], points[0][1] + d[1]]);
                     egui::Rect::from_two_pos(screen([b[0], b[1]]), screen([b[2], b[3]]))
@@ -237,7 +287,7 @@ impl Annotate {
                 egui::Stroke::new(1.5, mark),
                 egui::StrokeKind::Outside,
             );
-            if a.shape != Shape::Text && a.shape != Shape::Cloud {
+            if !matches!(a.shape, Shape::Text | Shape::Cloud | Shape::Table) {
                 painter.line_segment([moved[0], moved[1]], egui::Stroke::new(1.0, mark));
             }
         }
@@ -265,9 +315,26 @@ impl Annotate {
         if response.drag_started()
             && let Some(p) = response.interact_pointer_pos()
         {
+            // A corner of the table selected: resized.
+            let mm = mm_of(p);
+            let corner = self
+                .selected
+                .as_ref()
+                .and_then(|id| list.iter().find(|a| &a.id == id))
+                .filter(|a| place.shows(a))
+                .and_then(SheetAnnotation::table_box)
+                .and_then(|b| {
+                    [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]
+                        .iter()
+                        .position(|c| (c[0] - mm[0]).hypot(c[1] - mm[1]) <= 2.0 * tolerance)
+                });
             let hit = under(p);
-            if hit.is_some() {
+            if corner.is_some() {
+                self.corner = corner;
+                self.drag = Some([0.0, 0.0]);
+            } else if hit.is_some() {
                 self.selected = hit;
+                self.corner = None;
                 self.drag = Some([0.0, 0.0]);
             }
         }
@@ -277,12 +344,28 @@ impl Annotate {
             d[0] += (delta.x / k) as f64;
             d[1] += (delta.y / k) as f64;
         }
+        let corner = if response.drag_stopped() {
+            self.corner.take()
+        } else {
+            None
+        };
         if response.drag_stopped()
             && let Some(d) = self.drag.take()
             && d[0].hypot(d[1]) > 0.2
             && let Some(id) = self.selected.clone()
             && let Some(a) = list.iter().find(|a| a.id == id)
         {
+            if let Some((c, b)) = corner.zip(a.table_box()) {
+                let r = resized(b, c, d);
+                self.change(kept(&id), "resized", |k| {
+                    for (x, at) in k.anchors.iter_mut().zip([[r[0], r[1]], [r[2], r[3]]]) {
+                        if let Anchor::Paper { at: old, .. } = x {
+                            *old = at;
+                        }
+                    }
+                });
+                return;
+            }
             match annotation::moved(a, place, d) {
                 Some(m) => self.change(kept(&id), "moved", |a| {
                     a.anchors = m.points.iter().filter_map(anchor).collect();
@@ -320,6 +403,8 @@ impl Annotate {
             // The second point in the first's place (the plan, the
             // profile or the paper).
             Some((first, _)) => place.point(first.place(), mm),
+            // A table on the paper, wherever clicked.
+            None if shape == Shape::Table => place.point(annotation::Place::Paper, mm),
             None => place.locate(mm),
         };
         let Some(point) = point else {
@@ -343,6 +428,15 @@ impl Annotate {
         };
         match shape {
             Shape::Line | Shape::Cloud => self.add(new, user, time),
+            Shape::Table => {
+                // The first source offered chosen (the window shows them).
+                let source = self
+                    .sources
+                    .first()
+                    .map(|s| s.0.clone())
+                    .unwrap_or_default();
+                self.dialog = Some(Dialog::New(new, source, annotation::TABLE_TEXT_SIZE));
+            }
             _ => {
                 self.dialog = Some(Dialog::New(new, String::new(), annotation::TEXT_SIZE));
             }
@@ -413,16 +507,23 @@ impl Annotate {
         let (title, what, shape) = match dialog {
             Dialog::New(a, ..) => (
                 format!("Add a {} on the sheets", a.shape.name().to_lowercase()),
-                format!(
-                    "The {} {}: give its text and size, then add it.",
-                    a.shape.name().to_lowercase(),
-                    a.place().map_or("", |p| p.words())
-                ),
+                if a.shape == Shape::Table {
+                    "The table on the paper: choose where its rows come from and its size, \
+                     then add it."
+                        .to_owned()
+                } else {
+                    format!(
+                        "The {} {}: give its text and size, then add it.",
+                        a.shape.name().to_lowercase(),
+                        a.place().map_or("", |p| p.words())
+                    )
+                },
                 a.shape,
             ),
             Dialog::Edit(id, ..) => (
                 format!("Edit sheet annotation {id}"),
-                "Change its text or size; Delete takes it off the sheets (Undo brings it back)."
+                "Change its text (a table: its source) or size; Delete takes it off the sheets \
+                 (Undo brings it back)."
                     .to_owned(),
                 kept(id)
                     .and_then(|a| drawn(&a))
@@ -439,10 +540,21 @@ impl Annotate {
             Shape::Dimension => {
                 "Written at its middle in place of the length measured (empty: the length)."
             }
+            Shape::Table => {
+                "Where its rows come from: a check report saved in Checks › Performed checks \
+                 (its rows over the whole line, continued on the next sheets; said OUT OF DATE on \
+                 the sheet when the line changed since it was saved), or the bill of materials \
+                 or the heights of the structures each sheet holds (on every sheet)."
+            }
             _ => "Not drawn for this shape.",
         };
-        let needs_text = shape == Shape::Text;
-        let why_not = (needs_text && text.trim().is_empty()).then_some("Type the text first");
+        let needs_text = matches!(shape, Shape::Text | Shape::Table);
+        let why_not = (needs_text && text.trim().is_empty()).then_some(if shape == Shape::Table {
+            "Choose the table first"
+        } else {
+            "Type the text first"
+        });
+        let sources = &self.sources;
         let mut pressed = None;
         let mut delete = false;
         egui::Window::new(title)
@@ -460,17 +572,38 @@ impl Annotate {
                 egui::Grid::new("sheet-annotation-fields")
                     .num_columns(2)
                     .show(ui, |ui| {
-                        crate::tool_ui::label(ui, "Text", text_help);
-                        ui.add(
-                            egui::TextEdit::multiline(text)
-                                .desired_rows(2)
-                                .desired_width(260.0),
-                        );
+                        if shape == Shape::Table {
+                            crate::tool_ui::label(ui, "Table", text_help);
+                            let name = sources
+                                .iter()
+                                .find(|s| s.0 == *text)
+                                .map_or_else(|| text.clone(), |s| s.1.clone());
+                            egui::ComboBox::from_id_salt("sheet-table-source")
+                                .selected_text(name)
+                                .width(260.0)
+                                .show_ui(ui, |ui| {
+                                    for (key, name) in sources {
+                                        ui.selectable_value(text, key.clone(), name);
+                                    }
+                                });
+                        } else {
+                            crate::tool_ui::label(ui, "Text", text_help);
+                            ui.add(
+                                egui::TextEdit::multiline(text)
+                                    .desired_rows(2)
+                                    .desired_width(260.0),
+                            );
+                        }
                         ui.end_row();
                         crate::tool_ui::label(
                             ui,
                             "Size (mm)",
-                            "The text's height on paper, 1 to 20 mm (2.5 mm by default).",
+                            if shape == Shape::Table {
+                                "The height of its text on paper, 1 to 20 mm (2 mm by default); \
+                                 each row 1.7 times as high."
+                            } else {
+                                "The text's height on paper, 1 to 20 mm (2.5 mm by default)."
+                            },
                         );
                         ui.add(
                             egui::DragValue::new(size)
@@ -494,6 +627,7 @@ impl Annotate {
                     match shape {
                         Shape::Text => "Add the text",
                         Shape::Arrow => "Add the arrow",
+                        Shape::Table => "Add the table",
                         _ => "Add the dimension",
                     }
                 };
@@ -518,7 +652,11 @@ impl Annotate {
             Some(crate::tool_ui::Pressed::Cancel) => self.dialog = None,
             Some(crate::tool_ui::Pressed::Action) => {
                 self.dialog = None;
-                let size = ((size - annotation::TEXT_SIZE).abs() > 1e-9).then_some(size);
+                let default = match shape {
+                    Shape::Table => annotation::TABLE_TEXT_SIZE,
+                    _ => annotation::TEXT_SIZE,
+                };
+                let size = ((size - default).abs() > 1e-9).then_some(size);
                 match dialog {
                     Dialog::New(mut a, ..) => {
                         a.text = text;
@@ -552,10 +690,10 @@ impl Annotate {
                 a.shape.name(),
                 id,
                 a.place().map_or("", |p| p.words()),
-                if a.text.is_empty() {
-                    String::new()
-                } else {
-                    format!(" — \"{}\"", a.text.lines().next().unwrap_or(""))
+                match a.source() {
+                    Some(source) => format!(" — {}", source.name()),
+                    None if a.text.is_empty() => String::new(),
+                    None => format!(" — \"{}\"", a.text.lines().next().unwrap_or("")),
                 }
             );
             ui.label(egui::RichText::new(words).small());
@@ -605,6 +743,16 @@ impl Annotate {
         self.hovered && (self.first.is_some() || self.selected.is_some()) || self.dialog.is_some()
     }
 
+    /// Whether the tables' sources are wanted (a table's window open or
+    /// the Table tool held): the window sets [`Self::sources`] then.
+    pub fn wants_sources(&self) -> bool {
+        self.tool == Some(Shape::Table)
+            || self.dialog.as_ref().is_some_and(|d| match d {
+                Dialog::New(a, ..) => a.shape == Shape::Table,
+                Dialog::Edit(..) => true,
+            })
+    }
+
     /// The ids kept now (a new one takes the next free number).
     pub fn set_known(&mut self, list: &[SheetAnnotation]) {
         self.known = list.iter().map(|a| a.id.clone()).collect();
@@ -617,6 +765,25 @@ impl Annotate {
             ohl_session::annotations::delete(id),
         ));
     }
+}
+
+/// Table box `b` (left, top, right, bottom, mm) with its corner `c` (0
+/// top left, 1 top right, 2 bottom right, 3 bottom left) moved by `d`,
+/// in order again.
+fn resized(b: [f64; 4], c: usize, d: [f64; 2]) -> [f64; 4] {
+    let mut b = b;
+    match c {
+        0 => (b[0], b[1]) = (b[0] + d[0], b[1] + d[1]),
+        1 => (b[2], b[1]) = (b[2] + d[0], b[1] + d[1]),
+        2 => (b[2], b[3]) = (b[2] + d[0], b[3] + d[1]),
+        _ => (b[0], b[3]) = (b[0] + d[0], b[3] + d[1]),
+    }
+    [
+        b[0].min(b[2]),
+        b[1].min(b[3]),
+        b[0].max(b[2]),
+        b[1].max(b[3]),
+    ]
 }
 
 #[cfg(test)]
@@ -653,6 +820,7 @@ mod tests {
                 }],
                 5.0,
             ),
+            continued: Vec::new(),
         }
     }
 
@@ -713,6 +881,36 @@ mod tests {
         // The ids taken are skipped.
         a.set_known(std::slice::from_ref(&back));
         assert_eq!(a.next_id("tester"), "tester-sheet-2");
+    }
+
+    /// A table: its corners on the paper wherever clicked (here in the
+    /// profile panel), its window with the first source offered; a corner
+    /// dragged resizes it (in order again when dragged past the other).
+    #[test]
+    fn tables_are_placed_on_the_paper_and_resized() {
+        let mut a = Annotate {
+            sources: vec![("bom".into(), "Bill".into())],
+            ..Default::default()
+        };
+        let now = || "t".to_owned();
+        a.place_point(Shape::Table, &place(), [50.0, 100.0], "ana", &now);
+        a.place_point(Shape::Table, &place(), [150.0, 160.0], "ana", &now);
+        let Some(Dialog::New(new, source, size)) = &a.dialog else {
+            panic!("{:?}", a.dialog);
+        };
+        assert_eq!(
+            (source.as_str(), *size),
+            ("bom", annotation::TABLE_TEXT_SIZE)
+        );
+        assert_eq!(new.place(), Some(Place::Paper));
+        assert_eq!(new.table_box(), Some([50.0, 100.0, 150.0, 160.0]));
+        assert!(a.wants_sources());
+        a.fill_window("bom", "ana", &now);
+        let kept = put_of(&a.actions.pop().unwrap().1);
+        assert_eq!((kept.tool.as_str(), kept.text.as_str()), ("table", "bom"));
+        let b = [50.0, 100.0, 150.0, 160.0];
+        assert_eq!(resized(b, 2, [10.0, -5.0]), [50.0, 100.0, 160.0, 155.0]);
+        assert_eq!(resized(b, 0, [120.0, 0.0]), [150.0, 100.0, 170.0, 160.0]);
     }
 
     /// Moved and changed: the kept annotation with its new points or

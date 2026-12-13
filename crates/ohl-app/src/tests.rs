@@ -58,6 +58,7 @@ mod route_wires;
 mod routes_page;
 mod session_edits;
 mod sheet_annotations;
+mod sheet_tables;
 mod snap_marker;
 mod string_builder;
 mod string_library;

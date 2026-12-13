@@ -276,6 +276,20 @@ impl Session {
             .collect()
     }
 
+    /// A stamp that changes with the current line's reports (one saved,
+    /// replaced or deleted): what is drawn from them is made again.
+    pub fn reports_stamp(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for ((k, id), o) in &self.objects {
+            if *k == Kind::Report {
+                (id, o.version).hash(&mut h);
+            }
+        }
+        self.current_line().hash(&mut h);
+        h.finish()
+    }
+
     /// The current line's report `id`.
     pub fn report(&self, id: &str) -> Option<CheckReport> {
         self.objects

@@ -264,6 +264,82 @@ fn parabolic_length(c: f64, d: f64) -> f64 {
     }
 }
 
+/// The strings holding the wires strung, each once also when sections
+/// share them: (structure, string index); a section point without its
+/// wire point said in `notes`.
+fn strings_used(line: &Line, notes: &mut Vec<String>) -> BTreeSet<(String, usize)> {
+    let mut used: BTreeSet<(String, usize)> = BTreeSet::new();
+    for sec in &line.sections {
+        for p in &sec.points {
+            let wire = line
+                .structure(&p.structure)
+                .and_then(|s| Some((s, s.wire_at_set(p.set)?)));
+            match wire {
+                Some((s, w)) => {
+                    for i in s.component(&w.label).strings {
+                        used.insert((s.id.clone(), i));
+                    }
+                }
+                None => notes.push(format!(
+                    "{} set {}: no such wire point (strings not counted)",
+                    p.structure, p.set
+                )),
+            }
+        }
+    }
+    used
+}
+
+/// What one structure is counted as in the bill of materials: its type
+/// and extension and its insulator assemblies (by name, as
+/// [`Bom::insulators`] counts them).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StructureParts {
+    /// The structure's id.
+    pub structure: String,
+    /// Its type (none: given by its attachments).
+    pub structure_type: Option<String>,
+    /// Its extension.
+    pub extension: Option<String>,
+    /// Its insulator assemblies strung: name and count.
+    pub insulators: Vec<InsulatorCount>,
+}
+
+/// The structures and insulator assemblies of the bill of materials,
+/// structure by structure, in the line's order (roadmap O26 item 2: the
+/// bill of materials of a sheet's structures); added up over every
+/// structure they are [`Bom::structures`] and [`Bom::insulators`]. Wire
+/// lengths, hardware and spans are per section, not per structure: not
+/// here. Problems in `notes` as [`Bom::notes`] says them.
+///
+/// Expected cost: linear in the sections' points and the structures'
+/// strings (no solve).
+pub fn structure_parts(line: &Line, notes: &mut Vec<String>) -> Vec<StructureParts> {
+    let read = line.reading_wires();
+    let line = &*read;
+    let used = strings_used(line, notes);
+    line.structures
+        .iter()
+        .map(|s| {
+            let mut insulators: BTreeMap<String, usize> = BTreeMap::new();
+            for (_, i) in used.range((s.id.clone(), 0)..=(s.id.clone(), usize::MAX)) {
+                if let Some(name) = insulator_name(s, &s.strings[*i]) {
+                    *insulators.entry(name).or_default() += 1;
+                }
+            }
+            StructureParts {
+                structure: s.id.clone(),
+                structure_type: s.structure_type.clone(),
+                extension: s.extension.clone(),
+                insulators: insulators
+                    .into_iter()
+                    .map(|(id, count)| InsulatorCount { id, count })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
 /// The bill of materials of a line whose typed structures are resolved
 /// ([`Line::resolve`]); cables from `library`, hardware by `hardware`'s
 /// rules; no stringing allowance (the drum proposal from the wire
@@ -312,27 +388,7 @@ pub fn bill_of_materials_ordered(
         })
         .collect();
 
-    // The strings holding the wires strung (each once, also when sections
-    // share them).
-    let mut used: BTreeSet<(String, usize)> = BTreeSet::new();
-    for sec in &line.sections {
-        for p in &sec.points {
-            let wire = line
-                .structure(&p.structure)
-                .and_then(|s| Some((s, s.wire_at_set(p.set)?)));
-            match wire {
-                Some((s, w)) => {
-                    for i in s.component(&w.label).strings {
-                        used.insert((s.id.clone(), i));
-                    }
-                }
-                None => notes.push(format!(
-                    "{} set {}: no such wire point (strings not counted)",
-                    p.structure, p.set
-                )),
-            }
-        }
-    }
+    let used = strings_used(line, &mut notes);
     let mut insulators: BTreeMap<String, usize> = BTreeMap::new();
     for (structure, i) in &used {
         let s = line.structure(structure).expect("found above");

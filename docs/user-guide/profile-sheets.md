@@ -322,7 +322,7 @@ export's warnings for it. Nothing is written.
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
-| **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet). |
+| **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet); tables placed on it (**Table**): [Tables on a sheet](#tables-on-a-sheet). |
 | the sheet | The page at the window's width; scroll to see the rest. The annotation tools act on it. |
 
 Closing the window unticks **Preview sheet**. The sheets over the
@@ -383,7 +383,8 @@ So an annotation stays on "its" sheet when the sheet set is made again
 with **other stations, another paper or other scales**: in the plan and
 the profile it moves with the route's drawing; on the paper it goes to
 the sheet that now holds its station, at the same place on the paper
-(a smaller paper may leave it outside: choose it again). An annotation
+(a smaller paper may leave it outside: the sheet's warnings say *… runs
+partly / lies wholly outside the paper*; move it on the Sheet preview). An annotation
 **no sheet shows** — outside the stations drawn, or in the plan with
 **the profile alone** — is not lost: the export and the preview say
 *n annotations on no sheet* with their names. Deleting the route's
@@ -445,6 +446,113 @@ placed in the desktop application only.
 - The time they take: the example line's whole sheet set (six sheets
   in PDF, SVG, DXF and PNG) took 1.09–1.10 s with 15 annotations against
   1.07–1.08 s without (`ohl drawing` on the project, three runs each).
+
+## Tables on a sheet
+
+*Built, in active development (not approved yet).* **Tables placed on
+the sheets as insets** — the pairs of a phase distance check, the
+vegetation spans, the bill of materials or the heights of the sheet's
+structures — beside the revision and stringing tables, drawn on every
+output (PDF, SVG, DXF, PNG) as in the preview. A table is placed like
+the [annotations](#annotations-on-a-sheet), with the **Table** tool of
+the Sheet preview window, and kept with them in the project; its rows
+are made **each time the sheets are drawn**, from the line as saved and
+the check reports kept with it — never copied onto the sheet once and
+left to go stale.
+
+![The Sheet preview window with two tables on the sheet: the bill of materials of the sheet's structures, and a phase distance check report marked OUT OF DATE in red with what changed on the line since, its rows continued on the next sheet; the Add a table window open with its source chosen](../images/plans/sheet-tables.png)
+
+*Sheet 1 of the example line with the bill of materials of its
+structures and a saved check report (out of date: a structure was moved
+after it was saved); the Table tool's window open.*
+
+### How to place one
+
+1. Run a check and save it in [**Checks › Performed checks**](performed-checks.md) (the check's
+   window: **Save in Performed checks**) if the table is to show a
+   check's results.
+2. In the Sheet preview window, click **Table** in the row **Annotate**,
+   then **two opposite corners** of the room the table may take — on
+   the paper, wherever you click (a table is tied to the paper, not to
+   the plan or the profile).
+3. Its window: choose the **Table** and its **Size**, then **Add the
+   table**.
+
+| Field | What it does |
+|---|---|
+| **Table** | Where its rows come from (below). |
+| **Size (mm)** | The height of its text on paper, 1 to 20 mm (2 mm by default); each row is 1.7 times as high. |
+| **Add the table** / **Apply** | Keeps it. |
+| **Delete** (editing) | Takes it off the sheets (Undo brings it back). |
+| **Cancel** | Closes the window; nothing changes (also Escape). |
+
+**Select** picks it (a click inside it), **drags it** to move it, and
+**drags one of its four corners** (the small squares on the selection)
+to make it larger or smaller; a double-click or **Edit…** opens its
+window to choose another table or size. Each change is one undo step,
+shared like any edit.
+
+### The tables offered
+
+| Table | Its rows | On which sheets |
+|---|---|---|
+| **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
+| **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
+| **Check report "name"** — one per report saved on the project line | the report's rows over the whole line: a phase distance or unequal wind check its pairs (case, spans, conductors, distance, z, conductor below z), the vegetation check its spans (section, span, required distance, grow-in and fall-in points, nearest); another check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
+
+A structure on a match line is counted on the sheet it starts (the
+route's last one on the last sheet), so the bills of all the sheets add
+up to the line's structures and insulator assemblies. Wire lengths,
+hardware and spans are per section, not per structure: they are in the
+line's [bill of materials](bom-and-cost.md), not on a sheet.
+
+### Out of date, not available, too long — always said
+
+- **OUT OF DATE** (red, under the title): a check report saved before
+  the line changed — the line's state when it was saved (its objects'
+  fingerprints) against the line now — with what changed (*changed
+  since: 1 structure changed*). Run the check again and save it under
+  the same name: the table follows at once.
+- **NOT AVAILABLE** (red): a report deleted or renamed, a project line
+  without it, a line file (reports are kept in a project) — with why.
+- **Too many rows**: rows that do not fit a report's table **continue
+  in the same place on the next sheet** (*continued on sheet 2*; the
+  next sheet's table titled *(continued)*); on the route's last sheet,
+  and for the tables of the sheet's structures, the rest is cut: *… 12
+  more rows left out: make the table taller*.
+
+Each of these is in the sheet's warnings too (the preview, the export's
+report, `ohl drawing`'s output), never only on paper.
+
+### How they are drawn
+
+As the revision and stringing tables: framed down to the last row
+written (the rectangle placed is the room it may take), a bold title and
+heading, numbers right-aligned, the columns as wide as their widest text
+(the same on every continued sheet) scaled to the room; a text still too
+wide is made smaller, then shortened with "…". On their own layer
+`OHL_TABLES` (black, 0.25 mm; a template's
+[`[layers.OHL_TABLES]`](sheet-templates.md) changes the pen), in the
+template's text colour; the warnings in red. A table is drawn over what
+is under it, without a white ground: place it on free paper.
+
+### From the command line
+
+`ohl drawing` on a project file draws its tables with the project's
+reports and the line read; it prints how long reading their sources
+took (*tables on the sheets: 2 sources read (284µs)*), and the sheets'
+warnings say what is out of date or not available.
+
+### The time they take
+
+The example line's whole sheet set (six sheets, A3 at 1:1000, PDF, SVG,
+DXF and PNG; `ohl drawing` on the project, three runs each) took
+1.07–1.08 s without tables and 1.22 s with two — the bill of the
+sheet's structures on every sheet and a report of 60 rows continued
+over the main route's four sheets. The difference is the PNG's text:
+without PNG both took 0.12–0.13 s. Reading the two sources took 0.3 ms.
+The Sheet preview draws a sheet the same way (its image), so a sheet
+with a long table takes a few hundredths of a second longer to show.
 
 ## The files
 
@@ -513,7 +621,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points, rotated texts and leaders
   from the paper to a point of the plan or the profile are not there
-  yet.
+  yet. A table on a sheet has no white ground (drawn over what is under
+  it), and a check report's table shows chosen columns only for the
+  phase distance, unequal wind and vegetation checks.
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or

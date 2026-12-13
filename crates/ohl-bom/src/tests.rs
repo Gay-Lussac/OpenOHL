@@ -73,6 +73,47 @@ fn synthetic_line_counts() {
     assert!(bom.notes.is_empty(), "{:?}", bom.notes);
 }
 
+/// Structure by structure (a sheet's bill of materials): added up over
+/// every structure, the line's structures and insulator assemblies.
+#[test]
+fn structure_parts_add_up_to_the_bill() {
+    let line = typed_line();
+    let bom = bill_of_materials(&line, &library(), &cost().hardware);
+    let mut notes = Vec::new();
+    let parts = structure_parts(&line, &mut notes);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(parts.len(), line.structures.len());
+    let mut types: BTreeMap<(Option<String>, Option<String>), usize> = BTreeMap::new();
+    let mut insulators: BTreeMap<String, usize> = BTreeMap::new();
+    for p in &parts {
+        *types
+            .entry((p.structure_type.clone(), p.extension.clone()))
+            .or_default() += 1;
+        for i in &p.insulators {
+            *insulators.entry(i.id.clone()).or_default() += i.count;
+        }
+    }
+    let bill_types: BTreeMap<(Option<String>, Option<String>), usize> = bom
+        .structures
+        .iter()
+        .map(|s| ((s.structure_type.clone(), s.extension.clone()), s.count))
+        .collect();
+    assert_eq!(types, bill_types);
+    let bill_insulators: BTreeMap<String, usize> = bom
+        .insulators
+        .iter()
+        .map(|i| (i.id.clone(), i.count))
+        .collect();
+    assert_eq!(insulators, bill_insulators);
+    // T1 holds two strain strings (its two sections end there).
+    let t1 = parts.iter().find(|p| p.structure == "T1").unwrap();
+    assert_eq!(
+        t1.insulators.iter().map(|i| i.count).sum::<usize>(),
+        2,
+        "{t1:?}"
+    );
+}
+
 /// Wire lengths: S2 is clipped in with given lengths (their sum exactly);
 /// S1 is sagged to 25 kN at 15 °C: its cut length is close to the chords
 /// plus the parabolic slack 8d²/3c with d = wc²/8H per span, minus the
