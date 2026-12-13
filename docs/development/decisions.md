@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (decided: the spotting's part 2 questions (h)–(k) as recommended; the part 3 list, O33)
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — the questions of the allowable spans, swing and pins
+(roadmap O33) taken as recommended: (h) the weight span as the wire's
+length between the low points (its vertical load over its vertical load
+per metre, as the structure checks take it); (i) for the swing, the wind
+added to a line angle's pull and taken on the whole wind span
+(conservative); (j) every suspension string of a type checked with the
+spotted wire's loads, earth wires too (said NOT ON THE SAFE SIDE); (k) no
+pin of the type at the route's ends. Part 2 is built; the roadmap lists
+part 3 in order (extra-cost zones; constraints from drawings and terrain
+slope; tension sections broken at dead-ends; other lines' wires; the pole
+selector; body and leg extensions, the per-leg one waiting for its core
+question) and the new questions (l)–(o) of the report and the time
+before Run.
+
 ## 2026-12-13 (built: the time of a spotting run before Run, and its progress, O33 part 2)
 
 Roadmap O33, part 1's question (d): "keep 4 (2 on the example); say the

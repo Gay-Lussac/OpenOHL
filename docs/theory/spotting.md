@@ -545,7 +545,12 @@ structure checked with **every** way into it. The run skips the ways that
 cannot be cheaper, so the sample counts more work than the run does: the
 time is rather over than under (1.2–1.45 times the run's round on a 5 km
 test route and on the example, with and without weather cases and
-obstacles). The
+obstacles). The sample is taken **without the obstacles** (reading a point
+cloud takes longer than the estimate may): their own work per span is
+left out of a first estimate, so with a dense point cloud it can be low —
+a million targets along 5 km about double a round
+([Checking a span against many targets](#checking-a-span-against-many-targets)) —
+until a run with the same rule file corrects it. The
 round's setup (stations, the obstacles' index) is added once.
 
 A run without weather cases takes one round; with them, up to

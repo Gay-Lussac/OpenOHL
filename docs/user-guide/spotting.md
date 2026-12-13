@@ -153,7 +153,11 @@ second): the states counted exactly and a sample of them timed
 ([theory](../theory/spotting.md#the-time-before-run)). The sample counts
 more work than the run does, so the time is rather over than under (1.2 to
 1.45 times the run's on a 5 km test route and on the example, with and
-without weather cases and obstacles). After a run, the next estimate is
+without weather cases and obstacles). The obstacles are left out of the
+sample (the point cloud is read only by the run): with a dense point cloud
+the first estimate can be low (about 60 % of the run with a million targets
+along 5 km). After a
+run, the next estimate is
 corrected by it (*from a sample and the last run*, with the same obstacle
 rule file) and the last run's time is added (*· last run 0.2 s*). With a
 point cloud and a rule file chosen, the cloud's reading is said too: from
