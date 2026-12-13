@@ -216,7 +216,7 @@ targets 4.5 m above the road. Theory:
 
 ## Editing LiDAR points
 
-![The LiDAR point window: its intro with User guide, the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)
+![The LiDAR point window: its intro with User guide, the action (change or withhold), the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)
 
 With LiDAR points clickable (Edit › Snap › LiDAR points), the **Edit**
 tool on a point drawn opens the **LiDAR point** window; **Alt + drag**
@@ -225,6 +225,10 @@ selects every point drawn inside and opens **LiDAR points (n)**. The
 selection, the times measured and the limits:
 [Editing](desktop-app.md#editing). The window's intro line (*User
 guide ↗*) opens this section.
+
+| Control | What it does |
+|---|---|
+| **action**: **change** / **withhold (delete)** | *change* (the default): the coordinates (one point) or the class, below. *withhold (delete)*: the points are deleted as **withheld** — see [Withholding points](#withholding-points); the coordinates and the class are then shown, not changed. |
 
 **One point:**
 
@@ -239,18 +243,49 @@ guide ↗*) opens this section.
 
 | Control | What it does |
 |---|---|
-| ***n* points selected — new class** | One new class for all of them (coordinates change one point at a time). |
-| **change the points of class:** a tick per class among them, with its count | Points of the classes unticked are left as they are. |
-| *n points change class* | Of the classes ticked, those not of the new class already. More than 1 000 000 (one command's limit): said in red — untick classes or select a smaller area. |
+| ***n* points selected — new class** | One new class for all of them (coordinates change one point at a time). With *withhold*: *n points selected* only. |
+| **change the points of class:** (with *withhold*: **withhold the points of class:**) a tick per class among them, with its count | Points of the classes unticked are left as they are. |
+| *n points change class* / *n points are withheld* — *the time* | Of the classes ticked, those the action changes (for *change*: not of the new class already), and the time it is estimated to take (measured rates). More than 5 000 000 (one action's limit): said in red — untick classes or select a smaller area. |
 | the list | Each point's coordinates and class (it scrolls). |
 
-**Apply** (Enter) changes them as one command of the log (one undo
-step; on a server sent like every edit); **Cancel** (Escape) changes
-nothing. It is refused when a point was changed meanwhile. A viewer, or a
-cloud that is not the project's own (LiDAR files or a COPC file given at
-start), sees the window read-only, with the reason.
+**Apply** (Enter) changes them as one action (one undo step; on a server
+sent like every edit); **Cancel** (Escape) changes nothing. It is refused
+when a point was changed meanwhile. An action on more than 1 000 000
+points (one command's limit) is several commands in one log entry, still
+one undo step. A viewer, or a cloud that is not the project's own (LiDAR
+files or a COPC file given at start), sees the window read-only, with the
+reason.
 
-**What changes.** The point is stored again in its chunk and class, the
+**Many points: in the background.** From 100 000 points on, Apply closes
+the window and the action runs in the background in the window
+**Applying to LiDAR points**: what it does, a progress bar, the time so
+far and the time estimated, and **Stop**. Nothing else can be edited
+meanwhile (the edit tools say why); the views stay. **Stop** stops it:
+nothing is changed (the whole action is one transaction, rolled back),
+the status line says so. The undo or redo of such an action runs the same
+way. Joined to a server, the server applies it and the app waits for the
+answer, as for every edit.
+
+### Withholding points
+
+![The LiDAR points window for 40 points: the action withhold (delete) chosen, the ticks per class, the count of points withheld and the time estimated](../images/terrain/lidar-points-withhold.png)
+
+A point **withheld** stays in the project with everything it had, but is
+gone for everything that reads the cloud: the views do not draw it, the
+checks do not take it, an export does not write it, the counts per class
+do not count it (decided 2026-12-08: "delete as *withheld* (the LAS
+flag), a purge later"). **Edit › Undo** restores the points of the
+action; *Purge withheld points* (removing them for good) is not built
+yet. Every check that reads the cloud says how many withheld points of
+its classes it left out, as a NOT ON THE SAFE SIDE note (the vegetation,
+wire clearance, clearance window, spotting and as-built wire results,
+the words of a ground built from the LiDAR ground classes); `ohl
+pointcloud info` lists them per class. A cloud with withheld points is
+not moved into another coordinate system until they are restored.
+[Withheld points](../theory/terrain.md#withheld-points).
+
+**What changes.** The point is stored again in its chunk and class (a
+withheld point: among the withheld points), the
 counts per class follow, the views read the cloud again, the clearances
 are checked again, and the ground built from the cloud when the project
 opened is built again when a ground point changed. Results computed from

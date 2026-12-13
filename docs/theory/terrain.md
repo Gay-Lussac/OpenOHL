@@ -382,6 +382,55 @@ checks find: the ground built from the cloud is built again, the
 clearance checks run again, the results computed from points (vegetation,
 as-built wires, the clearance windows) say they are out of date.
 
+### Withheld points
+
+A point **withheld** (the Edit window's action *withhold (delete)*;
+decided 2026-12-08: "delete as *withheld* (the LAS flag), a purge
+later") keeps everything it had — coordinates, class, intensity,
+returns — but is stored apart, in blocks of withheld points as the
+others are stored (`pointcloud_withheld`). Nothing that reads the cloud
+reads those blocks: the views do not draw a withheld point, the checks
+do not take it, an export does not write it, the counts per class do not
+count it. It is the LAS *withheld* flag (a point to be ignored, kept in
+the file) kept as a place instead of a bit, so that a view or a check
+never has to test it point by point and an older build, which does not
+know the blocks, sees the point gone too.
+
+Withholding is a change of the point's block, exactly as a change of its
+class is: the point leaves its block and joins the withheld block of its
+chunk and class; the undo puts it back at its place — every stored byte
+as before, the levels of detail too. So a withhold is logged as the
+points it changed (some 7.5 bytes a point), never as a copy of the
+cloud.
+
+**NOT ON THE SAFE SIDE.** A check leaves the withheld points out. What is
+left out: every withheld point of the classes the check reads. Why it can
+be unsafe: a point withheld by mistake that is real — a tree, a building,
+the ground nearer the wires than the points kept, a point of a wire
+fitted — is not taken into account, so a clearance can come out larger
+than it is. What makes it safe: each point withheld was a wrong point
+(noise, a bird, a vehicle passing, a duplicate). So it is never silent:
+every check that reads the cloud says how many withheld points of its
+classes it left out (the vegetation, wire clearance, clearance window,
+spotting and as-built wire results, the words of a ground built from the
+LiDAR ground classes, the CLI's naming of the cloud), and the results
+computed before are marked out of date when points are withheld or
+restored. Edit › Undo restores them.
+
+### Actions on many points
+
+An action is one selection and one change (withhold, a class) applied as
+**one undo step**. One command of the log takes at most 10⁶ points; an
+action on more (up to 5 × 10⁶) is several commands in one batch — one log
+entry, all or nothing. Held in memory three times while it is applied
+(the changes asked, as applied, and their inverse: some 100 bytes a point
+each, so about 1.5 GB at 5 × 10⁶ points), which is why an action is
+limited and a larger selection is split by area. From 10⁵ points on the
+action (and its undo or redo) runs in the background with its progress
+and **Stop**; a Stop refuses the whole action — nothing is changed, the
+log keeps no entry. The time before Apply is an estimate from measured
+rates ([Performance](../development/performance.md#lidar-points-withheld-and-changed-o41-2026-12-13)).
+
 ### LAS export
 
 Points are written as LAS 1.4 point format 6 (classes 0–255; LAZ when

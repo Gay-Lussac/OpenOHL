@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: LiDAR points withheld, actions on many points as one undo step, O41 phase 1)
+
+Roadmap O41, asked 2026-11-14: "mass selection based on a surface …
+delete what's in or out of the selection … also a duplicate detection
+then I'll validate it before moving forward with it". **Decision
+(2026-12-08):** "as recommended" — the plan validated: delete as
+*withheld* (the LAS flag), a purge later; duplicates within 5 mm, the
+first imported kept, same-place points of another class reported only;
+isolated points later; saved selections for the whole project; deletion
+and the area first. Long runs (2026-12-11): an estimate before Apply,
+progress with Stop during it, one undo step for the whole action. No
+core change: the point store (`ohl-pointcloud`), the session's points
+(`ohl-session`), the desktop app and `ohl pointcloud info`. *Built
+(2026-12-13)* ([user guide](../user-guide/lidar-points.md#withholding-points),
+[theory](../theory/terrain.md#withheld-points),
+[data model](data-model.md)): a withheld point keeps everything it had in
+blocks of its own (`pointcloud_withheld`, optional: files without it read
+as before, older builds see those points gone too); nothing that reads
+the cloud reads them. Withholding is a change of the point's block, as a
+class change is, so `change_points` withholds and restores, undone byte
+for byte; its packed form version 2 (only with a point withheld) keeps a
+withhold to a few bytes a point. An action on more than 10⁶ points (one
+command) is several commands in one batch, up to 5 × 10⁶ (memory: the
+changes are held three times while applied) — one log entry, one undo
+step; the Edit window's 10⁶-point limit is lifted so. From 10⁵ points on
+the action, and its undo or redo, runs in the background with its
+progress and Stop (a Stop refuses it: nothing changed). Every check
+reading the cloud says how many withheld points of its classes it left
+out, marked NOT ON THE SAFE SIDE (what is left out, why it can be
+unsafe, what makes it safe); the results computed before are out of
+date when points are withheld or restored. Reprojecting a cloud with
+withheld points is refused until they are restored. Phase 2 (the
+selection window: an area drawn from above, a height band, classes,
+intensity and returns, combined; change class, withhold, crop; the
+preview) is the next part; the roadmap lists it with the later phases.
+
 ## 2026-12-13 (decided: the spotting's part 2 questions (h)–(k) as recommended; the part 3 list, O33)
 
 **Decision (2026-12-06):** "Unless it's very critical go ahead with

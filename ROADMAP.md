@@ -1645,8 +1645,10 @@ Built, in active development, not approved yet
 From the plan of 2026-11-14 (asked: "make a plan of tools to edit the
 lidar … mass selection based on a surface … delete what's in or out of the
 selection … also a duplicate detection then I'll validate it before
-moving forward with it"). **Nothing built: it waits on the answers
-below.** Every tool is a selection, then an action. The selection is a
+moving forward with it"). **Phase 1 built 2026-12-13, in active
+development, not approved yet** (the deletion as *withheld*, actions on
+many points as one undo step, the 10⁶-point limit lifted; see *Built*
+below); phases 2–5 to build. Every tool is a selection, then an action. The selection is a
 description (areas, a height band, classes, a corridor, combined) that
 reaches every point of the cloud inside it, not only those drawn; the
 action is previewed (counts per class, the time) and applied as one undo
@@ -1691,6 +1693,69 @@ step in the background with progress and Stop.
 > class reported only; 4. isolated points later; 5. saved selections for
 > the whole project; 6. deletion and the area first. Building it is a
 > later round.
+
+**Built (2026-12-13), phase 1, in active development, not approved yet**
+([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/lidar-points.md#withholding-points),
+[theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/terrain.md#withheld-points),
+[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)):
+a withheld point keeps everything it had in blocks of its own (the
+optional table `pointcloud_withheld`; files without it read as before,
+older builds see those points gone too); nothing that reads the cloud
+reads them. The session's `change_points` withholds and restores (undone
+byte for byte; packed version 2 only with a point withheld). An action
+on more than 10⁶ points is several commands in one batch, up to 5 × 10⁶
+(one log entry, one undo step, through the server as every edit, edit
+rights limited to an area checked where the points are). From 10⁵ points
+on the action, its undo and its redo run in the background with progress
+and Stop (Stop: nothing changed). The Edit window on LiDAR points (box,
+lasso) has the action *withhold (delete)* and the time estimated before
+Apply. Every check reading the cloud (vegetation, wire clearances,
+clearance windows, spotting, as-built wires, the ground from the LiDAR
+ground classes, the CLI's naming of a cloud) says how many withheld
+points of its classes it left out, NOT ON THE SAFE SIDE explained;
+results are out of date after a withhold or a restore; `ohl pointcloud
+info` lists them. Reprojecting a cloud with withheld points is refused
+until they are restored.
+
+**Next, in order** (the plan's phases; each its own part):
+1. Phase 2 (L): the LiDAR editing window in the Terrain theme (Select,
+   Action, Preview, Apply); A1 an area drawn in the 3D view with the
+   camera straight down, inside or outside; A4 a height band above or
+   below a surface; A5 classes, intensity, return number; A7 add,
+   subtract, intersect, invert — read from the store, every point of the
+   cloud, not only those drawn; B1 change class, B2 withhold, B3 crop;
+   restore withheld points in a selection; the preview with the counts
+   per class and the time.
+2. Phase 3 (M): C1 duplicates (exact; same place, another class reported
+   only; near within 5 mm reported only; the first imported kept) and C5
+   overlapping tiles at import (add all, skip duplicates, replace the
+   area).
+3. *Purge withheld points* (S–M): removes them for good, once confirmed;
+   the log entries that withheld them can then no longer be undone (said
+   before).
+4. Phase 4 (M): A2 an area from a DXF polyline, GeoJSON or shapefile
+   polygon; A3 a corridor from the alignments or the conductors; A6 box
+   and lasso reaching every point; A8 saved selections for the whole
+   project; B4 export to LAS/LAZ; B5 shift heights; B6 count and report.
+5. Phase 5 (M): C2 isolated points to a noise class (the criterion from
+   its primary source), C3 points below the ground, C4 coverage gaps
+   along the corridor; `ohl pointcloud select | delete | crop | dedup |
+   report` with the selection as a small file.
+
+> **Open questions (2026-12-13, phase 1):** 7. An export leaves the
+> withheld points out; write them instead with the LAS withheld flag set?
+> Recommended: left out by default, a tick *with the withheld points
+> (flagged)* with B4. 8. Reprojecting a cloud with withheld points is
+> refused; move them with it instead? Recommended: yes, in phase 4 (the
+> reprojection reads the withheld blocks too). 9. One action holds at
+> most 5 × 10⁶ points (the changes held three times in memory while
+> applied); a larger selection is split by area by the user.
+> Recommended: keep for phase 2, the window offering to split a larger
+> selection into several actions by area (each its own undo step, said).
+> 10. Joined to a server, an action waits up to 15 s for the answer and a
+> message holds at most 64 MB; recommended: the wait grown with the
+> estimate for actions on points (an application change, no format
+> change).
 
 ### O42. Edits in OHL-Design as fast as on the server
 **Decision (2026-11-19):** "And the check for the server per member can it also
