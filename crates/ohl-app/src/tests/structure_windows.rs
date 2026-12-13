@@ -538,6 +538,27 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
+        name: "bom-parts",
+        title: Some("Bill of materials: parts"),
+        project: super::parts_window::project_with_parts,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.parts.open(&r.model);
+        },
+    },
+    Shot {
+        name: "library-parts",
+        title: None,
+        project: super::parts_window::project_with_parts,
+        open: |h| {
+            open_library(h, LibraryKind::Parts);
+            h.get_by_label("Assemblies").click();
+            h.run();
+            h.get_by_label_contains("EX-STRUCTURE-KIT").click();
+            h.run();
+        },
+    },
+    Shot {
         name: "join-conductor-paths",
         title: Some("Different conductor paths"),
         project: synthetic_project,

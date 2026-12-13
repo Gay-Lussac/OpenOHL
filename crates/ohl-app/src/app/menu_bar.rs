@@ -266,8 +266,19 @@ pub(super) fn plans_menu(ui: &mut egui::Ui, r: &mut Ready) {
             r.bom.open(&r.model, ui.ctx());
             ui.close();
         }
+        if ui
+            .button("Parts…")
+            .on_hover_text(
+                "What the structures are built from, per part, by the parts library: their \
+                 types, extensions and insulator assemblies",
+            )
+            .clicked()
+        {
+            r.parts.open(&r.model);
+            ui.close();
+        }
         ui.label(
-            egui::RichText::new("Structures, insulator assemblies, hardware: not done yet")
+            egui::RichText::new("Hardware (spacers, dampers): in ohl bom, not here yet")
                 .small()
                 .weak(),
         );
@@ -508,6 +519,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         ui.label(egui::RichText::new("Libraries").small().weak());
         item(ui, Command::Library(LibraryKind::StructureTypes), out);
         item(ui, Command::Library(LibraryKind::Insulators), out);
+        item(ui, Command::Library(LibraryKind::Parts), out);
         item(ui, Command::StringBuilder, out);
         if ui
             .button(crate::string_library_window::MENU)

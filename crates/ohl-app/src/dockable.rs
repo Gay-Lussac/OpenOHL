@@ -84,6 +84,8 @@ pub enum Panel {
     Loads,
     /// Bill of materials › Wires.
     BillOfMaterials,
+    /// Bill of materials › Parts (roadmap O31, 2026-12-13).
+    BillOfParts,
     /// Project › Structures › Staking table (2026-11-14).
     Staking,
     /// Checks › Wire clearances › Show results (a page until 2026-10-27).
@@ -104,7 +106,7 @@ pub enum Panel {
 
 impl Panel {
     /// Every one.
-    pub const ALL: [Panel; 35] = [
+    pub const ALL: [Panel; 36] = [
         Panel::Editor,
         Panel::PylonBuilder,
         Panel::Replace,
@@ -132,6 +134,7 @@ impl Panel {
         Panel::CheckLibrary,
         Panel::Loads,
         Panel::BillOfMaterials,
+        Panel::BillOfParts,
         Panel::Staking,
         Panel::Clearances,
         Panel::Spot,
@@ -172,6 +175,7 @@ impl Panel {
             Panel::CheckLibrary => "Performed checks",
             Panel::Loads => "Structure loads",
             Panel::BillOfMaterials => "Bill of materials: wires",
+            Panel::BillOfParts => "Bill of materials: parts",
             Panel::Staking => "Staking table",
             Panel::Clearances => "Wire clearances",
             Panel::Spot => "Spot structures",
