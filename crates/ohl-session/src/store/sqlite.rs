@@ -1592,8 +1592,9 @@ impl Store for SqliteStore {
         &self,
         cloud: &str,
         points: &[PointChange],
+        watch: Option<&crate::points::Watch>,
     ) -> Result<(Vec<PointChange>, Vec<PointChange>), SessionError> {
-        crate::points::apply(&self.conn, cloud, points)
+        crate::points::apply(&self.conn, cloud, points, watch)
     }
 
     fn points_still_there(

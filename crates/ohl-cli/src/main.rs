@@ -1928,6 +1928,18 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                             });
                         println!("  {class:>3} {n:>12}  {cname:<48} {roles}");
                     }
+                    // Withheld points (O41): kept, gone for every reader.
+                    let withheld = store.withheld_counts(&cloud).map_err(|e| e.to_string())?;
+                    if !withheld.is_empty() {
+                        let n: u64 = withheld.iter().map(|c| c.1).sum();
+                        println!(
+                            "  withheld: {n} points (deleted as withheld, kept in the project; \
+                             not read by any check, view or export; undo restores them)"
+                        );
+                        for (class, n) in withheld {
+                            println!("  {class:>3} {n:>12}  withheld");
+                        }
+                    }
                 }
             }
             PointcloudCommand::Octree { file, name } => {

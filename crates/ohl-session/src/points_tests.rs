@@ -297,6 +297,7 @@ fn a_cloud_point_converts_both_ways() {
         class: 7,
         intensity: 9,
         returns: 0x12,
+        withheld: false,
     };
     assert_eq!(CloudPoint::of(&p, Some(4)).stored(), p);
     let json = serde_json::to_value(cmd(vec![PointChange {
@@ -307,4 +308,146 @@ fn a_cloud_point_converts_both_ways() {
     assert_eq!(json["op"], "change_points");
     assert!(json["points"][0]["from"].get("index").is_none());
     assert_eq!(json["points"][0]["to"]["index"], 2);
+}
+
+/// The withheld points of cloud "c" (O41), as stored.
+fn withheld(path: &Path) -> Vec<StoredPoint> {
+    let store = Store::open(path).unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    let keys: Vec<(i64, i64, u8)> = store
+        .withheld_blocks(&cloud)
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.0, b.1, b.2))
+        .collect();
+    store.withheld_block_points("c", &keys).unwrap().concat()
+}
+
+/// Points withheld by one action split into several commands (O41): one
+/// log entry, gone from the cloud and kept withheld; a Stop refuses it
+/// with nothing changed; one undo restores every stored byte, also after
+/// the project is opened again (the log read back, packed version 2).
+#[test]
+fn points_withheld_by_one_action_and_restored_by_one_undo() {
+    let (path, mut s) = project("withheld");
+    let before = stored(&path);
+    let store = Store::open(&path).unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    // Every vegetation point, block by block from the highest index down.
+    let (cx0, cy0) = (
+        (cloud.bounds[0][0] / 64.0).round() as i64,
+        (cloud.bounds[0][1] / 64.0).round() as i64,
+    );
+    let keys: Vec<(i64, i64, u8)> = (0..3).map(|k| (cx0 + k, cy0, 5)).collect();
+    let mut changes = Vec::new();
+    for b in store.block_points("c", &keys).unwrap() {
+        for i in (0..b.len()).rev() {
+            changes.push(PointChange::withhold(&b[i], Some(i as u64)));
+        }
+    }
+    drop(store);
+    let n = changes.len();
+    assert_eq!(n, 192, "every 5th of 960 points");
+    let command = crate::points::action_by("c", changes, 150).unwrap();
+    assert!(
+        matches!(&command, Command::Batch { commands } if commands.len() == 2),
+        "two commands"
+    );
+    assert_eq!(crate::points::points_in(&command), n);
+    // Stopped: refused, nothing changed, nothing logged.
+    let entries = s.log().unwrap().len();
+    let watch = crate::points::Watch::default();
+    watch.stop.cancel();
+    let e = s
+        .with_points_watch(watch, |s| s.apply("ben", command.clone()))
+        .unwrap_err();
+    assert!(crate::points::Watch::stopped(&e.to_string()), "{e}");
+    assert_eq!(stored(&path), before);
+    assert_eq!(s.log().unwrap().len(), entries);
+    // Applied, watched: each point counted twice.
+    let watch = crate::points::Watch::default();
+    let applied = s
+        .with_points_watch(watch.clone(), |s| s.apply("ben", command))
+        .unwrap();
+    assert_eq!(
+        watch.done.load(std::sync::atomic::Ordering::Relaxed),
+        2 * n as u64
+    );
+    assert_eq!(s.log().unwrap().len(), entries + 1, "one log entry");
+    assert_eq!(applied.points.iter().map(|p| p.1.len()).sum::<usize>(), n);
+    let gone = withheld(&path);
+    assert_eq!(gone.len(), n);
+    assert!(gone.iter().all(|p| p.withheld && p.class == 5));
+    let store = Store::open(&path).unwrap();
+    let c = store.cloud(Some("c")).unwrap();
+    assert_eq!(c.points, cloud.points - n as u64);
+    assert_eq!(store.withheld_counts(&c).unwrap(), vec![(5, n as u64)]);
+    assert!(
+        store.class_counts(&c).unwrap().iter().all(|k| k.0 != 5),
+        "no vegetation point left"
+    );
+    drop(store);
+    // The log read back after the project is opened again; one undo.
+    drop(s);
+    let mut s = Session::open(&path).unwrap();
+    let undone = s.undo("ben").unwrap();
+    assert_eq!(undone.points.iter().map(|p| p.1.len()).sum::<usize>(), n);
+    assert_eq!(stored(&path), before, "every stored byte back");
+    assert!(withheld(&path).is_empty());
+    s.redo("ben").unwrap();
+    assert_eq!(withheld(&path).len(), n);
+    s.undo("ben").unwrap();
+    assert_eq!(stored(&path), before);
+}
+
+/// The packed points of a command with withheld points (version 2) read
+/// back exactly and take a few bytes a point; without withheld points
+/// they are written as before (version 1).
+#[test]
+fn packed_withheld_points_read_back_exactly() {
+    use base64::Engine;
+    let p = |i: i64| StoredPoint {
+        xyz: [
+            2_600_000_000 + 37 * i,
+            1_200_000_000 - 11 * i,
+            400_000 + (i % 9),
+        ],
+        class: (i % 3) as u8 + 2,
+        intensity: (i * 13 % 65_000) as u16,
+        returns: 17,
+        withheld: false,
+    };
+    let points: Vec<PointChange> = (0..20_000)
+        .map(|i| PointChange::withhold(&p(i), Some((20_000 - i) as u64)))
+        .collect();
+    let mut back = points.clone();
+    back[7] = PointChange::restore(
+        &StoredPoint {
+            withheld: true,
+            ..p(7)
+        },
+        None,
+    );
+    for pts in [points, back] {
+        let cmd = cmd(pts);
+        let json = serde_json::to_string(&cmd).unwrap();
+        let n = crate::points::points_in(&cmd);
+        assert!(json.len() < 6 * n, "{} bytes for {n} points", json.len());
+        assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), cmd);
+    }
+    // Without a point withheld: written as before (version 1).
+    let class: Vec<PointChange> = (0..200)
+        .map(|i| PointChange {
+            from: CloudPoint::of(&p(i), Some(i as u64)),
+            to: CloudPoint::of(&StoredPoint { class: 7, ..p(i) }, None),
+        })
+        .collect();
+    let json = serde_json::to_string(&cmd(class)).unwrap();
+    let body = json.split("+base64:").nth(1).unwrap();
+    let body = body.split('"').next().unwrap();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(body)
+        .unwrap();
+    let raw = zstd::decode_all(bytes.as_slice()).unwrap();
+    assert_eq!(raw[0], 1, "version 1");
 }

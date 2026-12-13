@@ -777,7 +777,7 @@ impl Form {
             ),
             Form::Spacer(_) => ("This spacer between two span points.", ONE_STEP, Tool::Edit),
             Form::Points(_) => (
-                "This LiDAR point: its coordinates and its class.",
+                "These LiDAR points: their coordinates and class, or withheld (deleted).",
                 ONE_STEP,
                 Tool::Edit,
             ),

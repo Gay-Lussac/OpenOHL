@@ -821,6 +821,14 @@ pub struct Model {
     pub hidden_classes: std::collections::BTreeSet<u8>,
     /// Points per class of the whole point cloud (loaded or not).
     pub class_counts: Vec<(u8, u64)>,
+    /// Withheld points per class of the cloud (O41: deleted as withheld,
+    /// gone for every view and check; each check says how many it left
+    /// out, [`crate::lidar_edit::withheld_note`]).
+    pub withheld_counts: Vec<(u8, u64)>,
+    /// The log entries of this run of the app changing
+    /// [`crate::lidar_edit::BACKGROUND`] points or more, by entry: their
+    /// undo or redo runs in the background too.
+    pub point_entries: std::collections::BTreeMap<i64, usize>,
     /// Points of the cloud changed since the last frame (an edit, its
     /// undo, someone else's); the views read the points again
     /// ([`crate::lidar_edit::frame`]).
@@ -3121,6 +3129,9 @@ pub struct CloudRead {
     pub points: Vec<LidarPoint>,
     /// Points per class of the whole cloud.
     pub class_counts: Vec<(u8, u64)>,
+    /// Withheld points per class (O41: gone for every view and check,
+    /// said by each).
+    pub withheld_counts: Vec<(u8, u64)>,
     /// The class scheme: this user's, else the cloud's own, else the
     /// standard classes.
     pub scheme: ohl_lidar::ClassScheme,
@@ -3406,10 +3417,15 @@ pub fn read_cloud(
             ground = Some(g);
         }
     }
+    let withheld_counts = cloud
+        .as_deref()
+        .map(crate::lidar_edit::withheld_of)
+        .unwrap_or_default();
     Ok(CloudRead {
         cloud,
         points,
         class_counts,
+        withheld_counts,
         scheme,
         ground,
     })
@@ -3643,6 +3659,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         cloud,
         points,
         class_counts,
+        withheld_counts,
         scheme,
         ground: lidar_ground,
     } = read_cloud(
@@ -3874,6 +3891,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         lines_changed: Vec::new(),
         hidden_classes,
         class_counts,
+        withheld_counts,
+        point_entries: Default::default(),
         points_changed: None,
         ground_from_lidar,
         revisions: Default::default(),

@@ -1448,3 +1448,153 @@ fn tiles_moved_on_import_and_notes_kept() {
     assert_eq!(store.notes(&after).unwrap(), notes);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// Points withheld (O41, decided 2026-12-08: delete as *withheld*): gone
+/// for every reader (visit, counts, a point looked for, an export), kept
+/// with all they had and counted per class; restored, every byte of the
+/// blocks and their levels of detail is back; a change stopped writes
+/// nothing; a cloud with withheld points is not reprojected; deleting the
+/// cloud takes them along.
+#[test]
+fn withheld_points_gone_for_readers_and_restored_exactly() {
+    use crate::edit::{PointChange, StoredPoint, Watch, block_of};
+    let dir = scratch("withheld");
+    let db = dir.join("p.ohl");
+    std::fs::remove_file(&db).ok();
+    let x0 = 2_600_000.0;
+    let points = synthetic(x0, 100, 40);
+    let mut store = Store::open(&db).unwrap();
+    store
+        .import_points("c", "", None, 64.0, 0.001, points.clone(), &Budget::new())
+        .unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    store.build_lod(&cloud, &Budget::new(), |_, _| {}).unwrap();
+    let before = snapshot(&db, "c");
+    assert_eq!(store.withheld(&cloud).unwrap(), 0, "no table: none");
+    // Every vegetation point (class 5) of the first chunk column, and
+    // one ground point.
+    let mut keys: Vec<(i64, i64, u8)> = points
+        .iter()
+        .filter(|p| p.class == 5 && p.x < x0 + 60.0)
+        .map(|p| block_of(&cloud, [p.x, p.y, p.z], 5))
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    let blocks = store.block_points("c", &keys).unwrap();
+    let mut changes: Vec<PointChange> = blocks
+        .iter()
+        .flat_map(|b| {
+            (0..b.len()).rev().map(move |i| PointChange {
+                from: b[i],
+                from_index: Some(i as u64),
+                to: StoredPoint {
+                    withheld: true,
+                    ..b[i]
+                },
+                to_index: None,
+            })
+        })
+        .collect();
+    let veg = changes.len() as u64;
+    let g = points.iter().find(|p| p.class == 2).unwrap();
+    let (gp, gi) = store
+        .find_point("c", [g.x, g.y, g.z], Some(2), 0.01)
+        .unwrap()
+        .unwrap();
+    changes.push(PointChange {
+        from: gp,
+        from_index: Some(gi),
+        to: StoredPoint {
+            withheld: true,
+            ..gp
+        },
+        to_index: None,
+    });
+    // Stopped: refused, nothing written (the caller's transaction rolled
+    // back), the work done said so far.
+    {
+        let watch = Watch::default();
+        watch.stop.cancel();
+        let tx = store.conn.transaction().unwrap();
+        let e = crate::edit::change_points(&tx, &cloud, &changes, Some(&watch)).unwrap_err();
+        assert!(Watch::stopped(&e.0), "{e}");
+        drop(tx);
+        assert_eq!(snapshot(&db, "c"), before);
+    }
+    let watch = Watch::default();
+    let tx = store.conn.transaction().unwrap();
+    let applied = crate::edit::change_points(&tx, &cloud, &changes, Some(&watch)).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(
+        watch.done.load(std::sync::atomic::Ordering::Relaxed),
+        2 * changes.len() as u64,
+        "each point counted moved and written"
+    );
+    let after = store.cloud(Some("c")).unwrap();
+    assert_eq!(after.points, cloud.points - veg - 1);
+    assert_eq!(
+        store.withheld_counts(&after).unwrap(),
+        vec![(2, 1), (5, veg)]
+    );
+    let blocks_w = store.withheld_blocks(&after).unwrap();
+    assert_eq!(blocks_w.iter().map(|b| b.3).sum::<u64>(), veg + 1);
+    // Gone for the readers.
+    let counts = store.class_counts(&after).unwrap();
+    let total: u64 = counts.iter().map(|c| c.1).sum();
+    assert_eq!(total, after.points);
+    let mut seen = 0u64;
+    let mut ground_there = false;
+    store
+        .visit(&after, None, None, &Budget::new(), &mut |x, y, z, c| {
+            seen += 1;
+            let q = StoredPoint::quantize([x, y, z], &after);
+            ground_there |= c == 2 && q == gp.xyz;
+        })
+        .unwrap();
+    assert_eq!(seen, after.points);
+    assert!(!ground_there, "a withheld point is not visited");
+    assert!(
+        store
+            .find_point("c", [g.x, g.y, g.z], Some(2), 0.0005)
+            .unwrap()
+            .is_none()
+    );
+    let las = dir.join("out.las");
+    let stats = store
+        .export_las(&after, &las, None, None, &Budget::new(), |_, _| {})
+        .unwrap();
+    assert_eq!(
+        stats.points_visited, after.points,
+        "withheld points are not exported"
+    );
+    // Kept as they were: the withheld blocks hold the points.
+    let gk = block_of(&after, gp.position(&after), 2);
+    let kept = store.withheld_block_points("c", &[gk]).unwrap();
+    assert!(kept[0].contains(&StoredPoint {
+        withheld: true,
+        ..gp
+    }));
+    // Not reprojected while points are withheld.
+    let keep = |_: &mut [[f64; 3]]| -> Result<(), String> { Ok(()) };
+    let e = store
+        .reproject_cloud(&after, "EPSG:2056", &keep, &Budget::new(), |_, _| {})
+        .unwrap_err();
+    assert!(e.0.contains("withheld"), "{e}");
+    // Restored: every byte back (blocks and levels of detail).
+    let back: Vec<PointChange> = applied.iter().rev().map(PointChange::inverse).collect();
+    store.change_points("c", &back).unwrap();
+    assert_eq!(snapshot(&db, "c"), before, "restore gives every byte back");
+    let restored = store.cloud(Some("c")).unwrap();
+    assert_eq!(restored, cloud);
+    assert_eq!(store.withheld(&restored).unwrap(), 0);
+    // Withheld again, then the cloud deleted: its withheld blocks too.
+    store.change_points("c", &changes).unwrap();
+    store.delete_cloud("c").unwrap();
+    let left: i64 = store
+        .conn
+        .query_row("SELECT COUNT(*) FROM pointcloud_withheld", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(left, 0);
+    drop(store);
+    std::fs::remove_dir_all(dir).ok();
+}

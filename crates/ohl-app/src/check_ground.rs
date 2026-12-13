@@ -151,6 +151,15 @@ pub fn notes<'a>(
             out.push(line);
         }
     }
+    // The ground built from the LiDAR ground classes: their withheld
+    // points (O41) are not in it, said.
+    if !cells.is_empty() {
+        let ground = model.scheme.codes_with_role("ground");
+        out.extend(crate::lidar_edit::withheld_note(
+            &model.withheld_counts,
+            |c| ground.contains(&c),
+        ));
+    }
     out.extend(cells.into_iter().map(lidar_note));
     out
 }

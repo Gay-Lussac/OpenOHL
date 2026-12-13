@@ -343,3 +343,266 @@ fn a_million_points_are_selected_and_changed_in_seconds() {
     drop(model);
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
+
+/// LiDAR points withheld from the Edit window (O41, decided 2026-12-08:
+/// delete as *withheld*): one log entry, gone from the points drawn and
+/// counted as withheld, said by a check's note; one undo restores every
+/// stored byte. The same action run in the background (as from
+/// [`crate::lidar_edit::BACKGROUND`] points on): its window, the session
+/// back after it, its undo in the background too.
+#[test]
+fn points_withheld_from_the_window_and_restored() {
+    use crate::lidar_edit::{PointsForm, RunKind};
+    let (file, _) = project_with_cloud("withhold", 40);
+    let before = stored(&file);
+    let mut h = harness(load(&file), false);
+    h.run();
+    let drawn: Vec<crate::model::LidarPoint> = {
+        let r = h.state_mut().ready().unwrap();
+        r.model.points.iter().take(30).copied().collect()
+    };
+    let (n_drawn, kept) = {
+        let r = h.state_mut().ready().unwrap();
+        let total: u64 = r.model.class_counts.iter().map(|c| c.1).sum();
+        (r.model.points.len(), total)
+    };
+    let entries = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.session().unwrap().log().unwrap().len()
+    };
+    let n0 = entries(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let mut f = PointsForm::of(&r.model, &drawn).unwrap();
+        f.withhold = true;
+        r.editor = Some(Form::Points(f));
+    }
+    h.run();
+    h.get_by_label_contains("30 points are withheld");
+    crate::tests::press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    h.run();
+    assert_eq!(entries(&mut h), n0 + 1, "one log entry");
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert_eq!(r.model.points.len(), n_drawn - 30, "no longer drawn");
+        let held: u64 = r.model.withheld_counts.iter().map(|c| c.1).sum();
+        assert_eq!(held, 30);
+        let total: u64 = r.model.class_counts.iter().map(|c| c.1).sum();
+        assert_eq!(total, kept - 30);
+        assert_eq!(
+            crate::lidar_edit::withheld_of(r.model.cloud.as_deref().unwrap()),
+            r.model.withheld_counts
+        );
+        let note = crate::lidar_edit::withheld_note(&r.model.withheld_counts, |_| true).unwrap();
+        assert!(
+            note.starts_with("NOT ON THE SAFE SIDE: 30 withheld"),
+            "{note}"
+        );
+        assert!(crate::lidar_edit::withheld_note(&r.model.withheld_counts, |_| false).is_none());
+    }
+    assert_ne!(stored(&file), before);
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Undo);
+    h.run();
+    assert_eq!(stored(&file), before, "every stored byte back");
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.model.withheld_counts.is_empty());
+        assert_eq!(r.model.points.len(), n_drawn, "drawn again");
+    }
+    // In the background: its window while it runs, nothing else editable;
+    // the session back after it.
+    let what = "withheld 30 LiDAR points".to_owned();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let mut f = PointsForm::of(&r.model, &drawn).unwrap();
+        f.withhold = true;
+        let (_, command) = f.command().unwrap();
+        crate::lidar_edit::start(r, what, RunKind::Do(command), 30).unwrap();
+        assert!(r.model.can_edit().is_err(), "editing waits");
+        assert!(crate::lidar_edit::start(r, String::new(), RunKind::Undo, 30).is_err());
+    }
+    let wait = |h: &mut Harness<'_, App>| {
+        let t = Instant::now();
+        while h.state_mut().ready().unwrap().points_run.is_some() {
+            assert!(t.elapsed() < Duration::from_secs(60), "the run ends");
+            // The run's window asks for a frame every 100 ms: frames
+            // stepped, not run until still.
+            std::thread::sleep(Duration::from_millis(20));
+            h.run_steps(1);
+        }
+    };
+    wait(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.model.can_edit().is_ok(), "the session is back");
+        assert_eq!(r.model.points.len(), n_drawn - 30);
+        // (The status line then says the ground was built again: ground
+        // points were withheld.)
+        let held: u64 = r.model.withheld_counts.iter().map(|c| c.1).sum();
+        assert_eq!(held, 30);
+    }
+    {
+        // Its undo in the background too (as an action of many points).
+        let r = h.state_mut().ready().unwrap();
+        let seq = r
+            .model
+            .session()
+            .unwrap()
+            .log()
+            .unwrap()
+            .last()
+            .unwrap()
+            .seq;
+        r.model.point_entries.insert(seq, 30);
+        r.perform(crate::edit::Action::Undo);
+        assert!(r.points_run.is_some(), "the undo in the background");
+    }
+    wait(&mut h);
+    h.run();
+    assert_eq!(stored(&file), before);
+    assert!(
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .withheld_counts
+            .is_empty()
+    );
+}
+
+/// Measures (O41) withhold, restore and class change of 10⁵ and 10⁶ LiDAR
+/// points on the synthetic country's sample cloud (its four sample tiles,
+/// 16 points/m²), the log entry's size, the project open (the model,
+/// cloud read) before and after, and the cloud read whole (as a check
+/// reads it) with points withheld. `cargo test --release -p ohl-app --
+/// --ignored measure_points_withheld --nocapture`.
+#[test]
+#[ignore = "a measurement: several million points, about a minute"]
+fn measure_points_withheld() {
+    use ohl_session::points::{PointChange, action};
+    let (file, _) = project_with_cloud("measure-withheld", 4);
+    let mut store = ohl_pointcloud::Store::open(&file).unwrap();
+    store.delete_cloud("c").unwrap();
+    let corners = [[0.0, 0.0], [256.0, 0.0], [0.0, 256.0], [256.0, 256.0]];
+    let o = load(&file).origin;
+    let points: Vec<ohl_lidar::LidarPoint> = corners
+        .iter()
+        .flat_map(|c| ohl_synth::lidar_tile(1, *c, 16.0))
+        .map(|mut p| {
+            p.x += o[0] - 256.0;
+            p.y += o[1] - 256.0;
+            p
+        })
+        .collect();
+    let total = points.len();
+    let budget = ohl_core::budget::Budget::new();
+    store
+        .import_points("c", "", None, 64.0, 0.001, points, &budget)
+        .unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    store.build_lod(&cloud, &budget, |_, _| {}).unwrap();
+    drop(store);
+    let open = || {
+        let t = Instant::now();
+        let m = load(&file);
+        (t.elapsed(), m)
+    };
+    let read_all = || {
+        let store = ohl_pointcloud::Store::open(&file).unwrap();
+        let cloud = store.cloud(Some("c")).unwrap();
+        let t = Instant::now();
+        let mut n = 0u64;
+        store
+            .visit(&cloud, None, None, &budget, &mut |_, _, _, _| n += 1)
+            .unwrap();
+        (t.elapsed(), n, store.withheld(&cloud).unwrap())
+    };
+    let (open0, mut m) = open();
+    let read0 = read_all();
+    println!("cloud: {total} points; project open {open0:.2?}; read whole {read0:?}");
+    // Ground points block by block, from the highest index down.
+    let conn = rusqlite::Connection::open(&file).unwrap();
+    let keys: Vec<(i64, i64, u8)> = conn
+        .prepare("SELECT cx, cy, class FROM pointcloud_block ORDER BY count DESC")
+        .unwrap()
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as u8))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    drop(conn);
+    let store = ohl_pointcloud::Store::open(&file).unwrap();
+    let blocks = store.block_points("c", &keys).unwrap();
+    drop(store);
+    let indexed = |n: usize| -> Vec<(ohl_pointcloud::edit::StoredPoint, u64)> {
+        let mut out = Vec::new();
+        'all: for b in &blocks {
+            for i in (0..b.len()).rev() {
+                if out.len() == n {
+                    break 'all;
+                }
+                out.push((b[i], i as u64));
+            }
+        }
+        out
+    };
+    let session = |m: &mut crate::model::Model| -> (ohl_session::Session, String) {
+        let e = std::mem::replace(&mut m.editing, Err("measuring".into())).unwrap();
+        (e.session, e.user)
+    };
+    let (mut s, user) = session(&mut m);
+    for n in [100_000usize, 1_000_000] {
+        let pts = indexed(n);
+        let withhold: Vec<PointChange> = pts
+            .iter()
+            .map(|(p, i)| PointChange::withhold(p, Some(*i)))
+            .collect();
+        let t = Instant::now();
+        s.apply(&user, action("c", withhold).unwrap()).unwrap();
+        let w = t.elapsed();
+        let entry = s.log().unwrap().pop().unwrap();
+        let bytes = serde_json::to_string(&entry.command).unwrap().len();
+        let read = read_all();
+        let t = Instant::now();
+        s.undo(&user).unwrap();
+        let r = t.elapsed();
+        let class: Vec<PointChange> = pts
+            .iter()
+            .map(|(p, i)| PointChange {
+                from: ohl_session::points::CloudPoint::of(p, Some(*i)),
+                to: ohl_session::points::CloudPoint::of(
+                    &ohl_pointcloud::edit::StoredPoint { class: 7, ..*p },
+                    None,
+                ),
+            })
+            .collect();
+        let t = Instant::now();
+        s.apply(&user, action("c", class).unwrap()).unwrap();
+        let c = t.elapsed();
+        let t = Instant::now();
+        s.undo(&user).unwrap();
+        let cu = t.elapsed();
+        println!(
+            "{n} points: withhold {w:.2?} (log entry {bytes} bytes, {:.1} a point), read whole \
+             with them withheld {read:?}, restore (undo) {r:.2?}; class change {c:.2?}, its \
+             undo {cu:.2?}",
+            bytes as f64 / n as f64
+        );
+    }
+    // Withheld left in place: the project opened again.
+    let pts = indexed(1_000_000);
+    let withhold: Vec<PointChange> = pts
+        .iter()
+        .map(|(p, i)| PointChange::withhold(p, Some(*i)))
+        .collect();
+    s.apply(&user, action("c", withhold).unwrap()).unwrap();
+    drop(s);
+    let (open1, m1) = open();
+    let held: u64 = m1.withheld_counts.iter().map(|c| c.1).sum();
+    println!("project open with {held} points withheld {open1:.2?} (before {open0:.2?})");
+    assert_eq!(held, 1_000_000);
+}

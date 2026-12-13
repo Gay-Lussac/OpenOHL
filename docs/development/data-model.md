@@ -4005,7 +4005,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 
 The file is kept in SQLite's WAL journal mode: while a program has it
@@ -4220,6 +4220,12 @@ pointcloud_lod    (block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DEL
                    xyz BLOB NOT NULL, PRIMARY KEY (block, level))
 pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
+pointcloud_withheld (id INTEGER PRIMARY KEY,           -- optional (2026-12-13, O41)
+                   cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+                   cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL,
+                   count INTEGER NOT NULL, z0 INTEGER NOT NULL,
+                   xyz BLOB NOT NULL, intensity BLOB, returns BLOB,
+                   UNIQUE (cloud, cx, cy, class))
 -- ohl-background
 background_image  (id INTEGER PRIMARY KEY, layer TEXT NOT NULL, name TEXT NOT NULL,
                    source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
@@ -4345,6 +4351,20 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   `ohl_pointcloud::codec` (integers relative to the chunk, byte planes
   shuffled, zstd). `pointcloud_lod`: the block's points of levels 1 to 3
   (about a 4th, 16th, 64th) and `z1`, its highest point.
+  `pointcloud_withheld` (2026-12-13, O41, optional: made with the first
+  point withheld, so files without it read as before and the schema
+  number stays 2): the **withheld** points (deleted as withheld, the LAS
+  flag, decided 2026-12-08) in blocks as `pointcloud_block` holds the
+  others — the same columns and encoding, no levels of detail. Every
+  reader (views, checks, exports, `class_counts`, `tiles`) reads
+  `pointcloud_block` only, so a withheld point is gone for all of them;
+  older builds ignore the table and see the points gone too. The cloud's
+  `points` counts the points not withheld; `Store::withheld_counts`,
+  `withheld`, `withheld_blocks` and `withheld_block_points` read the
+  others. A point is withheld or restored by `change_points` (below);
+  `reproject_cloud` is refused while a cloud has withheld points (they
+  would not move with it). A later "Purge withheld points" removes them
+  for good (not built).
   `pointcloud_note` (2026-12-07, optional: made with the first note, so
   files without it read as before and the schema number stays 2): what
   an import warned about, kept with the cloud — a coordinate or height
@@ -5339,8 +5359,12 @@ point cloud, not objects of the line: `cloud` (its name) and `points`, a
 list of `{from, to}`, each a `CloudPoint` exactly as stored — `xyz`
 (integers of the cloud's scale: metres / scale, absolute), `class`,
 `intensity` (default 0), `returns` (return number × 16 + number of
-returns, default 0) and `index` (its place in its block, optional: the
-session writes it into the command as applied). `ohl_pointcloud::edit`
+returns, default 0), `index` (its place in its block, optional: the
+session writes it into the command as applied) and `withheld` (2026-12-13,
+O41: in `pointcloud_withheld`; default false, written only when true — a
+point only withheld or restored has `from` and `to` alike but for it).
+A block is named by its chunk, class and whether withheld (its table).
+`ohl_pointcloud::edit`
 removes `from` from the block of its chunk and class (at `index` when it is
 there, else the first point equal to it; none: refused), puts `to` into the
 block of its chunk and class (at `index` when that keeps the block's order
@@ -5358,7 +5382,15 @@ when a point the entry left is not there any more. Edit grants limited to
 an area check where the points were and where they go. `Applied::points`
 lists the changes as applied (an undo: the changes back) for the
 applications to follow. A command takes at most 10⁶ points
-(`points::MAX_POINTS`). From 100 points on, `points` is written as one
+(`points::MAX_POINTS`); an action on more (to 5 × 10⁶,
+`points::MAX_ACTION`) is several `change_points` in one `batch`
+(`points::action`, 2026-12-13): one log entry, one undo step, all or
+nothing, each command applied after the one before. While a command
+changing points is applied, a `points::Watch` (set by
+`Session::with_points_watch`, not written anywhere) counts the work
+done (2 a point) and stops it: the command is then refused (`stopped:
+nothing was changed`) and the transaction rolled back — for an undo or
+a redo too. From 100 points on, `points` is written as one
 string `"zstd+base64:…"` (`points::packed`): version byte 1, the count
 (LEB128 varint), then for `from` and then `to` the columns — x, y, z each
 as the zigzag varint of the difference to the point before (the first to
@@ -5366,7 +5398,16 @@ as the zigzag varint of the difference to the point before (the first to
 byte each), the indices (varint of index + 1; 0: none) — compressed with
 zstd and base64-encoded (standard alphabet, padded): some 10 bytes a point
 instead of some 200; both forms are read, shorter lists are written as
-before. The point store keeps a block's points in runs of a few hundred
+before. **Version 2** (2026-12-13; written only when a point is withheld
+on either side, so every other command is written as before; older
+builds refuse it): the count, then `from` as in version 1 but its
+indices as 1 + the zigzag varint of the difference to the index before
+(0: none), then a byte per point whether withheld; then `to` as
+differences from `from` — x, y, z and the intensity as zigzag varints of
+`to − from`, the class and the returns as a byte `to XOR from` — its
+indices as `from`'s, a byte per point whether withheld. A point only
+withheld or restored is then a run of zeros: some 7.5 bytes a point
+as written (compressed, base64; measured 2026-12-13). The point store keeps a block's points in runs of a few hundred
 while changing them, so 10⁶ points change in seconds; the bytes stored are
 the same as before. Example (synthetic, a 1 mm cloud):
 

@@ -14,8 +14,18 @@
 //! cloud's ground classes when the project opened is built again
 //! ([`frame`]); the checks run on demand (vegetation, as-built wires,
 //! vertical and radial clearances) read the cloud when they run.
+//!
+//! The window also **withholds** the points (O41, decided 2026-12-08:
+//! delete as *withheld*, the LAS flag): they stay in the project, gone
+//! for every view and check — each check says how many it left out
+//! ([`withheld_note`]) — and an undo restores them. An action on more
+//! than [`ohl_session::points::MAX_POINTS`] points is several commands in
+//! one batch (one undo step); from [`BACKGROUND`] points on it runs in
+//! the background with its progress and Stop ([`PointsRun`]), as does
+//! the undo or redo of such an action.
 
 use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_pointcloud::edit::StoredPoint;
@@ -36,6 +46,62 @@ pub struct PointsChanged {
     pub classes: BTreeSet<u8>,
     /// Each point as drawn before and after (a selection follows).
     pub moved: Vec<(LidarPoint, LidarPoint)>,
+    /// Points withheld (no longer drawn: a selection of one goes).
+    pub gone: Vec<LidarPoint>,
+}
+
+/// From this many points on, an action (or its undo, its redo) runs in
+/// the background with its progress and Stop: below, it takes well under
+/// a second.
+pub const BACKGROUND: usize = 100_000;
+
+/// Measured seconds per million points of an action (withhold, restore,
+/// class change; 2026-12-13, the synthetic country's cloud): the estimate
+/// shown before Apply.
+pub const SECONDS_PER_MILLION: f64 = 1.5;
+
+/// The time an action on `n` points is estimated to take, in words.
+pub fn estimate(n: usize) -> String {
+    let s = n as f64 / 1e6 * SECONDS_PER_MILLION;
+    if s < 1.0 {
+        "under a second".into()
+    } else {
+        format!("about {s:.0} s")
+    }
+}
+
+/// The withheld points per class of the cloud `spec` (a project's; none
+/// for a COPC file or a cloud that does not read).
+pub fn withheld_of(spec: &str) -> Vec<(u8, u64)> {
+    let (file, name) = ohl_lidar::cloud_spec(spec);
+    if ohl_pointcloud::copc::is_copc(file) {
+        return Vec::new();
+    }
+    let Ok(store) = ohl_pointcloud::Store::open(file) else {
+        return Vec::new();
+    };
+    store
+        .cloud(name)
+        .and_then(|c| store.withheld_counts(&c))
+        .unwrap_or_default()
+}
+
+/// What a check that reads the classes `reads` of the cloud says of its
+/// withheld points (O41: never silently gone): how many it left out, why
+/// that is not on the safe side and what makes it safe; none when none of
+/// those classes is withheld.
+pub fn withheld_note(counts: &[(u8, u64)], reads: impl Fn(u8) -> bool) -> Option<String> {
+    let n: u64 = counts.iter().filter(|c| reads(c.0)).map(|c| c.1).sum();
+    if n == 0 {
+        return None;
+    }
+    Some(format!(
+        "NOT ON THE SAFE SIDE: {n} withheld LiDAR point(s) of the classes read are left out \
+         (deleted as withheld: kept in the project) — a withheld point that is real (an \
+         obstacle or the ground nearer the wires than checked, a point of a wire fitted) is \
+         not taken into account; safe when each was a wrong point (noise, a bird, a vehicle, \
+         a duplicate) — Edit › Undo restores them"
+    ))
 }
 
 /// One point in the window: as stored, and as edited.
@@ -69,6 +135,9 @@ pub struct PointsForm {
     /// Why it cannot be changed (a viewer, a cloud outside the project):
     /// shown read-only.
     pub read_only: Option<String>,
+    /// The action: withhold the points (delete as withheld, O41) instead
+    /// of changing them.
+    pub withhold: bool,
 }
 
 /// The page and section the LiDAR point window's intro opens (the Edit
@@ -239,6 +308,7 @@ impl PointsForm {
             points,
             skip: BTreeSet::new(),
             read_only,
+            withhold: false,
         })
     }
 
@@ -260,6 +330,16 @@ impl PointsForm {
             [0, 1, 2].map(|k| ((q(p.xyz[k]) - model.origin[k]) * 1000.0).round() as i32),
             p.class,
         ))
+    }
+
+    /// The points the action changes (of the classes ticked; changing:
+    /// those whose class changes).
+    pub fn changing(&self) -> usize {
+        self.points
+            .iter()
+            .filter(|p| !self.skip.contains(&p.stored.class))
+            .filter(|p| self.withhold || p.class != p.stored.class || self.points.len() == 1)
+            .count()
     }
 
     /// Window title.
@@ -286,11 +366,19 @@ impl PointsForm {
             if p.xyz.iter().any(|v| !v.is_finite()) {
                 return Err("coordinates must be numbers".into());
             }
-            // Several points: their class only.
-            let to = StoredPoint {
-                xyz: if one { p.xyz.map(q) } else { p.stored.xyz },
-                class: p.class,
-                ..p.stored
+            // Withheld as they are; else (several points) their class
+            // only.
+            let to = if self.withhold {
+                StoredPoint {
+                    withheld: true,
+                    ..p.stored
+                }
+            } else {
+                StoredPoint {
+                    xyz: if one { p.xyz.map(q) } else { p.stored.xyz },
+                    class: p.class,
+                    ..p.stored
+                }
             };
             if to != p.stored {
                 let s = &p.stored;
@@ -312,28 +400,19 @@ impl PointsForm {
         if changes.is_empty() {
             return Err("nothing changed".into());
         }
-        if changes.len() > ohl_session::points::MAX_POINTS {
-            return Err(format!(
-                "{} points: at most {} are changed by one command — select a smaller area",
-                changes.len(),
-                ohl_session::points::MAX_POINTS
-            ));
-        }
         // Block by block, from the highest index down: each point is then
         // found at its index as it is taken out (quick for many points).
         changes.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
         let changes: Vec<PointChange> = changes.into_iter().map(|c| c.2).collect();
+        let verb = if self.withhold { "withheld" } else { "changed" };
         let what = match changes.len() {
-            1 => format!("changed a LiDAR point of {}", self.cloud),
-            n => format!("changed {n} LiDAR points of {}", self.cloud),
+            1 => format!("{verb} a LiDAR point of {}", self.cloud),
+            n => format!("{verb} {n} LiDAR points of {}", self.cloud),
         };
-        Ok((
-            what,
-            Command::ChangePoints {
-                cloud: self.cloud.clone(),
-                points: changes,
-            },
-        ))
+        // More than one command takes: several in one batch (one undo
+        // step).
+        let command = ohl_session::points::action(&self.cloud, changes)?;
+        Ok((what, command))
     }
 }
 
@@ -355,6 +434,20 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
             Some(ui.visuals().warn_fg_color),
         );
     }
+    ui.horizontal(|ui| {
+        ui.label("action");
+        ui.add_enabled_ui(editable, |ui| {
+            ui.radio_value(&mut f.withhold, false, "change")
+                .on_hover_text("change the coordinates (one point) or the class");
+            ui.radio_value(&mut f.withhold, true, "withhold (delete)")
+                .on_hover_text(
+                    "the points stay in the project, gone for every view and check (each says \
+                     how many it left out); Edit › Undo restores them",
+                );
+        });
+    });
+    // The values are changed only by the action "change".
+    let values = editable && !f.withhold;
     let mut classes: Vec<(u8, String)> = model
         .scheme
         .classes
@@ -368,7 +461,7 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
     }
     classes.sort_by_key(|c| c.0);
     let class_box = |ui: &mut egui::Ui, id: &str, class: &mut u8| {
-        ui.add_enabled_ui(editable, |ui| {
+        ui.add_enabled_ui(values, |ui| {
             egui::ComboBox::from_id_salt(id)
                 .selected_text(class_text(model, *class))
                 .height(400.0)
@@ -388,7 +481,7 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
                 for (k, name) in ["easting", "northing", "height"].into_iter().enumerate() {
                     ui.label(name);
                     ui.add_enabled(
-                        editable,
+                        values,
                         egui::DragValue::new(&mut p.xyz[k])
                             .speed(0.01)
                             .min_decimals(decimals)
@@ -430,8 +523,12 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
             .map_or(f.points[0].class, |p| p.class);
         let before = class;
         ui.horizontal(|ui| {
-            ui.label(format!("{} points selected — new class", f.points.len()));
-            class_box(ui, "lidar-points-class", &mut class);
+            if f.withhold {
+                ui.label(format!("{} points selected", f.points.len()));
+            } else {
+                ui.label(format!("{} points selected — new class", f.points.len()));
+                class_box(ui, "lidar-points-class", &mut class);
+            }
         });
         if class != before {
             for p in &mut f.points {
@@ -439,7 +536,11 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            ui.label("change the points of class:");
+            ui.label(if f.withhold {
+                "withhold the points of class:"
+            } else {
+                "change the points of class:"
+            });
             for (code, n) in &counts {
                 let mut on = !f.skip.contains(code);
                 if ui
@@ -457,21 +558,26 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
                 }
             }
         });
-        let changing = f
-            .points
-            .iter()
-            .filter(|p| !f.skip.contains(&p.stored.class) && p.class != p.stored.class)
-            .count();
-        ui.label(format!(
-            "{changing} points change class (of the classes ticked, not of the new class already)"
-        ));
-        if changing > ohl_session::points::MAX_POINTS {
+        let changing = f.changing();
+        ui.label(if f.withhold {
+            format!(
+                "{changing} points are withheld (of the classes ticked) — {}",
+                estimate(changing)
+            )
+        } else {
+            format!(
+                "{changing} points change class (of the classes ticked, not of the new class \
+                 already) — {}",
+                estimate(changing)
+            )
+        });
+        if changing > ohl_session::points::MAX_ACTION {
             crate::menu::message(
                 ui,
                 format!(
-                    "at most {} points are changed by one command: untick classes or select a \
+                    "at most {} points are changed by one action: untick classes or select a \
                      smaller area",
-                    ohl_session::points::MAX_POINTS
+                    ohl_session::points::MAX_ACTION
                 ),
                 Some(ui.visuals().error_fg_color),
             );
@@ -499,15 +605,192 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
     }
     ui.label(
         egui::RichText::new(format!(
-            "Point cloud {}, coordinates to {} m. Applied as one command (one undo step); \
-             the clearances are checked again and the ground built from the cloud again; \
-             results computed from the points (vegetation, as-built wires, clearance \
-             windows) show they are out of date.",
+            "Point cloud {}, coordinates to {} m. Applied as one action (one undo step; from \
+             {BACKGROUND} points on in the background, with its progress and Stop); the \
+             clearances are checked again and the ground built from the cloud again; results \
+             computed from the points (vegetation, as-built wires, clearance windows) show \
+             they are out of date. Withheld points stay in the project, gone for every view \
+             and check (each says how many it left out); Edit › Undo restores them.",
             f.cloud, f.scale
         ))
         .small()
         .weak(),
     );
+}
+
+/// What a run in the background does.
+#[derive(Debug)]
+pub enum RunKind {
+    /// Applies an action.
+    Do(Command),
+    /// The user's undo.
+    Undo,
+    /// The user's redo.
+    Redo,
+}
+
+/// What the session's thread hands back: the session and its answer.
+type RunOut = (
+    crate::model::Editing,
+    Result<ohl_session::Applied, ohl_session::SessionError>,
+);
+
+/// An action on many LiDAR points (or its undo, its redo) applied in the
+/// background: the session lent to a thread meanwhile (editing waits,
+/// said as the reason), its work counted for the progress, a Stop
+/// refusing it (nothing changed: one transaction, rolled back).
+#[derive(Debug)]
+pub struct PointsRun {
+    /// What it does, in words.
+    pub what: String,
+    /// The points it changes.
+    pub points: usize,
+    /// Its progress and Stop.
+    pub watch: ohl_session::points::Watch,
+    /// When it started.
+    pub started: Instant,
+    handle: Option<std::thread::JoinHandle<RunOut>>,
+}
+
+/// Why nothing can be edited while a run is under way.
+pub const BUSY: &str = "an action on LiDAR points is being applied (Stop in its window)";
+
+/// Whether `command` (an action on points) runs in the background: from
+/// [`BACKGROUND`] points on, not when joined to a server (the server
+/// applies it; the answer is waited for).
+pub fn in_background(model: &Model, command: &Command) -> bool {
+    model.remote.is_none() && ohl_session::points::points_in(command) >= BACKGROUND
+}
+
+/// Starts `kind` in the background ([`PointsRun`]); refused when the
+/// model cannot be edited (a run under way, a viewer).
+pub fn start(
+    r: &mut crate::app::Ready,
+    what: String,
+    kind: RunKind,
+    points: usize,
+) -> Result<(), String> {
+    if r.points_run.is_some() {
+        return Err(BUSY.into());
+    }
+    let mut e = match std::mem::replace(&mut r.model.editing, Err(BUSY.into())) {
+        Ok(e) => e,
+        Err(why) => {
+            r.model.editing = Err(why.clone());
+            return Err(why);
+        }
+    };
+    let watch = ohl_session::points::Watch::default();
+    let w = watch.clone();
+    log::info!("{what}: {points} points, in the background");
+    let handle = std::thread::spawn(move || {
+        let user = e.user.clone();
+        let out = e.session.with_points_watch(w, |s| match kind {
+            RunKind::Do(c) => s.apply(&user, c),
+            RunKind::Undo => s.undo(&user),
+            RunKind::Redo => s.redo(&user),
+        });
+        (e, out)
+    });
+    r.points_run = Some(PointsRun {
+        what,
+        points,
+        watch,
+        started: Instant::now(),
+        handle: Some(handle),
+    });
+    Ok(())
+}
+
+/// The undo (`redo` false) or redo the user asks for, when it reverses
+/// an action on [`BACKGROUND`] points or more made in this run of the
+/// app: its points ([`Model::point_entries`]).
+pub fn long_undo(model: &Model, redo: bool) -> Option<usize> {
+    let e = model.editing.as_ref().ok()?;
+    let line = e.session.current_line();
+    let seq = if redo {
+        e.session.redo_entry(&e.user, line).ok()??
+    } else {
+        e.session.undo_entry(&e.user, line).ok()??
+    };
+    model.point_entries.get(&seq).copied()
+}
+
+/// Every frame while a run is under way: its window (progress, Stop);
+/// once it is done, the session back and the model brought up to it.
+fn run_frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
+    let Some(run) = &mut r.points_run else {
+        return;
+    };
+    if !run.handle.as_ref().is_some_and(|h| h.is_finished()) {
+        let done = run.watch.done.load(std::sync::atomic::Ordering::Relaxed) as f32
+            / (2 * run.points.max(1)) as f32;
+        let stopping = run.watch.stop.is_cancelled();
+        egui::Window::new("Applying to LiDAR points")
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(&run.what);
+                ui.add(egui::ProgressBar::new(done.min(1.0)).show_percentage());
+                ui.label(format!(
+                    "{:.0?} of {} — nothing else can be edited until it is done",
+                    run.started.elapsed(),
+                    estimate(run.points)
+                ));
+                let stop = ui
+                    .add_enabled(!stopping, egui::Button::new("Stop"))
+                    .on_hover_text("stops it: nothing is changed (one transaction, rolled back)");
+                if stop.clicked() {
+                    run.watch.stop.cancel();
+                }
+            });
+        ctx.request_repaint_after(Duration::from_millis(100));
+        return;
+    }
+    let mut run = r.points_run.take().expect("a run");
+    let joined = run.handle.take().expect("a thread").join();
+    let Ok((e, out)) = joined else {
+        r.model.editing = Err("an action on LiDAR points failed: open the project again".into());
+        r.status = Some((
+            "the action on LiDAR points failed (nothing was changed): open the project again"
+                .into(),
+            true,
+        ));
+        return;
+    };
+    r.model.editing = Ok(e);
+    match out {
+        Ok(applied) => {
+            let notice = applied.notice.clone();
+            match r.model.sync(&run.what, applied, run.started) {
+                Ok(m) => {
+                    let m = match notice {
+                        Some(n) => format!("{m}\n{n}"),
+                        None => m,
+                    };
+                    log::info!("{m}");
+                    r.status = Some((m, false));
+                }
+                Err(e) => r.status = Some((e.to_string(), true)),
+            }
+            r.clearances.stale = true;
+            r.refresh_views();
+        }
+        Err(e) => {
+            let e = e.to_string();
+            let m = if ohl_session::points::Watch::stopped(&e) {
+                format!(
+                    "{}: stopped after {:.0?}, nothing was changed",
+                    run.what,
+                    run.started.elapsed()
+                )
+            } else {
+                e
+            };
+            log::warn!("{m}");
+            r.status = Some((m, true));
+        }
+    }
 }
 
 impl Model {
@@ -543,6 +826,11 @@ impl Model {
         }
         let mut counts: std::collections::BTreeMap<u8, u64> =
             self.class_counts.iter().copied().collect();
+        let mut withheld: std::collections::BTreeMap<u8, u64> =
+            self.withheld_counts.iter().copied().collect();
+        // Points in memory withheld: taken out after the changes (their
+        // places stay valid meanwhile).
+        let mut gone: Vec<usize> = Vec::new();
         for (c, changes) in changed {
             if *c != cloud.name {
                 continue;
@@ -555,27 +843,57 @@ impl Model {
                 done.classes.insert(ch.from.class);
                 done.classes.insert(ch.to.class);
                 let (from, to) = (mm(&ch.from), mm(&ch.to));
-                done.moved.push((from, to));
-                let k = if many {
+                // A withheld point is not drawn: none to find before, none
+                // to draw after.
+                let k = if ch.from.withheld {
+                    None
+                } else if many {
                     at.get_mut(&from).and_then(Vec::pop)
                 } else {
-                    self.points.iter().position(|p| *p == from)
+                    self.points
+                        .iter()
+                        .enumerate()
+                        .position(|(i, p)| *p == from && !gone.contains(&i))
                 };
-                if let Some(k) = k {
-                    self.points[k] = to;
-                    if many {
-                        at.entry(to).or_default().push(k);
+                match (k, ch.from.withheld, ch.to.withheld) {
+                    (Some(k), _, false) => {
+                        done.moved.push((from, to));
+                        self.points[k] = to;
+                        if many {
+                            at.entry(to).or_default().push(k);
+                        }
                     }
-                }
-                if ch.from.class != ch.to.class {
-                    if let Some(n) = counts.get_mut(&ch.from.class) {
-                        *n = n.saturating_sub(1);
+                    (Some(k), _, true) => {
+                        done.gone.push(from);
+                        gone.push(k);
                     }
-                    *counts.entry(ch.to.class).or_default() += 1;
+                    // Restored (an undo of a withhold: it was drawn).
+                    (None, true, false) => self.points.push(to),
+                    _ => {}
                 }
+                let (kept, held) = (&mut counts, &mut withheld);
+                let from_counts = if ch.from.withheld {
+                    &mut *held
+                } else {
+                    &mut *kept
+                };
+                if let Some(n) = from_counts.get_mut(&ch.from.class) {
+                    *n = n.saturating_sub(1);
+                }
+                let to_counts = if ch.to.withheld { held } else { kept };
+                *to_counts.entry(ch.to.class).or_default() += 1;
             }
         }
+        if !gone.is_empty() {
+            let gone: std::collections::HashSet<usize> = gone.into_iter().collect();
+            let mut k = 0;
+            self.points.retain(|_| {
+                k += 1;
+                !gone.contains(&(k - 1))
+            });
+        }
         self.class_counts = counts.into_iter().filter(|n| n.1 > 0).collect();
+        self.withheld_counts = withheld.into_iter().filter(|n| n.1 > 0).collect();
         if !done.classes.is_empty() {
             self.points_changed = Some(done);
         }
@@ -622,7 +940,7 @@ pub fn area_picked(
     r: &mut crate::app::Ready,
     (picked, total, took): (Vec<LidarPoint>, usize, std::time::Duration),
 ) {
-    use ohl_session::points::MAX_POINTS;
+    use ohl_session::points::MAX_ACTION;
     if total == 0 {
         r.status = Some((
             "no LiDAR point drawn in the box (only points drawn can be selected: of a class \
@@ -632,10 +950,10 @@ pub fn area_picked(
         ));
         return;
     }
-    if total > MAX_POINTS {
+    if total > MAX_ACTION {
         r.status = Some((
             format!(
-                "{total} LiDAR points in the box: at most {MAX_POINTS} are changed at once — \
+                "{total} LiDAR points in the box: at most {MAX_ACTION} are changed at once — \
                  select a smaller area or hide classes"
             ),
             true,
@@ -668,6 +986,7 @@ pub fn area_picked(
 /// background when ground points changed; its answer taken.
 pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
     use crate::scene::Layer;
+    run_frame(ctx, r);
     // A box or lasso drawn in a view: its points in the Edit window.
     for picked in [r.view3d.area_picked.take(), r.profile.area_picked.take()]
         .into_iter()
@@ -681,6 +1000,14 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
             if r.selection == Selection::LidarPoint(*from) {
                 r.selection = Selection::LidarPoint(*to);
             }
+        }
+        // A point withheld is no longer there to select.
+        if changed
+            .gone
+            .iter()
+            .any(|p| r.selection == Selection::LidarPoint(*p))
+        {
+            r.selection = Selection::None;
         }
         let classes = changed.classes;
         r.view3d.recolor_points();

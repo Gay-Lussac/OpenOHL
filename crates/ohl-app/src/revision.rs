@@ -385,7 +385,9 @@ pub struct Revisions {
 
 impl Revisions {
     /// Points of cloud `cloud` changed: `from` became `to` (`ground`: a
-    /// class has the role ground).
+    /// class has the role ground). A withheld point is no ground point
+    /// (O41): withheld, the ground points change; restored, they are as
+    /// before.
     pub fn point_changed(
         &mut self,
         cloud: &str,
@@ -395,10 +397,10 @@ impl Revisions {
     ) {
         let (a, b) = (point_hash(cloud, from), point_hash(cloud, to));
         self.points = self.points.wrapping_sub(a).wrapping_add(b);
-        if ground(from.class) {
+        if ground(from.class) && !from.withheld {
             self.ground_points = self.ground_points.wrapping_sub(a);
         }
-        if ground(to.class) {
+        if ground(to.class) && !to.withheld {
             self.ground_points = self.ground_points.wrapping_add(b);
         }
     }
@@ -537,6 +539,7 @@ mod tests {
             class,
             intensity: 0,
             returns: 0,
+            withheld: false,
         };
         let ground = |c: u8| c == 2;
         let mut r = Revisions::default();

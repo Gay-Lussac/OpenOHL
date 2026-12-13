@@ -4291,3 +4291,27 @@ the stringing charts; nothing of the solve is changed or repeated beyond
 what the Sagging panel and the bill of materials do. The window's
 estimate before the first run takes these times per section
 (`reports::SECONDS_PER_SECTION`, `SECONDS_PER_SOLVE`).
+
+## LiDAR points withheld and changed (O41, 2026-12-13)
+
+The synthetic country's LiDAR sample (its four sample tiles, 16
+points/m²: 4 194 304 points, levels of detail built) stored in a project
+of the synthetic line; actions through the session as the Edit window
+sends them (`measure_points_withheld`, an ignored test of `ohl-app`;
+release build, Apple M-series, 10 cores, load average 2.1):
+
+| Points | Withhold | Restore (undo) | Class change | Its undo | Log entry |
+|---|---|---|---|---|---|
+| 10⁵ | 0.061 s | 0.093 s | 0.068 s | 0.090 s | 0.76 MB (7.6 bytes a point) |
+| 10⁶ | 0.61 s | 0.89 s | 0.72 s | 1.11 s | 7.5 MB (7.5 bytes a point) |
+
+- The estimate before Apply takes 1.5 s per 10⁶ points (above the
+  slowest measured: over rather than under); from 10⁵ points (about
+  0.1 s) on the action runs in the background with progress and Stop.
+- Reading the whole cloud, as a check reads it: 27.6 ms before, 22.0 ms
+  with 10⁶ points withheld (fewer points read; withheld points cost a
+  reader nothing — they lie in other blocks).
+- The project opened (the model, the cloud read, the ground built from
+  it): 200 ms before, 142 ms with 10⁶ points withheld.
+- A log entry of 5 × 10⁶ points (one action's limit) is some 37 MB, within
+  a server message's 64 MB.

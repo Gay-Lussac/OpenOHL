@@ -1129,6 +1129,11 @@ impl VegetationWindow {
             )?;
             let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
             let mut notes = local.with_reference();
+            // Withheld points (O41): said, never gone silently.
+            notes.extend(crate::lidar_edit::withheld_note(
+                &crate::lidar_edit::withheld_of(&spec),
+                |c| classes.contains(&c),
+            ));
             notes.extend(crate::local_solve::low_wind_notes(local.line()));
             if blowouts_only {
                 notes.push(BLOWOUTS_ONLY.to_owned());

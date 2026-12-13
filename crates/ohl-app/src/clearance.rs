@@ -1187,6 +1187,11 @@ fn run_one(input: &Input) -> Result<Report, String> {
             "{} LiDAR points of the rules' classes checked",
             stats.points_visited
         ));
+        // Withheld points (O41): said, never gone silently.
+        report.notes.extend(crate::lidar_edit::withheld_note(
+            &crate::lidar_edit::withheld_of(spec),
+            |c| wanted.contains(&c),
+        ));
     }
     // The survey file's coded points (O28): targets as the LiDAR points,
     // one rule set for both; those that left the terrain and no rule

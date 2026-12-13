@@ -309,6 +309,24 @@ impl Ready {
                 &format!("deleted {} {id}", kind.as_str()),
                 ohl_session::Command::Delete { kind, id, confirm },
             ),
+            // The undo or redo of an action on many LiDAR points: in the
+            // background, with its progress and Stop (O41).
+            Action::Undo | Action::Redo
+                if let Some(n) =
+                    crate::lidar_edit::long_undo(&self.model, matches!(action, Action::Redo)) =>
+            {
+                let (what, kind) = if matches!(action, Action::Redo) {
+                    ("redo", crate::lidar_edit::RunKind::Redo)
+                } else {
+                    ("undo", crate::lidar_edit::RunKind::Undo)
+                };
+                let what = format!("{what} of an action on {n} LiDAR points");
+                if let Err(e) = crate::lidar_edit::start(self, what, kind, n) {
+                    self.status = Some((e, true));
+                    return false;
+                }
+                return true;
+            }
             Action::Undo => self.model.undo(),
             Action::Redo => self.model.redo(),
         };

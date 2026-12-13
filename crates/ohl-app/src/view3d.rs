@@ -133,7 +133,7 @@ pub struct View3d {
     /// ([`crate::area`]).
     pub area: Option<crate::area::AreaDrag>,
     /// The LiDAR points a box or lasso selected (at most
-    /// [`ohl_session::points::MAX_POINTS`] + 1), how many it held, how long
+    /// [`ohl_session::points::MAX_ACTION`] + 1), how many it held, how long
     /// finding them took; taken by the app.
     pub area_picked: Option<(Vec<crate::model::LidarPoint>, usize, std::time::Duration)>,
     /// Chunks built so far (tests: none while the camera stands still).
@@ -1478,7 +1478,7 @@ impl View3d {
                 &area,
                 &project,
                 None,
-                ohl_session::points::MAX_POINTS + 1,
+                ohl_session::points::MAX_ACTION + 1,
             );
             let took = started.elapsed();
             log::info!("3D view: {total} LiDAR points in the area, found in {took:.1?}");
