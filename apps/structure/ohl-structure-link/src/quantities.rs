@@ -705,17 +705,57 @@ pub fn counted_self_weight(
     extension: Option<&str>,
     model: &Model,
 ) -> SelfWeight {
+    counted_self_weight_placed(t, text, library, bolts, extension, None, model)
+}
+
+/// [`counted_self_weight`] of a placed structure whose legs `legs` are
+/// chosen one by one (decided 2026-12-13): its longer legs' joints are not
+/// counted, so the factor is kept, said (as on an extension with its own
+/// members); none or empty: [`counted_self_weight`].
+pub fn counted_self_weight_placed(
+    t: &StructureType,
+    text: &str,
+    library: &SectionLibrary,
+    bolts: &BoltLibrary,
+    extension: Option<&str>,
+    legs: Option<&ohl_structures::LegChoice>,
+    model: &Model,
+) -> SelfWeight {
     if t.model.is_some() || !ohl_structure_edit::is_tower(t.kind) || model.members.is_empty() {
         return SelfWeight::default();
     }
-    let kept = |why: String| SelfWeight {
+    if legs.is_some_and(|l| !l.is_empty()) {
+        return factor_kept(
+            model,
+            "legs chosen one by one: their joints are not counted",
+        );
+    }
+    counted_self_weight_as_drawn(t, text, library, bolts, extension, model)
+}
+
+/// The self-weight of the members' steel × the dead-load factor, kept for
+/// the reason `why`.
+fn factor_kept(model: &Model, why: &str) -> SelfWeight {
+    SelfWeight {
         light_ratio: 1.0,
         note: Some(format!(
             "self weight: the members' steel × {} (factor kept: {why})",
             factor_words(model)
         )),
         ..SelfWeight::default()
-    };
+    }
+}
+
+/// [`counted_self_weight`] of the structure with its legs as drawn.
+fn counted_self_weight_as_drawn(
+    t: &StructureType,
+    text: &str,
+    library: &SectionLibrary,
+    bolts: &BoltLibrary,
+    extension: Option<&str>,
+    model: &Model,
+) -> SelfWeight {
+    let kept = |why: String| factor_kept(model, &why);
     let from = t.self_weight_from();
     let undefined = undefined_joints(t);
     if !undefined.is_empty() {

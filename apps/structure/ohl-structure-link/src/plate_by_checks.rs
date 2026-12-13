@@ -196,6 +196,7 @@ fn solve(
             extension: None,
             bolts: Some(ask.bolts),
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )?;

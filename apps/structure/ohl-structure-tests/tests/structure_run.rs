@@ -107,6 +107,7 @@ fn the_case_is_solved_on_the_extension_chosen() {
                 extension,
                 bolts: None,
                 feet: None,
+                legs: None,
             },
             &default_budget(),
         )
@@ -154,6 +155,7 @@ fn the_case_is_solved_on_the_extension_chosen() {
             extension: Some("+9"),
             bolts: None,
             feet: None,
+            legs: None,
         },
         &default_budget(),
     );
@@ -212,6 +214,7 @@ fn the_pole_check_of_the_line() {
                 extension: None,
                 bolts: None,
                 feet: None,
+                legs: None,
             },
             &default_budget(),
         )
@@ -339,6 +342,7 @@ points = ["A1"]
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &default_budget(),
     )
@@ -414,6 +418,7 @@ fn a_low_ice_density_is_said_naming_the_case() {
                 extension: None,
                 bolts: None,
                 feet: None,
+                legs: None,
             },
             &default_budget(),
         )

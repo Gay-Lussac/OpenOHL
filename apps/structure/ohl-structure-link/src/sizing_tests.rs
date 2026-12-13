@@ -250,6 +250,7 @@ fn usage_of(text: &str) -> std::collections::HashMap<String, f64> {
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )

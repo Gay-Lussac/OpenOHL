@@ -422,6 +422,8 @@ impl StructureApp {
         let sections = self.loads.sections.clone();
         // The placed structure's measured foot movements (from the line).
         let feet = self.loads.info.as_ref().and_then(|i| i.feet.clone());
+        // Its legs chosen one by one (from the line; decided 2026-12-13).
+        let legs = self.loads.info.as_ref().map(|i| i.legs.clone());
         self.results.ran_with = (table.clone(), recipes.clone());
         let ext = extension.clone();
         let joint_options = self.results.joint_options;
@@ -438,6 +440,7 @@ impl StructureApp {
                     extension: ext.as_deref(),
                     bolts: Some(&bolts.0),
                     feet: feet.as_ref(),
+                    legs: legs.as_ref(),
                 },
                 budget,
                 joint_options,

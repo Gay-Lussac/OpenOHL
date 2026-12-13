@@ -78,6 +78,12 @@ pub struct RunInput<'a> {
     /// The placed structure's measured foot movements (from the line;
     /// none: as designed).
     pub feet: Option<&'a ohl_structure_loads::PlacedFeet>,
+    /// The placed structure's legs chosen one by one (from the line;
+    /// decided 2026-12-13; none or empty: the legs as the extension makes
+    /// them): each chosen leg's support lower along its leg member
+    /// ([`ohl_structures::StructureType::extended_legs`]), the attachment
+    /// points where they were.
+    pub legs: Option<&'a ohl_structures::LegChoice>,
 }
 
 /// The foot movements of `input` as the engine takes them (empty: none).
@@ -402,11 +408,42 @@ pub fn has_model(structure: &StructureType) -> bool {
     structure.model.is_some() || !structure.members.is_empty()
 }
 
-/// The model of `input`'s structure on its extension, with what applies
-/// to every case.
+/// The legs `input`'s placed structure chooses one by one (none: none).
+fn legs_chosen<'a>(input: &RunInput<'a>) -> Option<&'a ohl_structures::LegChoice> {
+    input.legs.filter(|l| !l.is_empty())
+}
+
+/// The legs `legs` in words ("leg A +1.5, leg C +0.5").
+fn legs_words(legs: &ohl_structures::LegChoice) -> String {
+    legs.iter()
+        .map(|(l, n)| format!("leg {l} {n}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The note of a run of a type whose model is a separate file `file`
+/// while the placed structure chooses its legs `legs` one by one: they are
+/// left out, NOT ON THE SAFE SIDE (what is left out, why it can be unsafe,
+/// what makes it safe — as the line's structure check says it).
+fn legs_left_out_note(file: &str, legs: &ohl_structures::LegChoice) -> String {
+    format!(
+        "NOT ON THE SAFE SIDE: the legs chosen one by one ({}) are not in the model file {file} \
+         (a separate model file has no leg extensions): solved with its legs as written. Left \
+         out: the longer legs' members and the lower supports. Why it can be unsafe: a longer \
+         leg is a longer, more slender member in compression and moves the support reactions; \
+         its buckling and the footing forces may be larger than shown. What makes it safe: a \
+         model with its members in the type's own file (the legs are then modelled), or \
+         checking the longest leg by hand.",
+        legs_words(legs)
+    )
+}
+
+/// The model of `input`'s structure on its extension (with its placed
+/// legs, [`RunInput::legs`]), with what applies to every case.
 fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>) {
     let s = input.structure;
     let mut notes = Vec::new();
+    let legs = legs_chosen(input);
     let model = match &s.model {
         Some(file) => {
             if let Some(e) = input.extension {
@@ -414,6 +451,9 @@ fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>) {
                     "extension {e}: the model file {file} has no extensions — solved as written \
                      (as in the line)"
                 ));
+            }
+            if let Some(legs) = legs {
+                notes.push(legs_left_out_note(file, legs));
             }
             Model::load_with(
                 &input.dir.unwrap_or(Path::new(".")).join(file),
@@ -443,11 +483,19 @@ fn model_on(input: &RunInput) -> (Result<Model, String>, Vec<String>) {
                     &beside
                 }
             };
-            Model::from_structure_type_with_bolts(
+            if let Some(legs) = legs {
+                notes.push(format!(
+                    "legs chosen one by one in the line: {} — modelled: each chosen leg's \
+                     support lower along its leg member, the attachment points where they were",
+                    legs_words(legs)
+                ));
+            }
+            Model::from_structure_type_placed(
                 input.text,
                 input.sections,
                 bolts,
                 input.extension,
+                legs.unwrap_or(&ohl_structures::LegChoice::new()),
             )
             .map(|mut m| {
                 // Ends seated on a splice's outer cover (level 4,
@@ -985,12 +1033,13 @@ pub fn analyse_structure_with(
                 // The self-weight: the counted mass where every joint is
                 // defined, else the dead-load factor (stage 4.6).
                 if t.model.is_none() {
-                    let sw = crate::counted_self_weight(
+                    let sw = crate::counted_self_weight_placed(
                         t,
                         input.text,
                         input.sections,
                         &bolts_of(input),
                         input.extension,
+                        input.legs,
                         &m,
                     );
                     if let Some(f) = sw.factor {

@@ -84,6 +84,7 @@ fn solves(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )?;

@@ -808,6 +808,7 @@ pub fn from_text(input: &FromText) -> Result<Report, String> {
             extension: input.extension,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &budget,
     )?;

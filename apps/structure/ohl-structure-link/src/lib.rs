@@ -286,7 +286,8 @@ pub use practice::{
     RecordedPractice, in_force, plugin_practice, with_practice,
 };
 pub use quantities::{
-    SelfWeight, apply_counted, counted_self_weight, structure_quantities, undefined_joints,
+    SelfWeight, apply_counted, counted_self_weight, counted_self_weight_placed,
+    structure_quantities, undefined_joints,
 };
 pub use run::{
     CheckSummary, JointOptions, PoleInfo, PoleResult, RunInput, SectionUse, StructureCase,

@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: OHL-Structure's Results with the legs chosen, O30.4 (a), second part)
+
+Taken as recommended under **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": OHL-Structure's run input
+gains the placed structure's legs at every place a run is made; the
+paused joint layout's runs get none (no change of what they do).
+
+- **OHL-Structure's Results** solve the placed structure with the legs
+  chosen in the line (from the line-values file, version 12): each
+  chosen leg's support lower along its leg member, the attachment points
+  where they were — said in the run's notes; the status block names the
+  legs (no longer NOT ON THE SAFE SIDE there). A self-weight counted from
+  the parts keeps the dead-load factor for such a structure (the longer
+  legs' joints are not counted; said).
+- **Never a silent equal-leg model**: a type whose model is a separate
+  `.ohlfe` file cannot take the legs. Its structure check, its level-3
+  stiffness and level-4 notes in the line's flexible solves, and
+  OHL-Structure's Results now all say NOT ON THE SAFE SIDE — what is
+  left out (the longer legs' members and lower supports), why it can be
+  unsafe (a longer, more slender leg in compression; the reactions
+  moved), what makes it safe (the members in the type's own file, or
+  the longest leg checked by hand).
+- Pinned values renewed, the only change being the version or the new
+  empty field (checked): the synthetic country's hashes (line file
+  version 29; set back to 28, those of before) and the reference
+  fingerprint's structures part (the types' empty `leg_extensions` left
+  out of their text, the part of before).
+
 ## 2026-12-13 (built: a leg extension per leg, O30.4 (a), in part)
 
 **Decision (2026-12-13):** "ok" — to O30.4's questions (a) and (b) as

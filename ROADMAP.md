@@ -1457,13 +1457,13 @@ take the model's ground, built by the codes), the coded objects in the
    OHL XML, line-values 12) ([structure library](docs/user-guide/structure-library.md#a-leg-extension-per-leg));
    the stick drawing, the staking table's feet, the Legs tab, the
    structure checks and flexible solves of OHL-Design take the legs
-   chosen; a separate `.ohlfe` model and OHL-Structure's Results say NOT
-   ON THE SAFE SIDE instead. *Still to build:* the Extensions tab
-   choosing each leg on its own from the type's set; **Apply the
-   extension chosen** (one undoable edit per structure; Properties
-   showing the legs); OHL-Structure's Results solving the placed
-   structure's legs; the 3D view's solid bodies with the legs chosen; an
-   editor of the set in OHL-Structure.
+   chosen, and so do OHL-Structure's Results for the placed structure; a
+   type whose model is a separate `.ohlfe` file says NOT ON THE SAFE
+   SIDE instead (its check, its level-3 and level-4 solves, its Results).
+   *Still to build:* the Extensions tab choosing each leg on its own from
+   the type's set; **Apply the extension chosen** (one undoable edit per
+   structure; Properties showing the legs); the 3D view's solid bodies
+   with the legs chosen; an editor of the set in OHL-Structure.
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
 > **Decision (2026-12-08):** "In some of the examples from [the
