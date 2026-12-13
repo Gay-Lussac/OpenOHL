@@ -1100,7 +1100,12 @@ warned (and counted by the optimised paper); the elevations on the plan
 left out and said; the plan across scale sets the height only, said.
 The project's drawings and orthophotos turned (not warped) under it;
 annotations in it kept by station and offset; drawn alike in the
-preview, SVG, PDF, PNG, DXF R12 and R2010. Measured: see below.
+preview, SVG, PDF, PNG, DXF R12 and R2010. Measured on the typed
+synthetic line (both routes, A3 at 1:2000, PDF, SVG, DXF and PNG, `ohl
+drawing`, 3 runs each, alternating): 0.628–0.631 s straightened,
+0.667–0.671 s true (+0.04 s: the station texts on the axis drawn into the
+PNG; without PNG 0.130–0.136 s both); the files 2.565 MB against 2.558 MB
+(+0.3 %).
 
 Still to build, in order (sizes as in the equivalence list):
 - **Item 5's plan detail inset** (M): a placed inset (a sheet

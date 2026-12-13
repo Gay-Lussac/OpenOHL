@@ -435,6 +435,16 @@ as under the straightened plan. In the template: `[layout] plan_view =
 line `--plan-view true`. How it is made:
 [The true plan](../theory/drawings.md#the-true-plan-turned-along-each-sheet).
 
+### The time the true plan takes
+
+The example line's whole set (both routes, three sheets, A3 at 1:2000,
+PDF, SVG, DXF and PNG, `ohl drawing`, release build, three runs each,
+alternating) took 0.628–0.631 s straightened and 0.667–0.671 s as the
+true plan: +0.04 s, the station texts on the axis drawn into the PNG
+(without PNG both 0.130–0.136 s). The files: 2.565 MB against 2.558 MB
+(+0.3 %). Turning costs nothing to speak of; the sheets' breaks and paper
+are the same.
+
 ## Annotations on a sheet
 
 *Built, in active development (not approved yet).* **Lines, arrows,
