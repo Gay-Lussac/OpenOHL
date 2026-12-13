@@ -142,6 +142,7 @@ cargo run -p ohl-cli -- plugin info plugins/examples/hello-wasm   # the example 
 | `ohl code` | weather and load cases from a design-code plugin | [Design codes](design-codes.md) |
 | `ohl thermal` | ampacity and clearance-limited temperature | [Thermal rating](thermal.md) |
 | `ohl bom` | bill of materials and cost estimate | [Bill of materials](bom-and-cost.md) |
+| `ohl parts` | bill of parts from a parts library, per part, route or structure; CSV and an exchange file | [Bill of materials › Parts](bom-and-cost.md#parts) |
 | `ohl spot` | optimum structure spotting along a route | [Spotting](spotting.md) |
 | `ohl staking` | the staking table: each structure's station, offset, line angle, spans, coordinates, ground and bearing, and the feet of the typed structures | [Staking table](staking-table.md#without-the-window-ohl-staking) |
 | `ohl stringing` | the stringing chart of chosen sections over a range of temperatures (sag, horizontal tension, catenary constant, return-wave times; initial or final), or with `--pull` the clipping offsets of one pull | [Stringing charts](stringing-charts.md#on-the-command-line) |

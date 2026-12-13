@@ -8,6 +8,55 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the parts library and the bill of parts, O31 part 1)
+
+Roadmap O31 (material management), from **Decision (2026-12-08):**
+"Probably a library can be necessary or at least implementable with also
+the possibility to simply connect an erp let's keep it flexible"; its
+choices taken as recommended under **Decision (2026-12-06):** "Unless
+it's very critical go ahead with recommendations".
+
+- **A parts library of OpenOHL's own** (`.ohlparts`, format `ohl-parts`
+  version 1), a library kind of the project (`parts`) like the cost
+  files: parts with an id, a description, a unit (a label, nothing
+  converted), an optional mass per unit and **free keys** (an ERP's item
+  number, a supplier's code: any names, kept as text, each a column of
+  the exports — flexible, no ERP's fields built in); assemblies of parts
+  and of other assemblies (a cycle refused).
+- **The structure types and insulator assemblies are named from the
+  parts library**, not the other way: their `.ohls` and `.ohli` formats
+  are not changed (a field there would be a format change read and
+  written by both applications, refused by older programs). An
+  extension's list is added to its type's.
+- **References checked when the bill is made, not when a file is read**
+  (a file may refer to another file's parts). A part or assembly not
+  found is a row and a total *NOT IN THE PARTS LIBRARY* and a note;
+  a type, extension or insulator assembly the library does not list, a
+  structure without a type, a part without a mass are said — never
+  dropped.
+- **The bill of parts is derived, never stored**: from the line as it is
+  and the library, per structure (what the bill of materials counts on
+  it: type, extension, insulator assemblies strung), every row keeping
+  its source and the assemblies it came through; per part over the line,
+  a route (a structure on several routes in each route's bill, once in
+  the line's) or chosen structures. No solve: milliseconds.
+- **No ERP connection built**; an exchange file (JSON, `ohl-parts-bill`
+  version 1: scope, line, library, totals with keys, rows with sources,
+  notes) and two CSV files (rows, totals) are the shape a connection
+  reads ([Parts](../user-guide/bom-and-cost.md#the-exchange-file)).
+- **No status yet**: the survey (ROADMAP O31) recommends two project
+  lines (as built, as planned) and their difference over a status per
+  object; asked as an open question.
+
+## 2026-12-13 (part 7's questions answered, O26)
+
+O26 part 7's four questions taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) a crossing gets `at=obstacle:<id>` only once O28
+keeps obstacles as objects; (2) the PNG's cost per inset left as is; (3)
+the texts in an inset stay upright; (4) an inset is drawn on the sheet
+holding its place.
+
 ## 2026-12-13 (built: plan detail insets on the sheets, O26 part 7)
 
 Roadmap O26 item 5 (its second half), from **Decision (2026-11-10):** "To

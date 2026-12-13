@@ -235,3 +235,49 @@ written, comments kept; the form rewrites the file with OpenOHL's writer,
 comments not kept). Its **Load cases library: user guide ↗** opens its own
 page, setting by setting: [The Load cases library](load-case-library.md); every field: [Load case
 files](loads.md#load-case-files-ohllc).
+
+## The parts library
+
+*Built, in active development (not approved yet).* **Project › Structures
+› Parts library** (`.ohlparts`): the parts the structures are built from,
+the assemblies they are used in, and what each structure type (and
+extension) and each insulator assembly holds — what the [bill of
+parts](bom-and-cost.md#parts) counts. A library is one file or several
+(a project keeps them as its own, kind `parts`; for a line file, the
+`.ohlparts` files next to it). The structure types and insulator
+assemblies are named **from the parts library**: their own files are not
+changed.
+
+A file has four lists. The buttons at the top of the left column —
+**Parts**, **Assemblies**, **Structure types**, **Insulators** — choose
+the one shown; each has its own search, and **Add**, **Duplicate** and
+**Delete** act on it (a new part is `new`, `new-2` …, a new structure
+type's entry `type = "new"`). Under the list, the file's own fields
+(`format`, `version`, `name`).
+
+![The Parts library page on the example's parts file, Assemblies chosen: the four list buttons, Add, Duplicate, Delete and the search over the assemblies of the file; on the right the assembly EX-STRUCTURE-KIT with its id, description and items, each field with its 🗑, and add a field…](../images/structures/library-parts.png)
+
+*The example's parts file (`examples/synthetic-line/parts.ohlparts`):
+every part, mass and key invented.*
+
+| List | Field | Meaning |
+|---|---|---|
+| **Parts** (`[[part]]`) | `id` | Unique, also among the assemblies (letters, numbers, `-`, `_`, `.`). |
+| | `description` | What it is. |
+| | `unit` | What one counts it in: `pcs`, `m`, `kg`, `set` … — a label, nothing is converted. |
+| | `mass` (optional) | Per unit, `"0.16 kg"`, `"160 g"`, `"1.2 t"` or a number in kg. Without it the bill's mass leaves the part out and names it. |
+| | `keys` (optional) | Free keys, e.g. `{ erp = "100234", supplier = "S-0001" }`: the ERP's item number, a supplier's code, a drawing number … Each key is a column of the exports (`key:erp`). |
+| **Assemblies** (`[[assembly]]`) | `id`, `description`, `keys` | As a part's. |
+| | `items` | What it holds: `[{ part = "…", quantity = 4 }, { assembly = "…" }]` — a part (its quantity in the part's unit) or another assembly (how many); `quantity` 1 when not given, always above 0. An assembly never holds itself, also not through others: the library is refused, naming the cycle. |
+| **Structure types** (`[[structure_type]]`) | `type` | The structure type's id, as in the [structure library](#the-structure-library). |
+| | `extension` (optional) | An extension of the type: its items are **added** to the type's own for a structure with that extension. Without it: the type's own, for every extension. |
+| | `items` | As an assembly's. |
+| **Insulators** (`[[insulator]]`) | `id` | An insulator assembly's id, or a string's name as the bill of materials names it (`string suspension 3.500 m`). Its items are counted once per assembly strung. |
+| | `items` | As an assembly's. |
+
+A file is checked on its own as you type (its ids, units, masses,
+quantities): what its items refer to may be in another file of the
+library, so a part or assembly not found is not an error here. The bill of
+parts lists it as **NOT IN THE PARTS LIBRARY** (a row, its total and a
+note) and its window names every such reference under the table — never
+dropped. An id in two files of a library is refused, naming both files.

@@ -137,7 +137,7 @@ than the wire).
 
 ### What it says, and how
 
-Plans & sheets › **Bill of materials › Wires…** opens a window with the wires' part of the bill — the categories `wire` and `stringing` — its total and its items without a price. Structures, insulators and hardware are counted by `ohl bom` only: the application does not offer them yet. The project's first `.ohlcost` file (copied in from next to the project when it opens), or the first next to a line file, is used; **Choose…** picks another, **No prices** shows quantities only. It is computed in the background from the line as it is (the model is not changed); **Run** (the window's footer, bottom left) after edits. **Export CSV…** writes the table.
+Plans & sheets › **Bill of materials › Wires…** opens a window with the wires' part of the bill — the categories `wire` and `stringing` — its total and its items without a price. Structures, insulators and hardware are counted by `ohl bom` only: the application does not offer them yet (what the structures and insulator assemblies are built from, part by part: **Bill of materials › Parts…**, [Parts](#parts)). The project's first `.ohlcost` file (copied in from next to the project when it opens), or the first next to a line file, is used; **Choose…** picks another, **No prices** shows quantities only. It is computed in the background from the line as it is (the model is not changed); **Run** (the window's footer, bottom left) after edits. **Export CSV…** writes the table.
 
 The table shows the **total length** per wire type and role. **Options › Lengths per section** (a tick; the menu stays open) shows the [wire lengths per section](#wire-lengths-per-section) instead: one row per section and jumper with its first and last structure, wire type, role, spans, wires, the cut length per wire and the section's total, the temperature and the method. Sort by any column and **Group by** *Wire type* (or *Role*) to see which sections go onto the same drums; the totals per wire type and role stay under the table. A row clicked selects the section's spans (or the jumper) and brings the views to it. The table's **Export CSV…** writes the rows shown; **Full report (CSV)…** writes every section and jumper and the totals, as `ohl bom --wires-csv` does. Untick to go back to the totals.
 
@@ -214,6 +214,128 @@ With a maximum length, the bill proposes how the wires fill drums of that length
 - a jumper's two halves are cut on site, not pulled: they (and the halves of its other wires) **may share a drum**, and are no joint (*overlap* in the CSV).
 
 No length is changed by the proposal. It is shown in the window (*Options › Drums*), in the text of `ohl bom`, in `ohl bom --drums-csv` and in the JSON (`drums`).
+
+## Parts
+
+*Built, in active development (not approved yet).* The **bill of parts**
+counts what the structures are built from, part by part, from a **parts
+library** of the project's own (`.ohlparts`, [The parts
+library](library-editors.md#the-parts-library)): its parts (an id, a
+description, a unit, a mass per unit, free keys such as the ERP's item
+number), the assemblies of parts, and what each structure type, extension
+and insulator assembly holds. **Decision (2026-12-08):** "Probably a
+library can be necessary or at least implementable with also the
+possibility to simply connect an erp let's keep it flexible" — a library
+of OpenOHL's own, and exports an ERP connection can read; no connection
+is built.
+
+For each structure of the line, in the line's order:
+
+| Source | What is counted |
+|---|---|
+| its **type** | the library's list for the type (`[[structure_type]]` without `extension`), once. |
+| its **extension** | the list for that type and extension, added to the type's. A structure with an extension the library does not list gets the type's own; that is said once per type and extension. |
+| its **insulator assemblies** | the list of each assembly strung, times how many it holds — the same assemblies, by the same names, as the [bill of materials](#what-is-counted) counts on it (an inline string by its kind and length, `string strain 5.025 m`). |
+
+An assembly in a list is opened down to its parts (through other
+assemblies): each row keeps **where it came from** — the structure, the
+type, extension or insulator assembly, and the assemblies it came through
+(*structure type type-01, through EX-STRUCTURE-KIT → EX-EARTHING*). Its
+quantity is the item's quantity times each assembly's on the way; its mass
+the quantity times the part's mass per unit.
+
+Nothing is left out silently. Said in the bill's notes (the window, the
+text, the CSV's last lines, the exchange file):
+
+- a structure without a type (given by its attachments): its body not
+  counted;
+- a type, an extension or an insulator assembly the library does not
+  list: not counted;
+- a part or an assembly an item refers to and the library does not hold:
+  a row and a total **NOT IN THE PARTS LIBRARY** (in the error colour),
+  with its quantity, and a note saying where it is referred to;
+- a part without a mass: the bill's mass is without it, and it is named.
+
+Wire lengths, spans and hardware by rule are not parts: they stay in the
+[bill of materials](#what-is-counted).
+
+### The window
+
+Plans & sheets › **Bill of materials › Parts…** opens the window **Bill
+of materials: parts**: the bill of the line as it is (no solve: it is
+made in milliseconds), the line not changed.
+
+![The window Bill of materials: parts on the example line: the parts library (the project's file), Parts library…, Bill of: the whole line, Totals CSV…, Exchange file (JSON)…, Options; the table of parts with quantity, unit, mass, structures and keys; under it the mass and the notes saying the types type-04 to type-06 are not in the parts library](../images/structures/bom-parts.png)
+
+*The example line with the example's parts file: types 04 to 06 are left
+out of the library on purpose, and said.*
+
+| Control | Default | What it does — and what it changes |
+|---|---|---|
+| **Bill of materials: user guide ↗** | — | Opens this section. |
+| **Parts library:** *files* | the project's own, else the `.ohlparts` files next to the line | Where the parts come from (*(the project's)* or *(next to the line)*). Without one the window says how to make one. |
+| **Parts library…** | — | Opens Project › Structures › [Parts library](library-editors.md#the-parts-library) to edit it; saved, the window says the bill is out of date. |
+| **Bill of:** | the whole line | A route instead: the structures on it (a structure on several routes is in each route's bill, once in the line's). The notes kept are those of its structures and the library's. |
+| **Totals CSV…** | — | One row per part: `part,description,unit,quantity,mass_kg,structures,structure_ids,missing`, then a `key:<name>` column per key the library's parts give; the notes as last lines (`# …`). |
+| **Exchange file (JSON)…** | — | The [exchange file](#the-exchange-file) of the bill shown. |
+| **Options › Per structure** | off | One row per structure and part, added up per structure, grouped by structure: what each structure is built from. The menu stays open on a tick. |
+| the banner *Out of date: … changed since this run* and **Run again** | — | After an edit of the line or of a library file (the parts library too) the bill shown is of them as they were: **Run again** makes it again (as **Run**). |
+| **Search**, **Group by**, a **column title** | empty, none, the parts' ids | Filter, group and sort the rows, as in every results table. |
+| the table's **Export CSV…** | — | Writes the rows shown. |
+| **Full report (CSV)…** | — | Every row with its source, as `ohl parts --csv` writes them: `structure,routes,structure_type,extension,source,via,part,description,unit,quantity,mass_kg,missing` and the key columns (`routes` and `via` joined by `;`). |
+| a **row** | — | Selects the structures holding the part (per structure: the structure) and brings the views to them. |
+| **Run** (bottom left) | — | Makes the bill again from the line and the parts library as they are. |
+
+| Column | Unit | What |
+|---|---|---|
+| **Part**, **Description** | — | The part's id and description (*NOT IN THE PARTS LIBRARY* in the error colour for a reference not found). |
+| **Quantity** | the part's unit | Over the structures of the bill (per structure: on that structure). Written to the millionth, without trailing zeros. |
+| **Unit** | — | The part's unit. |
+| **Mass [kg]** | kg | Quantity × mass per unit; empty without a mass. |
+| **Structures** | — | How many structures hold it; hover for their names. |
+| **Keys** | — | The part's free keys (`erp=900102; drawing=EX-D-0102`). |
+
+Under the table: the **mass** of the bill (in t; the parts without a mass
+named), the **notes**, and the parts library's references not found.
+
+### The exchange file
+
+The exchange file (`ohl parts --json`, the window's **Exchange file
+(JSON)…**) is what another program — an ERP, a purchasing or a stores
+system — can read; OpenOHL connects to none. Format `ohl-parts-bill`,
+version 1:
+
+| Field | What |
+|---|---|
+| `format`, `version` | `"ohl-parts-bill"`, `1`. |
+| `line`, `scope` | The line's name; `line`, `route <id>` or `structures`. |
+| `library` | The parts library's files it is made from. |
+| `mass_kg`, `parts_without_mass` | The mass of the parts that give one; the parts without. |
+| `totals` | Per part: `part`, `description`, `unit`, `quantity`, `mass_kg` (null without), `structures` (ids), `keys` (when given), `missing: true` for a part not in the library. |
+| `rows` | Per part on a structure and source: `structure`, `routes`, `structure_type`, `extension`, `source`, `via`, `part`, `description`, `unit`, `quantity`, `mass_kg`, `missing`. |
+| `notes` | `structure` (when about one) and `text`. |
+
+A connection reads the `totals` with their `keys` (the ERP's item number
+in a key of the user's naming) to order, or the `rows` to book the parts
+to each structure as a location; the two CSV files carry the same in
+columns. Quantities are in each part's own unit; nothing is converted.
+
+### From the command line
+
+```bash
+ohl parts examples/synthetic-line/synthetic-line-typed.ohl.json \
+    --totals-csv parts-totals.csv --csv parts-rows.csv --json parts.json
+ohl parts project.ohl --route main --per-structure
+```
+
+`--parts` gives a `.ohlparts` file or a folder of them (default: the
+project's own, else the files next to the line); `--structures` and
+`--insulators` the libraries as for `ohl line`. `--route` keeps a route's
+structures, `--structure` (repeatable) chosen ones. The text printed is
+the totals (or, with `--per-structure`, structure by structure), the mass
+and the notes; the library's references not found are printed first.
+`--csv` writes every row, `--totals-csv` the totals, `--json` the
+exchange file.
 
 ## From the command line
 
