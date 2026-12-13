@@ -443,7 +443,7 @@ fn packed_withheld_points_read_back_exactly() {
         })
         .collect();
     let json = serde_json::to_string(&cmd(class)).unwrap();
-    let body = json.split("zstd+base64:").nth(1).unwrap();
+    let body = json.split("+base64:").nth(1).unwrap();
     let body = body.split('"').next().unwrap();
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(body)

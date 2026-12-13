@@ -300,7 +300,7 @@ pub(crate) fn entry(
 /// The points of a [`crate::Command::ChangePoints`] as written: below
 /// [`PACK_FROM`](packed::PACK_FROM) points a list of `{from, to}` objects;
 /// from there on one string `"zstd+base64:…"` — the changes column by
-/// column, zstd-compressed and base64-encoded: some 10 bytes a point
+/// column, compressed (Zstandard) and base64-encoded: some 10 bytes a point
 /// instead of some 200. Both are read.
 ///
 /// Version 1 (no point withheld): for `from`, then `to`: each coordinate
