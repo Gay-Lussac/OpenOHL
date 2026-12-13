@@ -38,9 +38,15 @@
 //! [`structure`] weighs one lattice structure from its members and its
 //! joint details (plates, covers, bolts, welds) and makes its bill of
 //! materials (joint details stage 4.6).
+//!
+//! [`parts`] reads the parts library (`.ohlparts`: parts, assemblies and
+//! what structure types and insulator assemblies are built from) and
+//! makes the bill of parts of a line, per structure and per route (roadmap
+//! O31, 2026-12-13).
 
 pub mod cost;
 pub mod drums;
+pub mod parts;
 pub mod structure;
 
 use std::collections::{BTreeMap, BTreeSet};
