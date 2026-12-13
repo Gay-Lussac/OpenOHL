@@ -117,11 +117,13 @@ pub enum Layer {
     /// The project's orthophotos under the plan, resampled along the line
     /// (an image; not in DXF).
     BackgroundPhoto,
+    /// Annotations drawn by hand on the sheets ([`crate::annotation`]).
+    Annotation,
 }
 
 impl Layer {
     /// Every layer.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::Frame,
         Self::Title,
         Self::Logo,
@@ -152,6 +154,7 @@ impl Layer {
         Self::Lidar,
         Self::BackgroundDrawings,
         Self::BackgroundPhoto,
+        Self::Annotation,
     ];
 
     /// Layer name in DXF.
@@ -187,6 +190,7 @@ impl Layer {
             Self::Lidar => "OHL_LIDAR",
             Self::BackgroundDrawings => "OHL_BACKGROUND_DRAWINGS",
             Self::BackgroundPhoto => "OHL_BACKGROUND_PHOTO",
+            Self::Annotation => "OHL_ANNOTATION",
         }
     }
 
@@ -221,6 +225,7 @@ impl Layer {
             Self::Isoclearance => Color(0x2a, 0x9d, 0x8f),
             Self::Markers => Color(0xdd, 0x00, 0x00),
             Self::Match => Color(0x00, 0x66, 0xcc),
+            Self::Annotation => crate::annotation::COLOR,
         }
     }
 }

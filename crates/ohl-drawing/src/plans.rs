@@ -845,6 +845,7 @@ pub fn phase_plan_of(ds: &[&RouteDrawing], o: &Options, page: &Page) -> Vec<Shee
             page: page.clone(),
             drawing,
             warnings,
+            place: None,
         });
     }
     out
@@ -1323,6 +1324,7 @@ pub fn map_plan(d: &RouteDrawing, o: &Options, page: &Page, m: &MapPlan) -> Vec<
             page: page.clone(),
             drawing,
             warnings,
+            place: None,
         });
     }
     out

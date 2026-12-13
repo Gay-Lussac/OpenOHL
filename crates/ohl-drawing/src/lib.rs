@@ -48,6 +48,7 @@ use ohl_line::solve::SectionShape;
 use ohl_line::{AlignmentView, Line, Point, Station};
 use ohl_terrain::Terrain;
 
+pub mod annotation;
 pub mod background;
 pub mod curves;
 pub mod dxf;
@@ -66,6 +67,8 @@ pub mod style;
 mod table;
 pub mod template;
 
+#[cfg(test)]
+mod annotation_tests;
 #[cfg(test)]
 mod background_tests;
 #[cfg(test)]
@@ -174,6 +177,9 @@ pub struct Options {
     /// The project's orthophotos under the key map switched on or off
     /// (none: the template's `[key_map] orthophoto`).
     pub key_map_photo: Option<bool>,
+    /// The annotations drawn by hand on the sheets (every route's: each
+    /// sheet draws its route's, [`annotation`]).
+    pub annotations: Arc<Vec<annotation::SheetAnnotation>>,
 }
 
 impl Options {
@@ -507,6 +513,7 @@ impl Default for Options {
             background_dpi: None,
             key_map_drawings: None,
             key_map_photo: None,
+            annotations: Arc::new(Vec::new()),
         }
     }
 }
