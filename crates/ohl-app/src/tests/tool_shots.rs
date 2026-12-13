@@ -375,6 +375,33 @@ const SHOTS: &[Shot] = &[
             }
         },
     },
+    Shot {
+        name: "edit-lidar-points-clean",
+        title: "Edit LiDAR points",
+        open: |h| {
+            // The tool taken, no area drawn; duplicates planted in the
+            // cloud found by the Clean section.
+            h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+            h.run();
+            let r = h.state_mut().ready().unwrap();
+            let w = r.lidar_window.as_mut().unwrap();
+            w.drawing = None;
+            w.clean.start(&r.model).unwrap();
+            let t = std::time::Instant::now();
+            while h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .lidar_window
+                .as_ref()
+                .is_some_and(|w| w.clean.search.is_some())
+            {
+                assert!(t.elapsed() < std::time::Duration::from_secs(60));
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                h.run_steps(1);
+            }
+        },
+    },
 ];
 
 /// Attachment point `label` of structure `structure`.
@@ -433,6 +460,12 @@ fn tool_windows_rendered_for_review() {
             // A cloud of 60 × 60 points around the line's origin.
             "edit-lidar-points" => {
                 let (file, _) = crate::lidar_tests::project_with_cloud(&name, 60);
+                crate::lidar_tests::load(&file)
+            }
+            // The same with duplicates planted.
+            "edit-lidar-points-clean" => {
+                let (file, _) = crate::lidar_tests::project_with_cloud(&name, 60);
+                crate::lidar_window_tests::plant_duplicates(&file);
                 crate::lidar_tests::load(&file)
             }
             // Joint L10B of type-02 an attach joint (only attach joints

@@ -506,6 +506,140 @@ cut every 5 × 10⁶ points — into several actions, each its own undo step;
 the split must be ticked before Apply. A Stop during the split keeps the
 actions already applied (said), the one under way changes nothing.
 
+### Duplicate points
+
+The **Clean** section of the LiDAR editing window
+([Clean: duplicate points](../user-guide/tools-terrain.md#clean-duplicate-points))
+and `ohl pointcloud dedup` find duplicate points over the whole cloud
+(decided 2026-12-08: duplicates within 5 mm, the first imported kept,
+same-place points of another class reported only). Withheld points are
+not looked at: they are already gone for every view and check.
+
+**Three kinds, decided exactly.** Each point is decided from its stored
+integer coordinates (on the cloud's scale, 1 mm by default) and its
+stored class:
+
+- **Exact**: two or more points of one class at the same stored
+  coordinates. Of each such place one point is kept; the others are the
+  *copies* the action withholds. Counted: the copies (the point kept
+  not).
+- **Same place, another class**: points at the same stored coordinates
+  as a point of another class. Every such point is counted, in its
+  class.
+- **Near**: points of one class whose distance in 3D from another,
+  √(Δx² + Δy² + Δz²), is at most 5 mm (both ends included), not at the
+  same place. Every such point is counted once, in its class, however
+  many points it is near. On the 1 mm scale the test is on whole numbers
+  (Δx² + Δy² + Δz² ≤ 25), so no rounding decides it.
+
+**Which point is kept, and why.** The first imported. The store keeps a
+block's points sorted by plan position; since 2026-12-13 an import puts
+the points already stored before the new ones and sorts *stably*, so
+points at one place keep the order they were imported in (a file's
+points in the file's order). The first of a place in its block is
+therefore the first imported, and that one is kept: a later survey
+repeating a point does not replace the one the project was designed
+with. Blocks written before 2026-12-13 keep an order that is fixed but
+not the import's (the sort did not keep the order of points at one
+place): there the first in the block is kept all the same — a fixed,
+repeatable choice, but not necessarily the first imported. The copies
+of a place may differ from the point kept in intensity or return
+number; only the coordinates and the class make a duplicate.
+
+**Only reported, and why that is the safe side.** Points at one place
+with different classes are one surface point classified twice (e.g. by
+two flight strips); which class is right is not for a rule to decide,
+and withholding either could take a vegetation or a building point out
+of a clearance check. Near points of one class are, in a survey of
+overlapping flight strips, real measurements of the same surface a few
+millimetres apart; withholding them would thin the cloud where it is
+densest and change nothing a check needs. Keeping both is never less
+safe: a check reads every point, and a point counted twice cannot make a
+clearance larger.
+
+**How they are found.** Chunk by chunk (all classes of a chunk read
+together), so the memory is one batch of chunks (about 10⁶ points, or
+one chunk when larger), never the whole cloud:
+
+1. Each point gets a plan **cell** of side *t* + 1 units (*t* = 5 units
+   for 5 mm on the 1 mm scale): two points within 5 mm lie in the same
+   or in neighbouring cells.
+2. The chunk's points are sorted by cell, height, position, class and
+   index. Points at one place are then next to each other: runs of the
+   same coordinates give the exact copies (same class; the lowest index,
+   the first imported, kept) and the places shared by two classes.
+3. Each cell is compared with itself and with its neighbours after it
+   (above, and the three to the right), each pair of cells once; within
+   a pair, only points within 5 mm in height are compared (both sorted
+   by height). A pair of one class within 5 mm, not at the same place,
+   marks both points near.
+4. **Chunk borders.** The points within 5 mm of their chunk's edge are
+   kept aside with whether they are near already (about 4 × 5 mm / 64 m
+   of the points, 0.03 %). When every chunk is done they are compared the
+   same way, only pairs from different chunks counting: a point near one
+   across the border, not yet near in its own chunk, is counted then. A
+   pair across a corner (diagonal chunks) is found the same way. Two
+   points at one place always lie in one chunk.
+
+Chunks are decided in parallel (up to 8 cores) and merged in chunk
+order: the result is the same every time. Tests plant duplicates of
+each kind inside chunks, across a chunk's edge and its corner, and
+compare a dense cloud of 2 200 points in 36 chunks with a comparison of
+every pair.
+
+**Examples to check by hand.** Up to ten pairs per kind and class are
+kept, in chunk order, each with its distance; the window's ⤴ selects
+both points and brings the 3D view within 3 m of them. Withholding is
+then one action, one undo step (split by area above 5 × 10⁶ points as a
+selection is: [Selecting LiDAR points](#selecting-lidar-points)); the
+withheld copies stay in the project, restorable.
+
+**What is approximate.** Nothing: the decision is exact on the stored
+coordinates. Points that were different in the files but round to the
+same millimetre on import are exact duplicates here (the scale is the
+cloud's resolution).
+
+### Overlapping tiles at import
+
+Files added to a cloud that already holds points
+([Files over points already stored](../user-guide/lidar-points.md#files-over-points-already-stored)):
+
+- **The footprint** of a file is the rectangle of its header's bounds
+  (the lowest and highest x and y the LAS header gives for its points),
+  its corners converted with the points when the files are in another
+  coordinate system (the edges straight between them). A point on a
+  footprint's edge is inside it (as for an area:
+  [Selecting LiDAR points](#selecting-lidar-points)).
+- **Counted before the choice**: the stored points inside the
+  footprints, per class (blocks wholly inside counted from their stored
+  counts), and — reading only the files whose footprint holds stored
+  points — their points already stored exactly (same coordinates on the
+  cloud's scale, same class). Points repeated within the new files are
+  not counted there.
+- **Add all** (the default): every point added; where flight strips
+  overlap both sets stay (real data, as near duplicates are).
+- **Skip duplicates**: a new point at the same stored coordinates as a
+  point of its class already in the cloud — stored before, or from an
+  earlier file of the same import — is not added; the stored one, the
+  first imported, stays (the rule of exact duplicates above). Points
+  repeated within one file are added; *Find duplicates* finds them.
+- **Replace the area**: before any point is added, the stored points
+  inside the footprints are withheld (in bands of chunk columns of about
+  10⁶ points), then every new point is added. The withheld points stay
+  in the project and are restored with the LiDAR editing window's
+  *restore withheld*. An import is not an undo step of the project's log,
+  so Edit › Undo does not restore them.
+
+**NOT ON THE SAFE SIDE (replace the area).** What is left out: every
+stored point inside a file's rectangle, also where the new file has no
+point (a tile cut along a boundary, a gap in its survey). Why it can be
+unsafe: a tree or a building measured only by the old survey goes from
+every check there, so a clearance can come out larger than it is. What
+makes it safe: files covering their rectangles (a regular tiling); the
+import says how many points it withheld, every check says how many
+withheld points it left out, and *restore withheld* over the area
+brings them back. Add all or skip duplicates withhold nothing.
+
 ### LAS export
 
 Points are written as LAS 1.4 point format 6 (classes 0–255; LAZ when

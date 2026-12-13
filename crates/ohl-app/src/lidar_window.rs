@@ -788,6 +788,7 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
             egui::CollapsingHeader::new("Clean")
                 .id_salt("lidar-clean")
                 .default_open(w.clean.found.is_some() || w.clean.search.is_some())
+                .open(std::mem::take(&mut w.clean.reveal).then_some(true))
                 .show(ui, |ui| {
                     if let Some(a) = crate::lidar_clean::ui(ui, &mut w.clean, model, read_only.is_none() && cloud.is_ok()) {
                         asked = Some(a);

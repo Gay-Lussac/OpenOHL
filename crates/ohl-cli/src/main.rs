@@ -1839,7 +1839,7 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                                 ohl_pointcloud::overlap::Overlap::SkipDuplicates =>
                                     "points already stored exactly are not added",
                                 ohl_pointcloud::overlap::Overlap::Replace =>
-                                    "they are withheld first (restorable), then every point added",
+                                    "they are withheld first (restorable), then every point added (NOT ON THE SAFE SIDE where a file does not cover its rectangle: old points there go from every check)",
                             }
                         );
                     }

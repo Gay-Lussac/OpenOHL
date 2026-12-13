@@ -8,6 +8,56 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: duplicate LiDAR points and overlapping tiles at import, O41 phase 3)
+
+Roadmap O41 phase 3, from the plan validated by **Decision
+(2026-12-08):** "as recommended" — 3. "duplicates within 5 mm, the first
+imported kept, same-place points of another class reported only" — and
+asked 2026-11-14: "also a duplicate detection then I'll validate it
+before moving forward with it". No core change: the point store
+(`ohl-pointcloud`, modules `dedup` and `overlap`), the desktop app and
+the command line. *Built (2026-12-13)*
+([user guide](../user-guide/tools-terrain.md#clean-duplicate-points),
+[import](../user-guide/lidar-points.md#files-over-points-already-stored),
+[theory](../theory/terrain.md#duplicate-points)):
+
+- **Duplicates (C1)**, found over the whole cloud chunk by chunk:
+  *exact* (same stored coordinates and class) — the first imported
+  point of each place kept, the copies offered for withholding; *same
+  place, another class* and *near* (same class within 5 mm in 3D, not
+  at the same place) reported only. Points within 5 mm of a chunk's
+  edge are compared with the neighbouring chunks', so a pair across a
+  border is found as one inside a chunk. Counts per kind and class,
+  pairs to look at (⤴: both points selected, the 3D view brought to
+  them) so the result can be checked by hand first. The withhold is one
+  action, one undo step (split by area above 5 × 10⁶ points), in the
+  **Clean** section of the LiDAR editing window; `ohl pointcloud dedup
+  [--report-only]` prints the same counts and pairs.
+- **The first imported** is the point first in its block: since this
+  build an import keeps the points already stored before the new ones
+  and sorts a block's points by plan position *stably* (points at one
+  place keep their order). Blocks written by earlier builds keep an
+  order fixed but not the import's: there the first in the block is
+  kept all the same (said in the theory). No format change: the blocks
+  are written as before, only the order of points at one place is now
+  the import's.
+- **Overlapping tiles at import (C5)**: before files are imported into
+  an existing cloud, the stored points inside their footprints (header
+  bounds, converted with the points) and their points already stored
+  exactly are counted in the background and said; the choice **add
+  all** (the default, the overlap said), **skip duplicates** (a point
+  already stored exactly is not added), **replace the area** (the
+  stored points in the footprints withheld first — kept, restorable —
+  then every point added). `ohl pointcloud import --overlap
+  add|skip-duplicates|replace`.
+
+Phase 2's questions 12–14, answered: taken as recommended under the
+standing go-ahead — **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": 12. the top view stays at the
+camera's limit in perspective; an orthographic tick comes later. 13. The
+areas get a colour of their own in a later polish. 14. Selection types
+are saved to the project, for the whole project, with A8 in phase 4.
+
 ## 2026-12-13 (built: the LiDAR editing window, a selection as a description, O41 phase 2)
 
 Roadmap O41 phase 2, from the plan validated by **Decision

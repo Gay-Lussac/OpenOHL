@@ -50,6 +50,7 @@ or restoring withheld points. How the selection decides each point:
 | **Action** | **change class to** (the points of the new class already stay as they are), **withhold (delete)**, **crop (withhold everything else)**, **restore withheld** (the withheld points the selection holds). Default: withhold. |
 | **Preview** | Counts the points per class in the background (progress and **Stop**), says the time Apply is estimated to take and how many blocks of the cloud were read, taken whole or skipped. |
 | split into … actions | Shown above 5 × 10⁶ points: Apply then changes them as several actions, split by area, each its own undo step. Must be ticked to apply. |
+| **Clean** | Duplicate points of the whole cloud found, checked and the exact copies withheld ([below](#clean-duplicate-points)). |
 
 The buttons: **Apply** (greyed until a preview of the selection and
 action as they are; its hover says why), **Cancel**. **Escape** cancels
@@ -77,3 +78,72 @@ closes the area being drawn and never applies.
   vegetation, as-built wires) show they are out of date after an action.
 - A viewer sees the window read-only. A COPC file is read as it is:
   import it into the project first.
+
+### Clean: duplicate points
+
+![The Clean section of the LiDAR editing window: Find duplicates, the points per kind and class in a table (exact copies, same place with another class, near within 5 mm), the pairs to look at each with its go-to button, and Withhold the exact copies](../images/tools/tool-edit-lidar-points-clean.png)
+
+**What it is for.** Finding duplicate points in the whole cloud — after
+importing overlapping flight strips or tiles twice — checking them by
+hand, and then withholding the exact copies. Decided 2026-12-08: within
+5 mm, the first imported point kept, points at one place with another
+class only reported. How they are found:
+[Duplicate points](../theory/terrain.md#duplicate-points).
+
+**How to use it.**
+
+1. Open **Clean** at the bottom of the window (the tool *Edit LiDAR
+   points*, as above).
+2. **Find duplicates**: every point of the cloud is read in the
+   background, with progress and **Stop**; nothing is changed. The time
+   it takes is shown beside the button.
+3. Read the table and look at some pairs (**⤴**, below).
+4. **Withhold the … exact copies**: one action, one undo step. From 10⁵
+   points on it runs in the background with progress and Stop.
+5. **Find duplicates** again: no exact copy is left; the other kinds
+   stay as they were.
+
+| Field | What it does |
+|---|---|
+| **Find duplicates** | Reads the whole cloud (withheld points not) and counts the duplicates per kind and class. Beside it: the cloud's points and the time estimated. While it runs: its progress and **Stop** (nothing found, nothing changed). |
+| *… points looked at in …* | The points read, the time it took, the chunks, and how many points near a chunk's edge were compared across it. *Out of date* once the cloud's points change (an action, an undo): Find again. |
+| **class** | Each class holding a duplicate, with its name in the class scheme; **all** at the bottom. |
+| **exact copies** | Points of the class at the same stored coordinates as another of the class, the first imported of each place not counted (it is kept). These are withheld by the button below. |
+| **same place, another class** | Points at the same stored coordinates as a point of another class. Reported only. |
+| **near, within 5 mm** | Points of the class within 5 mm (in 3D) of another of the class, not at the same place. Reported only. |
+| **Pairs to look at** | Up to ten pairs per kind and class: the kind, the classes, the distance in mm and where. **⤴** selects both points and brings the 3D view to them (3 m away). |
+| split into … actions | Shown above 5 × 10⁶ copies: they are then withheld as several actions, split by area, each its own undo step. Must be ticked. |
+| **Withhold the … exact copies** | Withholds the copies (kept in the project, gone for every view and check): one action, one undo step. Its time beside it. Greyed with no copies, a result out of date, or a read-only project. |
+
+**How to check the result by hand** (before withholding):
+
+1. In the table, note the classes with exact copies.
+2. Click **⤴** on an *exact duplicates* pair: both points are selected
+   and the 3D view is 3 m from them; the list says **0.0 mm apart**:
+   the two lie at one place, drawn as one.
+3. Click **⤴** on a *near* pair: two points of one class, a few
+   millimetres apart (the distance in the list). Overlapping flight
+   strips give many such pairs: they stay.
+4. Click **⤴** on a *same place, another class* pair: one place, two
+   classes. Decide which class is right and change the other with the
+   selection above, or leave both.
+5. Optionally: `ohl pointcloud dedup project.ohl --report-only` prints
+   the same counts and pairs.
+
+**Good to know.**
+
+- **The first imported is kept**: of points at one place, the one
+  imported first stays; a later survey repeating a point does not
+  replace it. In clouds imported before 2026-12-13 the point kept is the
+  first in its block, fixed but not necessarily the first imported (the
+  theory says why).
+- **Only exact copies are withheld.** Points at one place with another
+  class, and near points, are left for you to decide: overlapping
+  flight strips are real data.
+- **Withheld, not deleted**: Edit › Undo, or the action *restore
+  withheld*, brings them back; every check says how many withheld points
+  it left out.
+- About 0.2 s for 4 × 10⁶ points (measured; the first search after
+  opening the project about 1 s, the file being read from disk). The
+  memory is that of about 10⁶ points at a time, whatever the cloud's
+  size.

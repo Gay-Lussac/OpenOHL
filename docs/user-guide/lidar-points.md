@@ -36,6 +36,7 @@ window, top to bottom:
 | **Class scheme (.ohlc)**, **Choose…**, **From a plugin** (a new cloud) | — | the scheme you use (Class colours) if it is a file, else *ASPRS (default)* | — | The names, roles and colours of the classes, kept with the cloud. A scheme that cannot be read never stops the import: the standard classes are used and the result says so. [Class schemes](terrain.md#class-schemes-ohlc) |
 | *Files in another coordinate system are converted into the project's.* | — | — | — | A line saying so (since 2026-12-08 there is no tick: **Decision (2026-12-08):** "It should be converted to the current system if coordinates are detected from another system"). A file in another plan system is converted into the project's while it is read — exact to the millimetre within one datum, else through the systems' Helmert parameters —, the result saying from which to which and the largest shift; refused only where no conversion is defined. Heights in another height system are refused (below). About 1 µs more a point. [Theory](../theory/terrain.md#the-files-coordinate-systems) |
 | *⚠ …* (an existing cloud) | — | — | — | What earlier imports into this cloud warned about (its notes: a coordinate system not given, taken as the project's). |
+| *Overlap: …*, **add all** / **skip duplicates** / **replace the area** (an existing cloud) | — | add all | — | Shown when the files overlap points of the cloud: what they overlap, and what the import does there ([below](#files-over-points-already-stored)). |
 | **Import** | — | — | — | Starts the import in the background (greyed out without files or a name). |
 
 The import runs in a progress window (*Importing n files into "name"*):
@@ -81,6 +82,30 @@ Each point keeps its coordinates on the cloud's scale (0.001 m), its
 class, intensity and returns. A point's class
 decides what it is for the checks through its **roles** in the class
 scheme: ground, vegetation, building…
+
+### Files over points already stored
+
+When files go into an existing point cloud, the window counts in the
+background what they overlap (*counting the points the files overlap…*),
+from the files' headers and the cloud: nothing is read twice at import.
+Where they overlap nothing it says *The files overlap no point of this
+cloud.*; else:
+
+| Control | Default | What it does, and what changes |
+|---|---|---|
+| *Overlap: n of the files (m points) lie over k points of this cloud (per class); d of their points are already stored exactly (per class).* | — | What the files overlap: the stored points inside their footprints (each file's rectangle from its header, converted with the points), and the files' points at the same coordinates and class as a stored point (only the overlapping files are read for this). |
+| **add all** | ticked | Every point added. Where flight strips overlap, both sets stay (real data). |
+| **skip duplicates** | — | A point already stored exactly (same coordinates on the cloud's 1 mm scale, same class) is not added: the stored one, the first imported, stays. The others are added. |
+| **replace the area** | — | The stored points inside the files' footprints are withheld first (kept in the project, gone for every view and check), then every point added. NOT ON THE SAFE SIDE where a file does not cover its rectangle: old points there go from every check — the import says how many it withheld, and *restore withheld* in [Edit LiDAR points](tools-terrain.md#edit-lidar-points) brings them back. |
+
+When done, the import adds *n points already stored exactly not added*
+or *n stored points in the files' footprints withheld* to what it says.
+An import is not an undo step: points it withheld are restored with the
+LiDAR editing window, not with Edit › Undo. On the command line:
+`ohl pointcloud import TILES --into project.ohl --overlap
+add|skip-duplicates|replace` (default `add`) says the overlap before and
+what it skipped or withheld after. How the footprints and the
+duplicates are decided: [Overlapping tiles at import](../theory/terrain.md#overlapping-tiles-at-import).
 
 ## Export LAS/LAZ
 

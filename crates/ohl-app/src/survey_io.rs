@@ -224,7 +224,7 @@ fn overlap_ui(ui: &mut egui::Ui, d: &mut ImportDialog, file: &Path) {
         ui.radio_value(&mut d.overlap, Overlap::SkipDuplicates, Overlap::SkipDuplicates.name())
             .on_hover_text(format!("a point already stored exactly (coordinates and class) is not added: {dups} points; the stored one, the first imported, kept"));
         ui.radio_value(&mut d.overlap, Overlap::Replace, Overlap::Replace.name())
-            .on_hover_text(format!("the {stored} stored points in the files' footprints are withheld first (kept in the project, restorable: Edit LiDAR points › restore withheld), then every point added"));
+            .on_hover_text(format!("the {stored} stored points in the files' footprints are withheld first (kept in the project, restorable: Edit LiDAR points › restore withheld), then every point added. NOT ON THE SAFE SIDE where a file does not cover its rectangle: the old points there go from every check (each check says how many withheld points it left out); safe for files covering their rectangles"));
     });
 }
 #[derive(Debug, Clone, PartialEq)]

@@ -1650,7 +1650,8 @@ development, not approved yet** (the deletion as *withheld*, actions on
 many points as one undo step, the 10⁶-point limit lifted; see *Built*
 below); **phase 2 built 2026-12-13, in active development, not approved
 yet** (the LiDAR editing window, the selection as a description);
-phases 3–5 to build. Every tool is a selection, then an action. The selection is a
+**phase 3 built 2026-12-13, in active development, not approved yet**
+(duplicate points, overlapping tiles at import); phases 4–5 to build. Every tool is a selection, then an action. The selection is a
 description (areas, a height band, classes, a corridor, combined) that
 reaches every point of the cloud inside it, not only those drawn; the
 action is previewed (counts per class, the time) and applied as one undo
@@ -1738,22 +1739,63 @@ step in the background with progress and Stop; above 5 × 10⁶ points it
 is offered split by area into several actions (each its own undo step).
 Joined to a server, the wait for the answer grows with the estimate.
 
+**Built (2026-12-13), phase 3, in active development, not approved yet**
+([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-terrain.md#clean-duplicate-points),
+[import](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/lidar-points.md#files-over-points-already-stored),
+[theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/terrain.md#duplicate-points),
+[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)):
+C1 duplicates (`ohl_pointcloud::dedup`) found over the whole cloud chunk
+by chunk — exact (same stored coordinates and class: the first imported
+kept, the copies offered for withholding), same place with another class
+and near within 5 mm of one class (reported only); points within 5 mm of
+a chunk's edge compared with the neighbouring chunks'; counts per kind
+and class, pairs to look at (⤴ selects both, the 3D view brought to
+them). The LiDAR editing window's **Clean** section: Find duplicates in
+the background (progress, Stop), Withhold the exact copies as one undo
+step (split by area above 5 × 10⁶). `ohl pointcloud dedup
+[--report-only]`. "First imported": imports now keep stored points
+before new ones and sort stably (blocks from earlier builds: the first
+in the block, said). C5 (`ohl_pointcloud::overlap`): files added to a
+cloud over stored points — the stored points in their footprints and
+their points already stored exactly counted before; add all (default) /
+skip duplicates / replace the area (stored points in the footprints
+withheld, restorable; NOT ON THE SAFE SIDE where a file does not cover
+its rectangle, explained); `ohl pointcloud import --overlap`. No format
+change.
+
+> **Questions (2026-12-13, phase 3):** 15. *Replace the area* withholds
+> the stored points in each file's header rectangle, also where the file
+> has no point (a tile cut along a boundary). Use the files' covered
+> area instead (cells of e.g. 1 m holding a new point)? Recommended:
+> keep the rectangle now (said NOT ON THE SAFE SIDE, counted, restorable),
+> the covered cells as an option with C4 (coverage gaps) in phase 5.
+> 16. Points withheld by an import are not an undo step (an import never
+> was). Recommended: keep; the restore action brings them back; an
+> import as an undo step would mean logging whole tiles (no unnecessary
+> copies). 17. Duplicates of another class: also offer "keep the class
+> of the first imported, withhold the other" as an action? Recommended:
+> no, reported only as decided; the selection's class change handles a
+> case the user has checked.
+
+Questions (phase 2), answered: taken as recommended under the standing
+go-ahead — **Decision (2026-12-06):** "Unless it's very critical go
+ahead with recommendations" (12: the top view stays at the camera's
+limit in perspective, an orthographic tick later; 13: the areas get a
+colour of their own in a later polish; 14: selection types saved to the
+project with A8 in phase 4, for the whole project).
+
 **Next, in order** (the plan's phases; each its own part):
-1. Phase 3 (M): C1 duplicates (exact; same place, another class reported
-   only; near within 5 mm reported only; the first imported kept) and C5
-   overlapping tiles at import (add all, skip duplicates, replace the
-   area).
-2. *Purge withheld points* (S–M): removes them for good, once confirmed;
+1. *Purge withheld points* (S–M): removes them for good, once confirmed;
    the log entries that withheld them can then no longer be undone (said
    before).
-3. Phase 4 (M): A2 an area from a DXF polyline, GeoJSON or shapefile
+2. Phase 4 (M): A2 an area from a DXF polyline, GeoJSON or shapefile
    polygon; A3 a corridor from the alignments or the conductors; A6 box
    and lasso reaching every point; A8 saved selections for the whole
    project; B4 export to LAS/LAZ; B5 shift heights; B6 count and report.
-4. Phase 5 (M): C2 isolated points to a noise class (the criterion from
+3. Phase 5 (M): C2 isolated points to a noise class (the criterion from
    its primary source), C3 points below the ground, C4 coverage gaps
-   along the corridor; `ohl pointcloud select | delete | crop | dedup |
-   report` with the selection as a small file.
+   along the corridor; `ohl pointcloud select | delete | crop | report`
+   with the selection as a small file (`dedup` built in phase 3).
 
 Questions (phase 1), answered: taken as recommended under the standing
 go-ahead — **Decision (2026-12-06):** "Unless it's very critical go

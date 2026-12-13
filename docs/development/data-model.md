@@ -4349,7 +4349,11 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   block per chunk (`cx`, `cy`) and class; `z0` its lowest point (scale
   units); `xyz`, `intensity`, `returns` columns encoded by
   `ohl_pointcloud::codec` (integers relative to the chunk, byte planes
-  shuffled, zstd). `pointcloud_lod`: the block's points of levels 1 to 3
+  shuffled, zstd); a block's points sorted by (x, y), points at one
+  place in the order they were imported (since 2026-12-13, O41 phase 3:
+  the first imported first, the one duplicate removal keeps; no format
+  change — blocks written before keep their order, read as before).
+  `pointcloud_lod`: the block's points of levels 1 to 3
   (about a 4th, 16th, 64th) and `z1`, its highest point.
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first
   point withheld, so files without it read as before and the schema
