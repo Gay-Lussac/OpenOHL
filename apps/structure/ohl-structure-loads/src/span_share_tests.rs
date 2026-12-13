@@ -422,8 +422,11 @@ fn the_pull_quantities_round_trip_through_csv_and_json() {
     let read = PlacedValues::parse(&old_text).unwrap();
     assert_eq!(read.values.get("calm", "A1", &[1], BL), None);
     assert_eq!(read.values.get("calm", "A1", &[1], L), Some(0.0));
-    // (Version 11 is read since 2026-11-16: the next one is the newer.)
-    let newer = text.replace("\"version\": 6", "\"version\": 12");
+    // The next version after the one written is the newer.
+    let newer = text.replace(
+        "\"version\": 6",
+        &format!("\"version\": {}", LINE_VALUES_FILE_VERSION + 1),
+    );
     assert!(PlacedValues::parse(&newer).unwrap_err().contains("newer"));
     // The calculation level per case (version 10): written only when a
     // case is not rigid; a file without them, every case rigid.
@@ -618,6 +621,9 @@ fn the_file_is_version_7_only_with_parts_per_set() {
     });
     assert_eq!(other.at_needed_version().version, 7);
     // A newer file is refused.
-    let newer = text.replace("\"version\": 7", "\"version\": 12");
+    let newer = text.replace(
+        "\"version\": 7",
+        &format!("\"version\": {}", LINE_VALUES_FILE_VERSION + 1),
+    );
     assert!(PlacedValues::parse(&newer).unwrap_err().contains("newer"));
 }

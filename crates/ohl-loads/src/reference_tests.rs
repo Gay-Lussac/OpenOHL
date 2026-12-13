@@ -508,7 +508,9 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 
 /// The part pinned (see above). Renewed when the insulators gained the kind
 /// of their ratings (2026-12-08) and when the structure types gained their
-/// crossing bolts (2026-12-10, structure file version 39): the types are
-/// hashed field by field, so a state stored before has another part and is
-/// solved again once (the safe side).
-const PINNED_BEFORE: &str = "9e4f1bbc3c751a0df7bfbeb7f50a3588";
+/// crossing bolts (2026-12-10, structure file version 39) and their leg
+/// extensions (2026-12-13, structure file version 40; with the types'
+/// empty `leg_extensions` left out of their text, the part of before came
+/// out, checked): the types are hashed field by field, so a state stored
+/// before has another part and is solved again once (the safe side).
+const PINNED_BEFORE: &str = "86f15668b846db9910463706a10c97b4";
