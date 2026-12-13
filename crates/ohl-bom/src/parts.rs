@@ -59,7 +59,7 @@
 //! ([`PartsBill::for_structures`]). Written as CSV ([`PartsBill::rows_csv`],
 //! [`PartsBill::totals_csv`]), as a text table ([`PartsBill::text`]) or
 //! as the exchange file ([`PartsBill::exchange`], JSON, format
-//! `ohl-parts-bill` version 1) an ERP connection could read.
+//! `ohl-parts-bill` version 2) an ERP connection could read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -84,8 +84,10 @@ pub const PARTS_FILE_VERSION: u32 = 1;
 /// The format id of the exchange file ([`PartsBill::exchange`]).
 pub const EXCHANGE_FORMAT: &str = "ohl-parts-bill";
 
-/// The version of the exchange file.
-pub const EXCHANGE_VERSION: u32 = 1;
+/// The version of the exchange file: 2 since the comparison with another
+/// line (`compared`, roadmap O31 part 2); a file without one holds what
+/// version 1 held.
+pub const EXCHANGE_VERSION: u32 = 2;
 
 /// What a part not in the library is described as in the bill.
 pub const NOT_IN_LIBRARY: &str = "NOT IN THE PARTS LIBRARY";
@@ -648,6 +650,10 @@ pub struct PartRow {
     /// The part is not in the library.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub missing: bool,
+    /// The source without its count (`insulator I`): what the comparison
+    /// of two lines matches a structure's rows by ([`crate::parts_status`]).
+    #[serde(skip)]
+    pub source_key: String,
 }
 
 /// One part added up over the structures of the bill.
@@ -705,7 +711,7 @@ pub struct PartsBill {
     pub key_names: Vec<String>,
     /// Every part's keys (for the totals of a part of a part filtered).
     #[serde(skip)]
-    keys: BTreeMap<String, BTreeMap<String, String>>,
+    pub(crate) keys: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// The bill of parts of `line` (its typed structures resolved, as for
@@ -737,7 +743,8 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
             structure: Some(sp.structure.clone()),
             text,
         };
-        let mut lists: Vec<(String, &[Item], f64)> = Vec::new();
+        // (source, its key without the count, items, how many).
+        let mut lists: Vec<(String, String, &[Item], f64)> = Vec::new();
         match &sp.structure_type {
             None => notes.push(note(format!(
                 "{}: no structure type (given by its attachments): its body not counted",
@@ -745,7 +752,10 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
             ))),
             Some(t) => {
                 match library.types.get(&(t.clone(), None)) {
-                    Some((tp, _)) => lists.push((type_source(t, None), &tp.items, 1.0)),
+                    Some((tp, _)) => {
+                        let source = type_source(t, None);
+                        lists.push((source.clone(), source, &tp.items, 1.0));
+                    }
                     None => notes.push(note(format!(
                         "{}: structure type {t} not in the parts library: its body not counted",
                         sp.structure
@@ -754,7 +764,8 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                 if let Some(e) = &sp.extension {
                     match library.types.get(&(t.clone(), Some(e.clone()))) {
                         Some((tp, _)) => {
-                            lists.push((type_source(t, Some(e)), &tp.items, 1.0));
+                            let source = type_source(t, Some(e));
+                            lists.push((source.clone(), source, &tp.items, 1.0));
                         }
                         None => {
                             if said_extension.insert((t.clone(), e.clone())) {
@@ -775,6 +786,7 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
             match library.insulators.get(&ins.id) {
                 Some((ip, _)) => lists.push((
                     format!("insulator {} × {}", ins.id, ins.count),
+                    format!("insulator {}", ins.id),
                     &ip.items,
                     ins.count as f64,
                 )),
@@ -791,7 +803,7 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                 }
             }
         }
-        for (source, items, factor) in lists {
+        for (source, source_key, items, factor) in lists {
             let mut expanded = Vec::new();
             library.expand(items, factor, &mut Vec::new(), &mut expanded);
             for x in expanded {
@@ -817,6 +829,7 @@ pub fn parts_bill(line: &Line, library: &PartsLibrary) -> PartsBill {
                     quantity: x.quantity,
                     mass_kg: part.and_then(|p| p.mass_kg).map(|m| m * x.quantity),
                     missing: x.missing,
+                    source_key: source_key.clone(),
                 });
             }
         }
@@ -1042,10 +1055,20 @@ part,description,unit,quantity,mass_kg,missing";
         }
     }
 
-    /// The exchange file (format `ohl-parts-bill` version 1): the bill's
+    /// The exchange file (format `ohl-parts-bill` version 2): the bill's
     /// scope, the line and library it is made from, its totals, rows and
     /// notes — what an ERP connection reads (as JSON).
     pub fn exchange(&self) -> Exchange<'_> {
+        self.exchange_with(None)
+    }
+
+    /// [`PartsBill::exchange`] with the comparison `compared` of this
+    /// line with another (each structure's status, each part's action,
+    /// totals per action: [`crate::parts_status`]).
+    pub fn exchange_with<'a>(
+        &'a self,
+        compared: Option<&'a crate::parts_status::DifferenceBill>,
+    ) -> Exchange<'a> {
         let (mass_kg, without) = self.mass();
         Exchange {
             format: EXCHANGE_FORMAT,
@@ -1058,6 +1081,7 @@ part,description,unit,quantity,mass_kg,missing";
             totals: &self.totals,
             rows: &self.rows,
             notes: &self.notes,
+            compared: compared.map(crate::parts_status::DifferenceBill::exchange),
         }
     }
 
@@ -1133,6 +1157,9 @@ pub struct Exchange<'a> {
     pub rows: &'a [PartRow],
     /// What was not counted and why.
     pub notes: &'a [Note],
+    /// The comparison with another line (version 2; none: not compared).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compared: Option<crate::parts_status::ComparedExchange<'a>>,
 }
 
 #[cfg(test)]

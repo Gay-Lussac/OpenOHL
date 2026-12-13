@@ -42,11 +42,14 @@
 //! [`parts`] reads the parts library (`.ohlparts`: parts, assemblies and
 //! what structure types and insulator assemblies are built from) and
 //! makes the bill of parts of a line, per structure and per route (roadmap
-//! O31, 2026-12-13).
+//! O31, 2026-12-13); [`parts_status`] compares two lines' bills: each
+//! structure's status and what is ordered, dismantled, re-used or kept
+//! (O31 part 2).
 
 pub mod cost;
 pub mod drums;
 pub mod parts;
+pub mod parts_status;
 pub mod structure;
 
 use std::collections::{BTreeMap, BTreeSet};
