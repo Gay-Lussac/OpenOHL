@@ -1220,26 +1220,88 @@ STATION[:TYPE]`: stations (as shown along the route) where a structure must
 stand besides the alignment points, of a type or any; the rest placed
 between.
 
-Left for part 2 (in this order; the obstacles, allowable spans and pins
-built above):
-4. **A report of what governed** each span and structure (case,
-   obstacle and rule, swing, uplift, allowable span) in the window and
-   as `ohl spot --report FILE`.
-5. **The time of a run estimated before Run** and progress with Stop
-   during it (part 1 question d): the states, the rounds and the
-   obstacles' reading.
+*Part 2, piece 4 built (2026-12-13), in active development, not approved
+yet* ([user guide](docs/user-guide/spotting.md#what-governed),
+[theory](docs/theory/spotting.md#what-governed)): **a report of what
+governed** — every structure and span of the proposal with every limit it
+was checked against (allowable wind and weight spans, least weight span,
+uplift, string swing, ground clearance, each obstacle's rule), its value,
+the limit, the condition and the share used, the one used most named:
+Spot structures' columns *structure governed by* and *span governed by*
+(every limit on hover) and *Save the report (CSV)…*; `ohl spot` prints the
+two columns and writes the CSV with `--report FILE` (the run's summary and
+every note with it).
 
-Left for part 3: extra-cost zones (a price per structure within an
-area); constraints from drawings (areas where none may stand, from a
-layer) and the structures' sites kept off the obstacles (said NOT ON THE
-SAFE SIDE now); terrain slope at a site (a limit per type); tension
-sections broken at dead-ends with their own tensions (the rounds iterate
-one section now); other lines' wires as targets (said NOT ON THE SAFE
-SIDE now); the pole selector (the lightest class for each place); the
-choice of body and leg extensions (the per-leg extension needs the line
-file: a core question already asked, not built).
+*Part 2, piece 5 built (2026-12-13), in active development, not approved
+yet* ([user guide](docs/user-guide/spotting.md#the-time-of-a-run),
+[theory](docs/theory/spotting.md#the-time-before-run)): **the time of a
+run before Run** (part 1 question d) — Spot structures' footer says the
+stations and states of a round and about how long the run takes (per
+round and at most for 4 rounds with weather cases), sampled on this
+computer in the background whenever a setting, the line or the ground
+changes, corrected by the last run, with the point cloud's reading from
+the last run; during the run a bar of the round's states, the round, the
+time left and Stop; `ohl spot` prints the size and the time of a round
+before the run.
 
-Questions (part 2), each with a recommendation:
+Part 2 is built (pieces 1–5 above). Left for part 3, in this order:
+1. **Extra-cost zones**: a price per structure (or per span) within an
+   area.
+2. **Constraints from drawings and terrain slope**: areas where none may
+   stand, from a layer; the structures' sites kept off the obstacles
+   (said NOT ON THE SAFE SIDE now); the terrain slope at a site against
+   a limit per type.
+3. **Tension sections broken at dead-ends** with their own tensions (the
+   rounds iterate one section now): the ruling span of each section
+   iterated until stable.
+4. **Other lines' wires as targets** (said NOT ON THE SAFE SIDE now), and
+   a class role "passed under" for targets above the wire (question f).
+5. **The pole selector**: the lightest class for each place.
+6. **The choice of body and leg extensions** — the per-leg extension
+   needs the line file: a core question already asked, not built until
+   answered.
+7. Smaller items from the questions below: the swing with each case's
+   wind direction (i), which sets carry the spotted wire (j), the end
+   types in the window (k), `exclude_near_ends` (g) — each only when a
+   real route asks for it; the obstacles in the estimate before Run (o).
+
+Questions (part 2, pieces 4 and 5), each with a recommendation:
+- (l) The share used of the uplift limit (0) is taken against the wind
+  span: 1 − the smallest weight span over it (0 on level ground, 1 when
+  pulled up), so that it can be ranked with the other limits.
+  *Recommended: keep; the value in metres is beside it in the report.*
+- (m) *Governed by* names the limit used most, not the one that would
+  move a structure if relaxed (that needs a run per limit).
+  *Recommended: keep; a run per limit on demand later if asked.*
+- (n) The window estimates the time in the background whenever a
+  setting, the line or the ground changes (a few hundredths of a second
+  of one core; nothing while a run goes); `ohl spot` samples before every
+  run (4–6 ms on the example, at most 30 ms). *Recommended: keep.*
+- (o) The estimate is sampled without the obstacles: with a dense point
+  cloud the first one can be low (about 60 % of the run with a million
+  targets along 5 km), until a run with the same rule file corrects it
+  (said). *Recommended: keep; include the coded survey points (cheap) if
+  the first estimate misleads on real routes.*
+
+Questions (part 2, pieces 1–3), answered: taken as recommended under the
+standing go-ahead — **Decision (2026-12-06):** "Unless it's very critical
+go ahead with recommendations":
+- (h) The weight span as the wire's length between the low points (its
+  vertical load over its vertical load per metre, Method 1's
+  definition), not the horizontal distance. *Taken: keep.*
+- (i) The wind added to the angle's pull and taken on the whole wind span
+  for the swing (conservative). *Taken: keep; the case's wind direction
+  later if a real route is refused at angle points.*
+- (j) Every suspension string of a type checked with the spotted wire's
+  loads, earth wires too (said NOT ON THE SAFE SIDE; the saved line's
+  string checks are exact). *Taken: keep; which sets carry the spotted
+  wire later.*
+- (k) Pins given as stations as shown along the route; no pin of the
+  type at the route's ends. *Taken: keep; end types in the window later
+  if asked.*
+
+Questions (part 2, piece 1), answered: taken as recommended under the
+same go-ahead:
 - (e) Spot structures' *Obstacles* takes the project's first rule file
   with point rules by default; `ohl spot` reads obstacles only with
   `--rules` (without: NOT ON THE SAFE SIDE, said). *Recommended: keep
@@ -1252,7 +1314,8 @@ Questions (part 2), each with a recommendation:
   stricter). *Recommended: keep (cheap, on the safe side); use it if a
   real route is refused near the clamps.*
 
-Questions (part 1), each with a recommendation:
+Questions (part 1), answered: taken as recommended under the same
+go-ahead ((c) and (d) built in part 2):
 - (a) Uplift on by default in the window and `ohl spot` (the output
   gains a line and a note; a proposal changes only where a suspension
   structure is pulled up in the design condition). *Recommended: keep
@@ -1267,7 +1330,7 @@ Questions (part 1), each with a recommendation:
 - (d) The weather cases are refined in at most 4 rounds; a run that does
   not settle is marked NOT KEPT. *Recommended: keep 4 (2 on the
   example); say the rounds' time before Run with the estimate of part
-  2.*
+  2.* Taken: built in part 2 (piece 5).
 
 ### O34. Reports as documents
 A line summary (criteria, statistics, structures, attachment points with

@@ -48,6 +48,7 @@
 //! [`Budget`]: the run stops at its iteration or time limit, or when
 //! cancelled, and says why.
 
+pub mod governed;
 pub mod obstacles;
 pub mod route;
 pub mod spans;
@@ -318,6 +319,35 @@ impl std::fmt::Display for SpotError {
 }
 
 impl std::error::Error for SpotError {}
+
+/// How much one spotting round computes ([`Problem::size`]): the same in
+/// every round of a run (the rounds change the cases' tensions, not the
+/// stations or the candidates).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Size {
+    /// Candidate stations.
+    pub stations: usize,
+    /// States of the dynamic programme ([`Spotting::states`] of one
+    /// round).
+    pub states: u64,
+    /// Spans checked: each state's span from every candidate allowed at
+    /// its previous station.
+    pub span_checks: u64,
+}
+
+/// A spotting run under way, shared with whoever shows it (the counters
+/// only count: the run is the same with or without them).
+#[derive(Debug, Default)]
+pub struct Progress {
+    /// States of the round under way done (updated once per station).
+    pub done: std::sync::atomic::AtomicU64,
+    /// Its states in all (0: not known yet).
+    pub total: std::sync::atomic::AtomicU64,
+    /// The round under way (1: the first; 0: none started).
+    pub round: std::sync::atomic::AtomicUsize,
+    /// Obstacle points read so far (before the rounds).
+    pub read: std::sync::atomic::AtomicU64,
+}
 
 /// Exit clauses of a spotting run: 500 million states or 5 minutes.
 pub fn default_budget() -> Budget {
@@ -941,8 +971,141 @@ const NONE: u32 = u32::MAX;
 /// computation, not of the design: 1 000 km at 1 m).
 pub const MAX_STATIONS: usize = 1_000_000;
 
+impl Problem {
+    /// The stations within reach behind each station, not beyond a
+    /// required one, as [`spot`] takes them: a range of station indices
+    /// (the stations rise, so those whose span is within the limits lie
+    /// together).
+    fn reach(&self, st: &[Station]) -> Vec<std::ops::Range<usize>> {
+        let mut first = 0;
+        (0..st.len())
+            .map(|j| {
+                let from = first;
+                if st[j].required {
+                    first = j;
+                }
+                let sj = st[j].s;
+                let lo = from + st[from..j].partition_point(|x| sj - x.s > self.max_span + 1e-9);
+                let hi = from + st[from..j].partition_point(|x| sj - x.s >= self.min_span - 1e-9);
+                lo..hi.max(lo)
+            })
+            .collect()
+    }
+
+    /// How much one round of [`spot`] computes, counted without solving
+    /// (cheap: no span is checked).
+    pub fn size(&self) -> Result<Size, SpotError> {
+        self.check()?;
+        let st = self.stations()?;
+        let reach = self.reach(&st);
+        // Candidates allowed at the stations before each, summed.
+        let mut before = vec![0u64; st.len() + 1];
+        for (k, s) in st.iter().enumerate() {
+            before[k + 1] = before[k] + s.allowed.len() as u64;
+        }
+        let mut out = Size {
+            stations: st.len(),
+            ..Size::default()
+        };
+        for (j, r) in reach.iter().enumerate().skip(1) {
+            let k = st[j].allowed.len() as u64;
+            out.states += k * r.len() as u64;
+            out.span_checks += k * (before[r.end] - before[r.start]);
+        }
+        Ok(out)
+    }
+
+    /// The time one round of [`spot`] takes on this computer, s, measured
+    /// on a sample of its states spread evenly along the route (at most
+    /// `states` of them, and at most `limit` long): each state's whole
+    /// work, every span from the candidates at its previous station
+    /// checked and, where a span passes, its structure checked with every
+    /// way into it — more than the run does (it skips the ways that cannot
+    /// be cheaper), so the time is rather over than under. None: the
+    /// route has no state.
+    pub fn round_seconds(&self, states: usize, limit: Duration) -> Result<Option<f64>, SpotError> {
+        let size = self.size()?;
+        if size.states == 0 || states == 0 {
+            return Ok(None);
+        }
+        let started = std::time::Instant::now();
+        let params = self.params();
+        let ix = self.obstacle_index(&params);
+        let st = self.stations()?;
+        let reach = self.reach(&st);
+        let m = params.loads.len();
+        let mut parts: Vec<[f64; 2]> = Vec::with_capacity(m);
+        // Every `stride`th state, counted as the run counts them.
+        let stride = size.states.div_ceil(states as u64).max(1);
+        let (mut next, mut index, mut sampled) = (stride / 2, 0u64, 0u64);
+        let timed = std::time::Instant::now();
+        'stations: for j in 1..st.len() {
+            let width = st[j].allowed.len() as u64 * reach[j].len() as u64;
+            while next < index + width {
+                let w = (next - index) as usize;
+                let (a, p) = (w / reach[j].len(), w % reach[j].len());
+                let cj = st[j].allowed[a].0;
+                let i = reach[j].start + p;
+                let zj = st[j].z + self.candidates[cj].height;
+                for &(ci, limits) in &st[i].allowed {
+                    let zi = st[i].z + self.candidates[ci].height;
+                    if self
+                        .span(
+                            &params,
+                            &ix,
+                            st[i].s,
+                            zi,
+                            st[j].s,
+                            zj,
+                            Some(self.clearance),
+                            &mut parts,
+                        )
+                        .is_none()
+                    {
+                        continue;
+                    }
+                    let length = st[j].s - st[i].s;
+                    for h in reach[i].clone() {
+                        let wind = (st[i].s - st[h].s + length) / 2.0;
+                        let _ = std::hint::black_box(self.fits(
+                            &params,
+                            ci,
+                            limits,
+                            st[i].angle,
+                            wind,
+                            |q| parts[q][0] + parts[q][1],
+                        ));
+                    }
+                }
+                sampled += 1;
+                next += stride;
+                if started.elapsed() > limit {
+                    break 'stations;
+                }
+            }
+            index += width;
+        }
+        // The round's setup (stations, the obstacles' index) once, then
+        // the states.
+        let setup = (timed - started).as_secs_f64();
+        Ok((sampled > 0)
+            .then(|| setup + timed.elapsed().as_secs_f64() / sampled as f64 * size.states as f64))
+    }
+}
+
 /// The least-cost placement of structures (see the crate documentation).
 pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
+    spot_with(problem, budget, None)
+}
+
+/// [`spot`], counting its states into `progress` as it goes (its round
+/// not changed).
+pub fn spot_with(
+    problem: &Problem,
+    budget: &Budget,
+    progress: Option<&Progress>,
+) -> Result<Spotting, SpotError> {
+    use std::sync::atomic::Ordering::Relaxed;
     problem.check()?;
     let mut run = budget.start();
     let params = problem.params();
@@ -986,6 +1149,13 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     let mut states = 0u64;
     let mut parts: Vec<[f64; 2]> = Vec::with_capacity(m);
     let mut best_parts: Vec<f64> = vec![0.0; m];
+    if let Some(pr) = progress {
+        let total = (1..n)
+            .map(|j| (st[j].allowed.len() * preds[j].len()) as u64)
+            .sum();
+        pr.done.store(0, Relaxed);
+        pr.total.store(total, Relaxed);
+    }
     for j in 1..n {
         let pj = preds[j].len();
         let width = st[j].allowed.len() * pj;
@@ -1064,6 +1234,9 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
         value.push(v);
         back.push(b);
         part_here.push(here);
+        if let Some(pr) = progress {
+            pr.done.fetch_add(width as u64, Relaxed);
+        }
     }
     // The end: its own spans checked.
     let last = n - 1;

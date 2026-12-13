@@ -155,6 +155,11 @@ pub struct SpotArgs {
     /// Write the spotted line (.ohl.json).
     #[arg(long)]
     out: Option<PathBuf>,
+    /// Write the report of what governed (CSV): every structure and span,
+    /// each limit with its value, its condition and the share used, the
+    /// one used most; then what governed the run and every note.
+    #[arg(long)]
+    report: Option<PathBuf>,
 }
 
 fn structure_dir(file: &Path, given: Option<&PathBuf>) -> PathBuf {
@@ -430,6 +435,28 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             },
         )?;
     }
+    // The time before the run: the size of a round and its time sampled
+    // (none of it when the problem is refused: the run says why).
+    if let Ok(size) = rp.problem.size() {
+        let sampled = rp
+            .problem
+            .round_seconds(1000, Duration::from_millis(30))
+            .ok()
+            .flatten();
+        let rounds = if options.cases.is_empty() {
+            String::new()
+        } else {
+            format!(", up to {} rounds", ohl_spotting::route::MAX_ROUNDS)
+        };
+        println!(
+            "{} candidate stations, {} states a round{rounds}{}",
+            size.stations,
+            size.states,
+            sampled.map_or(String::new(), |t| format!(
+                ": about {t:.2} s a round (from a sample)"
+            ))
+        );
+    }
     let run = ohl_spotting::route::spot_route(
         &mut rp,
         &library,
@@ -446,6 +473,11 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         "{}",
         ohl_spotting::route::report(&rp, &result, &cost.currency)
     );
+    if let Some(path) = &args.report {
+        std::fs::write(path, ohl_spotting::governed::report_csv(&rp, &result))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("wrote {} (what governed)", path.display());
+    }
     if let Some(path) = &args.out {
         spotted
             .resolve(&types, &ins)

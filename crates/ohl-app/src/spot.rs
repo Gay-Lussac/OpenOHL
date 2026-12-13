@@ -8,13 +8,17 @@
 //! is listed and saved as a new line file; the model is not changed.
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ohl_core::budget::CancelToken;
 use ohl_spotting::route::{RouteOptions, RouteProblem, RouteRun};
 
 use crate::check_help as help;
+use crate::check_ui;
 use crate::model::Model;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -40,7 +44,68 @@ type Answer = Result<(RouteProblem, RouteRun, ohl_line::Line), String>;
 
 /// The time limit of a run (500 million states too:
 /// [`ohl_spotting::default_budget`]).
-const TIME_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
+const TIME_LIMIT: Duration = Duration::from_secs(300);
+
+/// The states sampled for the time of a round said before Run, and the
+/// longest the sample may take ([`ohl_spotting::Problem::round_seconds`]).
+const SAMPLE: (usize, Duration) = (1000, Duration::from_millis(30));
+
+/// What a run says of itself as it goes, and how long it read the
+/// obstacles.
+#[derive(Debug, Default)]
+struct Shared {
+    progress: ohl_spotting::Progress,
+    reading: std::sync::Mutex<Option<Duration>>,
+}
+
+/// A run under way.
+struct Running {
+    token: CancelToken,
+    rx: Receiver<Answer>,
+    shared: Arc<Shared>,
+    started: Instant,
+    /// The round last seen and since when (the time left of a round).
+    round: (usize, Instant),
+    /// The obstacles read: the rule file and the point cloud.
+    obstacles: Option<(PathBuf, Option<String>)>,
+    /// The time of a round sampled before Run, s (none: not known).
+    sampled: Option<f64>,
+}
+
+/// A round's size and its time sampled, s (none: no state).
+type Sized = Result<(ohl_spotting::Size, Option<f64>), String>;
+
+/// The estimate before Run, computed in the background whenever what a
+/// run is made from changes ([`SpotWindow::estimate`]).
+#[derive(Default)]
+struct Estimate {
+    /// What the answer was computed from.
+    key: String,
+    answer: Option<Sized>,
+    /// One being computed, and from what.
+    pending: Option<(String, Receiver<Sized>)>,
+}
+
+/// The last run: its time, the obstacles' reading and with what, and its
+/// rounds' time over the time sampled before it with its rule file (the
+/// next estimate corrected by it).
+#[derive(Debug, Clone)]
+struct Last {
+    took: Duration,
+    reading: Option<(PathBuf, Option<String>, Duration)>,
+    ratio: Option<(Option<PathBuf>, f64)>,
+}
+
+/// What a run (and its estimate) is made from.
+struct Inputs {
+    line: ohl_line::Line,
+    ground: Arc<ohl_terrain::Terrain>,
+    types: ohl_structures::StructureLibrary,
+    insulators: ohl_structures::InsulatorLibrary,
+    cables: ohl_cables::Library,
+    cost_path: PathBuf,
+    options: RouteOptions,
+}
 
 /// The Spot structures window.
 pub struct SpotWindow {
@@ -74,7 +139,12 @@ pub struct SpotWindow {
     pub(crate) rules_path: Option<PathBuf>,
     /// Whether the rule file was chosen (by default once, on opening).
     rules_chosen: bool,
-    running: Option<(CancelToken, Receiver<Answer>)>,
+    running: Option<Running>,
+    /// Whether the time is estimated before Run (on in the application;
+    /// off by default in tests, whose harness waits for every repaint).
+    pub(crate) estimates: bool,
+    estimate: Estimate,
+    last: Option<Last>,
     /// The last answer.
     pub result: Option<Answer>,
     status: String,
@@ -101,6 +171,9 @@ impl Default for SpotWindow {
             rules_path: None,
             rules_chosen: false,
             running: None,
+            estimates: !cfg!(test),
+            estimate: Estimate::default(),
+            last: None,
             result: None,
             status: String::new(),
             stamp: Default::default(),
@@ -140,6 +213,26 @@ impl SpotWindow {
         self.running.is_some()
     }
 
+    /// Whether the estimate before Run is still to come (tests).
+    #[cfg(test)]
+    pub(crate) fn estimating(&self) -> bool {
+        self.estimate.pending.is_some() || self.estimate.answer.is_none()
+    }
+
+    /// The estimate before Run, in the footer's words (tests).
+    #[cfg(test)]
+    pub(crate) fn plan_text(&self, model: &Model) -> Option<String> {
+        self.plan_words(model)
+    }
+
+    /// The states the run under way has done in its round (tests).
+    #[cfg(test)]
+    pub(crate) fn states_done(&self) -> u64 {
+        self.running
+            .as_ref()
+            .map_or(0, |r| r.shared.progress.done.load(Relaxed))
+    }
+
     fn options(
         &self,
         weather: Option<ohl_weather::WeatherCase>,
@@ -164,24 +257,24 @@ impl SpotWindow {
         }
     }
 
-    /// Runs the optimiser on the model as it is now, in the background.
-    pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        let fail = |m: &str| Some(Err(m.to_owned()));
+    /// What a run is made from: the model as it is now and the window's
+    /// settings; or why it cannot run.
+    fn inputs(&self, model: &Model) -> Result<Inputs, String> {
         let Some(ground) = model.ground.clone() else {
-            self.result = fail(
-                "no ground: import survey data or a surface first (Project › Terrain › Terrain surfaces (TIN)…)",
+            return Err(
+                "no ground: import survey data or a surface first (Project › Terrain › \
+                        Terrain surfaces (TIN)…)"
+                    .into(),
             );
-            return;
         };
         let Some((types, insulators)) = model.types.clone() else {
-            self.result = fail(
-                "no structure types: the line uses none (Project › Structures › Structure library)",
+            return Err(
+                "no structure types: the line uses none (Project › Structures › Structure library)"
+                    .into(),
             );
-            return;
         };
         let Some(cost_path) = self.cost_path.clone() else {
-            self.result = fail("choose a cost file (.ohlcost) first");
-            return;
+            return Err("choose a cost file (.ohlcost) first".into());
         };
         // The design condition and the cases checked: the model's weather
         // cases of those names.
@@ -191,10 +284,9 @@ impl SpotWindow {
             Some(name) => match case(name) {
                 Some(c) => Some(c.case.clone()),
                 None => {
-                    self.result = Some(Err(format!(
+                    return Err(format!(
                         "design condition: the model has no weather case {name} (choose another)"
-                    )));
-                    return;
+                    ));
                 }
             },
         };
@@ -203,10 +295,9 @@ impl SpotWindow {
             match case(name) {
                 Some(c) => cases.push(c.case.clone()),
                 None => {
-                    self.result = Some(Err(format!(
+                    return Err(format!(
                         "weather cases checked: the model has no weather case {name} (untick it)"
-                    )));
-                    return;
+                    ));
                 }
             }
         }
@@ -220,24 +311,254 @@ impl SpotWindow {
                     station,
                     structure_type: kind.clone(),
                 }),
-                Err(e) => {
-                    self.result = Some(Err(format!("pinned structure at {shown:.1} m: {e}")));
-                    return;
-                }
+                Err(e) => return Err(format!("pinned structure at {shown:.1} m: {e}")),
             }
         }
-        let line = model.line.clone();
-        let cables = model.library.clone();
-        let options = self.options(weather, cases, pinned);
+        Ok(Inputs {
+            line: model.line.clone(),
+            ground,
+            types,
+            insulators,
+            cables: model.library.clone(),
+            cost_path,
+            options: self.options(weather, cases, pinned),
+        })
+    }
+
+    /// What a run is made from, as a key: the model's line and ground and
+    /// the window's settings (the estimate is computed again when it
+    /// changes).
+    fn key(&self, model: &Model) -> String {
+        let r = model.revision();
+        format!(
+            "{:?}",
+            (
+                (r.line, r.ground, r.loads_per),
+                &self.route,
+                &self.cable,
+                self.tension_kn,
+                self.temperature,
+                &self.condition,
+                &self.cases,
+                self.uplift,
+                self.clearance,
+                self.step,
+                (self.max_span, &self.pins, &self.cost_path),
+            )
+        )
+    }
+
+    /// The estimate before Run: an answer that arrived taken, and one
+    /// computed in the background when what a run is made from changed
+    /// (none while a run goes: the machine is kept for it).
+    fn estimate(&mut self, model: &Model, ctx: &egui::Context) {
+        if !self.estimates {
+            return;
+        }
+        if let Some((key, rx)) = &self.estimate.pending {
+            match rx.try_recv() {
+                Ok(a) => {
+                    self.estimate.key = key.clone();
+                    self.estimate.answer = Some(a);
+                    self.estimate.pending = None;
+                }
+                Err(TryRecvError::Empty) => {
+                    // Looked at again soon (the thread does not wake the
+                    // window: a few frames later is soon enough).
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => self.estimate.pending = None,
+            }
+        }
+        if self.running() {
+            return;
+        }
+        let key = self.key(model);
+        if key == self.estimate.key {
+            return;
+        }
+        let inputs = match self.inputs(model) {
+            Ok(i) => i,
+            Err(e) => {
+                self.estimate.key = key;
+                self.estimate.answer = Some(Err(e));
+                return;
+            }
+        };
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let r = (|| {
+                let cost = ohl_bom::CostData::load(&inputs.cost_path)?;
+                let rp = ohl_spotting::route::route_problem(
+                    &inputs.line,
+                    &inputs.ground,
+                    &inputs.types,
+                    &inputs.insulators,
+                    &inputs.cables,
+                    &cost,
+                    &inputs.options,
+                )?;
+                let size = rp.problem.size().map_err(|e| e.to_string())?;
+                let t = rp
+                    .problem
+                    .round_seconds(SAMPLE.0, SAMPLE.1)
+                    .map_err(|e| e.to_string())?;
+                Ok((size, t))
+            })();
+            let _ = tx.send(r);
+        });
+        self.estimate.pending = Some((key, rx));
+        ctx.request_repaint_after(Duration::from_millis(100));
+    }
+
+    /// The footer's words before Run: the size of a round and about how
+    /// long the run takes (sampled, corrected by the last run with the
+    /// same obstacles), the point cloud's reading, the last run's time.
+    fn plan_words(&self, model: &Model) -> Option<String> {
+        let last = self
+            .last
+            .as_ref()
+            .map(|l| format!("last run {:.1} s", l.took.as_secs_f64()));
+        let after = last.as_ref().map(|l| format!(" · {l}")).unwrap_or_default();
+        let (size, sampled) = match &self.estimate.answer {
+            _ if self.estimate.pending.is_some() => {
+                return Some(format!("estimating the time…{after}"));
+            }
+            Some(Ok(x)) => *x,
+            // The run says why.
+            Some(Err(_)) | None => return last,
+        };
+        let rounds = if self.cases.is_empty() {
+            1
+        } else {
+            ohl_spotting::route::MAX_ROUNDS
+        };
+        let what = format!(
+            "{} stations, {} states{}",
+            size.stations,
+            size.states,
+            if rounds > 1 {
+                format!(" a round, up to {rounds} rounds")
+            } else {
+                String::new()
+            }
+        );
+        let Some(round) = sampled else {
+            return Some(format!("{what}{after}"));
+        };
+        let ratio = self.last.as_ref().and_then(|l| l.ratio.as_ref());
+        let (round, from) = match ratio.filter(|(rules, _)| *rules == self.rules_path) {
+            Some((_, r)) => (round * r, "from a sample and the last run"),
+            None => (round, "from a sample"),
+        };
+        let time = if rounds > 1 {
+            format!(
+                "{} a round, at most {}",
+                check_ui::plan_duration(round),
+                check_ui::plan_duration(round * rounds as f64)
+            )
+        } else {
+            check_ui::plan_duration(round)
+        };
+        let reading = match (&self.rules_path, &model.cloud) {
+            (Some(rules), Some(cloud)) => {
+                match self.last.as_ref().and_then(|l| l.reading.as_ref()) {
+                    Some((r, c, t)) if r == rules && c.as_ref() == Some(cloud) => format!(
+                        ", reading the point cloud {} (last run)",
+                        check_ui::plan_duration(t.as_secs_f64())
+                    ),
+                    _ => ", the point cloud's reading measured on the first run".to_owned(),
+                }
+            }
+            _ => String::new(),
+        };
+        Some(format!("{what} — {time} ({from}){reading}{after}"))
+    }
+
+    /// The footer while a run goes: reading the obstacles (the points read
+    /// so far), then each round's states done, the round and the time left
+    /// of it.
+    fn progress(&mut self) -> Option<check_ui::Progress> {
+        let with_cases = !self.cases.is_empty();
+        let r = self.running.as_mut()?;
+        let p = &r.shared.progress;
+        let round = p.round.load(Relaxed);
+        if round == 0 {
+            let read = p.read.load(Relaxed);
+            let elapsed = r.started.elapsed().as_secs_f64();
+            return Some(check_ui::Progress {
+                fraction: None,
+                text: if read > 0 {
+                    format!("reading the obstacles: {read} points, {elapsed:.1} s")
+                } else {
+                    format!("preparing the route, {elapsed:.1} s")
+                },
+            });
+        }
+        if round != r.round.0 {
+            r.round = (round, Instant::now());
+        }
+        let (done, total) = (p.done.load(Relaxed), p.total.load(Relaxed));
+        // The round's time so far and left at its pace (tenths: a round
+        // often takes a second or less).
+        let s = r.round.1.elapsed().as_secs_f64();
+        let left = (done > 0 && total > done)
+            .then(|| s / done as f64 * (total - done) as f64)
+            .map_or(String::new(), |l| {
+                if l < 10.0 {
+                    format!(", about {l:.1} s left")
+                } else {
+                    format!(", about {} left", check_ui::left_text(l))
+                }
+            });
+        let which = if with_cases {
+            format!(
+                "round {round} of at most {}: ",
+                ohl_spotting::route::MAX_ROUNDS
+            )
+        } else {
+            String::new()
+        };
+        Some(check_ui::Progress {
+            fraction: (total > 0).then(|| done as f32 / total as f32),
+            text: format!("{which}{done} of {total} states, {s:.1} s{left}"),
+        })
+    }
+
+    /// Runs the optimiser on the model as it is now, in the background.
+    pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        let Inputs {
+            line,
+            ground,
+            types,
+            insulators,
+            cables,
+            cost_path,
+            options,
+        } = match self.inputs(model) {
+            Ok(i) => i,
+            Err(e) => {
+                self.result = Some(Err(e));
+                return;
+            }
+        };
         let rules_path = self.rules_path.clone();
         let survey = model.survey.clone();
         let cloud = model.cloud.clone();
         let scheme = model.scheme.clone();
         let token = CancelToken::new();
         let cancel = token.clone();
+        let shared = Arc::new(Shared::default());
+        let progress = shared.clone();
         let (tx, rx) = channel();
         let c = ctx.clone();
         self.stamp.started(model.revision());
+        let sampled = match &self.estimate.answer {
+            Some(Ok((_, t))) if self.estimate.key == self.key(model) => *t,
+            _ => None,
+        };
+        let obstacles = rules_path.clone().map(|p| (p, cloud.clone()));
         std::thread::spawn(move || {
             let r = (|| {
                 let cost = ohl_bom::CostData::load(&cost_path)?;
@@ -251,6 +572,7 @@ impl SpotWindow {
                     &options,
                 )?;
                 if let Some(path) = &rules_path {
+                    let t = Instant::now();
                     add_obstacles(
                         &mut rp,
                         path,
@@ -259,14 +581,19 @@ impl SpotWindow {
                         cloud.as_deref(),
                         &scheme,
                         &cancel,
+                        &progress.progress.read,
                     )?;
+                    if let Ok(mut r) = progress.reading.lock() {
+                        *r = Some(t.elapsed());
+                    }
                 }
-                let run = ohl_spotting::route::spot_route(
+                let run = ohl_spotting::route::spot_route_with(
                     &mut rp,
                     &cables,
                     &options,
                     TIME_LIMIT,
                     Some(&cancel),
+                    Some(&progress.progress),
                 )?;
                 let spotted = ohl_spotting::route::spotted_line(
                     &line,
@@ -281,19 +608,45 @@ impl SpotWindow {
             let _ = tx.send(r);
             c.request_repaint();
         });
-        self.running = Some((token, rx));
+        self.running = Some(Running {
+            token,
+            rx,
+            shared,
+            started: Instant::now(),
+            round: (0, Instant::now()),
+            obstacles,
+            sampled,
+        });
         self.result = None;
     }
 
     fn poll(&mut self) {
-        let Some((_, rx)) = &self.running else {
+        let Some(running) = &self.running else {
             return;
         };
-        let r = match rx.try_recv() {
+        let r = match running.rx.try_recv() {
             Ok(r) => r,
-            Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => Err("the run stopped".into()),
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("the run stopped".into()),
         };
+        if let Ok((_, run, _)) = &r {
+            let reading = running.shared.reading.lock().ok().and_then(|t| *t);
+            let rounds = run.rounds.max(1) as f64;
+            self.last = Some(Last {
+                took: running.started.elapsed(),
+                reading: running
+                    .obstacles
+                    .clone()
+                    .zip(reading)
+                    .map(|((p, c), t)| (p, c, t)),
+                ratio: running.sampled.filter(|s| *s > 0.0).map(|s| {
+                    (
+                        running.obstacles.as_ref().map(|o| o.0.clone()),
+                        run.result.elapsed.as_secs_f64() / rounds / s,
+                    )
+                }),
+            });
+        }
         self.result = Some(r);
         self.stamp.arrived();
         self.running = None;
@@ -314,6 +667,9 @@ impl SpotWindow {
             return;
         }
         self.poll();
+        self.estimate(model, ctx);
+        let info = self.plan_words(model);
+        let running = self.progress();
         let mut open = true;
         // One design with the check windows (decided 2026-10-27: "keep it
         // standard too"): floating with 📌, the shared spacing.
@@ -321,7 +677,7 @@ impl SpotWindow {
             ctx,
             crate::dockable::Panel::Spot,
             crate::dockable::Panel::Spot.name(),
-            [860.0, 760.0],
+            [1180.0, 760.0],
             &mut open,
             |ui| {
                 // Run in the footer at the bottom left, always visible
@@ -330,15 +686,16 @@ impl SpotWindow {
                 help::footer(ui, "spot-window", |ui| {
                     // The shared Run footer (2026-10-27).
                     let f = crate::check_ui::RunFooter {
-                        running: self.running().then(crate::check_ui::Progress::default),
+                        running,
                         hover: "Spot the least-cost structures along the route",
+                        info,
                         ..Default::default()
                     };
                     match crate::check_ui::run_footer(ui, f, |_| {}) {
                         crate::check_ui::Action::Run => self.start(model, ui.ctx()),
                         crate::check_ui::Action::Stop => {
-                            if let Some((token, _)) = &self.running {
-                                token.cancel();
+                            if let Some(r) = &self.running {
+                                r.token.cancel();
                             }
                         }
                         crate::check_ui::Action::None => {}
@@ -347,8 +704,8 @@ impl SpotWindow {
             },
         );
         self.open = open;
-        if !open && let Some((token, _)) = &self.running {
-            token.cancel();
+        if !open && let Some(r) = &self.running {
+            r.token.cancel();
         }
     }
 
@@ -556,6 +913,26 @@ impl SpotWindow {
                     Err(e) => format!("{}: {e}", path.display()),
                 };
             }
+            if ui
+                .add_enabled(ready, egui::Button::new("Save the report (CSV)…"))
+                .on_hover_text(
+                    "What governed: every structure and span with each limit, its value, its \
+                     condition and the share used, the one used most; then what governed the \
+                     run and every note (as ohl spot --report writes it)",
+                )
+                .clicked()
+                && let Some(Ok((rp, run, _))) = &self.result
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("CSV", &["csv"])
+                    .set_file_name("spotting-report.csv")
+                    .save_file()
+            {
+                let text = ohl_spotting::governed::report_csv(rp, &run.result);
+                self.status = match std::fs::write(&path, text) {
+                    Ok(()) => format!("wrote {}", path.display()),
+                    Err(e) => format!("{}: {e}", path.display()),
+                };
+            }
         });
         if !self.status.is_empty() {
             ui.label(egui::RichText::new(&self.status).small().weak());
@@ -602,7 +979,18 @@ impl SpotWindow {
                                 ] {
                                     ui.strong(h);
                                 }
+                                ui.strong("structure governed by").on_hover_text(
+                                    "Of the structure's limits (allowable wind and weight spans, \
+                                     least weight span, uplift, string swing), the one it uses \
+                                     most and in which condition; every limit on hover",
+                                );
+                                ui.strong("span governed by").on_hover_text(
+                                    "Of the span's limits (the ground clearance, each obstacle's \
+                                     rule), the one it uses most and in which condition; every \
+                                     limit on hover",
+                                );
                                 ui.end_row();
+                                let governed = ohl_spotting::governed::governed(&rp.problem, s);
                                 for (k, p) in s.structures.iter().enumerate() {
                                     let c = &rp.problem.candidates[p.candidate];
                                     let span = s.spans.get(k);
@@ -634,6 +1022,20 @@ impl SpotWindow {
                                         "How far the wire passes above what the nearest \
                                          obstacle's rule requires, m",
                                     );
+                                    let uses = &governed.structures[k];
+                                    ui.label(ohl_spotting::governed::short(rp, uses))
+                                        .on_hover_text(ohl_spotting::governed::detail(rp, uses));
+                                    match governed.spans.get(k) {
+                                        Some(uses) => {
+                                            ui.label(ohl_spotting::governed::short(rp, uses))
+                                                .on_hover_text(ohl_spotting::governed::detail(
+                                                    rp, uses,
+                                                ));
+                                        }
+                                        None => {
+                                            ui.label("");
+                                        }
+                                    }
                                     ui.end_row();
                                 }
                             });
@@ -744,7 +1146,9 @@ pub(crate) fn point_rule_files(model: &Model) -> Vec<PathBuf> {
 
 /// The obstacles of rule file `path` added to `rp`: the survey's coded
 /// points and the point cloud's of the point rules' classes, read within
-/// the width they can reach (Stop cancels the reading).
+/// the width they can reach (Stop cancels the reading; `read` counts the
+/// points read as it goes).
+#[allow(clippy::too_many_arguments)]
 fn add_obstacles(
     rp: &mut RouteProblem,
     path: &std::path::Path,
@@ -753,6 +1157,7 @@ fn add_obstacles(
     cloud: Option<&str>,
     scheme: &ohl_lidar::ClassScheme,
     cancel: &CancelToken,
+    read: &std::sync::atomic::AtomicU64,
 ) -> Result<(), String> {
     let rules = ohl_clearance::RuleSet::load(path)?;
     let kv = line.systems.iter().map(|s| s.voltage_kv).reduce(f64::max);
@@ -779,9 +1184,15 @@ fn add_obstacles(
             Some(&corridor),
             Some(&wanted),
             &budget,
-            &mut |x, y, z, c| points.push(([x, y, z], c)),
+            &mut |x, y, z, c| {
+                points.push(([x, y, z], c));
+                if points.len().is_multiple_of(65_536) {
+                    read.store(points.len() as u64, Relaxed);
+                }
+            },
         )?;
     }
+    read.store(points.len() as u64, Relaxed);
     rp.notes.push(format!(
         "obstacles from {}: {coded} coded survey point(s) and {} point cloud point(s) of the \
          point rules' classes within {width:.1} m of the centreline (voltage {})",

@@ -8,6 +8,69 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (decided: the spotting's part 2 questions (h)–(k) as recommended; the part 3 list, O33)
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — the questions of the allowable spans, swing and pins
+(roadmap O33) taken as recommended: (h) the weight span as the wire's
+length between the low points (its vertical load over its vertical load
+per metre, as the structure checks take it); (i) for the swing, the wind
+added to a line angle's pull and taken on the whole wind span
+(conservative); (j) every suspension string of a type checked with the
+spotted wire's loads, earth wires too (said NOT ON THE SAFE SIDE); (k) no
+pin of the type at the route's ends. Part 2 is built; the roadmap lists
+part 3 in order (extra-cost zones; constraints from drawings and terrain
+slope; tension sections broken at dead-ends; other lines' wires; the pole
+selector; body and leg extensions, the per-leg one waiting for its core
+question) and the new questions (l)–(o) of the report and the time
+before Run.
+
+## 2026-12-13 (built: the time of a spotting run before Run, and its progress, O33 part 2)
+
+Roadmap O33, part 1's question (d): "keep 4 (2 on the example); say the
+rounds' time before Run with the estimate of part 2". **Decision
+(2026-12-06):** "Unless it's very critical go ahead with recommendations";
+the estimate before Run and progress during long runs asked for every long
+run of the applications (2026-12-11). No core change: the spotting crate
+(the size of a round counted, its time sampled, a progress counter the
+dynamic programme updates per station), the window and `ohl spot`. *Built
+(2026-12-13)* ([user guide](../user-guide/spotting.md#the-time-of-a-run),
+[theory](../theory/spotting.md#the-time-before-run)): Spot structures'
+footer says before Run the stations and states of a round and about how
+long the run takes (per round and at most for 4 rounds with weather
+cases), from a sample of 1 000 states timed with their whole work (every
+way into a structure checked: over rather than under), computed in the
+background when a setting, the line or the ground changes; after a run,
+corrected by it, with its time; the point cloud's reading from the last
+run. During the run: a bar of the round's states done, the round of at
+most 4, the time left at its pace; the points read while the obstacles
+are read; Stop as before. `ohl spot` prints the size and the sampled time
+of a round before the run. The run itself is unchanged (the counters only
+count).
+
+## 2026-12-13 (built: the report of what governed in the spotting, O33 part 2)
+
+Roadmap O33: "a report of what governed". **Decision (2026-12-06):**
+"Unless it's very critical go ahead with recommendations". No core change:
+the spotting crate (a new module, and each obstacle hit now names the
+condition its rule's wire was taken in), the window and `ohl spot`. No file
+format change. *Built (2026-12-13)*
+([user guide](../user-guide/spotting.md#what-governed),
+[theory](../theory/spotting.md#what-governed)): every structure and span of
+a proposal listed with every limit it was checked against — the allowable
+wind and weight spans, the least weight span, uplift, the strings' swing,
+the ground clearance, each obstacle's rule — with its value, the limit, the
+condition and the **share used** (1 at the limit; uplift's, whose limit is
+0, against the wind span: 0 on level ground, 1 when pulled up); the limit of
+the largest share named as governing. In the window: the columns
+*structure governed by* and *span governed by* (every limit on hover) and
+*Save the report (CSV)…*; `ohl spot` prints the two columns and writes the
+CSV with `--report FILE`: one row per structure and per span, then the
+run's summary and every note (the NOT ON THE SAFE SIDE marks with them).
+The shares compare limits of different kinds by how much of each is used;
+which limit would move a structure if relaxed is not computed (a run per
+limit).
+
 ## 2026-12-13 (built: pinned structures in the spotting, O33 part 2)
 
 Roadmap O33: "required structures and positions (every angle point)".

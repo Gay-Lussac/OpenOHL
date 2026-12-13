@@ -53,18 +53,20 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--forbid FROM:TO` | | No structure between these stations (repeatable), as shown along the route's alignment (its start station and station equations; a station in a gap of them refused). |
 | `--pin STATION[:TYPE]` | | A structure kept at this station, as shown along the route, of this type when given (any of its priced extensions); repeatable. Inside the route only (its ends always carry a dead-end); at an alignment point it keeps the point's angle. The rest are placed between. |
 | `--conductors` | the fewest attachments of a candidate | Wires per span priced per metre. |
-| `--seconds` | 300 | Stops after this long (and says so). |
+| `--seconds` | 300 | Stops after this long (and says so). Before the run it says the candidate stations, the states of a round and about how long a round takes, sampled on this computer ([The time of a run](#the-time-of-a-run)). |
 | `--out` | | Writes the proposal as a line file. |
+| `--report FILE` | | Writes the report of what governed as CSV ([below](#what-governed)). |
 
-It prints one row per structure (station, type, extension, line angle, span ahead and its smallest clearance) and the costs, then what governed (with obstacles: the targets and requirements, and the least margin to an obstacle with its rule, class and place) (with weather cases checked: the case of the largest sag; with uplift: the smallest weight span of a structure with a suspension string, where and in which condition; with swing limits: the largest swing for its limit, where and in which condition) and the notes:
+It prints the size of a round and about how long it takes ([The time of a run](#the-time-of-a-run)), then one row per structure (station, type, extension, line angle, span ahead and its smallest clearance, the limit the structure and the span ahead use most: [what governed](#what-governed)) and the costs, then what governed (with obstacles: the targets and requirements, and the least margin to an obstacle with its rule, class and place) (with weather cases checked: the case of the largest sag; with uplift: the smallest weight span of a structure with a suspension string, where and in which condition; with swing limits: the largest swing for its limit, where and in which condition) and the notes:
 
 ```
-     #  station m  type         ext    angle°    span m   clear. m         cost
-     1        0.0  type-06                0.0     320.0      11.70     39500.00
-     2      320.0  type-05                0.0     320.0       7.60     19500.00
-     3      640.0  type-03              -10.0     300.0      15.21     39000.00
-     4      940.0  type-05                0.0     320.0       9.05     19500.00
-     5     1260.0  type-06                0.0                          39500.00
+127 candidate stations, 21600 states a round: about 0.09 s a round (from a sample)
+     #  station m  type         ext    angle°    span m   clear. m         cost  structure governed by           span governed by
+     1        0.0  type-06                0.0     320.0      11.70     39500.00  wind span 46 %                  ground 60 % in still air at 80 °C
+     2      320.0  type-05                0.0     320.0       7.60     19500.00  wind span 91 %                  ground 92 % in still air at 80 °C
+     3      640.0  type-03              -10.0     300.0      15.21     39000.00  wind span 86 %                  ground 46 % in still air at 80 °C
+     4      940.0  type-05                0.0     320.0       9.05     19500.00  wind span 89 %                  ground 77 % in still air at 80 °C
+     5     1260.0  type-06                0.0                          39500.00  wind span 46 %
 Structures 157000.00 + spans 6000.00 + wire 9223.41 = 172223.41 EUR
 uplift checked in every condition: smallest weight span 262.0 m at #3 in still air at 80 °C
 ```
@@ -86,7 +88,7 @@ ask, as a new line file. **Spot structures: user guide ↗** opens this
 section. The window floats, or docks as a panel with 📌, like the check
 windows.
 
-![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), obstacles none (no rule file with point rules next to the example line), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
+![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), obstacles none (no rule file with point rules next to the example line), the example's invented cost file, and Run in the footer with the run's size and time estimated](../images/structures/spot-structures.png)
 
 *The window as it opens, on the example line with its invented cost file
 (`unit-costs.ohlcost`: no real prices).*
@@ -127,7 +129,8 @@ in the project); a change does not run it again — press **Run**.
 | **Obstacles** | `.ohlr` | the project's first rule file with point rules | — none —, or one of the project's clearance rule files with point rules | The **point rules** whose targets every span keeps besides the ground clearance: the model's coded survey points of their classes and its point cloud's points of those classes, within the line's width (and the wire's swing aside in a windy condition), each rule in the conditions its weather cases match. A target needing more than the ground clearance gives longer structures, other places or more of them. — none —: the ground only, said **NOT ON THE SAFE SIDE**. The voltage of rules by voltage: the largest of the line's systems (none: a table's largest, said). **Time**: the point cloud's points along the route are read first (as a clearance check reads them); a requirement the ground clearance keeps already costs nothing, the others a little per span. | [Obstacles in plan](../theory/spotting.md#obstacles-in-plan) |
 | **Cost file** — **Choose…** | `.ohlcost` | the project's first cost file (next to a line file: the first there) | a [cost file](bom-and-cost.md#cost-files-ohlcost) | The prices: every structure type and extension with a supply price is a **candidate** (supply + foundation + erection), each span's stringing labour (`labour.per_span`), the wire's price and stringing per metre. A type without a price is not offered. | [The problem](../theory/spotting.md#the-problem) |
 | **Save as line file…** | `.ohl.json` | — | after a run | Writes the proposal as a new line ([below](#the-new-line)); to open, import or check it. Greyed out until a proposal is listed. | — |
-| **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). A run longer than 5 minutes or 500 million states stops and says so. | [Cost](../theory/spotting.md#cost) |
+| **Save the report (CSV)…** | `.csv` | — | after a run | Writes the report of what governed ([below](#what-governed)), as `ohl spot --report` writes it. Greyed out until a proposal is listed. | [What governed](../theory/spotting.md#what-governed) |
+| **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). Before Run the footer says the run's size and about how long it takes; during it, how far it is ([The time of a run](#the-time-of-a-run)). A run longer than 5 minutes or 500 million states stops and says so. | [The time before Run](../theory/spotting.md#the-time-before-run) |
 
 ![The Spot structures window with a structure pinned at 200 m of type type-03: the Pinned structures row with its station, its type and the button to unpin it, Pin a structure below; the proposal of six structures with type-03 at 200 m, the rest placed between and around the alignment point at 640 m](../images/structures/spot-structures-pinned.png)
 
@@ -136,6 +139,42 @@ the shortest span (0 here), forbidden zones, the number of wires priced per
 metre (here the fewest attachments of a candidate type), the time limit and
 the nominal voltage of rules by voltage (here the largest of the line's
 systems).
+
+### The time of a run
+
+*Built, in active development (not approved yet).* **Before Run** the
+footer says what a run computes and about how long it takes on this
+computer — *127 stations, 23692 states — under a second (from a sample)*;
+with weather cases checked, per round and at most for the 4 rounds a run
+can take (*… states a round, up to 4 rounds — about 2 s a round, at most
+8 s*). It is computed in the background whenever a setting, the line or
+the ground changes (*estimating the time…* meanwhile; a few hundredths of a
+second): the states counted exactly and a sample of them timed
+([theory](../theory/spotting.md#the-time-before-run)). The sample counts
+more work than the run does, so the time is rather over than under (1.2 to
+1.45 times the run's on a 5 km test route and on the example, with and
+without weather cases and obstacles). The obstacles are left out of the
+sample (the point cloud is read only by the run): with a dense point cloud
+the first estimate can be low (about 60 % of the run with a million targets
+along 5 km). After a
+run, the next estimate is
+corrected by it (*from a sample and the last run*, with the same obstacle
+rule file) and the last run's time is added (*· last run 0.2 s*). With a
+point cloud and a rule file chosen, the cloud's reading is said too: from
+the last run with the same file and cloud, else *measured on the first
+run*.
+
+![The Spot structures window before a run: in the footer, beside Run, 127 stations, 23692 states — under a second (from a sample)](../images/structures/spot-structures.png)
+
+**During the run** the footer shows a bar and *152550 of 594860 states,
+0.4 s, about 1.3 s left* (the round's states done, its time and the time
+left at its pace), with weather cases *round 2 of at most 4: …*; before the
+rounds, *reading the obstacles: … points* while the point cloud is read,
+else *preparing the route*. **Stop** ends it at once (no placement then).
+
+![The Spot structures window during a run with a 2 m step: in the footer a bar at 25 %, 152550 of 594860 states, 0.4 s, about 1.3 s left, and Stop](../images/structures/spot-structures-running.png)
+
+*A run with a 2 m step on the example line, caught under way.*
 
 ### The results
 
@@ -150,6 +189,8 @@ The proposal, one row per structure from the start of the route:
 | **span m** | m | The span ahead, horizontal (empty at the last structure). |
 | **clearance m** | m | The smallest vertical clearance of the span ahead: the least of the wire minus the ground over every piece of the profile ([how it is found](../theory/spotting.md#the-wire-and-the-clearance)). |
 | **obstacle m** | m | With obstacles: how far the wire of the span ahead passes above what its nearest obstacle's rule requires (+: kept; empty: no target within reach that the ground clearance does not keep already). |
+| **structure governed by** | % | Of the structure's limits, the one it uses most, the share used and the condition (none: the same in every condition, the wind span): *wind span 91 %*, *weight span 96 % in glaze ice*, *uplift 85 % in cold*, *swing 98 % in wind*. Hover: every limit with its value ([What governed](#what-governed)). |
+| **span governed by** | % | The same for the span ahead: the ground (*ground 92 % in still air at 80 °C*) or an obstacle's rule (*rule Road 97 % in …*). Hover: every limit. |
 
 Under the table: the number of structures and the **total cost** with its
 parts (structures, spans, wire) in the cost file's currency; **what
@@ -193,11 +234,11 @@ The note says which limit; the clearance or uplift shown is not met. Give
 a smaller step, more types or taller extensions, or the case of the largest
 sag as the design condition, and run again.
 
-![The Spot structures window after a run on the example line with three weather cases checked too (glaze ice, rime ice + wind, everyday) and uplift checked: five structures with their spans and smallest clearances; the clearance governed by still air at 80 °C, the largest sag of the 4 conditions; uplift checked in every condition, the smallest weight span 245.9 m at structure 3 in everyday; 2 rounds; then the notes](../images/structures/spot-structures-cases.png)
+![The Spot structures window after a run on the example line with three weather cases checked too (glaze ice, rime ice + wind, everyday) and uplift checked: five structures with their spans and smallest clearances, each structure governed by its wind span and each span by the ground in still air at 80 °C; the clearance governed by still air at 80 °C, the largest sag of the 4 conditions; uplift checked in every condition, the smallest weight span 245.9 m at structure 3 in everyday; 2 rounds; then the notes](../images/structures/spot-structures-cases.png)
 
 *A proposal with three weather cases checked too and uplift (invented prices): here 80 °C still sags most.*
 
-![The Spot structures window after a run on the example line with the example's class scheme and its obstacle rules (spotting/obstacle-rules.ohlr) chosen in Obstacles; five structures, the fourth moved to 1000 m by the coded road; the obstacle column gives each span's least margin above what its nearest obstacle requires; under the table the obstacles line (targets, requirements checked span by span and kept by the ground clearance) and the least margin to an obstacle with its rule, class, station and distance from the centreline; then the notes](../images/structures/spot-structures-obstacles.png)
+![The Spot structures window after a run on the example line with the example's class scheme and its obstacle rules (spotting/obstacle-rules.ohlr) chosen in Obstacles; five structures, the fourth moved to 1000 m by the coded road; the obstacle column gives each span's least margin above what its nearest obstacle requires, and span 4–5 is governed by rule Road at 97 % in still air at 80 °C; under the table the obstacles line (targets, requirements checked span by span and kept by the ground clearance) and the least margin to an obstacle with its rule, class, station and distance from the centreline; then the notes](../images/structures/spot-structures-obstacles.png)
 
 *Obstacles in plan: the survey's coded road kept 9 m below the wire (example rules and prices, invented).*
 
@@ -211,6 +252,43 @@ spans, taller extensions or more types).
 ![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, uplift checked in every condition with the smallest weight span 262.0 m at structure 3 in still air at 80 °C, and the notes: not on the safe side for every span, the design condition still air at 80 °C, the bare wire, the clearance kept in this one condition only, and uplift checked](../images/structures/spot-structures-results.png)
 
 *A proposal on the example line (invented prices).*
+
+### What governed
+
+*Built, in active development (not approved yet).* Each structure and each
+span of the proposal is checked against several limits; the two columns
+**structure governed by** and **span governed by** name the one it uses
+most, and hovering over them lists every limit with its value, the limit,
+the condition and the share used, the governing one first:
+
+| Limit | Of | Share used |
+|---|---|---|
+| **wind span** | a structure with allowable spans | the wind span over the allowable one |
+| **weight span** | the same | the largest weight span (over the conditions) over the allowable one |
+| **least weight span** | a type with a least weight span | the least over the smallest weight span |
+| **uplift** | a suspension structure, uplift checked | 1 − the smallest weight span over the wind span (0 on level ground, 100 % when pulled up) |
+| **swing** | a type whose suspension strings have a swing limit | the largest swing across the line over its limit |
+| **ground** | every span | the ground clearance required over the one kept, in the condition of the largest sag |
+| **rule …** | a span with an obstacle within reach | the rule's distance over that distance plus the margin kept, in the condition its wire was checked in |
+
+100 % is at the limit; a proposal kept never goes over. The shares compare
+limits of different kinds by how much of each is used; they do not say
+which limit moved a structure (that would need a run per limit) —
+[theory](../theory/spotting.md#what-governed).
+
+**Save the report (CSV)…** (and `ohl spot --report FILE`) writes it all,
+for a spreadsheet: one row per structure (`structure`: its station, type,
+extension and angle; the limit used most, the share and its condition; the
+wind span and its allowable one, the largest weight span with its condition
+and its allowable one, the smallest with its condition, the least weight
+span, whether uplift was checked, the swing with its limit and condition)
+and per span (`span`, *1–2*, … from the structure before: its length and
+wire length, the ground clearance with the one required, its condition and
+station, the obstacle's margin, rule, class, station, distance from the
+centreline, required distance and condition), then what governed the run
+(`summary`) and **every note** (`note`), the NOT ON THE SAFE SIDE marks
+among them: a report never leaves out what was not checked. Stations are
+as shown along the route.
 
 The **new line** it saves is described [below](#the-new-line); check it with
 the clearance checks before going on — the proposal keeps the clearance in
