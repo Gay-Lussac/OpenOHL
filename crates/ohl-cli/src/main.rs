@@ -2743,11 +2743,19 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             });
             let (optimise, page) = sheet_page(args, page, sheet_template, &template)?;
             let sheet_fields = sheet_run::fields(fields.as_deref(), field, revision)?;
+            // The parts library (the project's, else next to the line) for
+            // the bill of parts and the parts form of the material lists
+            // (O31 part 2), or why there is none.
+            let parts = parts_run::library(file, None, &libs).map(|(l, _)| l);
             let (annotations, tables) = sheet_run::sheet_annotations(
                 file,
                 &line,
                 ground,
-                (&sheet_fields.pages.appendix, &library),
+                (
+                    &sheet_fields.pages.appendix,
+                    &library,
+                    parts.as_ref().map_err(String::as_str),
+                ),
             )?;
             let options = ohl_drawing::Options {
                 horizontal_scale: *hscale,
@@ -2832,11 +2840,21 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 annotations,
                 tables,
                 // The structures' material lists in their text blocks,
-                // when the template shows them (roadmap O26 item 4).
-                materials: template
-                    .structure_materials
-                    .show
-                    .then(|| std::sync::Arc::new(ohl_reports::sheet_tables::materials(&line))),
+                // when the template shows them (roadmap O26 item 4); the
+                // parts form from the parts library (O31 part 2).
+                materials: template.structure_materials.show.then(|| {
+                    std::sync::Arc::new(
+                        if template.structure_materials.form == ohl_drawing::materials::Form::Parts
+                        {
+                            ohl_reports::sheet_tables::materials_with_parts(
+                                &line,
+                                parts.as_ref().map_err(String::as_str),
+                            )
+                        } else {
+                            ohl_reports::sheet_tables::materials(&line)
+                        },
+                    )
+                }),
                 ..Default::default()
             }
             .with_template(template.clone());

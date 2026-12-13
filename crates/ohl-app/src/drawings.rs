@@ -1196,6 +1196,12 @@ pub fn sheet_tables(
     }
     let ground = model.ground_for_checks();
     let words = crate::reports::ground_words(model);
+    // The parts library read only when a table takes it.
+    let parts = if keys.iter().any(|k| k.trim() == "parts") {
+        crate::parts_bill::library_or_why(model)
+    } else {
+        Err(String::new())
+    };
     ohl_reports::sheet_tables::tables(
         &keys,
         &model.line,
@@ -1205,6 +1211,7 @@ pub fn sheet_tables(
             words: &words,
         }),
         Some(&model.library),
+        parts.as_ref().map_err(String::as_str),
     )
 }
 
@@ -1599,8 +1606,20 @@ impl Input {
         .with_template(template);
         // The structures' material lists (roadmap O26 item 4), from the
         // line as saved, when the template shows them.
+        // The parts form from the parts library (O31 part 2).
         if options.template.structure_materials.show {
-            options.materials = Some(Arc::new(ohl_reports::sheet_tables::materials(&model.line)));
+            let lists = if options.template.structure_materials.form
+                == ohl_drawing::materials::Form::Parts
+            {
+                let parts = crate::parts_bill::library_or_why(model);
+                ohl_reports::sheet_tables::materials_with_parts(
+                    &model.line,
+                    parts.as_ref().map_err(String::as_str),
+                )
+            } else {
+                ohl_reports::sheet_tables::materials(&model.line)
+            };
+            options.materials = Some(Arc::new(lists));
         }
         // The LiDAR points loaded (the project's point budget), of the
         // classes drawn: each route keeps those within its corridor.

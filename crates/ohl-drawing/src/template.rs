@@ -1742,7 +1742,8 @@ pub struct StructureMaterialsSpec {
     pub show: bool,
     /// What it lists: `short` (default) the type and extension and each
     /// insulator assembly counted, `full` each assembly with the wire
-    /// points it holds too.
+    /// points it holds too, `parts` the structure's parts from the
+    /// project's parts library (roadmap O31 part 2).
     #[serde(default)]
     pub form: crate::materials::Form,
     /// Size of its text.

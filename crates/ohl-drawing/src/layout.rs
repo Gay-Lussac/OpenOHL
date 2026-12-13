@@ -1736,7 +1736,7 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
         if clash {
             over.push(m.id.clone());
         }
-        if let Some(why) = crate::materials::unknown(list) {
+        if let Some(why) = crate::materials::unknown(list, spec.form) {
             warnings.push(format!("material list of {}: {why}", m.id));
         }
         items.extend(crate::materials::items(&lines, b, size, color));
