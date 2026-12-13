@@ -95,6 +95,11 @@ pub struct StakingWindow {
     /// The sheets' first and last structure (empty: the first, the last).
     sheet_from: String,
     sheet_to: String,
+    /// The structure whose row was clicked in the Extensions tab.
+    pub(crate) picked: Option<String>,
+    /// "Apply the extension chosen" pressed: the edit, taken by
+    /// [`StakingWindow::show`]'s caller.
+    apply: Option<(String, ohl_session::Command)>,
 }
 
 impl StakingWindow {
@@ -204,8 +209,32 @@ impl StakingWindow {
             .flatten()
     }
 
-    /// The window, when open.
-    pub fn show(&mut self, ctx: &egui::Context, model: &Model) {
+    /// The window, when open; the edit "Apply the extension chosen" asks
+    /// for (what it does in words, the command), for the application to
+    /// apply.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        model: &Model,
+    ) -> Option<(String, ohl_session::Command)> {
+        self.show_window(ctx, model);
+        self.apply.take()
+    }
+
+    /// Says what the application made of an edit asked for: `Ok` with its
+    /// report (the structure checks then run again), `Err` why not.
+    pub fn applied(&mut self, outcome: Result<String, String>) {
+        self.status = match outcome {
+            Ok(what) => format!(
+                "{what}. Run the structure checks again (Checks › Compute structure loads): \
+                 the legs and the extension change the structure's model; Run here (bottom \
+                 left) for the table with them."
+            ),
+            Err(e) => format!("Not applied: {e}"),
+        };
+    }
+
+    fn show_window(&mut self, ctx: &egui::Context, model: &Model) {
         if !self.open {
             return;
         }
@@ -506,7 +535,10 @@ impl StakingWindow {
                         .ui(ui);
                     }
                     Tab::Extensions => {
-                        crate::check_ui::ResultTable::new(
+                        if let Some(edit) = apply_bar(ui, model, l, self.picked.as_deref()) {
+                            self.apply = Some(edit);
+                        }
+                        let clicked = crate::check_ui::ResultTable::new(
                             "staking-extensions",
                             vec![
                                 Col::text("Structure"),
@@ -527,6 +559,9 @@ impl StakingWindow {
                         )
                         .below(70.0)
                         .ui(ui);
+                        if let Some(c) = clicked.and_then(|k| l.choices.get(k)) {
+                            self.picked = Some(c.structure.clone());
+                        }
                     }
                     _ if l.guys.is_empty() => {
                         ui.label("No guys: no type with a cable member to a supported joint.");
@@ -674,6 +709,104 @@ impl StakingWindow {
             }
         });
     }
+}
+
+/// The button applying the extension chosen of the structure `picked`
+/// (its row clicked), with what it would apply; the edit when pressed.
+fn apply_bar(
+    ui: &mut egui::Ui,
+    model: &Model,
+    l: &Legs,
+    picked: Option<&str>,
+) -> Option<(String, ohl_session::Command)> {
+    let c = picked.and_then(|id| l.choice(id));
+    let mut out = None;
+    ui.horizontal_wrapped(|ui| {
+        let ready = match c {
+            None => Err("click a structure's row first".to_owned()),
+            Some(c) => apply_command(model.stored_line(), c),
+        };
+        let button = ui
+            .add_enabled(
+                ready.is_ok(),
+                egui::Button::new("Apply the extension chosen"),
+            )
+            .on_hover_text(
+                "One edit of the structure (Edit › Undo takes it back): its extension and its \
+                 legs set as chosen here. Then run the structure checks again: the legs and \
+                 the extension change the structure's model.",
+            );
+        let button = match &ready {
+            Err(why) => button.on_disabled_hover_text(why.as_str()),
+            Ok(_) => button,
+        };
+        if button.clicked() {
+            out = ready.as_ref().ok().cloned();
+        }
+        let text = match c {
+            None => "Click a structure's row to apply its extension chosen.".to_owned(),
+            Some(c) => match &c.chosen {
+                Some(x) if c.changes() => {
+                    format!("{}: {} → {}", c.structure, c.current_name(), x.name())
+                }
+                Some(_) => format!("{}: {} as placed is kept", c.structure, c.current_name()),
+                None => format!("{}: nothing chosen ({})", c.structure, c.words),
+            },
+        };
+        ui.label(text);
+        help::question(
+            ui,
+            "Effect: the structure's extension and each leg's leg extension in the line, as \
+             one edit you can undo; the attachments stay where they are (only extensions of \
+             the structure's height are chosen), the legs and the structure's model change, so \
+             the structure checks are run again after it. Nothing is applied where no \
+             extension reaches the ground with every leg. Time: one edit.",
+        );
+    });
+    out
+}
+
+/// The edit setting structure `c.structure`'s extension and legs to those
+/// chosen in `c`, in the project's line `stored` (what it does in words,
+/// the command); refused, said why, when nothing is chosen, nothing would
+/// change, the model cannot be edited, or the structure changed since the
+/// table was made.
+pub(crate) fn apply_command(
+    stored: Option<&ohl_line::Line>,
+    c: &ohl_construction::legs::Choice,
+) -> Result<(String, ohl_session::Command), String> {
+    let chosen = c
+        .chosen
+        .as_ref()
+        .ok_or_else(|| format!("nothing chosen for {}: {}", c.structure, c.words))?;
+    if !c.changes() {
+        return Err(format!("{} keeps its extension as placed", c.structure));
+    }
+    let line = stored.ok_or("read-only: open a project to edit")?;
+    let s = line
+        .structure(&c.structure)
+        .ok_or_else(|| format!("no structure {} in the line", c.structure))?;
+    if s.extension != c.current || s.legs != c.current_legs {
+        return Err(format!(
+            "{} changed since the table was made: Run (bottom left) first",
+            c.structure
+        ));
+    }
+    let mut new = s.clone();
+    new.extension.clone_from(&chosen.extension);
+    new.legs.clone_from(&chosen.legs);
+    let what = format!(
+        "applied the extension chosen to structure {}: {}",
+        c.structure,
+        chosen.name()
+    );
+    let command = ohl_session::Command::Put {
+        kind: ohl_session::Kind::Structure,
+        id: c.structure.clone(),
+        value: serde_json::to_value(&new).map_err(|e| e.to_string())?,
+        ord: None,
+    };
+    Ok((what, command))
 }
 
 /// Saves the sheets where the user says; what happened, in words.

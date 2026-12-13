@@ -1,6 +1,6 @@
 # Derived from the geometry of an existing line — check and complete.
 format = "ohl-structure"
-version = 8
+version = 40
 id = "type-02"
 name = "type-02 (2 structures, e.g. T2)"
 kind = "other"
@@ -117,6 +117,26 @@ id = "arm"
 material = "steel"
 area = "1000 mm2"
 i_min = "40 cm4"
+
+# The leg extensions any leg may take (invented lengths, NOT a supplier's
+# set): each lowers its leg's foot by dz along the leg member. A placed
+# structure chooses them leg by leg (the line's `legs`; the Staking table's
+# Extensions tab chooses them from the ground). Version 40 and later.
+[[leg_extension]]
+name = "+0.1"
+dz = "0.1 m"
+
+[[leg_extension]]
+name = "+0.2"
+dz = "0.2 m"
+
+[[leg_extension]]
+name = "+0.5"
+dz = "0.5 m"
+
+[[leg_extension]]
+name = "+1.0"
+dz = "1 m"
 
 [[node]]
 id = "L0A"

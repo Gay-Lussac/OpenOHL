@@ -1,0 +1,150 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Tests: a leg extension per leg (roadmap O30.4, decided 2026-12-13) —
+//! the Staking table's Extensions tab choosing each leg on its own and
+//! **Apply the extension chosen** (one undoable edit).
+
+use ohl_construction::legs::{LegOptions, Verdict};
+
+use super::*;
+
+/// The typed example as a project on the synthetic survey, its type-02
+/// towers (whose type has a set of leg extensions) on foundations 0.3 m
+/// high.
+fn legs_project(name: &str) -> model::Model {
+    let ex = root().join("examples/synthetic-line");
+    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(dir.join("Structures")).unwrap();
+    for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
+        let p = e.unwrap().path();
+        std::fs::copy(&p, dir.join("Structures").join(p.file_name().unwrap())).unwrap();
+    }
+    let file = dir.join("p.ohl");
+    let mut line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+    for s in &mut line.structures {
+        if s.structure_type.as_deref() == Some("type-02") {
+            s.height_adjust = 0.3;
+        }
+    }
+    ohl_session::Session::open(&file)
+        .unwrap()
+        .import(&line, "tester")
+        .unwrap();
+    solved_all(
+        model::load(
+            Sources {
+                file,
+                library: Some(root().join("libraries/cables")),
+                weather: Some(ex.join("weather-cases.ohlwc")),
+                terrain: Some(ex.join("synthetic-survey.csv")),
+                point_budget: 1000,
+                corridor: 60.0,
+                user: Some("tester".into()),
+                ..Sources::default()
+            },
+            &|_| {},
+        )
+        .unwrap(),
+    )
+}
+
+/// Staking table › Extensions: with the reveals 0.15 to 0.35 m, T4's legs
+/// are chosen one by one from type-02's set (its highest foot lowered),
+/// T2 kept. **Apply the extension chosen** waits for a row; T4's applied
+/// as one edit (the line's T4 takes the legs, the window says the
+/// structure checks are run again, a run then keeps them); Edit › Undo
+/// gives the project's line back byte for
+/// byte. With OHL_RENDER_PNG: the tab with the edit applied, for the docs.
+#[test]
+fn the_extension_chosen_is_applied_as_one_edit() {
+    let model = legs_project("apply-legs");
+    let before = model.stored_line().unwrap().to_json();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    harness.state_mut().ready().unwrap().staking.leg_options = LegOptions {
+        reveal_min: 0.15,
+        reveal_max: 0.35,
+    };
+    crate::tests::line_menu(&mut harness, "Structures");
+    harness.get_by_label("Staking table…").click();
+    let done = |a: &mut App| {
+        let r = a.ready().unwrap();
+        r.staking.result.is_some() && !r.staking.running()
+    };
+    run_until(&mut harness, done);
+    harness.get_by_label("Extensions").click();
+    harness.run();
+    let chosen = {
+        let r = harness.state_mut().ready().unwrap();
+        let s = r.staking.result.as_ref().unwrap().as_ref().unwrap();
+        let l = s.legs.as_ref().unwrap();
+        assert_eq!(l.choice("T2").unwrap().verdict, Verdict::Keep);
+        let c = l.choice("T4").unwrap();
+        assert_eq!(c.verdict, Verdict::Change, "{}", c.words);
+        assert!(c.changes());
+        let x = c.chosen.clone().unwrap();
+        assert!(!x.legs.is_empty(), "{}", c.words);
+        assert!(
+            x.legs
+                .values()
+                .all(|n| ["+0.1", "+0.2"].contains(&n.as_str())),
+            "{:?}",
+            x.legs
+        );
+        x
+    };
+    // Nothing picked: the button waits for a row.
+    assert!(
+        harness
+            .get_by_label("Apply the extension chosen")
+            .accesskit_node()
+            .is_disabled()
+    );
+    harness.state_mut().ready().unwrap().staking.picked = Some("T4".into());
+    harness.run();
+    harness.get_by_label("Apply the extension chosen").click();
+    harness.run();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let t4 = r.model.stored_line().unwrap().structure("T4").unwrap();
+        assert_eq!(t4.legs, chosen.legs);
+        assert_eq!(t4.extension, chosen.extension);
+    }
+    harness
+        .query_by_label_contains("Run the structure checks again")
+        .unwrap();
+    // Run again: T4 kept as placed with its legs; the button then has
+    // nothing to apply.
+    run_in(&harness, "Staking table").click();
+    run_until(&mut harness, done);
+    // The table's columns settle over a few frames (a column grown).
+    harness.run_steps(8);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let s = r.staking.result.as_ref().unwrap().as_ref().unwrap();
+        let c = s.legs.as_ref().unwrap().choice("T4").unwrap();
+        assert_eq!(c.verdict, Verdict::Keep, "{}", c.words);
+        assert_eq!(c.current_legs, chosen.legs);
+    }
+    assert!(
+        harness
+            .get_by_label("Apply the extension chosen")
+            .accesskit_node()
+            .is_disabled()
+    );
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = harness.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("staking-apply.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    // Undone: the project's line as before, byte for byte.
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
+    assert_eq!(r.model.stored_line().unwrap().to_json(), before);
+}
