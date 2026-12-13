@@ -38,6 +38,7 @@ mod network_library_run;
 mod network_offline_run;
 mod network_rights_run;
 mod network_run;
+mod pointcloud_dedup;
 mod project;
 mod reference_run;
 mod report_run;
@@ -1232,6 +1233,29 @@ enum PointcloudCommand {
         /// Project file (.ohl) or COPC file.
         file: PathBuf,
     },
+    /// Find duplicate points of a project's point cloud (decided
+    /// 2026-12-08): exact (same coordinates and class: the first imported
+    /// kept, the copies withheld — kept in the project, restorable),
+    /// same place with another class and near within 5 mm (reported
+    /// only). Prints the points per kind and class and a few pairs to
+    /// look at.
+    Dedup {
+        /// Project file (.ohl).
+        file: PathBuf,
+        /// Point cloud (default: the only one).
+        #[arg(long)]
+        name: Option<String>,
+        /// Only report: withhold nothing.
+        #[arg(long)]
+        report_only: bool,
+        /// The user the withholding is logged for (Edit › Undo in
+        /// OHL-Design restores the points; default: the login name).
+        #[arg(long)]
+        user: Option<String>,
+        /// Pairs printed per kind and class (0: none).
+        #[arg(long, default_value_t = 3)]
+        examples: usize,
+    },
     /// Build the levels of detail of a project's point clouds where they
     /// are missing (files from before they were stored: the views then
     /// read less to draw far away).
@@ -1942,6 +1966,13 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     }
                 }
             }
+            PointcloudCommand::Dedup {
+                file,
+                name,
+                report_only,
+                user,
+                examples,
+            } => pointcloud_dedup::run(&file, name.as_deref(), report_only, user, examples)?,
             PointcloudCommand::Octree { file, name } => {
                 let mut store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
                 let clouds: Vec<_> = store
