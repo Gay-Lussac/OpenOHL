@@ -1729,3 +1729,42 @@ fn the_dxf_version_is_chosen_in_the_window() {
     back.apply(&mut again);
     assert_eq!(again.dxf_version, None);
 }
+
+/// The plan of the sheets (roadmap O26 item 5): the template's
+/// (straightened) unless the window chooses the true plan; the sheets
+/// drawn from the window's input then turned; kept with the drawing
+/// settings, none in settings saved before it.
+#[test]
+fn the_plan_view_is_chosen_in_the_window() {
+    use crate::drawings::{DrawingSettings, DrawingsWindow, Input};
+    use ohl_drawing::template::PlanView;
+    let m = synthetic_project("plan-view");
+    let mut w = DrawingsWindow {
+        route: Some(0),
+        out: Some(std::env::temp_dir()),
+        ..DrawingsWindow::default()
+    };
+    assert_eq!(w.plan_view, None);
+    let input = Input::new(&m, 0, &w).unwrap();
+    assert_eq!(input.options.plan_view(), PlanView::Straightened);
+    w.plan_view = Some(PlanView::True);
+    let input = Input::new(&m, 0, &w).unwrap();
+    assert_eq!(input.options.plan_view(), PlanView::True);
+    let route = &m.line.alignment_views()[0];
+    let d = input.drawing(route).unwrap();
+    let page = ohl_drawing::page_format("A3").unwrap();
+    let sheet = ohl_drawing::sheet(&d, &input.options, &page, 1).unwrap();
+    assert!(sheet.place.unwrap().turn.is_some(), "turned");
+    // Kept with the settings; older settings: the template's.
+    let text = serde_json::to_string(&DrawingSettings::of(&w, false)).unwrap();
+    assert!(text.contains("\"plan_view\":\"true\""), "{text}");
+    let back: DrawingSettings = serde_json::from_str(&text).unwrap();
+    let mut again = DrawingsWindow::default();
+    back.apply(&mut again);
+    assert_eq!(again.plan_view, Some(PlanView::True));
+    let old = serde_json::to_string(&DrawingSettings::default()).unwrap();
+    assert!(!old.contains("plan_view"), "{old}");
+    let back: DrawingSettings = serde_json::from_str(&old).unwrap();
+    back.apply(&mut again);
+    assert_eq!(again.plan_view, None);
+}

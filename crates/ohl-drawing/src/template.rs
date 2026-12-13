@@ -335,6 +335,61 @@ impl<'de> Deserialize<'de> for Beyond {
     }
 }
 
+/// How the plan of a profile sheet shows the ground (roadmap O26 item 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlanView {
+    /// Straightened along the route (station × offset), lined up with the
+    /// profile station by station (the default).
+    #[default]
+    Straightened,
+    /// The true plan: project coordinates turned so the chord of the
+    /// sheet's stretch runs along the paper, at the horizontal scale both
+    /// ways (not straightened; on a bend it does not line up with the
+    /// profile station by station: said on the sheet).
+    True,
+}
+
+impl PlanView {
+    /// Both, the default first.
+    pub const ALL: [PlanView; 2] = [PlanView::Straightened, PlanView::True];
+
+    /// Its key, as written (`"straightened"`, `"true"`).
+    pub fn key(self) -> &'static str {
+        match self {
+            PlanView::Straightened => "straightened",
+            PlanView::True => "true",
+        }
+    }
+
+    /// Read from its key (none: unknown).
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim() {
+            "straightened" => Some(PlanView::Straightened),
+            "true" => Some(PlanView::True),
+            _ => None,
+        }
+    }
+
+    /// In words, for a list.
+    pub fn words(self) -> &'static str {
+        match self {
+            PlanView::Straightened => "straightened along the route",
+            PlanView::True => "true plan (turned, not straightened)",
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for PlanView {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(d)?;
+        Self::parse(&text).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "plan_view = \"{text}\": give \"straightened\" or \"true\""
+            ))
+        })
+    }
+}
+
 /// `[layout]`: the panels.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -356,6 +411,10 @@ pub struct LayoutSpec {
     /// Content beyond the match line: `"none"` or `"faded"`.
     #[serde(default)]
     pub beyond_match: Beyond,
+    /// The plan straightened along the route (`"straightened"`, the
+    /// default) or the true plan (`"true"`: turned, not straightened).
+    #[serde(default)]
+    pub plan_view: PlanView,
     /// Room left of the panels for the height labels and the bands'
     /// labels.
     #[serde(default = "fourteen")]
@@ -402,6 +461,7 @@ impl Default for LayoutSpec {
             gap: eight(),
             plan_height: Size::Auto,
             beyond_match: Beyond::None,
+            plan_view: PlanView::Straightened,
             axis_room: fourteen(),
             station_labels: true,
             plan_title: plan_title(),

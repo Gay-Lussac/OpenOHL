@@ -106,6 +106,8 @@ the structures, and, as asked, the project's drawings and orthophotos
 under it, the isoclearance lines of the last vegetation check, and the
 structures' **elevations**. Along the route it is at the horizontal
 scale; across, at the same scale unless **Plan across** gives its own.
+With **Plan** at *true plan* it is the ground as it lies instead, each
+sheet turned along its chord: [The true plan](#the-true-plan).
 
 ### 4. The profile and its heights
 
@@ -185,6 +187,7 @@ computed number changes with them.
 | **Clearance line**: which ground rule | **the largest for each circuit** | Shown when the project has ground rules: the rule the clearance line and the lines below the lowest conductor take — one by name, or for each circuit the largest of its voltage. Kept with the project's drawing settings. | [The clearance line](../theory/drawings.md#the-clearance-line), [Lines below the lowest conductor](../theory/drawings.md#lines-below-the-lowest-conductor) |
 | **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
 | **Side profiles** | m, none (−2000 to 2000 each) | **+** adds a ground profile beside the axis at an offset (right positive looking ahead; the first at 10 m, the next on the other side), dashed in the profile; **×** removes it. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
+| **Plan** | **as the template (straightened)** | **straightened along the route** (each station right above its place in the profile; at a bend the ground stretched or shown twice) or **true plan (turned, not straightened)**: the ground as it lies, each sheet turned so its chord runs along the paper, at the horizontal scale both ways, a north arrow on each; on a bend a station stands apart from its place in the profile (said on the sheet, stations ticked on the axis), what leaves the panel cut and warned. Its place above or below the profile is the template's `[layout] order`. Same time to draw. Kept with the project's drawing settings. See [The true plan](#the-true-plan). | [The true plan](../theory/drawings.md#the-true-plan-turned-along-each-sheet) |
 | **Plan across** **own scale 1:** | off; half the horizontal scale's number when ticked (10 to 100 000) | The plan across the line at its own scale (along it the horizontal scale stays, to line up with the profile): a wider or narrower band on the same paper. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
 | **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF R12 holds no images: PNG and JPEG logos are left out of it (DXF R2010: an image file beside the DXF). | — |
 | **Elevations** | **off** | **off**, **above**, **below**: each structure seen along the line on the plan, a leader from where it stands. The plan panel grows to hold them. See [Elevations](drawings.md#elevations). | [Elevations](../theory/drawings.md#elevations) |
@@ -361,6 +364,76 @@ export's warnings for it. Nothing is written.
 Closing the window unticks **Preview sheet**. The sheets over the
 profile and the plan (all of them, as bands and match lines) are the
 other preview: [Sheet preview](drawings.md#sheet-preview).
+
+## The true plan
+
+![A sheet of the example line from station 300 over the 10° bend at T3, A3 at 1:2000: above, the true plan turned along the sheet's chord, the axis bending at T3, the stations ticked on it, a north arrow at the top right and the note on the bend over the plan's right end; below, the profile](../images/plans/sheet-true-plan.png)
+
+*The example line's main route from station 300 to T4, A3 at 1:2000 /
+1:200, **Plan** at *true plan*: the sheet holds the 10° bend at T3.*
+
+![The Profile sheets window with the Plan list open over the settings grid: as the template (straightened), straightened along the route, true plan (turned, not straightened)](../images/plans/profile-sheets-plan-view.png)
+
+*The **Plan** row of the settings grid, its list open.*
+
+The straightened plan stands every station right above its place in the
+profile, so the two are read together, but it is not the ground as it
+lies: at a bend the outside is stretched and the inside shown twice. The
+**true plan** draws the ground as it lies, at the horizontal scale both
+ways, turned for each sheet:
+
+1. **Each sheet's stretch is turned along its chord** — the straight line
+   from the axis at the sheet's first station to the axis at its last —
+   so the stretch runs left to right on the paper. The chord's middle
+   stands at the panel's middle; across, the stretch's axis is centred
+   in the panel (a bend's bulge shared out to both sides).
+2. **Everything the plan holds stands where it is**: the axis, the
+   corridor's edges, the structures, wires, isoclearance lines, side
+   lines, markers, LiDAR points, and the project's drawings and
+   orthophotos under them — turned, not warped (a right angle stays one).
+3. **To read plan and profile together**: the axis has a tick at each of
+   the profile's grid stations, with its station written under it; the
+   structures have their names as in the straightened plan; a match line
+   crosses the axis at the sheet's first and last station.
+4. **A north arrow** at the plan's top right on every sheet (also when
+   the template's `[north_arrow] place` is `"off"`: a turned plan is not
+   read without it).
+5. **On a bend**, a station does not stand above its place in the
+   profile: the sheet says, over the plan's right end, by how much at most
+   (*True plan: on this bend a station stands up to 0.6 mm (1 m) apart in
+   plan and profile; read the stations at the ticks on the axis* on the
+   sheet above: one bend of 10°). On a
+   straight sheet nothing is said: there the two line up.
+6. **What leaves the panel is cut at its edge and said** (the preview's
+   and the export's warnings): a structure of the sheet's stretch, or a
+   wire with a point of it, outside the panel — *the true plan cuts 1
+   structure of the sheet's stretch at its panel's edge: T4 — a taller
+   plan panel …*. A wider **Line width**, the template's `[layout]
+   plan_height` or a smaller scale shows them.
+
+What stays as it is: the profile, the bands, the sheets' breaks and
+paper (the same sheets as straightened), the key map. What changes:
+
+- **Plan across** sets only the panel's height: the true plan is at the
+  horizontal scale both ways (said in the warnings when it differs).
+- The structures' **elevations** on the plan are left out of the true
+  plan (they stand along the straightened axis) and said; in their own
+  strip above the profile (`order = ["profile", "plan", "bands"]`,
+  elevations above the line) they are drawn as before.
+- The corridor does not limit the backgrounds to a band: the drawings
+  and the orthophoto fill the panel (the drawings within the reach they
+  are read in, three times the line width).
+- **Annotations** in the plan are kept by station and offset as before
+  and drawn where that point is on the ground: one placed on a true
+  plan stays at its place when the plan is straightened again; a
+  dimension in it measures on the ground.
+
+Every writer draws it as the preview shows it (SVG, PDF, PNG, DXF R12
+and R2010); DXF R12 has no images, so the orthophoto is left out of it
+as under the straightened plan. In the template: `[layout] plan_view =
+"true"` ([Sheet templates](sheet-templates.md#layout)); on the command
+line `--plan-view true`. How it is made:
+[The true plan](../theory/drawings.md#the-true-plan-turned-along-each-sheet).
 
 ## Annotations on a sheet
 
@@ -856,6 +929,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | Stations, + a range | `--from`, `--to` (repeatable: the n-th `--from` with the n-th `--to`) |
 | Clearance line | `--clearance`, `--rules` |
 | Side profiles | `--side-offset` (repeatable) |
+| Plan | `--plan-view straightened|true` |
 | Plan across | `--plan-scale` |
 | Logos | `--logo FILE[:WIDTH_MM]` |
 | Elevations | `--elevations`, `--elevation-offset`, `--elevation-rotation`, `--elevation-scale`, `--elevation-labels`, `--elevation-stick` |
@@ -882,6 +956,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - No title block editor in the app: the template file is edited
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
+- The true plan has no inset of a detail at a larger scale yet, and no
+  coordinate grid; its texts (names, stations) stand upright on the
+  paper, not turned with the plan.
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points and rotated texts are not
   there yet; a leader has one point (not several heads). A plugin's

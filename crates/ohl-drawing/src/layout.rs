@@ -68,6 +68,9 @@ pub(crate) struct Frame {
     /// and the bands, the elevations asked above the line (none: on the
     /// plan, about its axis).
     pub elev_axis: Option<f64>,
+    /// The true plan's turn (none: the plan straightened along the
+    /// route): [`crate::true_plan`].
+    pub turn: Option<crate::true_plan::PlanTurn>,
     /// The legend, made as the frame is drawn.
     pub legend: std::cell::RefCell<crate::style::Legend>,
 }
@@ -78,6 +81,37 @@ impl Frame {
     }
     pub(crate) fn plan_y(&self, offset: f64) -> f64 {
         self.plan_axis + offset * self.plan_k
+    }
+    /// Station `s` and offset `o` in the plan, on paper (the true plan:
+    /// where that point of the ground is drawn).
+    pub(crate) fn plan_at(&self, s: f64, o: f64) -> [f64; 2] {
+        match &self.turn {
+            Some(t) => t.at(s, o),
+            None => [self.x(s), self.plan_y(o)],
+        }
+    }
+    /// A point at station and offset `so` standing at `xy` on the ground,
+    /// in the plan on paper: by its station and offset in the
+    /// straightened plan, by where it stands in the true plan.
+    pub(crate) fn plan_xy(&self, so: [f64; 2], xy: [f64; 2]) -> [f64; 2] {
+        match &self.turn {
+            Some(t) => t.turn.paper(xy),
+            None => [self.x(so[0]), self.plan_y(so[1])],
+        }
+    }
+    /// Polyline `points` (station, offset, z) standing at `xy` in the plan,
+    /// on paper ([`Frame::plan_xy`]; `xy` not as long: taken back from
+    /// the stations and offsets).
+    pub(crate) fn plan_line(&self, points: &[[f64; 3]], xy: &[[f64; 2]]) -> Vec<[f64; 2]> {
+        if self.turn.is_some() && xy.len() == points.len() {
+            points
+                .iter()
+                .zip(xy)
+                .map(|(p, q)| self.plan_xy([p[0], p[1]], *q))
+                .collect()
+        } else {
+            points.iter().map(|p| self.plan_at(p[0], p[1])).collect()
+        }
     }
     /// Where a point of a structure's elevation at `offset` from the
     /// line's axis stands (y, mm): on the plan, or in the elevations' own
@@ -97,6 +131,21 @@ impl Frame {
             .iter()
             .find(|p| s <= p.s1 + 1e-6)
             .unwrap_or_else(|| self.parts.last().expect("a part"))
+    }
+    /// The frame with the true plan's turn when the options ask for it
+    /// ([`crate::template::PlanView::True`]) and the plan is drawn.
+    pub(crate) fn turned(mut self, d: &RouteDrawing, o: &Options) -> Self {
+        if self.plan && o.plan_view() == crate::template::PlanView::True && d.centreline.len() >= 2
+        {
+            self.turn = Some(crate::true_plan::PlanTurn::of_stretch(
+                std::sync::Arc::new(d.centreline.clone()),
+                (self.s0, self.s1),
+                (self.left, self.width()),
+                self.plan_axis,
+                self.h,
+            ));
+        }
+        self
     }
     /// Whether structure `m` stands at either end of the frame.
     fn at_end(&self, m: &crate::Mark) -> bool {
@@ -721,7 +770,17 @@ fn lidar_dots(
         wanted[c as usize] = true;
     }
     let cell = o.template.lidar.cell.0;
-    let (a, b) = (f.s0 - 5.0 / f.h, f.s1.max(f.paper_end) + 5.0 / f.h);
+    // (The true plan on a bend shows a little before and after its
+    // stretch at its ends: a quarter of it more each way.)
+    let more = if f.turn.is_some() {
+        0.25 * (f.s1 - f.s0)
+    } else {
+        0.0
+    };
+    let (a, b) = (
+        f.s0 - 5.0 / f.h - more,
+        f.s1.max(f.paper_end) + 5.0 / f.h + more,
+    );
     let from = d.lidar.partition_point(|p| p.0[0] < a);
     let to = d.lidar.partition_point(|p| p.0[0] <= b);
     let mut seen = std::collections::HashSet::new();
@@ -874,16 +933,41 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
     let axis = centreline_pen(o);
     plan.push(path(
         Layer::Centreline,
-        vec![[f.x(0.0), f.plan_y(0.0)], [f.x(d.length), f.plan_y(0.0)]],
+        match &f.turn {
+            Some(t) => t.axis(0.0, d.length),
+            None => vec![[f.x(0.0), f.plan_y(0.0)], [f.x(d.length), f.plan_y(0.0)]],
+        },
         axis.clone(),
         None,
     ));
+    // The true plan: ticks across the axis at the profile's stations,
+    // each with its station (to read plan and profile together).
+    if let Some(t) = &f.turn {
+        let tick = lp(o, Layer::Centreline, "#555", 0.2);
+        let along = 1.5 / f.h;
+        for s in d.station_ticks(f.s0, f.s1, station_step(f)) {
+            plan.push(path(
+                Layer::Centreline,
+                vec![t.at(s, -along), t.at(s, along)],
+                tick.clone(),
+                None,
+            ));
+            let p = t.at(s, 2.0 * along);
+            names.push(text(
+                Layer::Labels,
+                [p[0], p[1] + 2.0],
+                1.8,
+                Anchor::Middle,
+                d.station_text(s),
+            ));
+        }
+    }
     f.legend
         .borrow_mut()
         .add(Sample::Line(axis), labels.label("axis", &[]));
     // LiDAR points seen from above, under everything else.
     if o.template.lidar.plan {
-        plan.extend(lidar_dots(o, f, d, |q| Some([f.x(q[0]), f.plan_y(q[1])])));
+        plan.extend(lidar_dots(o, f, d, |q| Some(f.plan_at(q[0], q[1]))));
     }
     // The corridor's edges, each in its pen (near, far).
     if let Some(w) = o.corridor.filter(|w| *w > 0.0) {
@@ -898,16 +982,28 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         let near = o.template.corridor.near_offset(w);
         for offset in [near, -near] {
             let (p, _) = corridor_edge(o, offset);
-            let y = f.plan_y(offset);
-            plan.push(path(
-                Layer::Corridor,
-                vec![[f.x(0.0), y], [f.x(d.length), y]],
-                p.clone(),
-                Some(label.clone()),
-            ));
+            let runs = match &f.turn {
+                Some(t) => t.beside(0.0, d.length, offset),
+                None => vec![vec![
+                    [f.x(0.0), f.plan_y(offset)],
+                    [f.x(d.length), f.plan_y(offset)],
+                ]],
+            };
+            for run in runs {
+                plan.push(path(Layer::Corridor, run, p.clone(), Some(label.clone())));
+            }
+            // Its label at the sheet's start (the true plan: where the
+            // edge is there).
+            let [x, y] = match &f.turn {
+                Some(t) => t.at(f.s0, offset),
+                None => [f.left, f.plan_y(offset)],
+            };
             names.push(text(
                 Layer::Corridor,
-                [f.left + 1.0, y + if offset < 0.0 { -0.8 } else { 2.4 }],
+                [
+                    x.max(f.left) + 1.0,
+                    y + if offset < 0.0 { -0.8 } else { 2.4 },
+                ],
                 2.0,
                 Anchor::Start,
                 label.clone(),
@@ -920,17 +1016,14 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
     plan.extend(side_lines(d, o, &mut f.legend.borrow_mut(), |l| {
         l.plan
             .iter()
-            .map(|r| r.iter().map(|q| [f.x(q[0]), f.plan_y(q[1])]).collect())
+            .map(|r| r.iter().map(|q| f.plan_at(q[0], q[1])).collect())
             .collect()
     }));
     // Isoclearance lines under the wires.
     for w in &d.isoclearance {
         plan.push(path(
             Layer::Isoclearance,
-            w.points
-                .iter()
-                .map(|p| [f.x(p[0]), f.plan_y(p[1])])
-                .collect(),
+            f.plan_line(&w.points, &w.xy),
             lp(o, Layer::Isoclearance, &w.color, 0.18),
             Some(w.label.clone()),
         ));
@@ -950,10 +1043,7 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         };
         plan.push(path(
             layer,
-            w.points
-                .iter()
-                .map(|p| [f.x(p[0]), f.plan_y(p[1])])
-                .collect(),
+            f.plan_line(&w.points, &w.xy),
             wire_pen(f, o, w, role, label),
             Some(w.label.clone()),
         ));
@@ -972,7 +1062,10 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         {
             let mut t = text(
                 Layer::Versions,
-                [f.x(p[0]) + 1.0, f.plan_y(p[1]) - 1.0],
+                {
+                    let q = f.plan_at(p[0], p[1]);
+                    [q[0] + 1.0, q[1] - 1.0]
+                },
                 2.0,
                 Anchor::Start,
                 v.label.clone(),
@@ -984,7 +1077,7 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         }
     }
     for (m, role, named, version) in all_structures(d, o) {
-        let (cx, cy) = (f.x(m.station), f.plan_y(m.offset));
+        let [cx, cy] = f.plan_xy([m.station, m.offset], m.xy);
         let out = if f.at_end(m) { &mut ends } else { &mut plan };
         let layer = if version {
             Layer::Versions
@@ -1008,26 +1101,27 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         }
         // Stick drawings seen from above; members (levels 2 and 3): the
         // footprint and the crossarms.
-        let (layer, lines) = match (version, m.members.is_empty()) {
-            (true, true) => (Layer::Versions, &m.sticks),
-            (true, false) => (Layer::Versions, &m.members),
-            (false, true) => (Layer::Structures, &m.sticks),
-            (false, false) => (Layer::Members, &m.members),
+        let (layer, lines, xy) = match (version, m.members.is_empty()) {
+            (true, true) => (Layer::Versions, &m.sticks, &m.sticks_xy),
+            (true, false) => (Layer::Versions, &m.members, &m.members_xy),
+            (false, true) => (Layer::Structures, &m.sticks, &m.sticks_xy),
+            (false, false) => (Layer::Members, &m.members, &m.members_xy),
         };
         let thin = crate::style::structure_pen(&o.template, role, lp(o, layer, "#555", 0.25));
-        for stick in lines {
+        for (k, stick) in lines.iter().enumerate() {
             out.push(path(
                 layer,
-                stick.iter().map(|p| [f.x(p[0]), f.plan_y(p[1])]).collect(),
+                f.plan_line(stick, xy.get(k).map_or(&[][..], Vec::as_slice)),
                 thin.clone(),
                 None,
             ));
         }
         // A pole's outline at the ground line and at its top.
-        for ring in pole_ends(&m.pole) {
+        let rings_xy = pole_ends_xy(&m.pole_xy);
+        for (k, ring) in pole_ends(&m.pole).iter().enumerate() {
             out.push(closed(
                 Layer::Members,
-                ring.iter().map(|p| [f.x(p[0]), f.plan_y(p[1])]).collect(),
+                f.plan_line(ring, rings_xy.get(k).map_or(&[][..], Vec::as_slice)),
                 thin.clone(),
             ));
         }
@@ -1043,7 +1137,7 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
         }
     }
     for (p, label) in &d.markers {
-        plan.push(marker([f.x(p[0]), f.plan_y(p[1])], 1.2, label));
+        plan.push(marker(f.plan_at(p[0], p[1]), 1.2, label));
         f.legend.borrow_mut().add(
             Sample::Circle(pen("#d00", 0.5)),
             labels.label("clearance_violation", &[]),
@@ -1052,10 +1146,67 @@ fn plan_content(d: &RouteDrawing, o: &Options, f: &Frame) -> (Vec<Item>, Vec<Ite
     (plan, ends, names)
 }
 
+/// A station standing this far apart (mm along the paper) in the true
+/// plan and the profile is said on the sheet ([`misfit_note`]).
+pub(crate) const MISFIT_SAID_MM: f64 = 0.5;
+
+/// What the true plan of a sheet says over its right end when a station
+/// stands `apart` mm apart in the plan and the profile (on a bend), at
+/// `h` mm per m.
+pub(crate) fn misfit_note(apart: f64, h: f64) -> String {
+    format!(
+        "True plan: on this bend a station stands up to {apart:.1} mm ({:.0} m) apart in plan \
+         and profile; read the stations at the ticks on the axis",
+        apart / h
+    )
+}
+
+/// What the true plan of frame `f` leaves out or cuts, in words (none:
+/// the plan straightened): a structure or a wire of its stretch cut at
+/// the panel's edge, the elevations on the plan left out, the plan
+/// across scale not taken.
+fn true_plan_warnings(d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
+    let Some(t) = &f.turn else {
+        return Vec::new();
+    };
+    let rect = [f.left, f.plan_top, f.width(), f.plan_h];
+    let mut out = crate::true_plan::cuts(d, (f.s0, f.s1), rect, |p| t.turn.paper(p));
+    if f.elev_axis.is_none() && o.elevations.place != ElevationPlace::Off {
+        out.push(
+            "the structures' elevations are left out of the true plan (they stand along the \
+             straightened axis): put them in their own strip above the profile ([layout] order \
+             = [\"profile\", \"plan\", \"bands\"], elevations above the line) or draw the plan \
+             straightened"
+                .into(),
+        );
+    }
+    if let Some(k) = o
+        .plan_offset_scale
+        .filter(|k| (k - o.horizontal_scale).abs() > 1e-9)
+    {
+        out.push(format!(
+            "the true plan is drawn at the horizontal scale 1:{} both ways: the plan across \
+             scale 1:{} sets its panel's height only",
+            crate::template::format_number(o.horizontal_scale, ""),
+            crate::template::format_number(k, ""),
+        ));
+    }
+    out
+}
+
+/// The step of the stations' grid and labels of frame `f`, m.
+fn station_step(f: &Frame) -> f64 {
+    nice_step((f.s1 - f.s0).max(1.0), (f.width() / 40.0).max(1.0))
+}
+
 /// The part of plan rectangle `r` (paper, mm) the backgrounds fill: with
 /// a corridor, only between its edges (the area shown, "Bereich"), else
 /// the whole rectangle.
 fn background_rect(o: &Options, f: &Frame, r: [f64; 4]) -> [f64; 4] {
+    if f.turn.is_some() {
+        // The true plan: the corridor is no band along the panel.
+        return r;
+    }
     let Some(w) = o.corridor.filter(|w| *w > 0.0) else {
         return r;
     };
@@ -1087,10 +1238,10 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     }
     // Station grid in both panels, labels under the profile (and its
     // bands).
-    let s_step = nice_step((s1 - s0).max(1.0), (f.width() / 40.0).max(1.0));
-    for s in d.station_ticks(s0, s1, s_step) {
+    for s in d.station_ticks(s0, s1, station_step(f)) {
         let x = f.x(s);
-        if f.plan {
+        // (The true plan: ticks on its axis instead.)
+        if f.plan && f.turn.is_none() {
             items.push(path(
                 Layer::Grid,
                 vec![[x, f.plan_top], [x, f.plan_top + f.plan_h]],
@@ -1197,6 +1348,20 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
             Anchor::Start,
             lay.plan_title.clone(),
         )));
+    }
+    // The true plan on a bend: how far a station stands apart in the
+    // plan and the profile, said over the plan's right end.
+    if let Some(t) = &f.turn {
+        let apart = t.misfit((s0, s1), |s| f.x(s));
+        if apart >= MISFIT_SAID_MM {
+            items.push(text(
+                Layer::Labels,
+                [f.left + f.width(), f.plan_top - 1.5],
+                2.0,
+                Anchor::End,
+                misfit_note(apart, f.h),
+            ));
+        }
     }
     if !lay.profile_title.is_empty() {
         items.push(bold(text(
@@ -2095,6 +2260,17 @@ fn closed(layer: Layer, points: Vec<[f64; 2]>, pen: Pen) -> Item {
 
 /// A pole's outline at the ground line and at its top (the lowest and the
 /// highest of its outlines), without the repeated closing point.
+/// The rings of [`pole_ends`] in project coordinates (x, y), of the
+/// outlines `pole` (x, y).
+fn pole_ends_xy(pole: &[Vec<[f64; 2]>]) -> Vec<Vec<[f64; 2]>> {
+    let open = |r: &Vec<[f64; 2]>| r[..r.len().saturating_sub(1)].to_vec();
+    match pole {
+        [] => Vec::new(),
+        [one] => vec![open(one)],
+        [first, .., last] => vec![open(first), open(last)],
+    }
+}
+
 fn pole_ends(pole: &[Vec<[f64; 3]>]) -> Vec<Vec<[f64; 3]>> {
     let open = |r: &Vec<[f64; 3]>| r[..r.len().saturating_sub(1)].to_vec();
     match pole {
@@ -2567,6 +2743,11 @@ fn elevation_warnings(d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
 /// clipped, a thin dashed leader from where each structure stands, their
 /// labels; what to warn about ([`elevation_warnings`]).
 fn draw_elevations(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
+    if f.turn.is_some() && f.elev_axis.is_none() {
+        // On the true plan they would stand along a straight axis it does
+        // not have: left out, said ([`true_plan_warnings`]).
+        return Vec::new();
+    }
     let own = o
         .template
         .elevations
@@ -2712,7 +2893,9 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
             + (part.z1 - part.z0) * v,
         elev_axis: None,
         legend: Default::default(),
-    };
+        turn: None,
+    }
+    .turned(d, o);
     let width = 2.0 * margin + f.width();
     let height = f.prof_top + f.prof_h + margin;
     let mut drawing = Drawing::sheet(width, height);
@@ -2743,6 +2926,7 @@ pub(crate) fn continuous(d: &RouteDrawing, o: &Options) -> (Drawing, Frame, Vec<
     draw(items, d, o, &f);
     let mut warnings = draw_materials(items, d, o, &f);
     warnings.extend(draw_elevations(items, d, o, &f));
+    warnings.extend(true_plan_warnings(d, o, &f));
     warnings.extend(d.profile_line_notes.iter().cloned());
     (drawing, f, warnings)
 }
@@ -2867,6 +3051,7 @@ impl Frame {
                 self.v,
             ),
             continued: Vec::new(),
+            turn: self.turn.clone(),
         }
     }
 }
@@ -3086,7 +3271,7 @@ impl Paper {
     }
 
     /// The frame of a sheet from `s0` to `s1` with its profile's `parts`.
-    fn frame(&self, o: &Options, s0: f64, s1: f64, parts: Vec<Part>) -> Frame {
+    fn frame(&self, d: &RouteDrawing, o: &Options, s0: f64, s1: f64, parts: Vec<Part>) -> Frame {
         Frame {
             s0,
             s1,
@@ -3107,7 +3292,9 @@ impl Paper {
             bands_top: self.bands_top,
             elev_axis: self.elev_axis,
             legend: Default::default(),
+            turn: None,
         }
+        .turned(d, o)
     }
 
     pub(crate) fn new(d: &RouteDrawing, o: &Options, page: &Page) -> Self {
@@ -3461,12 +3648,11 @@ pub(crate) fn sheet_at(
     }
     let (parts, fitted) = fit(d, o, s0, s1, paper.available);
     warnings.extend(fitted);
-    // Elevations overlapping each other or the profile.
-    warnings.extend(elevation_warnings(
-        d,
-        o,
-        &paper.frame(o, s0, s1, parts.clone()),
-    ));
+    // Elevations overlapping each other or the profile; what the true
+    // plan cuts.
+    let frame = paper.frame(d, o, s0, s1, parts.clone());
+    warnings.extend(elevation_warnings(d, o, &frame));
+    warnings.extend(true_plan_warnings(d, o, &frame));
     SheetLayout {
         number: 1,
         from: s0,
@@ -3744,7 +3930,7 @@ fn draw_some(
             let page = &sl.page.clone();
             let paper = Paper::new(d, o, page);
             let (s0, s1) = (sl.from, sl.to);
-            let f = paper.frame(o, s0, s1, sl.parts.clone());
+            let f = paper.frame(d, o, s0, s1, sl.parts.clone());
             let values = sheet_values(d, o, page, &sl, n);
             let mut drawing = Drawing::sheet(page.width, page.height);
             let items = &mut drawing.items;
@@ -3773,13 +3959,50 @@ fn draw_some(
             let bottom =
                 (f.bands_top + f.bands_h).max(if o.plan { f.plan_top + f.plan_h } else { 0.0 });
             let match_pen = lp(o, Layer::Match, "#06c", 0.3).dashed("2 1");
-            for x in [f.x(s0), f.x(s1)] {
-                items.push(path(
-                    Layer::Match,
-                    vec![[x, top], [x, bottom]],
-                    match_pen.clone(),
-                    None,
-                ));
+            match &f.turn {
+                None => {
+                    for x in [f.x(s0), f.x(s1)] {
+                        items.push(path(
+                            Layer::Match,
+                            vec![[x, top], [x, bottom]],
+                            match_pen.clone(),
+                            None,
+                        ));
+                    }
+                }
+                Some(turn) => {
+                    // The true plan: across its axis where the sheet
+                    // starts and ends; the profile's and the bands' own.
+                    let reach = f.plan_h / f.h;
+                    let across = [s0, s1]
+                        .map(|s| {
+                            path(
+                                Layer::Match,
+                                vec![turn.at(s, -reach), turn.at(s, reach)],
+                                match_pen.clone(),
+                                None,
+                            )
+                        })
+                        .to_vec();
+                    items.push(Item::Clip(Clip {
+                        rect: [f.left, f.plan_top, f.width(), f.plan_h],
+                        items: across,
+                    }));
+                    let mut spans = vec![[f.prof_top, f.prof_top + f.prof_h]];
+                    if f.bands_h > 0.0 {
+                        spans.push([f.bands_top, f.bands_top + f.bands_h]);
+                    }
+                    for x in [f.x(s0), f.x(s1)] {
+                        for [a, b] in &spans {
+                            items.push(path(
+                                Layer::Match,
+                                vec![[x, *a], [x, *b]],
+                                match_pen.clone(),
+                                None,
+                            ));
+                        }
+                    }
+                }
             }
             f.legend.borrow_mut().add(
                 crate::style::Sample::Line(match_pen),
@@ -3788,8 +4011,22 @@ fn draw_some(
             // The elevations over the match lines (their warnings are the
             // layout's).
             let _ = draw_elevations(items, d, o, &f);
-            if o.plan && t.north_arrow.place == "plan" {
-                furniture::plan_north_arrows(items, &f, d, t.north_arrow.size.0);
+            // The true plan: always one, at the panel's top right (a turned
+            // plan is not read without it); the straightened one's as the
+            // template says.
+            if o.plan && (f.turn.is_some() || t.north_arrow.place == "plan") {
+                match &f.turn {
+                    Some(turn) => {
+                        let size = t.north_arrow.size.0;
+                        let dir = turn.turn.north();
+                        // Its middle as far in as its half and its "N".
+                        let r = 0.5 * size + 4.5;
+                        let mid = [f.left + f.width() - r, f.plan_top + r];
+                        let foot = [mid[0] - dir[0] * 0.5 * size, mid[1] - dir[1] * 0.5 * size];
+                        furniture::north_arrow(items, foot, dir, size, Layer::Labels);
+                    }
+                    None => furniture::plan_north_arrows(items, &f, d, t.north_arrow.size.0),
+                }
             }
             // Graphic scales.
             match t.scale_bar.place.as_str() {
@@ -3937,7 +4174,7 @@ fn annotations_not_shown(d: &RouteDrawing, o: &Options, layout: &[SheetLayout]) 
         .enumerate()
         .map(|(k, sl)| {
             let paper = Paper::new(d, o, &sl.page);
-            let f = paper.frame(o, sl.from, sl.to, sl.parts.clone());
+            let f = paper.frame(d, o, sl.from, sl.to, sl.parts.clone());
             f.place(
                 &d.route,
                 [sl.page.width, sl.page.height],

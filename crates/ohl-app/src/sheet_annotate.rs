@@ -908,6 +908,7 @@ mod tests {
                 5.0,
             ),
             continued: Vec::new(),
+            turn: None,
         }
     }
 

@@ -96,6 +96,9 @@ pub struct DrawingsWindow {
     pub dpi: f64,
     /// The DXF version (none: the sheet template's `[dxf] version`).
     pub dxf_version: Option<ohl_drawing::dxf::DxfVersion>,
+    /// The plan straightened along the route or the true plan (none:
+    /// the sheet template's `[layout] plan_view`).
+    pub plan_view: Option<ohl_drawing::template::PlanView>,
     /// Line width: half width of the plan, m — what is shown along the
     /// line in the drawings and in the profile view (one setting).
     pub line_width: f64,
@@ -172,6 +175,7 @@ impl Default for DrawingsWindow {
             all_cases: false,
             dpi: 150.0,
             dxf_version: None,
+            plan_view: None,
             line_width: DEFAULT_LINE_WIDTH,
             break_clearance: ohl_drawing::BREAK_CLEARANCE_MM,
             elevations: ohl_drawing::Elevations::default(),
@@ -291,6 +295,10 @@ pub struct DrawingSettings {
     /// none in projects saved before 2026-12-13).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub dxf_version: String,
+    /// The plan, `straightened` or `true` (empty: the sheet template's;
+    /// none in projects saved before 2026-12-13).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub plan_view: String,
     /// Line width (half width), m: the drawings' and the profile's.
     pub line_width: f64,
     /// Sheet break clearance on paper, mm.
@@ -359,6 +367,7 @@ impl DrawingSettings {
             dxf_version: w
                 .dxf_version
                 .map_or_else(String::new, |v| v.name().to_owned()),
+            plan_view: w.plan_view.map_or_else(String::new, |v| v.key().to_owned()),
             line_width: w.line_width,
             break_clearance: w.break_clearance,
             elevations: w.elevations.place.key().to_owned(),
@@ -439,6 +448,7 @@ impl DrawingSettings {
         w.all_cases = self.all_cases;
         w.dpi = ok(self.dpi, 10.0..=2400.0, d.dpi);
         w.dxf_version = ohl_drawing::dxf::DxfVersion::parse(&self.dxf_version);
+        w.plan_view = ohl_drawing::template::PlanView::parse(&self.plan_view);
         w.line_width = ok(self.line_width, LINE_WIDTHS, d.line_width);
         w.break_clearance =
             ohl_drawing::check_break_clearance(self.break_clearance).unwrap_or(d.break_clearance);
@@ -1534,6 +1544,7 @@ impl Input {
             clearance,
             title,
             plan: !w.profile_only,
+            plan_view: w.plan_view,
             plan_half_width: w.line_width,
             break_clearance,
             side_offsets: w.side_offsets.clone(),
@@ -2696,6 +2707,47 @@ fn sheet_pixels(
     })
 }
 
+/// The **Plan** row of the settings grid: as the template says (none),
+/// straightened along the route or the true plan; `template` the sheet
+/// template chosen (its `[layout] plan_view`).
+fn plan_view_row(
+    ui: &mut egui::Ui,
+    chosen: &mut Option<ohl_drawing::template::PlanView>,
+    template: Option<&ohl_drawing::SheetTemplate>,
+) {
+    use ohl_drawing::template::PlanView;
+    let own = template.map_or(PlanView::Straightened, |t| t.layout.plan_view);
+    let words = |v: Option<PlanView>| match v {
+        None => format!("as the template ({})", own.key()),
+        Some(v) => v.words().to_owned(),
+    };
+    let help = |v: PlanView| match v {
+        PlanView::Straightened => {
+            "Station by offset: each station stands right above its place in the profile; at \
+             a bend the ground is stretched or shown twice"
+        }
+        PlanView::True => {
+            "The plan in project coordinates, each sheet turned so its chord runs along the \
+             paper, at the horizontal scale both ways, a north arrow on each; on a bend a \
+             station stands apart from its place in the profile (said on the sheet, ticks \
+             with the stations on the axis); what leaves the panel is cut and warned. Same \
+             time to draw"
+        }
+    };
+    ui.label("Plan");
+    egui::ComboBox::from_id_salt("drawings-plan-view")
+        .selected_text(words(*chosen))
+        .show_ui(ui, |ui| {
+            for v in [None, Some(PlanView::Straightened), Some(PlanView::True)] {
+                ui.selectable_value(chosen, v, words(v))
+                    .on_hover_text(help(v.unwrap_or(own)));
+            }
+        })
+        .response
+        .on_hover_text(help(chosen.unwrap_or(own)));
+    ui.end_row();
+}
+
 /// The **DXF version** row of the settings grid: as the template says
 /// (none), R12 or R2010; `template` the sheet template chosen (its
 /// `[dxf] version`).
@@ -3170,6 +3222,8 @@ impl DrawingsWindow {
                     }
                 });
                 ui.end_row();
+
+                plan_view_row(ui, &mut self.plan_view, template.as_deref().ok());
 
                 ui.label("Plan across");
                 ui.horizontal(|ui| {
@@ -4444,6 +4498,8 @@ impl Drawings {
                 s.vscale,
                 if s.profile_only {
                     ", the profile alone"
+                } else if s.plan_view == Some(ohl_drawing::template::PlanView::True) {
+                    ", the true plan and profile"
                 } else {
                     ", plan and profile"
                 },

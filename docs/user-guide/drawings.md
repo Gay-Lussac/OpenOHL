@@ -44,6 +44,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | `--break-clearance MM` | clearance on paper between a sheet break and what is drawn of every other structure, 0 to 20 mm (default 2; see [Sheets](#sheets)) |
 | `--plan-width M` | the **line width** (also `--line-width`): half width of the plan (default 40 m), what is drawn along the line (see [Line width](#line-width)) |
 | `--profile-only` | the profile alone, without the plan |
+| `--plan-view straightened\|true` | the plan straightened along the route (default) or the true plan, each sheet turned along its chord at the horizontal scale both ways ([The true plan](profile-sheets.md#the-true-plan)); default the template's `[layout] plan_view` |
 | `--side-offset`, `--clearance`, `--logo` | as for `ohl line --drawings` |
 | `--dpi` | resolution of PNG images (default 150) |
 | `--dxf-version R12\|R2010` | the version of the DXF files: R12 (opens everywhere) or R2010 (line weights, true colours, the tables' white ground, images beside the file); default the template's `[dxf] version`, else R12 ([Files](#files)) |

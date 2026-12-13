@@ -8,6 +8,59 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the true plan on the sheets, O26 part 6)
+
+Roadmap O26 item 5 (its first half), from **Decision (2026-11-10):** "To
+work on next."; its choices taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **How plan-and-profile sheets show a true plan** (surveyed): the
+  common practice on route sheets is the plan in project coordinates
+  rotated per sheet so the stretch runs along the sheet, at the
+  horizontal scale both ways, with a north arrow on each sheet, station
+  ticks along the centreline and match lines across it at the sheet's
+  ends; the profile below keeps its stations along the paper, so on a
+  curve the two do not line up station by station and the reader goes
+  by the ticks. The straightened plan stays the default here (it lines
+  up with the profile and is what the sheets drew so far).
+- **The chord along the paper, the bulge centred**: each sheet turned
+  so the straight line between its end stations runs left to right, its
+  middle at the panel's middle, the stretch's bend centred across the
+  panel (with the chord on the axis a bend's bulge took one side only).
+  [Theory](../theory/drawings.md#the-true-plan-turned-along-each-sheet).
+- **Never cut silently**: a structure or a wire of the sheet's stretch
+  leaving the panel is named in the sheet's warnings (and counted by the
+  optimised paper's ranking); the elevations on the plan, which stand
+  along a straight axis, are left out of the true plan and said (in
+  their own strip above the profile they stay); the plan across scale,
+  which a true plan cannot take, sets the panel's height only, said.
+- **On a bend the sheet says it**: over the plan's right end, how far a
+  station stands apart in plan and profile (from 0.5 mm on paper) and
+  that the stations are read at the ticks on the axis.
+- **One north arrow per sheet, always** (also with the template's
+  `[north_arrow] place = "off"`): a turned plan is not read without it.
+- **Backgrounds turned, not warped**: the project's drawings keep their
+  project coordinates beside their straightened copy; the orthophoto is
+  read at each pixel's ground point through the turn; both fill the
+  panel. Every writer as before (DXF R12 without images).
+- **Annotations stay by station and offset**: placed in a true plan they
+  keep the station and offset of the ground point under the click; a
+  dimension there measures on the ground.
+- **Not in this part**: the plan detail inset (the second half of item
+  5), a coordinate grid, turned texts.
+
+## 2026-12-13 (part 5's questions answered, O26 part 6)
+
+O26 part 5's five questions taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) DXF R2010 is opened in the CAD programs the users
+have before it becomes the default — a check left open in the roadmap;
+(2) R12 stays the built-in default until then, R2010 a choice; (3) the
+image files are named without a path beside the DXF; (4) the plan
+windows take the Profile sheets window's DXF version, no row of their
+own; (5) the white ground lies only under placed tables.
+
 ## 2026-12-13 (built: DXF R2010 beside R12, O26 part 5)
 
 Item 6 of O26, its choices taken as recommended under **Decision

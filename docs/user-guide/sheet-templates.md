@@ -205,6 +205,7 @@ marked](../images/sheet-templates/layout-keys.svg)
 | `plan_height` | `"auto"` or a length | `"auto"` | The plan's height. `"auto"` fits the line width, the corridor and the elevations; a length is a minimum |
 | `axis_room` | A length | 14 mm | Left of the panels, for the heights and the rows' labels. Widen it for long labels |
 | `beyond_match` | `"none"`, `"faded"` | `"none"` | What is drawn past the match line |
+| `plan_view` | `"straightened"`, `"true"` | `"straightened"` | The plan straightened along the route, or the true plan: the ground as it lies, each sheet turned along its chord, at the horizontal scale both ways ([The true plan](profile-sheets.md#the-true-plan)); the window's **Plan** and `--plan-view` choose over it |
 | `station_labels` | `true`, `false` | `true` | The stations under the profile, or under the bands |
 | `plan_title`, `profile_title` | Text | `"Plan"`, `"Profile"` | The panels' titles; `""` writes none |
 
@@ -443,6 +444,10 @@ that sheet. Number 11 in the [drawing above](#a-sheet-at-a-glance).
 |---|---|---|---|
 | `place` | `"plan"`, `"off"` | `"off"` | One per straight stretch, at the plan's top edge |
 | `size` | A length | 8 mm | Its length |
+
+The [true plan](profile-sheets.md#the-true-plan) always has one north
+arrow, at its panel's top right, whatever `place` says: a turned plan is
+not read without it (`size` is its length).
 
 ## Graphic scales
 
