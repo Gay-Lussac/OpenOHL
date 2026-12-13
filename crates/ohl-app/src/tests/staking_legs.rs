@@ -66,7 +66,7 @@ fn lowest_drawn(m: &model::Model, id: &str) -> f64 {
 /// as one edit (the line's T4 takes the legs, the window says the
 /// structure checks are run again, the 3D body is drawn with them, a run
 /// then keeps them); Edit › Undo gives the project's line back byte for
-/// byte. With OHL_RENDER_PNG: the tab with the edit applied, for the docs.
+/// byte. With OHL_RENDER_PNG: the tab with T4 picked, for the docs.
 #[test]
 fn the_extension_chosen_is_applied_as_one_edit() {
     let model = legs_project("apply-legs");
@@ -117,6 +117,12 @@ fn the_extension_chosen_is_applied_as_one_edit() {
     );
     harness.state_mut().ready().unwrap().staking.picked = Some("T4".into());
     harness.run();
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = harness.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("staking-apply.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
     harness.get_by_label("Apply the extension chosen").click();
     harness.run();
     {
@@ -158,12 +164,6 @@ fn the_extension_chosen_is_applied_as_one_edit() {
             .accesskit_node()
             .is_disabled()
     );
-    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
-        && let Ok(image) = harness.render()
-    {
-        let path = std::path::PathBuf::from(dir).join("staking-apply.png");
-        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
-    }
     // Undone: the project's line as before, byte for byte; drawn as the
     // type again.
     let r = harness.state_mut().ready().unwrap();

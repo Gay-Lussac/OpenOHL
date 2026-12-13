@@ -747,7 +747,7 @@ fn apply_bar(
             None => "Click a structure's row to apply its extension chosen.".to_owned(),
             Some(c) => match &c.chosen {
                 Some(x) if c.changes() => {
-                    format!("{}: {} → {}", c.structure, c.current_name(), x.name())
+                    format!("{}: from {} to {}", c.structure, c.current_name(), x.name())
                 }
                 Some(_) => format!("{}: {} as placed is kept", c.structure, c.current_name()),
                 None => format!("{}: nothing chosen ({})", c.structure, c.words),

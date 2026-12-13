@@ -1460,10 +1460,25 @@ take the model's ground, built by the codes), the coded objects in the
    chosen, and so do OHL-Structure's Results for the placed structure; a
    type whose model is a separate `.ohlfe` file says NOT ON THE SAFE
    SIDE instead (its check, its level-3 and level-4 solves, its Results).
-   *Still to build:* the Extensions tab choosing each leg on its own from
-   the type's set; **Apply the extension chosen** (one undoable edit per
-   structure; Properties showing the legs); the 3D view's solid bodies
-   with the legs chosen; an editor of the set in OHL-Structure.
+
+   *(a)+(b) built, in active development, not approved yet
+   (2026-12-14):* the Extensions tab chooses each leg on its
+   own from the type's set (nearest the middle of the reveals, else the
+   least deep reaching the ground, never a leg short of it; checked with
+   the type's own model of the legs) ([Staking table](docs/user-guide/staking-table.md#each-leg-on-its-own));
+   **Apply the extension chosen**, one undoable edit per structure, then
+   the structure checks run again by the user; Properties shows a placed
+   structure's legs and changes each from the set; OHL-Design's solid
+   bodies and OHL-Structure's 3D view of a placed structure draw the legs
+   chosen, as its Results model them; the example line's type-02 holds a
+   set (invented lengths). A type without a set: the table as before, bit
+   for bit and in the same time (3 000 towers: 4.5 s; with a set of four
+   lengths 3 % longer).
+   *Still to build:* an editor of the set in OHL-Structure (written in
+   the type's file today); the internal clearances (OHL-Design and `ohl`)
+   take the type's body without the legs chosen (`ohl_clearance` — a core
+   change, asked); `ohl staking --apply` on the command line (only if
+   asked).
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
 > **Decision (2026-12-08):** "In some of the examples from [the

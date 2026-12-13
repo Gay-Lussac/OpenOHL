@@ -8,6 +8,55 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-14 (built: each leg chosen on its own, Apply the extension chosen, the legs in Properties and in 3D, O30.4 (a)+(b))
+
+Built as decided — **Decision (2026-12-13):** "ok" (O30.4 (a) and (b),
+below) — in active development, not approved yet
+([Staking table](../user-guide/staking-table.md#each-leg-on-its-own),
+[Properties](../user-guide/project-windows.md#properties)). The core
+change approved with it covers drawing the legs chosen in
+`ohl_structures_fe::drawn::Bodies`; no other core change.
+
+- **Each leg on its own.** For a type with a set of leg extensions, the
+  Staking table's Extensions tab picks, for each extension of the
+  structure's height, each foot's length from the set (or none): the one
+  fitting nearest the middle of the reveals, else the least deep one
+  reaching the ground, else the least short (the row then *none
+  reaches*); a leg short of the ground is never chosen. A leg's options
+  lie along its own leg line from the extension's foot (each length's
+  own drop, as the type lowers it); the legs chosen are checked with the
+  type's own model of the extension and legs (every foot within 1 mm)
+  before the row offers them, and then compete with the plain extensions
+  by the same rules. Legs are named by letter, or by joint where a
+  letter would name another joint.
+- **A type without a set: as before.** The same table, CSV and JSON
+  byte for byte, in the same time (a synthetic country of 3 000 towers
+  on sloping ground: 4.50–4.51 s before and after); with a set of four
+  lengths 4.64–4.67 s (+3 %), 10 structures changing their legs and 594
+  reaching deeper than asked instead of 597 with none reaching.
+- **Apply the extension chosen**: the row clicked, one edit of the
+  structure (its extension and legs; Edit › Undo gives the project file
+  back byte for byte); refused when nothing is chosen, nothing changes,
+  the project is read-only or the structure changed since the table was
+  made; the window then says to run the structure checks again.
+- **Properties** shows a placed structure's legs (a row per leg: its
+  leg extension, reveal and fit, a leg short of the ground in red) and
+  changes each from the type's set, one edit per leg. A new type (the
+  structure form, Replace structures) clears the legs chosen, said by
+  Replace.
+- **3D**: OHL-Design's solid bodies are made per type, extension and
+  legs the line places (`Bodies::with_legs`, `get_placed`), when the
+  project is read, its library read again and after each edit;
+  OHL-Structure's 3D view of a placed structure lowers the legs chosen
+  in the line, joint for joint as its Results model them (tested).
+- **Not yet**: the internal clearances (`ohl_clearance::internal`, in
+  OHL-Design and `ohl`) take the type's body with its own legs (a core
+  change, asked); the set edited in OHL-Structure.
+- **Example data**: the example line's type-02 holds a set of leg
+  extensions (+0.1, +0.2, +0.5, +1.0 m, invented); the reference
+  fingerprint's pinned structures part is renewed for it (the example's
+  types changed, not the code).
+
 ## 2026-12-13 (fixed: sections climbing over the stringing sheaves)
 
 **Decision (2026-12-13):** "Can you correct the points above" — on a
