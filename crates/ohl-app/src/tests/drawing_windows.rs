@@ -204,7 +204,8 @@ const SHOTS: &[Shot] = &[
                 w.side_offsets = vec![15.0, -15.0];
                 w.range = true;
                 w.from = 100.0;
-                w.to = 900.0;
+                w.to = 500.0;
+                w.more_ranges = vec![[700.0, 1100.0]];
             })
         },
     },

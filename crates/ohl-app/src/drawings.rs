@@ -81,6 +81,10 @@ pub struct DrawingsWindow {
     pub from: f64,
     /// Last station, m.
     pub to: f64,
+    /// Further station ranges (from, to; m, as shown), each its own
+    /// series of sheets after the first's, numbered on (with
+    /// [`DrawingsWindow::range`] only).
+    pub more_ranges: Vec<[f64; 2]>,
     /// The profile alone.
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
@@ -156,6 +160,7 @@ impl Default for DrawingsWindow {
             range: false,
             from: 0.0,
             to: 1000.0,
+            more_ranges: Vec::new(),
             profile_only: false,
             clearance: None,
             all_cases: false,
@@ -262,6 +267,10 @@ pub struct DrawingSettings {
     pub from: f64,
     /// Its last station, m.
     pub to: f64,
+    /// Further station ranges (from, to), m: each its own series of
+    /// sheets (none in projects saved before 2026-12-13).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub more_ranges: Vec<[f64; 2]>,
     /// The profile alone.
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
@@ -330,6 +339,7 @@ impl DrawingSettings {
             range: w.range,
             from: w.from,
             to: w.to,
+            more_ranges: w.more_ranges.clone(),
             profile_only: w.profile_only,
             clearance: w.clearance,
             all_cases: w.all_cases,
@@ -403,6 +413,12 @@ impl DrawingSettings {
             d.from
         };
         w.to = if self.to.is_finite() { self.to } else { d.to };
+        w.more_ranges = self
+            .more_ranges
+            .iter()
+            .copied()
+            .filter(|r| r.iter().all(|s| s.is_finite()))
+            .collect();
         w.profile_only = self.profile_only;
         w.clearance = self.clearance.filter(|c| c.is_finite() && *c >= 0.0);
         w.all_cases = self.all_cases;
@@ -1032,6 +1048,9 @@ pub struct Input {
     pub options: ohl_drawing::Options,
     /// Station range.
     pub range: Option<[f64; 2]>,
+    /// Further station ranges, each its own series of sheets
+    /// ([`ohl_drawing::Options::more_stations`]).
+    pub more_ranges: Vec<[f64; 2]>,
     /// Formats and sheets.
     pub export: Export,
     /// With the optimised layout: one paper for every route.
@@ -1603,6 +1622,11 @@ impl Input {
                 Arc::default()
             },
             range: w.range.then_some([w.from.min(w.to), w.from.max(w.to)]),
+            more_ranges: if w.range {
+                w.more_ranges.clone()
+            } else {
+                Vec::new()
+            },
             export: Export {
                 formats: w.formats.clone(),
                 page,
@@ -1774,6 +1798,7 @@ impl Input {
     pub fn route_options(&self) -> ohl_drawing::Options {
         ohl_drawing::Options {
             stations: self.range,
+            more_stations: self.more_ranges.clone(),
             ..self.options.clone()
         }
     }
@@ -2777,17 +2802,67 @@ impl DrawingsWindow {
                     "As shown along the alignment: with its start station and station \
                      equations (Alignments table)",
                 );
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.range, "from");
-                    ui.add_enabled(
-                        self.range,
-                        egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
-                    );
-                    ui.label("to");
-                    ui.add_enabled(
-                        self.range,
-                        egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
-                    );
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.range, "from");
+                        ui.add_enabled(
+                            self.range,
+                            egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
+                        );
+                        ui.label("to");
+                        ui.add_enabled(
+                            self.range,
+                            egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
+                        );
+                        if self.range
+                            && ui
+                                .small_button("+ a range")
+                                .on_hover_text(
+                                    "Another station range: its own series of sheets in the \
+                                     same set, numbered on after the one before (in station \
+                                     order)",
+                                )
+                                .clicked()
+                        {
+                            let end = self
+                                .more_ranges
+                                .iter()
+                                .map(|r| r[1])
+                                .fold(self.from.max(self.to), f64::max);
+                            self.more_ranges.push([end, end + 1000.0]);
+                        }
+                    });
+                    let mut gone = None;
+                    for (k, r) in self.more_ranges.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(self.range, |ui| {
+                                ui.label(format!("range {}: from", k + 2));
+                                ui.add(egui::DragValue::new(&mut r[0]).suffix(" m").speed(5.0));
+                                ui.label("to");
+                                ui.add(egui::DragValue::new(&mut r[1]).suffix(" m").speed(5.0));
+                                if ui
+                                    .small_button("×")
+                                    .on_hover_text("Remove this range")
+                                    .clicked()
+                                {
+                                    gone = Some(k);
+                                }
+                            });
+                        });
+                    }
+                    if let Some(k) = gone {
+                        self.more_ranges.remove(k);
+                    }
+                    if self.range
+                        && !self.more_ranges.is_empty()
+                        && let Err(why) = ohl_drawing::check_station_ranges(
+                            &std::iter::once([self.from, self.to])
+                                .chain(self.more_ranges.iter().copied())
+                                .collect::<Vec<_>>(),
+                        )
+                    {
+                        ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {why}"));
+                    }
                 });
                 ui.end_row();
 
@@ -4092,7 +4167,11 @@ impl Drawings {
                 s.line_width,
                 s.break_clearance,
                 if s.range {
-                    format!(", stations {} to {}", s.from, s.to)
+                    let mut t = format!(", stations {} to {}", s.from, s.to);
+                    for r in &s.more_ranges {
+                        t.push_str(&format!(", {} to {}", r[0], r[1]));
+                    }
+                    t
                 } else {
                     String::new()
                 }

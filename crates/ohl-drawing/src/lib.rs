@@ -121,6 +121,14 @@ pub struct Options {
     /// start station and equations: [`station_range`] turns it into
     /// distances along a drawing; default: the whole route).
     pub stations: Option<[f64; 2]>,
+    /// Further station ranges after [`Options::stations`] (ignored
+    /// without it), as shown: each its own series of sheets in the same
+    /// set, numbered on after the one before, in station order
+    /// ([`Options::station_ranges`]; [`check_station_ranges`] refuses
+    /// ranges that overlap). One continuous drawing, the profile's CSV and
+    /// XML and the model space run from the first range's start to the
+    /// last range's end.
+    pub more_stations: Vec<[f64; 2]>,
     /// Draw the plan above the profile (else the profile alone).
     pub plan: bool,
     /// Clearance on paper, mm, between a sheet break and what is drawn of
@@ -195,6 +203,31 @@ pub struct Options {
 }
 
 impl Options {
+    /// The station ranges drawn, as shown, each from its lower to its
+    /// higher station, in station order: [`Options::stations`] and
+    /// [`Options::more_stations`] (none: the whole route).
+    pub fn station_ranges(&self) -> Vec<[f64; 2]> {
+        let Some(first) = self.stations else {
+            return Vec::new();
+        };
+        let mut all: Vec<[f64; 2]> = std::iter::once(first)
+            .chain(self.more_stations.iter().copied())
+            .map(|[a, b]| [a.min(b), a.max(b)])
+            .collect();
+        all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        all
+    }
+
+    /// The options with station range `r` alone (the layout of one of
+    /// several ranges).
+    pub(crate) fn one_range(&self, r: [f64; 2]) -> Options {
+        Options {
+            stations: Some(r),
+            more_stations: Vec::new(),
+            ..self.clone()
+        }
+    }
+
     /// The project's drawings drawn under the plan: the export's switch
     /// over the template's choice.
     pub fn plan_drawings(&self) -> template::Choice {
@@ -506,6 +539,7 @@ impl Default for Options {
             plan_offset_scale: None,
             logos: Vec::new(),
             stations: None,
+            more_stations: Vec::new(),
             plan: true,
             break_clearance: BREAK_CLEARANCE_MM,
             elevations: Elevations::default(),
@@ -1986,11 +2020,40 @@ impl RouteDrawing {
     }
 }
 
-/// The options' station range ([`Options::stations`], stations as shown)
-/// as distances along drawing `d` ([`RouteDrawing::typed_station`]; a
-/// station in a gap of the equations: the gap's end).
+/// Station ranges `ranges` (as typed: either end first, in any order)
+/// in station order, each from its lower station; an error when two
+/// overlap (touching is not: one series of sheets may end where the next
+/// starts) or a station is not a number.
+pub fn check_station_ranges(ranges: &[[f64; 2]]) -> Result<Vec<[f64; 2]>, String> {
+    let mut all: Vec<[f64; 2]> = ranges.iter().map(|[a, b]| [a.min(*b), a.max(*b)]).collect();
+    if all.iter().flatten().any(|s| !s.is_finite()) {
+        return Err("a station range's station is not a number".into());
+    }
+    all.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    for w in all.windows(2) {
+        if w[1][0] < w[0][1] - 1e-6 {
+            return Err(format!(
+                "station ranges {} – {} and {} – {} overlap: each range is its own series of \
+                 sheets, so a stretch would be drawn twice (let one end where the next starts)",
+                format_station(w[0][0]),
+                format_station(w[0][1]),
+                format_station(w[1][0]),
+                format_station(w[1][1])
+            ));
+        }
+    }
+    Ok(all)
+}
+
+/// The options' station range ([`Options::stations`], stations as shown;
+/// with [`Options::more_stations`] from the first range's start to the
+/// last's end) as distances along drawing `d`
+/// ([`RouteDrawing::typed_station`]; a station in a gap of the equations:
+/// the gap's end).
 pub fn station_range(d: &RouteDrawing, o: &Options) -> Option<[f64; 2]> {
-    let [a, b] = o.stations?;
+    let ranges = o.station_ranges();
+    let a = ranges.iter().map(|r| r[0]).reduce(f64::min)?;
+    let b = ranges.iter().map(|r| r[1]).reduce(f64::max)?;
     let at = |s: f64| {
         d.typed_station(s).unwrap_or_else(|_| {
             d.stationings

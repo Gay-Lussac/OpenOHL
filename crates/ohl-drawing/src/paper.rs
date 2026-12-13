@@ -339,6 +339,33 @@ fn standard_of(p: &Page) -> Option<Standard> {
 /// it may end (typically well under a second per route; the profile fit
 /// of a sheet is the cost).
 pub fn candidates(d: &RouteDrawing, o: &Options, opt: &Optimise) -> Vec<Candidate> {
+    // Several station ranges: each laid out alone, every candidate the
+    // ranges' same one joined (one paper over the set).
+    if !o.more_stations.is_empty() && o.stations.is_some() {
+        let per: Vec<Vec<Candidate>> = o
+            .station_ranges()
+            .into_iter()
+            .map(|r| candidates(d, &o.one_range(r), opt))
+            .collect();
+        let mut out: Vec<Candidate> = per[0]
+            .iter()
+            .filter_map(|c| {
+                let parts: Option<Vec<Vec<SheetLayout>>> = per
+                    .iter()
+                    .map(|cs| cs.iter().find(|x| x.key == c.key).map(|x| x.layout.clone()))
+                    .collect();
+                parts.map(|p| {
+                    candidate(
+                        c.label.clone(),
+                        c.key.clone(),
+                        crate::layout::join_ranges(p),
+                    )
+                })
+            })
+            .collect();
+        out.sort_by_key(Candidate::rank);
+        return out;
+    }
     let d = &d.shown(o.plan_half_width);
     let stations = route_stops(d, o);
     let mut out = Vec::new();

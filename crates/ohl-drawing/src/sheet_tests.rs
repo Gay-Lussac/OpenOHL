@@ -1198,3 +1198,91 @@ fn material_lists_keep_clear_of_the_structures_drawn() {
     }
     assert!(lines >= 2 * d.structures.len(), "{lines}");
 }
+
+/// Several station ranges of a route (roadmap O26 item 3): each its own
+/// series of sheets in the one set, in station order, numbered on; the
+/// route's notes said once; the end of a range held by its own last
+/// sheet; the optimised paper over every range; ranges that overlap
+/// refused.
+#[test]
+fn several_station_ranges_number_on() {
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let d = main_route(&plain);
+    let page = page_format("A4").unwrap();
+    let one = |r: [f64; 2]| {
+        crate::sheet_layout(
+            &d,
+            &Options {
+                stations: Some(r),
+                ..plain.clone()
+            },
+            &page,
+        )
+    };
+    let (a, b) = ([0.0, 400.0], [600.0, 1100.0]);
+    let (first, second) = (one(a), one(b));
+    // Given in any order, either end first.
+    let o = Options {
+        stations: Some([1100.0, 600.0]),
+        more_stations: vec![a],
+        ..plain.clone()
+    };
+    let both = crate::sheet_layout(&d, &o, &page);
+    assert_eq!(both.len(), first.len() + second.len());
+    for (k, sl) in both.iter().enumerate() {
+        assert_eq!(sl.number, k + 1);
+        let (want, range) = if k < first.len() {
+            (&first[k], 0)
+        } else {
+            (&second[k - first.len()], 1)
+        };
+        assert_eq!((sl.from, sl.to, sl.range), (want.from, want.to, range));
+    }
+    // The route's notes once, on the set's first sheet.
+    for w in &second[0].warnings {
+        if first[0].warnings.contains(w) {
+            assert!(!both[first.len()].warnings.contains(w), "{w}");
+        }
+    }
+    // The sheets drawn: numbered on, each range's last sheet holding its
+    // end.
+    let drawn = sheets(&d, &o, &page);
+    assert_eq!(drawn.len(), both.len());
+    let last_of_first = drawn[first.len() - 1].place.as_ref().unwrap();
+    assert!(last_of_first.last && last_of_first.holds(last_of_first.to));
+    assert!(first.len() == 1 || !drawn[0].place.as_ref().unwrap().last);
+    // One sheet alone: the same as in the set.
+    let alone = crate::sheet(&d, &o, &page, first.len() + 1).unwrap();
+    assert_eq!(alone.svg(), drawn[first.len()].svg());
+    // The optimised paper: one choice over both ranges.
+    let opt = crate::paper::Optimise::from_names(&["A3".into(), "A4".into()], false).unwrap();
+    let best = crate::paper::best(&d, &o, &opt).unwrap();
+    assert!(best.layout.iter().any(|s| s.range == 1));
+    assert_eq!(
+        best.layout.iter().map(|s| s.number).collect::<Vec<_>>(),
+        (1..=best.layout.len()).collect::<Vec<_>>()
+    );
+    // Overlapping ranges refused, touching ones not.
+    assert!(crate::check_station_ranges(&[[0.0, 500.0], [400.0, 900.0]]).is_err());
+    assert_eq!(
+        crate::check_station_ranges(&[[900.0, 500.0], [0.0, 500.0]]),
+        Ok(vec![[0.0, 500.0], [500.0, 900.0]])
+    );
+    let dir = std::env::temp_dir().join(format!("ohl-ranges-{}", std::process::id()));
+    let overlapping = Options {
+        stations: Some([0.0, 500.0]),
+        more_stations: vec![[400.0, 900.0]],
+        ..plain
+    };
+    let e = crate::export::Export {
+        page: Some(page),
+        ..Default::default()
+    };
+    let refused =
+        crate::export::write_route(&d, &overlapping, &e, &dir, &ohl_core::budget::Budget::new());
+    assert!(refused.unwrap_err().contains("overlap"));
+    let _ = std::fs::remove_dir_all(dir);
+}

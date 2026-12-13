@@ -982,9 +982,21 @@ Measured on the typed synthetic line (A3 at 1:1000, PDF, SVG, DXF and
 PNG, 7 sheets, release build, 3 runs): the whole sheet set 1.123 s
 without lists, 1.128–1.132 s with them (+0.01 s).
 
+*Status (2026-12-13), part 4: item 3's several station ranges per route
+built, in active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#several-station-ranges)):
+the Profile sheets window's **Stations** takes more ranges (**+ a
+range**, each removable), `ohl drawing` repeated `--from`/`--to`; each
+range its own series of sheets in the one set, in station order,
+numbered on (one PDF, the files numbered on), a range's last sheet
+holding its end, the route's notes said once; ranges that overlap
+refused (touching allowed); the optimised paper chosen over every range
+at once; one continuous drawing, the CSV/XML and the model space from
+the first range's start to the last's end. Kept with the project's
+drawing settings (`more_ranges`; old projects read as before).
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 3, title, notes and appendix pages; several station ranges per
-  route** (M).
+- **Item 3, title, notes and appendix pages** (M).
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).
 

@@ -206,6 +206,9 @@ pub fn write_route(
     budget: &Budget,
 ) -> Result<Written, String> {
     crate::check_break_clearance(o.break_clearance)?;
+    if !o.more_stations.is_empty() {
+        crate::check_station_ranges(&o.station_ranges())?;
+    }
     if e.paged()
         && let Some(why) = o.template.missing_fields(&o.fields)
     {
@@ -250,6 +253,13 @@ pub fn write_route(
         (None, None) => {
             let (drawing, _, warnings) = crate::layout::continuous(d, o);
             written.warnings.extend(warnings);
+            if o.stations.is_some() && !o.more_stations.is_empty() {
+                written.warnings.push(
+                    "several station ranges: one continuous drawing runs from the first range's \
+                     start to the last range's end (sheets draw each range on its own)"
+                        .into(),
+                );
+            }
             vec![drawing]
         }
         (None, Some(page)) => {

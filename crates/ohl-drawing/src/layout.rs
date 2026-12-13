@@ -2823,6 +2823,8 @@ pub struct Sheet {
     /// a plan's sheet): what places an annotation and finds the point
     /// under a click ([`crate::annotation`]).
     pub place: Option<crate::annotation::SheetPlace>,
+    /// Its station range's index (0-based; [`SheetLayout::range`]).
+    pub range: usize,
 }
 
 impl Frame {
@@ -3009,6 +3011,9 @@ pub struct SheetLayout {
     /// drawn and the profile panel's height above the profile): what the
     /// optimiser keeps small.
     pub empty: f64,
+    /// Its station range's index (0-based) in [`Options::station_ranges`]
+    /// (0 with one range or none).
+    pub range: usize,
     /// The profile's parts, each with its height range (more than one
     /// where the datum is stepped).
     parts: Vec<Part>,
@@ -3310,7 +3315,8 @@ impl Paper {
 /// station range in the options, the first sheet starts and the last
 /// ends at the range. The sheet template places the panels.
 pub fn sheet_layout(d: &RouteDrawing, o: &Options, page: &Page) -> Vec<SheetLayout> {
-    layout(&d.shown(o.plan_half_width), o, page)
+    let d = &d.shown(o.plan_half_width);
+    in_ranges(o, |o| layout(d, o, page))
 }
 
 /// [`sheet_layout`] of `d`, what is drawn of the route.
@@ -3470,8 +3476,55 @@ pub(crate) fn sheet_at(
         warnings,
         page: page.clone(),
         empty: paper.empty(o, s1 - s0, profile_mm(o, heights(d, o, s0, s1))),
+        range: 0,
         parts,
     }
+}
+
+/// The sheets of several station ranges joined into one set: each
+/// range's own sheets (`parts`, in station order) one after the other,
+/// numbered on, each with its range's index. What the route says once on
+/// its first sheet (its curves' and side lines' notes) is said once: on
+/// the first sheet of the set, not again on each range's first.
+pub(crate) fn join_ranges(parts: Vec<Vec<SheetLayout>>) -> Vec<SheetLayout> {
+    let mut all: Vec<SheetLayout> = Vec::new();
+    for (k, part) in parts.into_iter().enumerate() {
+        let said: Vec<String> = all.first().map(|s| s.warnings.clone()).unwrap_or_default();
+        for (i, mut sl) in part.into_iter().enumerate() {
+            sl.number = all.len() + 1;
+            sl.range = k;
+            if k > 0 && i == 0 {
+                sl.warnings.retain(|w| !said.contains(w));
+            }
+            all.push(sl);
+        }
+    }
+    all
+}
+
+/// The sheets of every station range of `o` ([`Options::station_ranges`]),
+/// each range laid out alone by `lay`, joined ([`join_ranges`]); one
+/// range or none: `lay` with `o` as it is.
+pub(crate) fn in_ranges(
+    o: &Options,
+    lay: impl Fn(&Options) -> Vec<SheetLayout>,
+) -> Vec<SheetLayout> {
+    if o.more_stations.is_empty() || o.stations.is_none() {
+        return lay(o);
+    }
+    join_ranges(
+        o.station_ranges()
+            .into_iter()
+            .map(|r| lay(&o.one_range(r)))
+            .collect(),
+    )
+}
+
+/// Whether sheet `k` of `layout` ends a series: the set's last sheet, or
+/// one whose next sheet does not start where it ends (another station
+/// range follows) — such a sheet holds its end station too.
+pub(crate) fn ends_series(layout: &[(usize, f64, f64)], k: usize) -> bool {
+    k + 1 >= layout.len() || layout[k + 1].1 > layout[k].2 + 1e-6
 }
 
 /// Height the profile of a stretch with heights `(essential, full)`
@@ -3615,7 +3668,7 @@ fn sheet_values(
 /// legend, key map, scale bars, north arrows, band rows).
 pub fn sheets(d: &RouteDrawing, o: &Options, page: &Page) -> Vec<Sheet> {
     let d = &d.shown(o.plan_half_width);
-    draw_sheets(d, o, layout(d, o, page))
+    draw_sheets(d, o, in_ranges(o, |o| layout(d, o, page)))
 }
 
 /// The sheets of `layout` (of `d`, what is drawn), each on its page.
@@ -3628,7 +3681,7 @@ pub(crate) fn draw_sheets(d: &RouteDrawing, o: &Options, layout: Vec<SheetLayout
 /// draws as that sheet. None: no such sheet.
 pub fn sheet(d: &RouteDrawing, o: &Options, page: &Page, number: usize) -> Option<Sheet> {
     let d = &d.shown(o.plan_half_width);
-    draw_some(d, o, layout(d, o, page), Some(number)).pop()
+    draw_some(d, o, in_ranges(o, |o| layout(d, o, page)), Some(number)).pop()
 }
 
 /// Sheet `number` of `layout` (of route `d`, not yet [`RouteDrawing::shown`]).
@@ -3661,8 +3714,9 @@ fn draw_some(
         .map(|sl| (sl.number, sl.from, sl.to))
         .collect();
     let holds = |k: usize, along: f64| {
-        let (number, from, to) = stretches[k];
-        along >= from - 1e-6 && (along < to - 1e-6 || (number == n && along <= to + 1e-6))
+        let (_, from, to) = stretches[k];
+        along >= from - 1e-6
+            && (along < to - 1e-6 || (ends_series(&stretches, k) && along <= to + 1e-6))
     };
     let holding = |along: f64| {
         (0..stretches.len())
@@ -3803,15 +3857,19 @@ fn draw_some(
             }
             // The annotations drawn by hand, over everything; the tables
             // placed with them.
-            let mut place = f.place(&d.route, [page.width, page.height], sl.number == n);
+            let k = stretches
+                .iter()
+                .position(|x| x.0 == sl.number)
+                .unwrap_or_default();
+            let mut place = f.place(
+                &d.route,
+                [page.width, page.height],
+                ends_series(&stretches, k),
+            );
             if o.annotations
                 .iter()
                 .any(|a| a.shape == crate::annotation::Shape::Table)
             {
-                let k = stretches
-                    .iter()
-                    .position(|x| x.0 == sl.number)
-                    .unwrap_or_default();
                 let sheets = crate::inset::Sheets {
                     number: sl.number,
                     last: n,
@@ -3844,6 +3902,7 @@ fn draw_some(
                 drawing,
                 warnings,
                 place: Some(place),
+                range: sl.range,
             }
         })
         .collect()
@@ -3855,13 +3914,21 @@ fn annotations_not_shown(d: &RouteDrawing, o: &Options, layout: &[SheetLayout]) 
     if !o.annotations.iter().any(|a| a.route() == d.route) {
         return None;
     }
-    let n = layout.len();
+    let stretches: Vec<(usize, f64, f64)> = layout
+        .iter()
+        .map(|sl| (sl.number, sl.from, sl.to))
+        .collect();
     let places: Vec<_> = layout
         .iter()
-        .map(|sl| {
+        .enumerate()
+        .map(|(k, sl)| {
             let paper = Paper::new(d, o, &sl.page);
             let f = paper.frame(o, sl.from, sl.to, sl.parts.clone());
-            f.place(&d.route, [sl.page.width, sl.page.height], sl.number == n)
+            f.place(
+                &d.route,
+                [sl.page.width, sl.page.height],
+                ends_series(&stretches, k),
+            )
         })
         .collect();
     let ids = crate::annotation::not_shown(&d.route, &o.annotations, &places);
@@ -4109,6 +4176,7 @@ pub(crate) fn framed_page(
         warnings: Vec::new(),
         page: page.clone(),
         empty: 0.0,
+        range: 0,
         parts: Vec::new(),
     };
     let mut values = sheet_values(d, o, page, &sl, n);

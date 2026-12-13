@@ -736,12 +736,15 @@ struct DrawingArgs {
     #[arg(long, value_delimiter = ',', default_value = "svg")]
     format: Vec<String>,
     /// First station drawn: metres or km+m, e.g. 0+250 (default: the
-    /// route's start).
+    /// route's start). Repeatable with --to: several station ranges, the
+    /// n-th --from with the n-th --to, each its own series of sheets in
+    /// the set, numbered on (ranges may not overlap).
     #[arg(long, value_parser = station, allow_hyphen_values = true)]
-    from: Option<f64>,
-    /// Last station drawn (default: the route's end).
+    from: Vec<f64>,
+    /// Last station drawn (default: the route's end); repeatable as
+    /// --from.
     #[arg(long, value_parser = station, allow_hyphen_values = true)]
-    to: Option<f64>,
+    to: Vec<f64>,
     /// The profile alone, without the plan.
     #[arg(long)]
     profile_only: bool,
@@ -859,9 +862,10 @@ struct DrawingSpec {
     routes: Vec<String>,
     /// Formats, sheets, resolution.
     export: ohl_drawing::export::Export,
-    /// Station range (ends default to the route's).
-    from: Option<f64>,
-    to: Option<f64>,
+    /// Station ranges: the n-th from with the n-th to (ends default to
+    /// the route's).
+    from: Vec<f64>,
+    to: Vec<f64>,
     /// The profile alone.
     profile_only: bool,
     /// The plan-and-profile sheets written (a plan set's plan: not).
@@ -949,8 +953,8 @@ fn drawing_command(args: &DrawingArgs) -> ExitCode {
             dpi: args.dpi,
             ..Default::default()
         },
-        from: args.from,
-        to: args.to,
+        from: args.from.clone(),
+        to: args.to.clone(),
         profile_only: args.profile_only,
         sheets: true,
         template: None,
@@ -1025,8 +1029,8 @@ fn set_specs(
                 suffix: suffixes[k].clone(),
                 ..base.export.clone()
             },
-            from: base.from,
-            to: base.to,
+            from: base.from.clone(),
+            to: base.to.clone(),
             profile_only: base.profile_only,
             sheets,
             template,
@@ -2627,8 +2631,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 ],
                 ..Default::default()
             },
-            from: None,
-            to: None,
+            from: Vec::new(),
+            to: Vec::new(),
             profile_only: false,
             sheets: true,
             template: None,
@@ -2989,15 +2993,29 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     })
                     .collect();
                 d.split_removed(&options, &own);
-                let options = ohl_drawing::Options {
-                    stations: (spec.from.is_some() || spec.to.is_some()).then(|| {
-                        // Stations as shown (the alignment's start
-                        // station and equations).
+                // Stations as shown (the alignment's start station and
+                // equations): the n-th --from with the n-th --to.
+                let ranges: Vec<[f64; 2]> = (0..spec.from.len().max(spec.to.len()))
+                    .map(|k| {
                         [
-                            spec.from.unwrap_or_else(|| d.station_at(0.0)),
-                            spec.to.unwrap_or_else(|| d.station_at(d.length)),
+                            spec.from
+                                .get(k)
+                                .copied()
+                                .unwrap_or_else(|| d.station_at(0.0)),
+                            spec.to
+                                .get(k)
+                                .copied()
+                                .unwrap_or_else(|| d.station_at(d.length)),
                         ]
-                    }),
+                    })
+                    .collect();
+                if ranges.len() > 1 {
+                    ohl_drawing::check_station_ranges(&ranges)
+                        .map_err(|e| format!("route {}: {e}", route.id))?;
+                }
+                let options = ohl_drawing::Options {
+                    stations: ranges.first().copied(),
+                    more_stations: ranges.iter().skip(1).copied().collect(),
                     ..options.clone()
                 };
                 built.push((route, d, options));

@@ -71,11 +71,32 @@ sheet never ends in the middle of a span. A free place is:
   from what is drawn of every other structure.
 
 A structure **beside the line** (a connection away from the alignment)
-never ends a sheet. When the farthest place within reach is not free, the
+never ends a sheet. With [several station ranges](#several-station-ranges)
+each range is cut alone, the same way. When the farthest place within reach is not free, the
 break moves back to the last one that is. When none fits, the sheet runs
 on to the next free place: it is drawn anyway, longer than its paper, and
 the export warns. A span longer than the sheet is drawn anyway too, with a
 warning.
+
+<a id="several-station-ranges"></a>
+**Several station ranges.** *Built, in active development (not approved
+yet).* Ticked **Stations**, **+ a range** adds another range: only those
+stretches of the route are drawn, each range its **own series of
+sheets** — starting at its first station, cut at structures as above,
+ending at its last — one after the other in **station order** (typed in
+any order, either end first) and **numbered on**: with 3 sheets in the
+first range and 2 in the second, the second's are sheets 4 and 5 of the
+set (*Sheet 4 / 5*), its files `R-sheet-04…`, one PDF holding all. A
+range's last sheet holds its end station (an annotation placed there is
+on it). The route's own notes (its curves, its side lines) are said once,
+on the first sheet. Ranges may touch (one ends where the next starts) but
+not overlap: a stretch would be drawn twice — the window says so under
+the ranges and the export refuses. With the optimised paper, every
+candidate is laid out range by range and the one best over all of them
+is kept (one choice for the set). The sheet preview's **Sheet n of N**
+counts every range's sheets. One continuous drawing, the profile's CSV
+and XML and the model space run from the first range's start to the last
+range's end (said in the warnings for the continuous drawing).
 
 ### 3. The plan above the profile
 
@@ -155,6 +176,7 @@ computed number changes with them.
 | **Line width** ± | m, 40 (1 to 2000) | How far either side of the axis the plan shows, and which structures beside the line and wires are drawn (a wire leaving it is cut at its edge). The same setting as the Profile page's **line width ±**. Not where sheets end. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
 | **Sheet breaks** | mm on paper, 2 (0 to 20, 0.1 steps) | The clearance on paper between a sheet break and what is drawn of every other structure (2 mm = 4 m at 1:2000). Larger: breaks move back more often, sheets end earlier, maybe more sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
 | **Stations** **from** … **to** … | m, off; 0 to 1000 when ticked first | Only this station range, as shown along the alignment (its start station and equations): the first sheet starts and the last ends at it. Fewer sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
+| **+ a range**, **range n: from … to …**, **×** (when ticked) | m; the next 1000 m after the last range | Another station range: its own series of sheets in the same set, numbered on after the one before, in station order ([Several station ranges](#several-station-ranges)); **×** removes it. Ranges that overlap are said under them and refused by the export. More ranges: more sheets, none between them. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
 | **Clearance line**: **ground +** | m, off; 7 when ticked (0 to 100) | A line that far above the ground on the axis in the profile (typed; greyed while it comes from a rule). | [The clearance line](../theory/drawings.md#the-clearance-line) |
 | **Clearance line**: which ground rule | **the largest for each circuit** | Shown when the project has ground rules: the rule the clearance line and the lines below the lowest conductor take — one by name, or for each circuit the largest of its voltage. Kept with the project's drawing settings. | [The clearance line](../theory/drawings.md#the-clearance-line), [Lines below the lowest conductor](../theory/drawings.md#lines-below-the-lowest-conductor) |
 | **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
@@ -179,10 +201,10 @@ computed number changes with them.
 
 *Elevations: above or below, the base offset and the angle.*
 
-![The Profile sheets window with the optimised paper: the orientation, different sizes allowed, same paper on every route, Compare sizes; elevations above; two side profiles; a station range](../images/plans/profile-sheets-optimised.png)
+![The Profile sheets window with the optimised paper: the orientation, different sizes allowed, same paper on every route, Compare sizes; elevations above; two side profiles; two station ranges](../images/plans/profile-sheets-optimised.png)
 
 *With **optimised from the ticked sizes**, elevations above, two side
-profiles and a station range.*
+profiles and two station ranges (100–500 m and 700–1100 m).*
 
 ### Below the grid (folded sections)
 
@@ -698,7 +720,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | Scale | `--hscale`, `--vscale` |
 | Line width | `--plan-width` (also `--line-width`) |
 | Sheet breaks | `--break-clearance` |
-| Stations | `--from`, `--to` |
+| Stations, + a range | `--from`, `--to` (repeatable: the n-th `--from` with the n-th `--to`) |
 | Clearance line | `--clearance`, `--rules` |
 | Side profiles | `--side-offset` (repeatable) |
 | Plan across | `--plan-scale` |

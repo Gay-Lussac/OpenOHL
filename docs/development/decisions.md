@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: several station ranges per route, O26 part 4)
+
+Roadmap O26 item 3 (second half), from **Decision (2026-11-10):** "To
+work on next."
+
+- **Where kept**: the ranges are drawing settings like the one range
+  before — the project's Profile sheets settings (`more_ranges` beside
+  `range`, `from`, `to`), `ohl drawing`'s repeated `--from`/`--to` — not
+  the template (a range is about one line, the template about a house
+  style).
+- **A set**: each range its own series of sheets (cut alone, as a
+  route with one range is), joined in station order and numbered on, one
+  PDF and the files numbered on — so the sheet numbers, the per-sheet
+  values, the tables' "continued on sheet n" and the preview's sheet n
+  work as with one range.
+- **Overlap refused**: a stretch in two ranges would be drawn twice and
+  an annotation there shown on one only; touching is allowed.
+- **Optimised paper**: one choice over every range (each candidate laid
+  out range by range, ranked over all) — one paper for the set, as for a
+  route.
+- **Not sheets**: one continuous drawing, the CSV/XML and the model
+  space take the stretch from the first range's start to the last's end
+  (said for the continuous drawing); a range per file there was not
+  asked.
+
 ## 2026-12-13 (built: material lists clear of the drawn structures, O26 part 4)
 
 Part 3's questions answered under the standing go-ahead, **Decision

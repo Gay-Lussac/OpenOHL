@@ -36,7 +36,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 |---|---|
 | `--format` | `svg`, `dxf`, `pdf`, `png`, `csv`, `xml` (comma-separated or repeated; default `svg`) |
 | `--route ID` | the route to draw (repeatable; default every route) |
-| `--from`, `--to` | station range, in metres (`250`) or `km+m` (`0+250`); default the whole route |
+| `--from`, `--to` | station range, in metres (`250`) or `km+m` (`0+250`); default the whole route. Repeatable: several ranges, the n-th `--from` with the n-th `--to` (a missing end: the route's), each its own series of sheets numbered on ([Several station ranges](profile-sheets.md#several-station-ranges)) |
 | `--hscale`, `--vscale` | horizontal and vertical scale, `1:2000` or `2000` (defaults 1:2000 and 1:200); the exaggeration is their ratio |
 | `--plan-scale` | the plan across the line (default the horizontal scale) |
 | `--page` | sheets of a standard paper size (landscape): ISO `A0`–`A4`, the long A sizes `A3x3` …, `B1`–`B4`, `"ANSI A"`–`"ANSI E"`, `"ARCH A"`–`"ARCH E"`; `WIDTHxHEIGHT` in mm; or `optimised` ([Paper size and orientation](#paper-size-and-orientation)); without it one continuous drawing |
