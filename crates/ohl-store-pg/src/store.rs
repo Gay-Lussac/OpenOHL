@@ -1658,6 +1658,7 @@ impl Store for PgStore {
         &self,
         cloud: &str,
         _points: &[PointChange],
+        _watch: Option<&ohl_session::points::Watch>,
     ) -> Result<(Vec<PointChange>, Vec<PointChange>), SessionError> {
         Err(SessionError::Refused(format!(
             "point cloud {cloud}: point clouds are not kept in the network's database yet \

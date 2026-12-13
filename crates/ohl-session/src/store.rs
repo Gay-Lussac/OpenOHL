@@ -699,11 +699,13 @@ pub trait Store: Send {
 
     // --- Point clouds -------------------------------------------------------
 
-    /// Changes points of cloud `cloud`: as applied, and their inverse.
+    /// Changes points of cloud `cloud`: as applied, and their inverse;
+    /// `watch`: the work counted there, refused when a Stop is asked.
     fn change_points(
         &self,
         cloud: &str,
         points: &[PointChange],
+        watch: Option<&crate::points::Watch>,
     ) -> Result<(Vec<PointChange>, Vec<PointChange>), SessionError>;
     /// Whether the points an entry left are still in cloud `cloud`.
     fn points_still_there(&self, cloud: &str, points: &[PointChange])

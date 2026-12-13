@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Changing single points of a stored cloud: their coordinates and their
-//! class (the session's `change_points` command, undoable).
+//! Changing single points of a stored cloud: their coordinates, their
+//! class, and whether they are withheld (the session's `change_points`
+//! command, undoable).
 //!
 //! A point is named exactly as stored ([`StoredPoint`]): its integer
 //! coordinates (of the cloud's scale), class, intensity and returns —
@@ -17,11 +18,24 @@
 //! its blocks as an import does; points per class are counted from the
 //! blocks ([`crate::Store::class_counts`]).
 //!
+//! **Withheld points** (O41, decided 2026-12-08: delete as *withheld*,
+//! the LAS flag): a withheld point keeps everything it had (coordinates,
+//! class, intensity, returns) but lies in a block of the table
+//! `pointcloud_withheld` (the same columns as `pointcloud_block`, no
+//! levels of detail), made at the first point withheld. Every reader of
+//! the cloud reads `pointcloud_block` only, so a withheld point is gone
+//! for every view and check — older builds, which do not know the table,
+//! see it gone too. Withholding is a change of the point's block, as a
+//! change of its class is: undone exactly the same way.
+//!
 //! The changes run in the caller's transaction (the session writes them
 //! with its log entry).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use ohl_core::budget::CancelToken;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::codec::{self, Columns};
@@ -38,6 +52,9 @@ pub struct StoredPoint {
     pub intensity: u16,
     /// Return number (high 4 bits) and number of returns (low 4 bits).
     pub returns: u8,
+    /// Withheld (kept in `pointcloud_withheld`: gone for every view and
+    /// check, restored by an undo).
+    pub withheld: bool,
 }
 
 impl StoredPoint {
@@ -51,13 +68,82 @@ impl StoredPoint {
         p.map(|v| (v / cloud.scale).round() as i64)
     }
 
-    /// Its block: chunk x, chunk y, class.
-    fn block(&self, units: i64) -> (i64, i64, u8) {
+    /// Its block: chunk x, chunk y, class, withheld.
+    fn block(&self, units: i64) -> Key {
         (
             self.xyz[0].div_euclid(units),
             self.xyz[1].div_euclid(units),
             self.class,
+            self.withheld,
         )
+    }
+}
+
+/// A block: chunk x, chunk y, class, withheld (its table).
+type Key = (i64, i64, u8, bool);
+
+/// The table holding a block's points.
+fn table(withheld: bool) -> &'static str {
+    if withheld {
+        "pointcloud_withheld"
+    } else {
+        "pointcloud_block"
+    }
+}
+
+/// Makes the table of withheld points (a table of schema 2 made when the
+/// first point is withheld: files without it read as before).
+fn make_withheld_table(conn: &Connection) -> Result<(), StoreError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pointcloud_withheld (
+             id INTEGER PRIMARY KEY,
+             cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+             cx INTEGER NOT NULL, cy INTEGER NOT NULL, class INTEGER NOT NULL,
+             count INTEGER NOT NULL, z0 INTEGER NOT NULL,
+             xyz BLOB NOT NULL, intensity BLOB, returns BLOB,
+             UNIQUE (cloud, cx, cy, class))",
+    )?;
+    Ok(())
+}
+
+/// Whether the project file has the table of withheld points.
+pub(crate) fn has_withheld_table(conn: &Connection) -> Result<bool, StoreError> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pointcloud_withheld'",
+            [],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Watching a long change: the work done so far (each point counted
+/// twice: moved, then written with its block) and a Stop. Shared with
+/// the thread showing the progress.
+#[derive(Debug, Clone, Default)]
+pub struct Watch {
+    /// Work done: 2 per point of all the changes watched.
+    pub done: Arc<AtomicU64>,
+    /// Stops the change (it is then refused: the caller rolls back).
+    pub stop: CancelToken,
+}
+
+impl Watch {
+    /// The refusal of a change stopped.
+    pub const STOPPED: &'static str = "stopped: nothing was changed";
+
+    /// Whether `e` is the refusal of a change stopped.
+    pub fn stopped(e: &str) -> bool {
+        e.contains(Self::STOPPED)
+    }
+
+    fn add(&self, n: u64) -> Result<(), StoreError> {
+        self.done.fetch_add(n, Ordering::Relaxed);
+        if self.stop.is_cancelled() {
+            return Err(err(Self::STOPPED));
+        }
+        Ok(())
     }
 }
 
@@ -207,12 +293,13 @@ impl Block {
         self.rows.len
     }
 
-    fn point(r: &Row, class: u8) -> StoredPoint {
+    fn point(r: &Row, (_, _, class, withheld): Key) -> StoredPoint {
         StoredPoint {
             xyz: [r.x, r.y, r.z],
             class,
             intensity: r.intensity,
             returns: r.returns,
+            withheld,
         }
     }
 
@@ -235,13 +322,14 @@ impl Block {
 
     /// The index of `p` (at `hint` when it is there).
     fn find(&self, p: &StoredPoint, hint: Option<u64>) -> Option<usize> {
+        let key = (0, 0, p.class, p.withheld);
         if let Some(h) = hint.and_then(|h| usize::try_from(h).ok())
             && h < self.len()
-            && Self::point(&self.rows.get(h), p.class) == *p
+            && Self::point(&self.rows.get(h), key) == *p
         {
             return Some(h);
         }
-        self.rows.iter().position(|r| Self::point(r, p.class) == *p)
+        self.rows.iter().position(|r| Self::point(r, key) == *p)
     }
 
     /// Where `p` goes: at `hint` when that keeps the (x, y) order, else
@@ -263,18 +351,27 @@ impl Block {
     }
 }
 
-/// Reads block (cx, cy, class) of `cloud` (an empty one when missing).
+/// Reads block (cx, cy, class, withheld) of `cloud` (an empty one when
+/// missing; a withheld one also when the file has no table of withheld
+/// points: `withheld_table` false).
 fn read_block(
     conn: &Connection,
     cloud: &CloudInfo,
     units: i64,
-    (cx, cy, class): (i64, i64, u8),
+    (cx, cy, class, withheld): Key,
+    withheld_table: bool,
 ) -> Result<Block, StoreError> {
     type Stored = (i64, i64, i64, Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
+    if withheld && !withheld_table {
+        return Ok(Block::empty());
+    }
     let row: Option<Stored> = conn
         .query_row(
-            "SELECT id, count, z0, xyz, intensity, returns FROM pointcloud_block
-             WHERE cloud = ?1 AND cx = ?2 AND cy = ?3 AND class = ?4",
+            &format!(
+                "SELECT id, count, z0, xyz, intensity, returns FROM {}
+                 WHERE cloud = ?1 AND cx = ?2 AND cy = ?3 AND class = ?4",
+                table(withheld)
+            ),
             params![cloud.id, cx, cy, class],
             |r| {
                 Ok((
@@ -293,9 +390,11 @@ fn read_block(
     };
     let n = codec::block_count(count).map_err(err)?;
     let (x, y, z) = Columns::decode_xyz(&xyz, n).map_err(err)?;
-    let has_lod = conn
-        .prepare("SELECT 1 FROM pointcloud_lod WHERE block = ?1")?
-        .exists(params![id])?;
+    // Withheld points have no levels of detail (they are not drawn).
+    let has_lod = !withheld
+        && conn
+            .prepare("SELECT 1 FROM pointcloud_lod WHERE block = ?1")?
+            .exists(params![id])?;
     let intensities = match &intensity {
         Some(b) => Columns::decode_intensity(b, n).map_err(err)?,
         None => vec![0; n],
@@ -328,14 +427,17 @@ fn write_block(
     conn: &Connection,
     cloud: &CloudInfo,
     units: i64,
-    (cx, cy, class): (i64, i64, u8),
+    (cx, cy, class, withheld): Key,
     b: &Block,
     cloud_has_lod: bool,
 ) -> Result<(), StoreError> {
+    let table = table(withheld);
     if b.len() == 0 {
         if let Some(id) = b.id {
-            conn.execute("DELETE FROM pointcloud_lod WHERE block = ?1", params![id])?;
-            conn.execute("DELETE FROM pointcloud_block WHERE id = ?1", params![id])?;
+            if !withheld {
+                conn.execute("DELETE FROM pointcloud_lod WHERE block = ?1", params![id])?;
+            }
+            conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
         }
         return Ok(());
     }
@@ -362,22 +464,26 @@ fn write_block(
     let id = match b.id {
         Some(id) => {
             conn.execute(
-                "UPDATE pointcloud_block SET count = ?2, z0 = ?3, xyz = ?4, intensity = ?5,
-                 returns = ?6 WHERE id = ?1",
+                &format!(
+                    "UPDATE {table} SET count = ?2, z0 = ?3, xyz = ?4, intensity = ?5,
+                     returns = ?6 WHERE id = ?1"
+                ),
                 params![id, count, z0, xyz, intensity, returns],
             )?;
             id
         }
         None => {
             conn.execute(
-                "INSERT INTO pointcloud_block (cloud, cx, cy, class, count, z0, xyz, intensity, returns)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                &format!(
+                    "INSERT INTO {table} (cloud, cx, cy, class, count, z0, xyz, intensity, returns)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+                ),
                 params![cloud.id, cx, cy, class, count, z0, xyz, intensity, returns],
             )?;
             conn.last_insert_rowid()
         }
     };
-    if b.has_lod || (b.id.is_none() && cloud_has_lod) {
+    if !withheld && (b.has_lod || (b.id.is_none() && cloud_has_lod)) {
         // As [`crate::Store::build_lod`] builds them.
         let top = z0 + i64::from(columns.z.iter().copied().max().unwrap_or(0));
         let marks: Vec<u8> = (0..b.len()).map(lod_level).collect();
@@ -420,7 +526,9 @@ fn units_of(cloud: &CloudInfo) -> i64 {
 /// back bit for bit.
 ///
 /// Refused: a point not in the cloud (changed or removed since), a change
-/// whose block would exceed the integer ranges.
+/// whose block would exceed the integer ranges, a change stopped by
+/// `watch` (each change adds 1 to it when moved and 1 when its block is
+/// written).
 ///
 /// Cost: decoding and encoding the blocks touched (a block of 10⁵ points
 /// in a few ms), and per change finding the point (at once at its
@@ -432,14 +540,28 @@ pub fn change_points(
     conn: &Connection,
     cloud: &CloudInfo,
     changes: &[PointChange],
+    watch: Option<&Watch>,
 ) -> Result<Vec<PointChange>, StoreError> {
     let units = units_of(cloud);
-    let mut blocks: BTreeMap<(i64, i64, u8), Block> = BTreeMap::new();
+    let withholds = changes.iter().any(|c| c.to.withheld);
+    if withholds {
+        make_withheld_table(conn)?;
+    }
+    let withheld_table = withholds || has_withheld_table(conn)?;
+    let mut blocks: BTreeMap<Key, Block> = BTreeMap::new();
+    // Points moved into each block (its share of the writing).
+    let mut moved_into: BTreeMap<Key, u64> = BTreeMap::new();
     let mut applied = Vec::with_capacity(changes.len());
-    for c in changes {
+    const TICK: usize = 4096;
+    for (n, c) in changes.iter().enumerate() {
+        if n % TICK == TICK - 1
+            && let Some(w) = watch
+        {
+            w.add(TICK as u64)?;
+        }
         let from_key = c.from.block(units);
         if let std::collections::btree_map::Entry::Vacant(e) = blocks.entry(from_key) {
-            e.insert(read_block(conn, cloud, units, from_key)?);
+            e.insert(read_block(conn, cloud, units, from_key, withheld_table)?);
         }
         let from_block = blocks.get_mut(&from_key).expect("read above");
         let Some(i) = from_block.find(&c.from, c.from_index) else {
@@ -451,8 +573,9 @@ pub fn change_points(
         };
         from_block.remove(i);
         let to_key = c.to.block(units);
+        *moved_into.entry(to_key).or_default() += 1;
         if let std::collections::btree_map::Entry::Vacant(e) = blocks.entry(to_key) {
-            e.insert(read_block(conn, cloud, units, to_key)?);
+            e.insert(read_block(conn, cloud, units, to_key, withheld_table)?);
         }
         let to_block = blocks.get_mut(&to_key).expect("read above");
         let j = to_block.place(&c.to, c.to_index);
@@ -470,8 +593,14 @@ pub fn change_points(
              WHERE b.cloud = ?1 LIMIT 1",
         )?
         .exists(params![cloud.id])?;
+    if let Some(w) = watch {
+        w.add((changes.len() % TICK) as u64)?;
+    }
     for (key, b) in &blocks {
         write_block(conn, cloud, units, *key, b, cloud_has_lod)?;
+        if let Some(w) = watch {
+            w.add(moved_into.get(key).copied().unwrap_or(0))?;
+        }
     }
     crate::update_summary(conn, cloud)?;
     if cloud_has_lod {
@@ -487,7 +616,8 @@ pub fn points_present(
     points: &[StoredPoint],
 ) -> Result<bool, StoreError> {
     let units = units_of(cloud);
-    let mut wanted: BTreeMap<(i64, i64, u8), BTreeMap<StoredPoint, usize>> = BTreeMap::new();
+    let withheld_table = has_withheld_table(conn)?;
+    let mut wanted: BTreeMap<Key, BTreeMap<StoredPoint, usize>> = BTreeMap::new();
     for p in points {
         *wanted
             .entry(p.block(units))
@@ -496,10 +626,10 @@ pub fn points_present(
             .or_default() += 1;
     }
     for (key, ps) in wanted {
-        let b = read_block(conn, cloud, units, key)?;
+        let b = read_block(conn, cloud, units, key, withheld_table)?;
         let mut have: BTreeMap<StoredPoint, usize> = BTreeMap::new();
         for r in b.rows.iter() {
-            let p = Block::point(r, key.2);
+            let p = Block::point(r, key);
             if ps.contains_key(&p) {
                 *have.entry(p).or_default() += 1;
             }
@@ -517,6 +647,7 @@ pub fn points_present(
 /// The stored point nearest to `at` (m) within `within` m (in 3D), of
 /// class `class` (any without one), with its index in its block: the
 /// exact point behind a point drawn (drawn coordinates are rounded).
+/// Withheld points are not looked at (they are not drawn).
 ///
 /// Cost: decoding the blocks of the chunks around `at` (a few ms).
 pub fn find_point(
@@ -549,10 +680,11 @@ pub fn find_point(
         .filter(|k| class.is_none_or(|c| c == k.2))
         .collect();
     let mut best: Option<(f64, StoredPoint, u64)> = None;
-    for key in keys {
-        let b = read_block(conn, cloud, units, key)?;
+    for (cx, cy, class) in keys {
+        let key = (cx, cy, class, false);
+        let b = read_block(conn, cloud, units, key, false)?;
         for (i, r) in b.rows.iter().enumerate() {
-            let p = Block::point(r, key.2);
+            let p = Block::point(r, key);
             let q = p.position(cloud);
             let d =
                 ((q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2) + (q[2] - at[2]).powi(2)).sqrt();
@@ -567,43 +699,59 @@ pub fn find_point(
 /// The block (chunk x, chunk y, class) of a point of class `class` at
 /// `at` (m) in `cloud`.
 pub fn block_of(cloud: &CloudInfo, at: [f64; 3], class: u8) -> (i64, i64, u8) {
-    StoredPoint {
+    let (cx, cy, class, _) = StoredPoint {
         xyz: StoredPoint::quantize(at, cloud),
         class,
         intensity: 0,
         returns: 0,
+        withheld: false,
     }
-    .block(units_of(cloud))
+    .block(units_of(cloud));
+    (cx, cy, class)
 }
 
 /// The points of blocks `keys` (chunk x, chunk y, class) of `cloud` as
 /// stored, in their order (a missing block: none): many points found at
-/// once, as [`find_point`] finds one.
+/// once, as [`find_point`] finds one. `withheld`: the blocks of the
+/// withheld points (none when nothing was ever withheld).
 ///
 /// Cost: decoding the blocks (~10⁷ points a second).
 pub fn block_points(
     conn: &Connection,
     cloud: &CloudInfo,
     keys: &[(i64, i64, u8)],
+    withheld: bool,
 ) -> Result<Vec<Vec<StoredPoint>>, StoreError> {
     let units = units_of(cloud);
+    let withheld_table = withheld && has_withheld_table(conn)?;
     keys.iter()
-        .map(|&key| {
-            let b = read_block(conn, cloud, units, key)?;
-            Ok(b.rows.iter().map(|r| Block::point(r, key.2)).collect())
+        .map(|&(cx, cy, class)| {
+            let key = (cx, cy, class, withheld);
+            let b = read_block(conn, cloud, units, key, withheld_table)?;
+            Ok(b.rows.iter().map(|r| Block::point(r, key)).collect())
         })
         .collect()
 }
 
 impl crate::Store {
-    /// [`block_points`] of cloud `name`.
+    /// [`block_points`] of cloud `name` (the points drawn: not withheld).
     pub fn block_points(
         &self,
         name: &str,
         keys: &[(i64, i64, u8)],
     ) -> Result<Vec<Vec<StoredPoint>>, StoreError> {
         let cloud = cloud_named(&self.conn, name)?;
-        block_points(&self.conn, &cloud, keys)
+        block_points(&self.conn, &cloud, keys, false)
+    }
+
+    /// [`block_points`] of the withheld points of cloud `name`.
+    pub fn withheld_block_points(
+        &self,
+        name: &str,
+        keys: &[(i64, i64, u8)],
+    ) -> Result<Vec<Vec<StoredPoint>>, StoreError> {
+        let cloud = cloud_named(&self.conn, name)?;
+        block_points(&self.conn, &cloud, keys, true)
     }
 
     /// [`change_points`] on cloud `name`, in a transaction of its own.
@@ -614,7 +762,7 @@ impl crate::Store {
     ) -> Result<Vec<PointChange>, StoreError> {
         let tx = self.conn.transaction()?;
         let cloud = cloud_named(&tx, name)?;
-        let applied = change_points(&tx, &cloud, changes)?;
+        let applied = change_points(&tx, &cloud, changes, None)?;
         tx.commit()?;
         Ok(applied)
     }

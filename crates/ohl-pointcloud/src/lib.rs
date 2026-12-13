@@ -17,8 +17,8 @@
 //!   ([`CloudSource`]), LAS/LAZ tiles read directly ([`TileSource`]), COPC
 //!   files ([`copc::CopcSource`]), and later plugins (e.g. a link to a
 //!   point database).
-//! - [`edit`]: single points changed (coordinates, class), exactly
-//!   undoable — the session's `change_points` command.
+//! - [`edit`]: single points changed (coordinates, class, withheld),
+//!   exactly undoable — the session's `change_points` command.
 //! - Levels of detail: every block also holds the coordinates of its
 //!   points of levels 1–3 (about a 4th, 16th, 64th of them, spread
 //!   evenly; [`lod_level`]), so a view far away reads a small part of the
@@ -35,7 +35,18 @@
 //!                  xyz, intensity, returns,  UNIQUE(cloud, cx, cy, class))
 //! pointcloud_lod(block, level, count, z1, xyz,  PRIMARY KEY(block, level))
 //! pointcloud_note(cloud, note, added)         -- optional: made with the first note
+//! pointcloud_withheld(id, cloud, cx, cy, class, count, z0,
+//!                  xyz, intensity, returns,  UNIQUE(cloud, cx, cy, class))
+//!                                             -- optional: made with the first point withheld
 //! ```
+//!
+//! `pointcloud_withheld` (2026-12-13, O41) holds the withheld points
+//! (deleted as *withheld*, the LAS flag: kept, gone for every view and
+//! check, restored by an undo; [`edit`]) in blocks as `pointcloud_block`
+//! holds the others, without levels of detail. Every reader reads
+//! `pointcloud_block` only; a file without the table has no withheld
+//! point, and older builds ignore it (they see those points gone too).
+//! A cloud's `points` counts the points not withheld.
 //!
 //! `pointcloud_note` (2026-12-07) keeps what an import warned about (a
 //! coordinate system not given in the files, taken as the project's;
@@ -565,7 +576,54 @@ impl Store {
         Ok(())
     }
 
-    /// Points per class of a cloud.
+    /// Withheld points per class of a cloud ([`edit`]; none when nothing
+    /// was ever withheld). Cost: a sum over the cloud's withheld blocks.
+    pub fn withheld_counts(&self, cloud: &CloudInfo) -> Result<Vec<(u8, u64)>, StoreError> {
+        if !edit::has_withheld_table(&self.conn)? {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT class, SUM(count) FROM pointcloud_withheld WHERE cloud = ?1
+             GROUP BY class ORDER BY class",
+        )?;
+        let rows = stmt.query_map(params![cloud.id], |r| {
+            Ok((r.get::<_, i64>(0)? as u8, r.get::<_, i64>(1)? as u64))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The number of withheld points of a cloud ([`Store::withheld_counts`]
+    /// summed).
+    pub fn withheld(&self, cloud: &CloudInfo) -> Result<u64, StoreError> {
+        Ok(self.withheld_counts(cloud)?.iter().map(|c| c.1).sum())
+    }
+
+    /// The withheld blocks of a cloud: chunk x, chunk y, class, count
+    /// (none when nothing was ever withheld).
+    pub fn withheld_blocks(
+        &self,
+        cloud: &CloudInfo,
+    ) -> Result<Vec<(i64, i64, u8, u64)>, StoreError> {
+        if !edit::has_withheld_table(&self.conn)? {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT cx, cy, class, count FROM pointcloud_withheld WHERE cloud = ?1
+             ORDER BY cx, cy, class",
+        )?;
+        let rows = stmt.query_map(params![cloud.id], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get::<_, i64>(2)? as u8,
+                r.get::<_, i64>(3)? as u64,
+            ))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Points per class of a cloud (withheld points not counted:
+    /// [`Store::withheld_counts`]).
     pub fn class_counts(&self, cloud: &CloudInfo) -> Result<Vec<(u8, u64)>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT class, SUM(count) FROM pointcloud_block WHERE cloud = ?1 GROUP BY class ORDER BY class",
@@ -1026,6 +1084,17 @@ impl Store {
         budget: &Budget,
         mut progress: impl FnMut(u64, u64),
     ) -> Result<CloudInfo, StoreError> {
+        // Withheld points would not move with the others (and be lost
+        // with the old cloud): refused until they are restored (undo) or,
+        // later, purged.
+        let withheld = self.withheld(cloud)?;
+        if withheld > 0 {
+            return Err(err(format!(
+                "point cloud \"{}\" has {withheld} withheld points: restore them (undo) before \
+                 moving it into another coordinate system",
+                cloud.name
+            )));
+        }
         let run = budget.start();
         let temp = format!("{} (moving to {crs})", cloud.name);
         self.delete_cloud(&temp)?;

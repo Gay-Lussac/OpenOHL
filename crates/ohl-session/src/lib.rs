@@ -902,10 +902,11 @@ pub enum Command {
     },
     /// Change points of the project's point cloud `cloud` ([`points`]):
     /// each point `from`, exactly as stored, becomes `to` (other
-    /// coordinates, another class), in its block of the cloud. Refused when
-    /// a point is not there (changed since). The clouds belong to the
-    /// project: every project line sees the change; it is logged and
-    /// undone on the line it was made on.
+    /// coordinates, another class, withheld or restored), in its block of
+    /// the cloud. Refused when a point is not there (changed since). The
+    /// clouds belong to the project: every project line sees the change;
+    /// it is logged and undone on the line it was made on. An action on
+    /// more points is several in a [`Command::Batch`] ([`points::action`]).
     ChangePoints {
         /// The point cloud's name.
         cloud: String,
@@ -1240,6 +1241,10 @@ pub struct Session {
     /// SQLite connection it replaced, which this crate's tests still read
     /// it as).
     conn: Box<dyn Store>,
+    /// Watching the points the command being applied changes (a long
+    /// action run in the background: progress and Stop;
+    /// [`Session::with_points_watch`]).
+    points_watch: Option<points::Watch>,
     objects: BTreeMap<(Kind, String), Object>,
     line: Line,
     grid: Grid,
@@ -2170,6 +2175,7 @@ impl Session {
         }
         let mut session = Self {
             conn,
+            points_watch: None,
             objects: BTreeMap::new(),
             line: lines::empty_line(),
             grid,
@@ -4705,7 +4711,8 @@ impl Session {
         for p in point_prims {
             match p {
                 Command::ChangePoints { cloud, points } => {
-                    let (applied, back) = tx.change_points(&cloud, &points)?;
+                    let (applied, back) =
+                        tx.change_points(&cloud, &points, self.points_watch.as_ref())?;
                     points_changed.push((cloud.clone(), applied.clone()));
                     prims.push(Command::ChangePoints {
                         cloud: cloud.clone(),
