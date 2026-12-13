@@ -38,6 +38,7 @@ mod network_library_run;
 mod network_offline_run;
 mod network_rights_run;
 mod network_run;
+mod pointcloud_dedup;
 mod project;
 mod reference_run;
 mod report_run;
@@ -1206,6 +1207,12 @@ enum PointcloudCommand {
         /// are refused.
         #[arg(long, hide = true)]
         convert: bool,
+        /// Where the files overlap points already in the cloud: add
+        /// (every point, the overlap said), skip-duplicates (a point
+        /// already stored exactly not added) or replace (the stored
+        /// points in the files' footprints withheld first, restorable).
+        #[arg(long, default_value = "add")]
+        overlap: String,
     },
     /// Write a point cloud of a project file to LAS / LAZ / COPC (by
     /// extension; `.copc.laz`: COPC): LAS 1.4, point format 6, with its
@@ -1231,6 +1238,29 @@ enum PointcloudCommand {
     Info {
         /// Project file (.ohl) or COPC file.
         file: PathBuf,
+    },
+    /// Find duplicate points of a project's point cloud (decided
+    /// 2026-12-08): exact (same coordinates and class: the first imported
+    /// kept, the copies withheld — kept in the project, restorable),
+    /// same place with another class and near within 5 mm (reported
+    /// only). Prints the points per kind and class and a few pairs to
+    /// look at.
+    Dedup {
+        /// Project file (.ohl).
+        file: PathBuf,
+        /// Point cloud (default: the only one).
+        #[arg(long)]
+        name: Option<String>,
+        /// Only report: withhold nothing.
+        #[arg(long)]
+        report_only: bool,
+        /// The user the withholding is logged for (Edit › Undo in
+        /// OHL-Design restores the points; default: the login name).
+        #[arg(long)]
+        user: Option<String>,
+        /// Pairs printed per kind and class (0: none).
+        #[arg(long, default_value_t = 3)]
+        examples: usize,
     },
     /// Build the levels of detail of a project's point clouds where they
     /// are missing (files from before they were stored: the views then
@@ -1721,7 +1751,9 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 crs,
                 chunk,
                 convert,
+                overlap,
             } => {
+                let overlap = ohl_pointcloud::overlap::Overlap::parse(&overlap)?;
                 // A class scheme that cannot be used never stops the import:
                 // the standard classes then (the points keep theirs).
                 let scheme = match &classes {
@@ -1782,8 +1814,38 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 let budget = ohl_core::budget::Budget::new()
                     .time_limit(std::time::Duration::from_secs(7200));
                 let total = tiles.len();
-                let (cloud, stats) = store
-                    .import_tiles_moved(
+                // The files over points already stored: said before (O41 C5).
+                if let Ok(existing) = store.cloud(Some(name.as_str())) {
+                    let feet = ohl_pointcloud::overlap::footprints(
+                        &tiles,
+                        moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>),
+                    )
+                    .map_err(|e| e.to_string())?;
+                    let counts = store.overlap(&existing, &feet).map_err(|e| e.to_string())?;
+                    if counts.total() > 0 {
+                        eprintln!(
+                            "overlap: {} points of \"{}\" lie in the files' footprints ({}); {}",
+                            counts.total(),
+                            existing.name,
+                            counts
+                                .per_class
+                                .iter()
+                                .map(|(c, n)| format!("class {c}: {n}"))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            match overlap {
+                                ohl_pointcloud::overlap::Overlap::AddAll =>
+                                    "every point added (--overlap skip-duplicates or replace otherwise)",
+                                ohl_pointcloud::overlap::Overlap::SkipDuplicates =>
+                                    "points already stored exactly are not added",
+                                ohl_pointcloud::overlap::Overlap::Replace =>
+                                    "they are withheld first (restorable), then every point added (NOT ON THE SAFE SIDE where a file does not cover its rectangle: old points there go from every check)",
+                            }
+                        );
+                    }
+                }
+                let (cloud, stats, done) = store
+                    .import_tiles_with(
                         &name,
                         &tiles,
                         &crs,
@@ -1791,6 +1853,7 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                         chunk,
                         ohl_pointcloud::DEFAULT_SCALE,
                         moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>),
+                        overlap,
                         &budget,
                         |k, tile, n| {
                             eprintln!(
@@ -1817,6 +1880,27 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     cloud.points,
                     size as f64 / 1e6
                 );
+                let words = |m: &std::collections::BTreeMap<u8, u64>| {
+                    m.iter()
+                        .map(|(c, n)| format!("class {c}: {n}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                if !done.skipped.is_empty() {
+                    println!(
+                        "  skipped {} points already stored exactly ({})",
+                        done.skipped.values().sum::<u64>(),
+                        words(&done.skipped)
+                    );
+                }
+                if !done.withheld.is_empty() {
+                    println!(
+                        "  withheld {} stored points in the files' footprints ({}): kept in the \
+                         project, restorable (Edit LiDAR points › restore withheld)",
+                        done.withheld.values().sum::<u64>(),
+                        words(&done.withheld)
+                    );
+                }
             }
             PointcloudCommand::Export {
                 file,
@@ -1942,6 +2026,13 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     }
                 }
             }
+            PointcloudCommand::Dedup {
+                file,
+                name,
+                report_only,
+                user,
+                examples,
+            } => pointcloud_dedup::run(&file, name.as_deref(), report_only, user, examples)?,
             PointcloudCommand::Octree { file, name } => {
                 let mut store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
                 let clouds: Vec<_> = store

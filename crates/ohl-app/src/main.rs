@@ -75,6 +75,7 @@ mod join_routes;
 mod joined_copy;
 mod kept;
 mod library;
+mod lidar_clean;
 mod lidar_edit;
 mod lidar_window;
 mod lightning;

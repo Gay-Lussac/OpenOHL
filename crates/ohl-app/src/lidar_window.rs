@@ -27,6 +27,10 @@
 //!   actions, each its own undo step, offered and ticked before Apply (O41
 //!   question 9, taken as recommended).
 //!
+//! - **Clean** (O41 phase 3): duplicate points found over the whole
+//!   cloud, checked by hand, the exact copies withheld
+//!   ([`crate::lidar_clean`]).
+//!
 //! Escape cancels the window (nothing changes). Enter closes the area
 //! being drawn, so it never applies (the action changes up to millions of
 //! points: only the button applies it).
@@ -138,6 +142,8 @@ pub struct LidarWindow {
     /// The camera is to turn straight down (the tool taken), once the 3D
     /// view has one.
     pub look_down: bool,
+    /// The Clean section (duplicate points).
+    pub clean: crate::lidar_clean::Clean,
 }
 
 /// What the window asks the application for.
@@ -146,6 +152,9 @@ pub enum Asked {
     /// Apply these actions in order (each one undo step): what each does
     /// in words, and its command.
     Apply(Vec<(String, Command)>),
+    /// Select these points (a pair of duplicates) and bring the 3D view to
+    /// them.
+    GoTo(Vec<crate::selection::Selection>),
     /// Close the window.
     Close,
 }
@@ -681,6 +690,8 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
         })
     });
     let mut asked = w.poll(cloud.as_deref().unwrap_or(""));
+    // The Clean section's search, even while the section is closed.
+    w.clean.poll(model);
     let mut open = true;
     let mut surfaces: Vec<String> = Vec::new();
     if model.ground.is_some() {
@@ -773,6 +784,16 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
                 "Counts the points the action would change, per class, reading the cloud in the background, and estimates the time Apply takes. Apply needs the preview of the selection and action as they are.",
             );
             preview_ui(ui, w, model, cloud.is_ok());
+            ui.separator();
+            egui::CollapsingHeader::new("Clean")
+                .id_salt("lidar-clean")
+                .default_open(w.clean.found.is_some() || w.clean.search.is_some())
+                .open(std::mem::take(&mut w.clean.reveal).then_some(true))
+                .show(ui, |ui| {
+                    if let Some(a) = crate::lidar_clean::ui(ui, &mut w.clean, model, read_only.is_none() && cloud.is_ok()) {
+                        asked = Some(a);
+                    }
+                });
             let current = w.current_preview().map(|p| p.counts.total() as usize);
             let why_not = if read_only.is_some() {
                 Some("read-only")
@@ -802,10 +823,13 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
     if !open {
         asked = Some(Asked::Close);
     }
-    if asked.as_ref().is_some_and(|a| matches!(a, Asked::Close))
-        && let Some(j) = &w.job
-    {
-        j.watch.stop.cancel();
+    if asked.as_ref().is_some_and(|a| matches!(a, Asked::Close)) {
+        if let Some(j) = &w.job {
+            j.watch.stop.cancel();
+        }
+        if let Some(s) = &w.clean.search {
+            s.watch.stop.cancel();
+        }
     }
     asked
 }
@@ -970,6 +994,9 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
             if let Some(j) = &w.job {
                 j.watch.stop.cancel();
             }
+            if let Some(s) = &w.clean.search {
+                s.watch.stop.cancel();
+            }
             keep = false;
             r.status = Some(("Edit LiDAR points: closed, nothing changed".into(), false));
             if held {
@@ -978,6 +1005,13 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
             }
         }
         Some(Asked::Apply(actions)) => apply(r, actions),
+        Some(Asked::GoTo(points)) => {
+            r.go_to_all(points);
+            // Close enough to tell two points millimetres apart.
+            if let Some(c) = &mut r.view3d.camera {
+                c.distance = c.distance.min(GO_TO_DISTANCE);
+            }
+        }
         None => {}
     }
     let draft = if keep { w.draft() } else { Vec::new() };
@@ -1003,6 +1037,9 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
         r.lidar_window = Some(w);
     }
 }
+
+/// How far the camera stands from a pair of duplicates gone to, m.
+pub const GO_TO_DISTANCE: f64 = 3.0;
 
 /// The camera's pitch looking straight down: as far as it turns
 /// ([`ohl_render::Camera::orbit`] keeps it below 1.55 rad, 88.8°).

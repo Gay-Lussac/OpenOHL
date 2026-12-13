@@ -235,6 +235,10 @@ In general:
 ohl pointcloud import TILES_DIR --into project.ohl --name lidar-2025 \
   --classes classes.ohlc --crs EPSG:2056
 ohl pointcloud info project.ohl
+ohl pointcloud import MORE_TILES --into project.ohl --name lidar-2025 \
+  --overlap skip-duplicates                                 # or add, replace
+ohl pointcloud dedup project.ohl --report-only              # duplicates, per kind and class
+ohl pointcloud dedup project.ohl                            # the exact copies withheld
 ohl pointcloud export project.ohl --out survey.laz          # every point
 ohl pointcloud export project.ohl --out wires.las --classes 14,15 \
   --area 2600000,1200000,2601000,1201000                     # classes, a rectangle

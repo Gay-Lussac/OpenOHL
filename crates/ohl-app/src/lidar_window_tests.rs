@@ -425,3 +425,227 @@ fn measure_lidar_selection() {
         frames.last().copied().unwrap_or_default()
     );
 }
+
+/// The Clean section (O41 phase 3): duplicates planted in the project's
+/// cloud found per kind and class, a pair gone to (both points selected),
+/// the exact copies withheld as one undo step with the first imported
+/// kept, the result then out of date, a new search finding none; undone:
+/// every stored byte back.
+#[test]
+fn duplicates_found_checked_and_withheld_as_one_undo_step() {
+    use ohl_pointcloud::dedup::Kind;
+    let (file, _) = project_with_cloud("lidar-dedup", 30);
+    plant_duplicates(&file);
+    let before = stored(&file);
+    let mut h = harness(load(&file), false);
+    h.run();
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let w = r.lidar_window.as_mut().unwrap();
+        w.clean.start(&r.model).unwrap();
+    }
+    let t = Instant::now();
+    while window(&mut h).clean.search.is_some() {
+        assert!(t.elapsed() < Duration::from_secs(60), "the search ends");
+        std::thread::sleep(Duration::from_millis(20));
+        h.run_steps(1);
+    }
+    h.run_steps(2);
+    let found = window(&mut h).clean.found.clone().expect("found");
+    let r = &found.report;
+    let map = |v: &[(u8, u64)]| {
+        v.iter()
+            .copied()
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    assert_eq!(r.exact, map(&[(2, 3)]));
+    assert_eq!(r.other_class, map(&[(5, 1), (6, 1)]));
+    assert_eq!(r.near, map(&[(2, 2)]));
+    assert_eq!(r.points, 30 * 30 + 5);
+    // A pair gone to: both points selected, the camera close.
+    {
+        let ready = h.state_mut().ready().unwrap();
+        let e = r.examples.iter().find(|e| e.kind == Kind::Near).unwrap();
+        let pair = crate::lidar_clean::pair(&ready.model, &found.cloud, e);
+        ready.go_to_all(pair.clone());
+        assert_eq!(ready.selection, pair[0]);
+        assert_eq!(ready.model.selected_also, vec![pair[1].clone()]);
+        for (s, p) in pair.iter().zip([e.a, e.b]) {
+            let Selection::LidarPoint((q, c)) = s else {
+                panic!("a LiDAR point")
+            };
+            let at = crate::selection::lidar_xyz(&ready.model, q);
+            let want = p.position(&found.cloud);
+            assert!(
+                (0..3).all(|k| (at[k] - want[k]).abs() < 0.0006),
+                "{at:?} {want:?}"
+            );
+            assert_eq!(*c, p.class);
+        }
+    }
+    // Withheld: one action, the copies of the later intensity.
+    let actions = window(&mut h).clean.actions().unwrap();
+    assert_eq!(actions.len(), 1);
+    {
+        let ready = h.state_mut().ready().unwrap();
+        for (what, command) in actions {
+            assert!(what.contains("first imported"));
+            assert!(ready.perform(crate::edit::Action::Command { what, command }));
+        }
+    }
+    h.run();
+    {
+        let ready = h.state_mut().ready().unwrap();
+        assert_eq!(ready.model.withheld_counts, vec![(2, 3)]);
+        let w = ready.lidar_window.as_ref().unwrap();
+        assert!(!w.clean.current(&ready.model), "out of date");
+    }
+    let store = ohl_pointcloud::Store::open(&file).unwrap();
+    let kept = store.withheld_block_points("c", &[]).unwrap();
+    assert!(kept.is_empty());
+    let (again, none) = store.duplicates("c", 0.005, true, None).unwrap();
+    assert_eq!(again.total(Kind::Exact), 0);
+    assert!(none.is_empty());
+    assert_eq!(again.near, r.near, "near points stay");
+    // Every withheld point is a copy of the later intensity.
+    let cloud = store.cloud(Some("c")).unwrap();
+    let blocks: Vec<(i64, i64, u8)> = store
+        .withheld_blocks(&cloud)
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.0, b.1, b.2))
+        .collect();
+    let withheld: Vec<_> = store
+        .withheld_block_points("c", &blocks)
+        .unwrap()
+        .into_iter()
+        .flatten()
+        .collect();
+    assert_eq!(withheld.len(), 3);
+    assert!(withheld.iter().all(|p| p.intensity == 999));
+    drop(store);
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Undo);
+    h.run();
+    assert_eq!(stored(&file), before, "every stored byte back");
+}
+
+/// Writes the measurement cloud of O41 phase 3 into the project file
+/// `$OHL_MEASURE_CLOUD` (made): the synthetic country's LiDAR sample (four
+/// tiles of 256 m at 16 points per m², 4 194 304 points, as phase 2
+/// measured on), then planted, imported after it: an exact copy of every
+/// 1000th point, a copy of every 3001st of another class, a point 3 mm
+/// above every 2003rd. Measured with the release `ohl pointcloud dedup`
+/// and `ohl pointcloud import --overlap` (docs/development/performance.md).
+#[test]
+#[ignore = "makes the measurement cloud: OHL_MEASURE_CLOUD=FILE cargo test … --ignored"]
+fn make_measure_duplicates_cloud() {
+    let Ok(out) = std::env::var("OHL_MEASURE_CLOUD") else {
+        return;
+    };
+    let out = std::path::PathBuf::from(out);
+    std::fs::remove_file(&out).ok();
+    let corners = [[0.0, 0.0], [256.0, 0.0], [0.0, 256.0], [256.0, 256.0]];
+    let points: Vec<ohl_lidar::LidarPoint> = corners
+        .iter()
+        .flat_map(|c| ohl_synth::lidar_tile(1, *c, 16.0))
+        .map(|mut p| {
+            p.x += 2_600_000.0;
+            p.y += 1_200_000.0;
+            p
+        })
+        .collect();
+    let mut extra = Vec::new();
+    for (k, p) in points.iter().enumerate() {
+        if k % 1000 == 0 {
+            extra.push(ohl_lidar::LidarPoint {
+                intensity: p.intensity ^ 1,
+                ..*p
+            });
+        }
+        if k % 3001 == 0 {
+            extra.push(ohl_lidar::LidarPoint {
+                class: if p.class == 6 { 7 } else { 6 },
+                ..*p
+            });
+        }
+        if k % 2003 == 0 {
+            extra.push(ohl_lidar::LidarPoint {
+                z: p.z + 0.003,
+                ..*p
+            });
+        }
+    }
+    let budget = ohl_core::budget::Budget::new();
+    let mut store = ohl_pointcloud::Store::open(&out).unwrap();
+    for pts in [points, extra] {
+        store
+            .import_points("c", "", None, 64.0, 0.001, pts, &budget)
+            .unwrap();
+    }
+    println!(
+        "{}: {} points",
+        out.display(),
+        store.cloud(Some("c")).unwrap().points
+    );
+}
+
+/// Plants duplicates in cloud "c" of `file` (imported after its points):
+/// three exact copies (class 2, another intensity), a class-5 point copied
+/// as class 6, a class-2 point 4 mm above another.
+pub(crate) fn plant_duplicates(file: &std::path::Path) {
+    let mut ours: Vec<ohl_lidar::LidarPoint> = Vec::new();
+    {
+        let store = ohl_pointcloud::Store::open(file).unwrap();
+        let cloud = store.cloud(Some("c")).unwrap();
+        store
+            .visit(
+                &cloud,
+                None,
+                None,
+                &ohl_core::budget::Budget::new(),
+                &mut |x, y, z, c| {
+                    ours.push(ohl_lidar::LidarPoint {
+                        x,
+                        y,
+                        z,
+                        class: c,
+                        intensity: 0,
+                        return_number: 1,
+                        number_of_returns: 1,
+                    })
+                },
+            )
+            .unwrap();
+    }
+    let twos: Vec<_> = ours.iter().filter(|p| p.class == 2).copied().collect();
+    let five = *ours.iter().find(|p| p.class == 5).unwrap();
+    let mut extra: Vec<ohl_lidar::LidarPoint> = twos[..3]
+        .iter()
+        .map(|p| ohl_lidar::LidarPoint {
+            intensity: 999,
+            ..*p
+        })
+        .collect();
+    extra.push(ohl_lidar::LidarPoint { class: 6, ..five });
+    extra.push(ohl_lidar::LidarPoint {
+        z: twos[10].z + 0.004,
+        ..twos[10]
+    });
+    ohl_pointcloud::Store::open(file)
+        .unwrap()
+        .import_points(
+            "c",
+            "",
+            None,
+            64.0,
+            0.001,
+            extra,
+            &ohl_core::budget::Budget::new(),
+        )
+        .unwrap();
+}
