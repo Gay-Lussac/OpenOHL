@@ -39,7 +39,7 @@ or restoring withheld points. How the selection decides each point:
 
 | Field | What it does |
 |---|---|
-| **Select** | Steps in order, starting from no point. The first step's points, then each next step **added**, **subtracted** or **intersected** (its first box). A step holds the points meeting everything it ticks; nothing ticked: every point. **✕** removes a step. |
+| **Select** | Steps in order, starting from no point. The first step's points, then each next step **added**, **subtracted** or **intersected** (its first box). A step holds the points meeting everything it ticks; nothing ticked: every point. **×** removes a step. |
 | in an area | Inside or outside an area drawn in the 3D view, its number of corners. **Draw again** draws it anew. A point on the edge (within half a millimetre) is inside. |
 | in a height band | From … to … m above a surface: **the ground** (the surface the views and checks use, or the ground built from the LiDAR ground classes) or a terrain surface of the project. Negative heights are below it. Default 0 to 2 m. |
 | of the classes | The classes ticked (by default those in the cloud). |

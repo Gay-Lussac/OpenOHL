@@ -510,7 +510,7 @@ fn step_ui(
         }
         if k > 0
             && ui
-                .small_button("✕")
+                .small_button("×")
                 .on_hover_text("remove this step")
                 .clicked()
         {

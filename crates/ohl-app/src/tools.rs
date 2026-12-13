@@ -230,7 +230,7 @@ impl Tool {
             Tool::MeasureObject => "↘",
             Tool::MeasureAngle => "Λ",
             Tool::Follow => "🎯",
-            Tool::LidarEdit => "⬠",
+            Tool::LidarEdit => "⬇",
         }
     }
 
