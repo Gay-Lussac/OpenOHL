@@ -57,6 +57,60 @@ change approved with it covers drawing the legs chosen in
   fingerprint's pinned structures part is renewed for it (the example's
   types changed, not the code).
 
+## 2026-12-13 (decided: the core changes asked, one page)
+
+The core changes waiting on a decision, put on one page with what each
+touches, the alternative without it and a recommendation, answered item
+by item. None is built by this entry: each is **approved, not built**
+unless said, and recorded under its roadmap item.
+
+**Decision (2026-12-13):** "Approve" — approved as proposed on the page:
+
+- **O43**: the swing band's jumpers (both still-air shapes checked as
+  positions) and the spans the wind lifts (a second solve pass only for
+  them); the bands independent of the order of the cases.
+- **O29.1**: the as-built fit written into the model (per-span wire
+  lengths with the survey's date and temperature; optional fields of the
+  line file).
+- **O22.5**: the other model for a section in the blocks (wire lengths
+  fixed at equal tension when sagging), a choice per section; today's
+  frictionless sheaves stay the default.
+- **O40**: a post insulator's deflection and its own ice now; the tube on
+  posts as its own part afterwards.
+- **O30 (g)**: the section solve called from outside a line solve opens
+  its own lookups (results bit for bit as before).
+- **O27.1 question 4**: adding a structure slow to re-solve — a trace
+  first; the fix comes back with its numbers.
+- **O30 (e)**: a faster stringing chart (the section strung once, only
+  the temperature changed).
+- **O30.4 (f)**: the staking table on the whole country made quicker.
+- **The plugin-interface batch**, in one new interface version (plugins
+  written for today's keep working): O26 question 1 (a plugin's own
+  results table on the sheets), O17 R3 question 33 (a failure count in
+  plugin reports), O23.4 (the highest operating voltage and insulation
+  level to plugins), O38 (plugins tag their load cases).
+- **Import keeps the order of objects**: an import into a line keeps
+  the project's order for the objects it keeps (new ones at the end);
+  the route coverage and the branch page ignore order-only changes.
+- **O36**: distribution lines and joint use are in scope — a plan first.
+- **O39**: a display temperature without a weather case.
+
+Asked to clarify, then approved:
+
+- **O22.2**, strain strings as hanging cables. **Decision (2026-12-13):**
+  "Oh a span string being strung vertically is not an issue with this
+  then yes" — approved on condition that a string hanging vertically (no
+  horizontal pull) is handled, and tested so.
+- **O22.4**, wind and ice growing with height. **Decision
+  (2026-12-13):** "Both can be needed… growing with height or not so it
+  has to be a parameter" — a parameter, for the wind and for the ice
+  (with or without the growth with height); the default stays today's
+  constant.
+
+**Decision (2026-12-13):** "Later" — O13 (ice shedding, the dynamic
+method), O18 (load flow and the parameters' export), O30.2 (a) plumb
+strings at clipping and (b) several sections in one pull.
+
 ## 2026-12-13 (fixed: sections climbing over the stringing sheaves)
 
 **Decision (2026-12-13):** "Can you correct the points above" — on a

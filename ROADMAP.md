@@ -178,6 +178,9 @@ the bare conductor, with a rebound factor from published data), or a
 dynamic time-domain solve of the section with the ice removed (in one span
 or several). Reference data to come from published sources, not from
 memory.
+> **Decision (2026-12-13):** "Later" (the core changes page) — the
+> dynamic method stays for later; the simplified method (built) is the
+> one used.
 > **Decision (2026-10-19):** Add the evaluation of the conductor jump when the
 > ice drops suddenly.
 > **Decision (2026-11-02):** Let's go with the simplified for now.
@@ -413,6 +416,9 @@ core staying independent of them.
    later. The current each line carries set beside its thermal rating
    (ampacity, existing) and usable as the current of the field
    calculation.
+   > **Decision (2026-12-13):** "Later" (the core changes page) — the
+   > load flow, and the parameters' export to network programs (3),
+   > later.
 3. [ ] **Exchange** — the parameters exported for network calculation
    programs in an open format (to choose: CIM/CGMES line parameters, or a
    simple table).
@@ -679,6 +685,12 @@ against what line design practice uses). In the order proposed:
    millimetre; on a slack span (a few kN, a substation span with heavy
    strings) the string itself sags by decimetres and the chord shortens by
    centimetres. A string as a heavy cable element (its own catenary).
+   > **Decision (2026-12-13):** "Oh a span string being strung vertically
+   > is not an issue with this then yes" — approved (the core changes
+   > page, asked to clarify) on condition that a string hanging
+   > vertically (no horizontal pull) is handled and tested; used where it
+   > matters, measured against today's straight bar before it becomes the
+   > default. A core change of the solve: approved, not built.
 3. **Sagging at a final condition and by catenary constant.** A section
    is strung at an initial tension. Wanted: the tension (or the catenary
    constant, or a sag) given at the state after creep or after load, the
@@ -725,11 +737,23 @@ against what line design practice uses). In the order proposed:
    load (planned, not built); a wind band's area along the line (one area
    today, said not on the safe side); compass bearings; a direction per
    span or structure (decided 2026-11-15: not now).
+   > **Decision (2026-12-13):** "Both can be needed… growing with height
+   > or not so it has to be a parameter" — approved (the core changes
+   > page, asked to clarify): the growth with height as a parameter, for
+   > the wind and for the ice (with or without; the default stays today's
+   > constant), gust and span factors from the code plugins (with the
+   > plugin-interface batch, O26). A core change of the solve, the
+   > weather cases and the plugin interface: approved, not built.
 5. **A section left in the blocks, the other model.** A section not
    clipped in rolls over frictionless sheaves in every weather case. The
    other common model fixes the wire lengths at equal tension at the
    sagging condition and lets the strings swing: offer it as a choice
    (tension to 0.6 %, sag to a few centimetres, either way per span).
+   > **Decision (2026-12-13):** "Approve" (the core changes page) — the
+   > wire lengths fixed at equal tension when sagging, the strings then
+   > swinging, as a choice per section in the line file beside today's
+   > frictionless sheaves (still the default). A core change of the solve
+   > and the line file: approved, not built.
 6. **Creep at elevated temperature**, for conductors run hot.
    **Built 2026-11-11, in active development (not approved yet) — the
    mechanism only:** a law as data of the wire type (`[cable.hot_creep]`,
@@ -811,6 +835,10 @@ From a review on 2026-11-10.
    given, else the nominal with "NOT ON THE SAFE SIDE", and always say
    which voltage was used. Open: the two values in the plugin
    interface.
+   > **Decision (2026-12-13):** "Approve" (the core changes page) — the
+   > highest operating voltage and the insulation level passed to
+   > plugins, in the one plugin-interface batch (O26): approved, not
+   > built.
 5. **Other lines in the same field run** (a parallel or crossing line of
    the project).
 6. **Smaller:** milligauss beside microtesla; line parameters per unit on
@@ -1186,6 +1214,10 @@ check keeps the generic columns.
 > optional `table` (columns, rows, which rows flagged) a plugin may give
 > with its results, used on the sheets when given — a change of the
 > plugin interface (core): asked, not built.
+> **Decision (2026-12-13):** "Approve" (the core changes page) — the
+> optional `table`, in one plugin-interface batch with O17 R3's question
+> 33, O23.4 and O38 (plugins written for today's interface keep
+> working unchanged): approved, not built.
 
 > **Open question (2026-12-13, part 3's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**
@@ -1245,6 +1277,11 @@ equipment loads (O21), member code checks (O4), the validation report
 > **Decision (2026-12-08):** as suggested — first the station window
 > with the 3D view snapping to the alignment; a spotting tool in the
 > profile later, if wanted.
+> **Decision (2026-12-13):** "Approve" (the core changes page) — 1's
+> question 4, adding a structure slow to re-solve (about 10 s for one or
+> 198 copies on a 12 000-structure line, against 1.4 s for a move; the
+> time in the solve's update): a trace first, no change; the fix comes
+> back with its numbers. Approved, not built.
 
 **1 built 2026-12-12** (in active development, not approved yet;
 [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-structures.md#place-by-station),
@@ -1363,6 +1400,10 @@ take the model's ground, built by the codes), the coded objects in the
 > existing lines brought in by import?
 > **Decision (2026-12-08):** as suggested — 1 built as proposed (the
 > as-built fit written into the model); 2 later, import first.
+> **Decision (2026-12-13):** "Approve" (the core changes page) — 1's
+> per-span wire lengths with the survey's date and temperature written
+> into the line file (optional fields, older files still read) and the
+> solve reading them: a core change, approved, not built.
 
 ### O30. Construction outputs
 1. **Stringing charts** for chosen sections, structures or circuits over a
@@ -1401,6 +1442,14 @@ take the model's ground, built by the codes), the coded objects in the
    > takes such a cycle (decision 2026-12-12); none left on the synthetic
    > country, every result made before the same bit for bit
    > ([theory](docs/theory/sagtension.md#the-wires-own-weight-is-conserved)).
+   > **Decision (2026-12-13):** "Approve" (the core changes page) — (e)
+   > the faster chart: the section strung once and only the temperature
+   > changed; (g) the section solve called from outside a line solve (the
+   > stringing charts) opening its own lookups of the jumper ends (about
+   > 1 s per call on a 12 000-structure line today), results bit for bit
+   > as before, tested. Both core changes of the solve: approved, not
+   > built. (a) Plumb strings at clipping and (b) several sections in one
+   > pull: "Later" (the same page), with sheave friction.
 3. **Staking, further**: reference stakes (left and right, ahead and
    back), hubs, guy anchors with lead lengths, offsets at angle
    structures, a sheet per structure. (M)
@@ -1479,6 +1528,10 @@ take the model's ground, built by the codes), the coded objects in the
    take the type's body without the legs chosen (`ohl_clearance` — a core
    change, asked); `ohl staking --apply` on the command line (only if
    asked).
+   > **Decision (2026-12-13):** "Approve" (the core changes page) — (f)
+   > the staking table on the whole country made quicker (the core
+   > staking table's 2.24 s, most of the window's time; no result or
+   > format change): approved, not built.
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
 > **Decision (2026-12-08):** "In some of the examples from [the
@@ -2012,6 +2065,9 @@ standard pole-top assemblies combined on a pole; an arm turned square to
 a wire. (M–L)
 > **Open question (2026-11-14):** distribution in scope, or
 > transmission only? (Asked again 2026-12-08: the answer was not clear.)
+> **Decision (2026-12-13):** "Approve" (the core changes page) —
+> distribution lines and joint use are in scope: a plan first (core work
+> in several places), nothing built before it is approved.
 
 ### O37. Survey and terrain housekeeping
 Survey points edited, turned off and on, filtered on import, codes
@@ -2078,6 +2134,8 @@ conditions reaching OHL-Structure, one way in — Loads for structures
 gone —, the groups). Still open:
 - a rule on the height; the design-code plugins tagging their cases so a
   group takes cases by tag (S);
+  **Decision (2026-12-13):** "Approve" (the core changes page): the tags
+  in the one plugin-interface batch (O26), approved, not built;
 - phase 4: an extra (own) OHL-Structure load case applying to every
   structure of a type or to one placed structure only, labelled so, the
   latter kept with that structure in the project (decided: both) (M);
@@ -2099,6 +2157,10 @@ line; whole-structure interaction diagrams and capacities per component
 (arms, braces) in the line's structure check; report layouts the user can
 change; a display by catenary constant or swing angle; two attachments of
 a strung section swapped. (S each)
+> **Decision (2026-12-13):** "Approve" (the core changes page) — a
+> temperature typed for the display without a weather case (it may touch
+> the solve; the exact question comes with the item): approved, not
+> built.
 
 ### O40. Post insulators and rigid connections
 From the plan of 2026-11-14 (asked: "put post insulators on structures
@@ -2142,6 +2204,12 @@ Built, in active development, not approved yet
 > 3. on the ground, the pedestal is part of the post support; 4. the
 > tube's sizes given on the jumper; 5. short-circuit forces only with
 > the standard's text; 6. busbars on the ground later.
+> **Decision (2026-12-13):** "Approve" (the core changes page) — the
+> post's deflection (a spring at its top from the data sheet) and its
+> own ice now; the tube on posts as its own part afterwards;
+> short-circuit forces only with the standard's text (as decided
+> 2026-12-08). A core change of the solve and the insulator library:
+> approved, not built.
 
 ### O41. LiDAR editing tools
 From the plan of 2026-11-14 (asked: "make a plan of tools to edit the
@@ -2406,6 +2474,12 @@ Still open:
 - A 500 Pa band takes minutes on a long real line (its slowest sections);
   a few sections fail some steps at high pressure along the line (one
   node held by slack strings converges slowly): each worth a look.
+> **Decision (2026-12-13):** "Approve" (the core changes page) — both
+> still-air shapes of a jumper checked as positions; a second solve pass
+> only for the spans the wind lifts; the bands independent of the order
+> of the cases; the margin stays the user's (at 0 still NOT ON THE SAFE
+> SIDE); the jumper paths' speed afterwards. A core change of the solve
+> and the clearance checks: approved, not built.
 
 ### Done and taken out of this list
 Built, in active development (not approved yet); the details are in the
@@ -14430,6 +14504,14 @@ or three, L four or more. The phases, in order:
             a common failure count in the plugin interface's reports? —
             **Recommended:** ask with the next plugin-interface change
             (core); until then *result not read*, never *passing*.
+            **Decision (2026-12-13):** "Approve" (the core changes page)
+            — an optional failure count in the plugin interface's
+            reports, in the one batch with O26's question 1, O23.4 and
+            O38: approved, not built. Approved there too: an import into
+            a line keeps the order of the objects it keeps (new ones at
+            the end), the route coverage and the branch page ignoring
+            order-only changes (a core change of the line, the import and
+            the session's route coverage): not built.
       - [x] R4 Rights on branches (M): the branch scope and target, the
         cap, widening, approvals per route, audit, property tests, the
         security review's section. **Built 2026-12-11** (in active
