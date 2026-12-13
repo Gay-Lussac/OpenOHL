@@ -953,9 +953,20 @@ sources 0.3 ms.
 > station (polylines and rotated texts later); (2) tables as built
 > above; (3) the "outside the paper" warning, built.
 
+*Status (2026-12-13), part 3: part 1's question 1, the leader, built, in
+active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#leaders)): its own
+**Leader** tool on the Sheet preview window — a click on the point it
+shows in the plan or the profile, then where its text goes on the
+paper; kept as a sheet annotation `leader` (its text on the paper, its
+head in the plan or the profile, the text's station kept equal to the
+head's); drawn on the one sheet holding the head's station, its line
+from the text's side facing the head, in every output; made again with
+other stations it goes with its head, the text at the same place on
+that paper. Dragged on its text, the text alone moves (the line
+follows); on its head, the head alone; on its line, both.
+
 Still to build, in order (sizes as in the equivalence list):
-- **Part 1's question 1, the leader** (S–M): a text on the paper with a
-  line to a point of the plan or the profile.
 - **Item 4, a material list per structure** in its text block (S–M,
   from item 2's bill: `ohl_bom::structure_parts`).
 - **Item 3, title, notes and appendix pages; several station ranges per

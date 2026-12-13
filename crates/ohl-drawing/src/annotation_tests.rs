@@ -521,3 +521,116 @@ fn annotations_off_a_smaller_paper_are_said() {
     assert!(said[0].starts_with("Cloud part runs partly outside the paper (297 × 210 mm"));
     assert!(said[1].starts_with("Text far lies wholly outside"));
 }
+
+/// A leader (roadmap O26 part 3): its text on the paper, its line from the
+/// text's side facing its head to a point of the profile, an arrow head
+/// there; drawn on the one sheet holding its head — again on the sheet
+/// holding it when the set is made with a station range, the text at the
+/// same place on the paper; its text dragged alone keeps the head, its
+/// head dragged takes the text's sheet with it; held by every output.
+#[test]
+fn a_leader_goes_with_the_point_it_shows() {
+    let base = options(Vec::new());
+    let d = main_route(&base);
+    let page = page_format("A4").unwrap();
+    let plain = sheets(&d, &base, &page);
+    let along = 0.5 * (plain[1].from + plain[1].to);
+    let leader = annotation(
+        "ld",
+        Shape::Leader,
+        vec![
+            point(Place::Paper, along, 30.0, 25.0),
+            point(Place::Profile, along, 20.0, 0.0),
+        ],
+        "Crossing\nroad 12",
+    );
+    assert_eq!(leader.target_place(), Some(Place::Profile));
+    let o = options(vec![leader.clone()]);
+    let all = sheets(&d, &o, &page);
+    let on: Vec<usize> = all
+        .iter()
+        .filter(|s| texts(s).iter().any(|t| t == "Crossing"))
+        .map(|s| s.number)
+        .collect();
+    assert_eq!(on, [2]);
+    assert_eq!(texts(&all[1]), ["Crossing", "road 12"]);
+    // The line from the text's right side (the head lies right of it),
+    // not clipped: from the paper into the profile.
+    let place = all[1].place.as_ref().unwrap();
+    let head = place.to_paper(&leader.points[1]).unwrap();
+    assert!(head[0] > 30.0, "{head:?}");
+    let tail = annotation::leader_tail(&leader, [30.0, 25.0], head);
+    let b = annotation::text_box(&leader, [30.0, 25.0]);
+    assert!((tail[0] - b[2] - 1.0).abs() < 1e-9, "{tail:?} {b:?}");
+    let line = all[1].drawing.items.iter().any(|i| {
+        matches!(i, Item::Path(p) if p.layer == Layer::Annotation && p.points == vec![tail, head])
+    });
+    assert!(line, "the leader's line, unclipped");
+    // A head left of the text: the line leaves its left side.
+    let left = annotation::leader_tail(&leader, [30.0, 25.0], [5.0, 60.0]);
+    assert!((left[0] - 29.0).abs() < 1e-9, "{left:?}");
+    assert!(annotation::hit(&leader, place, [35.0, 24.0], 0.5));
+    let mid = [0.5 * (tail[0] + head[0]), 0.5 * (tail[1] + head[1])];
+    assert!(annotation::hit(&leader, place, mid, 0.5));
+    // Made again from within the first sheet: on the sheet holding its
+    // head, at the same place on the paper.
+    let from = plain[0].from + 0.5 * (plain[0].to - plain[0].from);
+    let ranged = Options {
+        stations: Some([d.station_at(from), d.station_at(d.length)]),
+        ..o.clone()
+    };
+    let again = sheets(&d, &ranged, &page);
+    let holding: Vec<&crate::Sheet> = again
+        .iter()
+        .filter(|s| texts(s).iter().any(|t| t == "Crossing"))
+        .collect();
+    assert_eq!(holding.len(), 1);
+    assert!(holding[0].from <= along && along < holding[0].to);
+    let at = holding[0]
+        .drawing
+        .flat()
+        .into_iter()
+        .find_map(|(i, _)| match i {
+            Item::Text(t) if t.text == "Crossing" => Some(t.at),
+            _ => None,
+        });
+    assert_eq!(at, Some([30.0, 25.0]));
+    // The text dragged alone: the head stays; the head dragged along the
+    // profile onto the next sheet: the text's sheet follows it.
+    let text_moved = annotation::moved_point(&leader, place, [10.0, 5.0], 0).unwrap();
+    assert_eq!(text_moved.points[1], leader.points[1]);
+    assert_eq!(text_moved.points[0], point(Place::Paper, along, 40.0, 30.0));
+    let dx = (plain[1].to - along + 20.0) * place.h;
+    let head_moved = annotation::moved_point(&leader, place, [dx, 0.0], 1).unwrap();
+    let new_along = head_moved.points[1].along();
+    assert!(new_along > plain[1].to, "{new_along}");
+    assert!((head_moved.points[0].along() - new_along).abs() < 1e-9);
+    assert!(!place.shows(&head_moved));
+    // Every output holds it.
+    let s = &all[1];
+    assert!(s.svg().contains("Crossing"));
+    let dxf = crate::dxf::write(&s.drawing);
+    assert!(dxf.contains("OHL_ANNOTATION") && dxf.contains("road 12"));
+    assert!(pdf_text(&crate::pdf::write(&[&s.drawing], "test")).contains("(Crossing)"));
+    // A leader to the plan on profile-only sheets: on no sheet, said.
+    let to_plan = annotation(
+        "lp",
+        Shape::Leader,
+        vec![
+            point(Place::Paper, along, 30.0, 25.0),
+            point(Place::Plan, along, 5.0, 0.0),
+        ],
+        "Gate",
+    );
+    let profile_only = Options {
+        plan: false,
+        ..options(vec![to_plan])
+    };
+    let said: Vec<String> = sheets(&d, &profile_only, &page)
+        .into_iter()
+        .flat_map(|s| s.warnings)
+        .filter(|w| w.contains("on no sheet"))
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("lp"));
+}

@@ -313,6 +313,59 @@ const SHOTS: &[Shot] = &[
             );
         },
     },
+    // Leaders on a sheet (roadmap O26 part 3): a text on the paper with
+    // its line to a point of the profile, another to a point of the plan;
+    // the first selected and the Leader tool's window open for a third.
+    Shot {
+        name: "sheet-leaders",
+        title: "",
+        size: [1700.0, 1000.0],
+        open: |h| {
+            use super::sheet_annotations::{preview, put_shape};
+            use ohl_drawing::annotation::Shape;
+            sheets(h, |w| w.sheet_preview = Some(1));
+            preview(h);
+            let (place, _) = h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .drawings
+                .sheet_place()
+                .unwrap();
+            let p = place.profile.0.rect;
+            let plan = place.plan.as_ref().unwrap().0.rect;
+            put_shape(
+                h,
+                Shape::Leader,
+                &[
+                    [p[0] + 0.45 * p[2], p[1] + 0.5 * p[3]],
+                    [p[0] + 0.25 * p[2], p[1] + 8.0],
+                ],
+                "Road crossing\nrequired 7.0 m",
+            );
+            put_shape(
+                h,
+                Shape::Leader,
+                &[
+                    [plan[0] + 0.6 * plan[2], plan[1] + 0.5 * plan[3]],
+                    [plan[0] + 0.7 * plan[2], plan[1] - 4.0],
+                ],
+                "Access gate",
+            );
+            preview(h);
+            let r = h.state_mut().ready().unwrap();
+            r.drawings.annotate.selected = Some("tester-sheet-1".into());
+            r.drawings.annotate.tool = Some(Shape::Leader);
+            for mm in [
+                [p[0] + 0.8 * p[2], p[1] + 0.6 * p[3]],
+                [p[0] + 0.85 * p[2], p[1] + 10.0],
+            ] {
+                r.drawings
+                    .annotate
+                    .place_point(Shape::Leader, &place, mm, "tester", &String::new);
+            }
+        },
+    },
     // Tables on a sheet (roadmap O26 item 2): the bill of the sheet's
     // structures and a saved check report, out of date (a structure moved
     // after it was saved), its rows continued on the next sheet; the

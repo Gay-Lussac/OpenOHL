@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: leaders on the sheets, O26 part 3)
+
+Part 1's question 1, taken as recommended under the standing go-ahead
+(**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations"; recorded with part 2): **a leader** from a text on the
+paper to a point of the plan or the profile, its paper end on the sheet
+holding the other end's station.
+
+- **Its own tool** (**Leader**, beside Text and Arrow), not an option of
+  the Text tool: its clicks differ (the point first — it decides the
+  sheet —, then the text) and a text alone stays one click.
+- **Kept** as a sheet annotation `leader` of two anchors: the text on
+  the paper, the head in the plan or the profile, the paper anchor's
+  station kept equal to the head's ([data model](data-model.md)).
+- **Drawn** on the one sheet holding the head's station, the text at its
+  place on that paper; the line leaves the text's side facing the head,
+  so it follows the text moved; not cut at the panels' edges (it runs
+  from the paper into the panel). Dragged on its text, the text alone
+  moves; on its head, the head alone (onto another sheet's stretch: the
+  leader goes there); on its line, both.
+- Not a check: nothing on or off the safe side.
+
 ## 2026-12-13 (built: tables on the sheets, O26 part 2)
 
 Roadmap O26 item 2, from **Decision (2026-11-10):** "To work on next."

@@ -2472,6 +2472,24 @@ fn sheet_annotations_are_kept_checked_and_go_with_their_route() {
             "bom",
         ),
         sheet("x", "table", vec![paper(1.0), paper(60.0)], " "),
+        // A leader: its text on the paper, its head in the plan or the
+        // profile of the same route, its text given.
+        sheet("x", "leader", vec![paper(1.0), paper(60.0)], "a"),
+        sheet("x", "leader", vec![profile(1.0, 1.0), paper(1.0)], "a"),
+        sheet("x", "leader", vec![paper(1.0), profile(1.0, 1.0)], "a"),
+        sheet(
+            "x",
+            "leader",
+            vec![
+                paper(1.0),
+                Anchor::Plan {
+                    route: "branch".into(),
+                    along: 50.0,
+                    offset: 3.0,
+                },
+            ],
+            " ",
+        ),
     ];
     for a in refused {
         let e = s.apply("ben", a.put()).unwrap_err().to_string();
@@ -2491,6 +2509,28 @@ fn sheet_annotations_are_kept_checked_and_go_with_their_route() {
     )
     .unwrap();
     assert_eq!(s.sheet_annotations()[2].text, "report:r1");
+    s.undo("ben").unwrap();
+    assert_eq!(s.sheet_annotations().len(), 2);
+    // A leader from a paper text to a point of the branch's plan.
+    s.apply(
+        "ben",
+        sheet(
+            "ben-4",
+            "leader",
+            vec![
+                paper(10.0),
+                Anchor::Plan {
+                    route: "branch".into(),
+                    along: 50.0,
+                    offset: 3.0,
+                },
+            ],
+            "Gate",
+        )
+        .put(),
+    )
+    .unwrap();
+    assert_eq!(s.sheet_annotations()[2].tool, "leader");
     s.undo("ben").unwrap();
     assert_eq!(s.sheet_annotations().len(), 2);
     // The branch's alignment deleted: its sheet text goes with it, in the

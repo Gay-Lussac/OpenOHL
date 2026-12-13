@@ -332,7 +332,7 @@ other preview: [Sheet preview](drawings.md#sheet-preview).
 ## Annotations on a sheet
 
 *Built, in active development (not approved yet).* **Lines, arrows,
-clouds, dimensions and texts drawn by hand on the sheets** — a remark
+clouds, dimensions, texts and leaders drawn by hand on the sheets** — a remark
 for the builder, a cloud round what changed, a height marked — kept with
 the project and drawn on every output of the sheets (PDF, SVG, DXF, PNG)
 exactly as in the preview, without a CAD program afterwards. They are
@@ -354,6 +354,7 @@ text; the arrow selected, the Text tool's window open.*
    |---|---|---|
    | **Select** | click an annotation; drag it; double-click it | selected (outlined, said above the sheet with **Edit…** and **Delete**); moved where it is dropped; its window to edit it |
    | **Text** | where the text starts | its window: the text and its size, **Add the text** |
+   | **Leader** | the point it shows (in the plan or the profile), then where its text goes (on the paper) | its window: the text and its size, **Add the leader** ([below](#leaders)) |
    | **Arrow** | its tail (where its text goes), then its head | its window: the text at its tail (may be empty), **Add the arrow** |
    | **Line** | its two ends | added at once |
    | **Dimension** | its two ends | its window: the text in place of the length (empty: the length), **Add the dimension** |
@@ -390,14 +391,48 @@ partly / lies wholly outside the paper*; move it on the Sheet preview). An annot
 *n annotations on no sheet* with their names. Deleting the route's
 alignment deletes its annotations in the same undo step.
 
-### The window (Text, Arrow, Dimension; Edit…)
+### Leaders
+
+*Built, in active development (not approved yet).* A **leader** is a
+text on the paper with a line and an arrow head to a point of the plan
+or the profile — the usual remark on a sheet ("road crossing", "access
+gate"): the text stays where there is room, the head on what it names.
+
+![The Sheet preview window with two leaders: Road crossing, required 7.0 m, its line to a point of the profile, and Access gate, its line to a point of the plan; the first selected, and the Add a leader window open for a third](../images/plans/sheet-leaders.png)
+
+*Sheet 1 of the example line with a leader to the profile and one to the
+plan; the first selected, the Leader tool's window open for a third.*
+
+- **Placing**: the **Leader** tool, then a click on **the point it
+  shows** in the plan or the profile (a click on the paper first is
+  refused and said), then a click **where its text goes** — anywhere on
+  the paper, the panels too — then its text in the window (required).
+- **Which sheet**: the leader is drawn on the one sheet holding its
+  point's station. Its text keeps its place on the paper (mm from the top
+  left corner); when the set is made again with other stations or
+  scales, the leader goes with its point to the sheet now holding it,
+  its text at the same place on that paper (its line may then run
+  longer or cross the sheet: move the text). A leader to the plan on
+  sheets with **the profile alone** is on no sheet, said as the other
+  annotations.
+- **Its line** leaves the text's side facing the point (the right side
+  when the point lies right of the text's middle, else the left), level
+  with the middle of its first line, 1 mm from the text, and is not cut
+  at the panels' edges.
+- **Moving** (Select): pressed on **its text**, the text alone moves and
+  its line follows; pressed on **its head**, the point alone moves (in
+  its plan or profile; dragged onto the next sheet's stretch, the
+  leader goes to that sheet); pressed on **its line**, both move.
+  **Edit…** changes the text and size.
+
+### The window (Text, Leader, Arrow, Dimension; Edit…)
 
 | Field | What it does |
 |---|---|
-| **Text** | A text's text (required; a line break starts a new line); an arrow's text at its tail; a dimension's text in place of the length. |
+| **Text** | A text's or a leader's text (required; a line break starts a new line); an arrow's text at its tail; a dimension's text in place of the length. |
 | **Size (mm)** | The text's height on paper, 1 to 20 mm, 2.5 by default. |
 | **Delete** (editing) | Takes it off the sheets (Undo brings it back). |
-| **Add the text** / **Add the arrow** / **Add the dimension** / **Apply** | Keeps it (greyed for a text without text). Enter starts a new line of the text, so the action is clicked. |
+| **Add the text** / **Add the leader** / **Add the arrow** / **Add the dimension** / **Apply** | Keeps it (greyed for a text or a leader without text). Enter starts a new line of the text, so the action is clicked. |
 | **Cancel** | Closes the window; nothing changes (also Escape). |
 
 ### What a dimension writes
@@ -619,9 +654,8 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
 - Annotations are drawn on the sheets only, not on one continuous
-  drawing; a polyline of more than two points, rotated texts and leaders
-  from the paper to a point of the plan or the profile are not there
-  yet. A table on a sheet has no white ground (drawn over what is under
+  drawing; a polyline of more than two points and rotated texts are not
+  there yet; a leader has one point (not several heads). A table on a sheet has no white ground (drawn over what is under
   it), and a check report's table shows chosen columns only for the
   phase distance, unequal wind and vegetation checks.
 - The time the optimised paper and **Compare sizes** take is not measured

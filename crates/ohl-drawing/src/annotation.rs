@@ -31,6 +31,14 @@
 //! too: two opposite corners on the paper, its text the table's source
 //! ([`Source`]); its rows are made when the sheets are drawn and drawn by
 //! [`crate::inset`].
+//!
+//! A **leader** ([`Shape::Leader`], roadmap O26 part 3) is the one shape
+//! of two places: its text on the paper (its first point) and a line with
+//! an arrow head from the text to a point of the plan or the profile (its
+//! second point). It is drawn on the one sheet holding that point's
+//! distance along the route — its paper end goes with it to that sheet
+//! when the set is made again — and its line leaves the text's side
+//! facing the point, so it follows the text moved.
 
 use serde::{Deserialize, Serialize};
 
@@ -65,12 +73,16 @@ pub enum Shape {
     /// A table inset between two opposite corners on the paper, its text
     /// its source ([`Source`]; drawn by [`crate::inset`]).
     Table,
+    /// A text on the paper (its first point) with a line and an arrow
+    /// head to a point of the plan or the profile (its second point).
+    Leader,
 }
 
 impl Shape {
     /// Every shape, in the tool row's order.
-    pub const ALL: [Shape; 6] = [
+    pub const ALL: [Shape; 7] = [
         Shape::Text,
+        Shape::Leader,
         Shape::Arrow,
         Shape::Line,
         Shape::Dimension,
@@ -87,6 +99,7 @@ impl Shape {
             Shape::Dimension => "dimension",
             Shape::Text => "text",
             Shape::Table => "table",
+            Shape::Leader => "leader",
         }
     }
 
@@ -99,6 +112,7 @@ impl Shape {
             Shape::Dimension => "Dimension",
             Shape::Text => "Text",
             Shape::Table => "Table",
+            Shape::Leader => "Leader",
         }
     }
 
@@ -277,9 +291,29 @@ impl SheetAnnotation {
         self.points.first().map_or("", |p| p.route())
     }
 
-    /// Where its points are.
+    /// Where its points are (a leader: its text's, on the paper).
     pub fn place(&self) -> Option<Place> {
         self.points.first().map(SheetPoint::place)
+    }
+
+    /// Where it points to: a leader's head (in the plan or the profile),
+    /// else where its points are.
+    pub fn target_place(&self) -> Option<Place> {
+        match self.shape {
+            Shape::Leader => self.points.get(1).map(SheetPoint::place),
+            _ => self.place(),
+        }
+    }
+
+    /// Whether it is a leader as kept: its text on the paper, its head in
+    /// the plan or the profile of the same route.
+    fn is_leader(&self) -> bool {
+        self.shape == Shape::Leader
+            && matches!(
+                self.points.as_slice(),
+                [SheetPoint::Paper { route: r0, .. }, head]
+                    if head.place() != Place::Paper && head.route() == r0
+            )
     }
 
     /// Its text size, mm.
@@ -477,6 +511,13 @@ impl SheetPlace {
         if a.route() != self.route || a.points.len() != a.shape.points() {
             return false;
         }
+        if a.shape == Shape::Leader {
+            // On the sheet holding its head (the plan drawn when it is in
+            // the plan).
+            return a.is_leader()
+                && self.holds(a.points[1].along())
+                && (a.points[1].place() != Place::Plan || self.plan.is_some());
+        }
         if a.shape == Shape::Table {
             // A table of the sheet's structures is on every sheet; one of
             // the line on its sheet and those it continues on.
@@ -499,6 +540,9 @@ impl SheetPlace {
     /// The rectangle annotation `a` is clipped to (its panel; none: the
     /// paper).
     fn clip(&self, a: &SheetAnnotation) -> Option<[f64; 4]> {
+        if a.shape == Shape::Leader {
+            return None;
+        }
         match a.place()? {
             Place::Plan => self.plan.as_ref().map(|(p, ..)| p.rect),
             Place::Profile => Some(self.profile.0.rect),
@@ -681,6 +725,12 @@ fn items_of(a: &SheetAnnotation, p: &[[f64; 2]], place: &SheetPlace, pen: &Pen) 
         Shape::Cloud => items.push(path(cloud(p[0], p[1]), true, pen)),
         // Its rows are made when the sheets are drawn: [`crate::inset`].
         Shape::Table => {}
+        Shape::Leader => {
+            lines(&mut items, p[0], size, Anchor::Start, color, &a.text);
+            let tail = leader_tail(a, p[0], p[1]);
+            items.push(path(vec![tail, p[1]], false, pen));
+            items.push(head(p[1], tail, pen));
+        }
         Shape::Dimension => {
             items.push(path(p.to_vec(), false, pen));
             items.push(head(p[0], p[1], pen));
@@ -708,6 +758,19 @@ fn items_of(a: &SheetAnnotation, p: &[[f64; 2]], place: &SheetPlace, pen: &Pen) 
 /// else [`COLOR`] at [`PEN_WIDTH`].
 pub(crate) fn pen(t: &crate::template::SheetTemplate) -> Pen {
     t.pen(Layer::Annotation, Pen::new(COLOR, PEN_WIDTH))
+}
+
+/// Where a leader's line leaves its text at `at` (its first line's
+/// baseline) towards its head `to`: 1 mm beside the text's box, on the
+/// side facing the head, at the middle of the first line.
+pub fn leader_tail(a: &SheetAnnotation, at: [f64; 2], to: [f64; 2]) -> [f64; 2] {
+    let b = text_box(a, at);
+    let y = at[1] - 0.35 * a.text_size();
+    if to[0] >= 0.5 * (b[0] + b[2]) {
+        [b[2] + 1.0, y]
+    } else {
+        [b[0] - 1.0, y]
+    }
 }
 
 /// Draws the annotations of `list` this sheet shows ([`SheetPlace::shows`])
@@ -750,7 +813,7 @@ pub fn off_paper(place: &SheetPlace, list: &[SheetAnnotation]) -> Vec<String> {
             let p = place.paper_points(a)?;
             let b = match (a.shape, a.table_box()) {
                 (Shape::Table, Some(b)) => b,
-                (Shape::Text, _) => text_box(a, p[0]),
+                (Shape::Text | Shape::Leader, _) => text_box(a, p[0]),
                 _ => p.iter().fold(
                     [
                         f64::INFINITY,
@@ -811,6 +874,9 @@ pub fn hit(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], tolerance: f64
     };
     match a.shape {
         Shape::Text => in_box(text_box(a, p[0])),
+        Shape::Leader => {
+            in_box(text_box(a, p[0])) || near_segment(leader_tail(a, p[0], p[1]), p[1])
+        }
         Shape::Cloud | Shape::Table => in_box([
             p[0][0].min(p[1][0]),
             p[0][1].min(p[1][1]),
@@ -842,13 +908,39 @@ pub fn text_box(a: &SheetAnnotation, at: [f64; 2]) -> [f64; 4] {
 /// Annotation `a` moved by `d` mm on the paper of `place`: each point
 /// where it lands, in its own place (none: it cannot be placed there).
 pub fn moved(a: &SheetAnnotation, place: &SheetPlace, d: [f64; 2]) -> Option<SheetAnnotation> {
-    let kind = a.place()?;
-    let points = place
+    moved_points(a, place, d, &|_| true)
+}
+
+/// Annotation `a` with only its point `k` moved by `d` mm on the paper of
+/// `place` (a leader's text, or its head): as [`moved`].
+pub fn moved_point(
+    a: &SheetAnnotation,
+    place: &SheetPlace,
+    d: [f64; 2],
+    k: usize,
+) -> Option<SheetAnnotation> {
+    moved_points(a, place, d, &|j| j == k)
+}
+
+/// Annotation `a` with the points `which` takes moved by `d` mm: each in
+/// its own place; on the paper it keeps its sheet, a leader's text the
+/// sheet of its head.
+fn moved_points(
+    a: &SheetAnnotation,
+    place: &SheetPlace,
+    d: [f64; 2],
+    which: &dyn Fn(usize) -> bool,
+) -> Option<SheetAnnotation> {
+    let mut points = place
         .paper_points(a)?
         .into_iter()
         .zip(&a.points)
-        .map(|(p, old)| {
-            let new = place.point(kind, [p[0] + d[0], p[1] + d[1]])?;
+        .enumerate()
+        .map(|(k, (p, old))| {
+            if !which(k) {
+                return Some(old.clone());
+            }
+            let new = place.point(old.place(), [p[0] + d[0], p[1] + d[1]])?;
             // On the paper it keeps the sheet it was on.
             Some(match (new, old) {
                 (SheetPoint::Paper { route, at, .. }, SheetPoint::Paper { along, .. }) => {
@@ -862,6 +954,11 @@ pub fn moved(a: &SheetAnnotation, place: &SheetPlace, d: [f64; 2]) -> Option<She
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    if a.shape == Shape::Leader
+        && let [SheetPoint::Paper { along, .. }, head] = points.as_mut_slice()
+    {
+        *along = head.along();
+    }
     Some(SheetAnnotation {
         points,
         ..a.clone()

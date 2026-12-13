@@ -5205,6 +5205,18 @@ check_state())` is not empty. `SheetPlace::continued` lists the tables
 continued from an earlier sheet (they are picked there too). No schema
 change; an older program refuses a `table` put and leaves one kept out.
 
+**Sheet leaders** (2026-12-13, roadmap O26 part 3): `tool` `leader` (in
+`SHEET_SHAPES`), the one sheet annotation of two places: its first
+anchor `paper` (where its `text` goes, required), its second `plan` or
+`profile` of the same route (its arrow head); the paper anchor's `along`
+is its head's (the program keeps them equal: the head moved, the text's
+sheet follows), and the leader is drawn on the one sheet holding it
+(`ohl_drawing::annotation::Shape::Leader`, `SheetAnnotation::
+target_place`, `leader_tail`, `moved_point`). Refused: the text not on
+the paper, the head on the paper, of another route, without text. No
+schema change; an older program refuses a `leader` put and leaves one
+kept out.
+
 ### Performed checks (`ohl_session::reports`)
 
 A check's saved run: a `model_object` of kind `report` on the project
