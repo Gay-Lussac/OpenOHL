@@ -503,7 +503,8 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
         if let Some(k) = slot {
             r.hotbar.active = k;
         }
-        if delete && editable {
+        // Over the Sheet preview's sheet, the annotation selected there.
+        if delete && !r.drawings.annotate.delete_key() && editable {
             r.delete_selected();
         }
         // Nothing else took Escape: the selection goes (all of it; the
@@ -528,7 +529,8 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
             || r.link_from.is_some()
             || r.link_window.is_some()
             || r.point_chooser.is_some()
-            || r.spacer_from.is_some();
+            || r.spacer_from.is_some()
+            || r.drawings.annotate.takes_escape();
         if (r.selection != Selection::None || !r.model.selected_also.is_empty())
             && !busy
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
@@ -901,6 +903,11 @@ pub(super) fn tool_windows(
     survey_window(ctx, r);
     survey_io_windows(ctx, r);
     r.drawings.show(ctx, &mut r.model, r.case);
+    // The sheet annotations placed, moved, changed or deleted: one
+    // command each (undo as any edit).
+    for (what, command) in std::mem::take(&mut r.drawings.annotate.actions) {
+        r.perform(crate::edit::Action::Command { what, command });
+    }
     // Each plan window apart, keeping its own template in the project
     // (and the phase plan its groups; decided 2026-11-08).
     r.plans.set.others = r.plans.sheets();

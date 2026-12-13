@@ -713,6 +713,29 @@ pub fn plan_backgrounds(
     Ok((options, out))
 }
 
+/// The annotations drawn by hand on the sheets of project `file` (the
+/// desktop application's Sheet preview places them; roadmap O26 item 1),
+/// as the drawings read them; a line file has none.
+pub fn sheet_annotations(
+    file: &Path,
+) -> Result<std::sync::Arc<Vec<ohl_drawing::annotation::SheetAnnotation>>, String> {
+    if !crate::project::is_project(file) || !file.is_file() {
+        return Ok(Default::default());
+    }
+    let session = crate::project::open_read_only(file)?;
+    Ok(std::sync::Arc::new(
+        session
+            .sheet_annotations()
+            .iter()
+            .filter_map(|a| {
+                serde_json::to_value(a)
+                    .ok()
+                    .and_then(|v| serde_json::from_value(v).ok())
+            })
+            .collect(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

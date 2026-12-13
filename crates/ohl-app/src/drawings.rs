@@ -506,6 +506,9 @@ pub struct Drawings {
         PreviewKey,
         std::sync::mpsc::Receiver<Result<Preview, String>>,
     )>,
+    /// The annotation tools of the Sheet preview window (their changes
+    /// are performed by the application as any edit).
+    pub annotate: crate::sheet_annotate::Annotate,
 }
 
 /// A sheet previewed, for the tests: the route's sheet count, the
@@ -514,8 +517,9 @@ pub struct Drawings {
 pub type SheetPreviewed = (usize, Vec<String>, usize);
 
 /// What a sheet preview was made for: the settings (without the sheet
-/// and route shown), the case, the route and the sheet.
-type SheetKey = (DrawingsWindow, usize, Option<String>, usize);
+/// and route shown), the case, the route, the sheet and the project's
+/// annotations ([`crate::sheet_annotate::stamp`]).
+type SheetKey = (DrawingsWindow, usize, Option<String>, usize, u64);
 
 /// How long the settings must stay unchanged before a preview is drawn
 /// again (typing in a field draws once, not at every key).
@@ -537,6 +541,8 @@ pub struct SheetImage {
     pub routes: Vec<String>,
     /// The sheet's warnings.
     pub warnings: Vec<String>,
+    /// Where its plan and profile are (the annotations placed by it).
+    pub place: Option<ohl_drawing::annotation::SheetPlace>,
 }
 
 impl std::fmt::Debug for SheetImage {
@@ -1463,6 +1469,7 @@ impl Input {
                     )
                 })
                 .collect(),
+            annotations: Arc::new(crate::sheet_annotate::of_model(model)),
             ..Default::default()
         }
         .with_template(template);
@@ -2353,6 +2360,8 @@ struct SheetPixels {
     routes: Vec<String>,
     /// The sheet's warnings.
     warnings: Vec<String>,
+    /// Where its plan and profile are.
+    place: Option<ohl_drawing::annotation::SheetPlace>,
     /// Width and height, pixels.
     px: [usize; 2],
     /// RGBA, unmultiplied.
@@ -2371,6 +2380,7 @@ impl SheetPixels {
             route: self.route,
             routes: self.routes,
             warnings: self.warnings,
+            place: self.place,
         }
     }
 }
@@ -2438,6 +2448,7 @@ fn sheet_pixels(input: &Input, route: Option<&str>, n: usize) -> Result<SheetPix
         route: route.id.clone(),
         routes,
         warnings: sheet.warnings,
+        place: sheet.place,
         px: [wpx as usize, hpx as usize],
         rgba,
     })
@@ -3647,11 +3658,17 @@ impl Drawings {
             paper_report: None,
             ..w.clone()
         };
-        let key: SheetKey = (settings, case, w.preview_route.clone(), n);
+        let key: SheetKey = (
+            settings,
+            case,
+            w.preview_route.clone(),
+            n,
+            crate::sheet_annotate::stamp(model),
+        );
         let current = self.sheet_image.as_ref().map(|(k, _)| k);
         if current != Some(&key) {
-            // Only the sheet or the route: at once; other settings: once
-            // they settle.
+            // Only the sheet, the route or the annotations: at once; other
+            // settings: once they settle.
             let navigation = current.is_some_and(|k| k.0 == key.0 && k.1 == key.1);
             let settled = match &self.sheet_pending {
                 Some((k, since)) if *k == key => since.elapsed() >= PREVIEW_SETTLE,
@@ -3697,11 +3714,31 @@ impl Drawings {
         let waiting = self.sheet_pending.is_some() || self.sheet_job.is_some();
         let mut open = true;
         let (mut number, mut route) = (n, w.preview_route.clone());
+        let annotations = crate::sheet_annotate::of_model(model);
+        let annotate = &mut self.annotate;
+        annotate.set_known(&annotations);
+        let user = model.user_name();
+        let kept = |id: &str| {
+            model
+                .session()
+                .and_then(|s| s.sheet_annotations().into_iter().find(|a| a.id == id))
+        };
+        let time = || {
+            model
+                .session()
+                .and_then(|s| s.now().ok())
+                .unwrap_or_default()
+        };
         egui::Window::new("Sheet preview")
             .open(&mut open)
             .default_size([900.0, 680.0])
             .show(ctx, |ui| {
                 crate::help::guide_button(ui, "Sheet preview", SHEET_WINDOW_HELP);
+                annotate.toolbar(ui);
+                annotate.selected_row(ui, &annotations);
+                if let Some(e) = &annotate.error {
+                    crate::menu::error_label(ui, egui::RichText::new(e).small());
+                }
                 let image = self.sheet_image.as_ref().and_then(|(_, r)| r.as_ref().ok());
                 ui.horizontal(|ui| {
                     if let Some(img) = image
@@ -3757,10 +3794,25 @@ impl Drawings {
                         egui::ScrollArea::both()
                             .id_salt("sheet-preview-image")
                             .show(ui, |ui| {
-                                ui.image(egui::load::SizedTexture::new(
-                                    img.texture.id(),
-                                    [avail, img.size[1] as f32 * k],
-                                ));
+                                let r = ui.add(
+                                    egui::Image::new(egui::load::SizedTexture::new(
+                                        img.texture.id(),
+                                        [avail, img.size[1] as f32 * k],
+                                    ))
+                                    .sense(egui::Sense::click_and_drag()),
+                                );
+                                if let Some(place) = &img.place {
+                                    annotate.on_sheet(
+                                        ui,
+                                        &r,
+                                        k,
+                                        place,
+                                        &annotations,
+                                        &kept,
+                                        &user,
+                                        &time,
+                                    );
+                                }
                             });
                     }
                     Some(Err(e)) => {
@@ -3787,6 +3839,14 @@ impl Drawings {
             Ok(i) => Ok((i.sheets, i.warnings.clone(), i.number)),
             Err(e) => Err(e.clone()),
         })
+    }
+
+    /// The sheet previewed in the window: where its plan and profile are,
+    /// and the annotations' stamp it was drawn with.
+    #[cfg(test)]
+    pub fn sheet_place(&self) -> Option<(ohl_drawing::annotation::SheetPlace, u64)> {
+        let (key, image) = self.sheet_image.as_ref()?;
+        Some((image.as_ref().ok()?.place.clone()?, key.4))
     }
 
     /// Whether a sheet preview is being drawn (in the background).

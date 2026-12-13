@@ -5162,6 +5162,31 @@ from 0, `fraction` of the wire's length 0–1, in the case measured),
 `what`). Checked when put: it reads, the id matches, the anchors are as
 many as its kind takes, fractions within 0–1. Unknown fields refused.
 
+**Sheet annotations** (2026-12-13, roadmap O26 item 1): lines, arrows,
+clouds, dimensions and texts drawn by hand on a route's profile sheets
+(the Sheet preview window places them), kept as annotations of `kind`
+`sheet` — the same objects, rights, undo, server sharing and merges.
+`tool` is the shape: `line`, `arrow` (its head at the second anchor, its
+text at the first), `cloud` (two opposite corners), `dimension` (its two
+ends; `text` in place of the length measured) — two anchors each — or
+`text` (one anchor, a `text` required); `size` (new, optional) the text
+size in mm on paper, 1 to 20 (none: 2.5). Its anchors are all of one of
+three new kinds, of one route: `plan` (`route`: the drawn route's
+alignment id, `along`: m along the route from its start — the drawing's
+distance before the alignment's start station and equations —,
+`offset`: m, right positive), `profile` (`route`, `along`, `height`: m),
+`paper` (`route`, `along`: the distance whose sheet holds it, the
+middle of the sheet it was placed on, `at`: mm from the paper's top left
+corner, right and down) — so an annotation stays on its sheet when the
+sheet set is made again with other stations, paper or scales
+(`ohl_drawing::annotation`). Such an anchor's object is the route's
+`alignment`: the alignment deleted, its sheet annotations go in the same
+entry. `Session::annotations` leaves sheet annotations out;
+`Session::sheet_annotations` gives them. A measurement or a note with a
+sheet anchor is refused. No session schema change: older projects read
+as before; an older program leaves a sheet annotation out (it does not
+read) and its server refuses one put.
+
 ### Performed checks (`ohl_session::reports`)
 
 A check's saved run: a `model_object` of kind `report` on the project

@@ -8,6 +8,45 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: free annotation on the sheets, O26 part 1)
+
+Roadmap O26 item 1, from **Decision (2026-11-10):** "To work on next."
+No core change: the session's annotations (`ohl-session`), the drawings
+(`ohl-drawing`), the desktop app and the command line. *Built
+(2026-12-13)* ([user guide](../user-guide/profile-sheets.md#annotations-on-a-sheet),
+[data model](data-model.md#annotations-ohl_sessionannotations-2026-10-25)):
+
+- **What**: lines, arrows, clouds, dimensions and texts drawn by hand
+  on the profile sheets, placed on the Sheet preview window's sheet (the
+  Profile and Plan pages keep no tool, 2026-11-01); selected, moved,
+  edited and deleted there; every change one command of the project
+  (logged, undone, shared on a server as every edit; a viewer only their
+  own, as the kept measurements and notes, 2026-11-14).
+- **Kept as annotations** of kind `sheet` (the same objects as the kept
+  measurements and notes: apart from the line, its checks and reports;
+  no session schema change, older projects read as before). No whole
+  sheet or settings copy: an annotation is one object.
+- **Where it stays** when the sheet set is made again with other
+  stations, paper or scales: anchored to the route, not to a sheet
+  number — in the plan by its distance along the route and offset, in
+  the profile by its distance and height (drawn on every sheet showing
+  that stretch, clipped to the panel), on the paper by mm from the top
+  left corner on the sheet holding the station of the sheet's middle it
+  was placed on. One no sheet shows is said on the sheets (*n
+  annotations on no sheet*), never dropped silently; deleting the
+  route's alignment deletes its annotations in the same undo step.
+- **Drawn identically everywhere**: into the sheet's drawing model on
+  layer `OHL_ANNOTATION`, so the preview (the export's own rendering),
+  SVG, PDF, PNG and DXF R12 hold the same items; `ohl drawing` on a
+  project file draws them too.
+- **A dimension** writes the length between its ends (the plan
+  straightened along the route; in the profile the height when it
+  stands upright, else the distance along the route; mm on the paper)
+  or the text given. A drawn dimension, not a check: neither on nor off
+  the safe side.
+- **Later parts of O26**: item 2 (report tables as insets), items 3–6
+  (see the roadmap).
+
 ## 2026-12-13 (built: duplicate LiDAR points and overlapping tiles at import, O41 phase 3)
 
 Roadmap O41 phase 3, from the plan validated by **Decision

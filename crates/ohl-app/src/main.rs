@@ -140,6 +140,7 @@ mod sag_limits;
 mod sagging_panel;
 mod scene;
 mod selection;
+mod sheet_annotate;
 mod sheet_ui;
 mod sign_in;
 mod span_join;
