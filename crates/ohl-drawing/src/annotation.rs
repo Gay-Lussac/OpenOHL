@@ -139,6 +139,10 @@ pub enum Source {
     Bom,
     /// The heights of the sheet's structures (`heights`): as the bill.
     Heights,
+    /// The bill of materials of the whole line in full (`bill`: its
+    /// structures, insulator assemblies and wire lengths), for a set's
+    /// appendix ([`crate::pages`]).
+    Bill,
 }
 
 impl Source {
@@ -147,6 +151,7 @@ impl Source {
         match key.trim() {
             "bom" => Some(Self::Bom),
             "heights" => Some(Self::Heights),
+            "bill" => Some(Self::Bill),
             k => k
                 .strip_prefix("report:")
                 .filter(|n| !n.trim().is_empty())
@@ -160,6 +165,7 @@ impl Source {
             Self::Report(n) => format!("report:{n}"),
             Self::Bom => "bom".into(),
             Self::Heights => "heights".into(),
+            Self::Bill => "bill".into(),
         }
     }
 
@@ -169,6 +175,7 @@ impl Source {
             Self::Report(n) => format!("Check report \"{n}\""),
             Self::Bom => "Bill of materials of the sheet's structures".into(),
             Self::Heights => "Heights of the sheet's structures".into(),
+            Self::Bill => "Bill of materials of the line in full".into(),
         }
     }
 

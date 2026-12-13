@@ -8,6 +8,35 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: title, notes and appendix pages, O26 part 4)
+
+Roadmap O26 item 3 (first half), from **Decision (2026-11-10):** "To
+work on next."
+
+- **Where kept**: the house style — a title page on by default, its
+  lines, the standard notes, the sizes — in the template (`[set_pages]`:
+  the same for every project drawn with it); the project's notes, its
+  appendix's tables and a title page switched on or off for one project
+  with the sheet's values (`[pages]`, as the title block's values: they
+  are about this line). Old templates and projects have neither: no
+  extra pages, as before.
+- **Numbers**: the plan and profile sheets keep 1 … (so the per-sheet
+  values, "continued on sheet n" and the preview do not change); the
+  title page is 0, the drawing list continued and the notes 0.1 …, the
+  appendix A1 …; `{sheets}` stays the count of plan and profile sheets.
+- **Paper**: every extra page on the set's first sheet's paper, in its
+  frame and title block (a set printed alike).
+- **The appendix in full**: each table whole (a table of the sheets'
+  structures over every structure the set's sheets hold), continued over
+  pages; OUT OF DATE or NOT AVAILABLE on every page it is on and in the
+  warnings — never a stale table silently. The **bill of materials of
+  the line in full** is new for it: the count Lines › Bill of materials
+  makes without a cost file (no prices); the hardware, counted only with
+  a cost file, is said as left out under the table's title.
+- **Not built**: the pages in the Sheet preview; one title page over
+  several routes exported together (one per route); a plugin's own table
+  (part 3's question 1, open).
+
 ## 2026-12-13 (built: several station ranges per route, O26 part 4)
 
 Roadmap O26 item 3 (second half), from **Decision (2026-11-10):** "To

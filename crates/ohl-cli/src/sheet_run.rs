@@ -715,13 +715,16 @@ pub fn plan_backgrounds(
 
 /// The annotations drawn by hand on the sheets of project `file` (the
 /// desktop application's Sheet preview places them; roadmap O26 item 1),
-/// as the drawings read them, and the tables they place (item 2), made
-/// from `line` as read, the project's check reports and `ground` (none:
-/// the structures' heights above their bases); a line file has none.
+/// as the drawings read them, and the tables they place (item 2) and a
+/// set's `appendix` takes (item 3), made from `line` as read, the
+/// project's check reports, `ground` (none: the structures' heights above
+/// their bases) and the wire `library`; a line file has no annotations
+/// and no reports.
 pub fn sheet_annotations(
     file: &Path,
     line: &ohl_line::Line,
     ground: Option<&ohl_terrain::Terrain>,
+    (appendix, library): (&[String], &ohl_cables::Library),
 ) -> Result<
     (
         std::sync::Arc<Vec<ohl_drawing::annotation::SheetAnnotation>>,
@@ -729,20 +732,20 @@ pub fn sheet_annotations(
     ),
     String,
 > {
-    if !crate::project::is_project(file) || !file.is_file() {
-        return Ok(Default::default());
-    }
-    let session = crate::project::open_read_only(file)?;
+    let project = crate::project::is_project(file) && file.is_file();
+    let session = project
+        .then(|| crate::project::open_read_only(file))
+        .transpose()?;
     let list: Vec<ohl_drawing::annotation::SheetAnnotation> = session
-        .sheet_annotations()
         .iter()
+        .flat_map(|s| s.sheet_annotations())
         .filter_map(|a| {
-            serde_json::to_value(a)
+            serde_json::to_value(&a)
                 .ok()
                 .and_then(|v| serde_json::from_value(v).ok())
         })
         .collect();
-    let keys = ohl_drawing::inset::sources(&list);
+    let keys = ohl_drawing::inset::sources_with(&list, appendix);
     let tables = if keys.is_empty() {
         Default::default()
     } else {
@@ -750,11 +753,12 @@ pub fn sheet_annotations(
         let made = ohl_reports::sheet_tables::tables(
             &keys,
             line,
-            Some(&session),
+            session.as_ref(),
             ground.map(|g| ohl_reports::Ground {
                 terrain: g,
                 words: "the ground of this run",
             }),
+            Some(library),
         );
         println!(
             "  tables on the sheets: {} source{} read ({:.0?})",

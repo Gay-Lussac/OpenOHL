@@ -1118,8 +1118,9 @@ pub struct Version {
 pub fn sheet_tables(
     model: &Model,
     list: &[ohl_drawing::annotation::SheetAnnotation],
+    appendix: &[String],
 ) -> ohl_drawing::inset::Tables {
-    let keys = ohl_drawing::inset::sources(list);
+    let keys = ohl_drawing::inset::sources_with(list, appendix);
     if keys.is_empty() {
         return Default::default();
     }
@@ -1133,6 +1134,7 @@ pub fn sheet_tables(
             terrain: t,
             words: &words,
         }),
+        Some(&model.library),
     )
 }
 
@@ -1463,7 +1465,7 @@ impl Input {
         // The annotations drawn by hand and the tables they place, made
         // from the line as saved and the reports kept with it.
         let annotations = crate::sheet_annotate::of_model(model);
-        let tables = sheet_tables(model, &annotations);
+        let tables = sheet_tables(model, &annotations, &s.fields.pages.appendix);
         let mut options = ohl_drawing::Options {
             horizontal_scale: w.hscale,
             vertical_scale: w.vscale,
@@ -2370,6 +2372,77 @@ fn run_kept(
         text.push_str(&w);
     }
     Ok(text)
+}
+
+/// The pages of a set besides its sheets (roadmap O26 item 3,
+/// [`ohl_drawing::pages`]): the title page on or off (the template's by
+/// default), the project's notes, the appendix's tables in order.
+fn set_pages_ui(
+    ui: &mut egui::Ui,
+    p: &mut ohl_drawing::template::SetPagesChoice,
+    t: &ohl_drawing::SheetTemplate,
+    model: &Model,
+) {
+    let spec = &t.set_pages;
+    let mut title = p.title_page.unwrap_or(spec.title_page);
+    if ui
+        .checkbox(&mut title, "a title page with the drawing list")
+        .on_hover_text(format!(
+            "Sheet 0: the template's title lines and the list of every page of the set \
+             (the template's choice: {})",
+            if spec.title_page { "on" } else { "off" }
+        ))
+        .changed()
+    {
+        p.title_page = (title != spec.title_page).then_some(title);
+    }
+    ui.label("Notes (paragraphs parted by an empty line)")
+        .on_hover_text(format!(
+            "Written on notes pages 0.1, 0.2 … after the template's {} standard note(s); empty: \
+         no notes pages unless the template has notes",
+            spec.notes.len()
+        ));
+    ui.add(
+        egui::TextEdit::multiline(&mut p.notes)
+            .desired_rows(4)
+            .desired_width(f32::INFINITY)
+            .hint_text("e.g. Heights above the datum named in the title block."),
+    );
+    ui.label("Appendix (pages A1, A2 … after the sheets)")
+        .on_hover_text(
+            "Each table ticked, in the order ticked, from the line as saved and the check \
+         reports kept with it; continued over as many pages as it needs. A report saved \
+         before the line changed says OUT OF DATE on every page it is on.",
+        );
+    let offered = ohl_reports::sheet_tables::offered_appendix(model.session());
+    for (key, name) in &offered {
+        let mut on = p.appendix.contains(key);
+        if ui.checkbox(&mut on, name).changed() {
+            if on {
+                p.appendix.push(key.clone());
+            } else {
+                p.appendix.retain(|k| k != key);
+            }
+        }
+    }
+    // A table chosen that is no longer offered (a report gone): said.
+    let mut gone = None;
+    for (k, key) in p.appendix.iter().enumerate() {
+        if !offered.iter().any(|(o, _)| o == key) {
+            ui.horizontal(|ui| {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!("⚠ {key}: not available (the appendix says so)"),
+                );
+                if ui.small_button("×").on_hover_text("Remove it").clicked() {
+                    gone = Some(k);
+                }
+            });
+        }
+    }
+    if let Some(k) = gone {
+        p.appendix.remove(k);
+    }
 }
 
 /// The standard paper sizes as ticks, by standard: the sizes offered
@@ -3435,6 +3508,13 @@ fn sheet_sections(
                 )
             });
     }
+    let p = &s.fields.pages;
+    let chosen = usize::from(p.title_page.unwrap_or(t.set_pages.title_page))
+        + usize::from(!p.notes.trim().is_empty())
+        + p.appendix.len();
+    egui::CollapsingHeader::new(format!("Title, notes and appendix pages ({chosen})"))
+        .id_salt("drawings-set-pages")
+        .show(ui, |ui| set_pages_ui(ui, &mut s.fields.pages, t, model));
     egui::CollapsingHeader::new("Versions of the line, roles")
         .id_salt("drawings-versions")
         .show(ui, |ui| {

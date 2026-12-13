@@ -229,6 +229,31 @@ const SHOTS: &[Shot] = &[
             h.run_steps(2);
         },
     },
+    // The pages of a set besides its sheets (roadmap O26 item 3): the
+    // title page on, notes, two appendix tables.
+    Shot {
+        name: "profile-sheets-set-pages",
+        title: "Profile sheets",
+        size: [1400.0, 1900.0],
+        open: |h| {
+            sheets(h, |w| {
+                w.sheet.fields.pages = ohl_drawing::template::SetPagesChoice {
+                    title_page: Some(true),
+                    notes: "Heights above the datum named in the title block.\n\n\
+                            Crossings are drawn as surveyed on 2026-11-30."
+                        .into(),
+                    appendix: vec!["bill".into(), "heights".into()],
+                }
+            });
+            h.run_steps(4);
+            h.get_by_label("Title, notes and appendix pages (4)")
+                .click_accesskit();
+            h.run_steps(2);
+            h.get_by_label("a title page with the drawing list")
+                .scroll_to_me();
+            h.run_steps(2);
+        },
+    },
     // The preset Plan submission on (help review, question 29): what it
     // took, once every weather case is solved.
     Shot {

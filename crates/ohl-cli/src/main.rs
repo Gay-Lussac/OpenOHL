@@ -2702,7 +2702,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             });
             let (optimise, page) = sheet_page(args, page, sheet_template, &template)?;
             let sheet_fields = sheet_run::fields(fields.as_deref(), field, revision)?;
-            let (annotations, tables) = sheet_run::sheet_annotations(file, &line, ground)?;
+            let (annotations, tables) = sheet_run::sheet_annotations(
+                file,
+                &line,
+                ground,
+                (&sheet_fields.pages.appendix, &library),
+            )?;
             let options = ohl_drawing::Options {
                 horizontal_scale: *hscale,
                 vertical_scale: *vscale,

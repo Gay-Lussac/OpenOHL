@@ -59,6 +59,7 @@ mod layout;
 pub mod materials;
 pub mod model;
 mod outline;
+pub mod pages;
 pub mod paper;
 pub mod pdf;
 pub mod plan_set;

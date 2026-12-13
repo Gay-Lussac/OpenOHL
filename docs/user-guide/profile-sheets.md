@@ -684,6 +684,106 @@ PDF, SVG, DXF and PNG, 7 sheets, `ohl drawing`, release build, three runs each
 after a first one): the whole sheet set 1.12 s with the built-in template,
 1.13 s with `[structure_materials] show = true` (+0.01 s).
 
+## Title, notes and appendix pages
+
+*Built, in active development (not approved yet).* A set of sheets may
+have pages besides its plan and profile sheets, each on the paper of the
+set's first sheet, in the template's frame and title block:
+
+![The title page of the example line's set: the title lines in large type, then the drawing list with every page of the set — the title page, the notes, four plan and profile sheets in two station ranges, the appendix — and the title block saying sheet 0](../images/plans/sheet-title-page.png)
+
+*The title page of a set over two station ranges (the example line, A3).*
+
+- **The title page** (sheet `0`): the template's title lines in large
+  type (the project, the line, the route's heading, the titles; a line
+  whose value is not given is left out, a line the same as one before
+  written once), then the **drawing list**: every page of the set in
+  order — its number, what it holds, a sheet's stations and the
+  structures at its ends ("– T2": the sheet starts between two structures
+  and ends at T2), with several station ranges each sheet's range, its
+  paper. A list too long for the page goes on over pages `0.1`, `0.2` …,
+  listed too.
+- **Notes pages** (`0.1` … after the list's own pages): the template's
+  standard notes, then the project's, a paragraph each (an empty line
+  parts them), under the heading *Notes*, continued over as many pages as
+  they need. Without a title page the notes start at `0.1`.
+- **The appendix** (`A1`, `A2` … after the last sheet): the tables ticked,
+  in the order ticked, each whole and continued over as many pages as it
+  needs ("continued on sheet A2"). Offered: the **bill of materials of the
+  line in full** (the structures by type, the insulator assemblies, the
+  wires' cut lengths by cable and role, every subconductor, the spans — as
+  Lines › Bill of materials counts them without a cost file; the
+  hardware, counted only with a cost file, is said as left out), the
+  **bill of materials of the structures** and **their heights** (over
+  every structure the set's sheets hold) and every **check report** saved
+  on the project line (its window's columns, as on a sheet:
+  [Tables on a sheet](#tables-on-a-sheet)).
+
+The plan and profile sheets keep their numbers (1 …); in the title block
+`{sheet}` is the page's number, `{sheets}` the count of plan and profile
+sheets.
+
+**Never stale silently.** An appendix table from a report saved before the
+line changed says **OUT OF DATE** and why on every page it is on, and in
+the export's warnings; a table that cannot be made (a report gone) says
+**NOT AVAILABLE** and why, in the same places. A table's own note (what
+was estimated or left out) is written under its title on every page.
+
+**Where they are set.** In the Profile sheets window, the folded section
+**Title, notes and appendix pages (n)** (n: the kinds of pages and tables
+chosen):
+
+![The folded section Title, notes and appendix pages open: the title page ticked, two paragraphs of notes, the bill of materials of the line in full and the heights of the structures ticked for the appendix](../images/plans/profile-sheets-set-pages.png)
+
+*The section open: the title page on, two notes, two appendix tables.*
+
+| Setting | Unit / default | What it does |
+|---|---|---|
+| **a title page with the drawing list** | the template's `[set_pages] title_page` (off in the built-in) | Sheet 0 with the drawing list. Kept with the project only when it differs from the template's |
+| **Notes** | text; empty | The project's notes, after the template's standard notes; paragraphs parted by an empty line |
+| **Appendix** ticks | none | The tables of the appendix, in the order ticked. A table chosen that is no longer offered is said under the ticks (**×** removes it); the export writes it as NOT AVAILABLE |
+
+**Kept where.** The house style — whether a set has a title page, the
+title lines, the standard notes, the text sizes — is the template's
+(`[set_pages]`, [Sheet templates](sheet-templates.md#title-notes-and-appendix-pages)):
+the same for every project drawn with it. The project's own notes, its
+appendix and a title page switched on or off for this project are kept
+with the sheet's values (`[pages]` in a `--fields` file, the project
+line's drawing settings in the app), as the title block's values are.
+Old templates and projects have none: no extra pages, drawn as before.
+
+**Files.** The PDF holds every page in order (title, notes, sheets,
+appendix); SVG, PNG and DXF write a file per page, numbered
+`R-sheet-00`, `R-sheet-00.1` …, `R-sheet-01` …, `R-sheet-A1` …. The
+pages are not in the **Sheet preview** (it shows the plan and profile
+sheets); one continuous drawing has none.
+
+**From the command line.** `ohl drawing … --fields values.toml` with
+
+```toml
+[pages]
+title_page = true
+notes = """Heights above the datum named in the title block.
+
+Crossings are drawn as surveyed."""
+appendix = ["bill", "heights", "report:pairs"]
+```
+
+(keys: `bill`, `bom`, `heights`, `report:NAME`).
+
+### The time the extra pages take
+
+Measured on the example line (`synthetic-line-typed.ohl.json`, both
+routes, A3 at 1:1000, PDF, SVG, DXF and PNG, `ohl drawing`, optimised
+build, three runs each after a first one): the whole set 1.13 s without
+extra pages, 1.49 s with a title page, a notes page and an appendix page
+per route (the bill of the line in full and the heights; +0.35 s, of
+which reading the two tables 5 ms: the rest is writing six more pages in
+four formats, about as long as a sheet takes). The pages need no solve of
+their own; the bill of the line in full solves each section once in still
+air. The app's export runs in the background with its progress bar, as
+before.
+
 ## The files
 
 For route `R` (`R-profile…` with the profile alone; a **Name** in place of
@@ -691,8 +791,8 @@ For route `R` (`R-profile…` with the profile alone; a **Name** in place of
 
 | Format | One continuous drawing | Sheets |
 |---|---|---|
-| SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … |
-| PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet |
+| SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … (with [title, notes and appendix pages](#title-notes-and-appendix-pages): `R-sheet-00`, `R-sheet-00.1` … before, `R-sheet-A1` … after) |
+| PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet (and per extra page, in order) |
 | DXF model space | `R-plan-model.dxf` (not with the profile alone), `R-profile-model.dxf` | the same |
 | CSV, XML | `R-profile.csv`, `R-profile.xml` | the same |
 
@@ -714,6 +814,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | In the window | Command line |
 |---|---|
 | Template, its values, revisions | `--sheet-template`, `--field`, `--fields`, `--revision` |
+| Title page, notes, appendix | `[pages]` in the `--fields` file ([Title, notes and appendix pages](#title-notes-and-appendix-pages)) |
 | Route | `--route ID` (repeatable; default every route) |
 | Paper, portrait | `--page` (a size, `WIDTHxHEIGHT`, or `optimised`; none: one continuous drawing), `--orientation` |
 | optimised: sizes, different sizes, same paper | `--paper-sizes`, `--mixed-sizes`, `--same-paper` |
@@ -756,6 +857,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   fields of its results).
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
+- The title, notes and appendix pages are not in the Sheet preview; a
+  title page is per route (no one title page over several routes exported
+  together); a plugin's own table is not offered for the appendix.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or
   structure tops cut are drawn anyway and warned: change the scales or the
   paper.

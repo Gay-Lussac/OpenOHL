@@ -789,6 +789,33 @@ keeps room for their names: with lists on, the heights a sheet's profile needs
 grow by the list's lines (a stepped datum or tops cut may come sooner; both are
 said as before). Drawn on the layer `OHL_MATERIALS`.
 
+## Title, notes and appendix pages
+
+*Built, in active development (not approved yet).* **`[set_pages]`** is
+the house style of a set's pages besides its sheets
+([Title, notes and appendix pages](profile-sheets.md#title-notes-and-appendix-pages)):
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `title_page` | `true`, `false` | `false` | A title page (sheet 0) with the drawing list, unless the project says otherwise |
+| `title` | texts with [fields](#fields) | `["{project}", "{line}", "{route_heading}", "{title1}", "{title2}"]` | The title page's lines, the first one bold and large; a line whose value is not given (`–`) left out, a line the same as one before written once |
+| `title_size` | A length | 8 mm | The first title line's size (the others 0.6 times it) |
+| `notes` | texts | none | Standard notes, before the project's own, a paragraph each |
+| `size` | A length | 2.5 mm | The drawing list's, the notes' and the appendix's text size |
+
+```toml
+[set_pages]
+title_page = true
+title = ["{project}", "{route_heading}", "Plan submission {date}"]
+notes = ["Heights above the datum named in the title block."]
+```
+
+The field `{route_heading}` is the route's heading (as the title block
+writes it before the sheet's kind). The words of the drawing list (its
+title and columns), of the pages' contents and of the notes' heading are
+`[legend.labels]` (`set_*`, [below](#the-templates-words)). A template
+without `[set_pages]` reads as before: no extra pages.
+
 ## LiDAR points
 
 With `[lidar] profile = true` and/or `plan = true` the survey's LiDAR points of the
@@ -947,6 +974,9 @@ Templates carry their own texts. Every entry the export puts in the legend has a
 | `elevation_dimension` | {length} m | `{length}` (the same) |
 | `stringing` | {circuit}: {tension} kN | `{circuit}`, `{tension}` (the `stringing` band row) |
 | `earth_wires` | earth wires | (the earth wires' name in the stringing band and table) |
+| `set_title_page`, `set_list_continued`, `set_notes`, `set_appendix` | title page and drawing list, drawing list (continued), notes, appendix | (what each extra page holds: the drawing list and the title block) |
+| `set_list`, `set_list_sheet`, `set_list_contents`, `set_list_stations`, `set_list_structures`, `set_list_range`, `set_list_paper` | Drawing list, Sheet, Contents, Stations, Structures, Range, Paper | (the drawing list's title and columns) |
+| `set_notes_heading` | Notes | (the notes pages' heading) |
 
 The panels' titles are `[layout] plan_title` and `profile_title`; the wires' words come
 from `[line_styles.kinds.*] label` and `[roles.*] label`, the corridor's plan label from

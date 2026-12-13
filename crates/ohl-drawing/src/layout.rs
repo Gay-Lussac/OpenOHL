@@ -3598,6 +3598,7 @@ fn sheet_values(
     put("route", d.route.clone());
     put("route_name", d.name.clone());
     put("heading", heading(d, o));
+    put("route_heading", heading(d, o));
     put("title", o.title.join("\n"));
     for k in 0..3 {
         put(
@@ -4227,6 +4228,67 @@ pub(crate) fn framed_page(
         stations: (from, to),
     };
     (drawing, room, values, rest)
+}
+
+/// A page of a set besides its plan and profile sheets ([`crate::pages`])
+/// on `page`: the template's frame and title block with the values a
+/// sheet spanning the set's `sheets` would have (from the first's start
+/// and structure to the last's end and structure; `{sheets}` their
+/// count), its number written `label` and its heading saying `what`
+/// (`{route_heading}` the sheets' heading); the room above the title
+/// block (left, top, width, height, mm) and the values.
+pub(crate) fn set_page(
+    d: &RouteDrawing,
+    o: &Options,
+    page: &Page,
+    sheets: &[Sheet],
+    (label, what): (&str, &str),
+) -> (Drawing, furniture::Rect, furniture::Values) {
+    let t = &o.template;
+    let paper = Paper::new(d, o, page);
+    let (first, last) = (sheets.first(), sheets.last());
+    let sl = SheetLayout {
+        number: 0,
+        from: first.map_or(0.0, |s| s.from),
+        to: last.map_or(d.length, |s| s.to),
+        reach: 0.0,
+        structures: (
+            first.map_or_else(String::new, |s| s.structures.0.clone()),
+            last.map_or_else(String::new, |s| s.structures.1.clone()),
+        ),
+        warnings: Vec::new(),
+        page: page.clone(),
+        empty: 0.0,
+        range: 0,
+        parts: Vec::new(),
+    };
+    let mut values = sheet_values(d, o, page, &sl, sheets.len());
+    values.number.remove("sheet");
+    values.text.insert("sheet".into(), label.to_owned());
+    values.text.insert("heading".into(), heading_of(d, what));
+    values.text.insert("plan_kind".into(), what.to_owned());
+    let mut drawing = Drawing::sheet(page.width, page.height);
+    let items = &mut drawing.items;
+    for b in &t.frame.border {
+        let r = paper.frame;
+        items.push(rect(
+            Layer::Frame,
+            r[0] + b.inset.0,
+            r[1] + b.inset.0,
+            r[2] - 2.0 * b.inset.0,
+            r[3] - 2.0 * b.inset.0,
+            o.template.pen(Layer::Frame, pen("#000", b.width.0)),
+        ));
+    }
+    furniture::title_block(items, t, paper.title_block, &values, &o.logos);
+    let inner = paper.inner;
+    let room = [
+        inner[0],
+        inner[1],
+        inner[2],
+        (paper.title_block[1] - 3.0 - inner[1]).max(10.0),
+    ];
+    (drawing, room, values)
 }
 
 /// The template's furniture of a plan's page besides its frame and title

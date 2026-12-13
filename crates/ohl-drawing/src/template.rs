@@ -608,7 +608,7 @@ pub struct LegendSpec {
 
 /// The entries the export puts in the legend: kind, English default,
 /// placeholders.
-pub const LEGEND_LABELS: [(&str, &str, &[&str]); 37] = [
+pub const LEGEND_LABELS: [(&str, &str, &[&str]); 49] = [
     ("axis", "axis of the line", &[]),
     (
         "corridor_near",
@@ -685,6 +685,20 @@ pub const LEGEND_LABELS: [(&str, &str, &[&str]); 37] = [
         &["circuit", "tension"],
     ),
     ("earth_wires", "earth wires", &[]),
+    // The pages of a set besides its sheets (`[set_pages]`): what each
+    // holds, the drawing list's title and columns, the notes' heading.
+    ("set_title_page", "title page and drawing list", &[]),
+    ("set_list_continued", "drawing list (continued)", &[]),
+    ("set_notes", "notes", &[]),
+    ("set_notes_heading", "Notes", &[]),
+    ("set_appendix", "appendix", &[]),
+    ("set_list", "Drawing list", &[]),
+    ("set_list_sheet", "Sheet", &[]),
+    ("set_list_contents", "Contents", &[]),
+    ("set_list_stations", "Stations", &[]),
+    ("set_list_structures", "Structures", &[]),
+    ("set_list_range", "Range", &[]),
+    ("set_list_paper", "Paper", &[]),
 ];
 
 impl LegendSpec {
@@ -1680,6 +1694,93 @@ fn materials_size() -> Mm {
     Mm(1.8)
 }
 
+/// The pages of a set of sheets besides the plan and profile sheets
+/// (`[set_pages]`; roadmap O26 item 3, [`crate::pages`]): a title page
+/// with the drawing list, notes pages, the appendix — the house style
+/// (the project chooses its notes and the appendix's tables:
+/// [`SetPagesChoice`]).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetPagesSpec {
+    /// A title page before the sheets, with the set's drawing list
+    /// (default off; the project may switch it).
+    #[serde(default)]
+    pub title_page: bool,
+    /// The title page's big lines, fields filled (an empty line left
+    /// out).
+    #[serde(default = "set_title")]
+    pub title: Vec<String>,
+    /// Size of the title's first line (the others 60 %).
+    #[serde(default = "set_title_size")]
+    pub title_size: Mm,
+    /// The house's standard notes: paragraphs on the notes pages, before
+    /// the project's own.
+    #[serde(default)]
+    pub notes: Vec<String>,
+    /// Text size of the drawing list, the notes and the appendix.
+    #[serde(default = "set_size")]
+    pub size: Mm,
+}
+
+fn set_title() -> Vec<String> {
+    [
+        "{project}",
+        "{line}",
+        "{route_heading}",
+        "{title1}",
+        "{title2}",
+    ]
+    .map(String::from)
+    .to_vec()
+}
+
+fn set_title_size() -> Mm {
+    Mm(8.0)
+}
+
+fn set_size() -> Mm {
+    Mm(2.5)
+}
+
+impl Default for SetPagesSpec {
+    fn default() -> Self {
+        Self {
+            title_page: false,
+            title: set_title(),
+            title_size: set_title_size(),
+            notes: Vec::new(),
+            size: set_size(),
+        }
+    }
+}
+
+/// What the project gives the pages of a set besides its sheets
+/// ([`SetPagesSpec`]; kept with the sheet fields): the title page on or
+/// off, its notes, the appendix's tables.
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SetPagesChoice {
+    /// A title page with the drawing list (none: the template's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_page: Option<bool>,
+    /// Its own notes, paragraphs parted by an empty line (after the
+    /// template's).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub notes: String,
+    /// The appendix's tables in order, by source key: `bill` (the bill of
+    /// materials in full), `bom`, `heights`, `report:<name>`
+    /// ([`crate::annotation::Source`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub appendix: Vec<String>,
+}
+
+impl SetPagesChoice {
+    /// Nothing chosen (the template's title page, no notes, no appendix).
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 impl Default for StructureMaterialsSpec {
     fn default() -> Self {
         Self {
@@ -1861,6 +1962,9 @@ pub struct SheetTemplate {
     /// A material list per structure over its name in the profile.
     #[serde(default)]
     pub structure_materials: StructureMaterialsSpec,
+    /// The title, notes and appendix pages of a set of sheets.
+    #[serde(default)]
+    pub set_pages: SetPagesSpec,
     /// Free texts.
     #[serde(default, rename = "note")]
     pub notes: Vec<NoteSpec>,
@@ -1919,7 +2023,13 @@ pub const COMPUTED_FIELDS: [&str; 26] = [
 ];
 
 /// More computed fields: the coordinate system and the program.
-pub const MORE_FIELDS: [&str; 4] = ["crs", "program", "height_datum", "plan_kind"];
+pub const MORE_FIELDS: [&str; 5] = [
+    "crs",
+    "program",
+    "height_datum",
+    "plan_kind",
+    "route_heading",
+];
 
 /// The computed fields that may say nothing (a station range's ends, the
 /// title lines not given): left empty unless `[if_empty]` names them.
@@ -2672,11 +2782,16 @@ pub struct SheetFields {
     pub per_sheet: BTreeMap<String, BTreeMap<usize, String>>,
     /// The revisions, oldest first.
     pub revisions: Vec<Revision>,
+    /// The title page, notes and appendix of the set (none chosen in
+    /// projects before 2026-12-13).
+    #[serde(skip_serializing_if = "SetPagesChoice::is_empty")]
+    pub pages: SetPagesChoice,
 }
 
 impl SheetFields {
     /// From a TOML fields file: `[values]` (or keys at the top),
-    /// `[per_sheet.<key>]` with `"<n>" = value`, `[[revision]]`.
+    /// `[per_sheet.<key>]` with `"<n>" = value`, `[[revision]]`, `[pages]`
+    /// (`title_page`, `notes`, `appendix`: [`SetPagesChoice`]).
     pub fn parse(text: &str) -> Result<Self, String> {
         let v: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
         let mut out = Self::default();
@@ -2715,8 +2830,16 @@ impl SheetFields {
                         out.revisions.push(r);
                     }
                 }
+                ("pages", toml::Value::Table(_)) => {
+                    out.pages = x
+                        .clone()
+                        .try_into()
+                        .map_err(|e: toml::de::Error| format!("pages: {e}"))?;
+                }
                 (k, toml::Value::Table(_) | toml::Value::Array(_)) => {
-                    return Err(format!("{k}: give values, per_sheet or [[revision]]"));
+                    return Err(format!(
+                        "{k}: give values, per_sheet, [[revision]] or [pages]"
+                    ));
                 }
                 (k, x) => {
                     out.values.insert(k.to_owned(), as_text(x));

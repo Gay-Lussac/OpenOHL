@@ -995,8 +995,27 @@ at once; one continuous drawing, the CSV/XML and the model space from
 the first range's start to the last's end. Kept with the project's
 drawing settings (`more_ranges`; old projects read as before).
 
+*Status (2026-12-13), part 4: item 3's title, notes and appendix pages
+built, in active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#title-notes-and-appendix-pages)):
+a title page (sheet 0) with the template's title lines and the drawing
+list of every page of the set (number, contents, stations, end
+structures, range, paper; continued over pages 0.1 … when long), notes
+pages (the template's standard notes, then the project's), an appendix
+after the sheets (A1 …) of chosen tables — the bill of materials of the
+line in full (new), the structures' bill and heights over the set's
+structures, the check reports — each whole, continued over pages, OUT
+OF DATE or NOT AVAILABLE said on every page and in the warnings. House
+style in the template (`[set_pages]`), the project's notes, appendix and
+title page choice with the sheet's values (`[pages]`); old templates and
+projects read as before (no extra pages). Every output: one PDF of all
+pages in order, a file per page in SVG/PNG/DXF (`-sheet-00`, `-00.1`,
+`-A1`). Measured on the typed synthetic line (both routes, A3 1:1000,
+four formats, 3 runs): 1.13 s without, 1.49 s with a title, notes and
+appendix page per route. Not in the Sheet preview; one title page per
+route.
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 3, title, notes and appendix pages** (M).
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).
 

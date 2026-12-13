@@ -2676,7 +2676,15 @@ in the `LowestArm` mode).
 
 `ohl_drawing::Options` gained `template: Arc<SheetTemplate>`, `fields:
 SheetFields { values, per_sheet: key → sheet → value, revisions:
-Vec<Revision { index, date, text, by, checked }> }`, `info: SheetInfo {
+Vec<Revision { index, date, text, by, checked }>, pages }` (since
+2026-12-13 `pages: SetPagesChoice { title_page: Option<bool>, notes:
+String, appendix: Vec<String> }`: the project's title page, notes and
+appendix table keys (`bill`, `bom`, `heights`, `report:NAME`), `[pages]`
+in a fields file and in the app's `sheet.fields`, written only when set;
+the template's house style is `SheetTemplate::set_pages: SetPagesSpec {
+title_page, title, title_size, notes, size }` (`[set_pages]`, serde
+default); `ohl_drawing::pages` draws them; old files read as before: no
+extra pages; roadmap O26 part 4), `info: SheetInfo {
 project, line, crs, date, cases, height_datum }`, `role: Option<String>`
 (the line's), `corridor: Option<f64>` (half width, m),
 `conductor_clearance: Vec<ConductorClearance { circuit, voltage_kv,
