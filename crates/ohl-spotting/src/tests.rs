@@ -152,6 +152,8 @@ fn angle_points_and_forbidden_zones() {
     p.required = vec![RequiredPoint {
         station: 530.0,
         angle_deg: 20.0,
+        only: Vec::new(),
+        pinned: false,
     }];
     p.forbidden = vec![[750.0, 900.0]];
     let r = spot(&p, &default_budget()).unwrap();
@@ -296,6 +298,8 @@ fn timing_of_a_long_route() {
     let p = Problem {
         ground,
         required: vec![RequiredPoint {
+            only: Vec::new(),
+            pinned: false,
             station: 2510.0,
             angle_deg: 12.0,
         }],
@@ -478,6 +482,7 @@ fn spots_the_synthetic_main_route() {
         conductors: None,
         cases: Vec::new(),
         uplift: false,
+        pinned: Vec::new(),
     };
     let mut rp = route::route_problem(
         &line,
@@ -586,6 +591,7 @@ fn an_iced_design_condition_is_spotted_with_its_ice() {
         conductors: None,
         cases: Vec::new(),
         uplift: false,
+        pinned: Vec::new(),
     };
     let problem = |o: &route::RouteOptions| {
         route::route_problem(&line, &terrain, &types, &insulators, &cables, &cost, o)
@@ -938,6 +944,7 @@ fn several_weather_cases_on_the_synthetic_route() {
         min_span: 50.0,
         forbidden: Vec::new(),
         conductors: None,
+        pinned: Vec::new(),
     };
     let mut rp = route::route_problem(
         &line,
@@ -1085,6 +1092,7 @@ cases = ["glaze ice"]
         min_span: 0.0,
         forbidden: Vec::new(),
         conductors: None,
+        pinned: Vec::new(),
     };
     let limit = Duration::from_secs(60);
     let mut rp = route::route_problem(
@@ -1296,6 +1304,7 @@ fn string_swings_from_the_types_on_the_synthetic_route() {
         min_span: 50.0,
         forbidden: Vec::new(),
         conductors: None,
+        pinned: Vec::new(),
     };
     let mut rp = route::route_problem(
         &line,
@@ -1362,5 +1371,163 @@ fn string_swings_from_the_types_on_the_synthetic_route() {
             .any(|n| n.starts_with("type-03: 2 suspension string(s) without a swing limit")),
         "{:?}",
         rp0.notes
+    );
+}
+
+/// Structures the user pins (roadmap O33 part 2): a pinned station gets a
+/// structure, of the type pinned when one is given (at an extra cost
+/// against the free optimum); a placement without it, or with another
+/// type there, is refused; two pins at one station are refused.
+#[test]
+fn pinned_structures_are_kept() {
+    let mut p = flat(
+        2000.0,
+        vec![
+            candidate("DE", None, 20.0, 10.0, None),
+            candidate("TAN", None, 20.0, 4.0, None),
+            candidate("TAN2", None, 21.0, 6.0, None),
+        ],
+    );
+    let free = spot(&p, &default_budget()).unwrap();
+    assert!(!stations(&free).contains(&650.0));
+    p.required = vec![RequiredPoint {
+        station: 650.0,
+        angle_deg: 0.0,
+        only: vec![2],
+        pinned: true,
+    }];
+    let r = spot(&p, &default_budget()).unwrap();
+    let at = r.structures.iter().find(|s| s.station == 650.0).unwrap();
+    assert_eq!(at.candidate, 2);
+    assert!(r.total >= free.total - 1e-9);
+    let placement: Vec<(f64, usize)> = r
+        .structures
+        .iter()
+        .map(|s| (s.station, s.candidate))
+        .collect();
+    p.evaluate(&placement).unwrap();
+    let mut other = placement.clone();
+    let k = other.iter().position(|x| x.0 == 650.0).unwrap();
+    other[k].1 = 1;
+    let e = p.evaluate(&other).unwrap_err();
+    assert!(e.contains("not the type pinned there"), "{e}");
+    let without: Vec<(f64, usize)> = placement.iter().copied().filter(|x| x.0 != 650.0).collect();
+    assert!(p.evaluate(&without).is_err());
+    p.required.push(p.required[0].clone());
+    assert!(matches!(
+        spot(&p, &default_budget()),
+        Err(SpotError::Invalid(_))
+    ));
+}
+
+/// Pins on the synthetic main route: one with a type between the
+/// alignment points, one without a type at the alignment point (it keeps
+/// the point's angle); a pin outside the route or of a type that is no
+/// candidate is refused with its station.
+#[test]
+fn pins_on_the_synthetic_route() {
+    let (line, terrain, types, insulators, cables, cost) = synthetic_example();
+    let mut options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: Vec::new(),
+        uplift: true,
+        clearance: 7.0,
+        step: 10.0,
+        max_span: Some(450.0),
+        min_span: 0.0,
+        forbidden: Vec::new(),
+        conductors: None,
+        pinned: Vec::new(),
+    };
+    let rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    let angle = rp.problem.required[0].clone();
+    options.pinned = vec![
+        route::Pin {
+            station: 200.0,
+            structure_type: Some("type-03".into()),
+        },
+        route::Pin {
+            station: angle.station,
+            structure_type: None,
+        },
+    ];
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    assert_eq!(rp.problem.required.len(), 2);
+    assert_eq!(rp.problem.required[1].angle_deg, angle.angle_deg);
+    assert!(rp.problem.required.iter().all(|r| r.pinned));
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.starts_with("structures pinned and kept"))
+    );
+    let run = route::spot_route(
+        &mut rp,
+        &cables,
+        &options,
+        std::time::Duration::from_secs(300),
+        None,
+    )
+    .unwrap();
+    let at = run
+        .result
+        .structures
+        .iter()
+        .find(|s| (s.station - 200.0).abs() < 1e-6)
+        .unwrap();
+    assert_eq!(
+        rp.problem.candidates[at.candidate].structure_type,
+        "type-03"
+    );
+    options.pinned[0].station = 5000.0;
+    let e = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap_err();
+    assert!(e.contains("inside the route only"), "{e}");
+    options.pinned[0] = route::Pin {
+        station: 200.0,
+        structure_type: Some("no-such-type".into()),
+    };
+    let e = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("200.0 m: type no-such-type is no candidate"),
+        "{e}"
     );
 }

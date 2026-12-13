@@ -457,6 +457,21 @@ the saved line checked with the [vertical clearances](../user-guide/vertical-cle
 in all its weather cases before going on: that check, not the spotting, is
 the clearance of the line.
 
+## Pinned structures
+
+**Decision (2026-12-13):** "Unless it's very critical go ahead with
+recommendations" — roadmap O33's "required structures and positions": the
+user pins stations (Spot structures' *Pinned structures*, `ohl spot --pin
+STATION[:TYPE]`), each kept like an alignment point: a **required
+station** ([The problem](#the-problem)) no span passes over, where only the
+candidates of the pinned type (any of its priced extensions) may stand, or
+any candidate that may turn the angle there. A pin at an alignment point
+takes its angle. The dynamic programme is unchanged: the pinned station's
+states hold only the candidates allowed there, and `evaluate` refuses a
+placement without a structure at a pin or with another type there. The
+proposal is then the least-cost placement **with** the pins — never cheaper
+than the free one; the notes list the pins kept.
+
 ## Dynamic programming
 
 The state is \\( (j, l, i) \\): a structure of candidate \\( l \\) at station \\( j \\) whose back span starts at station \\( i \\). Its value \\( V(j, l, i) \\) is the least cost of a chain of structures from the start to it:
@@ -481,6 +496,7 @@ A 5 km route at 20 m steps with four candidates takes about 0.15 s in a debug bu
 
 ## Validation
 
+- Pinned structures: a pinned station with a type gets that type, a placement without it or with another type is refused, two pins at one station are refused (`pinned_structures_are_kept`); on the example's route a pin with a type between the alignment points and one at the alignment point (keeping its angle), a pin outside the route and one of a type that is no candidate refused with their stations (`pins_on_the_synthetic_route`).
 - Exhaustive search: on six rough profiles (seven inner stations, three candidates with wind, weight and uplift limits), every placement is evaluated and the least cost compared with the dynamic programme's (`ohl-spotting` tests).
 - Level ground (`benchmarks/spotting/flat.toml`, reference by hand in `reference_spotting.py`): the longest span keeping the clearance is \\( L_{max} = 2C \operatorname{acosh}(1 + (h - c)/C) \\), the optimum is the fewest spans of the longest grid length.
 - A hill under a span: the optimum takes a taller extension (or, without one, an extra structure).

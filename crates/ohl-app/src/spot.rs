@@ -64,6 +64,9 @@ pub struct SpotWindow {
     pub(crate) step: f64,
     /// Longest span, m (0: from the types; [`MAX_SPAN_RANGE`]).
     pub(crate) max_span: f64,
+    /// Structures the user pins: the station as shown along the route, m,
+    /// and the type (none: any).
+    pub(crate) pins: Vec<(f64, Option<String>)>,
     /// The cost file.
     pub cost_path: Option<PathBuf>,
     /// The clearance rule file whose point rules' targets every span keeps
@@ -93,6 +96,7 @@ impl Default for SpotWindow {
             clearance: 7.0,
             step: 10.0,
             max_span: 0.0,
+            pins: Vec::new(),
             cost_path: None,
             rules_path: None,
             rules_chosen: false,
@@ -140,6 +144,7 @@ impl SpotWindow {
         &self,
         weather: Option<ohl_weather::WeatherCase>,
         cases: Vec<ohl_weather::WeatherCase>,
+        pinned: Vec<ohl_spotting::route::Pin>,
     ) -> RouteOptions {
         RouteOptions {
             route: self.route.clone(),
@@ -155,6 +160,7 @@ impl SpotWindow {
             min_span: 0.0,
             forbidden: Vec::new(),
             conductors: None,
+            pinned,
         }
     }
 
@@ -204,9 +210,25 @@ impl SpotWindow {
                 }
             }
         }
+        // The pins' stations as shown along the route: the distances
+        // (one in a gap of the station equations refused).
+        let st = model.line.stationing_of(&self.route);
+        let mut pinned = Vec::new();
+        for (shown, kind) in &self.pins {
+            match st.typed(*shown) {
+                Ok(station) => pinned.push(ohl_spotting::route::Pin {
+                    station,
+                    structure_type: kind.clone(),
+                }),
+                Err(e) => {
+                    self.result = Some(Err(format!("pinned structure at {shown:.1} m: {e}")));
+                    return;
+                }
+            }
+        }
         let line = model.line.clone();
         let cables = model.library.clone();
-        let options = self.options(weather, cases);
+        let options = self.options(weather, cases, pinned);
         let rules_path = self.rules_path.clone();
         let survey = model.survey.clone();
         let cloud = model.cloud.clone();
@@ -449,8 +471,8 @@ impl SpotWindow {
                 });
                 ui.end_row();
                 let hint = "No structure with a suspension string pulled up: its weight span \
-                            0 or more in the design condition and every case checked (the \
-                            coldest governs; dead-ends not checked)";
+                            0 or more in the design condition and every case checked (each \
+                            computed; dead-ends not checked)";
                 ui.label("Uplift").on_hover_text(hint);
                 ui.checkbox(&mut self.uplift, "checked").on_hover_text(hint);
                 ui.end_row();
@@ -478,6 +500,7 @@ impl SpotWindow {
                     " m",
                     "0: twice the largest allowable wind span of the types; 0 to 10 000 m",
                 );
+                self.pins_ui(ui, model);
                 let hint = "The clearance rule file whose point rules' targets every span keeps: \
                             the coded survey points and the point cloud's points of their \
                             classes, within the line's width, by each rule's distances and \
@@ -644,6 +667,63 @@ impl SpotWindow {
                 }
             }
         }
+    }
+}
+
+impl SpotWindow {
+    /// The *Pinned structures* row: each pin's station (as shown along
+    /// the route) and type, removable; a button to add one (at the middle
+    /// of the route).
+    fn pins_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
+        let hint = "Structures kept where you pin them, besides the alignment points: the \
+                    station as shown along the route, the type or any type that may stand \
+                    there; the rest placed between. A pin can cost more than the free optimum";
+        ui.label("Pinned structures").on_hover_text(hint);
+        let types: Vec<String> = model
+            .types
+            .as_ref()
+            .map(|(t, _)| t.iter().map(|x| x.id.clone()).collect())
+            .unwrap_or_default();
+        ui.vertical(|ui| {
+            let mut remove = None;
+            for (k, (station, kind)) in self.pins.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    crate::style::field(ui, egui::DragValue::new(station).speed(1.0).suffix(" m"))
+                        .on_hover_text("Its station, as shown along the route");
+                    egui::ComboBox::from_id_salt(("spot-pin-type", k))
+                        .selected_text(kind.as_deref().unwrap_or("any type"))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(kind, None, "any type");
+                            for t in &types {
+                                ui.selectable_value(kind, Some(t.clone()), t);
+                            }
+                        });
+                    if ui.small_button("🗑").on_hover_text("Unpin").clicked() {
+                        remove = Some(k);
+                    }
+                });
+            }
+            if let Some(k) = remove {
+                self.pins.remove(k);
+            }
+            if ui.button("Pin a structure").on_hover_text(hint).clicked() {
+                // At the middle of the route, as shown along it.
+                let middle = model
+                    .alignment_views()
+                    .iter()
+                    .find(|r| r.id == self.route)
+                    .map_or(0.0, |r| {
+                        let c = r.centreline(&model.line);
+                        let length: f64 = c
+                            .windows(2)
+                            .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+                            .sum();
+                        r.stationing.shown(length / 2.0)
+                    });
+                self.pins.push((middle.round(), None));
+            }
+        });
+        ui.end_row();
     }
 }
 

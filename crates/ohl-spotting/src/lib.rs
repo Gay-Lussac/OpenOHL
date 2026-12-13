@@ -113,12 +113,17 @@ enum Broken {
 }
 
 /// A point where a structure must stand.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RequiredPoint {
     /// Station, m.
     pub station: f64,
     /// Line angle there, degrees.
     pub angle_deg: f64,
+    /// Only these candidates may stand there (indices in
+    /// [`Problem::candidates`]; empty: any that may turn its angle).
+    pub only: Vec<usize>,
+    /// Pinned by the user (not only an angle point of the alignment).
+    pub pinned: bool,
 }
 
 /// A weather case checked besides the design condition: the wire's
@@ -165,7 +170,8 @@ pub struct Problem {
     /// to the last station.
     pub ground: Vec<[f64; 2]>,
     /// Points where a structure must stand besides the start and the end
-    /// (angle points of the alignment).
+    /// (angle points of the alignment, points the user pins), one per
+    /// station.
     pub required: Vec<RequiredPoint>,
     /// Station ranges where no structure may stand, m.
     pub forbidden: Vec<[f64; 2]>,
@@ -605,27 +611,43 @@ impl Problem {
 
     fn stations(&self) -> Result<Vec<Station>, SpotError> {
         let (start, end) = (self.ground[0][0], self.ground[self.ground.len() - 1][0]);
-        let mut points: Vec<(f64, f64, bool)> = vec![(start, 0.0, true), (end, 0.0, true)];
-        for r in &self.required {
+        // (station, angle, required, the required point).
+        let mut points: Vec<(f64, f64, bool, Option<usize>)> =
+            vec![(start, 0.0, true, None), (end, 0.0, true, None)];
+        for (k, r) in self.required.iter().enumerate() {
             if !(r.station > start && r.station < end) {
                 return Err(SpotError::Invalid(format!(
                     "required point at {:.1} m is not inside the route",
                     r.station
                 )));
             }
-            points.push((r.station, r.angle_deg, true));
+            points.push((r.station, r.angle_deg, true, Some(k)));
         }
         let n = ((end - start) / self.step).floor() as usize;
         for k in 1..=n {
-            points.push((start + k as f64 * self.step, 0.0, false));
+            points.push((start + k as f64 * self.step, 0.0, false, None));
         }
         // Required points first among equal stations, then one per station.
-        points.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.2.cmp(&a.2)));
+        points.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then(b.2.cmp(&a.2))
+                .then(b.3.is_some().cmp(&a.3.is_some()))
+        });
+        if let Some(w) = points
+            .windows(2)
+            .find(|w| w[0].3.is_some() && w[1].3.is_some() && (w[1].0 - w[0].0).abs() < 1e-6)
+        {
+            return Err(SpotError::Invalid(format!(
+                "two points where a structure must stand at {:.1} m: give one",
+                w[0].0
+            )));
+        }
         points.dedup_by(|b, a| (b.0 - a.0).abs() < 1e-6);
         let forbidden = |s: f64| self.forbidden.iter().any(|f| s > f[0] && s < f[1]);
         let last = points.len() - 1;
         let mut out = Vec::new();
-        for (k, (s, angle, required)) in points.into_iter().enumerate() {
+        for (k, (s, angle, required, point)) in points.into_iter().enumerate() {
+            let only = point.map_or(&[][..], |i| self.required[i].only.as_slice());
             if forbidden(s) {
                 if required {
                     return Err(SpotError::Invalid(format!(
@@ -639,12 +661,19 @@ impl Problem {
                 .candidates
                 .iter()
                 .enumerate()
-                .filter(|(_, c)| !end_point || c.dead_end)
+                .filter(|(i, c)| {
+                    (!end_point || c.dead_end) && (only.is_empty() || only.contains(i))
+                })
                 .filter_map(|(i, c)| allowed(c, angle).map(|l| (i, l)))
                 .collect();
             if allowed.is_empty() && required {
                 return Err(SpotError::Infeasible(format!(
-                    "no candidate may stand at {s:.1} m (line angle {angle:.1}°)"
+                    "no candidate{} may stand at {s:.1} m (line angle {angle:.1}°)",
+                    if only.is_empty() {
+                        ""
+                    } else {
+                        " of the type pinned there"
+                    }
                 )));
             }
             out.push(Station {
@@ -705,10 +734,16 @@ impl Problem {
             return Err("a placement runs from the start to the end".into());
         }
         for r in &self.required {
-            if !placement.iter().any(|p| (p.0 - r.station).abs() < 1e-6) {
+            let Some(p) = placement.iter().find(|p| (p.0 - r.station).abs() < 1e-6) else {
                 return Err(format!(
                     "no structure at the required point {:.1} m",
                     r.station
+                ));
+            };
+            if !r.only.is_empty() && !r.only.contains(&p.1) {
+                return Err(format!(
+                    "{:.1} m: {} is not the type pinned there",
+                    r.station, self.candidates[p.1].structure_type
                 ));
             }
         }

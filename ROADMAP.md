@@ -1213,10 +1213,15 @@ the line in every condition (the wire's wind on the wind span, a line
 angle's pull, half the string's wind and weight). A stricter round now
 checks both rounds' tensions.
 
-Left for part 2 (in this order; the obstacles and allowable spans built
-above):
-3. **Required structures and positions**: points the user pins (with a
-   type or not) kept besides every angle point.
+*Part 2, piece 3 built (2026-12-13), in active development, not approved
+yet* ([theory](docs/theory/spotting.md#pinned-structures)): **pinned
+structures** — Spot structures' *Pinned structures* and `ohl spot --pin
+STATION[:TYPE]`: stations (as shown along the route) where a structure must
+stand besides the alignment points, of a type or any; the rest placed
+between.
+
+Left for part 2 (in this order; the obstacles, allowable spans and pins
+built above):
 4. **A report of what governed** each span and structure (case,
    obstacle and rule, swing, uplift, allowable span) in the window and
    as `ohl spot --report FILE`.

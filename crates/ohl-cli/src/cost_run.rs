@@ -140,6 +140,11 @@ pub struct SpotArgs {
     /// the route (its start station and station equations; repeatable).
     #[arg(long)]
     forbid: Vec<String>,
+    /// A structure kept at this station, as shown along the route, of this
+    /// type when given: STATION or STATION:TYPE (repeatable; the rest are
+    /// placed between).
+    #[arg(long)]
+    pin: Vec<String>,
     /// Wires per span priced per metre (default: the fewest attachments
     /// of a candidate type).
     #[arg(long)]
@@ -308,6 +313,24 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             Ok([at(a)?, at(b)?])
         })
         .collect::<Result<Vec<_>, String>>()?;
+    let pinned = args
+        .pin
+        .iter()
+        .map(|p| {
+            let (at, kind) = match p.split_once(':') {
+                Some((a, t)) => (a, Some(t.trim().to_owned())),
+                None => (p.as_str(), None),
+            };
+            let shown: f64 = at
+                .trim()
+                .parse()
+                .map_err(|_| format!("--pin {p}: give STATION or STATION:TYPE"))?;
+            Ok(ohl_spotting::route::Pin {
+                station: st.typed(shown).map_err(|e| format!("--pin {p}: {e}"))?,
+                structure_type: kind.filter(|t| !t.is_empty()),
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let file = args
         .weather
         .as_deref()
@@ -348,6 +371,7 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         min_span: args.min_span,
         forbidden,
         conductors: args.conductors,
+        pinned,
     };
     let mut rp = ohl_spotting::route::route_problem(
         &line, &terrain, &types, &ins, &library, &cost, &options,

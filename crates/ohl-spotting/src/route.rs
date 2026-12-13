@@ -61,6 +61,21 @@ pub struct RouteOptions {
     /// Wires per span priced per metre (none: the fewest attachments of a
     /// candidate type).
     pub conductors: Option<u32>,
+    /// Structures the user pins (roadmap O33 part 2): each kept at its
+    /// station, of its type when given, besides the alignment points; the
+    /// rest placed between.
+    pub pinned: Vec<Pin>,
+}
+
+/// A structure the user pins ([`RouteOptions::pinned`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pin {
+    /// Its station: the distance from the route's first point, m (inside
+    /// the route: its ends always carry a dead-end).
+    pub station: f64,
+    /// Its structure type (any extension priced); none: any candidate that
+    /// may stand there.
+    pub structure_type: Option<String>,
 }
 
 /// The design temperatures accepted, °C (decided 2026-12-06: from −50 to
@@ -527,11 +542,24 @@ pub fn route_problem(
             .fold(0.0, f64::max);
         if widest > 0.0 { 2.0 * widest } else { 1000.0 }
     });
-    let required = deflections(&centreline)
+    let mut required: Vec<RequiredPoint> = deflections(&centreline)
         .into_iter()
         .filter(|(_, a)| a.abs() > 1e-3)
-        .map(|(station, angle_deg)| RequiredPoint { station, angle_deg })
+        .map(|(station, angle_deg)| RequiredPoint {
+            station,
+            angle_deg,
+            only: Vec::new(),
+            pinned: false,
+        })
         .collect();
+    pin(
+        &mut required,
+        &options.pinned,
+        &found,
+        total,
+        &route,
+        &mut notes,
+    )?;
     // The cases' first estimate: one level span of half the longest span
     // (refined by the spans found, [`spot_route`]).
     let cases = if condition_names.is_empty() {
@@ -581,6 +609,84 @@ pub fn route_problem(
         design_name,
         wire_top,
     })
+}
+
+/// The structures the user pins added to the alignment points
+/// `required` (one at an alignment point takes its angle), each limited to
+/// the candidates of its type when it gives one; said in `notes`.
+fn pin(
+    required: &mut Vec<RequiredPoint>,
+    pins: &[Pin],
+    found: &[(Candidate, usize, [f64; 2])],
+    total: f64,
+    route: &AlignmentView,
+    notes: &mut Vec<String>,
+) -> Result<(), String> {
+    if pins.is_empty() {
+        return Ok(());
+    }
+    let shown = |s: f64| route.stationing.shown(s);
+    let mut said = Vec::new();
+    for p in pins {
+        if !(p.station > 1e-3 && p.station < total - 1e-3) {
+            return Err(format!(
+                "pinned structure at {:.1} m: pin inside the route only (its ends always carry a \
+                 dead-end)",
+                shown(p.station)
+            ));
+        }
+        let only: Vec<usize> = match &p.structure_type {
+            None => Vec::new(),
+            Some(t) => {
+                let only: Vec<usize> = found
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.0.structure_type == *t)
+                    .map(|(k, _)| k)
+                    .collect();
+                if only.is_empty() {
+                    return Err(format!(
+                        "pinned structure at {:.1} m: type {t} is no candidate (not in the \
+                         structure library, or no price in the cost file)",
+                        shown(p.station)
+                    ));
+                }
+                only
+            }
+        };
+        match required
+            .iter_mut()
+            .find(|r| (r.station - p.station).abs() < 1e-3)
+        {
+            Some(r) if r.pinned => {
+                return Err(format!(
+                    "two structures pinned at {:.1} m: give one",
+                    shown(p.station)
+                ));
+            }
+            Some(r) => {
+                r.only = only;
+                r.pinned = true;
+            }
+            None => required.push(RequiredPoint {
+                station: p.station,
+                angle_deg: 0.0,
+                only,
+                pinned: true,
+            }),
+        }
+        said.push(match &p.structure_type {
+            Some(t) => format!("{:.1} m ({t})", shown(p.station)),
+            None => format!("{:.1} m", shown(p.station)),
+        });
+    }
+    required.sort_by(|a, b| a.station.total_cmp(&b.station));
+    notes.push(format!(
+        "structures pinned and kept: at {}; the rest placed between (a pinned structure ends \
+         the spans beside it there, which can cost more than the free optimum)",
+        said.join(", ")
+    ));
+    Ok(())
 }
 
 /// The catenary parameters of the design condition and of every case of

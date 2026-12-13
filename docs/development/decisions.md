@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: pinned structures in the spotting, O33 part 2)
+
+Roadmap O33: "required structures and positions (every angle point)".
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations". No core change. *Built (2026-12-13)*
+([user guide](../user-guide/spotting.md#the-window-setting-by-setting),
+[theory](../theory/spotting.md#pinned-structures)): Spot structures'
+*Pinned structures* (a station as shown along the route and a type, or any
+type; *Pin a structure* adds one at the middle of the route) and `ohl spot
+--pin STATION[:TYPE]` (repeatable). A pin is a required station like an
+alignment point: no span passes over it, only the pinned type's candidates
+(any priced extension) may stand there; a pin at an alignment point keeps
+its angle. Refused with the pin's station: a pin outside the route (its
+ends always carry a dead-end), a type that is no candidate, two pins at
+one station. The notes list the pins kept.
+
 ## 2026-12-13 (built: allowable spans and string swing in every condition in the spotting, O33 part 2)
 
 Roadmap O33: "insulator swing limits". **Decision (2026-12-06):** "Unless
