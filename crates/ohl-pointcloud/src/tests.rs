@@ -44,7 +44,7 @@ fn write_tile(path: &Path, x0: f64, w: f64) {
     writer.close().unwrap();
 }
 
-fn scratch(name: &str) -> PathBuf {
+pub(crate) fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("ohl-pc-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -484,7 +484,7 @@ fn any_chunk_size_far_from_the_origin() {
 /// Synthetic survey: a 0.5 m grid over [x0, x0 + w) × [0, h) at
 /// projected coordinates, a sloping ground, every 5th point vegetation
 /// 6 m above, every 997th a wire point 20 m above (class 14).
-fn synthetic(x0: f64, w: usize, h: usize) -> Vec<LidarPoint> {
+pub(crate) fn synthetic(x0: f64, w: usize, h: usize) -> Vec<LidarPoint> {
     let mut out = Vec::with_capacity(4 * w * h);
     for i in 0..2 * w {
         for j in 0..2 * h {
