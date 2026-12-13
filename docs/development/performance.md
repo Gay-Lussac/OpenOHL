@@ -4315,3 +4315,25 @@ release build, Apple M-series, 10 cores, load average 2.1):
   it): 200 ms before, 142 ms with 10⁶ points withheld.
 - A log entry of 5 × 10⁶ points (one action's limit) is some 37 MB, within
   a server message's 64 MB.
+
+## Selecting LiDAR points (O41 phase 2, 2026-12-13)
+
+The same cloud (4 194 304 points, chunks of 64 m) and a ground surface
+built from its ground class as the project builds one; a diamond-shaped
+area round the cloud's centre (its edges across the blocks), with and
+without a height band from −2 to 60 m above the ground
+(`measure_lidar_selection`, an ignored test of `ohl-app`; release build,
+load average 3.1):
+
+| Points in the area | Count (area only) | Blocks read / whole / skipped | Count with the band | Read for Apply | Changes made |
+|---|---|---|---|---|---|
+| 100 098 | 2.9 ms | 4 / 0 / 108 | 4.6 ms | 4.6 ms | 2.0 ms |
+| 978 900 | 9.4 ms | 33 / 4 / 75 | 24.9 ms | 23.9 ms | 13.1 ms |
+
+- The selection itself is not what takes time: a selection of 10⁶
+  points is found in some 25 ms, against about 1.5 s to apply the
+  action (above). No display was coarsened; every point is decided.
+- The window's frame while a preview runs in the background (the whole
+  cloud with a band): median 0.95 ms, slowest 2.5 ms (the harness's
+  frames, without the 3D view's drawing) — the preview never holds a
+  frame.

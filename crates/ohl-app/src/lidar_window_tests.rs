@@ -281,3 +281,147 @@ fn a_large_selection_splits_by_area() {
         }]
     );
 }
+
+/// Measured (O41 phase 2): the selection's evaluation (the preview's
+/// count, Apply's reading) for areas of about 10⁵ and 10⁶ points with a
+/// height band, on the synthetic country's sample cloud (4 tiles of
+/// 256 m, 16 points/m²); the window's frame time while a preview runs.
+/// Run by hand: `cargo test --release -p ohl-app measure_lidar_selection
+/// -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_lidar_selection() {
+    use ohl_pointcloud::select::{Area, Band, Of, Selection, Surface};
+    let (file, _) = project_with_cloud("measure-selection", 4);
+    let mut store = ohl_pointcloud::Store::open(&file).unwrap();
+    store.delete_cloud("c").unwrap();
+    let o = load(&file).origin;
+    let corners = [[0.0, 0.0], [256.0, 0.0], [0.0, 256.0], [256.0, 256.0]];
+    let points: Vec<ohl_lidar::LidarPoint> = corners
+        .iter()
+        .flat_map(|c| ohl_synth::lidar_tile(1, *c, 16.0))
+        .map(|mut p| {
+            p.x += o[0] - 256.0;
+            p.y += o[1] - 256.0;
+            p
+        })
+        .collect();
+    let budget = ohl_core::budget::Budget::new();
+    store
+        .import_points("c", "", None, 64.0, 0.001, points, &budget)
+        .unwrap();
+    let cloud = store.cloud(Some("c")).unwrap();
+    store.build_lod(&cloud, &budget, |_, _| {}).unwrap();
+    // The ground: the lowest point per cell of class 2, as the project
+    // builds it.
+    let build = crate::surfaces::LidarBuild::default();
+    let mut lowest = ohl_lidar::LowestPerCell::new(Some(build.cell));
+    store
+        .visit(&cloud, None, Some(&[2]), &budget, &mut |x, y, z, _| {
+            lowest.add(x, y, z)
+        })
+        .unwrap();
+    let ground = std::sync::Arc::new(lowest.terrain(Some(build.max_edge)).unwrap());
+    let g = ground.clone();
+    let surface = move |x: f64, y: f64| g.height(x, y);
+    let surfaces: [(&str, &dyn Surface); 1] = [("ground", &surface)];
+    println!("cloud: {} points", cloud.points);
+    for half in [40.0, 125.0] {
+        // A diamond (edges across the blocks) round the cloud's centre,
+        // −2 to 60 m above the ground (the ground points in it too).
+        let diamond = Area {
+            corners: vec![
+                [o[0] - half * 1.4, o[1]],
+                [o[0], o[1] - half * 1.4],
+                [o[0] + half * 1.4, o[1]],
+                [o[0], o[1] + half * 1.4],
+            ],
+            inside: true,
+        };
+        let one = |band: Option<Band>| Selection {
+            steps: vec![Step {
+                op: Op::Add,
+                filter: Filter {
+                    area: Some(diamond.clone()),
+                    band,
+                    ..Filter::default()
+                },
+            }],
+            invert: false,
+        };
+        let area = one(None);
+        let sel = one(Some(Band {
+            surface: "ground".into(),
+            from: -2.0,
+            to: 60.0,
+        }));
+        let t = Instant::now();
+        let (c0, _) = store
+            .select("c", &area, &surfaces, Of::Points, false, None)
+            .unwrap();
+        let count_area = t.elapsed();
+        let t = Instant::now();
+        let (c1, _) = store
+            .select("c", &sel, &surfaces, Of::Points, false, None)
+            .unwrap();
+        let count_band = t.elapsed();
+        let t = Instant::now();
+        let (c2, picked) = store
+            .select("c", &sel, &surfaces, Of::Points, true, None)
+            .unwrap();
+        let collect = t.elapsed();
+        let t = Instant::now();
+        let actions = split_changes(&picked, Action::Withhold, ohl_session::points::MAX_ACTION);
+        let changes = t.elapsed();
+        assert_eq!(c1.total(), c2.total());
+        println!(
+            "area {} points: count {count_area:.3?} ({} read, {} whole, {} skipped); with the \
+             band {} points: count {count_band:.3?}, read for Apply {collect:.3?}, changes made \
+             {changes:.3?} ({} action)",
+            c0.total(),
+            c0.blocks_read,
+            c0.blocks_whole,
+            c0.blocks_skipped,
+            c1.total(),
+            actions.len()
+        );
+    }
+    drop(store);
+    // The window's frame time while a preview of the whole cloud with
+    // the band runs.
+    let mut h = harness(load(&file), false);
+    h.run();
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let w = r.lidar_window.as_mut().unwrap();
+        w.drawing = None;
+        w.selection.steps[0].filter.band = Some(Band {
+            surface: crate::lidar_window::GROUND.into(),
+            from: 0.2,
+            to: 60.0,
+        });
+        w.start(&r.model, true).unwrap();
+    }
+    let mut frames = Vec::new();
+    let t = Instant::now();
+    while window(&mut h).job.is_some() {
+        assert!(t.elapsed() < Duration::from_secs(120));
+        let f = Instant::now();
+        h.run_steps(1);
+        frames.push(f.elapsed());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    frames.sort();
+    let p = window(&mut h).preview.clone().unwrap();
+    println!(
+        "preview of the whole cloud with the band: {} points in {:.3?}; {} frames meanwhile, \
+         median {:.2?}, slowest {:.2?}",
+        p.counts.total(),
+        p.took,
+        frames.len(),
+        frames.get(frames.len() / 2).copied().unwrap_or_default(),
+        frames.last().copied().unwrap_or_default()
+    );
+}
