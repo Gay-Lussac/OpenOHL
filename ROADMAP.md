@@ -1071,8 +1071,49 @@ routes, A3 1:1000, DXF only, 3 runs): 0.117–0.118 s in either version;
 R2010's files 27 % smaller (1.04 MB against 1.43 MB: one polyline
 entity in place of one per point).
 
+> **Open question (2026-12-13, part 5's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) R2010
+> is opened in the CAD programs the users have before it becomes the
+> default — **open: a check for the users**, not done yet; (2) R12 stays
+> the built-in default until then, R2010 a choice; (3) the image files
+> named without a path beside the DXF; (4) the plan windows take the
+> Profile sheets window's DXF version, no row of their own; (5) the
+> white ground only under placed tables.
+
+*Status (2026-12-13), part 6: item 5's true plan built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#the-true-plan),
+[theory](docs/theory/drawings.md#the-true-plan-turned-along-each-sheet)):
+the plan of the profile sheets either straightened along the route (the
+default) or the **true plan** — the ground in project coordinates, each
+sheet turned so its chord runs along the paper (its middle at the
+panel's middle, the bend's bulge centred across), at the horizontal scale
+both ways; chosen by the Profile sheets window's **Plan**, `ohl drawing
+--plan-view` or the template's `[layout] plan_view` (its place above or
+below the profile the template's `order`). Ticks with their stations on
+the axis at the profile's grid stations, the structures' names, match
+lines across the axis at the sheet's ends, one north arrow per sheet;
+on a bend the sheet says how far a station stands apart in plan and
+profile; a structure or a wire of the stretch cut at the panel's edge is
+warned (and counted by the optimised paper); the elevations on the plan
+left out and said; the plan across scale sets the height only, said.
+The project's drawings and orthophotos turned (not warped) under it;
+annotations in it kept by station and offset; drawn alike in the
+preview, SVG, PDF, PNG, DXF R12 and R2010. Measured on the typed
+synthetic line (both routes, A3 at 1:2000, PDF, SVG, DXF and PNG, `ohl
+drawing`, 3 runs each, alternating): 0.628–0.631 s straightened,
+0.667–0.671 s true (+0.04 s: the station texts on the axis drawn into the
+PNG; without PNG 0.130–0.136 s both); the files 2.565 MB against 2.558 MB
+(+0.3 %).
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 5, the true plan and a plan detail inset** (L).
+- **Item 5's plan detail inset** (M): a placed inset (a sheet
+  annotation of its own kind, kept with the project, undone, shared)
+  showing a window of the true plan around a structure, a crossing or a
+  point at its own larger scale, with a frame, its scale and a mark on
+  the sheet's plan — the turn of this part (`ohl_drawing::true_plan`)
+  drawn into the inset's box, placed with the table tools.
 
 > **Open question (2026-12-13, part 2's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**

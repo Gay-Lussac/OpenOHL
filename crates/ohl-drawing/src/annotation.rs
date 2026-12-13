@@ -412,6 +412,10 @@ pub struct SheetPlace {
     /// The tables placed on an earlier sheet whose rows continue on this
     /// one (their ids): shown here too ([`crate::inset`]).
     pub continued: Vec<String>,
+    /// The true plan's turn (none: the plan straightened along the
+    /// route): a point in the plan stands where its station and offset
+    /// are on the ground ([`crate::true_plan`]).
+    pub turn: Option<crate::true_plan::PlanTurn>,
 }
 
 impl SheetPlace {
@@ -446,7 +450,10 @@ impl SheetPlace {
         match p {
             SheetPoint::Plan { along, offset, .. } => {
                 let (_, axis, k) = self.plan.as_ref()?;
-                Some([self.x(*along), axis + offset * k])
+                Some(match &self.turn {
+                    Some(t) => t.at(*along, *offset),
+                    None => [self.x(*along), axis + offset * k],
+                })
             }
             SheetPoint::Profile { along, height, .. } => {
                 let part = self.part(*along)?;
@@ -469,10 +476,20 @@ impl SheetPlace {
         Some(match place {
             Place::Plan => {
                 let (_, axis, k) = self.plan.as_ref()?;
-                SheetPoint::Plan {
-                    route,
-                    along,
-                    offset: (mm[1] - axis) / k,
+                match &self.turn {
+                    Some(t) => {
+                        let (along, offset) = t.station_offset(mm);
+                        SheetPoint::Plan {
+                            route,
+                            along,
+                            offset,
+                        }
+                    }
+                    None => SheetPoint::Plan {
+                        route,
+                        along,
+                        offset: (mm[1] - axis) / k,
+                    },
                 }
             }
             Place::Profile => {
@@ -564,7 +581,8 @@ impl SheetPlace {
 }
 
 /// What annotation `a` measures when its text is empty (a dimension): in
-/// the plan the distance in the straightened plan, in the profile the
+/// the plan the distance in the straightened plan (the true plan: on the
+/// ground), in the profile the
 /// height between its ends when it stands more upright than flat on the
 /// paper, else the distance along the route, m; on the paper, mm.
 pub fn measured(a: &SheetAnnotation, place: &SheetPlace) -> Option<String> {
@@ -581,7 +599,15 @@ pub fn measured(a: &SheetAnnotation, place: &SheetPlace) -> Option<String> {
                 offset: o1,
                 ..
             },
-        ) => format!("{:.1} m", (a1 - a0).hypot(o1 - o0)),
+        ) => match &place.turn {
+            // The true plan: the distance on the ground.
+            Some(t) => {
+                let p = ohl_line::route::point_at(&t.centre, *a0, *o0);
+                let q = ohl_line::route::point_at(&t.centre, *a1, *o1);
+                format!("{:.1} m", (q[0] - p[0]).hypot(q[1] - p[1]))
+            }
+            None => format!("{:.1} m", (a1 - a0).hypot(o1 - o0)),
+        },
         (
             SheetPoint::Profile {
                 along: a0,

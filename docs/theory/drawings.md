@@ -3,8 +3,9 @@
 *Built, in active development (not approved yet).* The drawings compute
 nothing an analysis does not: they place what is solved and checked on
 paper. This page says how a route is cut into sheets and which paper
-they take, how the plan is straightened along the route, how the sheets
-choose their height ranges, how the clearance line and the lines below
+they take, how the plan is straightened along the route (or turned along
+each sheet: the true plan), how the sheets choose their height ranges,
+how the clearance line and the lines below
 the lowest conductor are made, where the elevations stand, how the route
 and situation plans lay out their sheets, how the phase plan groups the
 structures, and what a cross-section cuts. The windows:
@@ -114,6 +115,75 @@ on the inside two segments overlap, by about o · tan(α/2) for a line
 angle α. The sheets are for reading, not for measuring off the axis at a
 bend; the distances along the line and the heights in the profile are
 exact.
+
+## The true plan, turned along each sheet
+
+With the plan at *true plan*
+([The true plan](../user-guide/profile-sheets.md#the-true-plan)) nothing
+is straightened: a point p = (x, y) of the ground is drawn where it lies,
+turned and at one scale. For a sheet from station s₀ to s₁, A and B are
+the axis's points there, the **chord** c = |B − A|, u = (B − A) / c the
+direction drawn along the paper and n = (u_y, −u_x) the direction to its
+right. Each point goes to
+
+x_paper = x_m + ((p − O) · u) · k,  y_paper = y_axis + ((p − O) · n) · k,
+
+k the horizontal scale in mm per m (both ways), x_m the plan panel's
+middle along the paper, y_axis where the straightened plan's axis runs.
+O is the chord's middle moved across by the middle of the stretch's
+bulge: of the axis's bends between s₀ and s₁, with A and B, e_min and
+e_max are the least and the largest distance across the chord (right
+positive), and O = (A + B) / 2 + n · (e_min + e_max) / 2. The stretch
+runs left to right with its bulge centred in the panel; a straight
+stretch lies on the straightened plan's axis, its ends at the panel's
+ends.
+
+**Changed from the first idea, and why:** with the chord on the axis (O
+at the chord's middle) a bend's bulge took one side of the panel only;
+centred, the panel holds twice the bulge before anything is cut. The
+chord is kept along the paper (not the stretch's mean direction) so the
+sheet's two ends stand at one height, where the sheets before and after
+join.
+
+**Where a station stands.** The axis from s₀ to s₁ is longer than its
+chord by what its bends take, so on a bend a station s stands at
+x_plan(s), not at the profile's x(s) = x_left + (s − s₀) · k. The sheet
+says the largest |x_plan(s) − x(s)| over its stretch (65 stations and
+every bend) when it reaches 0.5 mm on paper, and the axis carries a tick
+at each station of the profile's grid with the station written under it:
+**read a station in the plan at its tick, not straight above the
+profile.** For one bend of angle α in the middle of the stretch the
+ends come in by about (s₁ − s₀) · (1 − cos(α/2)) / 2 each (10° over
+640 m: 1.2 m; 40° over the same: 19 m). On a straight stretch the two
+line up exactly.
+
+**What is cut.** The panel keeps its height (the line width, the
+corridor and the plan across scale, as for the straightened plan); what
+lies outside it is cut at its edge. A structure of the stretch whose
+position, or a wire with a point of the stretch, lies outside the panel
+is named in the sheet's warnings (and counted by the optimised paper's
+ranking as any other warning): never cut silently. A taller panel
+(`[layout] plan_height`), a wider line width or a smaller scale shows it.
+
+**Taken back to the ground.** Structures, wires, members, poles,
+isoclearance lines and the project's drawings keep their project
+coordinates and are turned exactly. The markers, the LiDAR points and
+the profile's side lines are kept by station and offset; each is drawn
+at the point of that station and offset: exact for every LiDAR point
+(kept only where that gives back its own place) and for a point beside a
+segment. **Simplification:** a marker or a side line's point outside a
+bend, in the wedge where the nearest point of the axis is the bend
+itself, is drawn on the normal of one of the two segments — off by up to
+its offset times the bend's angle in radians; drawing only. The
+orthophoto is read at each pixel's point of the ground through the turn
+(turned, not warped). The project's drawings and the orthophoto fill the
+panel: the corridor's band that limits them under the straightened plan
+is no band along a turned one.
+
+**Display only:** the true plan computes nothing and no clearance is
+read off it. An annotation placed in it keeps the station and offset of
+the point under the click (the ground point projected on the axis): it
+stays on its sheet whichever plan is drawn.
 
 ## The clearance line
 

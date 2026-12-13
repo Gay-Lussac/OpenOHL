@@ -20,6 +20,7 @@ order = ["plan", "profile", "bands"]
 gap = "8 mm"
 axis_room = "14 mm"
 beyond_match = "none"
+plan_view = "straightened"
 
 [title_block]
 width = "auto"

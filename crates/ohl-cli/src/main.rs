@@ -748,6 +748,16 @@ struct DrawingArgs {
     /// The profile alone, without the plan.
     #[arg(long)]
     profile_only: bool,
+    /// The plan of the sheets: straightened along the route (each station
+    /// above its place in the profile) or true (the plan in project
+    /// coordinates, each sheet turned so its chord runs along the paper,
+    /// at the horizontal scale both ways, a north arrow on each; on a
+    /// bend the sheet says how far a station stands apart in plan and
+    /// profile, and what the plan cuts at its edge is warned);
+    /// default: the sheet template's `[layout] plan_view`, else
+    /// straightened.
+    #[arg(long, value_parser = plan_view, value_name = "straightened|true")]
+    plan_view: Option<ohl_drawing::template::PlanView>,
     /// Also the other plans of each route (comma-separated), on the
     /// sheets' paper (else A3) with the template's frame and title block:
     /// `phase` — the phase plan, every wire a track along the line and
@@ -836,6 +846,12 @@ struct DrawingArgs {
     out: PathBuf,
 }
 
+/// The plan of the sheets: straightened or true.
+fn plan_view(text: &str) -> Result<ohl_drawing::template::PlanView, String> {
+    ohl_drawing::template::PlanView::parse(text)
+        .ok_or_else(|| format!("{text}: write straightened or true"))
+}
+
 /// The DXF version: R12 or R2010.
 fn dxf_version(text: &str) -> Result<ohl_drawing::dxf::DxfVersion, String> {
     ohl_drawing::dxf::DxfVersion::parse(text).ok_or_else(|| format!("{text}: write R12 or R2010"))
@@ -880,6 +896,8 @@ struct DrawingSpec {
     to: Vec<f64>,
     /// The profile alone.
     profile_only: bool,
+    /// The plan straightened or true (none: the template's).
+    plan_view: Option<ohl_drawing::template::PlanView>,
     /// The plan-and-profile sheets written (a plan set's plan: not).
     sheets: bool,
     /// The sheet template over --sheet-template (a plan set's).
@@ -969,6 +987,7 @@ fn drawing_command(args: &DrawingArgs) -> ExitCode {
         from: args.from.clone(),
         to: args.to.clone(),
         profile_only: args.profile_only,
+        plan_view: args.plan_view,
         sheets: true,
         template: None,
         page: None,
@@ -1045,6 +1064,7 @@ fn set_specs(
             from: base.from.clone(),
             to: base.to.clone(),
             profile_only: base.profile_only,
+            plan_view: base.plan_view,
             sheets,
             template,
             page: d.page.clone(),
@@ -2647,6 +2667,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             from: Vec::new(),
             to: Vec::new(),
             profile_only: false,
+            plan_view: None,
             sheets: true,
             template: None,
             page: None,
@@ -2755,6 +2776,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 logos,
                 stations: None,
                 plan: !spec.profile_only,
+                plan_view: spec.plan_view,
                 break_clearance: *break_clearance,
                 fields: sheet_fields,
                 info: ohl_drawing::SheetInfo {

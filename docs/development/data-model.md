@@ -2611,7 +2611,8 @@ file `.ohlsheet`, format `ohl-sheet-template` version 1, TOML read with
 `ohl_core::files::check_header`, unknown keys refused): `page`
 (`PageSpec { format, orientation, width, height, margin }`), `frame`,
 `text`, `layout` (`order`, `gap`, `plan_height: Size`, `beyond_match:
-Beyond`, `axis_room`, `station_labels`), `layers: BTreeMap<layer name,
+Beyond`, since 2026-12-13 `plan_view: PlanView` (`"straightened"`, the
+default, or `"true"`; O26 part 6), `axis_room`, `station_labels`), `layers: BTreeMap<layer name,
 PenSpec { width, colour, dash }>`, `bands: Vec<BandSpec { kind: BandKind,
 height, label, every, field, decimals }>`, `north_arrow`, `scale_bar`,
 `legend`, `key_map`, `corridor`, `elevations: ElevationSpec`,
@@ -2723,6 +2724,21 @@ every table on a sheet and in the appendix pages). SVG writes it as a
 region), PNG from the SVG; DXF R12 leaves it out (`dxf::Dxf
 { fills_left_out }`, a `999` comment, the export's warning). No file
 format changes.
+
+The true plan (2026-12-13, O26 part 6): `ohl_drawing::template::PlanView
+{ Straightened (default), True }` (`[layout] plan_view`),
+`Options::plan_view: Option<PlanView>` (none: the template's;
+`Options::plan_view()`), the CLI's `ohl drawing --plan-view`. A sheet's
+turn: `ohl_drawing::true_plan::{Turn { origin, along, centre, k },
+PlanTurn { turn, centre: Arc<Vec<Point>> }}`, kept on the sheet's
+`annotation::SheetPlace::turn` (none: straightened), so a plan
+annotation's station and offset map to paper through it and back
+(`SheetPlace::point` projects the ground point on the axis). For the
+turn the drawing data keeps project coordinates beside stations and
+offsets: `Mark::sticks_xy` (the stick drawing in (x, y)), and the plan
+backgrounds `background::PlanDrawing::{lines_xy, points_xy}`,
+`PlanText::xy` (each the same piece as its straightened copy). Nothing
+of it is written to a file: the project keeps only the choice.
 
 DXF versions (2026-12-13, O26 part 5): `ohl_drawing::dxf::DxfVersion
 { R12 (default), R2010 }` (written `"R12"`, `"R2010"`); `dxf::write_dxf(d,
@@ -4519,7 +4535,7 @@ once, the server logs who changed which key).
 
 Since 2026-11-10 `sheet` also holds `profile_lines` (`corridor`, `distance`, `lowest_arm`; none: the template's), `profile_distance` (m; none: the template's, else 10) and `profile_circuits` (circuit names; none: the template's, else every circuit with a system) — each left out when none, so older settings read and write the same. Since 2026-11-11 `sheet` also holds `name` (the name the files take in place of the route's; left out when empty); `ohl_drawing::export::Export` has `name` for it and `export::named` composes it with a route's or plan's own name when several are written.
 
-`app.drawings.<project line>`: the drawing export settings of that project line as JSON (`ohl_app::drawings::DrawingSettings`: `formats` (names), `page` ("" or A0–A4; since 2026-10-22 any standard paper size of `ohl_drawing::paper::PAPER_SIZES`, `WIDTHxHEIGHT`, or `"optimised"`), `paper_sizes` (the sizes ticked, names; 2026-10-22), `mixed_sizes`, `same_paper`, `paper_orientation` (`both`, `landscape`, `portrait`), `hscale`, `vscale`, `range`, `from`, `to`, since 2026-12-13 `more_ranges` (further station ranges `[[from, to], …]`, m as shown, each its own series of sheets numbered on; written only when there are any; roadmap O26 part 4), `profile_only`, `clearance`, `all_cases`, `dpi`, `line_width` (m, also the Profile page's), `break_clearance` (mm), `elevations` ("off", "above" or "below"), `elevation_offset` (mm on paper), `elevation_rotation` (degrees), `preview`; since 2026-10-20 `side_offsets` (m), `plan_scale`, `logos` (`[{file, width}]`), `clearance_rule` (the clearance line from the ground rule), `markers`, `page` may be `"template"`, and `sheet` (`ohl_app::sheet_ui::SheetChoice`: `template` (choice key), `portrait`, `fields` (`values`, `per_sheet`, `revisions`), `versions` (`[{line, role, label}]`), `role`, `corridor`, `conductor_clearance`, `bands`, `elevation_scale`, `elevation_labels`, since 2026-10-22 `elevation_stick` (none: the template's) — labels `dimensions` and `arm_heights` too; since 2026-10-23 `circuit_cases`: per circuit key — a system's name; since 2026-12-07 a section without a system on a conductor path with one by its circuit's name (`drawings::circuit_keys`); "" for the earth wires (no system on their whole path) — `{drawn, stringing}`, each a case's name or none; `lidar_classes` (codes, comma separated; none: the template's), `background_drawings`, `background_photo` (the drawings and orthophotos under the plan; 2026-10-23), `key_map_drawings`, `key_map_photo` (under the key map; 2026-10-23) — each on, off or none: the template's), since 2026-12-07 `plan_submission` (the preset *Plan submission* of the drawn weather cases, `drawings::plan_submission`; written only when on), since 2026-12-13 `dxf_version` (`"R12"` or `"R2010"`; written only when chosen, none: the template's `[dxf] version`); missing fields and values out of range take the defaults; absent: the defaults).
+`app.drawings.<project line>`: the drawing export settings of that project line as JSON (`ohl_app::drawings::DrawingSettings`: `formats` (names), `page` ("" or A0–A4; since 2026-10-22 any standard paper size of `ohl_drawing::paper::PAPER_SIZES`, `WIDTHxHEIGHT`, or `"optimised"`), `paper_sizes` (the sizes ticked, names; 2026-10-22), `mixed_sizes`, `same_paper`, `paper_orientation` (`both`, `landscape`, `portrait`), `hscale`, `vscale`, `range`, `from`, `to`, since 2026-12-13 `more_ranges` (further station ranges `[[from, to], …]`, m as shown, each its own series of sheets numbered on; written only when there are any; roadmap O26 part 4), `profile_only`, `clearance`, `all_cases`, `dpi`, `line_width` (m, also the Profile page's), `break_clearance` (mm), `elevations` ("off", "above" or "below"), `elevation_offset` (mm on paper), `elevation_rotation` (degrees), `preview`; since 2026-10-20 `side_offsets` (m), `plan_scale`, `logos` (`[{file, width}]`), `clearance_rule` (the clearance line from the ground rule), `markers`, `page` may be `"template"`, and `sheet` (`ohl_app::sheet_ui::SheetChoice`: `template` (choice key), `portrait`, `fields` (`values`, `per_sheet`, `revisions`), `versions` (`[{line, role, label}]`), `role`, `corridor`, `conductor_clearance`, `bands`, `elevation_scale`, `elevation_labels`, since 2026-10-22 `elevation_stick` (none: the template's) — labels `dimensions` and `arm_heights` too; since 2026-10-23 `circuit_cases`: per circuit key — a system's name; since 2026-12-07 a section without a system on a conductor path with one by its circuit's name (`drawings::circuit_keys`); "" for the earth wires (no system on their whole path) — `{drawn, stringing}`, each a case's name or none; `lidar_classes` (codes, comma separated; none: the template's), `background_drawings`, `background_photo` (the drawings and orthophotos under the plan; 2026-10-23), `key_map_drawings`, `key_map_photo` (under the key map; 2026-10-23) — each on, off or none: the template's), since 2026-12-07 `plan_submission` (the preset *Plan submission* of the drawn weather cases, `drawings::plan_submission`; written only when on), since 2026-12-13 `dxf_version` (`"R12"` or `"R2010"`; written only when chosen, none: the template's `[dxf] version`), since 2026-12-13 `plan_view` (`"straightened"` or `"true"`, the true plan; written only when chosen, none: the template's `[layout] plan_view`; O26 part 6); missing fields and values out of range take the defaults; absent: the defaults).
 
 #### The objects of a project line (`model_object`)
 

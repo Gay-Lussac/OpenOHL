@@ -210,6 +210,21 @@ const SHOTS: &[Shot] = &[
             h.run_steps(4);
         },
     },
+    // The true plan chosen (roadmap O26 item 5): the Plan list open.
+    Shot {
+        name: "profile-sheets-plan-view",
+        title: "Profile sheets",
+        size: [1400.0, 1200.0],
+        open: |h| {
+            sheets(h, |w| {
+                w.plan_view = Some(ohl_drawing::template::PlanView::True);
+            });
+            h.run_steps(2);
+            h.get_by_value("true plan (turned, not straightened)")
+                .click();
+            h.run_steps(4);
+        },
+    },
     Shot {
         name: "profile-sheets-optimised",
         title: "Profile sheets",

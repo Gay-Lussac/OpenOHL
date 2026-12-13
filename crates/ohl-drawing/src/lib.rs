@@ -69,6 +69,7 @@ pub mod side_lines;
 pub mod style;
 mod table;
 pub mod template;
+pub mod true_plan;
 
 #[cfg(test)]
 mod annotation_tests;
@@ -80,6 +81,8 @@ mod inset_tests;
 mod sheet_tests;
 #[cfg(test)]
 mod side_line_tests;
+#[cfg(test)]
+mod true_plan_tests;
 
 pub use curves::ConductorClearance;
 pub use layout::{
@@ -132,6 +135,9 @@ pub struct Options {
     pub more_stations: Vec<[f64; 2]>,
     /// Draw the plan above the profile (else the profile alone).
     pub plan: bool,
+    /// The plan straightened along the route or the true plan (none: the
+    /// template's `[layout] plan_view`): [`Options::plan_view`].
+    pub plan_view: Option<template::PlanView>,
     /// Clearance on paper, mm, between a sheet break and what is drawn of
     /// every other structure (its station, attachments and stick
     /// drawing): 0 to [`MAX_BREAK_CLEARANCE_MM`], default
@@ -227,6 +233,12 @@ impl Options {
             more_stations: Vec::new(),
             ..self.clone()
         }
+    }
+
+    /// How the plan shows the ground: the export's choice over the
+    /// template's (`[layout] plan_view`).
+    pub fn plan_view(&self) -> template::PlanView {
+        self.plan_view.unwrap_or(self.template.layout.plan_view)
     }
 
     /// The project's drawings drawn under the plan: the export's switch
@@ -542,6 +554,7 @@ impl Default for Options {
             stations: None,
             more_stations: Vec::new(),
             plan: true,
+            plan_view: None,
             break_clearance: BREAK_CLEARANCE_MM,
             elevations: Elevations::default(),
             template: Arc::new(SheetTemplate::builtin()),
@@ -761,6 +774,9 @@ pub struct Mark {
     pub attachments: Vec<[f64; 3]>,
     /// Stick drawing: polylines of (station, offset, z).
     pub sticks: Vec<Vec<[f64; 3]>>,
+    /// The same stick drawing in project coordinates (x, y): the true
+    /// plan's ([`template::PlanView::True`]).
+    pub sticks_xy: Vec<Vec<[f64; 2]>>,
     /// Members of a type at level 2 or 3 ([`RouteDrawing::set_members`]):
     /// polylines of (station, offset, z), drawn on their own layer instead
     /// of the symbol and the stick drawing; empty at level 1 (the symbol).
@@ -1126,6 +1142,11 @@ fn mark_of(s: &ohl_line::Structure, centre: &[Point], away: bool) -> Mark {
             .members
             .iter()
             .map(|m| m.iter().map(to_route).collect())
+            .collect(),
+        sticks_xy: s
+            .members
+            .iter()
+            .map(|m| m.iter().map(|p| [p[0], p[1]]).collect())
             .collect(),
         type_name: s.structure_type.as_ref().map(|t| match &s.extension {
             Some(e) => format!("{t} {e}"),

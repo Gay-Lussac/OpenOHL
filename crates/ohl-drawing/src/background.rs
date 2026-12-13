@@ -88,6 +88,8 @@ impl PartialEq for PlanPhoto {
 pub struct PlanText {
     /// Its insertion point: station, offset, m.
     pub at: [f64; 2],
+    /// The same point in project coordinates (x, y), m (the true plan's).
+    pub xy: [f64; 2],
     /// Letter height on the ground, m.
     pub height: f64,
     /// The text (its first line).
@@ -103,8 +105,14 @@ pub struct PlanDrawing {
     pub name: String,
     /// Its lines: runs of (station, offset), m, and their colour.
     pub lines: Vec<(Vec<[f64; 2]>, Color)>,
+    /// The same runs in project coordinates (x, y), m, one for each of
+    /// [`PlanDrawing::lines`]: what the true plan turns
+    /// ([`crate::template::PlanView::True`]).
+    pub lines_xy: Vec<Vec<[f64; 2]>>,
     /// Its points: (station, offset), colour.
     pub points: Vec<([f64; 2], Color)>,
+    /// The same points in project coordinates (x, y), m.
+    pub points_xy: Vec<[f64; 2]>,
     /// Its texts.
     pub texts: Vec<PlanText>,
 }
@@ -153,21 +161,25 @@ fn along(centre: &[Point], p: [f64; 2], tolerance: f64) -> ([f64; 2], bool) {
     ([s, o], (back[0] - p[0]).hypot(back[1] - p[1]) < tolerance)
 }
 
+/// A point of a drawing straightened: (station, offset) and (x, y), m.
+type Pair = ([f64; 2], [f64; 2]);
+
 /// The runs of polyline `points` (project coordinates) within
-/// `half_width` of `centre`, straightened: (station, offset).
+/// `half_width` of `centre`, straightened: each point (station, offset)
+/// and where it is (x, y).
 fn straighten(
     centre: &[Point],
     points: &[[f64; 2]],
     half_width: f64,
     bounds: ([f64; 2], [f64; 2]),
-) -> Vec<Vec<[f64; 2]>> {
+) -> Vec<Vec<Pair>> {
     let tolerance = 0.01 * half_width.max(1.0);
     let (lo, hi) = bounds;
-    let mut runs: Vec<Vec<[f64; 2]>> = Vec::new();
-    let mut run: Vec<[f64; 2]> = Vec::new();
-    // The last point straightened: (station, offset), beside.
-    let mut last: Option<([f64; 2], bool)> = None;
-    let flush = |run: &mut Vec<[f64; 2]>, runs: &mut Vec<Vec<[f64; 2]>>| {
+    let mut runs: Vec<Vec<Pair>> = Vec::new();
+    let mut run: Vec<Pair> = Vec::new();
+    // The last point straightened: (station, offset), beside, (x, y).
+    let mut last: Option<([f64; 2], bool, [f64; 2])> = None;
+    let flush = |run: &mut Vec<Pair>, runs: &mut Vec<Vec<Pair>>| {
         if run.len() >= 2 {
             runs.push(std::mem::take(run));
         } else {
@@ -195,7 +207,7 @@ fn straighten(
             let q = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
             let (so, beside) = along(centre, q, tolerance);
             let inside = beside && so[1].abs() <= half_width;
-            if let Some((prev, prev_beside)) = last {
+            if let Some((prev, prev_beside, prev_q)) = last {
                 let was_inside = prev_beside && prev[1].abs() <= half_width;
                 // A jump along the route (the inside of a bend): a break.
                 let jump = (so[0] - prev[0]).abs() > 4.0 * DENSIFY_M;
@@ -206,7 +218,10 @@ fn straighten(
                     let outside = if inside { prev[1] } else { so[1] };
                     let edge = half_width.copysign(outside);
                     let u = ((edge - prev[1]) / (so[1] - prev[1])).clamp(0.0, 1.0);
-                    let cross = [prev[0] + u * (so[0] - prev[0]), edge];
+                    let cross = (
+                        [prev[0] + u * (so[0] - prev[0]), edge],
+                        [0, 1].map(|i| prev_q[i] + u * (q[i] - prev_q[i])),
+                    );
                     if inside {
                         run.push(cross);
                     } else {
@@ -216,11 +231,11 @@ fn straighten(
                 }
             }
             if inside {
-                run.push(so);
+                run.push((so, q));
             } else {
                 flush(&mut run, &mut runs);
             }
-            last = Some((so, beside));
+            last = Some((so, beside, q));
         }
     }
     flush(&mut run, &mut runs);
@@ -269,7 +284,9 @@ impl RouteDrawing {
                 pts.push(pts[0]);
             }
             for run in straighten(centre, &pts, half_width, (lo, hi)) {
-                out.lines.push((run, color(l.color)));
+                let (along, xy): (Vec<_>, Vec<_>) = run.into_iter().unzip();
+                out.lines.push((along, color(l.color)));
+                out.lines_xy.push(xy);
             }
         }
         let tolerance = 0.01 * half_width.max(1.0);
@@ -283,6 +300,7 @@ impl RouteDrawing {
         for m in &drawing.points {
             if let Some(at) = near(m.at).filter(|_| !off(m.layer)) {
                 out.points.push((at, color(m.color)));
+                out.points_xy.push([m.at[0], m.at[1]]);
             }
         }
         for t in &drawing.texts {
@@ -293,6 +311,7 @@ impl RouteDrawing {
             if let Some(at) = near(t.at) {
                 out.texts.push(PlanText {
                     at,
+                    xy: [t.at[0], t.at[1]],
                     height: t.height,
                     text: text.to_owned(),
                     color: color(t.color),
@@ -473,8 +492,15 @@ pub(crate) fn drawing_items(d: &RouteDrawing, o: &Options, f: &Frame, rect: [f64
     let mut out = Vec::new();
     for drawing in d.background.iter().filter(|x| choice.takes(&x.name)) {
         let before = out.len();
-        for (line, color) in &drawing.lines {
-            let pts: Vec<[f64; 2]> = line.iter().map(paper).collect();
+        for (i, (line, color)) in drawing.lines.iter().enumerate() {
+            // The true plan: where the line is on the ground, turned.
+            let pts: Vec<[f64; 2]> = match &f.turn {
+                Some(t) => drawing
+                    .lines_xy
+                    .get(i)
+                    .map_or_else(Vec::new, |l| l.iter().map(|p| t.turn.paper(*p)).collect()),
+                None => line.iter().map(paper).collect(),
+            };
             let pen = if spec.own_colours {
                 Pen {
                     color: on_paper(*color),
@@ -494,8 +520,11 @@ pub(crate) fn drawing_items(d: &RouteDrawing, o: &Options, f: &Frame, rect: [f64
             }
         }
         if spec.points {
-            for (p, color) in &drawing.points {
-                let at = paper(p);
+            for (i, (p, color)) in drawing.points.iter().enumerate() {
+                let at = match (&f.turn, drawing.points_xy.get(i)) {
+                    (Some(t), Some(q)) => t.turn.paper(*q),
+                    _ => paper(p),
+                };
                 if crate::model::inside(at, rect) {
                     out.push(Item::Circle(Circle {
                         layer: Layer::BackgroundDrawings,
@@ -514,7 +543,10 @@ pub(crate) fn drawing_items(d: &RouteDrawing, o: &Options, f: &Frame, rect: [f64
         }
         if spec.texts {
             for t in &drawing.texts {
-                let at = paper(&t.at);
+                let at = match &f.turn {
+                    Some(turn) => turn.turn.paper(t.xy),
+                    None => paper(&t.at),
+                };
                 // At its size on the ground (along the sheet's scale),
                 // left out when too small to read.
                 let size = t.height * f.h;
@@ -574,8 +606,9 @@ pub(crate) fn photo_item(d: &RouteDrawing, o: &Options, f: &Frame, rect: [f64; 4
     );
     // A pixel on the ground, the finer of along and across.
     let metres_per_pixel = (rect[2] / w as f64) / f.h.max(f.plan_k);
-    // Each column's point on the axis and the normal to its right.
-    let columns: Vec<([f64; 2], [f64; 2])> = (0..w)
+    // Each column's point on the axis and the normal to its right (the
+    // true plan: none, each pixel taken back through the turn).
+    let columns: Vec<([f64; 2], [f64; 2])> = (0..if f.turn.is_some() { 0 } else { w })
         .map(|i| {
             let x = rect[0] + (i as f64 + 0.5) * rect[2] / w as f64;
             let s = f.s0 + (x - f.left) / f.h;
@@ -596,6 +629,13 @@ pub(crate) fn photo_item(d: &RouteDrawing, o: &Options, f: &Frame, rect: [f64; 4
         points.clear();
         for j in rows.clone() {
             let y = rect[1] + (j as f64 + 0.5) * rect[3] / h as f64;
+            if let Some(t) = &f.turn {
+                points.extend((0..w).map(|i| {
+                    t.turn
+                        .ground([rect[0] + (i as f64 + 0.5) * rect[2] / w as f64, y])
+                }));
+                continue;
+            }
             let offset = (y - f.plan_axis) / f.plan_k;
             points.extend(
                 columns

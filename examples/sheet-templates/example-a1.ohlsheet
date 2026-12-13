@@ -35,6 +35,7 @@ order = ["plan", "profile", "bands"]   # or ["profile", "bands", "plan"], or ["p
 gap = "8 mm"                  # between the panels
 plan_height = "auto"          # or at least "60 mm"
 beyond_match = "faded"        # "none" (default) or "faded": the next sheet faded
+plan_view = "straightened"    # or "true": the plan turned along each sheet's chord, not straightened
 axis_room = "34 mm"           # left of the panels: height and band labels
 station_labels = true         # station labels under the bands
 plan_title = "Plan view"      # the panels' titles (default "Plan", "Profile"; "" none)
