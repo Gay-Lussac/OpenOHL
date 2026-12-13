@@ -638,6 +638,8 @@ pub fn pick_of(model: &Model, case: usize, anchor: &Anchor) -> Option<Pick> {
             format!("alignment point {id}"),
         ),
         Anchor::Lidar { at, class } => plain(*at, format!("LiDAR point (class {class})")),
+        // A sheet annotation's point: on a drawing, not in the views.
+        Anchor::Plan { .. } | Anchor::Profile { .. } | Anchor::Paper { .. } => return None,
         Anchor::Point { at, what } => plain(
             *at,
             if what.is_empty() {
@@ -1496,6 +1498,7 @@ impl Measuring {
                 unit: r.unit.to_owned(),
                 case: m.case.clone(),
             }),
+            size: None,
         };
         self.actions.push((
             format!("kept {} {}", m.kind.name().to_lowercase(), m.label()),
@@ -1521,6 +1524,7 @@ impl Measuring {
             author: user.to_owned(),
             time,
             last: None,
+            size: None,
         };
         self.actions
             .push((format!("note on {}", n.what), ann.put()));
@@ -2872,6 +2876,7 @@ mod keep_tests {
                                 author: author.clone(),
                                 time: String::new(),
                                 last: None,
+                                size: None,
                             };
                             r.measuring.actions.push(("bench".into(), ann.put()));
                         }

@@ -2276,6 +2276,7 @@ fn annotations_are_kept_apart_and_go_with_their_object() {
         author: "ben".into(),
         time: String::new(),
         last: None,
+        size: None,
     };
     let free = Anchor::Point {
         at: [0.0, 0.0, 0.0],
@@ -2362,6 +2363,7 @@ fn a_viewer_keeps_notes_of_their_own() {
         author: author.into(),
         time: String::new(),
         last: None,
+        size: None,
     };
     let ids = |s: &Session| -> Vec<String> { s.annotations().into_iter().map(|x| x.id).collect() };
     s.apply("vic", note("vic-1", "vic", "look here").put())
@@ -2397,6 +2399,92 @@ fn a_viewer_keeps_notes_of_their_own() {
     assert_eq!(ids(&s), vec!["ben-1"]);
     s.undo("vic").unwrap();
     assert_eq!(ids(&s), vec!["vic-1", "ben-1"]);
+}
+
+/// Sheet annotations (roadmap O26 item 1): kept as annotations (one
+/// command, one undo, apart from the line), checked when put (shapes,
+/// points of one place, a text's text, sizes), left out of the
+/// measurements and notes, and deleted with their route's alignment.
+#[test]
+fn sheet_annotations_are_kept_checked_and_go_with_their_route() {
+    use crate::annotations::{Anchor, Annotation, AnnotationKind};
+    let (_, mut s) = project("sheet-annotations");
+    let before = s.check_state().unwrap().objects;
+    let sheet = |id: &str, tool: &str, anchors: Vec<Anchor>, text: &str| Annotation {
+        id: id.into(),
+        kind: AnnotationKind::Sheet,
+        tool: tool.into(),
+        anchors,
+        text: text.into(),
+        author: "ben".into(),
+        time: String::new(),
+        last: None,
+        size: Some(3.5),
+    };
+    let profile = |along: f64, height: f64| Anchor::Profile {
+        route: "main".into(),
+        along,
+        height,
+    };
+    let paper = |x: f64| Anchor::Paper {
+        route: "branch".into(),
+        along: 50.0,
+        at: [x, 20.0],
+    };
+    let arrow = sheet(
+        "ben-1",
+        "arrow",
+        vec![profile(120.0, 30.0), profile(150.0, 12.0)],
+        "check here",
+    );
+    s.apply("ben", arrow.put()).unwrap();
+    s.apply(
+        "ben",
+        sheet("ben-2", "text", vec![paper(30.0)], "Note 1").put(),
+    )
+    .unwrap();
+    // Apart from the line: its state unchanged; not a measurement.
+    assert_eq!(s.check_state().unwrap().objects, before);
+    assert!(s.annotations().is_empty());
+    let kept: Vec<String> = s.sheet_annotations().into_iter().map(|a| a.id).collect();
+    assert_eq!(kept, ["ben-1", "ben-2"]);
+    assert_eq!(s.sheet_annotations()[0], arrow);
+    // Refused: a shape unknown, points too few, of two places, a text
+    // without text, a size out of range, a sheet point on a note.
+    let refused = [
+        sheet("x", "circle", vec![profile(1.0, 1.0)], ""),
+        sheet("x", "line", vec![profile(1.0, 1.0)], ""),
+        sheet("x", "line", vec![profile(1.0, 1.0), paper(1.0)], ""),
+        sheet("x", "text", vec![paper(1.0)], " "),
+        Annotation {
+            size: Some(40.0),
+            ..sheet("x", "text", vec![paper(1.0)], "a")
+        },
+        Annotation {
+            kind: AnnotationKind::Note,
+            ..sheet("x", "text", vec![paper(1.0)], "a")
+        },
+    ];
+    for a in refused {
+        let e = s.apply("ben", a.put()).unwrap_err().to_string();
+        assert!(e.contains("annotation x"), "{e}");
+    }
+    assert_eq!(s.sheet_annotations().len(), 2);
+    // The branch's alignment deleted: its sheet text goes with it, in the
+    // same entry.
+    s.apply(
+        "ben",
+        Command::Delete {
+            kind: Kind::Alignment,
+            id: "branch".into(),
+            confirm: true,
+        },
+    )
+    .unwrap();
+    let kept: Vec<String> = s.sheet_annotations().into_iter().map(|a| a.id).collect();
+    assert_eq!(kept, ["ben-1"]);
+    s.undo("ben").unwrap();
+    assert_eq!(s.sheet_annotations().len(), 2);
 }
 
 /// Local winds (roadmap O15): a factor set on a run of spans is one

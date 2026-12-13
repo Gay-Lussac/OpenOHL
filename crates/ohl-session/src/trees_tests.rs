@@ -30,6 +30,7 @@ fn note(id: &str, x: f64) -> Command {
         author: "ana".into(),
         time: String::new(),
         last: None,
+        size: None,
     }
     .put()
 }
