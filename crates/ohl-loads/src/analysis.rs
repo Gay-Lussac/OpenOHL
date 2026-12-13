@@ -153,8 +153,40 @@ pub(crate) const POLE_ICE_PIECES: usize = 8;
 pub(crate) type Factored = (String, [f64; 3], [f64; 3]);
 
 /// A model's key: the type id and the extension it stands on (none: as
-/// written, also for an extension without a body or legs).
-type ModelKey = (String, Option<String>);
+/// written, also for an extension without a body or legs); a placed
+/// structure choosing its legs one by one ([`ohl_line::Structure::legs`]):
+/// [`legs_key`].
+pub(crate) type ModelKey = (String, Option<String>);
+
+/// The extension part of the model key of a structure on `extension` with
+/// each leg's own leg extension `legs` (not empty): the extension's name
+/// and the legs after a separator no name holds.
+fn legs_key(extension: Option<&str>, legs: &ohl_structures::LegChoice) -> String {
+    let legs: Vec<String> = legs.iter().map(|(l, n)| format!("{l}={n}")).collect();
+    format!("{}\u{1f}{}", extension.unwrap_or(""), legs.join("\u{1f}"))
+}
+
+/// The note of a structure choosing its legs `legs` checked on a model
+/// with the legs as the type draws them.
+fn legs_not_modelled(t: &StructureType, legs: &ohl_structures::LegChoice) -> String {
+    let legs: Vec<String> = legs.iter().map(|(l, n)| format!("{l} {n}")).collect();
+    format!(
+        "NOT ON THE SAFE SIDE: the legs chosen one by one ({}) are not in the model of \
+         type {} ({}): it is solved with its legs as the type draws them. Left out: the \
+         longer legs' members and the lower supports. Why it can be unsafe: a longer leg \
+         is a longer, more slender member in compression and moves the support reactions; \
+         its buckling and the footing forces may be larger than shown. What makes it safe: \
+         a model with its members in the type's own file (the legs are then modelled), or \
+         checking the longest leg by hand.",
+        legs.join(", "),
+        t.id,
+        if t.model.is_some() {
+            "a separate model file has no leg extensions"
+        } else {
+            "its model was read without the line"
+        }
+    )
+}
 
 /// The models and poles of the structure types, by type id (or why they
 /// could not be read).
@@ -225,7 +257,16 @@ impl Analyses {
     /// Reads the models and poles the types name (each file once), the
     /// members' sections from `sections` first; a type with members
     /// designed also with each extension that changes its model.
+    #[cfg(test)]
     pub fn load(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
+        let mut out = Self::load_models(types, sections);
+        out.wind = sections.wind.clone();
+        out.faces_and_plugins(types);
+        out
+    }
+
+    /// The types' models and poles, nothing else.
+    fn load_models(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
         #[cfg(test)]
         LOADS.with(|n| n.set(n.get() + 1));
         let mut out = Self::default();
@@ -257,7 +298,46 @@ impl Analyses {
                 out.poles.insert(t.id.clone(), pole);
             }
         }
+        out
+    }
+
+    /// The models and poles the types name, with the models of `line`'s structures that
+    /// choose their legs one by one (decided 2026-12-13): one per type,
+    /// extension and legs, read from the type's own file (a type whose
+    /// model is a separate file has none: its check says so). A line
+    /// without such structures reads exactly what was read before.
+    pub fn load_for(
+        types: &StructureLibrary,
+        sections: &SectionLibrary,
+        line: &ohl_line::Line,
+    ) -> Self {
+        let mut out = Self::load_models(types, sections);
+        for s in line.structures.iter().filter(|s| !s.legs.is_empty()) {
+            let Some(t) = s.structure_type.as_deref().and_then(|id| types.get(id)) else {
+                continue;
+            };
+            let Some(path) = types.path(&t.id) else {
+                continue;
+            };
+            if t.model.is_some() || !t.members_designed() {
+                continue;
+            }
+            let key = (
+                t.id.clone(),
+                Some(legs_key(s.extension.as_deref(), &s.legs)),
+            );
+            out.models.entry(key).or_insert_with(|| {
+                Model::load_placed(path, sections, None, s.extension.as_deref(), &s.legs)
+            });
+        }
         out.wind = sections.wind.clone();
+        out.faces_and_plugins(types);
+        out
+    }
+
+    /// The faces the wind factors need and the plugins of the models read.
+    fn faces_and_plugins(&mut self, types: &StructureLibrary) {
+        let out = self;
         if ohl_structures_fe::wind::needs_faces(out.wind.as_ref()) {
             // Once per model: the faces do not change with the case.
             for (key, model) in &out.models {
@@ -274,7 +354,6 @@ impl Analyses {
         // line's coupled solves, the reference state — caps a tension-only
         // member's compression by the plugin's own capacity.
         out.find_plugins_now(types);
-        out
     }
 
     /// Looks for the plugins the models' files name for their member check
@@ -304,7 +383,7 @@ impl Analyses {
     }
 
     /// Whether at least one model names a plugin for its member check
-    /// (found when the models were read, [`Analyses::load`]).
+    /// (found when the models were read, [`Analyses::load_for`]).
     pub fn find_plugins(&mut self, _types: &StructureLibrary) -> bool {
         self.models
             .values()
@@ -373,15 +452,56 @@ impl Analyses {
         &self,
         t: &StructureType,
         extension: Option<&str>,
-    ) -> Option<(&Result<Model, String>, bool)> {
+        legs: &ohl_structures::LegChoice,
+    ) -> Option<(&Result<Model, String>, bool, ModelKey)> {
+        let key = self.key_of(t, extension, legs);
+        // Standing on the extension's own body (its frame: not raised by
+        // its dz again), with or without legs chosen.
+        let extended = extension.is_some_and(|e| {
+            self.models
+                .contains_key(&(t.id.clone(), Some(e.to_owned())))
+        });
+        self.models.get(&key).map(|m| (m, extended, key))
+    }
+
+    /// The key of the model a structure of type `t` on `extension` with
+    /// legs `legs` is solved on: its own with legs chosen when read
+    /// ([`Analyses::load_for`]), else the extension's own when it changes
+    /// the model, else the type's.
+    fn key_of(
+        &self,
+        t: &StructureType,
+        extension: Option<&str>,
+        legs: &ohl_structures::LegChoice,
+    ) -> ModelKey {
+        if !legs.is_empty() {
+            let key = (t.id.clone(), Some(legs_key(extension, legs)));
+            if self.models.contains_key(&key) {
+                return key;
+            }
+        }
         let own = extension
             .filter(|e| {
                 self.models
                     .contains_key(&(t.id.clone(), Some((*e).to_owned())))
             })
             .map(str::to_owned);
-        let extended = own.is_some();
-        self.models.get(&(t.id.clone(), own)).map(|m| (m, extended))
+        (t.id.clone(), own)
+    }
+
+    /// Whether a structure choosing legs `legs` is solved on a model
+    /// without them (a type whose model is a separate file, or models read
+    /// without the line): NOT ON THE SAFE SIDE, said where it is checked.
+    pub(crate) fn legs_left_out(
+        &self,
+        t: &StructureType,
+        extension: Option<&str>,
+        legs: &ohl_structures::LegChoice,
+    ) -> bool {
+        !legs.is_empty()
+            && !self
+                .models
+                .contains_key(&(t.id.clone(), Some(legs_key(extension, legs))))
     }
 
     /// Why the plugin of the design code the model of `t` on `extension`
@@ -392,14 +512,9 @@ impl Analyses {
         &self,
         t: &StructureType,
         extension: Option<&str>,
+        legs: &ohl_structures::LegChoice,
     ) -> Option<&String> {
-        let own = extension
-            .filter(|e| {
-                self.models
-                    .contains_key(&(t.id.clone(), Some((*e).to_owned())))
-            })
-            .map(str::to_owned);
-        self.plugin_errors.get(&(t.id.clone(), own))
+        self.plugin_errors.get(&self.key_of(t, extension, legs))
     }
 
     /// The pole of type `id`, when it has one.
@@ -437,16 +552,10 @@ impl Analyses {
         notes: &mut Vec<String>,
     ) -> Option<Check> {
         let extension = placed.and_then(|s| s.extension.as_deref());
-        // Its own model when the extension changes it.
-        let key = (
-            t.id.clone(),
-            extension
-                .filter(|e| {
-                    self.models
-                        .contains_key(&(t.id.clone(), Some((*e).to_owned())))
-                })
-                .map(str::to_owned),
-        );
+        let no_legs = ohl_structures::LegChoice::new();
+        let legs = placed.map_or(&no_legs, |s| &s.legs);
+        // Its own model with its legs, or when the extension changes it.
+        let key = self.key_of(t, extension, legs);
         let model = match self.models.get(&key)? {
             Ok(m) => m,
             Err(e) => {
@@ -454,6 +563,12 @@ impl Analyses {
                 return None;
             }
         };
+        if self.legs_left_out(t, extension, legs) {
+            let n = legs_not_modelled(t, legs);
+            if !notes.contains(&n) {
+                notes.push(n);
+            }
+        }
         // The members are a plugin's to check: in the first pass of the
         // run only these structures are solved (and kept for the
         // plugin's one call).
@@ -1171,6 +1286,6 @@ impl Analyses {
 
 #[cfg(test)]
 thread_local! {
-    /// How often this thread read the models ([`Analyses::load`]).
+    /// How often this thread read the models ([`Analyses::load_for`]).
     pub(crate) static LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

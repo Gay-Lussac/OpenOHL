@@ -363,8 +363,9 @@ pub(crate) fn prepare_check_level_with(
         .iter()
         .map(|w| LoadCase::from_weather(&w.name))
         .collect();
-    let analyses = analyses
-        .unwrap_or_else(|| std::sync::Arc::new(crate::analysis::Analyses::load(types, sections)));
+    let analyses = analyses.unwrap_or_else(|| {
+        std::sync::Arc::new(crate::analysis::Analyses::load_for(types, sections, line))
+    });
     let setup = crate::flexibility::prepare_strung_with(
         &strung, library, types, weather, &cases, level, budget, done, cancel, analyses,
     );

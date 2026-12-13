@@ -113,10 +113,14 @@ pub const LINE_VALUES_FILE_FORMAT: &str = "ohl-structure-line-values";
 /// insulator's, 2026-11-14; 9: the placed structure's own links of its
 /// attachment points, 2026-11-15; 10: the calculation level of each
 /// case, 2026-11-16; 11: the placed structure's foot movements,
-/// 2026-11-16; older files are read too). The newest version read; a
+/// 2026-11-16; 12: the placed structure's legs chosen one by one,
+/// 2026-12-13; older files are read too). The newest version read; a
 /// file is written at the lowest its values need
 /// ([`PlacedValues::needed_version`]).
-pub const LINE_VALUES_FILE_VERSION: u32 = 11;
+pub const LINE_VALUES_FILE_VERSION: u32 = 12;
+/// The version before the legs chosen one by one (what a file without
+/// them is written as at most).
+pub const LINE_VALUES_FILE_VERSION_WITHOUT_LEGS: u32 = 11;
 /// The version before the foot movements (what a file without them is
 /// written as at most).
 pub const LINE_VALUES_FILE_VERSION_WITHOUT_FEET: u32 = 10;
@@ -435,9 +439,27 @@ pub struct PlacedValues {
     /// designed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feet: Option<PlacedFeet>,
+    /// The placed structure's legs chosen one by one (version 12,
+    /// 2026-12-13; leg `A`–`D` or a joint id → the name of a leg extension
+    /// of its type): said with the results; a run models them
+    /// ([`PlacedValues::legs_note`]).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub legs: std::collections::BTreeMap<String, String>,
 }
 
 impl PlacedValues {
+    /// The placed structure's legs chosen one by one in words ("leg A
+    /// +1.5, leg C +0.5"); none: none chosen.
+    pub fn legs_note(&self) -> Option<String> {
+        (!self.legs.is_empty()).then(|| {
+            self.legs
+                .iter()
+                .map(|(l, n)| format!("leg {l} {n}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+    }
+
     /// No values yet, saying why.
     pub fn pending(structure: &str, line: &str, structure_type: &str, note: &str) -> Self {
         Self {
@@ -456,6 +478,7 @@ impl PlacedValues {
             links: Vec::new(),
             levels: Vec::new(),
             feet: None,
+            legs: Default::default(),
         }
     }
 
@@ -478,8 +501,10 @@ impl PlacedValues {
             self.values.has_set_parts() || self.others.iter().any(|o| o.values.has_set_parts());
         let moments = !self.values.moments.is_empty()
             || self.others.iter().any(|o| !o.values.moments.is_empty());
-        if self.feet.is_some() {
+        if !self.legs.is_empty() {
             LINE_VALUES_FILE_VERSION
+        } else if self.feet.is_some() {
+            LINE_VALUES_FILE_VERSION_WITHOUT_LEGS
         } else if !self.levels.is_empty() {
             LINE_VALUES_FILE_VERSION_WITHOUT_FEET
         } else if !self.links.is_empty() {

@@ -94,6 +94,7 @@ use std::path::Path;
 pub(crate) use ohl_core::geometry::cross;
 use ohl_core::units::{Angle, Area, Density, Force, Length, SecondMoment, SectionModulus, Stress};
 use ohl_sections::SectionLibrary;
+use ohl_structures::LegChoice;
 use ohl_structures::bolts::BoltLibrary;
 use ohl_structures::structures::STRUCTURE_FILE_EXTENSION;
 use serde::Deserialize;
@@ -1490,7 +1491,7 @@ impl Model {
         bolts: &BoltLibrary,
         extension: Option<&str>,
     ) -> Result<Self, String> {
-        Self::from_structure_type_joints(text, library, bolts, extension, None)
+        Self::from_structure_type_joints(text, library, bolts, extension, &LegChoice::new(), None)
     }
 
     /// The model with the joint details always read, whatever the file's
@@ -1503,7 +1504,29 @@ impl Model {
         bolts: &BoltLibrary,
         extension: Option<&str>,
     ) -> Result<Self, String> {
-        Self::from_structure_type_joints(text, library, bolts, extension, Some(JointUse::Taken))
+        Self::from_structure_type_joints(
+            text,
+            library,
+            bolts,
+            extension,
+            &LegChoice::new(),
+            Some(JointUse::Taken),
+        )
+    }
+
+    /// The model of a placed structure: its type's file standing on its
+    /// extension `extension` with each leg's own leg extension `legs`
+    /// (decided 2026-12-13; [`ohl_structures::StructureType::extended_legs`]:
+    /// a chosen leg's support lower along its leg member, the attachments
+    /// where they were); empty `legs`: [`Model::from_structure_type_with_bolts`].
+    pub fn from_structure_type_placed(
+        text: &str,
+        library: &SectionLibrary,
+        bolts: &BoltLibrary,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Result<Self, String> {
+        Self::from_structure_type_joints(text, library, bolts, extension, legs, None)
     }
 
     fn from_structure_type_joints(
@@ -1511,20 +1534,25 @@ impl Model {
         library: &SectionLibrary,
         bolts: &BoltLibrary,
         extension: Option<&str>,
+        legs: &LegChoice,
         joints: Option<JointUse>,
     ) -> Result<Self, String> {
         let mut file: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
         let joints = joints.unwrap_or_else(|| JointUse::of(text, &file));
-        if let Some(name) = extension {
+        if extension.is_some() || !legs.is_empty() {
             use ohl_structures::LibraryItem;
             let t = ohl_structures::StructureType::parse(Path::new("structure.ohls"), text)
                 .map_err(|e| e.message)?;
-            let e = t
-                .extension(name)
-                .ok_or_else(|| format!("no extension \"{name}\""))?;
-            if e.changes_model() {
-                let x = t.extended(Some(name))?;
-                with_extension(&mut file, name, &x);
+            let e = match extension {
+                Some(name) => Some(
+                    t.extension(name)
+                        .ok_or_else(|| format!("no extension \"{name}\""))?,
+                ),
+                None => None,
+            };
+            if e.is_some_and(|e| e.changes_model()) || !legs.is_empty() {
+                let x = t.extended_legs(extension, legs)?;
+                with_extension(&mut file, extension, &x);
             }
         }
         Self::from_structure_table(file, library, bolts, joints)
@@ -1629,6 +1657,19 @@ impl Model {
         bolts: Option<&BoltLibrary>,
         extension: Option<&str>,
     ) -> Result<Self, String> {
+        Self::load_placed(path, library, bolts, extension, &LegChoice::new())
+    }
+
+    /// The same for a placed structure: each leg's own leg extension
+    /// `legs` too ([`Model::from_structure_type_placed`]; a model file has
+    /// no legs to choose: refused with some).
+    pub fn load_placed(
+        path: &Path,
+        library: &SectionLibrary,
+        bolts: Option<&BoltLibrary>,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         if ohl_core::files::has_extension(path, STRUCTURE_FILE_EXTENSION) {
             let beside;
@@ -1639,9 +1680,11 @@ impl Model {
                     &beside
                 }
             };
-            Self::from_structure_type_with_bolts(&text, library, bolts, extension)
+            Self::from_structure_type_placed(&text, library, bolts, extension, legs)
         } else if let Some(e) = extension {
             Err(format!("a model file has no extension \"{e}\""))
+        } else if !legs.is_empty() {
+            Err("a model file has no leg extensions to choose".to_owned())
         } else {
             Self::parse_with(&text, library)
         }
@@ -1914,13 +1957,13 @@ impl Model {
 /// the extension's own `node` and `member` tables added (all their
 /// fields), the supports of the joints standing on it dropped, the joints
 /// a leg lowers moved.
-fn with_extension(file: &mut toml::Table, name: &str, x: &ohl_structures::ExtendedBody) {
+fn with_extension(file: &mut toml::Table, name: Option<&str>, x: &ohl_structures::ExtendedBody) {
     let own = |key: &str| -> Vec<toml::Value> {
         file.get("extension")
             .and_then(toml::Value::as_array)
             .and_then(|a| {
                 a.iter()
-                    .find(|e| e.get("name").and_then(toml::Value::as_str) == Some(name))
+                    .find(|e| e.get("name").and_then(toml::Value::as_str) == name)
             })
             .and_then(|e| e.get(key))
             .and_then(toml::Value::as_array)

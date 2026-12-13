@@ -1011,6 +1011,10 @@ pub fn placed_values(
             levels
         },
         feet: placed_feet(line, structure),
+        legs: line
+            .structure(structure)
+            .map(|s| s.legs.clone())
+            .unwrap_or_default(),
         ..PlacedValues::pending(structure, line_name, &structure_type, "")
     }
     // Version 7 only with a set's part of a point's pulls among them.

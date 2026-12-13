@@ -336,3 +336,65 @@ fn the_search_along_a_line() {
         .is_err()
     );
 }
+
+/// A leg extension per leg (decided 2026-12-13): the type's set, a
+/// structure choosing legs B and C 1.5 m longer one by one. The line file
+/// carries the choice at version 29 (a line without one is written as
+/// before, byte for byte); the staking table's feet, the Legs tab and the
+/// stick drawing follow the legs chosen; the attachments do not move; a
+/// leg extension the type does not hold is refused, named.
+#[test]
+fn legs_chosen_one_by_one() {
+    let set = "\n[[leg_extension]]\nname = \"0\"\ndz = \"0 m\"\n\
+               [[leg_extension]]\nname = \"+1.5\"\ndz = \"1.5 m\"\n";
+    let mut lib = StructureLibrary::default();
+    let t = StructureType::parse(Path::new("t4.ohls"), &format!("{TOWER}{set}")).unwrap();
+    lib.insert(Path::new("t4.ohls"), t).unwrap();
+    let mut line = line_with("T4", 1.0, 0.0);
+    let plain = line.to_json();
+    assert!(!plain.contains("\"legs\": {"));
+    assert_eq!(Line::from_json(&plain).unwrap().to_json(), plain);
+    let insulators = ohl_structures::InsulatorLibrary::default();
+    let before = line.resolve(&lib, &insulators).unwrap();
+    line.structures[0].legs = [("B", "+1.5"), ("C", "+1.5"), ("A", "0")]
+        .into_iter()
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .collect();
+    let text = line.to_json();
+    assert!(text.contains("\"version\": 29,"), "{text}");
+    assert!(text.contains("\"legs\": {"), "{text}");
+    assert_eq!(Line::from_json(&text).unwrap(), line);
+    // Resolved: the stick's legs B and C reach 1.5 m lower, the points
+    // where they were.
+    let after = line.resolve(&lib, &insulators).unwrap();
+    let lowest = |l: &Line| {
+        l.structures[0]
+            .members
+            .iter()
+            .flatten()
+            .map(|p| p[2])
+            .fold(f64::INFINITY, f64::min)
+    };
+    assert!(near(lowest(&before), 51.0) && near(lowest(&after), 49.5));
+    assert_eq!(before.structures[0].points, after.structures[0].points);
+    // Ground rising 0.5 m per metre to the east (as above): with B and C
+    // 1.5 m longer every foot fits, as placed.
+    let slope = |x: f64, _: f64| Some(50.0 + 0.5 * (x - 100.0));
+    let l = legs(&line, &lib, &slope, LegOptions::default(), 1, &|_| {});
+    let b = l.legs.iter().find(|r| r.leg == "B").unwrap();
+    assert!(near(b.reveal.unwrap(), 0.65), "{b:?}");
+    assert_eq!(l.choice("S1").unwrap().verdict, Verdict::Keep);
+    let staked = ohl_line::staking::staking(&line, Some(&lib), &|x, y| slope(x, y));
+    let f = staked.feet.iter().find(|f| f.joint == "F2").unwrap();
+    assert!(near(f.position[2], 49.5), "{f:?}");
+    // Refused: a leg extension the type does not hold.
+    line.structures[0].legs.insert("D".into(), "+9".into());
+    let e = line.resolve(&lib, &insulators).unwrap_err().to_string();
+    assert!(
+        e.contains("S1") && e.contains("no leg extension \"+9\""),
+        "{e}"
+    );
+    // Without a type: refused.
+    line.structures[0].structure_type = None;
+    assert!(line.validate().is_err());
+}

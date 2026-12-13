@@ -879,7 +879,7 @@ pub fn solve_reference(
     // The models read once: the setup's, and the deflected bodies' below
     // (2026-11-29: before, read again for the bodies — the same models,
     // the same bodies bit for bit).
-    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    let analyses = std::sync::Arc::new(Analyses::load_for(types, sections, line));
     let level = crate::check_level::prepare_check_level_with(
         line,
         library,
@@ -1038,7 +1038,7 @@ pub fn solve_reference_each_section(
     let line = &*drawn;
     let started = Instant::now();
     let at = reference_level(line);
-    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    let analyses = std::sync::Arc::new(Analyses::load_for(types, sections, line));
     let level = crate::check_level::prepare_check_level_with(
         line,
         library,
@@ -1315,7 +1315,7 @@ pub fn reference_bodies(
     state: &ReferenceState,
     weather: &[WeatherCase],
 ) -> (BTreeMap<String, BodyDeflection>, Vec<String>) {
-    let analyses = Analyses::load(&types_moved(line, types, state), sections);
+    let analyses = Analyses::load_for(&types_moved(line, types, state), sections, line);
     if state.level == FEET_LEVEL {
         return bodies_of(line, types, &analyses, state, Bodies::Feet);
     }
@@ -1513,7 +1513,7 @@ pub fn solve_feet(
             let _ = needed.insert(path, t.clone());
         }
     }
-    let analyses = Analyses::load(&needed, sections);
+    let analyses = Analyses::load_for(&needed, sections, line);
     let budget = ohl_structures_fe::default_budget();
     let mut points = Vec::new();
     let mut rigid = Vec::new();
@@ -1641,12 +1641,12 @@ fn feet_moves(
         strung: [0.0; 3],
     };
     let extension = s.extension.as_deref();
-    if let Some((model, _)) = analyses.model_of(t, extension) {
+    if let Some((model, ..)) = analyses.model_of(t, extension, &s.legs) {
         let model = model
             .as_ref()
             .map_err(|e| format!("its model could not be read: {e}"))?;
         // Its design code's plugin not found: not solved (2026-11-18).
-        if let Some(e) = analyses.plugin_error_of(t, extension) {
+        if let Some(e) = analyses.plugin_error_of(t, extension, &s.legs) {
             return Err(e.clone());
         }
         let feet = crate::feet::on_model(model, Some(s))?.unwrap_or_default();

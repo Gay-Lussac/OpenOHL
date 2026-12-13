@@ -1243,6 +1243,19 @@ pub fn line_wind_recipes(
         .collect()
 }
 
+/// The status line of a placed structure `id` whose legs `legs` (in
+/// words) are chosen one by one in the line (decided 2026-12-13): the
+/// line's checks model them, a run here does not yet.
+pub fn legs_not_modelled_here(id: &str, legs: &str) -> String {
+    format!(
+        "Legs chosen one by one at {id}: {legs}. NOT ON THE SAFE SIDE here: the Results \
+         solve the type with its legs as drawn. Left out: the longer legs' members and \
+         their lower supports. Why it can be unsafe: a longer leg is a more slender member \
+         in compression and moves the support reactions. What makes it safe: the line's \
+         structure checks in OHL-Design model the legs chosen; check the longest leg there."
+    )
+}
+
 /// The date of `secs` since 1970 (UTC), as YYYY-MM-DD.
 fn date(secs: i64) -> String {
     // Days to the civil date (Howard Hinnant's algorithm).
@@ -1435,6 +1448,12 @@ impl LoadCasesTab {
                 ),
                 Tone::Info,
             ));
+        }
+        // The placed structure's legs chosen one by one (line-values
+        // version 12, decided 2026-12-13): the line's checks model them;
+        // a run here takes the type's legs as drawn (said).
+        if let Some(legs) = info.legs_note() {
+            out.push((legs_not_modelled_here(&id, &legs), Tone::Warn));
         }
         // What the line says is not sent or not checked (2026-11-14: a
         // library case that does not compute, cases of the groups not in
