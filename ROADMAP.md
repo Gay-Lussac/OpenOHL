@@ -1086,6 +1086,9 @@ entity in place of one per point).
 > named without a path beside the DXF; (4) the plan windows take the
 > Profile sheets window's DXF version, no row of their own; (5) the
 > white ground only under placed tables.
+> **Decision (2026-12-13):** "leave it as is for now a check is needed"
+> — R12 stays the default; R2010 is to be checked by the user in CAD
+> programs before anything changes.
 
 *Status (2026-12-13), part 6: item 5's true plan built, in active
 development (not approved yet)*
@@ -1439,6 +1442,28 @@ take the model's ground, built by the codes), the coded objects in the
    > point are those of the angle point (the projection onto the
    > alignment); a back-tangent station instead (recommended: only if
    > asked).
+   > **Decision (2026-12-13):** "ok" — (a) and (b) as recommended: a set
+   > of leg extensions on a structure type and a per-leg choice on the
+   > placed structure (a change of the line file, approved), with the
+   > solve and the structure model taking it; "Apply the extension
+   > chosen" from the Extensions tab, one undoable edit per structure,
+   > the structure checks then run again by the user. (c) the reveals'
+   > range stays the user's; (d) the longer guy in the analysis stays
+   > later; (e) the stations stay as they are.
+
+   *(a)+(b) built in part, in active development, not approved yet
+   (2026-12-13):* the type's set (`[[leg_extension]]`, structure file 40)
+   and each leg's choice on the placed structure (`legs`, line file 29,
+   OHL XML, line-values 12) ([structure library](docs/user-guide/structure-library.md#a-leg-extension-per-leg));
+   the stick drawing, the staking table's feet, the Legs tab, the
+   structure checks and flexible solves of OHL-Design take the legs
+   chosen; a separate `.ohlfe` model and OHL-Structure's Results say NOT
+   ON THE SAFE SIDE instead. *Still to build:* the Extensions tab
+   choosing each leg on its own from the type's set; **Apply the
+   extension chosen** (one undoable edit per structure; Properties
+   showing the legs); OHL-Structure's Results solving the placed
+   structure's legs; the 3D view's solid bodies with the legs chosen; an
+   editor of the set in OHL-Structure.
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
 > **Decision (2026-12-08):** "In some of the examples from [the
@@ -1527,7 +1552,8 @@ line, reading the line and the libraries included, under 0.01 s
 > line); structures matched by id, by place within a tolerance as the
 > fallback, said. *Answered: taken as recommended under the standing
 > go-ahead* — **Decision (2026-12-06):** "Unless it's very critical go
-> ahead with recommendations"; built in part 2.
+> ahead with recommendations"; built in part 2. **Decision
+> (2026-12-13):** "ok wit recommendation" — decided.
 
 > **Question (2026-12-13, part 1):** the parts of a structure type
 > are named from the parts library (no change of the `.ohls` format). A
@@ -1589,6 +1615,19 @@ sheet's structures).
 > part (to stores, to another structure, to scrap) is not kept.
 > **Recommended:** a small side table per structure and part in the
 > project (no core change), when an ERP connection needs it.
+
+Part 2's three questions answered: taken as recommended under the
+standing go-ahead — **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": (1) the project choice
+*Compared with* kept with the sheet fields, the status before each
+material list and as a column of the `parts` table; (2) a changed type's
+common parts dismantled and ordered (an option to re-use them later if
+asked); (3) a dismantled part's destination not kept until an ERP
+connection needs it.
+
+*Still to build:* (1) above — the project's *Compared with* on the
+sheets, the status before each material list and as a column of the
+`parts` table.
 
 ### O32. Units other than SI in the application
 Every view, table, report and export in US customary units on request
@@ -2217,6 +2256,8 @@ change.
 > of the first imported, withhold the other" as an action? Recommended:
 > no, reported only as decided; the selection's class change handles a
 > case the user has checked.
+> **Decision (2026-12-13):** "you can go ahead with recommendations" —
+> questions 15–19 as recommended.
 
 Questions (phase 2), answered: taken as recommended under the standing
 go-ahead — **Decision (2026-12-06):** "Unless it's very critical go

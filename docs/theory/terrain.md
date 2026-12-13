@@ -988,6 +988,17 @@ In this order:
   set the extension chosen on the structure in the line and run the
   structure checks again.
 
+**A leg extension per leg** (decided 2026-12-13; [the format](../user-guide/structure-library.md#a-leg-extension-per-leg)).
+A structure choosing its legs one by one from its type's set stands
+here with them: each chosen leg's foot lies lower along its leg member
+by the leg extension's \\( \Delta z \\), at
+\\( \mathbf{p} = \mathbf{p}_0 + \hat{\mathbf{d}}\,\Delta z / (-\hat d_z) \\)
+with \\( \hat{\mathbf{d}} \\) the leg member's unit direction downward
+(straight down without one), the same rule as an extension's own leg.
+Its reveal, the leg's line to the ground and the row *as placed* are
+taken there; the attachment points do not move. Choosing each leg on
+its own here is still to build.
+
 ### Guys
 
 A guy is a cable member of the type from a joint \\( A \\) (its
