@@ -52,10 +52,10 @@ change approved with it covers drawing the legs chosen in
 - **Not yet**: the internal clearances (`ohl_clearance::internal`, in
   OHL-Design and `ohl`) take the type's body with its own legs (a core
   change, asked); the set edited in OHL-Structure.
-- **Example data**: the example line's type-02 holds a set of leg
-  extensions (+0.1, +0.2, +0.5, +1.0 m, invented); the reference
-  fingerprint's pinned structures part is renewed for it (the example's
-  types changed, not the code).
+- **Example data unchanged**: the tests and the guide's pictures give
+  a copy of the example line's type-02 a set of leg extensions (+0.1,
+  +0.2, +0.5, +1.0 m, invented); the example's own file stays at its
+  version (other tests read it as an older file).
 
 ## 2026-12-13 (decided: the core changes asked, one page)
 

@@ -513,8 +513,4 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
 /// empty `leg_extensions` left out of their text, the part of before came
 /// out, checked): the types are hashed field by field, so a state stored
 /// before has another part and is solved again once (the safe side).
-/// Renewed again when the example line's type-02 was given a set of leg
-/// extensions (2026-12-13, O30.4): the example's types changed, not the
-/// code making the part (the part of the code before, on the example as
-/// it was, came out unchanged).
-const PINNED_BEFORE: &str = "1c425f69a2965ab862000f27afef6d10";
+const PINNED_BEFORE: &str = "86f15668b846db9910463706a10c97b4";

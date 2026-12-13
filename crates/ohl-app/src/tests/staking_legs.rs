@@ -11,9 +11,16 @@ use ohl_construction::legs::{LegOptions, Verdict};
 
 use super::*;
 
+/// The leg extensions any leg of the project's type-02 may take
+/// (invented lengths).
+const SET: &str = "[[leg_extension]]\nname = \"+0.1\"\ndz = \"0.1 m\"\n\n\
+    [[leg_extension]]\nname = \"+0.2\"\ndz = \"0.2 m\"\n\n\
+    [[leg_extension]]\nname = \"+0.5\"\ndz = \"0.5 m\"\n\n\
+    [[leg_extension]]\nname = \"+1.0\"\ndz = \"1 m\"\n\n[[node]]";
+
 /// The typed example as a project on the synthetic survey, its type-02
-/// towers (whose type has a set of leg extensions) on foundations 0.3 m
-/// high.
+/// given a set of leg extensions ([`SET`]) and its towers on foundations
+/// 0.3 m high.
 fn legs_project(name: &str) -> model::Model {
     let ex = root().join("examples/synthetic-line");
     let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
@@ -23,6 +30,18 @@ fn legs_project(name: &str) -> model::Model {
         let p = e.unwrap().path();
         std::fs::copy(&p, dir.join("Structures").join(p.file_name().unwrap())).unwrap();
     }
+    let t02 = dir.join("Structures/type-02.ohls");
+    let text = std::fs::read_to_string(&t02).unwrap();
+    assert!(
+        text.contains("version = 8\n"),
+        "the example's type-02 moved on"
+    );
+    std::fs::write(
+        &t02,
+        text.replacen("version = 8\n", "version = 40\n", 1)
+            .replacen("[[node]]", SET, 1),
+    )
+    .unwrap();
     let file = dir.join("p.ohl");
     let mut line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
     for s in &mut line.structures {

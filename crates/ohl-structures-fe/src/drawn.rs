@@ -1031,6 +1031,31 @@ mod tests {
         (types, sections)
     }
 
+    /// The example's types in a folder of their own, type-02 given a set
+    /// of leg extensions (+0.5 and +1.0 m, invented); the folder, to be
+    /// removed by the test.
+    fn example_with_a_set() -> (StructureLibrary, SectionLibrary, std::path::PathBuf) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ex = root.join("examples/synthetic-line/Structures");
+        let dir = std::env::temp_dir().join(format!("ohl-fe-legs-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        for e in std::fs::read_dir(&ex).unwrap() {
+            let p = e.unwrap().path();
+            std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
+        }
+        let text = std::fs::read_to_string(ex.join("type-02.ohls")).unwrap();
+        let set = "[[leg_extension]]\nname = \"+0.5\"\ndz = \"0.5 m\"\n\n\
+                   [[leg_extension]]\nname = \"+1.0\"\ndz = \"1 m\"\n\n[[node]]";
+        let text = text
+            .replacen("version = 8\n", "version = 40\n", 1)
+            .replacen("[[node]]", set, 1);
+        std::fs::write(dir.join("type-02.ohls"), text).unwrap();
+        let types = StructureLibrary::load_dir(&dir).unwrap();
+        let sections = SectionLibrary::load(&root.join("libraries/sections")).unwrap();
+        (types, sections, dir)
+    }
+
     /// A placed structure choosing its legs one by one (decided
     /// 2026-12-13): type-02 with leg A 1 m longer is drawn with the stick
     /// the line is resolved with for it — that leg's foot 1 m lower, every
@@ -1038,7 +1063,7 @@ mod tests {
     /// per combination, and none kept when no structure wants it any more.
     #[test]
     fn a_placed_structure_is_drawn_with_its_legs() {
-        let (types, sections) = example();
+        let (types, sections, dir) = example_with_a_set();
         let bodies = Bodies::load(&types, &sections);
         let t = types.get("type-02").unwrap();
         let legs: LegChoice = [("A".to_owned(), "+1.0".to_owned())].into();
@@ -1074,6 +1099,7 @@ mod tests {
         let none = with.with_legs(&types, &sections, []);
         assert!(none.has_legs_of([]));
         assert_eq!(none.get_placed("type-02", None, &legs), Some(plain));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

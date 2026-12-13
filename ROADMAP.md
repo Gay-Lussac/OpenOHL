@@ -1519,8 +1519,9 @@ take the model's ground, built by the codes), the coded objects in the
    the structure checks run again by the user; Properties shows a placed
    structure's legs and changes each from the set; OHL-Design's solid
    bodies and OHL-Structure's 3D view of a placed structure draw the legs
-   chosen, as its Results model them; the example line's type-02 holds a
-   set (invented lengths). A type without a set: the table as before, bit
+   chosen, as its Results model them; the tests and the guide's pictures
+   give a copy of the example line's type-02 a set (invented lengths; the
+   example's own file unchanged). A type without a set: the table as before, bit
    for bit and in the same time (3 000 towers: 4.5 s; with a set of four
    lengths 3 % longer).
    *Still to build:* an editor of the set in OHL-Structure (written in
