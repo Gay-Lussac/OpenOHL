@@ -8,6 +8,54 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: allowable spans and string swing in every condition in the spotting, O33 part 2)
+
+Roadmap O33: "insulator swing limits". **Decision (2026-12-06):** "Unless
+it's very critical go ahead with recommendations" — part 1's question (c)
+taken as recommended: "check the allowable wind and weight spans in every
+condition (the most unfavourable), in part 2". No core change: the
+spotting crate only (the window and `ohl spot` show its results). *Built
+(2026-12-13)* ([user guide](../user-guide/spotting.md#what-it-needs),
+[theory](../theory/spotting.md#allowable-spans-and-string-swing)):
+- **The weight span as the structure checks take it** (Method 1): the
+  wire's vertical load at the structure over its vertical load per metre.
+  With wind the wire lies in the plane through its chord that holds its
+  load; in that plane it is a catenary, and the vertical loads at its ends
+  follow in closed form (exact for one catenary between the lowest wire
+  points; tested against the wire integrated as a space curve). Before,
+  the design condition's weight span was the horizontal distance between
+  the low points — a little shorter than the wire between them. On the
+  example the proposal is unchanged; its smallest weight span reads
+  262.0 m (before 261.5 m).
+- **In every condition**: the dynamic programme keeps, per state, its
+  back span's part of the weight span in each condition of the run, so
+  each structure's largest weight span is checked against its type's
+  allowable one, its smallest against the type's least weight span and,
+  with uplift, against 0 — in the design condition and every case checked.
+  Uplift is no longer taken from one assumed condition (the largest
+  vertical parameter, the wind left out): each condition is computed.
+- **String swing**: each suspension string hanging alone at its wire
+  point (not a strain string, a post or a V-string's leg) with a swing
+  limit (`max_swing` or `max_swing_across`, its own or its insulator's;
+  the smaller) keeps its swing across the line within it in every
+  condition: the wire's wind on the wind span and a line angle's pull
+  (the wind from the outside: added, conservative) against the wire's
+  vertical load on the weight span, with half the string's own wind and
+  weight, as the line's solve loads a string. Strings without a limit are
+  not checked, said per type. NOT ON THE SAFE SIDE, said: the swing along
+  the line (the spans' own tensions) and other wires' strings are left to
+  the saved line's string checks.
+- **A stricter round** (part 1's rounds) now checks the cases of both
+  rounds' tensions instead of a mixed case of the smaller parameter and
+  the larger uplift parameter: the weight spans and swings need each
+  case's own loads.
+- Results: each structure's largest and smallest weight span with their
+  conditions, its largest swing for its limit; the lines *uplift checked
+  in every condition: smallest weight span … m at #… in …* and *string
+  swing across the line checked in every condition: largest …° of its …°
+  at #… in …*; the notes say the allowable spans and swings are checked in
+  these conditions only.
+
 ## 2026-12-13 (built: obstacles in plan in the spotting, O33 part 2)
 
 Roadmap O33: "clearance to obstacles (O28, LiDAR classes), not only under

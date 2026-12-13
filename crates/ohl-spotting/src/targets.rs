@@ -102,9 +102,9 @@ pub fn read_width(rp: &RouteProblem, rules: &[Rule], kv: Option<f64>) -> f64 {
         });
     }
     let params = p.params();
-    let mut swing = p.swing_bound(params.design, p.obstacles.design_cos);
+    let mut swing = p.swing_bound(params.design, p.design_cos);
     for c in &p.cases {
-        swing = swing.max(p.swing_bound(c.parameter, c.parameter / c.uplift_parameter));
+        swing = swing.max(p.swing_bound(c.parameter, c.parameter / c.vertical_parameter));
     }
     p.obstacles.half_width + reach + 2.0 * swing + 10.0
 }

@@ -103,9 +103,6 @@ pub struct Obstacles {
     pub targets: Vec<Obstacle>,
     /// The farthest wire from the centreline in plan of any candidate, m.
     pub half_width: f64,
-    /// The design condition's vertical share of the wire's load per metre
-    /// (\\( w_v / w \\): 1 without wind), for the wire's swing.
-    pub design_cos: f64,
     /// How far from the centreline the targets were read, m (0: not
     /// said).
     pub read_width: f64,
@@ -299,11 +296,11 @@ impl Problem {
     /// largest over the spans).
     fn condition(&self, p: &Params, c: Condition) -> (f64, f64) {
         match c {
-            Condition::Design => (p.design, self.obstacles.design_cos.clamp(0.0, 1.0)),
+            Condition::Design => (p.design, self.design_cos.clamp(0.0, 1.0)),
             Condition::Case(k) => self.cases.get(k).map_or((p.design, 1.0), |x| {
                 (
                     x.parameter,
-                    (x.parameter / x.uplift_parameter).clamp(0.0, 1.0),
+                    (x.parameter / x.vertical_parameter).clamp(0.0, 1.0),
                 )
             }),
         }
@@ -561,6 +558,7 @@ mod tests {
             cost,
             dead_end: id.starts_with("DE"),
             capacity: None,
+            swings: Vec::new(),
         }
     }
 
@@ -587,11 +585,12 @@ mod tests {
             clearance: 6.0,
             horizontal_tension: 18_000.0,
             weight: 15.0,
+            design_cos: 1.0,
+            wind_pressure: 0.0,
             cases: Vec::new(),
             uplift: false,
             obstacles: Obstacles {
                 half_width: 4.0,
-                design_cos: 1.0,
                 ..Default::default()
             },
             span_cost: 1.0,
@@ -774,7 +773,9 @@ mod tests {
                     .map(|k| crate::CheckCase {
                         name: format!("case {k}"),
                         parameter: 1500.0 - 100.0 * k as f64,
-                        uplift_parameter: 2500.0,
+                        vertical_parameter: 2500.0,
+                        vertical_load: 9.0,
+                        wind_pressure: 600.0,
                     })
                     .collect();
                 for r in &mut p.obstacles.rules {
