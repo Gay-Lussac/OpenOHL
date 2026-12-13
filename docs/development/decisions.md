@@ -8,6 +8,61 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: obstacles in plan in the spotting, O33 part 2)
+
+Roadmap O33: "clearance to obstacles (O28, LiDAR classes), not only under
+the centreline". **Decision (2026-12-06):** "Unless it's very critical go
+ahead with recommendations" — part 1's questions (a)–(d) taken as
+recommended: (a) uplift on by default; (b) dead-ends not checked for
+uplift, said; (c) the types' allowable wind and weight spans to be checked
+in every condition; (d) at most 4 rounds, with a time estimate before
+**Run** ("estimate before Run, progress during long runs", 2026-12-11).
+Kept from 2026-12-13: whenever uplift is checked the notes say NOT ON THE
+SAFE SIDE unless the line's coldest case is among the conditions. No core
+change: the spotting crate now reads the clearance rules (`ohl-clearance`)
+and the class scheme and survey codes (`ohl-lidar`). *Built (2026-12-13)*
+([user guide](../user-guide/spotting.md#what-it-needs),
+[theory](../theory/spotting.md#obstacles-in-plan)):
+- **The rule file's point rules, never a second copy**: Spot structures'
+  *Obstacles* (the project's first rule file with point rules by default:
+  the safe side) and `ohl spot --rules`; the targets are the coded survey
+  points of the rules' classes and the point cloud's (`--pointcloud`,
+  `--lidar`), read within the width the rules can reach. Classes and roles
+  by the class scheme, the rules' weather cases, distances by voltage (the
+  line's systems' largest, `--voltage`; none: a table's largest, said)
+  and altitude (never below the highest wire point) as the clearance
+  checks read them.
+- **In the wire's vertical plane, passed over**: each target projected on
+  the centreline (on every segment within reach), taken at the lowest wire
+  point's height; a vertical clearance a plateau the rule's vertical depth
+  wide; a radial one the 16-gon circumscribed about its circle, the radius
+  reduced by the target's distance from the farthest wire in plan
+  (\\( \sqrt{R^2 - e^2} \\)); the wires' swing in a windy condition added
+  to the reach. Conservative, said.
+- **Groups by condition**: the rules matching the same conditions of the
+  run share a wire of their smallest parameter (their largest sag).
+- **Fast without coarsening**: a requirement the ground clearance keeps
+  already is left out (a true bound; counted in the results), the rest in
+  a tree by station, a node skipped when the wire's lowest point over its
+  stations is above its highest requirement (exact for a convex wire).
+  Tested against every requirement and by dense sampling; the dynamic
+  programme against exhaustive search with obstacles.
+- **Said**: a rule of no condition of the run (NOT ON THE SAFE SIDE), a
+  rule's own calculation not used (NOT ON THE SAFE SIDE), the structures'
+  sites not checked against the obstacles (NOT ON THE SAFE SIDE), rules to
+  other lines not checked (NOT ON THE SAFE SIDE), a ground rule requiring
+  more than the ground clearance (NOT ON THE SAFE SIDE), screens not used,
+  no rule file (NOT ON THE SAFE SIDE: the ground only), and a reach of the
+  requirements beyond the width read (NOT ON THE SAFE SIDE). Coded survey
+  points no rule takes, and survey points turned off, said as the checks
+  say them.
+- `ohl spot --terrain` sorts the survey by the class scheme's survey codes
+  (O28), as `ohl line` does: with `--lidar-classes`, a coded point whose
+  class has no ground role leaves the terrain. Without a scheme with
+  survey codes, the terrain is as before.
+- Results: a column *obstacle m* (the least margin of the span ahead) and
+  the lines *obstacles: …* and *least margin to an obstacle …*.
+
 ## 2026-12-12 (built: the spotting in several weather cases with uplift, O33 part 1)
 
 Roadmap O33: "Several weather cases (clearance, uplift); … a report of

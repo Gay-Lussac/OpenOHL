@@ -1187,37 +1187,57 @@ KEPT); **uplift** of structures with a suspension string checked in
 every condition (on by default, `--no-uplift`), the coldest governing;
 what governed said under the results and by `ohl spot`.
 
-Left for part 2 (in this order):
-1. **Clearance to obstacles in plan**: the coded survey objects (O28)
-   and the LiDAR classes the rule file's point rules check, within the
-   line's width, by the same rules (`ohl-clearance`'s rules, required
-   distances, altitude, down to the ground, the rules' cases). Planned:
-   every target projected on the route and taken in the wire's vertical
-   plane (on the safe side across the line); a requirement profile per
-   group of rules with the same cases (vertical: a plateau at the
-   target's station, its vertical depth wide; radial: the circumscribed
-   polygon of the circle around it); each span checked against it by
-   branch and bound on a segment tree of the profile (the wire's least
-   height over an interval against the profile's greatest), so that
-   dense LiDAR stays fast; targets above the wire taken as passed over
-   (stricter, said); screens not used (a band in plan the placement
-   cannot change, said).
+*Part 2, piece 1 built (2026-12-13), in active development, not approved
+yet* ([theory](docs/theory/spotting.md#obstacles-in-plan)): **obstacles
+in plan** — Spot structures' *Obstacles* and `ohl spot --rules`
+(`--pointcloud`, `--lidar`, `--lidar-classes`, `--voltage`): the rule
+file's point rules kept by every span to the coded survey points and the
+point cloud's points of their classes, within the line's width and swing,
+in the wire's vertical plane (passed over; radial by a circumscribed
+16-gon), each rule in the conditions its cases match; requirements the
+ground clearance keeps left out (a true bound), the rest checked through a
+tree by station; what is left out said.
+
+Left for part 2 (in this order; the obstacles built above):
+1. **The types' allowable spans in every condition** (part 1 question c,
+   taken as recommended): the weight span of each structure in every
+   condition of the run (the dynamic programme keeping one low point per
+   condition, not only the design and uplift ones) against its type's
+   limits; the wind span is the same in every condition.
 2. **Insulator swing limits** of the types' strings (`max_swing`,
    `max_swing_across`; empty: not checked, said) in the wind cases,
    from each structure's wind and weight spans.
 3. **Required structures and positions**: points the user pins (with a
    type or not) kept besides every angle point.
 4. **A report of what governed** each span and structure (case,
-   obstacle and rule, swing, uplift) in the window and as `ohl spot
-   --report FILE`.
-5. Then: extra-cost zones (a price per structure within an area),
-   constraints from drawings (areas where none may stand, from a layer),
-   terrain slope at a site (a limit per type), tension sections broken
-   at dead-ends with their own tensions (the rounds iterate one section
-   now), the pole selector (the lightest class for each place) and the
-   choice of body and leg extensions (the per-leg extension needs the
-   line file: a core question already asked, not built). The time of a
-   run estimated before **Run**.
+   obstacle and rule, swing, uplift, allowable span) in the window and
+   as `ohl spot --report FILE`.
+5. **The time of a run estimated before Run** and progress with Stop
+   during it (part 1 question d): the states, the rounds and the
+   obstacles' reading.
+
+Left for part 3: extra-cost zones (a price per structure within an
+area); constraints from drawings (areas where none may stand, from a
+layer) and the structures' sites kept off the obstacles (said NOT ON THE
+SAFE SIDE now); terrain slope at a site (a limit per type); tension
+sections broken at dead-ends with their own tensions (the rounds iterate
+one section now); other lines' wires as targets (said NOT ON THE SAFE
+SIDE now); the pole selector (the lightest class for each place); the
+choice of body and leg extensions (the per-leg extension needs the line
+file: a core question already asked, not built).
+
+Questions (part 2), each with a recommendation:
+- (e) Spot structures' *Obstacles* takes the project's first rule file
+  with point rules by default; `ohl spot` reads obstacles only with
+  `--rules` (without: NOT ON THE SAFE SIDE, said). *Recommended: keep
+  (the window on the safe side by default; the command as it is asked).*
+- (f) A target above the wire is taken as passed over: a wire under a
+  bridge or a higher crossed line is refused though the checks accept
+  it. *Recommended: keep; later, a class role "passed under" for such
+  targets, with the clearance below them.*
+- (g) A rule's `exclude_near_ends` is not used (the whole span checked,
+  stricter). *Recommended: keep (cheap, on the safe side); use it if a
+  real route is refused near the clamps.*
 
 Questions (part 1), each with a recommendation:
 - (a) Uplift on by default in the window and `ohl spot` (the output

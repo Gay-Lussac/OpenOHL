@@ -45,7 +45,11 @@
 //! [`Budget`]: the run stops at its iteration or time limit, or when
 //! cancelled, and says why.
 
+pub mod obstacles;
 pub mod route;
+pub mod targets;
+
+pub use obstacles::{ObstacleHit, Obstacles};
 
 use std::time::Duration;
 
@@ -166,6 +170,10 @@ pub struct Problem {
     /// 0 in any condition, each by its [`CheckCase::uplift_parameter`]
     /// (the design condition by `horizontal_tension / weight`).
     pub uplift: bool,
+    /// Obstacles in plan: the targets of the clearance rules' point rules
+    /// kept by every span (roadmap O33 part 2; [`obstacles`]). Empty: the
+    /// ground only, as before.
+    pub obstacles: Obstacles,
     /// Cost of each span (stringing labour).
     pub span_cost: f64,
     /// Cost per metre of wire length of a span (all its wires).
@@ -204,6 +212,10 @@ pub struct SpanResult {
     pub clearance: f64,
     /// Station where it is, m.
     pub clearance_at: f64,
+    /// The least margin over the obstacles' requirements (none: no
+    /// obstacle within reach that the ground clearance does not keep
+    /// already).
+    pub obstacle: Option<ObstacleHit>,
 }
 
 /// A spotting result.
@@ -231,6 +243,13 @@ pub struct Spotting {
     pub stations: usize,
     /// States of the dynamic programme.
     pub states: u64,
+    /// Obstacle requirements checked span by span, and those the ground
+    /// clearance keeps already (left out: a true bound).
+    pub obstacle_requirements: (usize, usize),
+    /// The widest reach from the centreline in plan the obstacles'
+    /// requirements need, m (the line's half width, the wire's swing, the
+    /// rules' distances): targets must be read that far.
+    pub obstacle_reach: f64,
     /// Time taken.
     pub elapsed: Duration,
 }
@@ -278,12 +297,14 @@ struct SpanCheck {
     /// In the condition of the largest sag.
     clearance: f64,
     clearance_at: f64,
+    /// The least margin over the obstacles.
+    obstacle: Option<ObstacleHit>,
 }
 
 /// The catenary parameters of a run, m: the design condition's, the
 /// largest sag's and the uplift condition's.
 #[derive(Debug, Clone, Copy)]
-struct Params {
+pub(crate) struct Params {
     design: f64,
     sag: (f64, Condition),
     uplift: Option<(f64, Condition)>,
@@ -406,9 +427,11 @@ impl Problem {
     /// in every condition of `p`; `None` if the clearance falls below
     /// `stop_below` on the way (when given) or a catenary cannot be
     /// solved.
+    #[allow(clippy::too_many_arguments)]
     fn span(
         &self,
         p: &Params,
+        ix: &obstacles::Index,
         si: f64,
         zi: f64,
         sj: f64,
@@ -441,6 +464,11 @@ impl Problem {
             }
             k += 1;
         }
+        let obstacle =
+            Self::obstacle_margin(ix, si, zi, sj, zj, (&sol, c), stop_below.is_some()).ok()?;
+        if stop_below.is_some() && obstacle.is_some() {
+            return None;
+        }
         // The design condition's low point and length, and the uplift
         // condition's low point: the same catenary when the parameter is.
         let (low_d, wire_length) = if p.design == c {
@@ -461,6 +489,7 @@ impl Problem {
             wire_length,
             clearance: best.0,
             clearance_at: best.1,
+            obstacle,
         })
     }
 
@@ -551,6 +580,7 @@ impl Problem {
             return Err(format!("{:.1} m is in a forbidden zone", p.0));
         }
         let params = self.params();
+        let ix = self.obstacle_index(&params);
         let mut checks = Vec::new();
         for w in placement.windows(2) {
             let ((si, ki), (sj, kj)) = (w[0], w[1]);
@@ -564,6 +594,7 @@ impl Problem {
             let span = self
                 .span(
                     &params,
+                    &ix,
                     si,
                     self.ground_at(si) + ci.height,
                     sj,
@@ -575,6 +606,19 @@ impl Problem {
                 return Err(format!(
                     "span {si:.1}–{sj:.1} m: clearance {:.2} m at {:.1} m",
                     span.clearance, span.clearance_at
+                ));
+            }
+            if let Some(h) = span.obstacle.filter(|h| h.margin < -1e-9) {
+                let t = &self.obstacles.targets[h.target];
+                return Err(format!(
+                    "span {si:.1}–{sj:.1} m: {:.2} m short of rule {}'s {:.2} m to a class {} \
+                     target at {:.1} m (wire at {:.1} m)",
+                    -h.margin,
+                    self.obstacles.rules[t.rule].name,
+                    t.shape.distance(),
+                    t.class,
+                    t.station,
+                    h.at
                 ));
             }
             checks.push((length, span));
@@ -602,7 +646,10 @@ impl Problem {
                 ));
             }
         }
-        Ok(self.assemble(placement, &checks, angle, &params))
+        let mut out = self.assemble(placement, &checks, angle, &params);
+        out.obstacle_requirements = (ix.kept, ix.implied);
+        out.obstacle_reach = ix.reach;
+        Ok(out)
     }
 
     fn assemble(
@@ -635,6 +682,7 @@ impl Problem {
                 wire_length: c.wire_length,
                 clearance: c.clearance,
                 clearance_at: c.clearance_at,
+                obstacle: c.obstacle,
             })
             .collect();
         let structure_cost = placement
@@ -654,6 +702,8 @@ impl Problem {
             uplift: params.uplift.map(|u| u.1),
             stations: 0,
             states: 0,
+            obstacle_requirements: (0, 0),
+            obstacle_reach: 0.0,
             elapsed: Duration::ZERO,
         }
     }
@@ -685,6 +735,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     problem.check()?;
     let mut run = budget.start();
     let params = problem.params();
+    let ix = problem.obstacle_index(&params);
     let uplift = params.uplift.is_some();
     let st = problem.stations()?;
     let n = st.len();
@@ -744,9 +795,15 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
                 let mut best = (f64::INFINITY, (NONE, NONE), 0.0, 0.0);
                 for (ai, &(ci, limits)) in st[i].allowed.iter().enumerate() {
                     let zi = st[i].z + problem.candidates[ci].height;
-                    let Some(span) =
-                        problem.span(&params, st[i].s, zi, st[j].s, zj, Some(problem.clearance))
-                    else {
+                    let Some(span) = problem.span(
+                        &params,
+                        &ix,
+                        st[i].s,
+                        zi,
+                        st[j].s,
+                        zj,
+                        Some(problem.clearance),
+                    ) else {
                         continue;
                     };
                     let add = span_cost(&span);
@@ -814,7 +871,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     }
     if !end.0.is_finite() {
         return Err(SpotError::Infeasible(
-            "every chain of spans breaks the clearance, the span limits or the structures' \
+            "every chain of spans breaks the clearance, the obstacles' clearances, the span limits or the structures' \
              allowable spans (try a smaller step, longer spans, taller extensions or more types)"
                 .into(),
         ));
@@ -840,7 +897,7 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
             let zi = problem.ground_at(w[0].0) + ci.height;
             let zj = problem.ground_at(w[1].0) + cj.height;
             let c = problem
-                .span(&params, w[0].0, zi, w[1].0, zj, None)
+                .span(&params, &ix, w[0].0, zi, w[1].0, zj, None)
                 .expect("checked while solving");
             (w[1].0 - w[0].0, c)
         })
@@ -853,6 +910,8 @@ pub fn spot(problem: &Problem, budget: &Budget) -> Result<Spotting, SpotError> {
     let mut out = problem.assemble(&placement, &checks, angle, &params);
     out.stations = n;
     out.states = states;
+    out.obstacle_requirements = (ix.kept, ix.implied);
+    out.obstacle_reach = ix.reach;
     out.elapsed = run.elapsed();
     Ok(out)
 }

@@ -236,6 +236,28 @@ fn surveyed_example(_name: &str) -> model::Model {
     .unwrap()
 }
 
+/// [`surveyed_example`] with the example's class scheme: the survey's
+/// coded road a target of the obstacle rules next to the line.
+fn coded_example(_name: &str) -> model::Model {
+    let ex = root().join("examples/synthetic-line");
+    model::load(
+        Sources {
+            file: ex.join("synthetic-line-typed.ohl.json"),
+            library: Some(root().join("libraries/cables")),
+            structures: Some(ex.join("Structures")),
+            terrain: Some(ex.join("synthetic-survey.csv")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            class_scheme: Some(ex.join("survey-codes.ohlc")),
+            point_budget: 1000,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
 struct Shot {
     name: &'static str,
     title: Option<&'static str>,
@@ -297,6 +319,35 @@ const SHOTS: &[Shot] = &[
             let r = h.state_mut().ready().unwrap();
             assert!(
                 matches!(&r.spot.result, Some(Ok((_, run, _))) if run.kept),
+                "{:?}",
+                r.spot.result.as_ref().map(|x| x.as_ref().err())
+            );
+        },
+    },
+    Shot {
+        name: "spot-structures-obstacles",
+        title: Some("Spot structures"),
+        project: coded_example,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.spot.open(&r.model);
+                r.spot.rules_path =
+                    Some(root().join("examples/synthetic-line/spotting/obstacle-rules.ohlr"));
+                let ctx = h.ctx.clone();
+                let r = h.state_mut().ready().unwrap();
+                r.spot.start(&r.model, &ctx);
+            }
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().spot.running() {
+                assert!(t0.elapsed().as_secs() < 300, "no proposal in 300 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let r = h.state_mut().ready().unwrap();
+            assert!(
+                matches!(&r.spot.result, Some(Ok((rp, _, _)))
+                    if !rp.problem.obstacles.targets.is_empty()),
                 "{:?}",
                 r.spot.result.as_ref().map(|x| x.as_ref().err())
             );

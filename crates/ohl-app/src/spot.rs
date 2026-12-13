@@ -66,6 +66,11 @@ pub struct SpotWindow {
     pub(crate) max_span: f64,
     /// The cost file.
     pub cost_path: Option<PathBuf>,
+    /// The clearance rule file whose point rules' targets every span keeps
+    /// (obstacles in plan; none: not checked, said).
+    pub(crate) rules_path: Option<PathBuf>,
+    /// Whether the rule file was chosen (by default once, on opening).
+    rules_chosen: bool,
     running: Option<(CancelToken, Receiver<Answer>)>,
     /// The last answer.
     pub result: Option<Answer>,
@@ -89,6 +94,8 @@ impl Default for SpotWindow {
             step: 10.0,
             max_span: 0.0,
             cost_path: None,
+            rules_path: None,
+            rules_chosen: false,
             running: None,
             result: None,
             status: String::new(),
@@ -115,6 +122,12 @@ impl SpotWindow {
         }
         if self.cost_path.is_none() {
             self.cost_path = model.project_files("costs").into_iter().next();
+        }
+        // The project's first rule file with point rules (the safe side:
+        // the obstacles kept), chosen once.
+        if !self.rules_chosen {
+            self.rules_chosen = true;
+            self.rules_path = point_rule_files(model).into_iter().next();
         }
     }
 
@@ -194,6 +207,10 @@ impl SpotWindow {
         let line = model.line.clone();
         let cables = model.library.clone();
         let options = self.options(weather, cases);
+        let rules_path = self.rules_path.clone();
+        let survey = model.survey.clone();
+        let cloud = model.cloud.clone();
+        let scheme = model.scheme.clone();
         let token = CancelToken::new();
         let cancel = token.clone();
         let (tx, rx) = channel();
@@ -211,6 +228,17 @@ impl SpotWindow {
                     &cost,
                     &options,
                 )?;
+                if let Some(path) = &rules_path {
+                    add_obstacles(
+                        &mut rp,
+                        path,
+                        &line,
+                        survey.as_deref(),
+                        cloud.as_deref(),
+                        &scheme,
+                        &cancel,
+                    )?;
+                }
                 let run = ohl_spotting::route::spot_route(
                     &mut rp,
                     &cables,
@@ -450,6 +478,27 @@ impl SpotWindow {
                     " m",
                     "0: twice the largest allowable wind span of the types; 0 to 10 000 m",
                 );
+                let hint = "The clearance rule file whose point rules' targets every span keeps: \
+                            the coded survey points and the point cloud's points of their \
+                            classes, within the line's width, by each rule's distances and \
+                            weather cases (none: the ground only, said NOT ON THE SAFE SIDE)";
+                ui.label("Obstacles").on_hover_text(hint);
+                let name = |p: &PathBuf| {
+                    p.file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().into_owned())
+                };
+                egui::ComboBox::from_id_salt("spot-rules")
+                    .selected_text(self.rules_path.as_ref().map_or("— none —".into(), name))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.rules_path, None, "— none —");
+                        for p in point_rule_files(model) {
+                            let n = name(&p);
+                            ui.selectable_value(&mut self.rules_path, Some(p), n);
+                        }
+                    })
+                    .response
+                    .on_hover_text(hint);
+                ui.end_row();
                 ui.label("Cost file");
                 ui.horizontal(|ui| {
                     let name = self.cost_path.as_ref().map_or("— none —".into(), |p| {
@@ -526,6 +575,7 @@ impl SpotWindow {
                                     "angle °",
                                     "span m",
                                     "clearance m",
+                                    "obstacle m",
                                 ] {
                                     ui.strong(h);
                                 }
@@ -550,6 +600,16 @@ impl SpotWindow {
                                         span.map_or(String::new(), |x| {
                                             format!("{:.2}", x.clearance)
                                         }),
+                                    );
+                                    // The least margin over the obstacles'
+                                    // requirements (empty: none in reach).
+                                    ui.label(
+                                        span.and_then(|x| x.obstacle)
+                                            .map_or(String::new(), |h| format!("{:+.2}", h.margin)),
+                                    )
+                                    .on_hover_text(
+                                        "How far the wire passes above what the nearest \
+                                         obstacle's rule requires, m",
                                     );
                                     ui.end_row();
                                 }
@@ -585,4 +645,82 @@ impl SpotWindow {
             }
         }
     }
+}
+
+/// The project's clearance rule files holding point rules (those the
+/// obstacles in plan read).
+pub(crate) fn point_rule_files(model: &Model) -> Vec<PathBuf> {
+    crate::clearance::rule_files(model, None)
+        .into_iter()
+        .filter(|p| {
+            ohl_clearance::RuleSet::load(p).is_ok_and(|s| {
+                s.rules
+                    .iter()
+                    .any(|r| matches!(r.target, ohl_clearance::Target::Points { .. }))
+            })
+        })
+        .collect()
+}
+
+/// The obstacles of rule file `path` added to `rp`: the survey's coded
+/// points and the point cloud's of the point rules' classes, read within
+/// the width they can reach (Stop cancels the reading).
+fn add_obstacles(
+    rp: &mut RouteProblem,
+    path: &std::path::Path,
+    line: &ohl_line::Line,
+    survey: Option<&crate::model::Survey>,
+    cloud: Option<&str>,
+    scheme: &ohl_lidar::ClassScheme,
+    cancel: &CancelToken,
+) -> Result<(), String> {
+    let rules = ohl_clearance::RuleSet::load(path)?;
+    let kv = line.systems.iter().map(|s| s.voltage_kv).reduce(f64::max);
+    let wanted = ohl_spotting::targets::obstacle_classes(&rules.rules, scheme, kv);
+    let width = ohl_spotting::targets::read_width(rp, &rules.rules, kv);
+    let targets = survey.map_or(&[][..], |s| s.split.targets.as_slice());
+    let mut points: Vec<([f64; 3], u8)> = targets
+        .iter()
+        .filter(|t| wanted.contains(&t.class))
+        .map(|t| (t.xyz, t.class))
+        .collect();
+    let coded = points.len();
+    rp.notes
+        .extend(ohl_lidar::survey::unchecked_note(targets, &wanted));
+    rp.notes.extend(survey.and_then(|s| s.left_out_note()));
+    if let Some(spec) = cloud.filter(|_| !wanted.is_empty()) {
+        let source = ohl_pointcloud::open_source(spec)?;
+        let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
+        let corridor = ohl_lidar::Corridor::new(&[centre], width);
+        let budget = ohl_core::budget::Budget::new()
+            .time_limit(std::time::Duration::from_secs(600))
+            .cancel_token(cancel.clone());
+        source.visit(
+            Some(&corridor),
+            Some(&wanted),
+            &budget,
+            &mut |x, y, z, c| points.push(([x, y, z], c)),
+        )?;
+    }
+    rp.notes.push(format!(
+        "obstacles from {}: {coded} coded survey point(s) and {} point cloud point(s) of the \
+         point rules' classes within {width:.1} m of the centreline (voltage {})",
+        path.file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+        points.len() - coded,
+        kv.map_or(
+            "not given: a table's largest distance".to_owned(),
+            |v| format!("{v} kV")
+        )
+    ));
+    ohl_spotting::targets::add_obstacles(
+        rp,
+        &ohl_spotting::targets::ObstacleSource {
+            rules: &rules.rules,
+            scheme,
+            points: &points,
+            voltage_kv: kv,
+            read_width: width,
+        },
+    )
 }

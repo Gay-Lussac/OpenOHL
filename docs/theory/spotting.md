@@ -197,6 +197,149 @@ The allowable weight spans of the types (Method 1, [The
 problem](#the-problem)) are checked in the design condition, as before. A
 type's own least weight span (`min_weight_span`) is checked there too.
 
+## Obstacles in plan
+
+*Built, in active development (not approved yet).* With a clearance rule
+file chosen (*Obstacles*, `--rules`), every span keeps the **point
+rules** of that file to their targets as well as the ground clearance:
+the coded survey points of the rules' classes (a road raised by its
+vehicle height, a building, a crossed wire surveyed by hand: [Survey
+codes](../user-guide/lidar-points.md#survey-codes)) and the point cloud's
+points of those classes. The rules are read as the clearance checks read
+them — classes and roles by the class scheme, the weather cases a rule
+applies to, its distances by voltage and its increase with the altitude —
+never a second copy.
+
+**The targets in the wire's vertical plane.** Each target is projected on
+the route's centreline (on every segment of it within the width read: near
+an alignment point on both) and taken in the vertical plane over it at the
+height of the lowest wire point of the structures, all wires there. Let
+\\( e \\) be the target's horizontal distance from the farthest wire in
+plan: its offset from the centreline less the line's half width \\( b \\)
+(the farthest wire point of any candidate from its axis) and less the
+wire's swing \\( s \\) in the wind (below), never below 0.
+
+- A **vertical** clearance \\( V \\) (a target within the rule's vertical
+  band \\( B \\): \\( e \le B \\)): the wire at least \\( V \\) above the
+  target over the rule's **vertical depth** along the line, centred on it
+  — a plateau the wire must pass above, as the vertical clearance check
+  takes the wire at its lowest within that depth.
+- A **radial** clearance \\( R \\) (\\( e < R \\)): the wire outside the
+  circle of radius \\( r = \sqrt{R^2 - e^2} \\) around the target in that
+  plane — the distance in space is at least
+  \\( \sqrt{e^2 + d^2} \\) for a distance \\( d \\) in the plane, so
+  \\( d \ge r \\) keeps \\( R \\). The wire is kept above the upper half of
+  the regular 16-gon **circumscribed** about the circle (its sides touch
+  the circle; the wire above it is outside the circle).
+
+**Conservative — the vertical plane and the lowest wire.** A distance in
+the plane is never more than in space, and every wire is taken at the
+lowest wire point's height. *Exact:* each wire at its own place and height
+— the [vertical](../user-guide/vertical-clearances.md) and
+[radial](../user-guide/radial-clearances.md) clearance checks of the saved
+line.
+
+**Conservative — a target above the wire passed over.** The wire must pass
+**above** every target by the rule's distance; a wire well below a target
+(under a bridge, a higher crossed line) is not accepted, though the
+clearance checks would accept it. *Exact:* the checks of the saved line.
+
+**Conservative — the polygon.** Its corners stand out of the circle by at
+most \\( r (1/\cos(\pi/16) - 1) \approx 0.019\,r \\). *Exact:* the circle.
+
+**Conservative — the swing in the wind.** In a condition with wind the
+wires swing aside by at most \\( s = f \sin\varphi \\), with \\( f \\)
+the sag (from the chord) of the longest span at the steepest rise the
+route allows (its ground's range plus the candidates' range of wire
+heights) and \\( \varphi \\) the swing angle (from the condition's loads:
+\\( \cos\varphi = w_v / w \\), for a case not above its value over the
+spans). So targets that far farther aside are taken.
+
+**Conservative — no exclusion near the clamps.** A rule's
+`exclude_near_ends` is not used: the whole span is checked.
+
+**The conditions a rule is kept in.** A rule applies to the conditions of
+the run (the design condition and the cases checked) its weather cases
+match (none given: all). The rules with the same conditions form a group,
+whose wire is the catenary of the smallest parameter of those conditions —
+its largest sag, as for the ground ([Several weather
+cases](#several-weather-cases)).
+
+**NOT ON THE SAFE SIDE — a rule of no condition of the run.** *Left out:*
+its targets. *Why it can be unsafe:* in its own weather cases they can be
+nearer the wire than it allows. *What makes it safe:* one of its cases
+checked too (*Also checked in*, `--check-case`), or the saved line checked.
+**Said** in the notes with the rule's name and cases.
+
+**NOT ON THE SAFE SIDE — a rule's own calculation.** A rule that names its
+calculation (e.g. maximum sag after creep) is kept in the run's conditions
+at the design tension. *Why it can be unsafe:* the wire solved by the
+rule's calculation can hang lower. *What makes it safe:* the saved line
+checked. **Said.**
+
+**NOT ON THE SAFE SIDE — the structures' sites.** *Left out:* whether a
+structure stands on an obstacle — a structure can be proposed on a coded
+object or in a tree stand. *Why it can be unsafe:* it cannot be built
+there, or its own clearances differ from a span's. *What makes it safe:*
+the sites checked, or kept out (`--forbid`). **Said** whenever obstacles
+are kept.
+
+**Not used, said:** screens (a band in plan the placement cannot change;
+the vertical clearance window reports their points on a line), rules to
+other lines' wires (NOT ON THE SAFE SIDE: a crossing line is to be
+surveyed as a coded object of a point rule's class, or checked on the
+saved line), and the rule file's ground rules — the *Ground clearance*
+given is kept; a ground rule requiring more is said NOT ON THE SAFE SIDE
+with its distance. Without a rule file the notes say NOT ON THE SAFE SIDE:
+obstacles not checked.
+
+**The voltage.** Rules whose distance depends on the voltage take the
+line's nominal voltage — `--voltage`, else the largest of the line's
+systems. With none, a table's **largest** distance (*Conservative*, said);
+a formula with no largest is refused, asking for the voltage.
+
+**The altitude.** A rule's increase with the altitude is taken at the
+target's height or the highest wire point a structure can have (the
+route's highest ground plus the candidates' highest wire point), the
+higher — never below what is measured.
+
+**The width read.** The targets are read within the line's half width,
+the largest distance or band of a rule kept (at its altitude 200 m above
+the highest wire point), twice the swing estimated before spotting and
+10 m. After the run, the reach the requirements needed (with the run's
+own tensions) is compared with it: **NOT ON THE SAFE SIDE** if it is
+farther (*a target between is left out; read a wider corridor*).
+
+### Checking a span against many targets
+
+A span keeps a target's requirement where the wire is above every piece of
+it: a plateau, or the polygon's 7 sides between \\( \pm r \\). Wire minus a
+straight piece is convex (the catenary is), so its least value over the
+piece is where the wire's slope equals the piece's — the same exact test
+as for the ground ([The wire and the clearance](#the-wire-and-the-clearance)).
+
+Dense point clouds make many targets; two **true bounds** keep it fast,
+neither coarsening a result:
+
+1. **Kept by the ground clearance already.** A requirement whose top is no
+   higher than the lowest ground under it plus the ground clearance is
+   left out: every span keeps the ground clearance in a condition of no
+   less sag than the requirement's, so the wire is above it. Low
+   vegetation drops out this way. The results count them.
+2. **A tree by station.** The requirements left are held in a tree, each
+   node with the stations it covers and its highest requirement. A span
+   skips a node when the wire's lowest point over those stations is above
+   it — exact for a convex wire: its lowest point over an interval is at
+   its low point or at the interval's nearer end. The rest are checked
+   exactly; for the result, the least margin is searched with the best
+   found so far as the bar.
+
+Tests check this against every requirement (the same least margin to
+10⁻⁹ m, on random spans) and by sampling the wire densely: a span the tree
+keeps passes above every plateau and outside every circle. The dynamic
+programme with obstacles gives the least cost over every placement
+(exhaustive search on random profiles).
+
 ## The proposal as a line
 
 The placement found is written as a line: the route's centreline, the structures (typed, with their extension, turned to the route — the bisector at alignment points) and one section per attachment that every chosen type has, each **strung in still air at the design condition's temperature** \\( t \\) (its stringing condition). Solved as a line, every other weather case follows from that condition by the change of state ([Change of state](sagtension.md#change-of-state)), span by span with the real span lengths and the strings' swing ([Finite-element wire systems](wirefe.md#sections-sagging-and-clamping)).

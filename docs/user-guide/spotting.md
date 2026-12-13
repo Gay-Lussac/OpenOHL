@@ -13,6 +13,7 @@ How it works is in the [theory manual](../theory/spotting.md); the window, setti
 - **The wire**: a wire type and its **horizontal tension in the design (maximum sag) condition**. The design condition is still air at a temperature (the bare wire's own weight per metre), or one of the weather cases (its temperature, ice and wind: the wire's weight with its ice, and with wind their resultant). Each span is a catenary of that tension and load between the wire heights of its two structures.
 - **The clearance**: the smallest vertical distance from that wire to the ground.
 - **Weather cases checked too** (optional): the clearance is kept in each of them as well, each at the tension the spotted spans give it — strung to the design tension in the design condition. The case of the largest sag governs. **Uplift** (on by default): no structure with a suspension string may be pulled up (a weight span below 0) in the design condition or any case checked; the coldest case governs.
+- **Obstacles in plan** (optional, *built, in active development, not approved yet*): a clearance rule file (`.ohlr`) whose **point rules** every span keeps to their targets — the coded survey points of their classes (a road with its vehicle height, a building: [Survey codes](lidar-points.md#survey-codes)) and the point cloud's points of those classes — within the line's width, by each rule's vertical and radial distances, weather cases, voltage and altitude, as the clearance checks read them ([Obstacles in plan](../theory/spotting.md#obstacles-in-plan)). Without one, the notes say NOT ON THE SAFE SIDE: only the ground is kept.
 - **The step** between candidate stations, and optionally the longest and shortest span and zones where no structure may stand.
 
 Costs: the structures (from the cost file), each span's stringing labour (`labour.per_span`), and the wire (the catenary length of each span × the wire type's price and stringing per metre × the number of wires, by default the fewest attachments of a candidate type).
@@ -31,7 +32,11 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | Option | Default | Notes |
 |---|---|---|
 | `--route` | the first route | Route id (`ohl line FILE --stations` lists them). |
-| `--terrain` | | Survey points (CSV / XYZ). |
+| `--terrain` | | Survey points (CSV / XYZ). With `--lidar-classes`, a coded point whose class has no ground role leaves the terrain and is a target of `--rules` ([Survey codes](lidar-points.md#survey-codes)). |
+| `--rules FILE` | none (NOT ON THE SAFE SIDE, said) | Clearance rules (`.ohlr`): their point rules' targets kept by every span — obstacles in plan ([theory](../theory/spotting.md#obstacles-in-plan)). Screens, rules to other lines and ground rules are not used (said; a ground rule requiring more than `--clearance` is said NOT ON THE SAFE SIDE). |
+| `--lidar-classes FILE` | the point cloud's, else ASPRS LAS 1.4 | Class scheme (`.ohlc`): the survey codes' classes and the rules' roles. |
+| `--pointcloud SPEC`, `--lidar PATH` | none | The LiDAR points of the rules' classes, read along the route within the width the rules can reach (a project's cloud `FILE.ohl[#name]` or a COPC file; or LAS/LAZ tiles). Need `--rules`. |
+| `--voltage KV` | the largest of the line's systems | The nominal voltage for rules by voltage; none: a table's largest distance (said). |
 | `--types` | `Structures/` next to the line | Candidates: the types the cost file prices. |
 | `--insulators`, `--library` | shipped libraries | Insulator assemblies, wire library. |
 | `--cost` | | Unit costs. |
@@ -48,7 +53,7 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--seconds` | 300 | Stops after this long (and says so). |
 | `--out` | | Writes the proposal as a line file. |
 
-It prints one row per structure (station, type, extension, line angle, span ahead and its smallest clearance) and the costs, then what governed (with weather cases checked: the case of the largest sag; with uplift: the case it was checked in and the smallest weight span of a structure with a suspension string) and the notes:
+It prints one row per structure (station, type, extension, line angle, span ahead and its smallest clearance) and the costs, then what governed (with obstacles: the targets and requirements, and the least margin to an obstacle with its rule, class and place) (with weather cases checked: the case of the largest sag; with uplift: the case it was checked in and the smallest weight span of a structure with a suspension string) and the notes:
 
 ```
      #  station m  type         ext    angle°    span m   clear. m         cost
@@ -63,6 +68,8 @@ uplift checked in still air at 80 °C: smallest weight span 261.5 m at #3
 
 With `--weather examples/synthetic-line/weather-cases.ohlwc --check-case "glaze ice" --check-case "rime ice + wind" --check-case everyday` the clearance is kept in those three cases too. Here 80 °C still sags most: the proposal is the same, *clearance governed by still air at 80 °C (the largest sag of the 4 conditions)*, *uplift checked in everyday: smallest weight span 245.7 m at #3*. It took 2 rounds, 127 ms against 71 ms without the cases: each case's tension depends on the spans found ([Several weather cases](../theory/spotting.md#several-weather-cases)).
 
+With `--lidar-classes examples/synthetic-line/survey-codes.ohlc --rules examples/synthetic-line/spotting/obstacle-rules.ohlr` the survey's coded road (its points a vehicle 4.5 m above the road, class 11 with the role *road*) is a target of the example rule *Road* (9 m vertical, invented): structure 4 moves from 940 m to 1000 m, and the output says *obstacles: 6 target(s) of 2 point rule(s) (Road, Vegetation): 2 requirement(s) checked span by span, 0 kept by the ground clearance already* and *least margin to an obstacle 0.28 m in span 4–5: rule Road (9.00 m), class 11 at 1101.0 m, 0.1 m from the centreline*. Adding `--lidar examples/synthetic-line/synthetic-lidar.las` reads its vegetation too (1 576 points within 21.8 m of the centreline): 346 requirements checked span by span, 49 kept by the ground clearance already, and the last structure becomes another type. The run takes about as long as without obstacles (65 ms against 72 ms here; a million targets along 5 km: 92 ms against 51 ms, [theory](../theory/spotting.md#checking-a-span-against-many-targets)).
+
 The new line it writes: [The new line](#the-new-line).
 
 ## In the application
@@ -76,7 +83,7 @@ ask, as a new line file. **Spot structures: user guide ↗** opens this
 section. The window floats, or docks as a panel with 📌, like the check
 windows.
 
-![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
+![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), obstacles none (no rule file with point rules next to the example line), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
 
 *The window as it opens, on the example line with its invented cost file
 (`unit-costs.ohlcost`: no real prices).*
@@ -113,13 +120,16 @@ in the project); a change does not run it again — press **Run**.
 | **Ground clearance** | m | 7 | 0 – 100 | The smallest **vertical** distance from the wire to the ground anywhere in a span. Larger: shorter spans, taller extensions or more structures. The regulation's value is yours to give (none is offered). | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
 | **Step** | m | 10 | 0.1 – 1 000 (above 0; at most 1 000 000 stations on the route) | The distance between **candidate stations**, from the start of the route; the alignment points and the two ends are always candidates. Smaller: more places to stand (a placement at least as cheap), more time (the time grows with the square of the stations within a span). | [The problem](../theory/spotting.md#the-problem), [Cost](../theory/spotting.md#cost) |
 | **Longest span** | m | 0 | 0 – 10 000 | No span longer than this. 0: twice the largest allowable wind span of the candidate types (their first line angle), or 1 000 m where no type gives allowable spans. Shorter: more structures, quicker. | [The problem](../theory/spotting.md#the-problem) |
+| **Obstacles** | `.ohlr` | the project's first rule file with point rules | — none —, or one of the project's clearance rule files with point rules | The **point rules** whose targets every span keeps besides the ground clearance: the model's coded survey points of their classes and its point cloud's points of those classes, within the line's width (and the wire's swing aside in a windy condition), each rule in the conditions its weather cases match. A target needing more than the ground clearance gives longer structures, other places or more of them. — none —: the ground only, said **NOT ON THE SAFE SIDE**. The voltage of rules by voltage: the largest of the line's systems (none: a table's largest, said). **Time**: the point cloud's points along the route are read first (as a clearance check reads them); a requirement the ground clearance keeps already costs nothing, the others a little per span. | [Obstacles in plan](../theory/spotting.md#obstacles-in-plan) |
 | **Cost file** — **Choose…** | `.ohlcost` | the project's first cost file (next to a line file: the first there) | a [cost file](bom-and-cost.md#cost-files-ohlcost) | The prices: every structure type and extension with a supply price is a **candidate** (supply + foundation + erection), each span's stringing labour (`labour.per_span`), the wire's price and stringing per metre. A type without a price is not offered. | [The problem](../theory/spotting.md#the-problem) |
 | **Save as line file…** | `.ohl.json` | — | after a run | Writes the proposal as a new line ([below](#the-new-line)); to open, import or check it. Greyed out until a proposal is listed. | — |
 | **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). A run longer than 5 minutes or 500 million states stops and says so. | [Cost](../theory/spotting.md#cost) |
 
 Not offered in the window (the command line's only, [above](#from-the-command-line)):
 the shortest span (0 here), forbidden zones, the number of wires priced per
-metre (here the fewest attachments of a candidate type) and the time limit.
+metre (here the fewest attachments of a candidate type), the time limit and
+the nominal voltage of rules by voltage (here the largest of the line's
+systems).
 
 ### The results
 
@@ -133,13 +143,18 @@ The proposal, one row per structure from the start of the route:
 | **angle °** | ° | The line angle there (0 between alignment points). |
 | **span m** | m | The span ahead, horizontal (empty at the last structure). |
 | **clearance m** | m | The smallest vertical clearance of the span ahead: the least of the wire minus the ground over every piece of the profile ([how it is found](../theory/spotting.md#the-wire-and-the-clearance)). |
+| **obstacle m** | m | With obstacles: how far the wire of the span ahead passes above what its nearest obstacle's rule requires (+: kept; empty: no target within reach that the ground clearance does not keep already). |
 
 Under the table: the number of structures and the **total cost** with its
 parts (structures, spans, wire) in the cost file's currency; **what
 governed** — with weather cases checked, the case of the largest sag
 (*clearance governed by …*), and with uplift the case it was checked in and
 the smallest weight span of a structure with a suspension string (*uplift
-checked in …: smallest weight span … m at #…*); the candidate stations, the
+checked in …: smallest weight span … m at #…*); with obstacles, the targets
+and the requirements checked span by span or kept by the ground clearance
+already (*obstacles: … target(s) of … point rule(s) …*) and the least margin
+with its rule, class, station and distance from the centreline (*least
+margin to an obstacle …*); the candidate stations, the
 states the calculation went through, the rounds and its time; then the
 **notes** — what was assumed or left out: the **design condition** used
 (still air at its temperature, or the weather case with its ice and wind);
@@ -168,6 +183,10 @@ sag as the design condition, and run again.
 
 *A proposal with three weather cases checked too and uplift (invented prices): here 80 °C still sags most.*
 
+![The Spot structures window after a run on the example line with the example's class scheme and its obstacle rules (spotting/obstacle-rules.ohlr) chosen in Obstacles; five structures, the fourth moved to 1000 m by the coded road; the obstacle column gives each span's least margin above what its nearest obstacle requires; under the table the obstacles line (targets, requirements checked span by span and kept by the ground clearance) and the least margin to an obstacle with its rule, class, station and distance from the centreline; then the notes](../images/structures/spot-structures-obstacles.png)
+
+*Obstacles in plan: the survey's coded road kept 9 m below the wire (example rules and prices, invented).*
+
 What it refuses, said in the window: no ground (import survey data or a
 surface first), no structure types, no cost file, a route the terrain does
 not cover end to end, no priced type, no dead-end type among the candidates
@@ -189,7 +208,8 @@ It has the route (its centreline as free alignment points), the structures `T1`,
 
 ## Limits of this first version
 
+- Obstacles are taken in the wire's vertical plane over the centreline and passed over (a wire below a target is not accepted); the structures' own sites are not checked against them (said NOT ON THE SAFE SIDE).
 - The clearance is checked under the centreline, to the lowest wire, in the design condition and the cases checked (a catenary for each, no string swing; with wind, the swung wire's whole sag taken as vertical, not moved aside); conductors aside of the centreline over sloping ground across the line are not checked — check the proposal with the clearance checks in all its weather cases.
 - One tension section for the whole route (no tension sections broken at dead-ends; the cases' tensions over all the spotted spans).
 - The allowable weight spans are checked in the design condition; uplift in every condition (the coldest governs).
-- No crossing constraints (roads, other lines) besides forbidden zones.
+- Other lines' wires are not checked (survey a crossing line as coded points of a point rule's class); no constraints from drawings yet besides forbidden zones.

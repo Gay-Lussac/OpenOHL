@@ -60,6 +60,7 @@ fn flat(length: f64, candidates: Vec<Candidate>) -> Problem {
         weight: 15.0,
         cases: Vec::new(),
         uplift: false,
+        obstacles: Default::default(),
         span_cost: 0.0,
         wire_cost_per_m: 0.0,
     }
@@ -242,6 +243,7 @@ fn matches_exhaustive_search_on_hilly_ground() {
             weight: 15.0,
             cases: Vec::new(),
             uplift: false,
+            obstacles: Default::default(),
             span_cost: 1.0,
             wire_cost_per_m: 0.001,
         };
@@ -325,6 +327,7 @@ fn timing_of_a_long_route() {
         weight: 16.0,
         cases: Vec::new(),
         uplift: false,
+        obstacles: Default::default(),
         span_cost: 3.0,
         wire_cost_per_m: 0.01,
     };
@@ -803,6 +806,7 @@ fn matches_exhaustive_search_with_cases_and_uplift() {
             weight: 15.0,
             cases: vec![case("hot", 1000.0, 1000.0), case("cold", 1500.0, 4000.0)],
             uplift: true,
+            obstacles: Default::default(),
             span_cost: 1.0,
             wire_cost_per_m: 0.001,
         };
@@ -971,5 +975,139 @@ fn several_weather_cases_on_the_synthetic_route() {
     assert_eq!(
         run1.result.structures,
         spot(&rp1.problem, &default_budget()).unwrap().structures
+    );
+}
+
+/// Obstacles in plan (roadmap O33 part 2) on the synthetic main route: the
+/// survey's coded road (a vehicle 4.5 m above it, class 11 with the role
+/// "road") is a target of a point rule on that role, read by the rule
+/// file as the clearance checks read it; the proposal keeps the rule's
+/// distance above it (checked again here by sampling), the results say
+/// the least margin, and a rule of no condition of the run is said NOT ON
+/// THE SAFE SIDE.
+#[test]
+fn coded_survey_objects_are_kept_by_the_spans() {
+    use std::path::Path;
+    let (line, _, types, insulators, cables, cost) = synthetic_example();
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+    let scheme = ohl_lidar::ClassScheme::load(&ex.join("survey-codes.ohlc")).unwrap();
+    let text = std::fs::read_to_string(ex.join("synthetic-survey.csv")).unwrap();
+    let points = ohl_terrain::read_points(&text).unwrap();
+    let split = ohl_lidar::survey::split(&points, &scheme, "ground");
+    let terrain = ohl_terrain::Terrain::from_points(&split.ground, None).unwrap();
+    let found: Vec<([f64; 3], u8)> = split.targets.iter().map(|t| (t.xyz, t.class)).collect();
+    assert!(!found.is_empty());
+    let rules = ohl_clearance::RuleSet::parse(
+        r#"
+format = "ohl-clearance-rules"
+version = 1
+name = "spotting test"
+
+[[rule]]
+name = "Road"
+target = "points"
+roles = ["road"]
+vertical = "9 m"
+
+[[rule]]
+name = "Iced vegetation"
+target = "points"
+roles = ["vegetation"]
+radial = "4 m"
+cases = ["glaze ice"]
+"#,
+    )
+    .unwrap();
+    let options = route::RouteOptions {
+        route: line.alignment_views()[0].id.clone(),
+        cable: line.sections[0].cable.clone(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: Vec::new(),
+        uplift: true,
+        clearance: 7.0,
+        step: 10.0,
+        max_span: None,
+        min_span: 0.0,
+        forbidden: Vec::new(),
+        conductors: None,
+    };
+    let limit = Duration::from_secs(60);
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    let plain = route::spot_route(&mut rp.clone(), &cables, &options, limit, None)
+        .unwrap()
+        .result;
+    let width = targets::read_width(&rp, &rules.rules, None);
+    targets::add_obstacles(
+        &mut rp,
+        &targets::ObstacleSource {
+            rules: &rules.rules,
+            scheme: &scheme,
+            points: &found,
+            voltage_kv: None,
+            read_width: width,
+        },
+    )
+    .unwrap();
+    assert_eq!(rp.problem.obstacles.rules.len(), 1, "{:?}", rp.notes);
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE: point rule \"Iced vegetation\"")),
+        "{:?}",
+        rp.notes
+    );
+    let o = rp.problem.obstacles.clone();
+    assert!(!o.targets.is_empty() && o.targets.iter().all(|t| t.offset <= width));
+    let run = route::spot_route(&mut rp, &cables, &options, limit, None).unwrap();
+    let r = &run.result;
+    assert!(r.obstacle_requirements.0 > 0, "{r:?}");
+    let summary = route::conditions_summary(&rp, r);
+    assert!(
+        summary
+            .iter()
+            .any(|l| l.starts_with("least margin to an obstacle")),
+        "{summary:?}"
+    );
+    // Every road target on the line keeps 9 m to the wire, sampled.
+    let wire = |k: usize, s: f64| {
+        let (a, b) = (&r.structures[k], &r.structures[k + 1]);
+        let za = a.ground + rp.problem.candidates[a.candidate].height;
+        let zb = b.ground + rp.problem.candidates[b.candidate].height;
+        let sol = Problem::catenary(
+            rp.problem.horizontal_tension / rp.problem.weight,
+            b.station - a.station,
+            zb - za,
+        )
+        .unwrap();
+        za + sol.elevation(Length::from_si(s - a.station)).si()
+    };
+    let mut checked = 0;
+    for t in o.targets.iter().filter(|t| t.offset <= o.half_width) {
+        let k = r
+            .structures
+            .windows(2)
+            .position(|w| w[0].station <= t.station && t.station <= w[1].station)
+            .unwrap();
+        assert!(wire(k, t.station) - t.z >= 9.0 - 1e-6, "{t:?}");
+        checked += 1;
+    }
+    assert!(checked > 0);
+    // The road needs more than the ground clearance: never cheaper.
+    assert!(
+        r.total >= plain.total - 1e-9,
+        "{} vs {}",
+        r.total,
+        plain.total
     );
 }
