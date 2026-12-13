@@ -2780,6 +2780,12 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 lidar_classes: sheet_lidar_classes.clone(),
                 annotations,
                 tables,
+                // The structures' material lists in their text blocks,
+                // when the template shows them (roadmap O26 item 4).
+                materials: template
+                    .structure_materials
+                    .show
+                    .then(|| std::sync::Arc::new(ohl_reports::sheet_tables::materials(&line))),
                 ..Default::default()
             }
             .with_template(template.clone());

@@ -19,7 +19,8 @@
 //!   ([`crate::heights::heights`], above the ground when there is one).
 //!
 //! The same code makes them for the desktop application and for `ohl
-//! drawing`.
+//! drawing`, and the structures' material lists in their text blocks
+//! (roadmap O26 item 4, [`materials`]).
 
 use ohl_document::{Column, Table};
 use ohl_drawing::annotation::Source;
@@ -144,6 +145,51 @@ pub fn bom(line: &Line) -> SheetTable {
         // A string not found is said, as the line's bill says it.
         out_of_date: (!notes.is_empty()).then(|| notes.join("; ")),
     }
+}
+
+/// The material list of each structure of `line` (as saved) for its text
+/// block on the sheets ([`ohl_drawing::materials`]): its type and
+/// extension and its insulator assemblies, each with the wire points it
+/// holds — what the bill of materials counts for it; a section point
+/// whose wire point it does not have said.
+///
+/// Expected cost: as [`ohl_bom::structure_parts`], linear in the
+/// sections' points and the structures' strings (no solve).
+pub fn materials(line: &Line) -> ohl_drawing::materials::Materials {
+    use ohl_drawing::materials::{Assembly, StructureMaterials};
+    let mut notes = Vec::new();
+    ohl_bom::structure_parts(line, &mut notes)
+        .into_iter()
+        .map(|p| {
+            let assemblies = p
+                .insulators
+                .iter()
+                .map(|i| Assembly {
+                    name: i.id.clone(),
+                    count: i.count,
+                    wires: p.holding.get(&i.id).cloned().unwrap_or_default(),
+                })
+                .collect();
+            let problems = if p.missing.is_empty() {
+                Vec::new()
+            } else {
+                vec![format!(
+                    "set{} {}: no wire point, strings not counted",
+                    if p.missing.len() == 1 { "" } else { "s" },
+                    p.missing.join(", ")
+                )]
+            };
+            (
+                p.structure,
+                StructureMaterials {
+                    structure_type: p.structure_type,
+                    extension: p.extension,
+                    assemblies,
+                    problems,
+                },
+            )
+        })
+        .collect()
 }
 
 /// The heights of the structures (above `ground`, else their bases).
@@ -542,6 +588,40 @@ mod tests {
         assert_eq!(offered, ["bom", "heights", "report:r1"]);
         drop(s);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The material lists: one per structure of the line, each assembly
+    /// counted as the bill counts it, with the wire points it holds.
+    #[test]
+    fn material_lists_of_the_line() {
+        let line = Line::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+        )
+        .unwrap();
+        let m = materials(&line);
+        assert_eq!(m.len(), line.structures.len());
+        let bom = bom(&line);
+        let strung: usize = m
+            .values()
+            .flat_map(|x| &x.assemblies)
+            .map(|a| a.count)
+            .sum();
+        let counted: usize = bom
+            .table
+            .rows
+            .iter()
+            .filter(|(r, _)| r[0] == "insulator assembly")
+            .map(|(r, _)| r[2].parse::<usize>().unwrap())
+            .sum();
+        assert_eq!(strung, counted);
+        assert!(strung > 0);
+        assert!(
+            m.values()
+                .flat_map(|x| &x.assemblies)
+                .all(|a| !a.wires.is_empty())
+        );
+        assert!(m.values().all(|x| x.problems.is_empty()));
     }
 
     #[test]

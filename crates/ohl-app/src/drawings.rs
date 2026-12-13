@@ -1503,6 +1503,11 @@ impl Input {
             ..Default::default()
         }
         .with_template(template);
+        // The structures' material lists (roadmap O26 item 4), from the
+        // line as saved, when the template shows them.
+        if options.template.structure_materials.show {
+            options.materials = Some(Arc::new(ohl_reports::sheet_tables::materials(&model.line)));
+        }
         // The LiDAR points loaded (the project's point budget), of the
         // classes drawn: each route keeps those within its corridor.
         let lidar = if options.draws_lidar() {

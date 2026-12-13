@@ -589,6 +589,52 @@ without PNG both took 0.12–0.13 s. Reading the two sources took 0.3 ms.
 The Sheet preview draws a sheet the same way (its image), so a sheet
 with a long table takes a few hundredths of a second longer to show.
 
+## Material lists over the structures
+
+*Built, in active development (not approved yet).* **A material list per
+structure** in its text block: over each structure's name and station in the
+profile, what the [bill of materials](bom-and-cost.md) counts for it —
+its type and extension, and its insulator assemblies, counted. The template
+turns them on and chooses what they list
+([`[structure_materials]`](sheet-templates.md#material-lists-over-the-structures)):
+
+| Form | Lists |
+|---|---|
+| `short` (default) | the type and extension (`DA 400 +3`), each assembly counted (`3 × I-123`) |
+| `full` | as short, each assembly with the wire points it holds (`3 × I-123: L1 L2 L3`) |
+
+![Part of sheet 1 of the example line with the material lists on: over each structure's name and station, its type and its insulator assemblies counted](../images/plans/sheet-material-lists.png)
+
+*Part of sheet 1 of the example line with `[structure_materials] show = true`
+(short form).*
+
+- **From the line as saved**, each time the sheets are drawn (the preview, the
+  export, `ohl drawing` — a line file too): what the bill counts, structure by
+  structure. Wire lengths, hardware and spans are counted per section, not per
+  structure: they are not in the lists (the line's bill has them).
+- **Never an empty list printed silently**: a structure without a type says
+  *type not known*; a section point whose wire point the structure does not have
+  says *set n: no wire point, strings not counted*; a structure drawn that is not
+  on the line drawn says *parts not known*. Each is said in the sheet's warnings
+  too (*material list of T5: …*). Template on but the lists not made: said.
+- **Room**: the profile keeps room for the longest list over the tops, as for
+  the names (the heights a sheet needs grow: a stepped datum or tops cut may come
+  sooner, said as before). A list goes centred over its name; when it would lie
+  over a neighbour's list or name, beside its mast on the right, else on the
+  left; when none is clear it is drawn centred and said: *material lists of T3,
+  T4 lie over another text in the profile* — a larger horizontal scale, a
+  smaller text (`size`) or the short form.
+- Drawn on the layer `OHL_MATERIALS`, in every output, on the sheets and on one
+  continuous drawing; not for the other versions of the line drawn.
+- The time they take: see [below](#the-time-material-lists-take).
+
+### The time material lists take
+
+Measured on the example line (`synthetic-line-typed.ohl.json`, A3 at 1:1000,
+PDF, SVG, DXF and PNG, 7 sheets, `ohl drawing`, release build, three runs each
+after a first one): the whole sheet set 1.12 s with the built-in template,
+1.13 s with `[structure_materials] show = true` (+0.01 s).
+
 ## The files
 
 For route `R` (`R-profile…` with the profile alone; a **Name** in place of

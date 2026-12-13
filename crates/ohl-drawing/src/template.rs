@@ -1657,6 +1657,39 @@ impl Default for SagLabelsSpec {
     }
 }
 
+/// `[structure_materials]`: a material list per structure in its text
+/// block in the profile, over its name (roadmap O26 item 4;
+/// [`crate::materials`]).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructureMaterialsSpec {
+    /// Written (default off).
+    #[serde(default)]
+    pub show: bool,
+    /// What it lists: `short` (default) the type and extension and each
+    /// insulator assembly counted, `full` each assembly with the wire
+    /// points it holds too.
+    #[serde(default)]
+    pub form: crate::materials::Form,
+    /// Size of its text.
+    #[serde(default = "materials_size")]
+    pub size: Mm,
+}
+
+fn materials_size() -> Mm {
+    Mm(1.8)
+}
+
+impl Default for StructureMaterialsSpec {
+    fn default() -> Self {
+        Self {
+            show: false,
+            form: crate::materials::Form::Short,
+            size: materials_size(),
+        }
+    }
+}
+
 /// The fields of a stringing table row.
 pub const STRINGING_FIELDS: [&str; 6] = [
     "st.from",
@@ -1825,6 +1858,9 @@ pub struct SheetTemplate {
     /// The sag written in each span of the profile.
     #[serde(default)]
     pub sag_labels: SagLabelsSpec,
+    /// A material list per structure over its name in the profile.
+    #[serde(default)]
+    pub structure_materials: StructureMaterialsSpec,
     /// Free texts.
     #[serde(default, rename = "note")]
     pub notes: Vec<NoteSpec>,

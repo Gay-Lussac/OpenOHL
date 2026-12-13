@@ -966,9 +966,23 @@ other stations it goes with its head, the text at the same place on
 that paper. Dragged on its text, the text alone moves (the line
 follows); on its head, the head alone; on its line, both.
 
+*Status (2026-12-13), part 3: item 4 built, in active development (not
+approved yet)* ([user guide](docs/user-guide/profile-sheets.md#material-lists-over-the-structures)):
+a material list per structure in its text block — over its name and
+station in the profile — of what the bill of materials counts for it
+(its type and extension, its insulator assemblies counted; the `full`
+form each assembly's wire points too), from the line as saved, turned on
+by the template's `[structure_materials]` (off by default, `short` by
+default); a type not known, a set without its wire point or a structure
+not on the line said in the list and in the sheet's warnings; the
+profile keeps room for the longest list; a list moves beside its mast to
+keep clear of the other lists and names, one that cannot is said; layer
+`OHL_MATERIALS`, every output, the sheets and one continuous drawing.
+Measured on the typed synthetic line (A3 at 1:1000, PDF, SVG, DXF and
+PNG, 7 sheets, release build, 3 runs): the whole sheet set 1.123 s
+without lists, 1.128–1.132 s with them (+0.01 s).
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 4, a material list per structure** in its text block (S–M,
-  from item 2's bill: `ohl_bom::structure_parts`).
 - **Item 3, title, notes and appendix pages; several station ranges per
   route** (M).
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan

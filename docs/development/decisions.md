@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: material lists per structure, O26 part 3)
+
+Roadmap O26 item 4, from **Decision (2026-11-10):** "To work on next."
+
+- **Where**: in the structure's text block in the profile — over its
+  name and station — as the item says; not a band row (the structures
+  band's `format` stays for one line of text).
+- **What**: what the bill of materials counts for the structure, from
+  the line as saved (`ohl_bom::structure_parts`): its type and extension
+  and its insulator assemblies. Wire lengths, hardware and spans are per
+  section, not per structure: left out (in the line's bill).
+- **Template setting** `[structure_materials]`: off by default; `form`
+  `short` by default (the type and the assemblies counted), `full` adds
+  each assembly's wire points; `size` 1.8 mm.
+- **Never silent**: a type not known, a set without its wire point, a
+  structure not on the line said in the list and in the sheet's
+  warnings; the template on and the lists not made said.
+- **Room and overlaps**: the profile keeps room for the longest list
+  (the heights a sheet needs grow, said as before when they do not fit);
+  a list moves beside its mast, right then left, to keep clear of the
+  other lists and names; one that cannot is said.
+
 ## 2026-12-13 (built: leaders on the sheets, O26 part 3)
 
 Part 1's question 1, taken as recommended under the standing go-ahead

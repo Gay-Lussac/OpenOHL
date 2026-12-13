@@ -84,7 +84,7 @@ comparing the files written (built, in active development, not approved yet).
 | `[scale_bar]` | yes | place `"bottom"`: in the bottom row; the first of `lengths`; else the plan's lower left | no (not to scale) |
 | `[north_arrow]` | yes | its `size` when placed; always drawn, top right | no |
 | `[corridor]` | yes | `width` (else the drawings' line width) and `pen` | no |
-| `[layout]`, `[[band]]`, `[sag_labels]`, `[elevations]` | yes | no (no profile) | no |
+| `[layout]`, `[[band]]`, `[sag_labels]`, `[structure_materials]`, `[elevations]` | yes | no (no profile) | no |
 | `[centreline]`, `[line_styles]`, `[roles]`, `[conductor_clearance]`, `[lidar]` | yes | no | no |
 | `[plan_background]` | yes | no: their own drawings and photo ticks | no |
 | `[cases]` | yes | yes (the wires drawn) | no: the case shown |
@@ -765,6 +765,30 @@ mid-span, in its drawn case. A label that would touch another goes under it.
 | `size` | A length | 2 mm | Its size |
 | `gap` | A length | 1.5 mm | Under the wire |
 
+## Material lists over the structures
+
+*Built, in active development (not approved yet).*
+**`[structure_materials]`** writes over each structure's name and station in the
+profile what the bill of materials counts for it: its type and extension and its
+insulator assemblies ([Material lists](profile-sheets.md#material-lists-over-the-structures)).
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `show` | `true`, `false` | `false` | Written |
+| `form` | `"short"`, `"full"` | `"short"` | `short`: the type and extension, each assembly counted (`3 × I-123`); `full`: each assembly with the wire points it holds too (`3 × I-123: L1 L2 L3`) |
+| `size` | A length | 1.8 mm | Its text's size; each line 1.3 times as high |
+
+```toml
+[structure_materials]
+show = true
+form = "short"
+```
+
+The profile keeps room for the longest list over the structures' tops, as it
+keeps room for their names: with lists on, the heights a sheet's profile needs
+grow by the list's lines (a stepped datum or tops cut may come sooner; both are
+said as before). Drawn on the layer `OHL_MATERIALS`.
+
 ## LiDAR points
 
 With `[lidar] profile = true` and/or `plan = true` the survey's LiDAR points of the
@@ -885,6 +909,7 @@ Pens act on lines. `OHL_TITLE`, `OHL_TITLE_FIELDS`, `OHL_TITLE_IMAGE`, `OHL_LOGO
 | `OHL_BANDS`, `OHL_REVISIONS`, `OHL_STRINGING` | The band rows, the revision and stringing tables |
 | `OHL_LEGEND`, `OHL_KEY_MAP` | The legend, the key map |
 | `OHL_LIDAR`, `OHL_BACKGROUND_DRAWINGS`, `OHL_BACKGROUND_PHOTO` | LiDAR points, drawings and orthophotos under the plan |
+| `OHL_MATERIALS` | The structures' material lists over their names (`[structure_materials]`); black by default |
 | `OHL_ANNOTATION` | The annotations drawn by hand on the sheets ([Annotations on a sheet](profile-sheets.md#annotations-on-a-sheet)); magenta, 0.35 mm by default |
 | `OHL_TABLES` | The tables placed on the sheets ([Tables on a sheet](profile-sheets.md#tables-on-a-sheet)); black, 0.25 mm by default |
 
