@@ -81,6 +81,10 @@ pub struct DrawingsWindow {
     pub from: f64,
     /// Last station, m.
     pub to: f64,
+    /// Further station ranges (from, to; m, as shown), each its own
+    /// series of sheets after the first's, numbered on (with
+    /// [`DrawingsWindow::range`] only).
+    pub more_ranges: Vec<[f64; 2]>,
     /// The profile alone.
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
@@ -156,6 +160,7 @@ impl Default for DrawingsWindow {
             range: false,
             from: 0.0,
             to: 1000.0,
+            more_ranges: Vec::new(),
             profile_only: false,
             clearance: None,
             all_cases: false,
@@ -262,6 +267,10 @@ pub struct DrawingSettings {
     pub from: f64,
     /// Its last station, m.
     pub to: f64,
+    /// Further station ranges (from, to), m: each its own series of
+    /// sheets (none in projects saved before 2026-12-13).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub more_ranges: Vec<[f64; 2]>,
     /// The profile alone.
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
@@ -330,6 +339,7 @@ impl DrawingSettings {
             range: w.range,
             from: w.from,
             to: w.to,
+            more_ranges: w.more_ranges.clone(),
             profile_only: w.profile_only,
             clearance: w.clearance,
             all_cases: w.all_cases,
@@ -403,6 +413,12 @@ impl DrawingSettings {
             d.from
         };
         w.to = if self.to.is_finite() { self.to } else { d.to };
+        w.more_ranges = self
+            .more_ranges
+            .iter()
+            .copied()
+            .filter(|r| r.iter().all(|s| s.is_finite()))
+            .collect();
         w.profile_only = self.profile_only;
         w.clearance = self.clearance.filter(|c| c.is_finite() && *c >= 0.0);
         w.all_cases = self.all_cases;
@@ -1032,6 +1048,9 @@ pub struct Input {
     pub options: ohl_drawing::Options,
     /// Station range.
     pub range: Option<[f64; 2]>,
+    /// Further station ranges, each its own series of sheets
+    /// ([`ohl_drawing::Options::more_stations`]).
+    pub more_ranges: Vec<[f64; 2]>,
     /// Formats and sheets.
     pub export: Export,
     /// With the optimised layout: one paper for every route.
@@ -1099,8 +1118,9 @@ pub struct Version {
 pub fn sheet_tables(
     model: &Model,
     list: &[ohl_drawing::annotation::SheetAnnotation],
+    appendix: &[String],
 ) -> ohl_drawing::inset::Tables {
-    let keys = ohl_drawing::inset::sources(list);
+    let keys = ohl_drawing::inset::sources_with(list, appendix);
     if keys.is_empty() {
         return Default::default();
     }
@@ -1114,6 +1134,7 @@ pub fn sheet_tables(
             terrain: t,
             words: &words,
         }),
+        Some(&model.library),
     )
 }
 
@@ -1444,7 +1465,7 @@ impl Input {
         // The annotations drawn by hand and the tables they place, made
         // from the line as saved and the reports kept with it.
         let annotations = crate::sheet_annotate::of_model(model);
-        let tables = sheet_tables(model, &annotations);
+        let tables = sheet_tables(model, &annotations, &s.fields.pages.appendix);
         let mut options = ohl_drawing::Options {
             horizontal_scale: w.hscale,
             vertical_scale: w.vscale,
@@ -1603,6 +1624,11 @@ impl Input {
                 Arc::default()
             },
             range: w.range.then_some([w.from.min(w.to), w.from.max(w.to)]),
+            more_ranges: if w.range {
+                w.more_ranges.clone()
+            } else {
+                Vec::new()
+            },
             export: Export {
                 formats: w.formats.clone(),
                 page,
@@ -1774,6 +1800,7 @@ impl Input {
     pub fn route_options(&self) -> ohl_drawing::Options {
         ohl_drawing::Options {
             stations: self.range,
+            more_stations: self.more_ranges.clone(),
             ..self.options.clone()
         }
     }
@@ -2347,6 +2374,77 @@ fn run_kept(
     Ok(text)
 }
 
+/// The pages of a set besides its sheets (roadmap O26 item 3,
+/// [`ohl_drawing::pages`]): the title page on or off (the template's by
+/// default), the project's notes, the appendix's tables in order.
+fn set_pages_ui(
+    ui: &mut egui::Ui,
+    p: &mut ohl_drawing::template::SetPagesChoice,
+    t: &ohl_drawing::SheetTemplate,
+    model: &Model,
+) {
+    let spec = &t.set_pages;
+    let mut title = p.title_page.unwrap_or(spec.title_page);
+    if ui
+        .checkbox(&mut title, "a title page with the drawing list")
+        .on_hover_text(format!(
+            "Sheet 0: the template's title lines and the list of every page of the set \
+             (the template's choice: {})",
+            if spec.title_page { "on" } else { "off" }
+        ))
+        .changed()
+    {
+        p.title_page = (title != spec.title_page).then_some(title);
+    }
+    ui.label("Notes (paragraphs parted by an empty line)")
+        .on_hover_text(format!(
+            "Written on notes pages 0.1, 0.2 … after the template's {} standard note(s); empty: \
+         no notes pages unless the template has notes",
+            spec.notes.len()
+        ));
+    ui.add(
+        egui::TextEdit::multiline(&mut p.notes)
+            .desired_rows(4)
+            .desired_width(f32::INFINITY)
+            .hint_text("e.g. Heights above the datum named in the title block."),
+    );
+    ui.label("Appendix (pages A1, A2 … after the sheets)")
+        .on_hover_text(
+            "Each table ticked, in the order ticked, from the line as saved and the check \
+         reports kept with it; continued over as many pages as it needs. A report saved \
+         before the line changed says OUT OF DATE on every page it is on.",
+        );
+    let offered = ohl_reports::sheet_tables::offered_appendix(model.session());
+    for (key, name) in &offered {
+        let mut on = p.appendix.contains(key);
+        if ui.checkbox(&mut on, name).changed() {
+            if on {
+                p.appendix.push(key.clone());
+            } else {
+                p.appendix.retain(|k| k != key);
+            }
+        }
+    }
+    // A table chosen that is no longer offered (a report gone): said.
+    let mut gone = None;
+    for (k, key) in p.appendix.iter().enumerate() {
+        if !offered.iter().any(|(o, _)| o == key) {
+            ui.horizontal(|ui| {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!("⚠ {key}: not available (the appendix says so)"),
+                );
+                if ui.small_button("×").on_hover_text("Remove it").clicked() {
+                    gone = Some(k);
+                }
+            });
+        }
+    }
+    if let Some(k) = gone {
+        p.appendix.remove(k);
+    }
+}
+
 /// The standard paper sizes as ticks, by standard: the sizes offered
 /// and those the optimiser may choose (at least one stays ticked).
 fn paper_sizes_ui(ui: &mut egui::Ui, ticked: &mut Vec<String>) {
@@ -2777,17 +2875,67 @@ impl DrawingsWindow {
                     "As shown along the alignment: with its start station and station \
                      equations (Alignments table)",
                 );
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.range, "from");
-                    ui.add_enabled(
-                        self.range,
-                        egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
-                    );
-                    ui.label("to");
-                    ui.add_enabled(
-                        self.range,
-                        egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
-                    );
+                ui.vertical(|ui| {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut self.range, "from");
+                        ui.add_enabled(
+                            self.range,
+                            egui::DragValue::new(&mut self.from).suffix(" m").speed(5.0),
+                        );
+                        ui.label("to");
+                        ui.add_enabled(
+                            self.range,
+                            egui::DragValue::new(&mut self.to).suffix(" m").speed(5.0),
+                        );
+                        if self.range
+                            && ui
+                                .small_button("+ a range")
+                                .on_hover_text(
+                                    "Another station range: its own series of sheets in the \
+                                     same set, numbered on after the one before (in station \
+                                     order)",
+                                )
+                                .clicked()
+                        {
+                            let end = self
+                                .more_ranges
+                                .iter()
+                                .map(|r| r[1])
+                                .fold(self.from.max(self.to), f64::max);
+                            self.more_ranges.push([end, end + 1000.0]);
+                        }
+                    });
+                    let mut gone = None;
+                    for (k, r) in self.more_ranges.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.add_enabled_ui(self.range, |ui| {
+                                ui.label(format!("range {}: from", k + 2));
+                                ui.add(egui::DragValue::new(&mut r[0]).suffix(" m").speed(5.0));
+                                ui.label("to");
+                                ui.add(egui::DragValue::new(&mut r[1]).suffix(" m").speed(5.0));
+                                if ui
+                                    .small_button("×")
+                                    .on_hover_text("Remove this range")
+                                    .clicked()
+                                {
+                                    gone = Some(k);
+                                }
+                            });
+                        });
+                    }
+                    if let Some(k) = gone {
+                        self.more_ranges.remove(k);
+                    }
+                    if self.range
+                        && !self.more_ranges.is_empty()
+                        && let Err(why) = ohl_drawing::check_station_ranges(
+                            &std::iter::once([self.from, self.to])
+                                .chain(self.more_ranges.iter().copied())
+                                .collect::<Vec<_>>(),
+                        )
+                    {
+                        ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {why}"));
+                    }
                 });
                 ui.end_row();
 
@@ -3360,6 +3508,13 @@ fn sheet_sections(
                 )
             });
     }
+    let p = &s.fields.pages;
+    let chosen = usize::from(p.title_page.unwrap_or(t.set_pages.title_page))
+        + usize::from(!p.notes.trim().is_empty())
+        + p.appendix.len();
+    egui::CollapsingHeader::new(format!("Title, notes and appendix pages ({chosen})"))
+        .id_salt("drawings-set-pages")
+        .show(ui, |ui| set_pages_ui(ui, &mut s.fields.pages, t, model));
     egui::CollapsingHeader::new("Versions of the line, roles")
         .id_salt("drawings-versions")
         .show(ui, |ui| {
@@ -4092,7 +4247,11 @@ impl Drawings {
                 s.line_width,
                 s.break_clearance,
                 if s.range {
-                    format!(", stations {} to {}", s.from, s.to)
+                    let mut t = format!(", stations {} to {}", s.from, s.to);
+                    for r in &s.more_ranges {
+                        t.push_str(&format!(", {} to {}", r[0], r[1]));
+                    }
+                    t
                 } else {
                     String::new()
                 }

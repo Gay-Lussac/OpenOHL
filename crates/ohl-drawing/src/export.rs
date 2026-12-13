@@ -206,6 +206,9 @@ pub fn write_route(
     budget: &Budget,
 ) -> Result<Written, String> {
     crate::check_break_clearance(o.break_clearance)?;
+    if !o.more_stations.is_empty() {
+        crate::check_station_ranges(&o.station_ranges())?;
+    }
     if e.paged()
         && let Some(why) = o.template.missing_fields(&o.fields)
     {
@@ -225,6 +228,10 @@ pub fn write_route(
     } else {
         format!("{route}-profile")
     };
+    // The sheets drawn, then the set's other pages around them (a title
+    // page, notes, an appendix: [`crate::pages`]), each with its file
+    // name's number.
+    let mut sheets_drawn: Vec<crate::Sheet> = Vec::new();
     let drawings: Vec<crate::model::Drawing> = match (&e.optimise, &e.page) {
         (Some(opt), _) => {
             let best =
@@ -245,11 +252,19 @@ pub fn write_route(
                         .push(format!("sheet {} ({}): {w}", s.number, s.page.name));
                 }
             }
-            sheets.into_iter().map(|s| s.drawing).collect()
+            sheets_drawn = sheets;
+            Vec::new()
         }
         (None, None) => {
             let (drawing, _, warnings) = crate::layout::continuous(d, o);
             written.warnings.extend(warnings);
+            if o.stations.is_some() && !o.more_stations.is_empty() {
+                written.warnings.push(
+                    "several station ranges: one continuous drawing runs from the first range's \
+                     start to the last range's end (sheets draw each range on its own)"
+                        .into(),
+                );
+            }
             vec![drawing]
         }
         (None, Some(page)) => {
@@ -259,14 +274,43 @@ pub fn write_route(
                     written.warnings.push(format!("sheet {}: {w}", s.number));
                 }
             }
-            sheets.into_iter().map(|s| s.drawing).collect()
+            sheets_drawn = sheets;
+            Vec::new()
         }
     };
-    written.sheets = drawings.len();
     let paged = e.paged();
+    // Each page's number in its file's name: the sheets' 01 …, the front
+    // pages' 00, 00.1 …, the appendix's A1 ….
+    let (drawings, numbers): (Vec<crate::model::Drawing>, Vec<String>) = if paged {
+        let set = crate::pages::set_pages(&d.shown(o.plan_half_width), o, &sheets_drawn);
+        written.sheets = sheets_drawn.len();
+        for p in set.front.iter().chain(&set.back) {
+            for w in &p.warnings {
+                written.warnings.push(format!("sheet {}: {w}", p.label));
+            }
+        }
+        let padded = |l: &str| match l.split_once('.') {
+            Some((a, b)) => format!("{a:0>2}.{b}"),
+            None if l.starts_with('A') => l.to_owned(),
+            None => format!("{l:0>2}"),
+        };
+        set.front
+            .into_iter()
+            .map(|p| (p.drawing, padded(&p.label)))
+            .chain(
+                sheets_drawn
+                    .into_iter()
+                    .map(|s| (s.drawing, format!("{:02}", s.number))),
+            )
+            .chain(set.back.into_iter().map(|p| (p.drawing, padded(&p.label))))
+            .unzip()
+    } else {
+        written.sheets = drawings.len();
+        (drawings, vec![String::new()])
+    };
     let name = |k: usize, ext: &str| {
         if paged {
-            format!("{stem}-sheet-{:02}.{ext}", k + 1)
+            format!("{stem}-sheet-{}.{ext}", numbers[k])
         } else {
             format!("{stem}.{ext}")
         }

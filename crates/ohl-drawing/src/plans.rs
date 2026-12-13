@@ -846,6 +846,7 @@ pub fn phase_plan_of(ds: &[&RouteDrawing], o: &Options, page: &Page) -> Vec<Shee
             drawing,
             warnings,
             place: None,
+            range: 0,
         });
     }
     out
@@ -1325,6 +1326,7 @@ pub fn map_plan(d: &RouteDrawing, o: &Options, page: &Page, m: &MapPlan) -> Vec<
             drawing,
             warnings,
             place: None,
+            range: 0,
         });
     }
     out

@@ -45,7 +45,7 @@ use crate::template::SheetTemplate;
 pub const WARN_COLOR: Color = Color(0xcc, 0x00, 0x00);
 
 /// A row's height for text size `s`, mm.
-fn row_height(s: f64) -> f64 {
+pub(crate) fn row_height(s: f64) -> f64 {
     1.7 * s
 }
 
@@ -71,6 +71,16 @@ pub struct SheetTable {
 /// The tables for the sheets by source key ([`Source::key`]): the table,
 /// or why it could not be made (said on the sheet).
 pub type Tables = BTreeMap<String, Result<SheetTable, String>>;
+
+/// The keys of the sources the tables of `list` and a set's `appendix`
+/// ([`crate::pages`]) take, each once.
+pub fn sources_with(list: &[SheetAnnotation], appendix: &[String]) -> Vec<String> {
+    let mut keys = sources(list);
+    keys.extend(appendix.iter().map(|k| k.trim().to_owned()));
+    keys.sort();
+    keys.dedup();
+    keys
+}
 
 /// The keys of the sources the tables of `list` take, each once.
 pub fn sources(list: &[SheetAnnotation]) -> Vec<String> {
@@ -99,7 +109,7 @@ struct Shown {
 
 /// The rows of `t` the sheet holding `held` shows: those of its
 /// structures, merged as `t` says.
-fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, bool)> {
+pub(crate) fn sheet_rows(t: &SheetTable, held: &[&str]) -> Vec<(Vec<String>, bool)> {
     let Some(of) = &t.structures else {
         return t.table.rows.clone();
     };
@@ -151,7 +161,7 @@ pub(crate) struct Sheets<'a> {
 }
 
 /// The lines of `text` broken to `width` mm at size `s` (bold).
-fn wrapped(text: &str, s: f64, width: f64) -> Vec<String> {
+pub(crate) fn wrapped(text: &str, s: f64, width: f64) -> Vec<String> {
     crate::furniture::wrap(text, s, true, width)
 }
 
@@ -395,6 +405,59 @@ fn widths(table: &Table, rows: &[(Vec<String>, bool)], s: f64, width: f64) -> Ve
         return natural;
     }
     natural.iter().map(|w| w * width / total).collect()
+}
+
+/// A part of a table on a page of a set ([`crate::pages`]: the drawing
+/// list, the appendix), drawn as a table on a sheet: at `at` (left, top,
+/// width), its title, what it says about itself (`stale`, in red), its
+/// heading, `rows` (the columns as wide as over every row of `all`) and
+/// its last line (`footer`); `continued` from a page before. Its height,
+/// mm ([`part_height`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_part(
+    items: &mut Vec<Item>,
+    t: &SheetTemplate,
+    at: [f64; 3],
+    s: f64,
+    (title, stale): (&str, &[String]),
+    (table, all): (&Table, &[(Vec<String>, bool)]),
+    rows: &[(Vec<String>, bool)],
+    (continued, footer): (bool, Option<String>),
+) -> f64 {
+    let pen = t.pen(Layer::Tables, Pen::new(Color::BLACK, 0.25));
+    let color = Color::hex_or_black(&t.text.colour);
+    let shown = Shown {
+        rows: rows.to_vec(),
+        continued,
+        footer,
+        left_out: 0,
+    };
+    draw_one(
+        items,
+        at,
+        s,
+        title,
+        stale,
+        table,
+        all,
+        &shown,
+        (&pen, color),
+    );
+    part_height(
+        s,
+        stale.len(),
+        rows.len(),
+        shown.footer.is_some(),
+        continued,
+    )
+}
+
+/// The height of a part of a table drawn by [`draw_part`], mm: its
+/// title, `stale` lines, heading, `rows` rows and its last line (or "no
+/// rows").
+pub(crate) fn part_height(s: f64, stale: usize, rows: usize, footer: bool, continued: bool) -> f64 {
+    let empty = rows == 0 && !footer && !continued;
+    row_height(s) * (2 + stale + rows + usize::from(footer) + usize::from(empty)) as f64
 }
 
 /// Draws one table: its title, what it says about itself, its heading,

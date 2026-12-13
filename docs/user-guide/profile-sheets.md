@@ -71,11 +71,32 @@ sheet never ends in the middle of a span. A free place is:
   from what is drawn of every other structure.
 
 A structure **beside the line** (a connection away from the alignment)
-never ends a sheet. When the farthest place within reach is not free, the
+never ends a sheet. With [several station ranges](#several-station-ranges)
+each range is cut alone, the same way. When the farthest place within reach is not free, the
 break moves back to the last one that is. When none fits, the sheet runs
 on to the next free place: it is drawn anyway, longer than its paper, and
 the export warns. A span longer than the sheet is drawn anyway too, with a
 warning.
+
+<a id="several-station-ranges"></a>
+**Several station ranges.** *Built, in active development (not approved
+yet).* Ticked **Stations**, **+ a range** adds another range: only those
+stretches of the route are drawn, each range its **own series of
+sheets** — starting at its first station, cut at structures as above,
+ending at its last — one after the other in **station order** (typed in
+any order, either end first) and **numbered on**: with 3 sheets in the
+first range and 2 in the second, the second's are sheets 4 and 5 of the
+set (*Sheet 4 / 5*), its files `R-sheet-04…`, one PDF holding all. A
+range's last sheet holds its end station (an annotation placed there is
+on it). The route's own notes (its curves, its side lines) are said once,
+on the first sheet. Ranges may touch (one ends where the next starts) but
+not overlap: a stretch would be drawn twice — the window says so under
+the ranges and the export refuses. With the optimised paper, every
+candidate is laid out range by range and the one best over all of them
+is kept (one choice for the set). The sheet preview's **Sheet n of N**
+counts every range's sheets. One continuous drawing, the profile's CSV
+and XML and the model space run from the first range's start to the last
+range's end (said in the warnings for the continuous drawing).
 
 ### 3. The plan above the profile
 
@@ -155,6 +176,7 @@ computed number changes with them.
 | **Line width** ± | m, 40 (1 to 2000) | How far either side of the axis the plan shows, and which structures beside the line and wires are drawn (a wire leaving it is cut at its edge). The same setting as the Profile page's **line width ±**. Not where sheets end. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
 | **Sheet breaks** | mm on paper, 2 (0 to 20, 0.1 steps) | The clearance on paper between a sheet break and what is drawn of every other structure (2 mm = 4 m at 1:2000). Larger: breaks move back more often, sheets end earlier, maybe more sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
 | **Stations** **from** … **to** … | m, off; 0 to 1000 when ticked first | Only this station range, as shown along the alignment (its start station and equations): the first sheet starts and the last ends at it. Fewer sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
+| **+ a range**, **range n: from … to …**, **×** (when ticked) | m; the next 1000 m after the last range | Another station range: its own series of sheets in the same set, numbered on after the one before, in station order ([Several station ranges](#several-station-ranges)); **×** removes it. Ranges that overlap are said under them and refused by the export. More ranges: more sheets, none between them. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
 | **Clearance line**: **ground +** | m, off; 7 when ticked (0 to 100) | A line that far above the ground on the axis in the profile (typed; greyed while it comes from a rule). | [The clearance line](../theory/drawings.md#the-clearance-line) |
 | **Clearance line**: which ground rule | **the largest for each circuit** | Shown when the project has ground rules: the rule the clearance line and the lines below the lowest conductor take — one by name, or for each circuit the largest of its voltage. Kept with the project's drawing settings. | [The clearance line](../theory/drawings.md#the-clearance-line), [Lines below the lowest conductor](../theory/drawings.md#lines-below-the-lowest-conductor) |
 | **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
@@ -179,10 +201,10 @@ computed number changes with them.
 
 *Elevations: above or below, the base offset and the angle.*
 
-![The Profile sheets window with the optimised paper: the orientation, different sizes allowed, same paper on every route, Compare sizes; elevations above; two side profiles; a station range](../images/plans/profile-sheets-optimised.png)
+![The Profile sheets window with the optimised paper: the orientation, different sizes allowed, same paper on every route, Compare sizes; elevations above; two side profiles; two station ranges](../images/plans/profile-sheets-optimised.png)
 
 *With **optimised from the ticked sizes**, elevations above, two side
-profiles and a station range.*
+profiles and two station ranges (100–500 m and 700–1100 m).*
 
 ### Below the grid (folded sections)
 
@@ -642,10 +664,15 @@ turns them on and chooses what they list
 - **Room**: the profile keeps room for the longest list over the tops, as for
   the names (the heights a sheet needs grow: a stepped datum or tops cut may come
   sooner, said as before). A list goes centred over its name; when it would lie
-  over a neighbour's list or name, beside its mast on the right, else on the
-  left; when none is clear it is drawn centred and said: *material lists of T3,
-  T4 lie over another text in the profile* — a larger horizontal scale, a
-  smaller text (`size`) or the short form.
+  over a neighbour's list or name, a sag label, or a line of a structure drawn
+  in the profile — its own (a top cut at the panel's top puts the name over the
+  mast) or a neighbour's — beside its mast on the right, else on the left, else
+  beside what is drawn of its structure at the list's height, on the right, then
+  on the left; when none is clear it is drawn centred and said: *material lists
+  of T3, T4 lie over another text or a structure drawn in the profile* — a
+  larger horizontal scale, a smaller text (`size`) or the short form. The wires,
+  the ground and the curves' labels are not avoided (the lists lie over the
+  structures' tops, where those rarely are).
 - Drawn on the layer `OHL_MATERIALS`, in every output, on the sheets and on one
   continuous drawing; not for the other versions of the line drawn.
 - The time they take: see [below](#the-time-material-lists-take).
@@ -657,6 +684,106 @@ PDF, SVG, DXF and PNG, 7 sheets, `ohl drawing`, release build, three runs each
 after a first one): the whole sheet set 1.12 s with the built-in template,
 1.13 s with `[structure_materials] show = true` (+0.01 s).
 
+## Title, notes and appendix pages
+
+*Built, in active development (not approved yet).* A set of sheets may
+have pages besides its plan and profile sheets, each on the paper of the
+set's first sheet, in the template's frame and title block:
+
+![The title page of the example line's set: the title lines in large type, then the drawing list with every page of the set — the title page, the notes, four plan and profile sheets in two station ranges, the appendix — and the title block saying sheet 0](../images/plans/sheet-title-page.png)
+
+*The title page of a set over two station ranges (the example line, A3).*
+
+- **The title page** (sheet `0`): the template's title lines in large
+  type (the project, the line, the route's heading, the titles; a line
+  whose value is not given is left out, a line the same as one before
+  written once), then the **drawing list**: every page of the set in
+  order — its number, what it holds, a sheet's stations and the
+  structures at its ends ("– T2": the sheet starts between two structures
+  and ends at T2), with several station ranges each sheet's range, its
+  paper. A list too long for the page goes on over pages `0.1`, `0.2` …,
+  listed too.
+- **Notes pages** (`0.1` … after the list's own pages): the template's
+  standard notes, then the project's, a paragraph each (an empty line
+  parts them), under the heading *Notes*, continued over as many pages as
+  they need. Without a title page the notes start at `0.1`.
+- **The appendix** (`A1`, `A2` … after the last sheet): the tables ticked,
+  in the order ticked, each whole and continued over as many pages as it
+  needs ("continued on sheet A2"). Offered: the **bill of materials of the
+  line in full** (the structures by type, the insulator assemblies, the
+  wires' cut lengths by cable and role, every subconductor, the spans — as
+  Lines › Bill of materials counts them without a cost file; the
+  hardware, counted only with a cost file, is said as left out), the
+  **bill of materials of the structures** and **their heights** (over
+  every structure the set's sheets hold) and every **check report** saved
+  on the project line (its window's columns, as on a sheet:
+  [Tables on a sheet](#tables-on-a-sheet)).
+
+The plan and profile sheets keep their numbers (1 …); in the title block
+`{sheet}` is the page's number, `{sheets}` the count of plan and profile
+sheets.
+
+**Never stale silently.** An appendix table from a report saved before the
+line changed says **OUT OF DATE** and why on every page it is on, and in
+the export's warnings; a table that cannot be made (a report gone) says
+**NOT AVAILABLE** and why, in the same places. A table's own note (what
+was estimated or left out) is written under its title on every page.
+
+**Where they are set.** In the Profile sheets window, the folded section
+**Title, notes and appendix pages (n)** (n: the kinds of pages and tables
+chosen):
+
+![The folded section Title, notes and appendix pages open: the title page ticked, two paragraphs of notes, the bill of materials of the line in full and the heights of the structures ticked for the appendix](../images/plans/profile-sheets-set-pages.png)
+
+*The section open: the title page on, two notes, two appendix tables.*
+
+| Setting | Unit / default | What it does |
+|---|---|---|
+| **a title page with the drawing list** | the template's `[set_pages] title_page` (off in the built-in) | Sheet 0 with the drawing list. Kept with the project only when it differs from the template's |
+| **Notes** | text; empty | The project's notes, after the template's standard notes; paragraphs parted by an empty line |
+| **Appendix** ticks | none | The tables of the appendix, in the order ticked. A table chosen that is no longer offered is said under the ticks (**×** removes it); the export writes it as NOT AVAILABLE |
+
+**Kept where.** The house style — whether a set has a title page, the
+title lines, the standard notes, the text sizes — is the template's
+(`[set_pages]`, [Sheet templates](sheet-templates.md#title-notes-and-appendix-pages)):
+the same for every project drawn with it. The project's own notes, its
+appendix and a title page switched on or off for this project are kept
+with the sheet's values (`[pages]` in a `--fields` file, the project
+line's drawing settings in the app), as the title block's values are.
+Old templates and projects have none: no extra pages, drawn as before.
+
+**Files.** The PDF holds every page in order (title, notes, sheets,
+appendix); SVG, PNG and DXF write a file per page, numbered
+`R-sheet-00`, `R-sheet-00.1` …, `R-sheet-01` …, `R-sheet-A1` …. The
+pages are not in the **Sheet preview** (it shows the plan and profile
+sheets); one continuous drawing has none.
+
+**From the command line.** `ohl drawing … --fields values.toml` with
+
+```toml
+[pages]
+title_page = true
+notes = """Heights above the datum named in the title block.
+
+Crossings are drawn as surveyed."""
+appendix = ["bill", "heights", "report:pairs"]
+```
+
+(keys: `bill`, `bom`, `heights`, `report:NAME`).
+
+### The time the extra pages take
+
+Measured on the example line (`synthetic-line-typed.ohl.json`, both
+routes, A3 at 1:1000, PDF, SVG, DXF and PNG, `ohl drawing`, optimised
+build, three runs each after a first one): the whole set 1.13 s without
+extra pages, 1.49 s with a title page, a notes page and an appendix page
+per route (the bill of the line in full and the heights; +0.35 s, of
+which reading the two tables 5 ms: the rest is writing six more pages in
+four formats, about as long as a sheet takes). The pages need no solve of
+their own; the bill of the line in full solves each section once in still
+air. The app's export runs in the background with its progress bar, as
+before.
+
 ## The files
 
 For route `R` (`R-profile…` with the profile alone; a **Name** in place of
@@ -664,8 +791,8 @@ For route `R` (`R-profile…` with the profile alone; a **Name** in place of
 
 | Format | One continuous drawing | Sheets |
 |---|---|---|
-| SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … |
-| PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet |
+| SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … (with [title, notes and appendix pages](#title-notes-and-appendix-pages): `R-sheet-00`, `R-sheet-00.1` … before, `R-sheet-A1` … after) |
+| PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet (and per extra page, in order) |
 | DXF model space | `R-plan-model.dxf` (not with the profile alone), `R-profile-model.dxf` | the same |
 | CSV, XML | `R-profile.csv`, `R-profile.xml` | the same |
 
@@ -687,13 +814,14 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | In the window | Command line |
 |---|---|
 | Template, its values, revisions | `--sheet-template`, `--field`, `--fields`, `--revision` |
+| Title page, notes, appendix | `[pages]` in the `--fields` file ([Title, notes and appendix pages](#title-notes-and-appendix-pages)) |
 | Route | `--route ID` (repeatable; default every route) |
 | Paper, portrait | `--page` (a size, `WIDTHxHEIGHT`, or `optimised`; none: one continuous drawing), `--orientation` |
 | optimised: sizes, different sizes, same paper | `--paper-sizes`, `--mixed-sizes`, `--same-paper` |
 | Scale | `--hscale`, `--vscale` |
 | Line width | `--plan-width` (also `--line-width`) |
 | Sheet breaks | `--break-clearance` |
-| Stations | `--from`, `--to` |
+| Stations, + a range | `--from`, `--to` (repeatable: the n-th `--from` with the n-th `--to`) |
 | Clearance line | `--clearance`, `--rules` |
 | Side profiles | `--side-offset` (repeatable) |
 | Plan across | `--plan-scale` |
@@ -729,6 +857,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   fields of its results).
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
+- The title, notes and appendix pages are not in the Sheet preview; a
+  title page is per route (no one title page over several routes exported
+  together); a plugin's own table is not offered for the appendix.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or
   structure tops cut are drawn anyway and warned: change the scales or the
   paper.

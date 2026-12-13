@@ -111,22 +111,82 @@ pub fn pitch(s: f64) -> f64 {
 pub(crate) type Box4 = [f64; 4];
 
 /// Whether two boxes overlap (touching is not).
-fn overlap(a: Box4, b: Box4) -> bool {
+pub(crate) fn overlap(a: Box4, b: Box4) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
+/// Polylines on paper, mm: what is drawn of a structure.
+pub(crate) type Lines = [Vec<[f64; 2]>];
+
+/// What a list keeps from the lines of a drawn structure, mm (their pen's
+/// half width and the dots' radius, and a little air).
+pub(crate) const STRUCTURE_GAP: f64 = 0.6;
+
+/// The parameters `[t0, t1]` of segment `a`–`b` inside the slab
+/// `lo ≤ coordinate k ≤ hi`, narrowed from `t`; none: it misses it.
+fn slab(a: [f64; 2], b: [f64; 2], k: usize, (lo, hi): (f64, f64), t: [f64; 2]) -> Option<[f64; 2]> {
+    let d = b[k] - a[k];
+    if d.abs() < 1e-12 {
+        return (a[k] >= lo && a[k] <= hi).then_some(t);
+    }
+    let (u, v) = ((lo - a[k]) / d, (hi - a[k]) / d);
+    let (u, v) = (u.min(v), u.max(v));
+    let t = [t[0].max(u), t[1].min(v)];
+    (t[0] <= t[1]).then_some(t)
+}
+
+/// Whether any of the polylines `lines` crosses or lies in box `b`.
+pub(crate) fn crosses(b: Box4, lines: &Lines) -> bool {
+    lines.iter().any(|l| match l.as_slice() {
+        [p] => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3],
+        l => l.windows(2).any(|w| {
+            slab(w[0], w[1], 0, (b[0], b[2]), [0.0, 1.0])
+                .and_then(|t| slab(w[0], w[1], 1, (b[1], b[3]), t))
+                .is_some()
+        }),
+    })
+}
+
+/// How far along the paper (least and greatest x, mm) the polylines
+/// `lines` reach between heights `y0` and `y1` on paper; none: nothing
+/// there.
+pub(crate) fn reach_between(lines: &Lines, y0: f64, y1: f64) -> Option<(f64, f64)> {
+    let mut r: Option<(f64, f64)> = None;
+    let mut add = |x: f64| r = Some(r.map_or((x, x), |(a, b)| (a.min(x), b.max(x))));
+    for l in lines {
+        if let [p] = l.as_slice() {
+            if p[1] >= y0 && p[1] <= y1 {
+                add(p[0]);
+            }
+            continue;
+        }
+        for w in l.windows(2) {
+            if let Some(t) = slab(w[0], w[1], 1, (y0, y1), [0.0, 1.0]) {
+                for t in t {
+                    add(w[0][0] + t * (w[1][0] - w[0][0]));
+                }
+            }
+        }
+    }
+    r
 }
 
 /// Places the list `lines` of a structure at `x` on paper whose name's
 /// box is `name` (its last line's baseline 1 mm over the name's top),
-/// clear of the boxes `taken` when it can be: centred over the mast,
-/// else beside it on the right, else on the left; within `[left, right]`.
-/// Its box and whether it still lies over another.
+/// where `free` says a box is clear (of the other lists, the names and
+/// stations, the sag labels and the structures drawn) when it can be:
+/// centred over the mast, else beside it on the right, else on the left,
+/// else beside what is drawn of the structure itself (`own`, its lines on
+/// paper) at the list's height, on the right, then on the left; within
+/// `[left, right]`. Its box and whether it still lies over another.
 pub(crate) fn place(
     lines: &[String],
     x: f64,
     name: Box4,
     size: f64,
     (left, right): (f64, f64),
-    taken: &[Box4],
+    own: &Lines,
+    free: &dyn Fn(Box4) -> bool,
 ) -> (Box4, bool) {
     let w = lines
         .iter()
@@ -134,19 +194,17 @@ pub(crate) fn place(
         .fold(0.0, f64::max);
     let bottom = name[1] - 0.6;
     let top = bottom - pitch(size) * lines.len() as f64;
-    let boxed = |x0: f64| [x0, top, x0 + w, bottom];
-    // Centred, kept within the panel.
-    let centred = (x - 0.5 * w).clamp(left, (right - w).max(left));
-    let candidates = [
-        boxed(centred),
-        boxed((x + 1.2).min((right - w).max(left))),
-        boxed((x - 1.2 - w).max(left)),
-    ];
-    let free = candidates
-        .iter()
-        .copied()
-        .find(|b| taken.iter().all(|t| !overlap(*b, *t)));
-    match free {
+    let inside = |x0: f64| x0.min((right - w).max(left)).max(left);
+    let boxed = |x0: f64| {
+        let x0 = inside(x0);
+        [x0, top, x0 + w, bottom]
+    };
+    let mut candidates = vec![boxed(x - 0.5 * w), boxed(x + 1.2), boxed(x - 1.2 - w)];
+    if let Some((lo, hi)) = reach_between(own, top - STRUCTURE_GAP, bottom + STRUCTURE_GAP) {
+        candidates.push(boxed(hi + STRUCTURE_GAP + 0.2));
+        candidates.push(boxed(lo - STRUCTURE_GAP - 0.2 - w));
+    }
+    match candidates.iter().copied().find(|b| free(*b)) {
         Some(b) => (b, false),
         None => (candidates[0], true),
     }
@@ -220,11 +278,16 @@ mod tests {
 
     /// A list goes centred over its name; over another it moves beside its
     /// mast, right then left; none free: centred and said.
+    /// Clear of the boxes `taken`.
+    fn clear(taken: &[Box4]) -> impl Fn(Box4) -> bool + '_ {
+        move |b| taken.iter().all(|t| !overlap(b, *t))
+    }
+
     #[test]
     fn lists_keep_clear_of_each_other() {
         let l = vec!["DA 400 +3".to_owned(), "3 × I-123".to_owned()];
         let name = [95.0, 50.0, 105.0, 53.0];
-        let (b, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &[]);
+        let (b, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &[], &clear(&[]));
         assert!(!over);
         assert!((0.5 * (b[0] + b[2]) - 100.0).abs() < 1e-9, "{b:?}");
         assert!(b[3] < name[1] && (b[3] - b[1] - 5.2).abs() < 1e-9, "{b:?}");
@@ -232,15 +295,31 @@ mod tests {
         // it on the right; from the right: on the left; from both: said.
         let from_left = [80.0, 40.0, 100.5, 50.0];
         let from_right = [99.5, 40.0, 120.0, 50.0];
-        let (right, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &[from_left]);
+        let (right, over) = place(
+            &l,
+            100.0,
+            name,
+            2.0,
+            (0.0, 400.0),
+            &[],
+            &clear(&[from_left]),
+        );
         assert!(!over && right[0] > 100.0, "{right:?}");
-        let (left, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &[from_right]);
+        let (left, over) = place(
+            &l,
+            100.0,
+            name,
+            2.0,
+            (0.0, 400.0),
+            &[],
+            &clear(&[from_right]),
+        );
         assert!(!over && left[2] < 100.0, "{left:?}");
         let both = [from_left, from_right];
-        let (again, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &both);
+        let (again, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &[], &clear(&both));
         assert!(over && again == b);
         // At the panel's left edge: kept inside.
-        let (edge, _) = place(&l, 1.0, name, 2.0, (0.0, 400.0), &[]);
+        let (edge, _) = place(&l, 1.0, name, 2.0, (0.0, 400.0), &[], &clear(&[]));
         assert_eq!(edge[0], 0.0);
         let texts = items(&l, b, 2.0, Color::BLACK);
         assert_eq!(texts.len(), 2);
@@ -248,5 +327,52 @@ mod tests {
             panic!()
         };
         assert!((last.at[1] - (b[3] - 0.6)).abs() < 1e-9);
+    }
+
+    /// A list over its own structure's drawing (its top cut at the
+    /// panel's top, the name over the mast) goes beside what is drawn at
+    /// its height, right first, then left at the panel's right edge.
+    #[test]
+    fn lists_keep_clear_of_the_structure_drawn() {
+        let l = vec![
+            "type-02".to_owned(),
+            "2 × string suspension 3.500 m".to_owned(),
+        ];
+        let name = [95.0, 50.0, 105.0, 53.0];
+        // A lattice body 6 mm wide over the list's height: two legs and a
+        // diagonal.
+        let tower: Vec<Vec<[f64; 2]>> = vec![
+            vec![[97.0, 0.0], [97.0, 80.0]],
+            vec![[103.0, 0.0], [103.0, 80.0]],
+            vec![[97.0, 20.0], [103.0, 60.0]],
+        ];
+        let drawn = |b: Box4| !crosses(grown(b), &tower);
+        let (b, over) = place(&l, 100.0, name, 2.0, (0.0, 400.0), &tower, &drawn);
+        assert!(!over && b[0] > 103.0, "{b:?}");
+        assert!(!crosses(b, &tower));
+        // At the panel's right edge: on the left of the body.
+        let (b, over) = place(&l, 100.0, name, 2.0, (0.0, 106.0), &tower, &drawn);
+        assert!(!over && b[2] < 97.0, "{b:?}");
+        // Nowhere clear: centred and said.
+        let (b, over) = place(&l, 100.0, name, 2.0, (95.0, 106.0), &tower, &drawn);
+        assert!(over && crosses(b, &tower));
+        // The geometry: a segment through a box, beside it, a point in it.
+        assert!(crosses(
+            [0.0, 0.0, 1.0, 1.0],
+            &[vec![[-1.0, 0.5], [2.0, 0.5]]]
+        ));
+        assert!(!crosses(
+            [0.0, 0.0, 1.0, 1.0],
+            &[vec![[-1.0, 2.0], [2.0, 1.5]]]
+        ));
+        assert!(crosses([0.0, 0.0, 1.0, 1.0], &[vec![[0.5, 0.5]]]));
+        assert_eq!(reach_between(&tower, 30.0, 40.0), Some((97.0, 103.0)));
+        assert_eq!(reach_between(&tower, 90.0, 95.0), None);
+    }
+
+    /// Box `b` grown by the gap kept from a structure's lines.
+    fn grown(b: Box4) -> Box4 {
+        let g = STRUCTURE_GAP;
+        [b[0] - g, b[1] - g, b[2] + g, b[3] + g]
     }
 }

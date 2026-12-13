@@ -8,6 +8,87 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: title, notes and appendix pages, O26 part 4)
+
+Roadmap O26 item 3 (first half), from **Decision (2026-11-10):** "To
+work on next."
+
+- **Where kept**: the house style — a title page on by default, its
+  lines, the standard notes, the sizes — in the template (`[set_pages]`:
+  the same for every project drawn with it); the project's notes, its
+  appendix's tables and a title page switched on or off for one project
+  with the sheet's values (`[pages]`, as the title block's values: they
+  are about this line). Old templates and projects have neither: no
+  extra pages, as before.
+- **Numbers**: the plan and profile sheets keep 1 … (so the per-sheet
+  values, "continued on sheet n" and the preview do not change); the
+  title page is 0, the drawing list continued and the notes 0.1 …, the
+  appendix A1 …; `{sheets}` stays the count of plan and profile sheets.
+- **Paper**: every extra page on the set's first sheet's paper, in its
+  frame and title block (a set printed alike).
+- **The appendix in full**: each table whole (a table of the sheets'
+  structures over every structure the set's sheets hold), continued over
+  pages; OUT OF DATE or NOT AVAILABLE on every page it is on and in the
+  warnings — never a stale table silently. The **bill of materials of
+  the line in full** is new for it: the count Lines › Bill of materials
+  makes without a cost file (no prices); the hardware, counted only with
+  a cost file, is said as left out under the table's title.
+- **Not built**: the pages in the Sheet preview; one title page over
+  several routes exported together (one per route); a plugin's own table
+  (part 3's question 1, open).
+
+## 2026-12-13 (built: several station ranges per route, O26 part 4)
+
+Roadmap O26 item 3 (second half), from **Decision (2026-11-10):** "To
+work on next."
+
+- **Where kept**: the ranges are drawing settings like the one range
+  before — the project's Profile sheets settings (`more_ranges` beside
+  `range`, `from`, `to`), `ohl drawing`'s repeated `--from`/`--to` — not
+  the template (a range is about one line, the template about a house
+  style).
+- **A set**: each range its own series of sheets (cut alone, as a
+  route with one range is), joined in station order and numbered on, one
+  PDF and the files numbered on — so the sheet numbers, the per-sheet
+  values, the tables' "continued on sheet n" and the preview's sheet n
+  work as with one range.
+- **Overlap refused**: a stretch in two ranges would be drawn twice and
+  an annotation there shown on one only; touching is allowed.
+- **Optimised paper**: one choice over every range (each candidate laid
+  out range by range, ranked over all) — one paper for the set, as for a
+  route.
+- **Not sheets**: one continuous drawing, the CSV/XML and the model
+  space take the stretch from the first range's start to the last's end
+  (said for the continuous drawing); a range per file there was not
+  asked.
+
+## 2026-12-13 (built: material lists clear of the drawn structures, O26 part 4)
+
+Part 3's questions answered under the standing go-ahead, **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) a plugin's own results table changes the plugin
+interface (core): kept as an open question, not built; (3) leaders with
+several heads or polylines only if asked. (2) **Changed after review**:
+on the screenshot of the material lists a list at the panel's right
+edge ran into its own tower (its top cut at the panel's top, so its
+name and list lay over the mast) — so a list keeps clear of the drawn
+structures, not only of the texts.
+
+- **What a list avoids**: the other lists, the names and stations, the
+  sag labels' boxes (cheap: placed before the lists), and every line of
+  a structure drawn in the profile — the symbol's mast, the stick
+  drawing or the members, the pole's outline, the strings, the
+  attachment dots — its own and its neighbours', where drawn (what lies
+  above the panel's top is not drawn), with 0.6 mm to spare (the pens'
+  half width and the dots).
+- **Where it goes**: centred over its name; else beside its mast on the
+  right, then the left (as before); else beside what is drawn of its
+  structure at the list's height, on the right, then the left; none
+  clear: centred and said, the warning now "lie over another text or a
+  structure drawn in the profile".
+- **Not avoided**: the wires, the ground and the curves' labels (the
+  lists lie over the tops, where those rarely are; said in the guide).
+
 ## 2026-12-13 (built: a check report's columns on the sheets, O26 part 3)
 
 Part 2's questions 1–3 answered: taken as recommended under the

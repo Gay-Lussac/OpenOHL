@@ -52,10 +52,19 @@ pub fn offered(session: Option<&Session>) -> Vec<(String, String)> {
     out
 }
 
+/// The sources a set's appendix may take ([`ohl_drawing::pages`]): the
+/// bill of materials of the line in full, then those of [`offered`].
+pub fn offered_appendix(session: Option<&Session>) -> Vec<(String, String)> {
+    let mut out = vec![(Source::Bill.key(), Source::Bill.name())];
+    out.extend(offered(session));
+    out
+}
+
 /// The tables of sources `keys` (each key once): made from `line` (as
-/// saved), the check reports of `session` (none: a line file) and the
-/// ground `ground` (none: heights above the structures' bases); a source
-/// that cannot be made says why.
+/// saved), the check reports of `session` (none: a line file), the
+/// ground `ground` (none: heights above the structures' bases) and the
+/// wire library `library` (the bill in full's wire lengths; none: that
+/// bill not made, said); a source that cannot be made says why.
 ///
 /// Expected cost: the line's state fingerprinted once when a report is
 /// asked for (one hash per object), a report's rows read; the bill and the
@@ -65,6 +74,7 @@ pub fn tables(
     line: &Line,
     session: Option<&Session>,
     ground: Option<Ground<'_>>,
+    library: Option<&ohl_cables::Library>,
 ) -> Tables {
     let mut now = None;
     let mut out = Tables::new();
@@ -73,6 +83,9 @@ pub fn tables(
             None => Err(format!("unknown source \"{key}\"")),
             Some(Source::Bom) => Ok(bom(line)),
             Some(Source::Heights) => Ok(heights(line, ground)),
+            Some(Source::Bill) => library
+                .map(|l| bill(line, l))
+                .ok_or_else(|| "no wire library to count the wires' lengths with".into()),
             Some(Source::Report(name)) => match session {
                 None => Err("check reports are kept in a project, not in a line file".into()),
                 Some(s) => match s.report(&name) {
@@ -100,6 +113,80 @@ pub fn tables(
         out.insert(key.clone(), made);
     }
     out
+}
+
+/// The bill of materials of `line` in full, as Lines › Bill of materials
+/// counts it without a cost file ([`ohl_bom::bill_of_materials`]): the
+/// structures by type and extension, the insulator assemblies, the wire
+/// lengths by cable and role (cut lengths, every subconductor), the
+/// spans; what was estimated or left out said, and the hardware (counted
+/// with a cost file only) said as left out.
+///
+/// Expected cost: one still-air solve per section (a few milliseconds
+/// each).
+pub fn bill(line: &Line, library: &ohl_cables::Library) -> SheetTable {
+    let b = ohl_bom::bill_of_materials(line, library, &ohl_bom::cost::Hardware::default());
+    let mut t = Table::new(vec![
+        Column::text("Part"),
+        Column::text("Item"),
+        Column::num("Quantity"),
+        Column::text("Unit"),
+        Column::text("Of"),
+    ]);
+    for s in &b.structures {
+        let item = match (&s.structure_type, &s.extension) {
+            (Some(t), Some(e)) => format!("{t} {e}"),
+            (Some(t), None) => t.clone(),
+            (None, _) => "given by its attachments".into(),
+        };
+        t.row(vec![
+            "structure".into(),
+            item,
+            s.count.to_string(),
+            "pcs".into(),
+            s.ids.join(", "),
+        ]);
+    }
+    for i in &b.insulators {
+        t.row(vec![
+            "insulator assembly".into(),
+            i.id.clone(),
+            i.count.to_string(),
+            "pcs".into(),
+            String::new(),
+        ]);
+    }
+    for c in &b.cables {
+        t.row(vec![
+            c.role.clone(),
+            c.cable.clone(),
+            format!("{:.0}", c.length_m),
+            "m".into(),
+            format!("{} counted", c.items),
+        ]);
+    }
+    t.row(vec![
+        "spans".into(),
+        String::new(),
+        b.spans.to_string(),
+        "pcs".into(),
+        String::new(),
+    ]);
+    let mut notes = b.notes.clone();
+    notes.push(
+        "hardware (spacers, dampers) is counted with a cost file in Lines › Bill of materials, \
+         not here"
+            .into(),
+    );
+    // What was estimated or left out: the table's caption, said with it.
+    t.caption = notes.join("; ");
+    SheetTable {
+        title: "Bill of materials of the line in full (wire cut lengths)".into(),
+        table: t,
+        structures: None,
+        merge: None,
+        out_of_date: None,
+    }
 }
 
 /// The bill of materials of the structures, a row per structure and
@@ -791,7 +878,7 @@ mod tests {
         let keys: Vec<String> = ["report:r1", "report:gone", "bom", "heights"]
             .map(String::from)
             .into();
-        let t = tables(&keys, s.line(), Some(&s), None);
+        let t = tables(&keys, s.line(), Some(&s), None, None);
         assert_eq!(t["report:r1"].as_ref().unwrap().out_of_date, None);
         let gone = t["report:gone"].as_ref().unwrap_err();
         assert!(gone.contains("no check report \"gone\""), "{gone}");
@@ -816,7 +903,7 @@ mod tests {
             },
         )
         .unwrap();
-        let t = tables(&keys[..1], s.line(), Some(&s), None);
+        let t = tables(&keys[..1], s.line(), Some(&s), None, None);
         let stale = t["report:r1"]
             .as_ref()
             .unwrap()
@@ -825,7 +912,7 @@ mod tests {
             .unwrap();
         assert!(stale.contains("structure"), "{stale}");
         // A line file keeps no reports.
-        let t = tables(&keys[..1], s.line(), None, None);
+        let t = tables(&keys[..1], s.line(), None, None, None);
         assert!(t["report:r1"].is_err());
         let offered: Vec<String> = offered(Some(&s)).into_iter().map(|o| o.0).collect();
         assert_eq!(offered, ["bom", "heights", "report:r1"]);

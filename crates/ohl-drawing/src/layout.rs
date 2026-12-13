@@ -1353,10 +1353,57 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     items.extend(names);
 }
 
+/// What is drawn of structure `m` in the profile of frame `f`, on paper
+/// (mm), as polylines — as [`profile_part`] draws it: the symbol's mast
+/// (level 1), the stick drawing or the members, the pole's outline, the
+/// strings, and each attachment's dot (a cross of its size).
+fn profile_outline(f: &Frame, m: &crate::Mark) -> Vec<Vec<[f64; 2]>> {
+    let p = f.part_at(m.station);
+    let y = |z: f64| f.y_in(p, z);
+    let cx = f.x(m.station);
+    let mut out = Vec::new();
+    if !m.has_body() {
+        out.push(vec![[cx, y(m.base)], [cx, y(m.top)]]);
+    }
+    for a in &m.attachments {
+        let [x, z] = [f.x(a[0]), y(a[2])];
+        out.push(vec![[x - 0.4, z], [x + 0.4, z]]);
+        out.push(vec![[x, z - 0.4], [x, z + 0.4]]);
+    }
+    let lines = if m.members.is_empty() {
+        &m.sticks
+    } else {
+        &m.members
+    };
+    for l in lines {
+        out.push(l.iter().map(|q| [f.x(q[0]), y(q[2])]).collect());
+    }
+    let pole: Vec<[f64; 2]> = silhouette(&m.pole, 0)
+        .iter()
+        .map(|q| [f.x(q[0]), y(q[1])])
+        .collect();
+    if let Some(&first) = pole.first() {
+        out.push(pole.into_iter().chain([first]).collect());
+    }
+    for s in &m.strings {
+        out.push(vec![
+            [f.x(s.top[0]), y(s.top[2])],
+            [f.x(s.bottom[0]), y(s.bottom[2])],
+        ]);
+    }
+    out
+}
+
+/// A structure drawn in the profile, on paper: its id, its bounds (left,
+/// top, right, bottom, mm) and its lines ([`profile_outline`]).
+type Drawn<'a> = (&'a str, [f64; 4], Vec<Vec<[f64; 2]>>);
+
 /// The material lists of the line's structures on frame `f` over their
 /// names in the profile, when the template shows them
-/// ([`crate::materials`]): clear of the names and of each other where they
-/// can be; what is not known or still lies over another list said.
+/// ([`crate::materials`]): clear of the names and stations, of each
+/// other, of the sag labels and of what is drawn of the structures (their
+/// own and their neighbours') where they can be; what is not known or
+/// still lies over another said.
 fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
     let spec = &o.template.structure_materials;
     if !spec.show {
@@ -1400,12 +1447,72 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
             own.push((m, cx, b));
         }
     }
+    // The sag labels' boxes.
+    taken.extend(
+        f.parts
+            .iter()
+            .flat_map(|p| sag_labels(d, o, f, p))
+            .map(|(b, _)| b),
+    );
+    // What is drawn of the structures in the panel, on paper (their
+    // drawings clipped at its top: what lies above is not drawn).
+    let panel = [f.left, f.left + f.width()];
+    let drawn: Vec<Drawn<'_>> = all_structures(d, o)
+        .map(|(m, ..)| {
+            let lines = profile_outline(f, m);
+            let bounds = lines.iter().flatten().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            );
+            (m.id.as_str(), bounds, lines)
+        })
+        .filter(|(_, b, _)| b[2] >= panel[0] && b[0] <= panel[1])
+        .collect();
+    let gap = crate::materials::STRUCTURE_GAP;
+    // The lists placed (each keeps clear of those before it).
+    let placed = std::cell::RefCell::new(Vec::new());
+    let clear = |b: [f64; 4]| {
+        if taken
+            .iter()
+            .chain(placed.borrow().iter())
+            .any(|t| crate::materials::overlap(b, *t))
+        {
+            return false;
+        }
+        let g = [
+            b[0] - gap,
+            (b[1] - gap).max(f.prof_top),
+            b[2] + gap,
+            b[3] + gap,
+        ];
+        g[1] > g[3]
+            || drawn.iter().all(|(_, bounds, lines)| {
+                !crate::materials::overlap(g, *bounds) || !crate::materials::crosses(g, lines)
+            })
+    };
     let mut warnings = Vec::new();
     let mut over = Vec::new();
     for (m, cx, name) in own {
         let list = lists.get(&m.id);
         let lines = crate::materials::lines(list, spec.form);
-        let (b, clash) = crate::materials::place(&lines, cx, name, size, (left, right), &taken);
+        let mine: &[Vec<[f64; 2]>] = drawn
+            .iter()
+            .find(|(id, ..)| *id == m.id)
+            .map_or(&[], |(_, _, l)| l.as_slice());
+        let (b, clash) =
+            crate::materials::place(&lines, cx, name, size, (left, right), mine, &clear);
         if clash {
             over.push(m.id.clone());
         }
@@ -1413,12 +1520,12 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
             warnings.push(format!("material list of {}: {why}", m.id));
         }
         items.extend(crate::materials::items(&lines, b, size, color));
-        taken.push(b);
+        placed.borrow_mut().push(b);
     }
     if !over.is_empty() {
         warnings.push(format!(
-            "material lists of {} lie over another text in the profile: a larger horizontal \
-             scale, a smaller text or the short form",
+            "material lists of {} lie over another text or a structure drawn in the profile: \
+             a larger horizontal scale, a smaller text or the short form",
             over.join(", ")
         ));
     }
@@ -1908,55 +2015,71 @@ fn profile_part(
     }
     // The sag of each span, under each circuit's lowest wire at mid-span
     // (`[sag_labels]`).
+    prof.extend(sag_labels(d, o, f, p).into_iter().map(|(_, t)| t));
+    (prof, ends)
+}
+
+/// The sag labels of part `p` of frame `f` (`[sag_labels]`: the sag of
+/// each span under each circuit's lowest wire at mid-span), each with its
+/// box on paper (left, top, right, bottom); one that would touch another
+/// is put under it. None when the template does not show them.
+fn sag_labels(d: &RouteDrawing, o: &Options, f: &Frame, p: &Part) -> Vec<([f64; 4], Item)> {
     let sl = &o.template.sag_labels;
-    if sl.show {
-        let earth = o.template.legend.label("earth_wires", &[]);
-        let color = Color::hex_or_black(&o.template.text.colour);
-        // The labels written (their boxes): one that would touch another is
-        // put under it.
-        let mut placed: Vec<[f64; 4]> = Vec::new();
-        for sp in d.sags.iter().filter(|sp| {
-            let at = 0.5 * (sp.from + sp.to);
-            at >= p.s0 && at <= p.s1
-        }) {
-            for (circuit, sag, mid) in &sp.sags {
-                let name = circuit.clone().unwrap_or_else(|| earth.clone());
-                if !sl.circuits.is_empty() && !sl.circuits.contains(&name) {
-                    continue;
+    let mut out = Vec::new();
+    if !sl.show {
+        return out;
+    }
+    let y = |z: f64| f.y_in(p, z);
+    let earth = o.template.legend.label("earth_wires", &[]);
+    let color = Color::hex_or_black(&o.template.text.colour);
+    // The labels written (their boxes): one that would touch another is
+    // put under it.
+    let mut placed: Vec<[f64; 4]> = Vec::new();
+    for sp in d.sags.iter().filter(|sp| {
+        let at = 0.5 * (sp.from + sp.to);
+        at >= p.s0 && at <= p.s1
+    }) {
+        for (circuit, sag, mid) in &sp.sags {
+            let name = circuit.clone().unwrap_or_else(|| earth.clone());
+            if !sl.circuits.is_empty() && !sl.circuits.contains(&name) {
+                continue;
+            }
+            let text = crate::template::fill(&sl.label, &|n, _| match n {
+                "sag" => Some(format!("{sag:.2}")),
+                "circuit" => Some(name.clone()),
+                _ => None,
+            });
+            let size = sl.size.0;
+            let w = 0.6 * size * text.chars().count() as f64;
+            let x = f.x(mid[0]);
+            let mut base = y(mid[1]) + sl.gap.0 + size;
+            let boxed = |base: f64| [x - w / 2.0, base - size, x + w / 2.0, base + 0.2 * size];
+            for _ in 0..8 {
+                let b = boxed(base);
+                let touches = placed
+                    .iter()
+                    .any(|q| b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+                if !touches {
+                    placed.push(b);
+                    break;
                 }
-                let text = crate::template::fill(&sl.label, &|n, _| match n {
-                    "sag" => Some(format!("{sag:.2}")),
-                    "circuit" => Some(name.clone()),
-                    _ => None,
-                });
-                let size = sl.size.0;
-                let w = 0.6 * size * text.chars().count() as f64;
-                let x = f.x(mid[0]);
-                let mut base = y(mid[1]) + sl.gap.0 + size;
-                for _ in 0..8 {
-                    let b = [x - w / 2.0, base - size, x + w / 2.0, base + 0.2 * size];
-                    let touches = placed
-                        .iter()
-                        .any(|q| b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-                    if !touches {
-                        placed.push(b);
-                        break;
-                    }
-                    base += 1.25 * size;
-                }
-                prof.push(Item::Text(Text {
+                base += 1.25 * size;
+            }
+            out.push((
+                boxed(base),
+                Item::Text(Text {
                     layer: Layer::Wires,
                     at: [x, base],
                     text,
-                    size: sl.size.0,
+                    size,
                     anchor: Anchor::Middle,
                     bold: false,
                     color,
-                }));
-            }
+                }),
+            ));
         }
     }
-    (prof, ends)
+    out
 }
 
 /// A closed path.
@@ -2700,6 +2823,8 @@ pub struct Sheet {
     /// a plan's sheet): what places an annotation and finds the point
     /// under a click ([`crate::annotation`]).
     pub place: Option<crate::annotation::SheetPlace>,
+    /// Its station range's index (0-based; [`SheetLayout::range`]).
+    pub range: usize,
 }
 
 impl Frame {
@@ -2886,6 +3011,9 @@ pub struct SheetLayout {
     /// drawn and the profile panel's height above the profile): what the
     /// optimiser keeps small.
     pub empty: f64,
+    /// Its station range's index (0-based) in [`Options::station_ranges`]
+    /// (0 with one range or none).
+    pub range: usize,
     /// The profile's parts, each with its height range (more than one
     /// where the datum is stepped).
     parts: Vec<Part>,
@@ -3187,7 +3315,8 @@ impl Paper {
 /// station range in the options, the first sheet starts and the last
 /// ends at the range. The sheet template places the panels.
 pub fn sheet_layout(d: &RouteDrawing, o: &Options, page: &Page) -> Vec<SheetLayout> {
-    layout(&d.shown(o.plan_half_width), o, page)
+    let d = &d.shown(o.plan_half_width);
+    in_ranges(o, |o| layout(d, o, page))
 }
 
 /// [`sheet_layout`] of `d`, what is drawn of the route.
@@ -3347,8 +3476,55 @@ pub(crate) fn sheet_at(
         warnings,
         page: page.clone(),
         empty: paper.empty(o, s1 - s0, profile_mm(o, heights(d, o, s0, s1))),
+        range: 0,
         parts,
     }
+}
+
+/// The sheets of several station ranges joined into one set: each
+/// range's own sheets (`parts`, in station order) one after the other,
+/// numbered on, each with its range's index. What the route says once on
+/// its first sheet (its curves' and side lines' notes) is said once: on
+/// the first sheet of the set, not again on each range's first.
+pub(crate) fn join_ranges(parts: Vec<Vec<SheetLayout>>) -> Vec<SheetLayout> {
+    let mut all: Vec<SheetLayout> = Vec::new();
+    for (k, part) in parts.into_iter().enumerate() {
+        let said: Vec<String> = all.first().map(|s| s.warnings.clone()).unwrap_or_default();
+        for (i, mut sl) in part.into_iter().enumerate() {
+            sl.number = all.len() + 1;
+            sl.range = k;
+            if k > 0 && i == 0 {
+                sl.warnings.retain(|w| !said.contains(w));
+            }
+            all.push(sl);
+        }
+    }
+    all
+}
+
+/// The sheets of every station range of `o` ([`Options::station_ranges`]),
+/// each range laid out alone by `lay`, joined ([`join_ranges`]); one
+/// range or none: `lay` with `o` as it is.
+pub(crate) fn in_ranges(
+    o: &Options,
+    lay: impl Fn(&Options) -> Vec<SheetLayout>,
+) -> Vec<SheetLayout> {
+    if o.more_stations.is_empty() || o.stations.is_none() {
+        return lay(o);
+    }
+    join_ranges(
+        o.station_ranges()
+            .into_iter()
+            .map(|r| lay(&o.one_range(r)))
+            .collect(),
+    )
+}
+
+/// Whether sheet `k` of `layout` ends a series: the set's last sheet, or
+/// one whose next sheet does not start where it ends (another station
+/// range follows) — such a sheet holds its end station too.
+pub(crate) fn ends_series(layout: &[(usize, f64, f64)], k: usize) -> bool {
+    k + 1 >= layout.len() || layout[k + 1].1 > layout[k].2 + 1e-6
 }
 
 /// Height the profile of a stretch with heights `(essential, full)`
@@ -3422,6 +3598,7 @@ fn sheet_values(
     put("route", d.route.clone());
     put("route_name", d.name.clone());
     put("heading", heading(d, o));
+    put("route_heading", heading(d, o));
     put("title", o.title.join("\n"));
     for k in 0..3 {
         put(
@@ -3492,7 +3669,7 @@ fn sheet_values(
 /// legend, key map, scale bars, north arrows, band rows).
 pub fn sheets(d: &RouteDrawing, o: &Options, page: &Page) -> Vec<Sheet> {
     let d = &d.shown(o.plan_half_width);
-    draw_sheets(d, o, layout(d, o, page))
+    draw_sheets(d, o, in_ranges(o, |o| layout(d, o, page)))
 }
 
 /// The sheets of `layout` (of `d`, what is drawn), each on its page.
@@ -3505,7 +3682,7 @@ pub(crate) fn draw_sheets(d: &RouteDrawing, o: &Options, layout: Vec<SheetLayout
 /// draws as that sheet. None: no such sheet.
 pub fn sheet(d: &RouteDrawing, o: &Options, page: &Page, number: usize) -> Option<Sheet> {
     let d = &d.shown(o.plan_half_width);
-    draw_some(d, o, layout(d, o, page), Some(number)).pop()
+    draw_some(d, o, in_ranges(o, |o| layout(d, o, page)), Some(number)).pop()
 }
 
 /// Sheet `number` of `layout` (of route `d`, not yet [`RouteDrawing::shown`]).
@@ -3538,8 +3715,9 @@ fn draw_some(
         .map(|sl| (sl.number, sl.from, sl.to))
         .collect();
     let holds = |k: usize, along: f64| {
-        let (number, from, to) = stretches[k];
-        along >= from - 1e-6 && (along < to - 1e-6 || (number == n && along <= to + 1e-6))
+        let (_, from, to) = stretches[k];
+        along >= from - 1e-6
+            && (along < to - 1e-6 || (ends_series(&stretches, k) && along <= to + 1e-6))
     };
     let holding = |along: f64| {
         (0..stretches.len())
@@ -3680,15 +3858,19 @@ fn draw_some(
             }
             // The annotations drawn by hand, over everything; the tables
             // placed with them.
-            let mut place = f.place(&d.route, [page.width, page.height], sl.number == n);
+            let k = stretches
+                .iter()
+                .position(|x| x.0 == sl.number)
+                .unwrap_or_default();
+            let mut place = f.place(
+                &d.route,
+                [page.width, page.height],
+                ends_series(&stretches, k),
+            );
             if o.annotations
                 .iter()
                 .any(|a| a.shape == crate::annotation::Shape::Table)
             {
-                let k = stretches
-                    .iter()
-                    .position(|x| x.0 == sl.number)
-                    .unwrap_or_default();
                 let sheets = crate::inset::Sheets {
                     number: sl.number,
                     last: n,
@@ -3721,6 +3903,7 @@ fn draw_some(
                 drawing,
                 warnings,
                 place: Some(place),
+                range: sl.range,
             }
         })
         .collect()
@@ -3732,13 +3915,21 @@ fn annotations_not_shown(d: &RouteDrawing, o: &Options, layout: &[SheetLayout]) 
     if !o.annotations.iter().any(|a| a.route() == d.route) {
         return None;
     }
-    let n = layout.len();
+    let stretches: Vec<(usize, f64, f64)> = layout
+        .iter()
+        .map(|sl| (sl.number, sl.from, sl.to))
+        .collect();
     let places: Vec<_> = layout
         .iter()
-        .map(|sl| {
+        .enumerate()
+        .map(|(k, sl)| {
             let paper = Paper::new(d, o, &sl.page);
             let f = paper.frame(o, sl.from, sl.to, sl.parts.clone());
-            f.place(&d.route, [sl.page.width, sl.page.height], sl.number == n)
+            f.place(
+                &d.route,
+                [sl.page.width, sl.page.height],
+                ends_series(&stretches, k),
+            )
         })
         .collect();
     let ids = crate::annotation::not_shown(&d.route, &o.annotations, &places);
@@ -3986,6 +4177,7 @@ pub(crate) fn framed_page(
         warnings: Vec::new(),
         page: page.clone(),
         empty: 0.0,
+        range: 0,
         parts: Vec::new(),
     };
     let mut values = sheet_values(d, o, page, &sl, n);
@@ -4036,6 +4228,67 @@ pub(crate) fn framed_page(
         stations: (from, to),
     };
     (drawing, room, values, rest)
+}
+
+/// A page of a set besides its plan and profile sheets ([`crate::pages`])
+/// on `page`: the template's frame and title block with the values a
+/// sheet spanning the set's `sheets` would have (from the first's start
+/// and structure to the last's end and structure; `{sheets}` their
+/// count), its number written `label` and its heading saying `what`
+/// (`{route_heading}` the sheets' heading); the room above the title
+/// block (left, top, width, height, mm) and the values.
+pub(crate) fn set_page(
+    d: &RouteDrawing,
+    o: &Options,
+    page: &Page,
+    sheets: &[Sheet],
+    (label, what): (&str, &str),
+) -> (Drawing, furniture::Rect, furniture::Values) {
+    let t = &o.template;
+    let paper = Paper::new(d, o, page);
+    let (first, last) = (sheets.first(), sheets.last());
+    let sl = SheetLayout {
+        number: 0,
+        from: first.map_or(0.0, |s| s.from),
+        to: last.map_or(d.length, |s| s.to),
+        reach: 0.0,
+        structures: (
+            first.map_or_else(String::new, |s| s.structures.0.clone()),
+            last.map_or_else(String::new, |s| s.structures.1.clone()),
+        ),
+        warnings: Vec::new(),
+        page: page.clone(),
+        empty: 0.0,
+        range: 0,
+        parts: Vec::new(),
+    };
+    let mut values = sheet_values(d, o, page, &sl, sheets.len());
+    values.number.remove("sheet");
+    values.text.insert("sheet".into(), label.to_owned());
+    values.text.insert("heading".into(), heading_of(d, what));
+    values.text.insert("plan_kind".into(), what.to_owned());
+    let mut drawing = Drawing::sheet(page.width, page.height);
+    let items = &mut drawing.items;
+    for b in &t.frame.border {
+        let r = paper.frame;
+        items.push(rect(
+            Layer::Frame,
+            r[0] + b.inset.0,
+            r[1] + b.inset.0,
+            r[2] - 2.0 * b.inset.0,
+            r[3] - 2.0 * b.inset.0,
+            o.template.pen(Layer::Frame, pen("#000", b.width.0)),
+        ));
+    }
+    furniture::title_block(items, t, paper.title_block, &values, &o.logos);
+    let inner = paper.inner;
+    let room = [
+        inner[0],
+        inner[1],
+        inner[2],
+        (paper.title_block[1] - 3.0 - inner[1]).max(10.0),
+    ];
+    (drawing, room, values)
 }
 
 /// The template's furniture of a plan's page besides its frame and title

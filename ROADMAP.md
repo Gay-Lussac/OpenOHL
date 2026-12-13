@@ -982,9 +982,40 @@ Measured on the typed synthetic line (A3 at 1:1000, PDF, SVG, DXF and
 PNG, 7 sheets, release build, 3 runs): the whole sheet set 1.123 s
 without lists, 1.128–1.132 s with them (+0.01 s).
 
+*Status (2026-12-13), part 4: item 3's several station ranges per route
+built, in active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#several-station-ranges)):
+the Profile sheets window's **Stations** takes more ranges (**+ a
+range**, each removable), `ohl drawing` repeated `--from`/`--to`; each
+range its own series of sheets in the one set, in station order,
+numbered on (one PDF, the files numbered on), a range's last sheet
+holding its end, the route's notes said once; ranges that overlap
+refused (touching allowed); the optimised paper chosen over every range
+at once; one continuous drawing, the CSV/XML and the model space from
+the first range's start to the last's end. Kept with the project's
+drawing settings (`more_ranges`; old projects read as before).
+
+*Status (2026-12-13), part 4: item 3's title, notes and appendix pages
+built, in active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#title-notes-and-appendix-pages)):
+a title page (sheet 0) with the template's title lines and the drawing
+list of every page of the set (number, contents, stations, end
+structures, range, paper; continued over pages 0.1 … when long), notes
+pages (the template's standard notes, then the project's), an appendix
+after the sheets (A1 …) of chosen tables — the bill of materials of the
+line in full (new), the structures' bill and heights over the set's
+structures, the check reports — each whole, continued over pages, OUT
+OF DATE or NOT AVAILABLE said on every page and in the warnings. House
+style in the template (`[set_pages]`), the project's notes, appendix and
+title page choice with the sheet's values (`[pages]`); old templates and
+projects read as before (no extra pages). Every output: one PDF of all
+pages in order, a file per page in SVG/PNG/DXF (`-sheet-00`, `-00.1`,
+`-A1`). Measured on the typed synthetic line (both routes, A3 1:1000,
+four formats, 3 runs): 1.13 s without, 1.49 s with a title, notes and
+appendix page per route. Not in the Sheet preview; one title page per
+route.
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 3, title, notes and appendix pages; several station ranges per
-  route** (M).
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).
 
@@ -1014,11 +1045,35 @@ check keeps the generic columns.
 > with its results, used on the sheets when given — a change of the
 > plugin interface (core): asked, not built.
 
+> **Open question (2026-12-13, part 3's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) a
+> plugin's own results table changes the plugin interface (core): kept
+> as an open question (above), not built; (2) what a material list
+> avoids: changed after review — lists keep clear of the drawn
+> structures (below); (3) leaders with several heads or polylines only
+> if asked.
+
+*Status (2026-12-13), part 4: part 3's question 2 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#material-lists-over-the-structures)):
+a material list keeps clear of what is drawn of the structures in the
+profile — its own and its neighbours' members, stick drawing, pole
+outline, strings and attachment dots, where drawn (clipped at the
+panel's top) — and of the sag labels, besides the other lists, names and
+stations: centred, else beside its mast right or left, else beside its
+structure's drawing at the list's height right or left; none clear is
+said as before.
+
 > **Open question (2026-12-13):** a material list keeps clear of the
 > other lists and of the structures' names and stations, not of the sag
 > labels, the curves' labels or the wires (it lies over the structure's
 > top, where those rarely are). **Recommended:** keep; add the sag
 > labels' boxes to what a list avoids if a sheet shows a clash.
+> Answered: changed after review — lists keep clear of the drawn
+> structures (a list at the panel's right edge ran into its tower on
+> sheet 1 of the example line): built in part 4, with the sag labels'
+> boxes (below).
 
 ### Equivalence with the established line-design program (2026-11-14)
 From a chapter-by-chapter review on 2026-11-14 of the user manual of the

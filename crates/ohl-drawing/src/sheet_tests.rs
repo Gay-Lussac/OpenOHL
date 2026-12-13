@@ -1085,3 +1085,377 @@ fn material_lists_over_the_structures() {
         .collect();
     assert!(!said.is_empty());
 }
+
+/// A material list keeps clear of what is drawn of the structures — its
+/// own and its neighbours' (review of 2026-12-13: a list at the panel's
+/// right edge ran into its tower): on the example sheets with every
+/// structure drawn as a tall lattice body, its top cut at the panel's top
+/// so that each name lies over its own mast, no line of a list crosses a
+/// line of a structure where it is drawn, and none is said to lie over
+/// another.
+#[test]
+fn material_lists_keep_clear_of_the_structures_drawn() {
+    use crate::materials::{Materials, StructureMaterials, crosses};
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let mut d = main_route(&plain);
+    for m in &mut d.structures {
+        let (s, b, top) = (m.station, m.base, m.top + 60.0);
+        let at = |k: f64| b + k * (top - b);
+        let side = |dx: f64| vec![[s + 4.0 * dx, 0.0, b], [s + 1.5 * dx, 0.0, top]];
+        let width = |k: f64| 4.0 - 2.5 * k;
+        let mut members = vec![side(-1.0), side(1.0)];
+        for k in 0..10 {
+            let (k0, k1) = (k as f64 / 10.0, (k + 1) as f64 / 10.0);
+            members.push(vec![
+                [s - width(k0), 0.0, at(k0)],
+                [s + width(k1), 0.0, at(k1)],
+            ]);
+        }
+        m.members = members;
+    }
+    let lists: Materials = d
+        .structures
+        .iter()
+        .map(|m| {
+            (
+                m.id.clone(),
+                StructureMaterials {
+                    structure_type: Some("type-02".into()),
+                    extension: None,
+                    assemblies: vec![crate::materials::Assembly {
+                        name: "string suspension 3.500 m".into(),
+                        count: 2,
+                        wires: Vec::new(),
+                    }],
+                    problems: Vec::new(),
+                },
+            )
+        })
+        .collect();
+    let mut t = (*plain.template).clone();
+    t.structure_materials.show = true;
+    let o = Options {
+        template: Arc::new(t),
+        materials: Some(Arc::new(lists)),
+        ..plain
+    };
+    let all = sheets(&d, &o, &page_format("A3").unwrap());
+    let mut lines = 0;
+    for s in &all {
+        let flat = s.drawing.flat();
+        let members: Vec<(&crate::model::Path, Option<[f64; 4]>)> = flat
+            .iter()
+            .filter_map(|(i, clip)| match i {
+                Item::Path(p) if p.layer == Layer::Members => Some((p, *clip)),
+                _ => None,
+            })
+            .collect();
+        assert!(!members.is_empty());
+        for (i, _) in &flat {
+            let Item::Text(x) = i else { continue };
+            if x.layer != Layer::Materials {
+                continue;
+            }
+            lines += 1;
+            let w = crate::pdf::text_width(&x.text, x.size, false);
+            let b = [
+                x.at[0],
+                x.at[1] - x.size,
+                x.at[0] + w,
+                x.at[1] + 0.3 * x.size,
+            ];
+            for (p, clip) in &members {
+                // Where the path is drawn: inside its clip.
+                let b = clip.map_or(b, |r| {
+                    [
+                        b[0].max(r[0]),
+                        b[1].max(r[1]),
+                        b[2].min(r[0] + r[2]),
+                        b[3].min(r[1] + r[3]),
+                    ]
+                });
+                if b[0] > b[2] || b[1] > b[3] {
+                    continue;
+                }
+                assert!(
+                    !crosses(b, std::slice::from_ref(&p.points)),
+                    "sheet {}: \"{}\" at {:?} over {:?}",
+                    s.number,
+                    x.text,
+                    x.at,
+                    p.title
+                );
+            }
+        }
+        assert!(
+            !s.warnings.iter().any(|w| w.contains("lie over")),
+            "{:?}",
+            s.warnings
+        );
+    }
+    assert!(lines >= 2 * d.structures.len(), "{lines}");
+}
+
+/// Several station ranges of a route (roadmap O26 item 3): each its own
+/// series of sheets in the one set, in station order, numbered on; the
+/// route's notes said once; the end of a range held by its own last
+/// sheet; the optimised paper over every range; ranges that overlap
+/// refused.
+#[test]
+fn several_station_ranges_number_on() {
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let d = main_route(&plain);
+    let page = page_format("A4").unwrap();
+    let one = |r: [f64; 2]| {
+        crate::sheet_layout(
+            &d,
+            &Options {
+                stations: Some(r),
+                ..plain.clone()
+            },
+            &page,
+        )
+    };
+    let (a, b) = ([0.0, 400.0], [600.0, 1100.0]);
+    let (first, second) = (one(a), one(b));
+    // Given in any order, either end first.
+    let o = Options {
+        stations: Some([1100.0, 600.0]),
+        more_stations: vec![a],
+        ..plain.clone()
+    };
+    let both = crate::sheet_layout(&d, &o, &page);
+    assert_eq!(both.len(), first.len() + second.len());
+    for (k, sl) in both.iter().enumerate() {
+        assert_eq!(sl.number, k + 1);
+        let (want, range) = if k < first.len() {
+            (&first[k], 0)
+        } else {
+            (&second[k - first.len()], 1)
+        };
+        assert_eq!((sl.from, sl.to, sl.range), (want.from, want.to, range));
+    }
+    // The route's notes once, on the set's first sheet.
+    for w in &second[0].warnings {
+        if first[0].warnings.contains(w) {
+            assert!(!both[first.len()].warnings.contains(w), "{w}");
+        }
+    }
+    // The sheets drawn: numbered on, each range's last sheet holding its
+    // end.
+    let drawn = sheets(&d, &o, &page);
+    assert_eq!(drawn.len(), both.len());
+    let last_of_first = drawn[first.len() - 1].place.as_ref().unwrap();
+    assert!(last_of_first.last && last_of_first.holds(last_of_first.to));
+    assert!(first.len() == 1 || !drawn[0].place.as_ref().unwrap().last);
+    // One sheet alone: the same as in the set.
+    let alone = crate::sheet(&d, &o, &page, first.len() + 1).unwrap();
+    assert_eq!(alone.svg(), drawn[first.len()].svg());
+    // The optimised paper: one choice over both ranges.
+    let opt = crate::paper::Optimise::from_names(&["A3".into(), "A4".into()], false).unwrap();
+    let best = crate::paper::best(&d, &o, &opt).unwrap();
+    assert!(best.layout.iter().any(|s| s.range == 1));
+    assert_eq!(
+        best.layout.iter().map(|s| s.number).collect::<Vec<_>>(),
+        (1..=best.layout.len()).collect::<Vec<_>>()
+    );
+    // Overlapping ranges refused, touching ones not.
+    assert!(crate::check_station_ranges(&[[0.0, 500.0], [400.0, 900.0]]).is_err());
+    assert_eq!(
+        crate::check_station_ranges(&[[900.0, 500.0], [0.0, 500.0]]),
+        Ok(vec![[0.0, 500.0], [500.0, 900.0]])
+    );
+    let dir = std::env::temp_dir().join(format!("ohl-ranges-{}", std::process::id()));
+    let overlapping = Options {
+        stations: Some([0.0, 500.0]),
+        more_stations: vec![[400.0, 900.0]],
+        ..plain
+    };
+    let e = crate::export::Export {
+        page: Some(page),
+        ..Default::default()
+    };
+    let refused =
+        crate::export::write_route(&d, &overlapping, &e, &dir, &ohl_core::budget::Budget::new());
+    assert!(refused.unwrap_err().contains("overlap"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The title, notes and appendix pages of a set (roadmap O26 item 3):
+/// off by default; the title page with the drawing list listing every
+/// page in order; the notes over the template's and the project's
+/// paragraphs; an appendix table continued over pages, an out-of-date
+/// one said on every page it is on and in the warnings, one not made said
+/// as not available; every page in the files, numbered 00, 01 …, A1 ….
+#[test]
+fn title_notes_and_appendix_pages() {
+    use crate::inset::SheetTable;
+    use crate::template::SetPagesChoice;
+    use ohl_document::{Column, Table};
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let d = main_route(&plain);
+    let page = page_format("A3").unwrap();
+    let drawn = sheets(&d, &plain, &page);
+    // Off by default: no page.
+    assert!(!crate::pages::wanted(&plain));
+    assert_eq!(
+        crate::pages::set_pages(&d, &plain, &drawn),
+        Default::default()
+    );
+    // A long table, out of date, and one not made.
+    let mut table = Table::new(vec![Column::text("Span"), Column::num("Distance (m)")]);
+    for k in 0..150 {
+        table.row(vec![
+            format!("T{k}–T{}", k + 1),
+            format!("{:.2}", 2.0 + k as f64 * 0.01),
+        ]);
+    }
+    let report = SheetTable {
+        title: "Check report \"pairs\"".into(),
+        table,
+        structures: None,
+        merge: None,
+        out_of_date: Some("T2 moved".into()),
+    };
+    let mut tables = crate::inset::Tables::new();
+    tables.insert("report:pairs".into(), Ok(report));
+    let mut t = (*plain.template).clone();
+    t.set_pages.notes = vec!["All heights above sea level.".into()];
+    let mut fields = plain.fields.clone();
+    fields
+        .values
+        .insert("project".into(), "Example project".into());
+    fields.pages = SetPagesChoice {
+        title_page: Some(true),
+        notes: "Crossings are marked.\n\nSecond paragraph.".into(),
+        appendix: vec!["report:pairs".into(), "heights".into()],
+    };
+    let o = Options {
+        template: Arc::new(t),
+        fields,
+        tables: Arc::new(tables),
+        ..plain.clone()
+    };
+    assert_eq!(
+        crate::pages::notes(&o),
+        [
+            "All heights above sea level.",
+            "Crossings are marked.",
+            "Second paragraph."
+        ]
+    );
+    let set = crate::pages::set_pages(&d, &o, &drawn);
+    let labels: Vec<&str> = set
+        .front
+        .iter()
+        .chain(&set.back)
+        .map(|p| p.label.as_str())
+        .collect();
+    assert_eq!(&labels[..2], ["0", "0.1"], "{labels:?}");
+    assert!(
+        labels.iter().filter(|l| l.starts_with('A')).count() >= 2,
+        "{labels:?}"
+    );
+    let all_text = |p: &crate::pages::SetPage| p.drawing.svg();
+    let title = all_text(&set.front[0]);
+    // The drawing list: every page of the set, in order.
+    for l in labels.iter().copied().chain(
+        drawn
+            .iter()
+            .map(|s| s.number.to_string())
+            .collect::<Vec<_>>()
+            .iter()
+            .map(String::as_str),
+    ) {
+        let shown = set
+            .front
+            .iter()
+            .filter(|p| p.kind != crate::pages::PageKind::Notes)
+            .any(|p| all_text(p).contains(&format!(">{l}<")));
+        assert!(shown, "{l} not in the drawing list");
+    }
+    assert!(
+        title.contains("Drawing list") && title.contains("Sheet 0 /"),
+        "title block"
+    );
+    assert!(all_text(&set.front[1]).contains("Crossings are marked."));
+    // The appendix: continued, out of date on every page, not available
+    // said; all in the warnings.
+    let a1 = all_text(&set.back[0]);
+    assert!(a1.contains("continued on sheet A2"));
+    for p in &set.back {
+        let svg = all_text(p);
+        if svg.contains("pairs") {
+            assert!(svg.contains("OUT OF DATE: T2 moved"), "{}", p.label);
+        }
+    }
+    let warnings: Vec<&String> = set.back.iter().flat_map(|p| &p.warnings).collect();
+    assert!(warnings.iter().any(|w| w.contains("OUT OF DATE: T2 moved")));
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.contains("NOT AVAILABLE: not made")),
+        "{warnings:?}"
+    );
+    // Written: every page, numbered in the file names; one PDF.
+    let dir = std::env::temp_dir().join(format!("ohl-set-pages-{}", std::process::id()));
+    let e = crate::export::Export {
+        formats: vec![crate::export::Format::Svg, crate::export::Format::Pdf],
+        page: Some(page),
+        ..Default::default()
+    };
+    let written =
+        crate::export::write_route(&d, &o, &e, &dir, &ohl_core::budget::Budget::new()).unwrap();
+    let names: Vec<String> = written
+        .files
+        .iter()
+        .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert!(names.contains(&"main-sheet-00.svg".to_owned()), "{names:?}");
+    assert!(
+        names.contains(&"main-sheet-00.1.svg".to_owned()),
+        "{names:?}"
+    );
+    assert!(names.contains(&"main-sheet-01.svg".to_owned()), "{names:?}");
+    assert!(names.contains(&"main-sheet-A1.svg".to_owned()), "{names:?}");
+    let svgs = names.iter().filter(|n| n.ends_with(".svg")).count();
+    assert_eq!(svgs, drawn.len() + set.front.len() + set.back.len());
+    assert_eq!(written.sheets, drawn.len());
+    let pdf = std::fs::read(dir.join("main.pdf")).unwrap();
+    let pages = pdf
+        .windows(b"/Type /Page /Parent".len())
+        .filter(|w| *w == b"/Type /Page /Parent")
+        .count();
+    assert_eq!(pages, svgs, "the PDF holds every page");
+    let _ = std::fs::remove_dir_all(dir);
+    // Without a title page the notes are 0.1, no drawing list.
+    let mut f = o.fields.clone();
+    f.pages.title_page = Some(false);
+    let no_title = Options {
+        fields: f,
+        ..o.clone()
+    };
+    let set = crate::pages::set_pages(&d, &no_title, &drawn);
+    assert_eq!(set.front.first().map(|p| p.label.as_str()), Some("0.1"));
+    assert!(
+        set.front
+            .iter()
+            .all(|p| p.kind == crate::pages::PageKind::Notes)
+    );
+    // The fields file reads [pages].
+    let read = crate::SheetFields::parse(
+        "[pages]\ntitle_page = true\nnotes = \"A note.\"\nappendix = [\"bill\"]\n",
+    )
+    .unwrap();
+    assert_eq!(read.pages.appendix, ["bill"]);
+    assert_eq!(read.pages.title_page, Some(true));
+}
