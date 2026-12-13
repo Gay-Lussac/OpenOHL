@@ -361,7 +361,7 @@ pub struct Image {
 
 /// An area filled in one colour, without an outline: the inside of a
 /// polygon (a table's white ground over what lies under it). DXF R12
-/// cannot fill: left out there, and said ([`crate::dxf::Dxf::notes`]).
+/// cannot fill: left out there, and said ([`crate::dxf::Dxf::fills_left_out`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fill {
     /// Layer.
