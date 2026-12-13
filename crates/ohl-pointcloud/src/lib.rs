@@ -22,6 +22,9 @@
 //! - [`select`]: a selection as a description (areas, a height band,
 //!   classes, intensity, returns, combined) evaluated block by block
 //!   against every point of a cloud.
+//! - [`dedup`]: duplicate points (exact, same place with another class,
+//!   near within 5 mm) found over the whole cloud chunk by chunk; the
+//!   exact copies listed for withholding, the first imported kept.
 //! - Levels of detail: every block also holds the coordinates of its
 //!   points of levels 1–3 (about a 4th, 16th, 64th of them, spread
 //!   evenly; [`lod_level`]), so a view far away reads a small part of the
@@ -63,6 +66,7 @@
 
 pub mod codec;
 pub mod copc;
+pub mod dedup;
 pub mod edit;
 pub mod octree;
 pub mod select;
@@ -1281,13 +1285,27 @@ impl Store {
                         Some(r) => Columns::decode_returns(r, n).map_err(err)?,
                         None => vec![0; n],
                     };
+                    // The points stored first, then the new ones: among
+                    // points at the same place the first imported stays
+                    // first (the sort keeps their order).
+                    let mut merged = Pending {
+                        x: Vec::with_capacity(n + b.x.len()),
+                        y: Vec::with_capacity(n + b.x.len()),
+                        z: Vec::with_capacity(n + b.x.len()),
+                        intensity: inten,
+                        returns: ret,
+                    };
                     for i in 0..n {
-                        b.x.push(cx * units + x[i] as i64);
-                        b.y.push(cy * units + y[i] as i64);
-                        b.z.push(z0 + z[i] as i64);
+                        merged.x.push(cx * units + x[i] as i64);
+                        merged.y.push(cy * units + y[i] as i64);
+                        merged.z.push(z0 + z[i] as i64);
                     }
-                    b.intensity.extend(inten);
-                    b.returns.extend(ret);
+                    merged.x.append(&mut b.x);
+                    merged.y.append(&mut b.y);
+                    merged.z.append(&mut b.z);
+                    merged.intensity.append(&mut b.intensity);
+                    merged.returns.append(&mut b.returns);
+                    b = merged;
                     tx.execute("DELETE FROM pointcloud_block WHERE id = ?1", params![id])?;
                 }
                 let z0 = b.z.iter().copied().min().unwrap_or(0);
@@ -2207,6 +2225,8 @@ impl PointSource for TileSource {
     }
 }
 
+#[cfg(test)]
+mod dedup_tests;
 #[cfg(test)]
 mod select_tests;
 #[cfg(test)]

@@ -102,10 +102,16 @@ impl Columns {
         self.x.is_empty()
     }
 
-    /// Sorts all columns by (x, y).
+    /// Sorts all columns by (x, y), points of the same (x, y) kept in
+    /// their order: an import puts the points already stored first and
+    /// those of each file in the file's order, so among points at the
+    /// same place the first imported comes first (the one
+    /// [`crate::dedup`] keeps; since 2026-12-13 — blocks written before
+    /// keep an order fixed but not the import's).
     pub fn sort(&mut self) {
         let mut order: Vec<usize> = (0..self.len()).collect();
-        order.sort_unstable_by_key(|&i| (self.x[i], self.y[i]));
+        // Stable: the order of the points of one (x, y) kept.
+        order.sort_by_key(|&i| (self.x[i], self.y[i]));
         let pick32 = |v: &[u32]| order.iter().map(|&i| v[i]).collect::<Vec<_>>();
         self.x = pick32(&self.x);
         self.y = pick32(&self.y);
