@@ -4826,7 +4826,9 @@ version = "0.0.2"
 dependencies = [
  "ohl-bom",
  "ohl-cables",
+ "ohl-clearance",
  "ohl-core",
+ "ohl-lidar",
  "ohl-line",
  "ohl-sagtension",
  "ohl-structures",

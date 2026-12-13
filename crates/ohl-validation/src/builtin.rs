@@ -1416,6 +1416,7 @@ impl Calculation for SpottingLevel {
             weight: quantity_input::<ForcePerLength>(inputs, "weight")?.si(),
             cases: Vec::new(),
             uplift: false,
+            obstacles: Default::default(),
             span_cost: 0.0,
             wire_cost_per_m: 0.0,
         };

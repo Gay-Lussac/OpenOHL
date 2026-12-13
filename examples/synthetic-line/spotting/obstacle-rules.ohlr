@@ -1,0 +1,25 @@
+# Example point rules for the synthetic line (invented values, not a
+# design code): the coded road of synthetic-survey.csv (class 11, role
+# "road": a vehicle 4.5 m above the road, ../survey-codes.ohlc) and the
+# vegetation classes of ../synthetic-lidar.las. Kept in its own folder:
+# the clearance windows read every rule file next to the line. Spot structures keeps them in
+# every span (obstacles in plan); the Vertical and Radial clearances
+# windows check them on a line.
+format = "ohl-clearance-rules"
+version = 1
+name = "Synthetic example obstacle rules"
+
+[[rule]]
+name = "Road"
+target = "points"
+roles = ["road"]
+vertical = "9 m"
+vertical_band = "3 m"
+vertical_depth = "5 m"
+
+[[rule]]
+name = "Vegetation"
+target = "points"
+roles = ["vegetation"]
+vertical = "5 m"
+radial = "4 m"

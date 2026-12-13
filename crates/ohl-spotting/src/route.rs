@@ -79,6 +79,13 @@ pub const UPLIFT_CONDITIONS_NOTE: &str = "NOT ON THE SAFE SIDE unless the line's
      hollow up harder; choose the coldest case in Also checked in (--check-case), and check the \
      saved line's structure loads in all its weather cases";
 
+/// Said while no rule file's point rules are kept (obstacles in plan):
+/// removed by [`crate::targets::add_obstacles`].
+pub const NO_OBSTACLES_NOTE: &str = "NOT ON THE SAFE SIDE: obstacles in plan not checked (no \
+     clearance rule file chosen): coded survey objects, buildings or vegetation nearer the wire \
+     than their rules allow are not seen, only the ground; choose the rule file (Obstacles, \
+     --rules), or check the saved line (Vertical and Radial clearances)";
+
 /// The most spotting rounds of a run with weather cases besides the
 /// design condition ([`spot_route`]).
 pub const MAX_ROUNDS: usize = 4;
@@ -126,6 +133,12 @@ pub struct RouteProblem {
     /// The conditions of [`Problem::cases`] by name, in order: the design
     /// condition first (when there are cases), then the cases chosen.
     pub condition_names: Vec<String>,
+    /// The design condition's name (also without cases).
+    pub design_name: String,
+    /// The highest wire point a structure can have, m: the route's highest
+    /// ground plus the candidates' highest wire point (the height the
+    /// obstacle rules' altitude is taken at, never below the wire).
+    pub wire_top: f64,
 }
 
 impl RouteProblem {
@@ -199,13 +212,15 @@ fn deflections(centre: &[Point]) -> Vec<(f64, f64)> {
 }
 
 /// The candidates: every type of `types` with a price in `cost`, as it is
-/// and with each priced extension.
+/// and with each priced extension; with each its number of wire points and
+/// their extent (the farthest from the structure's axis in plan and the
+/// highest above the ground, m).
 pub fn candidates(
     types: &StructureLibrary,
     insulators: &InsulatorLibrary,
     cost: &CostData,
     notes: &mut Vec<String>,
-) -> Vec<(Candidate, usize)> {
+) -> Vec<(Candidate, usize, [f64; 2])> {
     let mut out = Vec::new();
     for t in types.iter() {
         let extensions =
@@ -229,6 +244,9 @@ pub fn candidates(
                 .iter()
                 .map(|(_, wire, _)| wire[2])
                 .fold(f64::INFINITY, f64::min);
+            let extent = placed.iter().fold([0.0_f64, 0.0_f64], |e, (_, w, _)| {
+                [e[0].max(w[0].hypot(w[1])), e[1].max(w[2])]
+            });
             out.push((
                 Candidate {
                     structure_type: t.id.clone(),
@@ -239,6 +257,7 @@ pub fn candidates(
                     capacity: t.capacity.clone(),
                 },
                 placed.len(),
+                extent,
             ));
         }
     }
@@ -342,7 +361,7 @@ pub fn route_problem(
     let condition_names: Vec<String> = if options.cases.is_empty() && !options.uplift {
         Vec::new()
     } else {
-        std::iter::once(design_name)
+        std::iter::once(design_name.clone())
             .chain(options.cases.iter().map(|c| c.name.clone()))
             .collect()
     };
@@ -377,13 +396,14 @@ pub fn route_problem(
                 .to_owned(),
         );
     }
+    notes.push(NO_OBSTACLES_NOTE.to_owned());
     let found = candidates(types, insulators, cost, &mut notes);
     if found.is_empty() {
         return Err("no structure type has a price in the cost file".into());
     }
     let conductors = options
         .conductors
-        .unwrap_or_else(|| found.iter().map(|(_, n)| *n as u32).min().unwrap_or(1));
+        .unwrap_or_else(|| found.iter().map(|(_, n, _)| *n as u32).min().unwrap_or(1));
     let cable_price = cost.cable(&options.cable).map_or_else(
         || {
             notes.push(format!(
@@ -397,7 +417,7 @@ pub fn route_problem(
     let max_span = options.max_span.unwrap_or_else(|| {
         let widest = found
             .iter()
-            .filter_map(|(c, _)| c.capacity.as_ref()?.spans.first().map(|s| s.wind_span.si()))
+            .filter_map(|(c, _, _)| c.capacity.as_ref()?.spans.first().map(|s| s.wind_span.si()))
             .fold(0.0, f64::max);
         if widest > 0.0 { 2.0 * widest } else { 1000.0 }
     });
@@ -416,12 +436,18 @@ pub fn route_problem(
         )];
         case_parameters(cable, options, &condition_names, &estimate)?
     };
+    let half_width = found.iter().map(|(_, _, e)| e[0]).fold(0.0, f64::max);
+    let wire_top = ground
+        .iter()
+        .map(|g| g[1])
+        .fold(f64::NEG_INFINITY, f64::max)
+        + found.iter().map(|(_, _, e)| e[1]).fold(0.0, f64::max);
     Ok(RouteProblem {
         problem: Problem {
             ground,
             required,
             forbidden: options.forbidden.clone(),
-            candidates: found.into_iter().map(|(c, _)| c).collect(),
+            candidates: found.into_iter().map(|(c, _, _)| c).collect(),
             step: options.step,
             max_span,
             min_span: options.min_span,
@@ -433,6 +459,11 @@ pub fn route_problem(
             weight,
             cases,
             uplift: options.uplift,
+            obstacles: crate::Obstacles {
+                half_width,
+                design_cos: (own + ice) / weight,
+                ..Default::default()
+            },
             span_cost: cost.labour.per_span.unwrap_or(0.0),
             wire_cost_per_m: cable_price * f64::from(conductors),
         },
@@ -440,6 +471,8 @@ pub fn route_problem(
         route,
         notes,
         condition_names,
+        design_name,
+        wire_top,
     })
 }
 
@@ -573,6 +606,8 @@ pub fn spot_route(
     };
     if options.cases.is_empty() {
         let result = crate::spot(&rp.problem, &budget()).map_err(|e| e.to_string())?;
+        rp.notes
+            .extend(crate::targets::obstacle_lines(rp, &result).1);
         return Ok(RouteRun {
             result,
             rounds: 1,
@@ -603,13 +638,16 @@ pub fn spot_route(
             .iter()
             .map(|p| (p.station, p.candidate))
             .collect();
-        let mut checked = rp.problem.clone();
-        checked.cases = exact.clone();
         let same = exact.iter().zip(&rp.problem.cases).all(|(a, b)| {
             (a.parameter - b.parameter).abs() <= 1e-9 * b.parameter
                 && (a.uplift_parameter - b.uplift_parameter).abs() <= 1e-9 * b.uplift_parameter
         });
-        match checked.evaluate(&placement) {
+        // Checked with its own spans' cases (swapped in: the problem, its
+        // obstacles too, not copied).
+        let spotted_with = std::mem::replace(&mut rp.problem.cases, exact.clone());
+        let checked = rp.problem.evaluate(&placement);
+        rp.problem.cases = spotted_with;
+        match checked {
             Ok(mut kept) => {
                 kept.stations = result.stations;
                 if best
@@ -663,6 +701,8 @@ pub fn spot_route(
          (at most {MAX_ROUNDS}), {:.2?} in all",
         started.elapsed()
     ));
+    rp.notes
+        .extend(crate::targets::obstacle_lines(rp, &result).1);
     Ok(RouteRun {
         result,
         rounds,
@@ -940,6 +980,7 @@ pub fn conditions_summary(rp: &RouteProblem, result: &Spotting) -> Vec<String> {
             rp.condition_names.len()
         ));
     }
+    out.extend(crate::targets::obstacle_lines(rp, result).0);
     if let Some(c) = result.uplift {
         let least = result
             .structures

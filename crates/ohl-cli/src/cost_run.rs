@@ -55,9 +55,33 @@ pub struct SpotArgs {
     /// Route id (see ohl line --stations); default: the first route.
     #[arg(long)]
     route: Option<String>,
-    /// Survey points (CSV / XYZ) for the terrain surface.
+    /// Survey points (CSV / XYZ) for the terrain surface; with
+    /// --lidar-classes, those whose survey code has a class without the
+    /// ground role leave it and are targets of --rules (coded objects).
     #[arg(long)]
     terrain: PathBuf,
+    /// Clearance rules (.ohlr): the targets of their point rules — coded
+    /// survey objects and LiDAR points of their classes — kept by every
+    /// span within the line's width (obstacles in plan).
+    #[arg(long)]
+    rules: Option<PathBuf>,
+    /// Class scheme (.ohlc) of the survey codes and LiDAR points; default:
+    /// the point cloud's, else ASPRS LAS 1.4.
+    #[arg(long)]
+    lidar_classes: Option<PathBuf>,
+    /// Point cloud stored in a project file (`FILE.ohl`, or `FILE.ohl#name`)
+    /// or a COPC file: the LiDAR points of the rules' classes along the
+    /// route.
+    #[arg(long, requires = "rules")]
+    pointcloud: Option<String>,
+    /// LiDAR tiles (LAS/LAZ file or directory): the points of the rules'
+    /// classes along the route.
+    #[arg(long, requires = "rules", conflicts_with = "pointcloud")]
+    lidar: Option<PathBuf>,
+    /// The line's nominal voltage for rules by voltage, kV (default: the
+    /// largest of the line's systems; none: a table's largest distance).
+    #[arg(long)]
+    voltage: Option<f64>,
     /// Structure type directory (.ohls): the candidates are the types (and
     /// extensions) the cost file prices.
     #[arg(long)]
@@ -233,7 +257,44 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     let (types, ins) = libraries(&args.file, args.types.as_ref(), args.insulators.as_ref())?;
     let library = cables(args.library.as_ref())?;
     let cost = ohl_bom::CostData::load(&args.cost)?;
-    let terrain = ohl_terrain::Terrain::load(&args.terrain).map_err(|e| e.to_string())?;
+    // Points: a project's point cloud or LAS/LAZ tiles.
+    let source: Option<Box<dyn ohl_pointcloud::PointSource>> = match (&args.pointcloud, &args.lidar)
+    {
+        (Some(spec), _) => {
+            Some(ohl_pointcloud::open_source(spec)? as Box<dyn ohl_pointcloud::PointSource>)
+        }
+        (None, Some(dir)) => Some(Box::new(ohl_pointcloud::TileSource {
+            tiles: ohl_lidar::tiles_in(dir).map_err(|e| e.to_string())?,
+            scheme: None,
+        })),
+        (None, None) => None,
+    };
+    // Class scheme: given, else the one stored with the points, else ASPRS.
+    let scheme = match (
+        &args.lidar_classes,
+        source.as_ref().and_then(|s| s.class_scheme()),
+    ) {
+        (Some(p), _) => ohl_lidar::ClassScheme::load(p)?,
+        (None, Some(text)) => ohl_lidar::ClassScheme::parse(&text)?,
+        (None, None) => ohl_lidar::ClassScheme::asprs(),
+    };
+    // The survey sorted by the scheme's survey codes (O28): the coded
+    // points of a class without the ground role leave the terrain.
+    let text = std::fs::read_to_string(&args.terrain)
+        .map_err(|e| format!("{}: {e}", args.terrain.display()))?;
+    let survey = ohl_lidar::survey::split_owned(
+        ohl_terrain::read_points(&text).map_err(|e| e.to_string())?,
+        &scheme,
+        "ground",
+    );
+    drop(text);
+    let terrain =
+        ohl_terrain::Terrain::from_points(&survey.ground, None).map_err(|e| e.to_string())?;
+    let rules = args
+        .rules
+        .as_deref()
+        .map(ohl_clearance::RuleSet::load)
+        .transpose()?;
     // Stations as shown along the route (its start station and
     // equations): the distances taken; one in a gap of the equations is
     // refused.
@@ -298,6 +359,53 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         rp.problem.candidates.len(),
         rp.problem.required.len()
     );
+    for n in survey.notes() {
+        rp.notes.push(n);
+    }
+    if let Some(rules) = &rules {
+        let kv = args
+            .voltage
+            .or_else(|| line.systems.iter().map(|s| s.voltage_kv).reduce(f64::max));
+        let wanted = ohl_spotting::targets::obstacle_classes(&rules.rules, &scheme, kv);
+        let width = ohl_spotting::targets::read_width(&rp, &rules.rules, kv);
+        let mut points: Vec<([f64; 3], u8)> = survey
+            .targets
+            .iter()
+            .filter(|t| wanted.contains(&t.class))
+            .map(|t| (t.xyz, t.class))
+            .collect();
+        let coded = points.len();
+        rp.notes
+            .extend(ohl_lidar::survey::unchecked_note(&survey.targets, &wanted));
+        if let Some(source) = source.as_ref().filter(|_| !wanted.is_empty()) {
+            let centre: Vec<[f64; 2]> = rp.centreline.iter().map(|p| [p[0], p[1]]).collect();
+            let corridor = ohl_lidar::Corridor::new(&[centre], width);
+            // Exit clause: ~1 min per 10⁸ points from LAZ; 30 min is far beyond.
+            let budget = ohl_core::budget::Budget::new().time_limit(Duration::from_secs(1800));
+            source.visit(
+                Some(&corridor),
+                Some(&wanted),
+                &budget,
+                &mut |x, y, z, c| points.push(([x, y, z], c)),
+            )?;
+        }
+        println!(
+            "obstacles: {coded} coded survey point(s) and {} LiDAR point(s) of the point rules' \
+             classes {wanted:?} within {width:.1} m of the centreline (voltage {})",
+            points.len() - coded,
+            kv.map_or("not given".to_owned(), |v| format!("{v} kV"))
+        );
+        ohl_spotting::targets::add_obstacles(
+            &mut rp,
+            &ohl_spotting::targets::ObstacleSource {
+                rules: &rules.rules,
+                scheme: &scheme,
+                points: &points,
+                voltage_kv: kv,
+                read_width: width,
+            },
+        )?;
+    }
     let run = ohl_spotting::route::spot_route(
         &mut rp,
         &library,
