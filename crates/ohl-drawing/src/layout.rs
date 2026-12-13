@@ -1353,10 +1353,57 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     items.extend(names);
 }
 
+/// What is drawn of structure `m` in the profile of frame `f`, on paper
+/// (mm), as polylines — as [`profile_part`] draws it: the symbol's mast
+/// (level 1), the stick drawing or the members, the pole's outline, the
+/// strings, and each attachment's dot (a cross of its size).
+fn profile_outline(f: &Frame, m: &crate::Mark) -> Vec<Vec<[f64; 2]>> {
+    let p = f.part_at(m.station);
+    let y = |z: f64| f.y_in(p, z);
+    let cx = f.x(m.station);
+    let mut out = Vec::new();
+    if !m.has_body() {
+        out.push(vec![[cx, y(m.base)], [cx, y(m.top)]]);
+    }
+    for a in &m.attachments {
+        let [x, z] = [f.x(a[0]), y(a[2])];
+        out.push(vec![[x - 0.4, z], [x + 0.4, z]]);
+        out.push(vec![[x, z - 0.4], [x, z + 0.4]]);
+    }
+    let lines = if m.members.is_empty() {
+        &m.sticks
+    } else {
+        &m.members
+    };
+    for l in lines {
+        out.push(l.iter().map(|q| [f.x(q[0]), y(q[2])]).collect());
+    }
+    let pole: Vec<[f64; 2]> = silhouette(&m.pole, 0)
+        .iter()
+        .map(|q| [f.x(q[0]), y(q[1])])
+        .collect();
+    if let Some(&first) = pole.first() {
+        out.push(pole.into_iter().chain([first]).collect());
+    }
+    for s in &m.strings {
+        out.push(vec![
+            [f.x(s.top[0]), y(s.top[2])],
+            [f.x(s.bottom[0]), y(s.bottom[2])],
+        ]);
+    }
+    out
+}
+
+/// A structure drawn in the profile, on paper: its id, its bounds (left,
+/// top, right, bottom, mm) and its lines ([`profile_outline`]).
+type Drawn<'a> = (&'a str, [f64; 4], Vec<Vec<[f64; 2]>>);
+
 /// The material lists of the line's structures on frame `f` over their
 /// names in the profile, when the template shows them
-/// ([`crate::materials`]): clear of the names and of each other where they
-/// can be; what is not known or still lies over another list said.
+/// ([`crate::materials`]): clear of the names and stations, of each
+/// other, of the sag labels and of what is drawn of the structures (their
+/// own and their neighbours') where they can be; what is not known or
+/// still lies over another said.
 fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) -> Vec<String> {
     let spec = &o.template.structure_materials;
     if !spec.show {
@@ -1400,12 +1447,72 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
             own.push((m, cx, b));
         }
     }
+    // The sag labels' boxes.
+    taken.extend(
+        f.parts
+            .iter()
+            .flat_map(|p| sag_labels(d, o, f, p))
+            .map(|(b, _)| b),
+    );
+    // What is drawn of the structures in the panel, on paper (their
+    // drawings clipped at its top: what lies above is not drawn).
+    let panel = [f.left, f.left + f.width()];
+    let drawn: Vec<Drawn<'_>> = all_structures(d, o)
+        .map(|(m, ..)| {
+            let lines = profile_outline(f, m);
+            let bounds = lines.iter().flatten().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            );
+            (m.id.as_str(), bounds, lines)
+        })
+        .filter(|(_, b, _)| b[2] >= panel[0] && b[0] <= panel[1])
+        .collect();
+    let gap = crate::materials::STRUCTURE_GAP;
+    // The lists placed (each keeps clear of those before it).
+    let placed = std::cell::RefCell::new(Vec::new());
+    let clear = |b: [f64; 4]| {
+        if taken
+            .iter()
+            .chain(placed.borrow().iter())
+            .any(|t| crate::materials::overlap(b, *t))
+        {
+            return false;
+        }
+        let g = [
+            b[0] - gap,
+            (b[1] - gap).max(f.prof_top),
+            b[2] + gap,
+            b[3] + gap,
+        ];
+        g[1] > g[3]
+            || drawn.iter().all(|(_, bounds, lines)| {
+                !crate::materials::overlap(g, *bounds) || !crate::materials::crosses(g, lines)
+            })
+    };
     let mut warnings = Vec::new();
     let mut over = Vec::new();
     for (m, cx, name) in own {
         let list = lists.get(&m.id);
         let lines = crate::materials::lines(list, spec.form);
-        let (b, clash) = crate::materials::place(&lines, cx, name, size, (left, right), &taken);
+        let mine: &[Vec<[f64; 2]>] = drawn
+            .iter()
+            .find(|(id, ..)| *id == m.id)
+            .map_or(&[], |(_, _, l)| l.as_slice());
+        let (b, clash) =
+            crate::materials::place(&lines, cx, name, size, (left, right), mine, &clear);
         if clash {
             over.push(m.id.clone());
         }
@@ -1413,12 +1520,12 @@ fn draw_materials(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Fram
             warnings.push(format!("material list of {}: {why}", m.id));
         }
         items.extend(crate::materials::items(&lines, b, size, color));
-        taken.push(b);
+        placed.borrow_mut().push(b);
     }
     if !over.is_empty() {
         warnings.push(format!(
-            "material lists of {} lie over another text in the profile: a larger horizontal \
-             scale, a smaller text or the short form",
+            "material lists of {} lie over another text or a structure drawn in the profile: \
+             a larger horizontal scale, a smaller text or the short form",
             over.join(", ")
         ));
     }
@@ -1908,55 +2015,71 @@ fn profile_part(
     }
     // The sag of each span, under each circuit's lowest wire at mid-span
     // (`[sag_labels]`).
+    prof.extend(sag_labels(d, o, f, p).into_iter().map(|(_, t)| t));
+    (prof, ends)
+}
+
+/// The sag labels of part `p` of frame `f` (`[sag_labels]`: the sag of
+/// each span under each circuit's lowest wire at mid-span), each with its
+/// box on paper (left, top, right, bottom); one that would touch another
+/// is put under it. None when the template does not show them.
+fn sag_labels(d: &RouteDrawing, o: &Options, f: &Frame, p: &Part) -> Vec<([f64; 4], Item)> {
     let sl = &o.template.sag_labels;
-    if sl.show {
-        let earth = o.template.legend.label("earth_wires", &[]);
-        let color = Color::hex_or_black(&o.template.text.colour);
-        // The labels written (their boxes): one that would touch another is
-        // put under it.
-        let mut placed: Vec<[f64; 4]> = Vec::new();
-        for sp in d.sags.iter().filter(|sp| {
-            let at = 0.5 * (sp.from + sp.to);
-            at >= p.s0 && at <= p.s1
-        }) {
-            for (circuit, sag, mid) in &sp.sags {
-                let name = circuit.clone().unwrap_or_else(|| earth.clone());
-                if !sl.circuits.is_empty() && !sl.circuits.contains(&name) {
-                    continue;
+    let mut out = Vec::new();
+    if !sl.show {
+        return out;
+    }
+    let y = |z: f64| f.y_in(p, z);
+    let earth = o.template.legend.label("earth_wires", &[]);
+    let color = Color::hex_or_black(&o.template.text.colour);
+    // The labels written (their boxes): one that would touch another is
+    // put under it.
+    let mut placed: Vec<[f64; 4]> = Vec::new();
+    for sp in d.sags.iter().filter(|sp| {
+        let at = 0.5 * (sp.from + sp.to);
+        at >= p.s0 && at <= p.s1
+    }) {
+        for (circuit, sag, mid) in &sp.sags {
+            let name = circuit.clone().unwrap_or_else(|| earth.clone());
+            if !sl.circuits.is_empty() && !sl.circuits.contains(&name) {
+                continue;
+            }
+            let text = crate::template::fill(&sl.label, &|n, _| match n {
+                "sag" => Some(format!("{sag:.2}")),
+                "circuit" => Some(name.clone()),
+                _ => None,
+            });
+            let size = sl.size.0;
+            let w = 0.6 * size * text.chars().count() as f64;
+            let x = f.x(mid[0]);
+            let mut base = y(mid[1]) + sl.gap.0 + size;
+            let boxed = |base: f64| [x - w / 2.0, base - size, x + w / 2.0, base + 0.2 * size];
+            for _ in 0..8 {
+                let b = boxed(base);
+                let touches = placed
+                    .iter()
+                    .any(|q| b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+                if !touches {
+                    placed.push(b);
+                    break;
                 }
-                let text = crate::template::fill(&sl.label, &|n, _| match n {
-                    "sag" => Some(format!("{sag:.2}")),
-                    "circuit" => Some(name.clone()),
-                    _ => None,
-                });
-                let size = sl.size.0;
-                let w = 0.6 * size * text.chars().count() as f64;
-                let x = f.x(mid[0]);
-                let mut base = y(mid[1]) + sl.gap.0 + size;
-                for _ in 0..8 {
-                    let b = [x - w / 2.0, base - size, x + w / 2.0, base + 0.2 * size];
-                    let touches = placed
-                        .iter()
-                        .any(|q| b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-                    if !touches {
-                        placed.push(b);
-                        break;
-                    }
-                    base += 1.25 * size;
-                }
-                prof.push(Item::Text(Text {
+                base += 1.25 * size;
+            }
+            out.push((
+                boxed(base),
+                Item::Text(Text {
                     layer: Layer::Wires,
                     at: [x, base],
                     text,
-                    size: sl.size.0,
+                    size,
                     anchor: Anchor::Middle,
                     bold: false,
                     color,
-                }));
-            }
+                }),
+            ));
         }
     }
-    (prof, ends)
+    out
 }
 
 /// A closed path.

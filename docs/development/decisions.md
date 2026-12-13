@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: material lists clear of the drawn structures, O26 part 4)
+
+Part 3's questions answered under the standing go-ahead, **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) a plugin's own results table changes the plugin
+interface (core): kept as an open question, not built; (3) leaders with
+several heads or polylines only if asked. (2) **Changed after review**:
+on the screenshot of the material lists a list at the panel's right
+edge ran into its own tower (its top cut at the panel's top, so its
+name and list lay over the mast) — so a list keeps clear of the drawn
+structures, not only of the texts.
+
+- **What a list avoids**: the other lists, the names and stations, the
+  sag labels' boxes (cheap: placed before the lists), and every line of
+  a structure drawn in the profile — the symbol's mast, the stick
+  drawing or the members, the pole's outline, the strings, the
+  attachment dots — its own and its neighbours', where drawn (what lies
+  above the panel's top is not drawn), with 0.6 mm to spare (the pens'
+  half width and the dots).
+- **Where it goes**: centred over its name; else beside its mast on the
+  right, then the left (as before); else beside what is drawn of its
+  structure at the list's height, on the right, then the left; none
+  clear: centred and said, the warning now "lie over another text or a
+  structure drawn in the profile".
+- **Not avoided**: the wires, the ground and the curves' labels (the
+  lists lie over the tops, where those rarely are; said in the guide).
+
 ## 2026-12-13 (built: a check report's columns on the sheets, O26 part 3)
 
 Part 2's questions 1–3 answered: taken as recommended under the

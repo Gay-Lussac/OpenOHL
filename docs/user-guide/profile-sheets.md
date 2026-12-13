@@ -642,10 +642,15 @@ turns them on and chooses what they list
 - **Room**: the profile keeps room for the longest list over the tops, as for
   the names (the heights a sheet needs grow: a stepped datum or tops cut may come
   sooner, said as before). A list goes centred over its name; when it would lie
-  over a neighbour's list or name, beside its mast on the right, else on the
-  left; when none is clear it is drawn centred and said: *material lists of T3,
-  T4 lie over another text in the profile* — a larger horizontal scale, a
-  smaller text (`size`) or the short form.
+  over a neighbour's list or name, a sag label, or a line of a structure drawn
+  in the profile — its own (a top cut at the panel's top puts the name over the
+  mast) or a neighbour's — beside its mast on the right, else on the left, else
+  beside what is drawn of its structure at the list's height, on the right, then
+  on the left; when none is clear it is drawn centred and said: *material lists
+  of T3, T4 lie over another text or a structure drawn in the profile* — a
+  larger horizontal scale, a smaller text (`size`) or the short form. The wires,
+  the ground and the curves' labels are not avoided (the lists lie over the
+  structures' tops, where those rarely are).
 - Drawn on the layer `OHL_MATERIALS`, in every output, on the sheets and on one
   continuous drawing; not for the other versions of the line drawn.
 - The time they take: see [below](#the-time-material-lists-take).

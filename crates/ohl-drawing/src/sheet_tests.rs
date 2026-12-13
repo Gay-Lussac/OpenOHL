@@ -1085,3 +1085,116 @@ fn material_lists_over_the_structures() {
         .collect();
     assert!(!said.is_empty());
 }
+
+/// A material list keeps clear of what is drawn of the structures — its
+/// own and its neighbours' (review of 2026-12-13: a list at the panel's
+/// right edge ran into its tower): on the example sheets with every
+/// structure drawn as a tall lattice body, its top cut at the panel's top
+/// so that each name lies over its own mast, no line of a list crosses a
+/// line of a structure where it is drawn, and none is said to lie over
+/// another.
+#[test]
+fn material_lists_keep_clear_of_the_structures_drawn() {
+    use crate::materials::{Materials, StructureMaterials, crosses};
+    let plain = Options {
+        horizontal_scale: 1000.0,
+        ..Options::default()
+    };
+    let mut d = main_route(&plain);
+    for m in &mut d.structures {
+        let (s, b, top) = (m.station, m.base, m.top + 60.0);
+        let at = |k: f64| b + k * (top - b);
+        let side = |dx: f64| vec![[s + 4.0 * dx, 0.0, b], [s + 1.5 * dx, 0.0, top]];
+        let width = |k: f64| 4.0 - 2.5 * k;
+        let mut members = vec![side(-1.0), side(1.0)];
+        for k in 0..10 {
+            let (k0, k1) = (k as f64 / 10.0, (k + 1) as f64 / 10.0);
+            members.push(vec![
+                [s - width(k0), 0.0, at(k0)],
+                [s + width(k1), 0.0, at(k1)],
+            ]);
+        }
+        m.members = members;
+    }
+    let lists: Materials = d
+        .structures
+        .iter()
+        .map(|m| {
+            (
+                m.id.clone(),
+                StructureMaterials {
+                    structure_type: Some("type-02".into()),
+                    extension: None,
+                    assemblies: vec![crate::materials::Assembly {
+                        name: "string suspension 3.500 m".into(),
+                        count: 2,
+                        wires: Vec::new(),
+                    }],
+                    problems: Vec::new(),
+                },
+            )
+        })
+        .collect();
+    let mut t = (*plain.template).clone();
+    t.structure_materials.show = true;
+    let o = Options {
+        template: Arc::new(t),
+        materials: Some(Arc::new(lists)),
+        ..plain
+    };
+    let all = sheets(&d, &o, &page_format("A3").unwrap());
+    let mut lines = 0;
+    for s in &all {
+        let flat = s.drawing.flat();
+        let members: Vec<(&crate::model::Path, Option<[f64; 4]>)> = flat
+            .iter()
+            .filter_map(|(i, clip)| match i {
+                Item::Path(p) if p.layer == Layer::Members => Some((p, *clip)),
+                _ => None,
+            })
+            .collect();
+        assert!(!members.is_empty());
+        for (i, _) in &flat {
+            let Item::Text(x) = i else { continue };
+            if x.layer != Layer::Materials {
+                continue;
+            }
+            lines += 1;
+            let w = crate::pdf::text_width(&x.text, x.size, false);
+            let b = [
+                x.at[0],
+                x.at[1] - x.size,
+                x.at[0] + w,
+                x.at[1] + 0.3 * x.size,
+            ];
+            for (p, clip) in &members {
+                // Where the path is drawn: inside its clip.
+                let b = clip.map_or(b, |r| {
+                    [
+                        b[0].max(r[0]),
+                        b[1].max(r[1]),
+                        b[2].min(r[0] + r[2]),
+                        b[3].min(r[1] + r[3]),
+                    ]
+                });
+                if b[0] > b[2] || b[1] > b[3] {
+                    continue;
+                }
+                assert!(
+                    !crosses(b, std::slice::from_ref(&p.points)),
+                    "sheet {}: \"{}\" at {:?} over {:?}",
+                    s.number,
+                    x.text,
+                    x.at,
+                    p.title
+                );
+            }
+        }
+        assert!(
+            !s.warnings.iter().any(|w| w.contains("lie over")),
+            "{:?}",
+            s.warnings
+        );
+    }
+    assert!(lines >= 2 * d.structures.len(), "{lines}");
+}
