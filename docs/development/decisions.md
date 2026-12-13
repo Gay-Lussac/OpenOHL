@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: plan detail insets on the sheets, O26 part 7)
+
+Roadmap O26 item 5 (its second half), from **Decision (2026-11-10):** "To
+work on next."; its choices taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **A sheet annotation of its own kind** (`detail`): two corners of its
+  box on the paper and its place in the plan; kept, undone and shared as
+  the other sheet annotations; placed with the Sheet preview's **Detail**
+  tool (place first, then the box), moved and resized as a table.
+- **What it shows: a structure or a point.** A structure is kept by its
+  id and followed (drawn where it stands now, on the sheet holding it);
+  a point by its station and offset. The line holds no crossing objects
+  (survey-point obstacles are roadmap O28): a crossing is shown as a
+  point picked; an obstacle as a target is left for O28.
+- **Turned as the sheet's true plan by default**, north up as a choice:
+  as the sheet, the inset reads like the plan above it (the line along
+  the paper the same way, the same side right of it) and does not change
+  when the plan view does; north up suits matching with a map. A north
+  arrow always. The default scale 1:500 (the scales offered 1:100 to
+  1:2000).
+- **The same mapping and the same drawing code as the true plan**
+  (`ohl_drawing::true_plan::Turn`, the sheets' plan content): no second
+  plan drawing to keep in step. What leaves the window is cut at its
+  frame without a word (an inset is a window).
+- **Never stale silently**: only the place, scale, label and turn are
+  kept, never a picture; drawn from the current line each time. A
+  structure deleted or renamed (the inset is not deleted with it), a text
+  that does not read, a box too small: NOT AVAILABLE in its box and in
+  the sheet's warnings. [Theory](../theory/drawings.md#a-plan-detail-inset-a-window-of-the-true-plan).
+- **A layer of its own** (`OHL_DETAIL`) for the frame, title, scale,
+  north arrow, white ground and mark; what the window shows keeps its
+  own layers.
+- Part 6's five questions taken as recommended (the entry below).
+
+## 2026-12-13 (part 6's questions answered, O26 part 7)
+
+O26 part 6's five questions taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) the true plan's texts stay upright; (2) the true
+plan always has a north arrow; (3) the elevations on the plan are left
+out of the true plan (placed at each structure's turned position only if
+asked); (4) the backgrounds fill the whole panel; (5) no new curved
+example line (a separate small example file only if one is needed).
+
 ## 2026-12-13 (built: the true plan on the sheets, O26 part 6)
 
 Roadmap O26 item 5 (its first half), from **Decision (2026-11-10):** "To
