@@ -185,6 +185,63 @@ read off it. An annotation placed in it keeps the station and offset of
 the point under the click (the ground point projected on the axis): it
 stays on its sheet whichever plan is drawn.
 
+## A plan detail inset: a window of the true plan
+
+A detail inset ([Plan detail insets](../user-guide/profile-sheets.md#plan-detail-insets))
+draws the true plan once more, through the same mapping, into its own
+window W (its box under its title row, on paper) at its own scale:
+
+x_paper = x_W + ((p − P) · u) · k_d,  y_paper = y_W + ((p − P) · n) · k_d,
+
+(x_W, y_W) the window's middle, k_d = 1000 / N mm per m for the inset's
+scale 1:N, P the ground point of its place — a structure's position as
+the line holds it now, or the point of the station and offset picked —
+and u, n as above:
+
+- **turned as the sheet** (the default): u is the sheet's chord
+  direction, the true plan's (whether the sheet's own plan is drawn
+  straightened or true), so what lies right of the line on the sheet lies
+  right of it, below the axis, in the inset too, and the inset does not
+  turn when the plan view is changed;
+- **north up**: u = (1, 0) (east to the right, north up).
+
+A north arrow (n turned back: north = (u_y, −u_x) on paper) is drawn
+either way.
+
+**What it holds**: what the sheets' plan holds, each where it stands on
+the ground (the same items, by the same code): the project's drawings
+and orthophotos under it, the axis with its station ticks, the
+corridor's edges, side lines, isoclearance lines, wires, structures with
+their members or symbol and name, markers, LiDAR points; the texts at
+their size on paper (a drawing's texts at their size on the ground, at
+k_d). The window reaches |W| / (2 k_d) + |offset| m along the route
+either way from its place (|W| its diagonal): everything that can fall
+in it. **Cut at its frame**: what leaves the window is cut at its edge
+(one clip region) — an inset is a window onto the plan, and nothing is
+said about it.
+
+**Its mark** on the sheet's plan is the window's outline taken back:
+each side in eight pieces, each point to the ground through the inset's
+turn (p = P + a · u + c · n for a point a, c mm from the window's middle
+over k_d), then onto the sheet — on a true plan through the sheet's turn
+(an exact rectangle, of the window's size times k / k_d), on a
+straightened plan by its station and offset (the point projected onto
+the axis: the rectangle bends where the route bends, as everything on a
+straightened plan does). It is cut at the plan panel; one wholly outside
+the panel is said.
+
+**Never stale, never empty without a word**: the inset keeps only what
+it shows (a structure's id, or a station and offset), its scale, label
+and turn — never a picture. It is drawn from the current line each
+time; a structure moved, it is drawn where it stands now and on the sheet
+holding it. A place that no longer exists — a structure deleted or
+renamed, a text that does not read — draws the frame and its title with
+**NOT AVAILABLE** and why, and says it in the sheet's warnings; a point
+the route no longer reaches (shortened) is on no sheet and said in the
+warnings, as every annotation no sheet shows.
+
+**Display only**, as the true plan: nothing is computed from an inset.
+
 ## The clearance line
 
 ![A profile panel: the ground on the axis, the side profiles dashed, a span's wire and the clearance line d above the ground](../images/plans/clearance-line.svg)

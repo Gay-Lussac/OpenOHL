@@ -102,3 +102,92 @@ fn annotations_placed_on_the_preview_are_kept_and_undone() {
     r.model.undo().unwrap();
     assert!(r.model.session().unwrap().sheet_annotations().is_empty());
 }
+
+/// A plan detail inset (roadmap O26 item 5) placed at structure T2 with
+/// the Detail tool: one command, the preview drawn with it (no warning);
+/// T2 deleted, the inset stays and the preview says it NOT AVAILABLE;
+/// undone, it shows T2 again.
+#[test]
+fn a_detail_inset_says_when_its_structure_is_gone() {
+    use ohl_drawing::annotation::SheetPoint;
+    let mut h = harness(synthetic_project("sheet-detail"));
+    preview(&mut h);
+    let (place, _) = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .drawings
+        .sheet_place()
+        .unwrap();
+    let (_, along, offset) = place
+        .structures
+        .iter()
+        .find(|s| s.0 == "T2")
+        .unwrap()
+        .clone();
+    let t2 = place
+        .to_paper(&SheetPoint::Plan {
+            route: place.route.clone(),
+            along,
+            offset,
+        })
+        .unwrap();
+    let p = place.profile.0.rect;
+    put_shape(
+        &mut h,
+        Shape::Detail,
+        &[
+            [t2[0] + 0.5, t2[1]],
+            [p[0] + 10.0, p[1] + 10.0],
+            [p[0] + 90.0, p[1] + 70.0],
+        ],
+        "at=structure:T2;label=A",
+    );
+    let warnings = |h: &mut egui_kittest::Harness<'_, App>| {
+        preview(h);
+        let r = h.state_mut().ready().unwrap();
+        r.drawings.sheet_previewed().unwrap().unwrap().1
+    };
+    let kept = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .model
+        .session()
+        .unwrap()
+        .sheet_annotations();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].tool, "detail");
+    assert!(
+        !warnings(&mut h).iter().any(|w| w.contains("Detail A")),
+        "drawn without a word"
+    );
+    let r = h.state_mut().ready().unwrap();
+    r.perform(crate::edit::Action::Command {
+        what: "deleted T2".into(),
+        command: ohl_session::Command::DeleteStructure {
+            id: "T2".into(),
+            confirm: true,
+        },
+    });
+    let said = warnings(&mut h);
+    assert!(
+        said.iter()
+            .any(|w| w.contains("Detail A") && w.contains("NOT AVAILABLE") && w.contains("T2")),
+        "{said:?}"
+    );
+    assert_eq!(
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .session()
+            .unwrap()
+            .sheet_annotations()
+            .len(),
+        1,
+        "not deleted with T2"
+    );
+    h.state_mut().ready().unwrap().model.undo().unwrap();
+    assert!(!warnings(&mut h).iter().any(|w| w.contains("NOT AVAILABLE")));
+}

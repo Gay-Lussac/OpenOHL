@@ -2533,6 +2533,42 @@ fn sheet_annotations_are_kept_checked_and_go_with_their_route() {
     assert_eq!(s.sheet_annotations()[2].tool, "leader");
     s.undo("ben").unwrap();
     assert_eq!(s.sheet_annotations().len(), 2);
+    // A plan detail inset (O26 item 5): two corners on the paper, then
+    // its place in the plan of the same route, what it shows given.
+    let place = |route: &str| Anchor::Plan {
+        route: route.into(),
+        along: 50.0,
+        offset: -2.0,
+    };
+    let detail = |anchors: Vec<Anchor>, text: &str| sheet("x", "detail", anchors, text);
+    for a in [
+        detail(vec![paper(10.0), paper(90.0)], "at=point"),
+        detail(vec![paper(10.0), place("branch"), paper(90.0)], "at=point"),
+        detail(vec![paper(10.0), paper(90.0), place("main")], "at=point"),
+        detail(
+            vec![paper(10.0), paper(90.0), profile(1.0, 1.0)],
+            "at=point",
+        ),
+        detail(vec![paper(10.0), paper(90.0), place("branch")], " "),
+    ] {
+        let e = s.apply("ben", a.put()).unwrap_err().to_string();
+        assert!(e.contains("annotation x"), "{e}");
+    }
+    s.apply(
+        "ben",
+        Annotation {
+            id: "ben-5".into(),
+            ..detail(
+                vec![paper(10.0), paper(90.0), place("branch")],
+                "at=structure:B2;scale=200;label=A",
+            )
+        }
+        .put(),
+    )
+    .unwrap();
+    assert_eq!(s.sheet_annotations()[2].tool, "detail");
+    s.undo("ben").unwrap();
+    assert_eq!(s.sheet_annotations().len(), 2);
     // The branch's alignment deleted: its sheet text goes with it, in the
     // same entry.
     s.apply(

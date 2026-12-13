@@ -562,6 +562,73 @@ const SHOTS: &[Shot] = &[
             );
         },
     },
+    // Plan detail insets (roadmap O26 item 5): structure T2 at 1:500
+    // turned as the sheet, a point in the plan at 1:250 north up, each
+    // with its mark on the sheet's plan; the first selected and the
+    // Detail tool's window open for a third, at T3.
+    Shot {
+        name: "sheet-detail-window",
+        title: "",
+        size: [1700.0, 1000.0],
+        open: |h| {
+            use super::sheet_annotations::{preview, put_shape};
+            use ohl_drawing::annotation::{Shape, SheetPoint};
+            sheets(h, |w| w.sheet_preview = Some(1));
+            preview(h);
+            let (place, _) = h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .drawings
+                .sheet_place()
+                .unwrap();
+            let p = place.profile.0.rect;
+            let plan = place.plan.as_ref().unwrap().0.rect;
+            let at = |id: &str| {
+                let (_, along, offset) = place.structures.iter().find(|s| s.0 == id).unwrap();
+                place
+                    .to_paper(&SheetPoint::Plan {
+                        route: place.route.clone(),
+                        along: *along,
+                        offset: *offset,
+                    })
+                    .unwrap()
+            };
+            put_shape(
+                h,
+                Shape::Detail,
+                &[
+                    at("T2"),
+                    [p[0] + 0.52 * p[2], p[1] + 0.52 * p[3]],
+                    [p[0] + 0.74 * p[2], p[1] + 0.98 * p[3]],
+                ],
+                "at=structure:T2;scale=500;label=A",
+            );
+            put_shape(
+                h,
+                Shape::Detail,
+                &[
+                    [plan[0] + 0.3 * plan[2], plan[1] + 0.5 * plan[3]],
+                    [p[0] + 0.76 * p[2], p[1] + 0.52 * p[3]],
+                    [p[0] + 0.98 * p[2], p[1] + 0.98 * p[3]],
+                ],
+                "at=point;scale=250;label=B;turn=north",
+            );
+            preview(h);
+            let r = h.state_mut().ready().unwrap();
+            r.drawings.annotate.selected = Some("tester-sheet-1".into());
+            r.drawings.annotate.tool = Some(Shape::Detail);
+            for mm in [
+                at("T3"),
+                [p[0] + 0.05 * p[2], p[1] + 0.6 * p[3]],
+                [p[0] + 0.25 * p[2], p[1] + 0.95 * p[3]],
+            ] {
+                r.drawings
+                    .annotate
+                    .place_point(Shape::Detail, &place, mm, "tester", &String::new);
+            }
+        },
+    },
     Shot {
         name: "sheet-preview-profile",
         title: "",

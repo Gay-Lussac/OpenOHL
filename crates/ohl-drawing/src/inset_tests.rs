@@ -358,7 +358,7 @@ fn tables_lie_on_a_white_ground() {
     assert_eq!(r12.fills_left_out, 1);
     assert!(
         r12.text.contains(
-            "999\n1 filled area(s) (the tables' white ground) not written: R12 cannot fill"
+            "999\n1 filled area(s) (the white ground of tables and detail insets) not written: R12 cannot fill"
         )
     );
     assert!(!r12.text.contains("HATCH"));

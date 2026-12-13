@@ -405,7 +405,7 @@ fn annotations_are_hit_and_moved() {
 }
 
 /// The PDF's streams inflated, as text.
-fn pdf_text(pdf: &[u8]) -> String {
+pub(crate) fn pdf_text(pdf: &[u8]) -> String {
     let mut out = String::new();
     let mut k = 0;
     while let Some(i) = find(&pdf[k..], b"stream\n") {

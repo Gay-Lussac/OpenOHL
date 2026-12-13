@@ -903,6 +903,12 @@ From a review on 2026-11-10 of what a sheet can hold.
 6. **DXF beyond R12**: line weights, true colours, embedded logos.
 > **Decision (2026-11-10):** To work on next.
 
+*Status (2026-12-13): every item (1 to 6) built, in active development
+(not approved yet)* — the last, item 5's plan detail inset, in part 7
+(below). Open: the checks for the users (DXF R2010 opened in their CAD
+programs), a plugin's own table on a sheet (a plugin interface change,
+asked), the questions listed below.
+
 *Status (2026-12-13), part 1: item 1 built, in active development (not
 approved yet)* ([user guide](docs/user-guide/profile-sheets.md#annotations-on-a-sheet)):
 lines, arrows, clouds, dimensions and texts placed on the Sheet preview
@@ -1107,13 +1113,48 @@ drawing`, 3 runs each, alternating): 0.628–0.631 s straightened,
 PNG; without PNG 0.130–0.136 s both); the files 2.565 MB against 2.558 MB
 (+0.3 %).
 
-Still to build, in order (sizes as in the equivalence list):
-- **Item 5's plan detail inset** (M): a placed inset (a sheet
-  annotation of its own kind, kept with the project, undone, shared)
-  showing a window of the true plan around a structure, a crossing or a
-  point at its own larger scale, with a frame, its scale and a mark on
-  the sheet's plan — the turn of this part (`ohl_drawing::true_plan`)
-  drawn into the inset's box, placed with the table tools.
+> **Open question (2026-12-13, part 6's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) the
+> true plan's texts stay upright; (2) the true plan always has a north
+> arrow; (3) the elevations on the plan are left out of the true plan
+> (placed at each structure's turned position only if asked); (4) the
+> backgrounds fill the whole panel; (5) no new curved example line (a
+> separate small example file only if one is needed).
+
+*Status (2026-12-13), part 7: item 5's plan detail inset built, in
+active development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#plan-detail-insets),
+[theory](docs/theory/drawings.md#a-plan-detail-inset-a-window-of-the-true-plan)):
+a window of the true plan around a structure (kept by its id and
+followed: drawn where it stands now, on the sheet holding it) or a point
+picked in the sheet's plan (by station and offset; a crossing too: the
+line holds no crossing objects), at its own scale (1:500 by default),
+turned as the sheet's true plan (the default: it reads like the plan
+above it, whether that is straightened or true) or north up; its frame,
+title, scale, north arrow and scale bar on a white ground; its mark (the
+window's outline, dashed, with its label) on the sheet's plan. A sheet
+annotation `detail` (two corners on the paper, its place in the plan),
+placed with the Sheet preview's **Detail** tool (the place, then the
+box), moved, resized, edited, deleted and undone as the tables; drawn by
+the true plan's own mapping and plan drawing, cut at its frame, on the
+layer `OHL_DETAIL` (what it shows on its own layers), in every output
+(SVG, PDF, PNG, DXF R12 without the white ground and said, R2010) and by
+`ohl drawing`. Never stale: drawn from the current line each time; a
+structure deleted or renamed, a text that does not read, a box too small
+said NOT AVAILABLE in the box and in the sheet's warnings. Measured:
+on the synthetic line (main route from 300 to 1260, two sheets, A3 at
+1:2000, true plan, PDF, SVG, DXF and PNG, `ohl drawing`, 3 runs each,
+alternating) 0.494–0.500 s without insets, 0.702–0.703 s with two (about
+0.1 s per inset, nearly all in the PNG; without PNG 0.121 against 0.125
+s); the files 1.908 MB against 2.196 MB (+15 %, mostly the SVG holding
+each window's wires again).
+
+> **Open question (2026-12-13, part 7):** a crossing has no object of
+> its own (a crossing line, a road or a survey point coded as an
+> obstacle is not kept as such until O28), so an inset shows it as a
+> point picked. **Recommended:** add `at=obstacle:<id>` (followed as a
+> structure is) when O28 keeps obstacles as objects; nothing before.
 
 > **Open question (2026-12-13, part 2's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**

@@ -358,7 +358,7 @@ export's warnings for it. Nothing is written.
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
-| **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet); tables placed on it (**Table**): [Tables on a sheet](#tables-on-a-sheet). |
+| **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet); tables placed on it (**Table**): [Tables on a sheet](#tables-on-a-sheet); windows of the true plan at a larger scale (**Detail**): [Plan detail insets](#plan-detail-insets). |
 | the sheet | The page at the window's width; scroll to see the rest. The annotation tools act on it. |
 
 Closing the window unticks **Preview sheet**. The sheets over the
@@ -711,7 +711,7 @@ white rectangle as large as its frame lies under it, so the plan's grid,
 the wires or the orthophoto under a table do not show through (SVG, PDF,
 PNG, the preview, DXF R2010 as a solid hatch). DXF R12 cannot fill:
 there the ground is left out and said (the file's comments, the export's
-warning "the tables' white ground left out"), and the drawing under a
+warning "the white ground of tables and detail insets left out"), and the drawing under a
 table shows through it — place it on free paper for an R12 file, or
 choose **DXF version** R2010. (The ground is the same in the appendix
 pages, white on white.)
@@ -733,6 +733,132 @@ over the main route's four sheets. The difference is the PNG's text:
 without PNG both took 0.12–0.13 s. Reading the two sources took 0.3 ms.
 The Sheet preview draws a sheet the same way (its image), so a sheet
 with a long table takes a few hundredths of a second longer to show.
+
+## Plan detail insets
+
+*Built, in active development (not approved yet).* **A window of the
+true plan at a larger scale**, placed on a sheet — a structure's
+footprint and its wires at 1:500, a crossing at 1:250 — with its frame,
+title, scale and north arrow, and a mark on the sheet's plan where it
+lies. It is placed like the [tables](#tables-on-a-sheet), with the
+**Detail** tool of the Sheet preview window, and kept with the
+project's annotations (one command, one undo step, shared like any
+edit); what it shows is drawn **each time the sheets are drawn**, from
+the line as it is — never a picture kept once.
+
+![A sheet of the example line from station 300, A3 at 1:2000, the true plan above with two dashed marks, A round T3 and B over a clearance marker between T2 and T3; below, over the profile, Detail B: the point picked at 1:250 north up, showing the wires and the marker, and Detail A: structure T3 at 1:500 turned as the sheet, showing T3, the axis bending at it with its station ticks and the wires; each with its north arrow and scale bar](../images/plans/sheet-detail-insets.png)
+
+*The example line's main route from station 300, A3 at 1:2000, true
+plan: Detail A at T3 (1:500, turned as the sheet) and Detail B at a
+point between T2 and T3 (1:250, north up), each marked on the plan.*
+
+![The Sheet preview window with Detail A at T2 selected (its ring on the plan) and Detail B on the sheet, and the Add a detail on the sheets window open: Shows structure T3, Scale 1:500 with the scales offered, Label, Turned as the sheet or north up, Size](../images/plans/sheet-detail-window.png)
+
+*The Sheet preview with two insets on sheet 1; the **Detail** tool's
+window open for a third, at T3.*
+
+### How to place one
+
+1. In the Sheet preview window, click **Detail** in the row
+   **Annotate**.
+2. Click **the place it shows in the sheet's plan**: on a structure
+   (within 3 mm of it on the paper) it shows that structure; elsewhere
+   the point clicked (a crossing, a road, a gate). A click outside the
+   plan is refused (*a detail starts at the place it shows: click in the
+   sheet's plan*).
+3. Click **two opposite corners of its box** on the paper — anywhere on
+   the sheet, over the profile too: the box has a white ground.
+4. Its window: choose what it **Shows**, its **Scale**, **Label** and
+   how it is **Turned**, then **Add the detail**.
+
+| Field | What it does |
+|---|---|
+| **Shows** | A structure of the route (the inset follows it: drawn where it stands now, on the sheet holding it; NOT AVAILABLE on the sheet if it is deleted or renamed), or *the point picked* (kept by its station and offset). |
+| **Scale 1:** | The inset's own scale, 1:500 by default; any from 1:10 to 1:10 000, or one of the scales offered (1:100, 1:200, 1:250, 1:500, 1:1000, 1:2000). A smaller number shows less ground, larger. |
+| **Label** | Written in its title (*Detail A*) and beside its mark on the plan; may be left empty (*Detail*). |
+| **Turned** | **as the sheet** (the default): turned as the sheet's true plan, the sheet's chord along the paper — whether the sheet's own plan is straightened or true — so what lies right of the line on the sheet lies right of it in the inset. **north up**: north at the top. A north arrow is drawn either way. |
+| **Size (mm)** | The height of its title, 1 to 20 mm (2.5 mm by default); the title row is 1.7 times as high. |
+| **Add the detail** / **Apply** | Keeps it. |
+| **Delete** (editing) | Takes it off the sheets (Undo brings it back). |
+| **Cancel** | Closes the window; nothing changes (also Escape). |
+
+**Select** picks it (a click in its box or on its place in the plan:
+a ring marks the place), **drags its box** to move it (its place stays),
+**drags a corner** to make it larger or smaller, and — for *the point
+picked* — **drags the ring** to move the place (one showing a
+structure follows the structure: choose *the point picked* in its
+window first). A double-click or **Edit…** opens its window; **Delete**
+(or the Delete key) deletes it. Each change is one undo step. Escape
+takes back the place or the first corner while placing.
+
+**Why "as the sheet" by default**: the inset then reads like the plan
+above it — the line runs along the paper the same way, the same side
+right of it — and stays the same when the plan view is changed between
+straightened and true. North up suits a detail to be matched with a map;
+the north arrow is there in both.
+
+### What it draws
+
+- **The window**: the true plan around its place at its own scale,
+  through the same mapping as the [true plan](#the-true-plan) — the
+  project's drawings and orthophotos under it, the axis with its station
+  ticks, the corridor's edges, side lines, isoclearance lines, wires,
+  structures (their members or symbol) with their names, markers, LiDAR
+  points. What leaves the window is **cut at its frame**: an inset is a
+  window, nothing is said about that.
+- **Its frame and title row**: the title (*Detail A: structure T3*,
+  *Detail B: the point picked*) and the scale (*1:500*) at the right; a
+  **north arrow** at the window's top right and a **scale bar** at its
+  bottom left, drawn over the window as on the sheet's plan.
+- **A white ground** as large as its box: the sheet under it does not
+  show through (SVG, PDF, PNG, the preview, DXF R2010). DXF R12 cannot
+  fill: there the ground is left out and said, as under the
+  [tables](#tables-on-a-sheet).
+- **Its mark on the sheet's plan**: the window's outline where it lies,
+  dashed, with the inset's label — a rectangle on a true plan; on a
+  straightened plan the outline taken onto it by station and offset
+  (bent where the route bends). A place outside the plan panel is said;
+  a sheet drawing the profile alone draws the inset without a mark and
+  says so.
+- On the layer `OHL_DETAIL` (black, 0.35 mm; the template's
+  [`[layers.OHL_DETAIL]`](sheet-templates.md) changes the pen) for the
+  frame, title, scale, north arrow, ground and mark; what the window
+  shows keeps its own layers (`OHL_WIRES`, `OHL_STRUCTURES` …), so a CAD
+  program shows and hides it with the plan's.
+
+### Never stale, never empty without a word
+
+The inset keeps what it shows (a structure's id, or the station and
+offset of the point), its scale, label and turn — never a picture. A
+structure moved is drawn where it stands now, on the sheet holding it
+now. **NOT AVAILABLE** (red, in its box) with why, and in the sheet's
+warnings (the preview, the export, `ohl drawing`): a structure deleted
+or renamed (*structure T9 is not on this route's sheets (deleted,
+renamed or moved away)*), a text that does not read, a box too small
+for a window (at least 10 mm each way under its title). A point the
+route no longer reaches is on no sheet and said, as every annotation no
+sheet shows. Deleting a structure does not delete the insets showing it:
+they say NOT AVAILABLE until another place is chosen (**Edit…**) or they
+are deleted.
+
+### From the command line
+
+`ohl drawing` on a project file draws its detail insets with the other
+annotations; their warnings are in its output.
+
+### The time they take
+
+The example line's sheet set (main route from station 300 to 1260, two
+sheets, A3 at 1:2000, true plan, PDF, SVG, DXF and PNG; `ohl drawing` on
+the project, release-optimised build, three runs each, alternating) took
+0.494–0.500 s without insets and 0.702–0.703 s with two (A at T3, 1:500;
+B at a point, 1:250): about 0.1 s more per inset, nearly all of it in
+the PNG (its window drawn into pixels); without the PNG 0.121 s against
+0.124–0.125 s. The files: 1.908 MB against 2.196 MB (+15 %: the SVG
+418 → 625 kB, as each inset holds the wires and texts of its window
+again; the PDF 49.5 → 54.5 kB, the DXF 935 → 981 kB, the PNG 505 →
+536 kB). The Sheet preview draws a sheet the same way (its image), so a
+sheet with an inset takes about a tenth of a second longer to show.
 
 ## Material lists over the structures
 
@@ -966,9 +1092,10 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - No title block editor in the app: the template file is edited
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
-- The true plan has no inset of a detail at a larger scale yet, and no
-  coordinate grid; its texts (names, stations) stand upright on the
-  paper, not turned with the plan.
+- The true plan has no coordinate grid; its texts (names, stations, and
+  those of a detail inset) stand upright on the paper, not turned with
+  the plan. A detail inset shows a structure or a point picked: the line
+  holds no crossing objects yet, so a crossing is shown as a point.
 - Annotations are drawn on the sheets only, not on one continuous
   drawing; a polyline of more than two points and rotated texts are not
   there yet; a leader has one point (not several heads). A plugin's

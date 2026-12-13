@@ -51,6 +51,7 @@ use ohl_terrain::Terrain;
 pub mod annotation;
 pub mod background;
 pub mod curves;
+pub mod detail;
 pub mod dxf;
 pub mod export;
 mod furniture;
@@ -75,6 +76,8 @@ pub mod true_plan;
 mod annotation_tests;
 #[cfg(test)]
 mod background_tests;
+#[cfg(test)]
+mod detail_tests;
 #[cfg(test)]
 mod inset_tests;
 #[cfg(test)]
