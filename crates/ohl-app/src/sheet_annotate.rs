@@ -25,9 +25,18 @@
 //! plan or the profile), then where its text goes on the paper; it is
 //! drawn on the sheet holding that point. Selected, its text is dragged
 //! alone (the line follows it), its head alone, or the whole by its line.
+//!
+//! **Detail** (roadmap O26 item 5) takes the place it shows in the sheet's
+//! plan first (a click on a structure: that structure, followed), then
+//! two opposite corners of its box on the paper, then asks its scale,
+//! label and turn ([`ohl_drawing::detail::Detail`]); it is drawn on the
+//! sheet holding its place. Selected, its box is dragged (its place
+//! stays) or resized by a corner; a point's mark in the plan is dragged
+//! to move the place.
 
 use eframe::egui;
 use ohl_drawing::annotation::{self, Shape, SheetAnnotation, SheetPlace, SheetPoint};
+use ohl_drawing::detail::{Detail, Target, Turned};
 use ohl_session::Command;
 use ohl_session::annotations::{Anchor, Annotation, AnnotationKind};
 
@@ -39,6 +48,10 @@ pub const GUIDE: (&str, &str) = ("user-guide/profile-sheets", "annotations-on-a-
 
 /// How near a click must be to pick an annotation, px on screen.
 const PICK_PX: f32 = 6.0;
+
+/// How near a structure a detail inset's first click must fall to show
+/// that structure, mm on the paper.
+const SNAP_MM: f64 = 3.0;
 
 /// The project's sheet annotations as the drawings read them (those that
 /// do not read are left out).
@@ -96,6 +109,14 @@ pub struct Annotate {
     pub tool: Option<Shape>,
     /// A shape's first point placed: the point, on the paper (mm).
     first: Option<(SheetPoint, [f64; 2])>,
+    /// A detail inset's first corner placed (after its place), mm, and the
+    /// structure its place fell on (none: the point).
+    box_first: Option<[f64; 2]>,
+    /// The structure a detail inset's place fell on.
+    snapped: Option<String>,
+    /// The sheet's structures (id, along, offset), for a detail inset's
+    /// window.
+    structures: Vec<(String, f64, f64)>,
     /// The annotation selected (its id).
     pub selected: Option<String>,
     /// The selected annotation dragged: by this much on the paper, mm.
@@ -144,6 +165,7 @@ impl Annotate {
                 {
                     self.tool = tool;
                     self.first = None;
+                    self.box_first = None;
                 }
             };
             pick(
@@ -171,6 +193,12 @@ impl Annotate {
                         "Click two opposite corners of its room on the paper, then choose the \
                          table: a saved check report, the bill of materials or the heights of \
                          the sheet's structures"
+                    }
+                    Shape::Detail => {
+                        "A window of the true plan at a larger scale: click the place it shows \
+                         in the sheet's plan (on a structure: that structure, followed when it \
+                         moves), then two opposite corners of its box on the paper, then choose \
+                         its scale, label and turn"
                     }
                 };
                 pick(ui, Some(s), s.name(), hover);
@@ -206,12 +234,14 @@ impl Annotate {
         let tolerance = (PICK_PX / k) as f64;
         // Escape, while no window takes it (Delete: [`Self::delete_key`]).
         self.hovered = response.hovered();
+        self.structures.clone_from(&place.structures);
         if self.dialog.is_none()
             && !ui.ctx().egui_wants_keyboard_input()
             && ui.input(|i| i.key_pressed(egui::Key::Escape))
         {
             if self.first.is_some() {
                 self.first = None;
+                self.box_first = None;
             } else {
                 self.selected = None;
             }
@@ -233,7 +263,17 @@ impl Annotate {
         // The first point and the shape to the pointer.
         if let Some((_, a)) = &self.first {
             painter.circle_stroke(screen(*a), 4.0, egui::Stroke::new(1.5, mark));
-            if let Some(b) = hover {
+            // A detail inset's place, then its box to the pointer.
+            if self.tool == Some(Shape::Detail) {
+                if let (Some(c), Some(b)) = (self.box_first, hover) {
+                    painter.rect_stroke(
+                        egui::Rect::from_two_pos(screen(c), screen(b)),
+                        0.0,
+                        egui::Stroke::new(1.0, mark),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+            } else if let Some(b) = hover {
                 let (a, b) = (screen(*a), screen(b));
                 if self.tool == Some(Shape::Cloud) {
                     painter.rect_stroke(
@@ -268,12 +308,23 @@ impl Annotate {
                 .corner
                 .zip(a.table_box())
                 .map(|(c, b)| resized(b, c, d));
+            // A detail inset's place: a ring at its mark (where it goes
+            // while dragged alone).
+            if a.shape == Shape::Detail
+                && let Some(p) = place.to_paper(&a.points[2])
+            {
+                let p = match self.part {
+                    Some(2) => [p[0] + d[0], p[1] + d[1]],
+                    _ => p,
+                };
+                painter.circle_stroke(screen(p), 5.0, egui::Stroke::new(1.5, mark));
+            }
             let bounds = match a.shape {
-                Shape::Table => {
+                Shape::Table | Shape::Detail => {
                     let b = resized.or(a.table_box()).unwrap_or_default();
-                    let b = match resized {
-                        Some(_) => b,
-                        None => [b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1]],
+                    let b = match (resized, self.part) {
+                        (Some(_), _) | (None, Some(2)) => b,
+                        (None, _) => [b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1]],
                     };
                     let r = egui::Rect::from_two_pos(screen([b[0], b[1]]), screen([b[2], b[3]]));
                     // Its corners: dragged to resize it.
@@ -314,7 +365,7 @@ impl Annotate {
             );
             if !matches!(
                 a.shape,
-                Shape::Text | Shape::Cloud | Shape::Table | Shape::Leader
+                Shape::Text | Shape::Cloud | Shape::Table | Shape::Leader | Shape::Detail
             ) {
                 painter.line_segment([moved[0], moved[1]], egui::Stroke::new(1.0, mark));
             }
@@ -361,11 +412,15 @@ impl Annotate {
                 self.corner = corner;
                 self.drag = Some([0.0, 0.0]);
             } else if hit.is_some() {
-                // A leader: its text or its head alone when pressed on it.
+                // A leader: its text or its head alone when pressed on it;
+                // a detail inset: its place when pressed on its mark.
                 self.part = list
                     .iter()
                     .find(|a| Some(&a.id) == hit.as_ref())
-                    .and_then(|a| leader_part(a, place, mm, tolerance));
+                    .and_then(|a| {
+                        leader_part(a, place, mm, tolerance)
+                            .or_else(|| detail_part(a, place, mm, tolerance))
+                    });
                 self.selected = hit;
                 self.corner = None;
                 self.drag = Some([0.0, 0.0]);
@@ -399,7 +454,21 @@ impl Annotate {
                 });
                 return;
             }
-            let moved = match self.part.take() {
+            let part = self.part.take();
+            if a.shape == Shape::Detail
+                && part == Some(2)
+                && let Ok(Detail {
+                    target: Target::Structure(s),
+                    ..
+                }) = Detail::parse(&a.text)
+            {
+                self.error = Some(format!(
+                    "it shows structure {s} and follows it: to show another place, choose \
+                     \"the point picked\" in Edit…, then drag its mark"
+                ));
+                return;
+            }
+            let moved = match part {
                 Some(k) => annotation::moved_point(a, place, d, k),
                 None => annotation::moved(a, place, d),
             };
@@ -436,6 +505,10 @@ impl Annotate {
         user: &str,
         time: &dyn Fn() -> String,
     ) {
+        if shape == Shape::Detail {
+            self.place_detail(place, mm);
+            return;
+        }
         let point = match &self.first {
             // A leader's text on the paper, on the sheet holding its head.
             Some((first, _)) if shape == Shape::Leader => {
@@ -502,6 +575,63 @@ impl Annotate {
         }
     }
 
+    /// A detail inset's click at `mm`: its place in the sheet's plan (on a
+    /// structure: that structure's), then its box's two corners on the
+    /// paper of the sheet holding the place; then its window.
+    fn place_detail(&mut self, place: &SheetPlace, mm: [f64; 2]) {
+        let Some((first, _)) = self.first.clone() else {
+            if place.place_at(mm) != annotation::Place::Plan {
+                self.error =
+                    Some("a detail starts at the place it shows: click in the sheet's plan".into());
+                return;
+            }
+            self.snapped = self.nearest_structure(place, mm);
+            // On a structure: its own station and offset.
+            let at = match self
+                .snapped
+                .as_ref()
+                .and_then(|id| place.structures.iter().find(|s| &s.0 == id))
+            {
+                Some((_, along, offset)) => Some(SheetPoint::Plan {
+                    route: place.route.clone(),
+                    along: *along,
+                    offset: *offset,
+                }),
+                None => place.point(annotation::Place::Plan, mm),
+            };
+            self.first = at.map(|p| (p, mm));
+            self.box_first = None;
+            return;
+        };
+        let Some(c) = self.box_first else {
+            self.box_first = Some(mm);
+            return;
+        };
+        self.first = None;
+        self.box_first = None;
+        let paper = |at: [f64; 2]| SheetPoint::Paper {
+            route: place.route.clone(),
+            along: first.along(),
+            at,
+        };
+        let target = match self.snapped.take() {
+            Some(id) => Target::Structure(id),
+            None => Target::Point,
+        };
+        let new = SheetAnnotation {
+            id: String::new(),
+            shape: Shape::Detail,
+            points: vec![paper(c), paper(mm), first],
+            text: String::new(),
+            size: None,
+        };
+        self.dialog = Some(Dialog::New(
+            new,
+            Detail::new(target).key(),
+            annotation::TEXT_SIZE,
+        ));
+    }
+
     /// Keeps `new` in the project: a new id, by `user` at `time`.
     fn add(&mut self, new: SheetAnnotation, user: &str, time: &dyn Fn() -> String) {
         let id = self.next_id(user);
@@ -523,10 +653,11 @@ impl Annotate {
             },
             _ => new.place().map_or("", |p| p.words()),
         };
-        self.actions.push((
-            format!("{} {place} of the sheets", new.shape.name().to_lowercase()),
-            kept.put(),
-        ));
+        let what = match new.shape {
+            Shape::Detail => "plan detail inset on the sheets".to_owned(),
+            _ => format!("{} {place} of the sheets", new.shape.name().to_lowercase()),
+        };
+        self.actions.push((what, kept.put()));
         self.selected = Some(id);
     }
 
@@ -540,6 +671,25 @@ impl Annotate {
         edit(&mut a);
         self.actions
             .push((format!("{what} sheet annotation {}", a.id), a.put()));
+    }
+
+    /// The structure of the sheet nearest `mm` in its plan, within
+    /// [`SNAP_MM`] on the paper.
+    fn nearest_structure(&self, place: &SheetPlace, mm: [f64; 2]) -> Option<String> {
+        place
+            .structures
+            .iter()
+            .filter_map(|(id, along, offset)| {
+                let p = place.to_paper(&SheetPoint::Plan {
+                    route: place.route.clone(),
+                    along: *along,
+                    offset: *offset,
+                })?;
+                Some(((p[0] - mm[0]).hypot(p[1] - mm[1]), id))
+            })
+            .filter(|(d, _)| *d <= SNAP_MM)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, id)| id.clone())
     }
 
     /// A free id for `user`'s next sheet annotation: `user-sheet-n`.
@@ -576,6 +726,10 @@ impl Annotate {
                     "The table on the paper: choose where its rows come from and its size, \
                      then add it."
                         .to_owned()
+                } else if a.shape == Shape::Detail {
+                    "The plan detail inset: a window of the true plan around its place at its \
+                     own scale. Choose what it shows, its scale, label and turn, then add it."
+                        .to_owned()
                 } else {
                     format!(
                         "The {} {}: give its text and size, then add it.",
@@ -587,8 +741,8 @@ impl Annotate {
             ),
             Dialog::Edit(id, ..) => (
                 format!("Edit sheet annotation {id}"),
-                "Change its text (a table: its source) or size; Delete takes it off the sheets \
-                 (Undo brings it back)."
+                "Change its text (a table: its source; a detail: what it shows, its scale, \
+                 label and turn) or size; Delete takes it off the sheets (Undo brings it back)."
                     .to_owned(),
                 kept(id)
                     .and_then(|a| drawn(&a))
@@ -617,13 +771,17 @@ impl Annotate {
             }
             _ => "Not drawn for this shape.",
         };
-        let needs_text = matches!(shape, Shape::Text | Shape::Table | Shape::Leader);
+        let needs_text = matches!(
+            shape,
+            Shape::Text | Shape::Table | Shape::Leader | Shape::Detail
+        );
         let why_not = (needs_text && text.trim().is_empty()).then_some(if shape == Shape::Table {
             "Choose the table first"
         } else {
             "Type the text first"
         });
         let sources = &self.sources;
+        let structures = &self.structures;
         let mut pressed = None;
         let mut delete = false;
         egui::Window::new(title)
@@ -641,7 +799,9 @@ impl Annotate {
                 egui::Grid::new("sheet-annotation-fields")
                     .num_columns(2)
                     .show(ui, |ui| {
-                        if shape == Shape::Table {
+                        if shape == Shape::Detail {
+                            detail_fields(ui, text, structures);
+                        } else if shape == Shape::Table {
                             crate::tool_ui::label(ui, "Table", text_help);
                             let name = sources
                                 .iter()
@@ -670,6 +830,9 @@ impl Annotate {
                             if shape == Shape::Table {
                                 "The height of its text on paper, 1 to 20 mm (2 mm by default); \
                                  each row 1.7 times as high."
+                            } else if shape == Shape::Detail {
+                                "The height of its title on paper, 1 to 20 mm (2.5 mm by \
+                                 default); the title row 1.7 times as high."
                             } else {
                                 "The text's height on paper, 1 to 20 mm (2.5 mm by default)."
                             },
@@ -698,6 +861,7 @@ impl Annotate {
                         Shape::Leader => "Add the leader",
                         Shape::Arrow => "Add the arrow",
                         Shape::Table => "Add the table",
+                        Shape::Detail => "Add the detail",
                         _ => "Add the dimension",
                     }
                 };
@@ -727,15 +891,52 @@ impl Annotate {
                     _ => annotation::TEXT_SIZE,
                 };
                 let size = ((size - default).abs() > 1e-9).then_some(size);
+                // A detail inset showing a structure: its place where the
+                // structure stands (the sheet holding it).
+                let at = (shape == Shape::Detail)
+                    .then(|| match Detail::parse(&text) {
+                        Ok(Detail {
+                            target: Target::Structure(id),
+                            ..
+                        }) => self.structures.iter().find(|s| s.0 == id).cloned(),
+                        _ => None,
+                    })
+                    .flatten();
                 match dialog {
                     Dialog::New(mut a, ..) => {
                         a.text = text;
                         a.size = size;
+                        if let Some((_, along, offset)) = at {
+                            for p in &mut a.points {
+                                match p {
+                                    SheetPoint::Plan {
+                                        along: s,
+                                        offset: o,
+                                        ..
+                                    } => (*s, *o) = (along, offset),
+                                    SheetPoint::Paper { along: s, .. } => *s = along,
+                                    SheetPoint::Profile { .. } => {}
+                                }
+                            }
+                        }
                         self.add(a, user, time);
                     }
                     Dialog::Edit(id, ..) => self.change(kept(&id), "changed", |a| {
                         a.text = text.trim_end().to_owned();
                         a.size = size;
+                        if let Some((_, along, offset)) = at {
+                            for x in &mut a.anchors {
+                                match x {
+                                    Anchor::Plan {
+                                        along: s,
+                                        offset: o,
+                                        ..
+                                    } => (*s, *o) = (along, offset),
+                                    Anchor::Paper { along: s, .. } => *s = along,
+                                    _ => {}
+                                }
+                            }
+                        }
                     }),
                 }
             }
@@ -762,6 +963,10 @@ impl Annotate {
                 a.target_place().map_or("", |p| p.words()),
                 match a.source() {
                     Some(source) => format!(" — {}", source.name()),
+                    None if a.shape == Shape::Detail => match Detail::parse(&a.text) {
+                        Ok(d) => format!(" — {}: {}, {}", d.name(), d.what(), d.scale_text()),
+                        Err(e) => format!(" — its text does not read: {e}"),
+                    },
                     None if a.text.is_empty() => String::new(),
                     None => format!(" — \"{}\"", a.text.lines().next().unwrap_or("")),
                 }
@@ -854,6 +1059,94 @@ fn leader_part(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], t: f64) ->
     }
 }
 
+/// The point of detail inset `a` pressed at `mm` on `place` (`t` mm
+/// near): 2 its place's mark in the plan; none: its box (or not a
+/// detail).
+fn detail_part(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], t: f64) -> Option<usize> {
+    if a.shape != Shape::Detail {
+        return None;
+    }
+    let p = place.to_paper(a.points.get(2)?)?;
+    ((p[0] - mm[0]).hypot(p[1] - mm[1]) <= 2.0 * t).then_some(2)
+}
+
+/// The fields of a detail inset's window over its text `text` (as kept:
+/// [`Detail::key`]): what it shows (a structure of the sheet's
+/// `structures` or the point picked), its scale, label and turn.
+fn detail_fields(ui: &mut egui::Ui, text: &mut String, structures: &[(String, f64, f64)]) {
+    let mut d = Detail::parse(text).unwrap_or_else(|_| Detail::new(Target::Point));
+    crate::tool_ui::label(
+        ui,
+        "Shows",
+        "A structure (the inset follows it: drawn where it stands now, on the sheet holding \
+         it; NOT AVAILABLE on the sheet if it is deleted or renamed) or the point picked in the \
+         plan (a crossing, too).",
+    );
+    egui::ComboBox::from_id_salt("sheet-detail-target")
+        .selected_text(d.what())
+        .width(260.0)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut d.target, Target::Point, "the point picked");
+            for (id, ..) in structures {
+                ui.selectable_value(
+                    &mut d.target,
+                    Target::Structure(id.clone()),
+                    format!("structure {id}"),
+                );
+            }
+        });
+    ui.end_row();
+    crate::tool_ui::label(
+        ui,
+        "Scale 1:",
+        "The inset's own scale (1:500 by default): its window shows the true plan around the \
+         place at this scale, cut at its frame. A larger scale (a smaller number) shows less \
+         ground, larger.",
+    );
+    ui.horizontal(|ui| {
+        ui.add(
+            egui::DragValue::new(&mut d.scale)
+                .range(ohl_drawing::detail::SCALES_ALLOWED)
+                .speed(10.0)
+                .max_decimals(0),
+        );
+        for s in ohl_drawing::detail::SCALES {
+            if ui
+                .selectable_label(
+                    (d.scale - s).abs() < 1e-9,
+                    format!("1:{}", ohl_drawing::template::format_number(s, "")),
+                )
+                .clicked()
+            {
+                d.scale = s;
+            }
+        }
+    });
+    ui.end_row();
+    crate::tool_ui::label(
+        ui,
+        "Label",
+        "Written in its title (Detail A) and beside its mark on the sheet's plan; may be left \
+         empty.",
+    );
+    ui.add(egui::TextEdit::singleline(&mut d.label).desired_width(80.0));
+    ui.end_row();
+    crate::tool_ui::label(
+        ui,
+        "Turned",
+        "As the sheet: turned as the sheet's true plan (the sheet's chord along the paper), \
+         whether the sheet's plan is straightened or true — what lies right of the line on the \
+         sheet lies right of it in the inset. North up: north at the top. A north arrow is \
+         drawn either way.",
+    );
+    ui.horizontal(|ui| {
+        ui.radio_value(&mut d.turned, Turned::Sheet, "as the sheet");
+        ui.radio_value(&mut d.turned, Turned::North, "north up");
+    });
+    ui.end_row();
+    *text = d.key();
+}
+
 /// Table box `b` (left, top, right, bottom, mm) with its corner `c` (0
 /// top left, 1 top right, 2 bottom right, 3 bottom left) moved by `d`,
 /// in order again.
@@ -909,6 +1202,8 @@ mod tests {
             ),
             continued: Vec::new(),
             turn: None,
+            structures: vec![("T2".into(), 200.0, 0.0)],
+            followed: Vec::new(),
         }
     }
 
@@ -1037,6 +1332,70 @@ mod tests {
         assert_eq!(leader_part(&shown, &place(), [201.0, 189.0], 0.5), Some(0));
         assert_eq!(leader_part(&shown, &place(), [130.0, 120.0], 0.5), Some(1));
         assert_eq!(leader_part(&shown, &place(), [165.0, 155.0], 0.5), None);
+    }
+
+    /// A detail inset: its first click in the plan (on the paper refused,
+    /// said; near structure T2 at 200 m: that structure), then its box's
+    /// corners on the paper of the sheet holding T2, then its window with
+    /// what it shows; kept with its text; dragged by its box, its place
+    /// stays; pressed on its mark, the place alone (a point's).
+    #[test]
+    fn a_detail_is_placed_at_its_place_then_its_box() {
+        let mut a = Annotate::default();
+        let now = || "t".to_owned();
+        a.place_point(Shape::Detail, &place(), [5.0, 5.0], "ana", &now);
+        assert!(a.first.is_none());
+        assert!(a.error.as_deref().unwrap().contains("sheet's plan"));
+        a.error = None;
+        // T2 at 200 m on the axis: x = 30 + 100, y = 40; clicked 2 mm off.
+        a.place_point(Shape::Detail, &place(), [131.0, 41.5], "ana", &now);
+        a.place_point(Shape::Detail, &place(), [200.0, 100.0], "ana", &now);
+        assert!(a.dialog.is_none());
+        a.place_point(Shape::Detail, &place(), [280.0, 160.0], "ana", &now);
+        let Some(Dialog::New(new, text, _)) = &a.dialog else {
+            panic!("{:?}", a.dialog);
+        };
+        assert_eq!(text, "at=structure:T2;scale=500");
+        assert_eq!(new.table_box(), Some([200.0, 100.0, 280.0, 160.0]));
+        assert_eq!(
+            new.points[2],
+            SheetPoint::Plan {
+                route: "main".into(),
+                along: 200.0,
+                offset: 0.0,
+            }
+        );
+        assert_eq!(new.points[0].along(), 200.0);
+        a.fill_window("at=structure:T2;scale=200;label=A", "ana", &now);
+        let (what, c) = a.actions.pop().unwrap();
+        assert_eq!(what, "plan detail inset on the sheets");
+        let shown = drawn(&put_of(&c)).unwrap();
+        assert_eq!(shown.shape, Shape::Detail);
+        // Its box moved, its place kept.
+        let m = annotation::moved(&shown, &place(), [10.0, 5.0]).unwrap();
+        assert_eq!(m.table_box(), Some([210.0, 105.0, 290.0, 165.0]));
+        assert_eq!(m.points[2], shown.points[2]);
+        // Pressed on its mark: the place; elsewhere in its box: the box.
+        assert_eq!(detail_part(&shown, &place(), [130.5, 40.0], 0.5), Some(2));
+        assert_eq!(detail_part(&shown, &place(), [240.0, 130.0], 0.5), None);
+        let p = annotation::moved_point(&shown, &place(), [0.0, 4.0], 2).unwrap();
+        assert_eq!(
+            p.points[2],
+            SheetPoint::Plan {
+                route: "main".into(),
+                along: 200.0,
+                offset: 4.0,
+            }
+        );
+        // A point clicked away from the structures: the point picked.
+        a.place_point(Shape::Detail, &place(), [100.0, 30.0], "ana", &now);
+        a.place_point(Shape::Detail, &place(), [10.0, 100.0], "ana", &now);
+        a.place_point(Shape::Detail, &place(), [60.0, 140.0], "ana", &now);
+        let Some(Dialog::New(new, text, _)) = &a.dialog else {
+            panic!("{:?}", a.dialog);
+        };
+        assert_eq!(text, "at=point;scale=500");
+        assert_eq!(new.points[2].along(), 170.0);
     }
 
     /// Moved and changed: the kept annotation with its new points or
