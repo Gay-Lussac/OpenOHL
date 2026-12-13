@@ -332,6 +332,11 @@ Each key: [Sheet templates](sheet-templates.md).
 *Sheet 1 of the example line, A3 at 1:2000 / 1:200 (the Profile sheets
 window open beside it).*
 
+![The Sheet preview window showing page 0, the title page with its drawing list, its pages list open with Page 0: title page and drawing list, Page 0.1: notes, Sheet 1 of 2, Sheet 2 of 2 and Page A1: appendix](../images/plans/sheet-preview-pages.png)
+
+*A set with a title page, notes and an appendix: page 0 shown, the pages
+list open.*
+
 **Preview sheet** (in the ticks above) opens it: **one sheet drawn by
 the export itself** with the window's settings, as a picture, with the
 export's warnings for it. Nothing is written.
@@ -340,7 +345,8 @@ export's warnings for it. Nothing is written.
 |---|---|
 | **Sheet preview: user guide ↗** | Opens this section. |
 | **Route** (when the drawing has more than one route) | The route whose sheet is shown; choosing one shows its sheet 1. |
-| **◀**, **Sheet n of N**, **▶** | The sheet before or after (greyed at the ends); the number is also the window's **sheet** n. |
+| **◀**, **Sheet n of N**, **▶** | The sheet before or after (greyed at the ends); the number is also the window's **sheet** n. With [title, notes and appendix pages](#title-notes-and-appendix-pages) ◀ ▶ step through every page of the set in order — `0`, `0.1` …, the sheets, `A1` … |
+| the pages list (in place of **Sheet n of N** when the set has [title, notes or appendix pages](#title-notes-and-appendix-pages)) | Every page of the set in order, *Page 0: title page and drawing list*, *Page 0.1: notes*, *Sheet 1 of N* …, *Page A1: appendix*; choosing one shows it as the export draws it. The annotation tools act on the plan and profile sheets only. |
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
@@ -755,8 +761,9 @@ Old templates and projects have none: no extra pages, drawn as before.
 **Files.** The PDF holds every page in order (title, notes, sheets,
 appendix); SVG, PNG and DXF write a file per page, numbered
 `R-sheet-00`, `R-sheet-00.1` …, `R-sheet-01` …, `R-sheet-A1` …. The
-pages are not in the **Sheet preview** (it shows the plan and profile
-sheets); one continuous drawing has none.
+**Sheet preview** lists them before and after the sheets and shows each
+as the export draws it ([The Sheet preview window](#the-sheet-preview-window));
+one continuous drawing has none.
 
 **From the command line.** `ohl drawing … --fields values.toml` with
 
@@ -857,9 +864,9 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
   fields of its results).
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
-- The title, notes and appendix pages are not in the Sheet preview; a
-  title page is per route (no one title page over several routes exported
-  together); a plugin's own table is not offered for the appendix.
+- A title page is per route (no one title page over several routes
+  exported together); a plugin's own table is not offered for the
+  appendix.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or
   structure tops cut are drawn anyway and warned: change the scales or the
   paper.

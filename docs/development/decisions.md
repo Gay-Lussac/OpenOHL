@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the set's other pages in the Sheet preview, O26 part 5)
+
+Part 4's question 3, taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **One list, in the set's order**: the pages before the sheets (`0`,
+  `0.1` …), the sheets, the pages after (`A1` …) — ◀ ▶ step through all
+  of them, so the set is looked through as it is printed; the list
+  replaces *Sheet n of N* only when the set has such pages (a set
+  without them looks as before).
+- **Made as the export makes them**: from the sheets' layout, the same
+  code as the export (`pages::of_layout`, tested equal to the export's
+  pages), without drawing the sheets themselves (the pages need their
+  stretches, ends, ranges and paper only).
+- **Annotations on the sheets only**: a title, notes or appendix page has
+  no plan or profile to anchor to; the tools do nothing there.
+
 ## 2026-12-13 (built: a given field value over empty project info, O26 part 5)
 
 Part 4's questions answered under the standing go-ahead, **Decision

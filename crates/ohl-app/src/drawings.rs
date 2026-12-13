@@ -135,6 +135,10 @@ pub struct DrawingsWindow {
     pub sheet_preview: Option<usize>,
     /// The sheet number the preview shows when ticked (kept while off).
     pub preview_sheet: usize,
+    /// A page of the set besides its sheets the preview shows instead of
+    /// a sheet, by its number (`0` the title page, `0.1` …, `A1` …; none:
+    /// the sheet [`DrawingsWindow::sheet_preview`]).
+    pub preview_page: Option<String>,
     /// The route the sheet preview shows, by id (none: the first route
     /// drawn).
     pub preview_route: Option<String>,
@@ -181,6 +185,7 @@ impl Default for DrawingsWindow {
             plugin_templates: Arc::default(),
             sheet_preview: None,
             preview_sheet: 1,
+            preview_page: None,
             preview_route: None,
             out: None,
             error: None,
@@ -533,9 +538,17 @@ pub struct Drawings {
 pub type SheetPreviewed = (usize, Vec<String>, usize);
 
 /// What a sheet preview was made for: the settings (without the sheet
-/// and route shown), the case, the route, the sheet and the project's
-/// annotations, line and reports ([`crate::sheet_annotate::stamp`]).
-type SheetKey = (DrawingsWindow, usize, Option<String>, usize, u64);
+/// and route shown), the case, the route, the sheet, the project's
+/// annotations, line and reports ([`crate::sheet_annotate::stamp`]) and
+/// the set's other page shown instead of the sheet.
+type SheetKey = (
+    DrawingsWindow,
+    usize,
+    Option<String>,
+    usize,
+    u64,
+    Option<String>,
+);
 
 /// How long the settings must stay unchanged before a preview is drawn
 /// again (typing in a field draws once, not at every key).
@@ -559,6 +572,42 @@ pub struct SheetImage {
     pub warnings: Vec<String>,
     /// Where its plan and profile are (the annotations placed by it).
     pub place: Option<ohl_drawing::annotation::SheetPlace>,
+    /// The set's pages besides its sheets.
+    pub pages: SetPageList,
+    /// The page shown instead of a sheet (its number), if one is.
+    pub page: Option<String>,
+}
+
+/// The pages of a set besides its sheets, as the Sheet preview lists
+/// them: those before the sheets, those after (number, what it holds).
+pub type SetPageList = (Vec<(String, String)>, Vec<(String, String)>);
+
+/// Where the Sheet preview stands in a set: a page besides the sheets (by
+/// its number) or a sheet.
+#[derive(Debug, Clone, PartialEq)]
+enum PreviewAt {
+    /// A page before or after the sheets.
+    Page(String),
+    /// A plan and profile sheet (1-based).
+    Sheet(usize),
+}
+
+/// Every page of a set in order — the pages before the sheets, the
+/// `sheets`, the pages after — each with its words in the picker.
+fn preview_order(pages: &SetPageList, sheets: usize) -> Vec<(PreviewAt, String)> {
+    let page = |(label, what): &(String, String)| {
+        (
+            PreviewAt::Page(label.clone()),
+            format!("Page {label}: {what}"),
+        )
+    };
+    pages
+        .0
+        .iter()
+        .map(page)
+        .chain((1..=sheets.max(1)).map(|k| (PreviewAt::Sheet(k), format!("Sheet {k} of {sheets}"))))
+        .chain(pages.1.iter().map(page))
+        .collect()
 }
 
 impl std::fmt::Debug for SheetImage {
@@ -2495,6 +2544,10 @@ struct SheetPixels {
     warnings: Vec<String>,
     /// Where its plan and profile are.
     place: Option<ohl_drawing::annotation::SheetPlace>,
+    /// The set's pages besides its sheets.
+    pages: SetPageList,
+    /// The page shown instead of a sheet.
+    page: Option<String>,
     /// Width and height, pixels.
     px: [usize; 2],
     /// RGBA, unmultiplied.
@@ -2514,6 +2567,8 @@ impl SheetPixels {
             routes: self.routes,
             warnings: self.warnings,
             place: self.place,
+            pages: self.pages,
+            page: self.page,
         }
     }
 }
@@ -2521,12 +2576,20 @@ impl SheetPixels {
 /// Sheet `n` of route `route` ([`DrawingsWindow::preview_route`], else the
 /// first `input` draws) as pixels (about 1600 pixels wide), with the
 /// route's sheet count and the sheet's warnings. A sheet past the route's
-/// last shows the last.
+/// last shows the last. With `page`, that page of the set besides its
+/// sheets (a title page `0`, notes `0.1` …, an appendix `A1` …) in place
+/// of the sheet, when the set has it (else the sheet).
 ///
 /// Expected cost: the route's drawing data and layout (well under a
-/// second), the sheet drawn (≈ 0.05 s) and rendered (≈ 1 s for a full
-/// A1 sheet); run in the background.
-fn sheet_pixels(input: &Input, route: Option<&str>, n: usize) -> Result<SheetPixels, String> {
+/// second), the set's other pages when it has them (milliseconds: no sheet
+/// drawn for them), the sheet drawn (≈ 0.05 s) and rendered (≈ 1 s for a
+/// full A1 sheet); run in the background.
+fn sheet_pixels(
+    input: &Input,
+    route: Option<&str>,
+    n: usize,
+    page: Option<&str>,
+) -> Result<SheetPixels, String> {
     if !input.export.paged() {
         return Err("one continuous drawing: choose a sheet format to preview a sheet".into());
     }
@@ -2548,40 +2611,72 @@ fn sheet_pixels(input: &Input, route: Option<&str>, n: usize) -> Result<SheetPix
         .ok_or("no route")?;
     let d = input.drawing_with_backgrounds(route)?;
     // Laid out, then only the sheet shown drawn.
-    let (count, draw): (usize, Box<dyn Fn(usize) -> Option<ohl_drawing::Sheet>>) =
+    type Draw<'a> = Box<dyn Fn(usize) -> Option<ohl_drawing::Sheet> + 'a>;
+    let (layout, draw): (Vec<ohl_drawing::SheetLayout>, Draw) =
         match (&export.optimise, &export.page) {
             (Some(opt), _) => {
                 let best = ohl_drawing::paper::best(&d, &options, opt)
                     .ok_or("no paper size to lay the sheets out on")?;
                 let (d, options) = (&d, &options);
                 (
-                    best.sheets(),
+                    best.layout.clone(),
                     Box::new(move |k| ohl_drawing::paper::draw_one(d, options, &best, k)),
                 )
             }
             (None, Some(page)) => {
-                let count = ohl_drawing::sheet_layout(&d, &options, page).len();
+                let layout = ohl_drawing::sheet_layout(&d, &options, page);
                 let (d, options, page) = (&d, &options, page.clone());
                 (
-                    count,
+                    layout,
                     Box::new(move |k| ohl_drawing::sheet(d, options, &page, k)),
                 )
             }
-            (None, None) => (0, Box::new(|_| None)),
+            (None, None) => (Vec::new(), Box::new(|_| None)),
         };
+    let count = layout.len();
+    // The set's pages besides its sheets (a title page, notes, an
+    // appendix), made from the layout without drawing the sheets.
+    let set = ohl_drawing::pages::of_layout(&d, &options, &layout);
+    let listed = |pages: &[ohl_drawing::pages::SetPage]| -> Vec<(String, String)> {
+        pages
+            .iter()
+            .map(|p| (p.label.clone(), p.what.clone()))
+            .collect()
+    };
+    let pages = (listed(&set.front), listed(&set.back));
     let number = n.clamp(1, count.max(1));
-    let sheet = draw(number).ok_or_else(|| format!("route {} has no sheet", route.id))?;
-    let page = sheet.page.clone();
-    let dpi = 1600.0 / (page.width / 25.4);
-    let (wpx, hpx, rgba) = ohl_drawing::png::render_rgba(&sheet.drawing, dpi, 4.0e6)?;
+    let other = page.and_then(|l| set.front.iter().chain(&set.back).find(|p| p.label == l));
+    let (drawing, size, warnings, place, shown) = match other {
+        Some(p) => (
+            p.drawing.clone(),
+            [p.page.width, p.page.height],
+            p.warnings.clone(),
+            None,
+            Some(p.label.clone()),
+        ),
+        None => {
+            let sheet = draw(number).ok_or_else(|| format!("route {} has no sheet", route.id))?;
+            (
+                sheet.drawing,
+                [sheet.page.width, sheet.page.height],
+                sheet.warnings,
+                sheet.place,
+                None,
+            )
+        }
+    };
+    let dpi = 1600.0 / (size[0] / 25.4);
+    let (wpx, hpx, rgba) = ohl_drawing::png::render_rgba(&drawing, dpi, 4.0e6)?;
     Ok(SheetPixels {
-        size: [page.width, page.height],
+        size,
         sheets: count,
         number,
         route: route.id.clone(),
         routes,
-        warnings: sheet.warnings,
-        place: sheet.place,
+        warnings,
+        place,
+        pages,
+        page: shown,
         px: [wpx as usize, hpx as usize],
         rgba,
     })
@@ -3151,6 +3246,11 @@ impl DrawingsWindow {
                     ui,
                     egui::DragValue::new(&mut n).range(1..=999).prefix("sheet "),
                 );
+                if n != self.preview_sheet {
+                    // A sheet chosen here: the sheet, not a title page,
+                    // notes or appendix page chosen in the preview.
+                    self.preview_page = None;
+                }
                 self.preview_sheet = n;
                 self.sheet_preview = on.then_some(n);
             });
@@ -3844,6 +3944,7 @@ impl Drawings {
             error: None,
             sheet_preview: None,
             preview_sheet: 1,
+            preview_page: None,
             preview_route: None,
             paper_report: None,
             ..w.clone()
@@ -3854,6 +3955,7 @@ impl Drawings {
             w.preview_route.clone(),
             n,
             crate::sheet_annotate::stamp(model),
+            w.preview_page.clone(),
         );
         let current = self.sheet_image.as_ref().map(|(k, _)| k);
         if current != Some(&key) {
@@ -3874,9 +3976,10 @@ impl Drawings {
                     Err(e) => self.sheet_image = Some((key, Err(e))),
                     Ok(input) => {
                         let (tx, rx) = std::sync::mpsc::channel();
-                        let (route, ctx2) = (key.2.clone(), ctx.clone());
+                        let (route, page, ctx2) = (key.2.clone(), key.5.clone(), ctx.clone());
                         std::thread::spawn(move || {
-                            let _ = tx.send(sheet_pixels(&input, route.as_deref(), n));
+                            let _ =
+                                tx.send(sheet_pixels(&input, route.as_deref(), n, page.as_deref()));
                             ctx2.request_repaint();
                         });
                         self.sheet_job = Some((key, rx));
@@ -3904,6 +4007,7 @@ impl Drawings {
         let waiting = self.sheet_pending.is_some() || self.sheet_job.is_some();
         let mut open = true;
         let (mut number, mut route) = (n, w.preview_route.clone());
+        let mut other_page = w.preview_page.clone();
         let annotations = crate::sheet_annotate::of_model(model);
         let annotate = &mut self.annotate;
         annotate.set_known(&annotations);
@@ -3945,21 +4049,59 @@ impl Drawings {
                                     if ui.selectable_label(*r == img.route, r).clicked() {
                                         route = Some(r.clone());
                                         number = 1;
+                                        other_page = None;
                                     }
                                 }
                             });
                     }
+                    // Every page of the set in order: a title page and
+                    // notes before the sheets, an appendix after, when the
+                    // set has them; ◀ ▶ step through them all.
                     let count = image.map_or(1, |i| i.sheets.max(1));
-                    let shown = image.map_or(n, |i| i.number);
-                    if ui.add_enabled(shown > 1, egui::Button::new("◀")).clicked() {
-                        number = shown - 1;
+                    let no_pages: SetPageList = Default::default();
+                    let order = preview_order(image.map_or(&no_pages, |i| &i.pages), count);
+                    let at = match image.and_then(|i| i.page.clone()) {
+                        Some(label) => PreviewAt::Page(label),
+                        None => PreviewAt::Sheet(image.map_or(n, |i| i.number)),
+                    };
+                    let k = order.iter().position(|(a, _)| *a == at).unwrap_or(0);
+                    let mut go = None;
+                    if ui.add_enabled(k > 0, egui::Button::new("◀")).clicked() {
+                        go = Some(k - 1);
                     }
-                    ui.label(format!("Sheet {shown} of {count}"));
+                    let words = order.get(k).map_or_else(String::new, |(_, w)| w.clone());
+                    if order.len() > count {
+                        egui::ComboBox::from_id_salt("sheet-preview-page")
+                            .selected_text(words)
+                            .height(400.0)
+                            .show_ui(ui, |ui| {
+                                for (j, (_, w)) in order.iter().enumerate() {
+                                    if ui.selectable_label(j == k, w).clicked() {
+                                        go = Some(j);
+                                    }
+                                }
+                            })
+                            .response
+                            .on_hover_text(
+                                "The set's title page, notes and appendix besides its sheets, \
+                                 as the export writes them (annotations go on the sheets)",
+                            );
+                    } else {
+                        ui.label(words);
+                    }
                     if ui
-                        .add_enabled(shown < count, egui::Button::new("▶"))
+                        .add_enabled(k + 1 < order.len(), egui::Button::new("▶"))
                         .clicked()
                     {
-                        number = shown + 1;
+                        go = Some(k + 1);
+                    }
+                    match go.and_then(|j| order.get(j)) {
+                        Some((PreviewAt::Sheet(s), _)) => {
+                            number = *s;
+                            other_page = None;
+                        }
+                        Some((PreviewAt::Page(l), _)) => other_page = Some(l.clone()),
+                        None => {}
                     }
                     if waiting {
                         ui.label(egui::RichText::new("updating…").small().weak());
@@ -4016,10 +4158,11 @@ impl Drawings {
             });
         if !open {
             w.sheet_preview = None;
-        } else if number != n || route != w.preview_route {
+        } else if number != n || route != w.preview_route || other_page != w.preview_page {
             w.sheet_preview = Some(number);
             w.preview_sheet = number;
             w.preview_route = route;
+            w.preview_page = other_page;
         }
     }
 
@@ -4032,6 +4175,15 @@ impl Drawings {
             Ok(i) => Ok((i.sheets, i.warnings.clone(), i.number)),
             Err(e) => Err(e.clone()),
         })
+    }
+
+    /// The set's other pages the preview lists (before, after the sheets)
+    /// and the one it shows instead of a sheet, if any.
+    #[cfg(test)]
+    pub fn sheet_previewed_pages(&self) -> Option<(SetPageList, Option<String>)> {
+        let (_, image) = self.sheet_image.as_ref()?;
+        let i = image.as_ref().ok()?;
+        Some((i.pages.clone(), i.page.clone()))
     }
 
     /// The sheet previewed in the window: where its plan and profile are,
@@ -4165,6 +4317,7 @@ impl Drawings {
                 paper_report: None,
                 sheet_preview: None,
                 preview_sheet: 1,
+                preview_page: None,
                 preview_route: None,
                 sheet: crate::sheet_ui::SheetChoice {
                     fields: Default::default(),

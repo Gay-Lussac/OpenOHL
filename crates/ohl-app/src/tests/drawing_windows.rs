@@ -278,6 +278,33 @@ const SHOTS: &[Shot] = &[
             until(h, |r| r.drawings.sheet_previewed().is_some());
         },
     },
+    // The set's title page in the Sheet preview (O26 part 4's question 3):
+    // page 0 shown, the pages list open.
+    Shot {
+        name: "sheet-preview-pages",
+        title: "Sheet preview",
+        size: [1700.0, 1000.0],
+        open: |h| {
+            sheets(h, |w| {
+                w.sheet.fields.pages = ohl_drawing::template::SetPagesChoice {
+                    title_page: Some(true),
+                    notes: "Heights above the datum named in the title block.".into(),
+                    appendix: vec!["heights".into()],
+                };
+                w.sheet_preview = Some(1);
+                w.preview_page = Some("0".into());
+            });
+            until(h, |r| {
+                !r.drawings.sheet_drawing()
+                    && r.drawings
+                        .sheet_previewed_pages()
+                        .is_some_and(|(_, p)| p.as_deref() == Some("0"))
+            });
+            h.get_by_value("Page 0: title page and drawing list")
+                .click();
+            h.run_steps(4);
+        },
+    },
     // Annotations on a sheet (roadmap O26 item 1): an arrow with its text
     // and a dimension in the profile, a cloud in the plan, a text on the
     // paper; the arrow selected and the Text tool's window open.

@@ -1034,6 +1034,16 @@ the sheet's values) where the project's info is empty — a command-line
 run on a line file no longer loses a `--fields` file's `project`; the
 project's info, where given, still wins.
 
+*Status (2026-12-13), part 5: part 4's question 3 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/profile-sheets.md#the-sheet-preview-window)):
+the Sheet preview lists the set's title page, notes and appendix pages
+before and after its sheets (*Page 0: title page and drawing list* …
+*Sheet n of N* … *Page A1: appendix …*), ◀ ▶ stepping through them all;
+a page chosen is drawn as the export draws it (made from the sheets'
+layout, without drawing the sheets: milliseconds); the annotation tools
+act on the sheets only.
+
 Still to build, in order (sizes as in the equivalence list):
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).

@@ -1423,6 +1423,12 @@ fn title_notes_and_appendix_pages() {
         ]
     );
     let set = crate::pages::set_pages(&d, &o, &drawn);
+    // The Sheet preview's pages, made from the sheets' layout without
+    // drawing them: the export's pages exactly.
+    assert_eq!(
+        crate::pages::of_layout(&d, &o, &crate::sheet_layout(&d, &o, &page)),
+        crate::pages::set_pages(&d.shown(o.plan_half_width), &o, &drawn)
+    );
     let labels: Vec<&str> = set
         .front
         .iter()

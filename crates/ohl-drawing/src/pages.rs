@@ -657,3 +657,31 @@ pub fn set_pages(d: &RouteDrawing, o: &Options, sheets: &[Sheet]) -> SetPages {
     }
     out
 }
+
+/// The pages of route `d`'s set (not yet [`RouteDrawing::shown`]) whose
+/// plan and profile sheets are laid out as `layout`, without drawing those
+/// sheets: what [`set_pages`] makes of them once drawn (the pages need the
+/// sheets' stretches, ends, ranges and paper only). For the Sheet preview,
+/// which draws one page at a time.
+///
+/// Expected cost: as [`set_pages`] (no sheet drawn).
+pub fn of_layout(d: &RouteDrawing, o: &Options, layout: &[crate::SheetLayout]) -> SetPages {
+    if layout.is_empty() || !wanted(o) {
+        return SetPages::default();
+    }
+    let sheets: Vec<Sheet> = layout
+        .iter()
+        .map(|sl| Sheet {
+            number: sl.number,
+            from: sl.from,
+            to: sl.to,
+            structures: sl.structures.clone(),
+            page: sl.page.clone(),
+            drawing: Drawing::sheet(sl.page.width, sl.page.height),
+            warnings: Vec::new(),
+            place: None,
+            range: sl.range,
+        })
+        .collect();
+    set_pages(&d.shown(o.plan_half_width), o, &sheets)
+}
