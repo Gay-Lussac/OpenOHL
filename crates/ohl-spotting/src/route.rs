@@ -813,6 +813,21 @@ pub fn spot_route(
     limit: std::time::Duration,
     token: Option<&ohl_core::budget::CancelToken>,
 ) -> Result<RouteRun, String> {
+    spot_route_with(rp, cables, options, limit, token, None)
+}
+
+/// [`spot_route`], saying how far it is in `progress`: the round under way
+/// ([`MAX_ROUNDS`] at most; 1 without weather cases) and its states done
+/// ([`crate::spot_with`]).
+pub fn spot_route_with(
+    rp: &mut RouteProblem,
+    cables: &ohl_cables::Library,
+    options: &RouteOptions,
+    limit: std::time::Duration,
+    token: Option<&ohl_core::budget::CancelToken>,
+    progress: Option<&crate::Progress>,
+) -> Result<RouteRun, String> {
+    use std::sync::atomic::Ordering::Relaxed;
     let started = std::time::Instant::now();
     let budget = || {
         let left = limit.saturating_sub(started.elapsed());
@@ -823,7 +838,11 @@ pub fn spot_route(
         }
     };
     if options.cases.is_empty() {
-        let result = crate::spot(&rp.problem, &budget()).map_err(|e| e.to_string())?;
+        if let Some(p) = progress {
+            p.round.store(1, Relaxed);
+        }
+        let result =
+            crate::spot_with(&rp.problem, &budget(), progress).map_err(|e| e.to_string())?;
         rp.notes
             .extend(crate::targets::obstacle_lines(rp, &result).1);
         return Ok(RouteRun {
@@ -849,7 +868,10 @@ pub fn spot_route(
     let (mut states, mut elapsed) = (0, std::time::Duration::ZERO);
     while rounds < MAX_ROUNDS {
         rounds += 1;
-        let result = match crate::spot(&rp.problem, &budget()) {
+        if let Some(p) = progress {
+            p.round.store(rounds, Relaxed);
+        }
+        let result = match crate::spot_with(&rp.problem, &budget(), progress) {
             Ok(r) => r,
             // A stricter round that finds nothing: the rounds before stand.
             Err(SpotError::Infeasible(_)) if best.is_some() || last.is_some() => break,

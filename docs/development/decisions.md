@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the time of a spotting run before Run, and its progress, O33 part 2)
+
+Roadmap O33, part 1's question (d): "keep 4 (2 on the example); say the
+rounds' time before Run with the estimate of part 2". **Decision
+(2026-12-06):** "Unless it's very critical go ahead with recommendations";
+the estimate before Run and progress during long runs asked for every long
+run of the applications (2026-12-11). No core change: the spotting crate
+(the size of a round counted, its time sampled, a progress counter the
+dynamic programme updates per station), the window and `ohl spot`. *Built
+(2026-12-13)* ([user guide](../user-guide/spotting.md#the-time-of-a-run),
+[theory](../theory/spotting.md#the-time-before-run)): Spot structures'
+footer says before Run the stations and states of a round and about how
+long the run takes (per round and at most for 4 rounds with weather
+cases), from a sample of 1 000 states timed with their whole work (every
+way into a structure checked: over rather than under), computed in the
+background when a setting, the line or the ground changes; after a run,
+corrected by it, with its time; the point cloud's reading from the last
+run. During the run: a bar of the round's states done, the round of at
+most 4, the time left at its pace; the points read while the obstacles
+are read; Stop as before. `ohl spot` prints the size and the sampled time
+of a round before the run. The run itself is unchanged (the counters only
+count).
+
 ## 2026-12-13 (built: the report of what governed in the spotting, O33 part 2)
 
 Roadmap O33: "a report of what governed". **Decision (2026-12-06):**

@@ -528,8 +528,39 @@ With \\( N \\) stations, \\( K \\) candidates and \\( R \\) stations within the 
 
 A 5 km route at 20 m steps with four candidates takes about 0.15 s in a debug build; a 10 km route at 10 m steps with 6 candidates and spans up to 500 m is of the order of \\( 10^8 \\) transitions — seconds in a release build. Every state counts as one iteration of the run's budget (`ohl_core::budget`, by default 500 million states or 5 minutes, or cancelled by the user); a stopped run reports why and gives no placement.
 
+### The time before Run
+
+**Decision (2026-12-13):** "Unless it's very critical go ahead with
+recommendations" (the standing go-ahead of 2026-12-06) — part 1's question
+(d): "say the rounds' time before Run". Before a run, the problem is built
+without its obstacles (the ground profile, the candidates, the stations)
+and **counted** without solving: the stations within reach behind each
+station are one range (the stations rise), so the states \( \sum_j K_j
+R_j \) and the span checks \( \sum_j K_j \sum_{i} K_i \) follow from
+running sums — exactly the run's (a test compares them). The time of a
+round is then **sampled**: 1 000 states spread evenly along the route (or
+as many as 30 ms allow), each with its whole work — every span from the
+candidates at its previous station checked and, where a span passes, its
+structure checked with **every** way into it. The run skips the ways that
+cannot be cheaper, so the sample counts more work than the run does: the
+time is rather over than under (1.2–1.45 times the run's round on a 5 km
+test route and on the example, with and without weather cases and
+obstacles). The
+round's setup (stations, the obstacles' index) is added once.
+
+A run without weather cases takes one round; with them, up to
+\( 4 \) ([Several weather cases](#several-weather-cases)): the time is
+said per round and at most. After a run, its rounds' time over the sample
+corrects the next estimate (with the same obstacle rule file: the obstacles
+add their own work per span). The point cloud's reading is said from the
+last run with the same rule file and cloud, else measured on the first.
+During a run each round counts its states done per station (atomic
+counters, read by the window: the run computes the same with or without
+them).
+
 ## Validation
 
+- Time before Run: the states counted before the run are the run's and its span checks those counted by hand, the stations within reach the run's on a route with an angle point, a forbidden zone and a least span, one and two conditions (`the_size_is_what_the_run_computes`); on the example's route with a cold case the progress ends at the rounds taken and every round at the size's states (`the_rounds_are_said_as_they_go`); the window says the size and the sampled time before Run, and after a run both corrected by it and its time (`spot_structures_say_the_time_before_run`).
 - What governed: on level ground with the tangents' allowable wind span 400 m and the clearance allowing 400 m spans, every inner structure uses its wind span whole (share 1, governing), its weight span (the wire between the low points, \\( 2C \sinh(L/2C) \\) = 401.36 m) of 500 m, every span the ground (required over the clearance kept); with uplift, level ground uses about none of it (`the_report_says_what_governed`). On the example's route with the coded road, a span is governed by the road's rule, every share at most 1, and the CSV report has one whole row per structure and span, the summary and every note (`coded_survey_objects_are_kept_by_the_spans`); with three weather cases, every span's ground in the hot case (`several_weather_cases_on_the_synthetic_route`).
 - Pinned structures: a pinned station with a type gets that type, a placement without it or with another type is refused, two pins at one station are refused (`pinned_structures_are_kept`); on the example's route a pin with a type between the alignment points and one at the alignment point (keeping its angle), a pin outside the route and one of a type that is no candidate refused with their stations (`pins_on_the_synthetic_route`).
 - Exhaustive search: on six rough profiles (seven inner stations, three candidates with wind, weight and uplift limits), every placement is evaluated and the least cost compared with the dynamic programme's (`ohl-spotting` tests).

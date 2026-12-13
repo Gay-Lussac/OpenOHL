@@ -435,6 +435,28 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             },
         )?;
     }
+    // The time before the run: the size of a round and its time sampled
+    // (none of it when the problem is refused: the run says why).
+    if let Ok(size) = rp.problem.size() {
+        let sampled = rp
+            .problem
+            .round_seconds(1000, Duration::from_millis(30))
+            .ok()
+            .flatten();
+        let rounds = if options.cases.is_empty() {
+            String::new()
+        } else {
+            format!(", up to {} rounds", ohl_spotting::route::MAX_ROUNDS)
+        };
+        println!(
+            "{} candidate stations, {} states a round{rounds}{}",
+            size.stations,
+            size.states,
+            sampled.map_or(String::new(), |t| format!(
+                ": about {t:.2} s a round (from a sample)"
+            ))
+        );
+    }
     let run = ohl_spotting::route::spot_route(
         &mut rp,
         &library,

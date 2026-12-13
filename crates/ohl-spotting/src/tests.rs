@@ -359,9 +359,9 @@ fn matches_exhaustive_search_on_hilly_ground() {
     }
 }
 
-/// A 5 km route at 20 m steps with four candidates: how long it takes.
-#[test]
-fn timing_of_a_long_route() {
+/// A 5 km route at 20 m steps with four candidates, an angle point and a
+/// forbidden zone.
+fn long_route() -> Problem {
     let ground: Vec<[f64; 2]> = (0..=500)
         .map(|k| {
             let s = k as f64 * 10.0;
@@ -371,7 +371,7 @@ fn timing_of_a_long_route() {
             ]
         })
         .collect();
-    let p = Problem {
+    Problem {
         ground,
         required: vec![RequiredPoint {
             only: Vec::new(),
@@ -417,7 +417,13 @@ fn timing_of_a_long_route() {
         obstacles: Default::default(),
         span_cost: 3.0,
         wire_cost_per_m: 0.01,
-    };
+    }
+}
+
+/// [`long_route`]: how long it takes.
+#[test]
+fn timing_of_a_long_route() {
+    let p = long_route();
     let r = spot(&p, &default_budget()).unwrap();
     eprintln!(
         "5 km: {} stations, {} states, {} structures, {:.2?}",
@@ -1673,4 +1679,151 @@ fn pins_on_the_synthetic_route() {
         e.contains("200.0 m: type no-such-type is no candidate"),
         "{e}"
     );
+}
+
+/// The size of a round (roadmap O33 part 2, the time before Run) is what
+/// the run computes: its stations and states, the stations within reach as
+/// the run filters them, the span checks counted by hand; the progress
+/// ends at its total, and the sampled time of a round is above 0.
+#[test]
+fn the_size_is_what_the_run_computes() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut cases = long_route();
+    cases.cases = vec![case("hot", 1400.0, 1400.0)];
+    cases.uplift = true;
+    let flat_one = flat(
+        2000.0,
+        vec![
+            candidate("DE", None, 20.0, 10.0, None),
+            candidate("TAN", None, 20.0, 5.0, None),
+        ],
+    );
+    for p in [long_route(), cases, flat_one] {
+        let size = p.size().unwrap();
+        let progress = Progress::default();
+        let r = spot_with(&p, &default_budget(), Some(&progress)).unwrap();
+        assert_eq!((size.stations, size.states), (r.stations, r.states));
+        assert_eq!(progress.done.load(Relaxed), r.states);
+        assert_eq!(progress.total.load(Relaxed), r.states);
+        // The round is the route's to say.
+        assert_eq!(progress.round.load(Relaxed), 0);
+        let st = p.stations().unwrap();
+        let reach = p.reach(&st);
+        let mut first = 0;
+        let mut span_checks = 0u64;
+        for j in 0..st.len() {
+            let from = first;
+            if st[j].required {
+                first = j;
+            }
+            let preds: Vec<usize> = (from..j)
+                .filter(|&i| {
+                    let l = st[j].s - st[i].s;
+                    l <= p.max_span + 1e-9 && l >= p.min_span - 1e-9
+                })
+                .collect();
+            assert_eq!(preds, reach[j].clone().collect::<Vec<_>>(), "station {j}");
+            let behind: usize = preds.iter().map(|&i| st[i].allowed.len()).sum();
+            span_checks += (st[j].allowed.len() * behind) as u64;
+        }
+        assert_eq!(size.span_checks, span_checks);
+        let t = p
+            .round_seconds(200, Duration::from_millis(200))
+            .unwrap()
+            .unwrap();
+        assert!(t > 0.0 && t.is_finite(), "{t}");
+    }
+}
+
+/// The rounds are said as they go: on the example's route with a cold
+/// case, the round under way ends at the rounds taken and its states done
+/// at its total, every round the size's states.
+#[test]
+fn the_rounds_are_said_as_they_go() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let (line, terrain, types, insulators, cables, cost) = synthetic_example();
+    let cold =
+        ohl_weather::WeatherCase::still("cold", ohl_core::units::Temperature::from_celsius(-20.0));
+    let options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: vec![cold],
+        uplift: true,
+        clearance: 7.0,
+        step: 20.0,
+        max_span: Some(450.0),
+        min_span: 50.0,
+        forbidden: Vec::new(),
+        conductors: None,
+        pinned: Vec::new(),
+    };
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    let size = rp.problem.size().unwrap();
+    let progress = Progress::default();
+    let run = route::spot_route_with(
+        &mut rp,
+        &cables,
+        &options,
+        Duration::from_secs(300),
+        None,
+        Some(&progress),
+    )
+    .unwrap();
+    assert!(run.rounds >= 1);
+    assert_eq!(progress.round.load(Relaxed), run.rounds);
+    assert_eq!(progress.total.load(Relaxed), size.states);
+    assert_eq!(progress.done.load(Relaxed), size.states);
+    assert_eq!(run.result.states, size.states * run.rounds as u64);
+}
+
+/// The time of a round sampled before the run against the run, on the
+/// 5 km route (release build, a quiet machine; ignored: a timing).
+#[test]
+#[ignore]
+fn the_time_before_run_against_the_run() {
+    let mut cases = long_route();
+    cases.cases = vec![
+        case("hot", 1400.0, 1400.0),
+        wind_case("cold", 25_000.0 * 1.3, 16.0, 6.0, 500.0),
+    ];
+    cases.uplift = true;
+    let mut fine = long_route();
+    fine.step = 5.0;
+    for (name, p) in [
+        ("5 km at 20 m, one condition", long_route()),
+        ("5 km at 20 m, three conditions", cases),
+        ("5 km at 5 m, one condition", fine),
+    ] {
+        let size = p.size().unwrap();
+        let t0 = std::time::Instant::now();
+        let sampled = p
+            .round_seconds(1000, Duration::from_millis(30))
+            .unwrap()
+            .unwrap();
+        let took = t0.elapsed();
+        let r = spot(&p, &default_budget()).unwrap();
+        eprintln!(
+            "{name}: {} stations, {} states, {} span checks; sampled {:.3} s in {:.1} ms; run \
+             {:.3} s ({:.2}×)",
+            size.stations,
+            size.states,
+            size.span_checks,
+            sampled,
+            took.as_secs_f64() * 1e3,
+            r.elapsed.as_secs_f64(),
+            sampled / r.elapsed.as_secs_f64()
+        );
+    }
 }

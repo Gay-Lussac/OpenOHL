@@ -273,6 +273,41 @@ const SHOTS: &[Shot] = &[
         open: |h| {
             let r = h.state_mut().ready().unwrap();
             r.spot.open(&r.model);
+            r.spot.estimates = true;
+            // The time said before Run (roadmap O33 part 2).
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().spot.estimating() {
+                assert!(t0.elapsed().as_secs() < 60, "no estimate in 60 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let r = h.state_mut().ready().unwrap();
+            let words = r.spot.plan_text(&r.model).unwrap_or_default();
+            assert!(words.contains("(from a sample)"), "{words}");
+        },
+    },
+    Shot {
+        name: "spot-structures-running",
+        title: Some("Spot structures"),
+        project: surveyed_example,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.spot.open(&r.model);
+                // A 2 m step: a run of some seconds, caught under way.
+                r.spot.step = 2.0;
+                let ctx = h.ctx.clone();
+                let r = h.state_mut().ready().unwrap();
+                r.spot.start(&r.model, &ctx);
+            }
+            let t0 = std::time::Instant::now();
+            // A quarter of the round done (its states: 594 860).
+            while h.state_mut().ready().unwrap().spot.states_done() < 150_000 {
+                assert!(t0.elapsed().as_secs() < 60, "not a quarter done in 60 s");
+                assert!(h.state_mut().ready().unwrap().spot.running(), "ended");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
         },
     },
     Shot {
@@ -623,6 +658,49 @@ fn the_template_window_s_string_weights_keep_their_range() {
 /// help review) — the design tension and the step above 0, the ground
 /// clearance and the longest span 0 and more; values outside come back
 /// to the range's ends.
+/// Spot structures says the time of a run before Run (roadmap O33 part 2,
+/// question d): the stations and states of a round and their time sampled,
+/// then, after a run, that time corrected by it and the run's own time.
+#[test]
+fn spot_structures_say_the_time_before_run() {
+    let mut h = harness(surveyed_example("spot-time"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.spot.open(&r.model);
+        r.spot.estimates = true;
+    }
+    let wait = |h: &mut Harness<'_, App>, busy: fn(&crate::spot::SpotWindow) -> bool| {
+        let t0 = std::time::Instant::now();
+        while busy(&h.state_mut().ready().unwrap().spot) {
+            assert!(t0.elapsed().as_secs() < 120, "still busy after 120 s");
+            h.step();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    h.step();
+    wait(&mut h, |s| s.estimating());
+    let r = h.state_mut().ready().unwrap();
+    let before = r.spot.plan_text(&r.model).unwrap();
+    assert!(
+        before.contains("stations,")
+            && before.contains("states — ")
+            && before.ends_with("(from a sample)"),
+        "{before}"
+    );
+    // After a run: corrected by it, its time said.
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    r.spot.start(&r.model, &ctx);
+    wait(&mut h, |s| s.running());
+    let r = h.state_mut().ready().unwrap();
+    assert!(matches!(r.spot.result, Some(Ok(_))));
+    let after = r.spot.plan_text(&r.model).unwrap();
+    assert!(
+        after.contains("(from a sample and the last run) · last run "),
+        "{after}"
+    );
+}
+
 #[test]
 fn spot_structures_numbers_keep_their_ranges() {
     let mut h = harness(typed_project("spot-ranges"));

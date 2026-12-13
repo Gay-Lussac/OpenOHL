@@ -53,13 +53,14 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--forbid FROM:TO` | | No structure between these stations (repeatable), as shown along the route's alignment (its start station and station equations; a station in a gap of them refused). |
 | `--pin STATION[:TYPE]` | | A structure kept at this station, as shown along the route, of this type when given (any of its priced extensions); repeatable. Inside the route only (its ends always carry a dead-end); at an alignment point it keeps the point's angle. The rest are placed between. |
 | `--conductors` | the fewest attachments of a candidate | Wires per span priced per metre. |
-| `--seconds` | 300 | Stops after this long (and says so). |
+| `--seconds` | 300 | Stops after this long (and says so). Before the run it says the candidate stations, the states of a round and about how long a round takes, sampled on this computer ([The time of a run](#the-time-of-a-run)). |
 | `--out` | | Writes the proposal as a line file. |
 | `--report FILE` | | Writes the report of what governed as CSV ([below](#what-governed)). |
 
-It prints one row per structure (station, type, extension, line angle, span ahead and its smallest clearance, the limit the structure and the span ahead use most: [what governed](#what-governed)) and the costs, then what governed (with obstacles: the targets and requirements, and the least margin to an obstacle with its rule, class and place) (with weather cases checked: the case of the largest sag; with uplift: the smallest weight span of a structure with a suspension string, where and in which condition; with swing limits: the largest swing for its limit, where and in which condition) and the notes:
+It prints the size of a round and about how long it takes ([The time of a run](#the-time-of-a-run)), then one row per structure (station, type, extension, line angle, span ahead and its smallest clearance, the limit the structure and the span ahead use most: [what governed](#what-governed)) and the costs, then what governed (with obstacles: the targets and requirements, and the least margin to an obstacle with its rule, class and place) (with weather cases checked: the case of the largest sag; with uplift: the smallest weight span of a structure with a suspension string, where and in which condition; with swing limits: the largest swing for its limit, where and in which condition) and the notes:
 
 ```
+127 candidate stations, 21600 states a round: about 0.09 s a round (from a sample)
      #  station m  type         ext    angle°    span m   clear. m         cost  structure governed by           span governed by
      1        0.0  type-06                0.0     320.0      11.70     39500.00  wind span 46 %                  ground 60 % in still air at 80 °C
      2      320.0  type-05                0.0     320.0       7.60     19500.00  wind span 91 %                  ground 92 % in still air at 80 °C
@@ -87,7 +88,7 @@ ask, as a new line file. **Spot structures: user guide ↗** opens this
 section. The window floats, or docks as a panel with 📌, like the check
 windows.
 
-![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), obstacles none (no rule file with point rules next to the example line), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
+![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, also checked in no other case, uplift checked, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), obstacles none (no rule file with point rules next to the example line), the example's invented cost file, and Run in the footer with the run's size and time estimated](../images/structures/spot-structures.png)
 
 *The window as it opens, on the example line with its invented cost file
 (`unit-costs.ohlcost`: no real prices).*
@@ -129,7 +130,7 @@ in the project); a change does not run it again — press **Run**.
 | **Cost file** — **Choose…** | `.ohlcost` | the project's first cost file (next to a line file: the first there) | a [cost file](bom-and-cost.md#cost-files-ohlcost) | The prices: every structure type and extension with a supply price is a **candidate** (supply + foundation + erection), each span's stringing labour (`labour.per_span`), the wire's price and stringing per metre. A type without a price is not offered. | [The problem](../theory/spotting.md#the-problem) |
 | **Save as line file…** | `.ohl.json` | — | after a run | Writes the proposal as a new line ([below](#the-new-line)); to open, import or check it. Greyed out until a proposal is listed. | — |
 | **Save the report (CSV)…** | `.csv` | — | after a run | Writes the report of what governed ([below](#what-governed)), as `ohl spot --report` writes it. Greyed out until a proposal is listed. | [What governed](../theory/spotting.md#what-governed) |
-| **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). A run longer than 5 minutes or 500 million states stops and says so. | [Cost](../theory/spotting.md#cost) |
+| **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). Before Run the footer says the run's size and about how long it takes; during it, how far it is ([The time of a run](#the-time-of-a-run)). A run longer than 5 minutes or 500 million states stops and says so. | [The time before Run](../theory/spotting.md#the-time-before-run) |
 
 ![The Spot structures window with a structure pinned at 200 m of type type-03: the Pinned structures row with its station, its type and the button to unpin it, Pin a structure below; the proposal of six structures with type-03 at 200 m, the rest placed between and around the alignment point at 640 m](../images/structures/spot-structures-pinned.png)
 
@@ -138,6 +139,38 @@ the shortest span (0 here), forbidden zones, the number of wires priced per
 metre (here the fewest attachments of a candidate type), the time limit and
 the nominal voltage of rules by voltage (here the largest of the line's
 systems).
+
+### The time of a run
+
+*Built, in active development (not approved yet).* **Before Run** the
+footer says what a run computes and about how long it takes on this
+computer — *127 stations, 23692 states — under a second (from a sample)*;
+with weather cases checked, per round and at most for the 4 rounds a run
+can take (*… states a round, up to 4 rounds — about 2 s a round, at most
+8 s*). It is computed in the background whenever a setting, the line or
+the ground changes (*estimating the time…* meanwhile; a few hundredths of a
+second): the states counted exactly and a sample of them timed
+([theory](../theory/spotting.md#the-time-before-run)). The sample counts
+more work than the run does, so the time is rather over than under (1.2 to
+1.45 times the run's on a 5 km test route and on the example, with and
+without weather cases and obstacles). After a run, the next estimate is
+corrected by it (*from a sample and the last run*, with the same obstacle
+rule file) and the last run's time is added (*· last run 0.2 s*). With a
+point cloud and a rule file chosen, the cloud's reading is said too: from
+the last run with the same file and cloud, else *measured on the first
+run*.
+
+![The Spot structures window before a run: in the footer, beside Run, 127 stations, 23692 states — under a second (from a sample)](../images/structures/spot-structures.png)
+
+**During the run** the footer shows a bar and *152550 of 594860 states,
+0.4 s, about 1.3 s left* (the round's states done, its time and the time
+left at its pace), with weather cases *round 2 of at most 4: …*; before the
+rounds, *reading the obstacles: … points* while the point cloud is read,
+else *preparing the route*. **Stop** ends it at once (no placement then).
+
+![The Spot structures window during a run with a 2 m step: in the footer a bar at 25 %, 152550 of 594860 states, 0.4 s, about 1.3 s left, and Stop](../images/structures/spot-structures-running.png)
+
+*A run with a 2 m step on the example line, caught under way.*
 
 ### The results
 

@@ -1232,11 +1232,17 @@ Spot structures' columns *structure governed by* and *span governed by*
 two columns and writes the CSV with `--report FILE` (the run's summary and
 every note with it).
 
-Left for part 2 (in this order; the obstacles, allowable spans, pins and
-the report built above):
-5. **The time of a run estimated before Run** and progress with Stop
-   during it (part 1 question d): the states, the rounds and the
-   obstacles' reading.
+*Part 2, piece 5 built (2026-12-13), in active development, not approved
+yet* ([user guide](docs/user-guide/spotting.md#the-time-of-a-run),
+[theory](docs/theory/spotting.md#the-time-before-run)): **the time of a
+run before Run** (part 1 question d) — Spot structures' footer says the
+stations and states of a round and about how long the run takes (per
+round and at most for 4 rounds with weather cases), sampled on this
+computer in the background whenever a setting, the line or the ground
+changes, corrected by the last run, with the point cloud's reading from
+the last run; during the run a bar of the round's states, the round, the
+time left and Stop; `ohl spot` prints the size and the time of a round
+before the run.
 
 Left for part 3: extra-cost zones (a price per structure within an
 area); constraints from drawings (areas where none may stand, from a
