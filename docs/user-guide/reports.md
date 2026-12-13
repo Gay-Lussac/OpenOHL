@@ -530,7 +530,7 @@ cargo test --profile bench-fast -p ohl-reports --test country_speed -- --ignored
 | The weather case of the points solved (when it is not solved yet) | 15.8 s (50 934 of 50 936 sections) |
 | The line summary without sagging data and wire lengths | 2.1 s |
 | … with the sagging data | 22.5 s (2.0 ms per section on one thread; 61 sections not made then: the Sagging panel did not settle at their stringing temperature, said — none since 2026-12-12, [the stretch's second stop](../theory/sagtension.md#the-wires-own-weight-is-conserved)) |
-| … with the wire lengths | 21.5 s (1.9 ms per section on one thread; 3 not made, said: the finite-element wire over the sheaves does not converge there) |
+| … with the wire lengths | 21.5 s (1.9 ms per section on one thread; none not made since 2026-12-13 — 3 before, where a probe of the search over the sheaves failed: [it climbs back now](../theory/sagtension.md#sagging-outputs)) |
 | Its printable page | 0.35 s (70 MB), 0.51 s with the sagging data (101 MB) |
 | Its shapefiles | 8.0 s (153 MB zipped: 102 104 spans' wires and their points) |
 | The structure heights with their page | 14 ms (12 000 structures) |

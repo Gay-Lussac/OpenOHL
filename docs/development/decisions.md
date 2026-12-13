@@ -8,6 +8,83 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (fixed: sections climbing over the stringing sheaves)
+
+**Decision (2026-12-13):** "Can you correct the points above" — on a
+trace of the 3 sections of the synthetic country's line summary without
+wire lengths: a span trial of the sharing over the sheaves failing far
+too slack answers "too slack", and a sheave with no root answers "too
+slack"; the comment on the first bracket step corrected, the step kept.
+
+The precision rule applied, as decided before: **Decision (2026-12-12):**
+"If it doesn't reduce precision then go ahead", and **Decision
+(2026-12-12):** "if the impact is 10^-12 instead of 10^-15 it's still
+way less than a millimetre and fine".
+
+*Fixed (2026-12-13), in active development, not approved yet*
+([theory](../theory/sagtension.md#sagging-outputs));
+`ohl_line::solve::over_sheaves` and `ohl_sagtension::sheaves::at_sheave`
+only; no change of the line model, the file formats, the plugin
+interface or the finite-element structures.
+
+- **What failed.** Three earth-wire sections strung at 9 kN, climbing
+  steadily (52–114 m over 3–4 spans), were not made over the sheaves
+  ("cable element did not converge", a geometric mismatch of up to
+  224 m), and 11 spans of a weather case with ice and wind on three
+  sections. None was too slack (\\( S/2C \\le 0.41 \\)). The sheaves
+  raise \\( H \\) uphill by 13–15 % there, so the search's first lower
+  end (1 % below the equal-\\( H \\) tension) left too much wire and
+  was halved, far below the root. A span after it then had no tension
+  matching the sheave before it (its tension there has a least value
+  above the one brought); its search halved \\( H \\) towards zero, and
+  the finite-element span failed near 0.3 N.
+- **The fix.** (a) A finite-element span trial failing while far too
+  slack (\\( 2H < q\\,S \\), \\( S \\) its extent across its load: the
+  non-linear section's rule) answers "too slack"; any other failure stays
+  an error. (b) A span's search at a sheave closing against its too slack
+  side holds no root and answers "too slack"; before, it handed on the
+  closest span it had tried (its tension at the sheave 0.7–3.8 MN where
+  5.4 kN was wanted).
+- **Finite-element results: the same bit for bit.** The synthetic
+  country (`ohl synth country`, seed 1): every result of the sharing over
+  the sheaves in the line summary with the weather case "rime ice + wind"
+  (249 726) and in the sections table (122 391) identical; 26 and 13
+  results new (the 3 wire lengths, 1046.05 m, 1478.90 m and 1197.53 m,
+  and the 11 spans).
+- **Precision of the new results**, against a 40-digit reference (the
+  elastic catenary per span in the plane of its chord and load, equal
+  wire tension at each sheave, the section's length): at stringing the
+  cut lengths within 5.4·10⁻¹⁴ and \\( H \\) within 0.7–1.6·10⁻¹²;
+  under ice and wind on two sections the cut lengths within 1.4·10⁻¹²
+  (3.9·10⁻⁷ mm) and \\( H \\) within 9.3·10⁻¹², against sections made
+  before up to 6.1·10⁻¹² of \\( H \\) in the same runs — accepted
+  under the precision rule.
+- **The sag-tension sections over the sheaves change slightly** (the
+  Sagging panel, the stringing chart, the summary's sagging data; not
+  the finite-element results). Their search took a step from that
+  closest span, and now takes "too slack". On the synthetic country's
+  stringing chart (every section, −20 to 80 °C, 4 278 624 sharings) 379
+  sharings in 9 sections changed, by up to 2.7·10⁻¹² of \\( H \\); the
+  same ones made. Against a double-double reference (each span's stretch
+  fixed point to about 10⁻¹⁸) the changed sharings are as precise as
+  before: \\( H \\) within 2.7·10⁻¹² (before 2.1·10⁻¹²) and the cut
+  lengths within 1.5·10⁻¹³ (before 1.1·10⁻¹³) on one section, 4.2·10⁻¹⁴
+  (before 1.5·10⁻¹²) and 3.3·10⁻¹⁵ (before 1.1·10⁻¹³) on another,
+  equal to within rounding on the other seven; over every sharing of the
+  9 sections the largest errors are the same, 3.0·10⁻¹² of \\( H \\) and
+  2.1·10⁻¹³ of a cut length (sharings that did not change). The jobs of
+  `ohl sagtension` and the validation cases: unchanged bit for bit.
+- **Time.** The same: the summary with the weather case 46.4 s before,
+  47.7 s after; the sections table 44.4 s and 43.1 s; the stringing
+  chart 294.0 s and 294.3 s.
+- **Not taken.** Skipping every far too slack trial unsolved (it changed
+  results made before by up to 1.2·10⁻¹¹ of \\( H \\) on 88–94 sections);
+  falling back to equal \\( H \\) (another model, silently); a gentler
+  first bracket step (it would change every section that takes it; a
+  speed item at most, measured first); the change only on the
+  finite-element path (it would keep a step from a span that is no
+  root).
+
 ## 2026-12-13 (built: OHL-Structure's Results with the legs chosen, O30.4 (a), second part)
 
 Taken as recommended under **Decision (2026-12-06):** "Unless it's very

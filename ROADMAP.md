@@ -1826,6 +1826,13 @@ external resources, printed or saved as PDF by a web browser — the
 drawings' PDF has no flowing text and only Windows-1252 characters), the
 summary's and the heights' points and lines as KML and shapefiles; the
 height limit optional (empty: not checked, said).
+*Fixed (2026-12-13), in active development, not approved yet:* the
+summary's 3 sections of the synthetic country without wire lengths (and
+11 spans of a weather case): a probe of the search over the sheaves
+failed on sections climbing steadily; it now answers "too slack" and
+the search climbs back
+([decision](docs/development/decisions.md#2026-12-13-fixed-sections-climbing-over-the-stringing-sheaves),
+[theory](docs/theory/sagtension.md#sagging-outputs)).
 *Part 2 built (2026-12-12), in active development, not approved yet:*
 the clearance report with a cross-section per finding (O24 item 3,
 above), `ohl report clearances`; questions (a)–(c) below taken as

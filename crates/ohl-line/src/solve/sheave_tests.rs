@@ -221,3 +221,113 @@ fn the_example_over_sheaves_against_equal_h() {
     }
     println!("largest change of a clipping offset: {:.1} mm", doff * 1e3);
 }
+
+/// Reproducer (sheave trace 2026-12-13, invented numbers): an earth wire
+/// (the shipped Drake, 16 N/m) strung at 9 kN at 15 °C over four spans
+/// climbing steadily (330/460/280/410 m, rising 25/40/25/25 m). Over the
+/// sheaves the horizontal tension rises uphill by ~15 %, so the sharing's
+/// first bracket (the equal-H tension ÷ 1.01) leaves too much wire and is
+/// halved to ~4.5 kN, where the second span cannot match the tension at
+/// its back sheave; its search then halves H towards zero and the element
+/// fails near 0.3 N (unstressed length ~6e10 m): "cable element did not
+/// converge". The section is solvable (first span ~8.48 kN): this test
+/// fails today and passes once a far-too-slack trial is "too slack".
+#[test]
+fn a_climbing_section_rolls_over_the_sheaves() {
+    let spans = [330.0, 460.0, 280.0, 410.0];
+    let rises = [25.0, 40.0, 25.0, 25.0];
+    let (mut x, mut z) = (0.0_f64, 700.0_f64);
+    let mut structures = Vec::new();
+    for i in 0..=spans.len() {
+        if i > 0 {
+            x += spans[i - 1];
+            z += rises[i - 1];
+        }
+        let top = z + 50.0;
+        let (point, string, wire) = if i == 0 {
+            (
+                format!(r#"{{"label": "A903", "position": [{x}, 0.0, {top}]}}"#),
+                r#"{"label": "S1403", "top": "A903", "wire": "W1403", "length": 2.55, "weight": 150.0, "strain": true}"#.to_owned(),
+                format!(r#"{{"label": "W1403", "position": [{}, 0.0, {top}], "set": 1403}}"#, x + 2.55),
+            )
+        } else if i == spans.len() {
+            (
+                format!(r#"{{"label": "A902", "position": [{x}, 0.0, {top}]}}"#),
+                r#"{"label": "S902", "top": "A902", "wire": "W902", "length": 2.55, "weight": 150.0, "strain": true}"#.to_owned(),
+                format!(r#"{{"label": "W902", "position": [{}, 0.0, {top}], "set": 902}}"#, x - 2.55),
+            )
+        } else {
+            (
+                format!(r#"{{"label": "A902", "position": [{x}, 0.0, {}]}}"#, top + 0.5),
+                r#"{"label": "S902", "top": "A902", "wire": "W902", "length": 0.5, "weight": 100.0}"#.to_owned(),
+                format!(r#"{{"label": "W902", "position": [{x}, 0.0, {top}], "set": 902}}"#),
+            )
+        };
+        structures.push(format!(
+            r#"{{"id": "T{}", "position": [{x}, 0.0, {z}], "orientation_deg": 0.0,
+                "points": [{point}], "strings": [{string}], "wires": [{wire}]}}"#,
+            i + 1
+        ));
+    }
+    let points: Vec<String> = (0..=spans.len())
+        .map(|i| {
+            let set = if i == 0 { 1403 } else { 902 };
+            format!(r#"{{"structure": "T{}", "set": {set}}}"#, i + 1)
+        })
+        .collect();
+    let text = format!(
+        r#"{{"format": "ohl-line", "version": 29, "name": "climbing", "crs": "invented",
+            "structures": [{}],
+            "sections": [{{"id": "E-1", "cable": "acsr-drake-26-7", "bundle": 1,
+                "points": [{}],
+                "stringing": {{"kind": "tension", "horizontal_tension": 9000.0, "temperature": 15.0}}}}]}}"#,
+        structures.join(","),
+        points.join(",")
+    );
+    let line = Line::from_json(&text).unwrap();
+    assert_eq!(line.solver.blocks, crate::InTheBlocks::Sheaves);
+    let lib = library();
+    let cable = lib.get("acsr-drake-26-7").unwrap();
+    let (rolled, _) = clip_lengths(&line, &line.sections[0], cable).unwrap();
+    // The same section length as the equal-H sharing.
+    let mut equal = line.clone();
+    equal.solver.blocks = crate::InTheBlocks::EqualH;
+    let (shared, _) = clip_lengths(&equal, &equal.sections[0], cable).unwrap();
+    let (a, b): (f64, f64) = (rolled.iter().sum(), shared.iter().sum());
+    assert!((a - b).abs() < 1e-9 * b, "{a} vs {b}");
+}
+
+/// A trial of the sharing over the sheaves failing far too slack answers
+/// "too slack" (decision 2026-12-13): the rule of the non-linear section,
+/// 2H < q S with S the span's extent across its load. Invented span: the
+/// shipped Drake (16 N/m) over 460 m rising 40 m. Near 0.3 N (where the
+/// search's probe went) the element fails and the rule holds; at its
+/// stringing tension it does not; the boundary lies at q S / 2 with S the
+/// horizontal extent under a vertical load, across the load under wind.
+#[test]
+fn a_trial_failing_far_too_slack_is_too_slack() {
+    let lib = library();
+    let cable = lib.get("acsr-drake-26-7").unwrap();
+    let w = cable.weight().si();
+    let ea = cable.axial_stiffness().si();
+    let chord = Vector3::new(460.0, 0.0, 40.0);
+    let down = Vector3::new(0.0, 0.0, -w);
+    let budget = Budget::new().max_iterations(200);
+    let probe = 0.28;
+    assert!(
+        CableProperties::unstressed_length_for_tension(chord, probe, ea, down, &budget).is_err()
+    );
+    assert!(far_too_slack(probe, down, chord));
+    assert!(!far_too_slack(9_000.0, down, chord));
+    let edge = 0.5 * w * 460.0;
+    assert!(far_too_slack(edge * (1.0 - 1e-12), down, chord));
+    assert!(!far_too_slack(edge * (1.0 + 1e-12), down, chord));
+    // Wind across the span as strong as the weight: the load at 45°; the
+    // chord less its part along the load, (460, -20, 20) m.
+    let windy = Vector3::new(0.0, w, -w);
+    let edge = 0.5 * windy.norm() * (460.0_f64.powi(2) + 2.0 * 20.0_f64.powi(2)).sqrt();
+    assert!(far_too_slack(edge * (1.0 - 1e-12), windy, chord));
+    assert!(!far_too_slack(edge * (1.0 + 1e-12), windy, chord));
+    // No load: never far too slack.
+    assert!(!far_too_slack(probe, Vector3::zeros(), chord));
+}
