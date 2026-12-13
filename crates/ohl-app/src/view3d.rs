@@ -80,6 +80,9 @@ pub struct View3d {
     pub electric_field: crate::field_overlay::Overlay,
     /// A wire being strung: its points so far.
     pub draft: Vec<[f64; 3]>,
+    /// The areas of the LiDAR editing window, while it is open (closed
+    /// polylines at the ground, drawn red).
+    pub lidar_areas: Vec<Vec<[f64; 3]>>,
     /// What a replacement would remove (Replace structure's window open):
     /// polylines drawn red over the line.
     pub removed: Vec<Vec<[f64; 3]>>,
@@ -1747,7 +1750,13 @@ impl View3d {
                 Layer::ElectricField => {
                     crate::field_overlay::scene(model.origin, &self.electric_field)
                 }
-                Layer::Draft => scene::draft(model.origin, &self.draft, &self.removed, &self.ghost),
+                Layer::Draft => {
+                    // The LiDAR editing window's areas drawn as what a
+                    // replacement removes (red outlines).
+                    let mut removed = self.removed.clone();
+                    removed.extend(self.lidar_areas.iter().cloned());
+                    scene::draft(model.origin, &self.draft, &removed, &self.ghost)
+                }
                 Layer::Context => match &self.context {
                     Some(d) => d.scene(model.origin),
                     None => ohl_render::Scene::new(model.origin),

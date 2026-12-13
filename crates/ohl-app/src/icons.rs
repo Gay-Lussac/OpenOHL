@@ -55,6 +55,7 @@ impl Tool {
             Tool::MeasureObject => tool!("measure-object"),
             Tool::MeasureAngle => tool!("measure-angle"),
             Tool::Follow => tool!("follow"),
+            Tool::LidarEdit => tool!("lidar-edit"),
         }
     }
 

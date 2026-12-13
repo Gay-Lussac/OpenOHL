@@ -337,6 +337,44 @@ const SHOTS: &[Shot] = &[
             h.run();
         },
     },
+    Shot {
+        name: "edit-lidar-points",
+        title: "Edit LiDAR points",
+        open: |h| {
+            // The tool taken (camera straight down), an area of four
+            // corners drawn round the cloud's west half, class 5, the
+            // preview counted.
+            h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+            h.run();
+            let o = h.state_mut().ready().unwrap().model.origin;
+            for c in [[-40.0, -40.0], [-0.5, -40.0], [-0.5, 40.0], [-40.0, 40.0]] {
+                use_tool(
+                    h,
+                    Tool::LidarEdit,
+                    Selection::None,
+                    Some([o[0] + c[0], o[1] + c[1], o[2]]),
+                );
+            }
+            let r = h.state_mut().ready().unwrap();
+            let w = r.lidar_window.as_mut().unwrap();
+            w.close_area().unwrap();
+            w.selection.steps[0].filter.classes = Some(vec![5]);
+            w.start(&r.model, true).unwrap();
+            let t = std::time::Instant::now();
+            while h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .lidar_window
+                .as_ref()
+                .is_some_and(|w| w.job.is_some())
+            {
+                assert!(t.elapsed() < std::time::Duration::from_secs(60));
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                h.run_steps(1);
+            }
+        },
+    },
 ];
 
 /// Attachment point `label` of structure `structure`.
@@ -392,6 +430,11 @@ fn tool_windows_rendered_for_review() {
         let name = format!("tool-shots-{}", shot.name);
         let model = match shot.name {
             "edit-structure" | "edit-span-point" | "edit-measurement" => synthetic_project(&name),
+            // A cloud of 60 × 60 points around the line's origin.
+            "edit-lidar-points" => {
+                let (file, _) = crate::lidar_tests::project_with_cloud(&name, 60);
+                crate::lidar_tests::load(&file)
+            }
             // Joint L10B of type-02 an attach joint (only attach joints
             // take a link), as the link tests make it.
             "link-point" => typed_project_with(&name, |dir| {

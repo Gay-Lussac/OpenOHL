@@ -436,6 +436,11 @@ pub struct Ready {
     /// An action on many LiDAR points applied in the background, with
     /// its progress and Stop ([`crate::lidar_edit::PointsRun`], O41).
     pub points_run: Option<crate::lidar_edit::PointsRun>,
+    /// The LiDAR editing window (O41 phase 2), when open.
+    pub lidar_window: Option<crate::lidar_window::LidarWindow>,
+    /// The tool Edit LiDAR points was held last frame (taking it opens the
+    /// window and turns the camera straight down).
+    pub lidar_tool_was: bool,
     /// The revision of the ground being built ([`crate::revision`]).
     pub lidar_ground_rev: u64,
     /// With no ground: what the ground was last built from the LiDAR for
@@ -659,6 +664,8 @@ impl Ready {
             cloud_reload: Default::default(),
             lidar_ground_again: false,
             points_run: None,
+            lidar_window: None,
+            lidar_tool_was: false,
             marks_from: MarksFrom::Clearances,
             clearances_drawn: None,
             lidar_ground_rev: 0,

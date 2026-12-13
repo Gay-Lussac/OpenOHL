@@ -1648,7 +1648,9 @@ selection … also a duplicate detection then I'll validate it before
 moving forward with it"). **Phase 1 built 2026-12-13, in active
 development, not approved yet** (the deletion as *withheld*, actions on
 many points as one undo step, the 10⁶-point limit lifted; see *Built*
-below); phases 2–5 to build. Every tool is a selection, then an action. The selection is a
+below); **phase 2 built 2026-12-13, in active development, not approved
+yet** (the LiDAR editing window, the selection as a description);
+phases 3–5 to build. Every tool is a selection, then an action. The selection is a
 description (areas, a height band, classes, a corridor, combined) that
 reaches every point of the cloud inside it, not only those drawn; the
 action is previewed (counts per class, the time) and applied as one undo
@@ -1717,32 +1719,48 @@ results are out of date after a withhold or a restore; `ohl pointcloud
 info` lists them. Reprojecting a cloud with withheld points is refused
 until they are restored.
 
+**Built (2026-12-13), phase 2, in active development, not approved yet**
+([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-terrain.md#edit-lidar-points),
+[theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/terrain.md#selecting-lidar-points),
+[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)):
+the tool *Edit LiDAR points* (theme Terrain; Project › Terrain) turns
+the camera straight down and opens the LiDAR editing window (Select,
+Action, Preview, Apply). The selection is a description
+(`ohl_pointcloud::select`): steps added, subtracted, intersected, each
+in or out of an area drawn (A1), in a height band above or below a
+terrain surface (A4), of classes, intensity, return numbers (A5), the
+whole inverted (A7) — evaluated against every point of the cloud block
+by block (blocks wholly out not read, wholly in counted whole, the rest
+point by point; a point on an area's edge is inside). Actions: change
+class (B1), withhold (B2), crop (B3), restore withheld points selected;
+the preview counts per class and estimates the time; Apply is one undo
+step in the background with progress and Stop; above 5 × 10⁶ points it
+is offered split by area into several actions (each its own undo step).
+Joined to a server, the wait for the answer grows with the estimate.
+
 **Next, in order** (the plan's phases; each its own part):
-1. Phase 2 (L): the LiDAR editing window in the Terrain theme (Select,
-   Action, Preview, Apply); A1 an area drawn in the 3D view with the
-   camera straight down, inside or outside; A4 a height band above or
-   below a surface; A5 classes, intensity, return number; A7 add,
-   subtract, intersect, invert — read from the store, every point of the
-   cloud, not only those drawn; B1 change class, B2 withhold, B3 crop;
-   restore withheld points in a selection; the preview with the counts
-   per class and the time.
-2. Phase 3 (M): C1 duplicates (exact; same place, another class reported
+1. Phase 3 (M): C1 duplicates (exact; same place, another class reported
    only; near within 5 mm reported only; the first imported kept) and C5
    overlapping tiles at import (add all, skip duplicates, replace the
    area).
-3. *Purge withheld points* (S–M): removes them for good, once confirmed;
+2. *Purge withheld points* (S–M): removes them for good, once confirmed;
    the log entries that withheld them can then no longer be undone (said
    before).
-4. Phase 4 (M): A2 an area from a DXF polyline, GeoJSON or shapefile
+3. Phase 4 (M): A2 an area from a DXF polyline, GeoJSON or shapefile
    polygon; A3 a corridor from the alignments or the conductors; A6 box
    and lasso reaching every point; A8 saved selections for the whole
    project; B4 export to LAS/LAZ; B5 shift heights; B6 count and report.
-5. Phase 5 (M): C2 isolated points to a noise class (the criterion from
+4. Phase 5 (M): C2 isolated points to a noise class (the criterion from
    its primary source), C3 points below the ground, C4 coverage gaps
    along the corridor; `ohl pointcloud select | delete | crop | dedup |
    report` with the selection as a small file.
 
-> **Open questions (2026-12-13, phase 1):** 7. An export leaves the
+Questions (phase 1), answered: taken as recommended under the standing
+go-ahead — **Decision (2026-12-06):** "Unless it's very critical go
+ahead with recommendations" (7: a tick with B4; 8: in phase 4; 9 and 10:
+built in phase 2; 11: kept):
+
+> **Questions (2026-12-13, phase 1):** 7. An export leaves the
 > withheld points out; write them instead with the LAS withheld flag set?
 > Recommended: left out by default, a tick *with the withheld points
 > (flagged)* with B4. 8. Reprojecting a cloud with withheld points is
@@ -1755,7 +1773,9 @@ until they are restored.
 > 10. Joined to a server, an action waits up to 15 s for the answer and a
 > message holds at most 64 MB; recommended: the wait grown with the
 > estimate for actions on points (an application change, no format
-> change).
+> change). 11. Withheld points a table of their own, not a bit per
+> point; recommended: keep it (readers test nothing per point; older
+> builds see them gone too).
 
 ### O42. Edits in OHL-Design as fast as on the server
 **Decision (2026-11-19):** "And the check for the server per member can it also

@@ -1112,6 +1112,18 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         ui.close();
     }
     if ui
+        .button("Edit LiDAR points…")
+        .on_hover_text(
+            "Select points of the whole cloud (areas drawn from above, a height band, classes, \
+             intensity, returns) and change their class, withhold, crop or restore them: the \
+             tool Edit LiDAR points, the camera turned straight down",
+        )
+        .clicked()
+    {
+        r.hotbar.hold(crate::tools::Tool::LidarEdit);
+        ui.close();
+    }
+    if ui
         .button("Contour lines…")
         .on_hover_text(
             "Contour lines of the ground every interval: drawn in the plan, written as DXF or a \
@@ -1459,6 +1471,7 @@ pub(super) fn escape_busy(ctx: &egui::Context, r: &Ready) -> bool {
         || !r.measuring.picks.is_empty()
         || r.view3d.handles.drag.is_some()
         || r.view3d.area.is_some()
+        || r.lidar_window.is_some()
         || egui::Popup::is_any_open(ctx)
 }
 

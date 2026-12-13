@@ -76,6 +76,7 @@ mod joined_copy;
 mod kept;
 mod library;
 mod lidar_edit;
+mod lidar_window;
 mod lightning;
 mod line_parameters;
 mod line_status;
@@ -204,6 +205,8 @@ mod ground_lines_tests;
 mod handle_tests;
 #[cfg(test)]
 mod lidar_tests;
+#[cfg(test)]
+mod lidar_window_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

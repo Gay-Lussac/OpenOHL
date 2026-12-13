@@ -64,7 +64,13 @@ impl Ready {
     /// changed. Only while no wire is strung and no alignment laid out
     /// (theirs is drawn then).
     pub(super) fn sync_jumper_draft(&mut self) -> bool {
-        if !self.chain.is_empty() || !self.new_alignment.is_empty() {
+        // Nor while the LiDAR editing window's area is drawn (its corners
+        // are drawn then: [`crate::lidar_window::frame`]).
+        let lidar = self
+            .lidar_window
+            .as_ref()
+            .is_some_and(|w| !w.corners.is_empty());
+        if !self.chain.is_empty() || !self.new_alignment.is_empty() || lidar {
             return false;
         }
         let want = self.jumper_draft();

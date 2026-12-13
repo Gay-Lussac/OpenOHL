@@ -431,6 +431,81 @@ and **Stop**; a Stop refuses the whole action — nothing is changed, the
 log keeps no entry. The time before Apply is an estimate from measured
 rates ([Performance](../development/performance.md#lidar-points-withheld-and-changed-o41-2026-12-13)).
 
+### Selecting LiDAR points
+
+The LiDAR editing window ([Edit LiDAR points](../user-guide/tools-terrain.md#edit-lidar-points))
+selects points by a **description**, never by the points a view draws
+(a view far away draws a share of them): the description is decided for
+every point stored in the project file.
+
+**Steps and set operations.** A selection is a list of steps applied in
+order to a set that starts empty. Each step holds the points meeting
+every criterion it ticks (none ticked: every point); *add* joins its
+points to the set (union), *subtract* takes them away (difference),
+*intersect* keeps only the points also in it (intersection). *Invert*
+then takes every point of the cloud not in the set. So an empty
+selection holds no point, its inverse every point, and the inverse of
+every point none. The action *crop* is a withhold of the inverse; a
+class change leaves out the points of the new class already.
+
+**Each criterion, exactly.** A point is decided from its stored integer
+coordinates (on the cloud's scale, 1 mm by default) and its stored
+class, intensity and return:
+
+- **An area** is a closed polygon in plan (x, y). A point lies inside
+  when it is within half the cloud's scale of an edge (the edge belongs
+  to the area), else when a ray from it crosses the edges an odd number
+  of times (the even–odd rule). *Outside* is every point not inside, so
+  a point on the edge is never both, never neither. An area of fewer
+  than three corners or enclosing nothing is refused.
+- **A height band** holds a point whose height above the surface at its
+  (x, y), z − h(x, y), lies from *from* to *to* (both included; negative
+  below). h is the surface's own interpolation (on a terrain surface,
+  linear on its triangle). Where the surface has no height — outside its
+  triangles — the point is not in the band; these points are counted
+  and said in the preview.
+- **Classes, intensity, returns** are compared as stored; the return
+  number is the stored one (1: the first of its pulse), *last* the return
+  whose number is its pulse's number of returns. Both ends of a range are
+  included.
+
+**Blocks decided whole.** The cloud is stored in blocks, one per square
+chunk of the plan and class ([Point clouds](#point-clouds)). Before a
+block is read it is decided as a whole from its chunk's rectangle and
+its class: the class decides it exactly; an area decides it when no edge
+of the polygon passes through the rectangle (grown by the half scale on
+each side), then every point of the rectangle is on the same side as its
+centre. A block wholly out is not read; one wholly in is counted from
+its stored count (the preview) or taken whole (Apply); the others are
+read and every point decided. The band, the intensity and the returns
+are always decided point by point. The result is the same as deciding
+every point; tests compare it point by point on a cloud of 16 000
+points.
+
+**What is approximate.** Nothing in the selection itself: the decision
+is exact on the stored points. The band is as exact as its surface: a
+TIN built from the ground points, or imported, is itself an
+approximation of the ground (its triangles between measured points), so
+a point near the band's limits can be in or out by the surface's own
+error there.
+
+**NOT ON THE SAFE SIDE (a crop with a band).** What is left out: points
+where the band's surface has no height are never in the band, so a crop
+whose selection holds a band withholds them. Why it can be unsafe: real
+points beyond the surface — a tree, a building, the ground at a corridor
+edge — go from every check, so a clearance there can come out larger
+than it is. What makes it safe: a surface covering the whole corridor
+(the preview then counts no such point); else the preview says how many
+there are, and the withheld points can be restored (the action *restore
+withheld*, or Edit › Undo).
+
+**Large selections.** One action changes at most 5 × 10⁶ points
+([Actions on many points](#actions-on-many-points)). A larger selection
+is offered split by area — the cloud's blocks in order of their chunks,
+cut every 5 × 10⁶ points — into several actions, each its own undo step;
+the split must be ticked before Apply. A Stop during the split keeps the
+actions already applied (said), the one under way changes nothing.
+
 ### LAS export
 
 Points are written as LAS 1.4 point format 6 (classes 0–255; LAZ when

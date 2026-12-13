@@ -238,7 +238,7 @@ fn find_many(
 
 /// The project's cloud of `model`, editable or not: the cloud's file and
 /// name, or why its points cannot be changed here.
-fn cloud_of(model: &Model) -> Result<(std::path::PathBuf, Option<String>), String> {
+pub(crate) fn cloud_of(model: &Model) -> Result<(std::path::PathBuf, Option<String>), String> {
     let spec = model
         .cloud
         .as_deref()
@@ -623,16 +623,25 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
 pub enum RunKind {
     /// Applies an action.
     Do(Command),
+    /// Applies actions in order, each its own undo step (a selection
+    /// split by area, [`crate::lidar_window`]): what each does in words
+    /// and its command; one refused or stopped, the next not started.
+    DoAll(Vec<(String, Command)>),
     /// The user's undo.
     Undo,
     /// The user's redo.
     Redo,
 }
 
-/// What the session's thread hands back: the session and its answer.
+/// What the session's thread hands back: the session and its answers
+/// (what each action did in words, its answer; the last refused when
+/// any).
 type RunOut = (
     crate::model::Editing,
-    Result<ohl_session::Applied, ohl_session::SessionError>,
+    Vec<(
+        String,
+        Result<ohl_session::Applied, ohl_session::SessionError>,
+    )>,
 );
 
 /// An action on many LiDAR points (or its undo, its redo) applied in the
@@ -683,12 +692,25 @@ pub fn start(
     let watch = ohl_session::points::Watch::default();
     let w = watch.clone();
     log::info!("{what}: {points} points, in the background");
+    let said = what.clone();
     let handle = std::thread::spawn(move || {
         let user = e.user.clone();
         let out = e.session.with_points_watch(w, |s| match kind {
-            RunKind::Do(c) => s.apply(&user, c),
-            RunKind::Undo => s.undo(&user),
-            RunKind::Redo => s.redo(&user),
+            RunKind::Do(c) => vec![(said, s.apply(&user, c))],
+            RunKind::DoAll(list) => {
+                let mut out = Vec::with_capacity(list.len());
+                for (what, c) in list {
+                    let a = s.apply(&user, c);
+                    let refused = a.is_err();
+                    out.push((what, a));
+                    if refused {
+                        break;
+                    }
+                }
+                out
+            }
+            RunKind::Undo => vec![(said, s.undo(&user))],
+            RunKind::Redo => vec![(said, s.redo(&user))],
         });
         (e, out)
     });
@@ -759,37 +781,51 @@ fn run_frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
         return;
     };
     r.model.editing = Ok(e);
-    match out {
-        Ok(applied) => {
-            let notice = applied.notice.clone();
-            match r.model.sync(&run.what, applied, run.started) {
-                Ok(m) => {
-                    let m = match notice {
-                        Some(n) => format!("{m}\n{n}"),
-                        None => m,
-                    };
-                    log::info!("{m}");
-                    r.status = Some((m, false));
+    let k = out.len();
+    let mut done = 0;
+    for (what, answer) in out {
+        match answer {
+            Ok(applied) => {
+                done += 1;
+                let notice = applied.notice.clone();
+                match r.model.sync(&what, applied, run.started) {
+                    Ok(m) => {
+                        let m = match notice {
+                            Some(n) => format!("{m}\n{n}"),
+                            None => m,
+                        };
+                        log::info!("{m}");
+                        r.status = Some((m, false));
+                    }
+                    Err(e) => r.status = Some((e.to_string(), true)),
                 }
-                Err(e) => r.status = Some((e.to_string(), true)),
+                r.clearances.stale = true;
+                r.refresh_views();
             }
-            r.clearances.stale = true;
-            r.refresh_views();
+            Err(e) => {
+                let e = e.to_string();
+                let m = if ohl_session::points::Watch::stopped(&e) {
+                    format!(
+                        "{what}: stopped after {:.0?}, nothing was changed",
+                        run.started.elapsed()
+                    )
+                } else {
+                    e
+                };
+                // Of several actions, those done stay (each its own undo
+                // step): said.
+                let m = if done > 0 {
+                    format!("{m} ({done} action(s) before it applied, each its own undo step)")
+                } else {
+                    m
+                };
+                log::warn!("{m}");
+                r.status = Some((m, true));
+            }
         }
-        Err(e) => {
-            let e = e.to_string();
-            let m = if ohl_session::points::Watch::stopped(&e) {
-                format!(
-                    "{}: stopped after {:.0?}, nothing was changed",
-                    run.what,
-                    run.started.elapsed()
-                )
-            } else {
-                e
-            };
-            log::warn!("{m}");
-            r.status = Some((m, true));
-        }
+    }
+    if k > 1 {
+        log::info!("{done} of {k} actions on LiDAR points applied");
     }
 }
 
@@ -987,6 +1023,7 @@ pub fn area_picked(
 pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
     use crate::scene::Layer;
     run_frame(ctx, r);
+    crate::lidar_window::frame(ctx, r);
     // A box or lasso drawn in a view: its points in the Edit window.
     for picked in [r.view3d.area_picked.take(), r.profile.area_picked.take()]
         .into_iter()

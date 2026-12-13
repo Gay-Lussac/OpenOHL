@@ -19,6 +19,9 @@
 //!   point database).
 //! - [`edit`]: single points changed (coordinates, class, withheld),
 //!   exactly undoable — the session's `change_points` command.
+//! - [`select`]: a selection as a description (areas, a height band,
+//!   classes, intensity, returns, combined) evaluated block by block
+//!   against every point of a cloud.
 //! - Levels of detail: every block also holds the coordinates of its
 //!   points of levels 1–3 (about a 4th, 16th, 64th of them, spread
 //!   evenly; [`lod_level`]), so a view far away reads a small part of the
@@ -62,6 +65,7 @@ pub mod codec;
 pub mod copc;
 pub mod edit;
 pub mod octree;
+pub mod select;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -2203,5 +2207,7 @@ impl PointSource for TileSource {
     }
 }
 
+#[cfg(test)]
+mod select_tests;
 #[cfg(test)]
 mod tests;
