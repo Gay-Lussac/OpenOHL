@@ -1237,3 +1237,64 @@ fn a_clamp_is_drawn_on_every_subconductor() {
     assert_eq!(pieces(&with("body-4", 4, Body, false)), 1);
     assert_eq!(pieces(&with("body-4-each", 4, Body, true)), 4);
 }
+
+/// O41 C5: a tile added over the project's cloud — the overlap counted
+/// before (stored points in its footprint, its points already stored),
+/// then imported skipping the duplicates, and in another project
+/// replacing the area (the stored points there withheld).
+#[test]
+fn an_overlapping_tile_is_counted_and_imported_as_chosen() {
+    use ohl_pointcloud::overlap::Overlap;
+    for (k, way) in [Overlap::SkipDuplicates, Overlap::Replace]
+        .into_iter()
+        .enumerate()
+    {
+        let first = synthetic_project(&format!("survey-overlap-{k}"));
+        let file = first.sources.file.clone();
+        drop(first);
+        let dir = file.parent().unwrap().to_path_buf();
+        // a: x 600–650 m; b: x 640–660 m, the same points where both are.
+        let (a, b) = (dir.join("a.laz"), dir.join("b.laz"));
+        write_survey(&a, 600.0, 100);
+        write_survey(&b, 640.0, 40);
+        crate::survey_io::import(&file, &[a], "lidar", "EPSG:2056", 64.0, None, &|_, _| {})
+            .unwrap();
+        let found =
+            crate::survey_io::count_overlap(&file, std::slice::from_ref(&b), "lidar").unwrap();
+        let half = [(2, 1600), (5, 1600)].into_iter().collect();
+        assert_eq!(found.files, 1);
+        assert_eq!(found.new_points, 6400);
+        assert_eq!(found.stored, half);
+        assert_eq!(found.duplicates, half);
+        let done = crate::survey_io::import_converting(
+            &file,
+            &[b],
+            "lidar",
+            "EPSG:2056",
+            64.0,
+            None,
+            way,
+            &|_, _| {},
+        )
+        .unwrap();
+        let store = ohl_pointcloud::Store::open(&file).unwrap();
+        let cloud = store.cloud(Some("lidar")).unwrap();
+        assert_eq!(cloud.points, 16_000 - 3200 + 6400, "{done}");
+        match way {
+            Overlap::SkipDuplicates => {
+                assert!(
+                    done.contains("3200 points already stored exactly not added"),
+                    "{done}"
+                );
+                assert_eq!(store.withheld(&cloud).unwrap(), 0);
+            }
+            _ => {
+                assert!(
+                    done.contains("3200 stored points in the files' footprints withheld"),
+                    "{done}"
+                );
+                assert_eq!(store.withheld(&cloud).unwrap(), 3200);
+            }
+        }
+    }
+}

@@ -8,7 +8,7 @@ use las::{Builder, Point, Writer};
 
 /// A LAZ tile: 0.25 m grid points (1 mm coordinates) over [x0, x0 + w) ×
 /// [0, 40), ground below a plane, every 7th point vegetation 8 m above.
-fn write_tile(path: &Path, x0: f64, w: f64) {
+pub(crate) fn write_tile(path: &Path, x0: f64, w: f64) {
     let mut builder = Builder::from((1, 4));
     builder.point_format.is_compressed = true;
     builder.transforms.x.scale = 0.001;

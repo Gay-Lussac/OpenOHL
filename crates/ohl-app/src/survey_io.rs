@@ -53,9 +53,180 @@ pub struct ImportDialog {
     pub cloud_notes: Option<(String, Vec<String>)>,
     /// Why it cannot start.
     pub error: Option<String>,
+    /// Where the files overlap the points already in the cloud (O41 C5):
+    /// add all (the default), skip duplicates or replace the area.
+    pub overlap: ohl_pointcloud::overlap::Overlap,
+    /// The overlap counted for these files and cloud (counted in the
+    /// background when they are chosen).
+    pub overlap_of: Option<(Vec<PathBuf>, String, Counting)>,
 }
 
-/// What the Export LAS/LAZ window writes.
+/// What the files chosen overlap of the cloud they go into.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OverlapFound {
+    /// Files whose footprint holds stored points.
+    pub files: usize,
+    /// Their points (from their headers).
+    pub new_points: u64,
+    /// The stored points in the footprints, per class.
+    pub stored: std::collections::BTreeMap<u8, u64>,
+    /// The new points already stored exactly, per class.
+    pub duplicates: std::collections::BTreeMap<u8, u64>,
+}
+
+/// A count running in the background, its answer once there.
+#[derive(Debug, Clone, Default)]
+pub struct Counting(std::sync::Arc<std::sync::OnceLock<Result<OverlapFound, String>>>);
+
+impl PartialEq for Counting {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Counting {
+    /// The answer, once counted.
+    pub fn get(&self) -> Option<&Result<OverlapFound, String>> {
+        self.0.get()
+    }
+}
+
+/// Counts what `files` overlap of cloud `name` of project `file`: the
+/// stored points in their footprints, and — reading only the files that
+/// overlap — their points already stored exactly. The files' points
+/// converted as the import converts them.
+///
+/// Cost: the headers, the blocks on the footprints' edges, and the
+/// overlapping files read (~1 min per 10⁸ points); exit clause 2 h.
+pub(crate) fn count_overlap(
+    file: &Path,
+    files: &[PathBuf],
+    name: &str,
+) -> Result<OverlapFound, String> {
+    let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+    let Ok(cloud) = store.cloud(Some(name)) else {
+        return Ok(OverlapFound::default());
+    };
+    let session = ohl_session::Session::open(file)
+        .ok()
+        .filter(|s| s.has_line());
+    let project =
+        ohl_lidar::crs::ProjectCrs::of_line(session.as_ref().map(|s| s.line()), &cloud.crs);
+    let checked = ohl_lidar::crs::check_tiles(files, &project)?;
+    let conversion = checked.conversion(&project)?;
+    let moved = conversion
+        .as_ref()
+        .map(|t| move |p: &mut [[f64; 3]]| t.points(p));
+    let moved = moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>);
+    let feet = ohl_pointcloud::overlap::footprints(files, moved).map_err(|e| e.to_string())?;
+    let mut found = OverlapFound::default();
+    let mut over = Vec::new();
+    for (f, foot) in files.iter().zip(&feet) {
+        let c = store
+            .overlap(&cloud, std::slice::from_ref(foot))
+            .map_err(|e| e.to_string())?;
+        if c.total() > 0 {
+            over.push(f.clone());
+            found.files += 1;
+            found.new_points += ohl_lidar::tile_info(f).map_or(0, |i| i.points);
+        }
+    }
+    if over.is_empty() {
+        return Ok(found);
+    }
+    found.stored = store
+        .overlap(&cloud, &feet)
+        .map_err(|e| e.to_string())?
+        .per_class;
+    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(7200));
+    found.duplicates = store
+        .tile_duplicates(&cloud, &over, moved, &budget)
+        .map_err(|e| e.to_string())?;
+    Ok(found)
+}
+
+/// The overlap section of the import window: counted in the background
+/// for the files and cloud chosen; the choice offered once some overlap.
+fn overlap_ui(ui: &mut egui::Ui, d: &mut ImportDialog, file: &Path) {
+    let key = (d.files.clone(), d.cloud.trim().to_owned());
+    let stale = d
+        .overlap_of
+        .as_ref()
+        .is_none_or(|(f, c, _)| (f, c) != (&key.0, &key.1));
+    if stale {
+        let counting = Counting::default();
+        let slot = counting.0.clone();
+        let (file, files, name) = (file.to_path_buf(), key.0.clone(), key.1.clone());
+        std::thread::spawn(move || {
+            let _ = slot.set(count_overlap(&file, &files, &name));
+        });
+        d.overlap_of = Some((key.0, key.1, counting));
+    }
+    let Some((_, _, counting)) = &d.overlap_of else {
+        return;
+    };
+    let Some(answer) = counting.get() else {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(
+                egui::RichText::new("counting the points the files overlap…")
+                    .small()
+                    .weak(),
+            );
+        });
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(200));
+        return;
+    };
+    let f = match answer {
+        Ok(f) => f.clone(),
+        Err(e) => {
+            crate::menu::error_label(ui, format!("the overlap was not counted: {e}"));
+            return;
+        }
+    };
+    let stored: u64 = f.stored.values().sum();
+    if stored == 0 {
+        ui.label(
+            egui::RichText::new("The files overlap no point of this cloud.")
+                .small()
+                .weak(),
+        );
+        d.overlap = ohl_pointcloud::overlap::Overlap::AddAll;
+        return;
+    }
+    let words = |m: &std::collections::BTreeMap<u8, u64>| {
+        m.iter()
+            .map(|(c, n)| format!("class {c}: {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let dups: u64 = f.duplicates.values().sum();
+    crate::menu::message(
+        ui,
+        format!(
+            "Overlap: {} of the files ({} points) lie over {stored} points of this cloud ({}); {dups} of their points are already stored exactly{}.",
+            f.files,
+            f.new_points,
+            words(&f.stored),
+            if dups > 0 {
+                format!(" ({})", words(&f.duplicates))
+            } else {
+                String::new()
+            }
+        ),
+        Some(ui.visuals().warn_fg_color),
+    );
+    ui.horizontal(|ui| {
+        use ohl_pointcloud::overlap::Overlap;
+        ui.radio_value(&mut d.overlap, Overlap::AddAll, Overlap::AddAll.name())
+            .on_hover_text("every point added: where the files overlap, both sets of points stay (overlapping flight strips are real data)");
+        ui.radio_value(&mut d.overlap, Overlap::SkipDuplicates, Overlap::SkipDuplicates.name())
+            .on_hover_text(format!("a point already stored exactly (coordinates and class) is not added: {dups} points; the stored one, the first imported, kept"));
+        ui.radio_value(&mut d.overlap, Overlap::Replace, Overlap::Replace.name())
+            .on_hover_text(format!("the {stored} stored points in the files' footprints are withheld first (kept in the project, restorable: Edit LiDAR points › restore withheld), then every point added"));
+    });
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportDialog {
     /// Only the classes shown (else every class).
@@ -192,6 +363,8 @@ impl ImportDialog {
             plugin_schemes: Vec::new(),
             cloud_notes: None,
             error: project_of(model).err(),
+            overlap: ohl_pointcloud::overlap::Overlap::AddAll,
+            overlap_of: None,
         }
     }
 
@@ -336,6 +509,11 @@ impl ImportDialog {
                         }
                     }
                 }
+                if !new && !self.files.is_empty() {
+                    overlap_ui(ui, self, &file);
+                } else {
+                    self.overlap = ohl_pointcloud::overlap::Overlap::AddAll;
+                }
                 if let Some(e) = &self.error {
                     crate::menu::error_label(ui, e);
                 }
@@ -352,18 +530,19 @@ impl ImportDialog {
                         },
                         None => (None, None),
                     };
-                    let (files, name, crs, chunk) = (
+                    let (files, name, crs, chunk, overlap) = (
                         self.files.clone(),
                         self.cloud.trim().to_owned(),
                         self.crs.clone(),
                         self.chunk,
+                        self.overlap,
                     );
                     job = Some(Job::start(
                         format!("Importing {} files into \"{name}\"", files.len()),
                         true,
                         ctx,
                         move |report| {
-                            import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), report).map(|done| match &unused {
+                            import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), overlap, report).map(|done| match &unused {
                                 Some(e) => format!(
                                     "{done}\n⚠ class scheme not used ({e}): imported with the standard classes; \
                                      choose a scheme in Project › Terrain"
@@ -390,7 +569,16 @@ pub(crate) fn import(
     scheme: Option<&str>,
     report: &dyn Fn(String, f32),
 ) -> Result<String, String> {
-    import_converting(file, files, name, crs, chunk, scheme, report)
+    import_converting(
+        file,
+        files,
+        name,
+        crs,
+        chunk,
+        scheme,
+        ohl_pointcloud::overlap::Overlap::AddAll,
+        report,
+    )
 }
 
 /// Imports `files` into point cloud `name` of project `file`: their
@@ -408,6 +596,7 @@ pub(crate) fn import_converting(
     crs: &str,
     chunk: f64,
     scheme: Option<&str>,
+    overlap: ohl_pointcloud::overlap::Overlap,
     report: &dyn Fn(String, f32),
 ) -> Result<String, String> {
     let started = std::time::Instant::now();
@@ -435,8 +624,14 @@ pub(crate) fn import_converting(
     let crs = checked.label(&project, crs);
     let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(7200));
     let total = files.len();
-    let (cloud, stats) = store
-        .import_tiles_moved(
+    if overlap == ohl_pointcloud::overlap::Overlap::Replace {
+        report(
+            "withholding the stored points in the files' footprints".into(),
+            0.0,
+        );
+    }
+    let (cloud, stats, overlapped) = store
+        .import_tiles_with(
             name,
             files,
             &crs,
@@ -444,6 +639,7 @@ pub(crate) fn import_converting(
             chunk,
             ohl_pointcloud::DEFAULT_SCALE,
             moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>),
+            overlap,
             &budget,
             |k, tile, n| {
                 report(
@@ -466,6 +662,27 @@ pub(crate) fn import_converting(
         started.elapsed(),
         cloud.points
     );
+    let words = |m: &std::collections::BTreeMap<u8, u64>| {
+        m.iter()
+            .map(|(c, n)| format!("class {c}: {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if !overlapped.skipped.is_empty() {
+        done.push_str(&format!(
+            "\n{} points already stored exactly not added ({})",
+            overlapped.skipped.values().sum::<u64>(),
+            words(&overlapped.skipped)
+        ));
+    }
+    if !overlapped.withheld.is_empty() {
+        done.push_str(&format!(
+            "\n{} stored points in the files' footprints withheld ({}): kept in the project, \
+             restorable with Edit LiDAR points › restore withheld",
+            overlapped.withheld.values().sum::<u64>(),
+            words(&overlapped.withheld)
+        ));
+    }
     if let Some(from) = &checked.convert_from {
         // From which to which, the largest shift (decided 2026-12-08).
         let shift = ohl_lidar::crs::largest_shift(from, &project.horizontal, files);

@@ -125,3 +125,62 @@ fn duplicates_reported_then_withheld_as_one_undo_step() {
     assert_eq!(store.withheld(&cloud).unwrap(), 0);
     assert_eq!(cloud.points, 404);
 }
+
+/// O41 C5: the cloud exported and imported into itself again — the
+/// overlap said before; `--overlap skip-duplicates` adds none of its
+/// points, `--overlap replace` withholds the stored ones first.
+#[test]
+fn a_tile_over_the_cloud_imported_each_way() {
+    let (dir, file) = project("overlap");
+    let laz = dir.join("again.laz");
+    ok(&ohl(&[
+        "pointcloud".as_ref(),
+        "export".as_ref(),
+        file.as_os_str(),
+        "--out".as_ref(),
+        laz.as_os_str(),
+    ]));
+    let import = |way: &str| {
+        let out = ohl(&[
+            "pointcloud".as_ref(),
+            "import".as_ref(),
+            laz.as_os_str(),
+            "--into".as_ref(),
+            file.as_os_str(),
+            "--name".as_ref(),
+            "scan".as_ref(),
+            "--overlap".as_ref(),
+            way.as_ref(),
+        ]);
+        let stdout = ok(&out);
+        format!("{stdout}\n{}", String::from_utf8_lossy(&out.stderr))
+    };
+    let out = import("skip-duplicates");
+    assert!(
+        out.contains("overlap: 404 points of \"scan\" lie in the files' footprints"),
+        "{out}"
+    );
+    // Every exported point is already stored (its own copies too).
+    assert!(
+        out.contains("skipped 404 points already stored exactly"),
+        "{out}"
+    );
+    assert!(out.contains("cloud now 404 points"), "{out}");
+    let out = import("replace");
+    assert!(out.contains("withheld 404 stored points"), "{out}");
+    assert!(out.contains("cloud now 404 points"), "{out}");
+    let store = ohl_pointcloud::Store::open(&file).unwrap();
+    let cloud = store.cloud(Some("scan")).unwrap();
+    assert_eq!(store.withheld(&cloud).unwrap(), 404);
+    drop(store);
+    let bad = ohl(&[
+        "pointcloud".as_ref(),
+        "import".as_ref(),
+        laz.as_os_str(),
+        "--into".as_ref(),
+        file.as_os_str(),
+        "--overlap".as_ref(),
+        "all".as_ref(),
+    ]);
+    assert!(!bad.status.success());
+}

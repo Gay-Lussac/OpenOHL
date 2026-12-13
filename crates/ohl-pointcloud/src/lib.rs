@@ -25,6 +25,9 @@
 //! - [`dedup`]: duplicate points (exact, same place with another class,
 //!   near within 5 mm) found over the whole cloud chunk by chunk; the
 //!   exact copies listed for withholding, the first imported kept.
+//! - [`overlap`]: LAS/LAZ files added to a cloud where it already has
+//!   points: their footprints, the points there counted, and the import
+//!   adding all, skipping exact duplicates or replacing the area.
 //! - Levels of detail: every block also holds the coordinates of its
 //!   points of levels 1–3 (about a 4th, 16th, 64th of them, spread
 //!   evenly; [`lod_level`]), so a view far away reads a small part of the
@@ -69,6 +72,7 @@ pub mod copc;
 pub mod dedup;
 pub mod edit;
 pub mod octree;
+pub mod overlap;
 pub mod select;
 
 use std::collections::HashMap;
@@ -422,6 +426,21 @@ struct Pending {
     z: Vec<i64>,
     intensity: Vec<u16>,
     returns: Vec<u8>,
+}
+
+impl Pending {
+    /// Keeps the points whose `keep` is true, in their order.
+    fn retain(&mut self, keep: &[bool]) {
+        fn pick<T: Copy>(v: &mut Vec<T>, keep: &[bool]) {
+            let mut k = keep.iter();
+            v.retain(|_| *k.next().expect("one per point"));
+        }
+        pick(&mut self.x, keep);
+        pick(&mut self.y, keep);
+        pick(&mut self.z, keep);
+        pick(&mut self.intensity, keep);
+        pick(&mut self.returns, keep);
+    }
 }
 
 impl Store {
@@ -973,61 +992,70 @@ impl Store {
         scale: f64,
         moved: Option<Move<'_>>,
         budget: &Budget,
-        mut progress: impl FnMut(usize, &Path, u64),
+        progress: impl FnMut(usize, &Path, u64),
     ) -> Result<(CloudInfo, Stats), StoreError> {
-        const BATCH: usize = 65_536;
+        let (cloud, stats, _) = self.import_tiles_with(
+            name,
+            tiles,
+            crs,
+            class_scheme,
+            chunk_size,
+            scale,
+            moved,
+            overlap::Overlap::AddAll,
+            budget,
+            progress,
+        )?;
+        Ok((cloud, stats))
+    }
+
+    /// [`Store::import_tiles_moved`], doing `overlap` where the files
+    /// overlap the points already stored ([`overlap`], O41 C5): every
+    /// point added, a point already stored exactly not added again, or
+    /// the stored points in the files' footprints withheld first. Returns
+    /// what it skipped or withheld per class.
+    ///
+    /// Cost: that of the import; skipping duplicates compares each new
+    /// point with the stored points of its block (decoded anyway to merge
+    /// them); replacing first selects and withholds the stored points in
+    /// the footprints ([`Store::withhold_footprints`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn import_tiles_with(
+        &mut self,
+        name: &str,
+        tiles: &[PathBuf],
+        crs: &str,
+        class_scheme: Option<&str>,
+        chunk_size: f64,
+        scale: f64,
+        moved: Option<Move<'_>>,
+        overlap: overlap::Overlap,
+        budget: &Budget,
+        mut progress: impl FnMut(usize, &Path, u64),
+    ) -> Result<(CloudInfo, Stats, overlap::Overlapped), StoreError> {
         let cloud = self.cloud_for_import(name, crs, class_scheme, chunk_size, scale)?;
         let mut stats = Stats::default();
+        let mut done = overlap::Overlapped::default();
+        if overlap == overlap::Overlap::Replace && cloud.points > 0 {
+            let feet = overlap::footprints(tiles, moved)?;
+            done.withheld = self.withhold_footprints(&cloud, &feet, budget)?;
+        }
+        let skip = overlap == overlap::Overlap::SkipDuplicates;
         for (k, tile) in tiles.iter().enumerate() {
-            let mut pending = HashMap::new();
-            let mut batch: Vec<LidarPoint> = Vec::new();
-            let mut failed: Option<String> = None;
-            let mut flush =
-                |batch: &mut Vec<LidarPoint>, pending: &mut HashMap<(i64, i64, u8), Pending>| {
-                    if let Some(m) = moved {
-                        let mut xyz: Vec<[f64; 3]> =
-                            batch.iter().map(|p| [p.x, p.y, p.z]).collect();
-                        if let Err(e) = m(&mut xyz) {
-                            failed.get_or_insert(e);
-                            batch.clear();
-                            return;
-                        }
-                        for (p, q) in batch.iter_mut().zip(xyz) {
-                            [p.x, p.y, p.z] = q;
-                        }
-                    }
-                    for p in batch.drain(..) {
-                        add_pending(pending, &cloud, &p);
-                    }
-                };
-            let (_, _, n) = ohl_lidar::for_each_record(
-                std::slice::from_ref(tile),
-                None,
-                budget,
-                |p: &LidarPoint| {
-                    if moved.is_none() {
-                        add_pending(&mut pending, &cloud, p);
-                        return;
-                    }
-                    batch.push(*p);
-                    if batch.len() >= BATCH {
-                        flush(&mut batch, &mut pending);
-                    }
-                },
-            )
-            .map_err(|e| err(e.to_string()))?;
-            flush(&mut batch, &mut pending);
-            if let Some(e) = failed {
-                return Err(err(format!("{}: {e}", tile.display())));
-            }
-            self.write_pending(&cloud, pending, Some((tile, n)))?;
+            let (pending, n) = read_tile(&cloud, tile, moved, budget)?;
+            self.write_pending(
+                &cloud,
+                pending,
+                Some((tile, n)),
+                skip.then_some(&mut done.skipped),
+            )?;
             stats.read += 1;
             stats.points_read += n;
             progress(k, tile, n);
         }
         self.update_summary(&cloud)?;
         self.build_lod(&cloud, budget, |_, _| {})?;
-        Ok((self.cloud(Some(name))?, stats))
+        Ok((self.cloud(Some(name))?, stats, done))
     }
 
     /// Imports points (e.g. read from a COPC file, or made up for a test)
@@ -1060,12 +1088,12 @@ impl Store {
             if held >= 10_000_000 {
                 run.check()
                     .map_err(|stop| err(format!("stopped: {stop}")))?;
-                self.write_pending(&cloud, std::mem::take(&mut pending), None)?;
+                self.write_pending(&cloud, std::mem::take(&mut pending), None, None)?;
                 stats.read += 1;
                 held = 0;
             }
         }
-        self.write_pending(&cloud, pending, None)?;
+        self.write_pending(&cloud, pending, None, None)?;
         stats.read += 1;
         self.update_summary(&cloud)?;
         self.build_lod(&cloud, budget, |_, _| {})?;
@@ -1178,12 +1206,12 @@ impl Store {
                 held += n;
                 moved += *n as u64;
                 if held >= 10_000_000 {
-                    self.write_pending(&target, std::mem::take(&mut pending), None)?;
+                    self.write_pending(&target, std::mem::take(&mut pending), None, None)?;
                     held = 0;
                 }
                 progress(moved, total);
             }
-            self.write_pending(&target, pending, None)?;
+            self.write_pending(&target, pending, None, None)?;
             self.conn.execute(
                 "INSERT INTO pointcloud_source (cloud, path, points, imported)
                  SELECT ?1, path, points, imported FROM pointcloud_source WHERE cloud = ?2",
@@ -1244,12 +1272,15 @@ impl Store {
     }
 
     /// Writes binned points as blocks (merged with those already there),
-    /// in one transaction, with the source they came from.
+    /// in one transaction, with the source they came from. With `skip`,
+    /// a new point at the same coordinates as a point of its class
+    /// already stored is not added (counted there per class, O41 C5).
     fn write_pending(
         &mut self,
         cloud: &CloudInfo,
         pending: HashMap<(i64, i64, u8), Pending>,
         source: Option<(&PathBuf, u64)>,
+        mut skip: Option<&mut std::collections::BTreeMap<u8, u64>>,
     ) -> Result<(), StoreError> {
         let units = (cloud.chunk_size / cloud.scale).round() as i64;
         let tx = self.conn.transaction()?;
@@ -1299,6 +1330,19 @@ impl Store {
                         merged.x.push(cx * units + x[i] as i64);
                         merged.y.push(cy * units + y[i] as i64);
                         merged.z.push(z0 + z[i] as i64);
+                    }
+                    if let Some(skipped) = skip.as_deref_mut() {
+                        let stored: std::collections::HashSet<(i64, i64, i64)> = (0..n)
+                            .map(|i| (merged.x[i], merged.y[i], merged.z[i]))
+                            .collect();
+                        let keep: Vec<bool> = (0..b.x.len())
+                            .map(|i| !stored.contains(&(b.x[i], b.y[i], b.z[i])))
+                            .collect();
+                        let gone = keep.iter().filter(|k| !**k).count() as u64;
+                        if gone > 0 {
+                            *skipped.entry(class).or_default() += gone;
+                            b.retain(&keep);
+                        }
                     }
                     merged.x.append(&mut b.x);
                     merged.y.append(&mut b.y);
@@ -2039,6 +2083,55 @@ fn update_top(conn: &Connection, cloud: &CloudInfo) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Points of one import binned by block (chunk x, chunk y, class).
+type Binned = HashMap<(i64, i64, u8), Pending>;
+
+/// Reads a tile's points into blocks of `cloud`, each first moved by
+/// `moved` (in batches of 65 536 points); with the points read.
+fn read_tile(
+    cloud: &CloudInfo,
+    tile: &Path,
+    moved: Option<Move<'_>>,
+    budget: &Budget,
+) -> Result<(Binned, u64), StoreError> {
+    const BATCH: usize = 65_536;
+    let mut pending = HashMap::new();
+    let mut batch: Vec<LidarPoint> = Vec::new();
+    let mut failed: Option<String> = None;
+    let mut flush = |batch: &mut Vec<LidarPoint>, pending: &mut Binned| {
+        if let Some(m) = moved {
+            let mut xyz: Vec<[f64; 3]> = batch.iter().map(|p| [p.x, p.y, p.z]).collect();
+            if let Err(e) = m(&mut xyz) {
+                failed.get_or_insert(e);
+                batch.clear();
+                return;
+            }
+            for (p, q) in batch.iter_mut().zip(xyz) {
+                [p.x, p.y, p.z] = q;
+            }
+        }
+        for p in batch.drain(..) {
+            add_pending(pending, cloud, &p);
+        }
+    };
+    let (_, _, n) = ohl_lidar::for_each_record(&[tile.to_path_buf()], None, budget, |p| {
+        if moved.is_none() {
+            add_pending(&mut pending, cloud, p);
+            return;
+        }
+        batch.push(*p);
+        if batch.len() >= BATCH {
+            flush(&mut batch, &mut pending);
+        }
+    })
+    .map_err(|e| err(e.to_string()))?;
+    flush(&mut batch, &mut pending);
+    if let Some(e) = failed {
+        return Err(err(format!("{}: {e}", tile.display())));
+    }
+    Ok((pending, n))
+}
+
 fn add_pending(pending: &mut HashMap<(i64, i64, u8), Pending>, cloud: &CloudInfo, p: &LidarPoint) {
     let units = (cloud.chunk_size / cloud.scale).round() as i64;
     let q = |v: f64| (v / cloud.scale).round() as i64;
@@ -2227,6 +2320,8 @@ impl PointSource for TileSource {
 
 #[cfg(test)]
 mod dedup_tests;
+#[cfg(test)]
+mod overlap_tests;
 #[cfg(test)]
 mod select_tests;
 #[cfg(test)]
