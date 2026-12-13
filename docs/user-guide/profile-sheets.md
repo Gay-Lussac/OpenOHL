@@ -431,7 +431,7 @@ paper (the same sheets as straightened), the key map. What changes:
 Every writer draws it as the preview shows it (SVG, PDF, PNG, DXF R12
 and R2010); DXF R12 has no images, so the orthophoto is left out of it
 as under the straightened plan. In the template: `[layout] plan_view =
-"true"` ([Sheet templates](sheet-templates.md#layout)); on the command
+"true"` ([Sheet templates](sheet-templates.md#the-panels)); on the command
 line `--plan-view true`. How it is made:
 [The true plan](../theory/drawings.md#the-true-plan-turned-along-each-sheet).
 
