@@ -48,8 +48,23 @@
 //!    steeply to a joint above) until it is `dz` lower, so the leg member
 //!    is stretched along its own line; with no member rising from it, it
 //!    moves straight down. Every member ending at it follows it.
+//!
+//! **A set of leg extensions** (`[[leg_extension]]`, format version 40,
+//! decided 2026-12-13): lengths any leg of the structure may take, each a
+//! name and the `dz` its support goes lower (0: the leg as drawn). A
+//! placed structure chooses one per leg (the line file's `legs`: leg A, B,
+//! C, D or a joint id → a leg extension's name); each chosen leg is
+//! lowered by the same rule as an extension's own leg, after the
+//! extension's body. A leg chosen there replaces the extension's own leg
+//! extension at that joint (the chosen length is the leg's length):
+//!
+//! ```toml
+//! [[leg_extension]]
+//! name = "+1.5"
+//! dz = "1.5 m"
+//! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_core::units::Length;
 use serde::Deserialize;
@@ -96,6 +111,26 @@ pub struct LegExtension {
     pub dz: Length,
 }
 
+/// One length of the type's set of leg extensions (`[[leg_extension]]`,
+/// version 40): any leg may take it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegLength {
+    /// Name, e.g. `"+1.5"`.
+    pub name: String,
+    /// How much lower the leg's support goes (0: the leg as drawn).
+    pub dz: Length,
+}
+
+/// Each leg's own leg extension on a placed structure: the leg (`"A"`,
+/// `"B"`, `"C"`, `"D"` by quarter, or a joint id) → the name of one of the
+/// type's [`LegLength`]s. Empty: every leg as the extension makes it.
+pub type LegChoice = BTreeMap<String, String>;
+
+/// The structure file version of the set of leg extensions
+/// (`[[leg_extension]]`, decided 2026-12-13).
+pub const LEG_EXTENSIONS_VERSION: u32 = 40;
+
 impl Extension {
     /// A name and a `dz` only (as at levels 1 and 2).
     pub fn plain(name: &str, dz: f64) -> Self {
@@ -134,6 +169,9 @@ pub struct ExtendedBody {
     pub unsupported: Vec<String>,
     /// Joints lowered by a leg extension: joint, leg as written.
     pub lowered: Vec<(String, String)>,
+    /// The legs chosen one by one ([`LegChoice`]): joint, leg as written,
+    /// the leg extension's name and its `dz`, m (0 included).
+    pub chosen: Vec<(String, String, String, f64)>,
 }
 
 impl StructureType {
@@ -142,22 +180,42 @@ impl StructureType {
         self.extensions.iter().find(|e| e.name == name)
     }
 
+    /// The leg extension `name` of the type's set.
+    pub fn leg_extension(&self, name: &str) -> Option<&LegLength> {
+        self.leg_extensions.iter().find(|e| e.name == name)
+    }
+
     /// The joints and members with extension `extension` (none: the body
     /// as written), by the rule of [`mod@crate::extensions`]; an extension
     /// without a body or legs gives the body as written.
     pub fn extended(&self, extension: Option<&str>) -> Result<ExtendedBody, String> {
+        self.extended_legs(extension, &LegChoice::new())
+    }
+
+    /// [`StructureType::extended`] with each leg's own leg extension
+    /// `legs` (the rule of [`mod@crate::extensions`]: a chosen leg replaces
+    /// the extension's own leg at its joint); empty: the same as
+    /// [`StructureType::extended`]. A leg the type cannot find, a leg
+    /// extension it does not hold, or two legs naming one joint are
+    /// refused, naming them.
+    pub fn extended_legs(
+        &self,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Result<ExtendedBody, String> {
         let mut out = ExtendedBody {
             nodes: self.nodes.clone(),
             members: self.members.clone(),
             ..ExtendedBody::default()
         };
-        let Some(name) = extension else {
-            return Ok(out);
-        };
-        let e = self
-            .extension(name)
-            .ok_or_else(|| format!("structure type {}: no extension \"{name}\"", self.id))?;
-        if e.has_body() {
+        let e =
+            match extension {
+                None => None,
+                Some(name) => Some(self.extension(name).ok_or_else(|| {
+                    format!("structure type {}: no extension \"{name}\"", self.id)
+                })?),
+            };
+        if let Some(e) = e.filter(|e| e.has_body()) {
             let reached: BTreeSet<&str> = e
                 .members
                 .iter()
@@ -175,44 +233,54 @@ impl StructureType {
             out.nodes.extend(e.nodes.iter().cloned());
             out.members.extend(e.members.iter().cloned());
         }
-        for leg in &e.legs {
-            let bad = |m: String| format!("extension {name}: leg {}: {m}", leg.leg);
-            let k = leg_joint(&out.nodes, &leg.leg).map_err(bad)?;
-            let at = out.nodes[k].point.map(|v| v.si());
-            let id = out.nodes[k].id.clone();
-            if out.lowered.iter().any(|(j, _)| *j == id) {
-                return Err(bad(format!("joint {id} is lowered by another leg")));
+        // The legs chosen one by one first: the extension's own legs do
+        // not lower their joints again.
+        let mut chosen: Vec<(usize, &str, &str, f64)> = Vec::new();
+        for (leg, name) in legs {
+            let bad = |m: String| format!("leg {leg}: {m}");
+            let l = self.leg_extension(name).ok_or_else(|| {
+                bad(format!(
+                    "structure type {} has no leg extension \"{name}\"",
+                    self.id
+                ))
+            })?;
+            let k = leg_joint(&out.nodes, leg).map_err(bad)?;
+            if let Some(other) = chosen.iter().find(|c| c.0 == k) {
+                return Err(bad(format!(
+                    "joint {} is chosen by leg {} too",
+                    out.nodes[k].id, other.1
+                )));
             }
-            let pos = |j: &str| {
-                out.nodes
-                    .iter()
-                    .find(|n| n.id == j)
-                    .map(|n| n.point.map(|v| v.si()))
-            };
-            // The leg member: the steepest member rising from the joint.
-            let along = out
-                .members
-                .iter()
-                .filter_map(|m| {
-                    let other = match (&m.nodes[0], &m.nodes[1]) {
-                        (a, b) if *a == id => b,
-                        (a, b) if *b == id => a,
-                        _ => return None,
-                    };
-                    let o = pos(other)?;
-                    let d = [at[0] - o[0], at[1] - o[1], at[2] - o[2]];
-                    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-                    (d[2] < -SAME).then_some((-d[2] / len, d))
-                })
-                .max_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|x| x.1);
-            let drop = leg.dz.si();
-            let to = match along {
-                Some(d) => [0, 1, 2].map(|i| at[i] + d[i] * drop / -d[2]),
-                None => [at[0], at[1], at[2] - drop],
-            };
-            out.nodes[k].point = to.map(Length::from_meters);
-            out.lowered.push((id, leg.leg.clone()));
+            chosen.push((k, leg.as_str(), name.as_str(), l.dz.si()));
+        }
+        let mut lower: Vec<(usize, String, f64)> = Vec::new();
+        if let Some(e) = e {
+            for leg in &e.legs {
+                let bad = |m: String| format!("extension {}: leg {}: {m}", e.name, leg.leg);
+                let k = leg_joint(&out.nodes, &leg.leg).map_err(bad)?;
+                if chosen.iter().any(|c| c.0 == k) {
+                    continue;
+                }
+                if lower.iter().any(|l| l.0 == k) {
+                    return Err(bad(format!(
+                        "joint {} is lowered by another leg",
+                        out.nodes[k].id
+                    )));
+                }
+                lower.push((k, leg.leg.clone(), leg.dz.si()));
+            }
+        }
+        for (k, leg, dz) in lower {
+            lower_leg(&mut out, k, dz);
+            out.lowered.push((out.nodes[k].id.clone(), leg));
+        }
+        for (k, leg, name, dz) in chosen {
+            if dz > 0.0 {
+                lower_leg(&mut out, k, dz);
+                out.lowered.push((out.nodes[k].id.clone(), leg.to_owned()));
+            }
+            out.chosen
+                .push((out.nodes[k].id.clone(), leg.to_owned(), name.to_owned(), dz));
         }
         Ok(out)
     }
@@ -271,8 +339,56 @@ impl StructureType {
                 }
             }
         }
+        let mut names = BTreeSet::new();
+        for l in &self.leg_extensions {
+            if l.name.trim().is_empty() || !names.insert(l.name.as_str()) {
+                return Err(format!(
+                    "leg extension \"{}\": empty or given twice",
+                    l.name
+                ));
+            }
+            let dz = l.dz.si();
+            if !(dz.is_finite() && dz >= 0.0) {
+                return Err(format!("leg extension {}: dz 0 or above", l.name));
+            }
+        }
         Ok(())
     }
+}
+
+/// Lowers joint `k` of `out` by `drop`, m, along its leg member (of the
+/// members ending at it, the one rising most steeply to a joint above), or
+/// straight down with none.
+fn lower_leg(out: &mut ExtendedBody, k: usize, drop: f64) {
+    let at = out.nodes[k].point.map(|v| v.si());
+    let id = out.nodes[k].id.clone();
+    let pos = |j: &str| {
+        out.nodes
+            .iter()
+            .find(|n| n.id == j)
+            .map(|n| n.point.map(|v| v.si()))
+    };
+    let along = out
+        .members
+        .iter()
+        .filter_map(|m| {
+            let other = match (&m.nodes[0], &m.nodes[1]) {
+                (a, b) if *a == id => b,
+                (a, b) if *b == id => a,
+                _ => return None,
+            };
+            let o = pos(other)?;
+            let d = [at[0] - o[0], at[1] - o[1], at[2] - o[2]];
+            let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+            (d[2] < -SAME).then_some((-d[2] / len, d))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|x| x.1);
+    let to = match along {
+        Some(d) => [0, 1, 2].map(|i| at[i] + d[i] * drop / -d[2]),
+        None => [at[0], at[1], at[2] - drop],
+    };
+    out.nodes[k].point = to.map(Length::from_meters);
 }
 
 /// The joint leg `leg` names among `nodes`: a joint id, or a letter's

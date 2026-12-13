@@ -564,7 +564,7 @@ pub fn usage_with_progress(
     // sets read them.
     let read = line.reading_wires();
     let line = &*read;
-    let mut analyses = crate::analysis::Analyses::load(types, sections);
+    let mut analyses = crate::analysis::Analyses::load_for(types, sections, line);
     // Members checked by a plugin (a structure file's `[analysis]
     // capacity = "plugin:…"`): a first pass solves those structures in
     // every case, each plugin is called once per structure with all its

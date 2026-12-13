@@ -75,6 +75,7 @@ fn d1(text: &str, lib: &SectionLibrary) -> Result<(f64, f64, u32), String> {
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )?;
@@ -224,6 +225,7 @@ fn group_rows(
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )?;

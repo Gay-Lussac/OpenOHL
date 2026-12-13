@@ -490,6 +490,42 @@ fn a_leg_extension_lowers_its_support() {
     assert!(r.force[2].abs() > 1.0, "{r:?}");
 }
 
+/// A leg chosen one by one on the placed structure (decided 2026-12-13):
+/// leg A of "+2" 1 m longer from the type's set: its piece's E1 lower along its leg;
+/// nothing chosen is the model as before; a model file has none.
+#[test]
+fn a_leg_chosen_on_the_placed_structure() {
+    let lib = SectionLibrary::default();
+    let bolts = ohl_structures::bolts::BoltLibrary::default();
+    let text = format!("{TOWER}\n[[leg_extension]]\nname = \"+1\"\ndz = \"1 m\"\n");
+    let none = ohl_structures::LegChoice::new();
+    for e in [None, Some("+2")] {
+        assert_eq!(
+            Model::from_structure_type_placed(&text, &lib, &bolts, e, &none).unwrap(),
+            Model::from_structure_type_extended(&text, &lib, e).unwrap()
+        );
+    }
+    let legs: ohl_structures::LegChoice = [("A".to_owned(), "+1".to_owned())].into();
+    let m = Model::from_structure_type_placed(&text, &lib, &bolts, Some("+2"), &legs).unwrap();
+    let plus2 = Model::from_structure_type_extended(&text, &lib, Some("+2")).unwrap();
+    assert_eq!(m.members.len(), plus2.members.len());
+    let e1 = m.nodes.iter().find(|n| n.id == "E1").unwrap();
+    for (k, v) in [2.6, 2.6, -3.0].into_iter().enumerate() {
+        assert!((e1.point[k] - v).abs() < 1e-9, "{:?}", e1.point);
+    }
+    // On the body itself: F1 (2, 2, 0) 1 m lower along L1.
+    let m = Model::from_structure_type_placed(&text, &lib, &bolts, None, &legs).unwrap();
+    let f1 = m.nodes.iter().find(|n| n.id == "F1").unwrap();
+    assert!(
+        f1.point[2] < -0.999 && f1.point[2] > -1.001,
+        "{:?}",
+        f1.point
+    );
+    assert!(f1.fixed.iter().any(|s| *s));
+    let bad: ohl_structures::LegChoice = [("A".to_owned(), "+7".to_owned())].into();
+    assert!(Model::from_structure_type_placed(&text, &lib, &bolts, None, &bad).is_err());
+}
+
 /// A model file has no extensions; a structure file names one it has.
 #[test]
 fn extensions_of_model_files_are_refused() {

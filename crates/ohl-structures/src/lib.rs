@@ -50,7 +50,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use extensions::{ExtendedBody, Extension, LegExtension};
+pub use extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
 pub use insulators::{
     AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,
 };

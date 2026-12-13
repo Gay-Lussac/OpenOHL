@@ -153,7 +153,7 @@ fn feet_of(
         .get(id)
         .ok_or_else(|| format!("{}: no structure type \"{id}\" in the library", s.id))?;
     let body = t
-        .extended(s.extension.as_deref())
+        .extended_legs(s.extension.as_deref(), &s.legs)
         .map_err(|e| format!("{}: {e}", s.id))?;
     let lift = t
         .lift(s.extension.as_deref())

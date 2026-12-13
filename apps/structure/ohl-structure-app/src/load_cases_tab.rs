@@ -1243,6 +1243,18 @@ pub fn line_wind_recipes(
         .collect()
 }
 
+/// The status line of a placed structure `id` whose legs `legs` (in
+/// words) are chosen one by one in the line (decided 2026-12-13): the
+/// Results model them as the line's checks do.
+pub fn legs_chosen_here(id: &str, legs: &str) -> String {
+    format!(
+        "Legs chosen one by one at {id}: {legs}. The Results model them as the line's checks \
+         do: each chosen leg's support lower along its leg member, the attachment points where \
+         they were (a type whose model is a separate file cannot take them: its Results say \
+         NOT ON THE SAFE SIDE)."
+    )
+}
+
 /// The date of `secs` since 1970 (UTC), as YYYY-MM-DD.
 fn date(secs: i64) -> String {
     // Days to the civil date (Howard Hinnant's algorithm).
@@ -1435,6 +1447,12 @@ impl LoadCasesTab {
                 ),
                 Tone::Info,
             ));
+        }
+        // The placed structure's legs chosen one by one (line-values
+        // version 12, decided 2026-12-13): the Results model them, as the
+        // line's checks do.
+        if let Some(legs) = info.legs_note() {
+            out.push((legs_chosen_here(&id, &legs), Tone::Info));
         }
         // What the line says is not sent or not checked (2026-11-14: a
         // library case that does not compute, cases of the groups not in

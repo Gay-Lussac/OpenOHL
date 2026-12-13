@@ -23,17 +23,19 @@ fn small(seed: u64) -> Country {
 /// display settings; set back to 25: those of before, checked),
 /// version 27 (2026-12-08, the strings' ratings kind; set back to 26:
 /// those of before, checked) and version 28 (2026-12-10, the routes' own
-/// parameters; set back to 27: those of before, checked).
+/// parameters; set back to 27: those of before, checked) and version 29
+/// (2026-12-13, each leg's own leg extension; set back to 28: those of
+/// before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "8824818a7fc00a10ff1e77d364c3ee31fd4f037b573311f655d80a6241a44a62",
+            "f5a2265ef7aa2a8b6048e201c39f622b54fd6c89b246dca8a4db34f02de4c3d9",
         ),
         (
             2,
-            "31c7588857e21159d7a36775f0fbc4c12dea0f08ff2605ec67f0d2074b1ef95e",
+            "a175740ed2d5b39fe303a94c8c3acd0c61c3b75a9adc7713732889c8c34972d0",
         ),
     ] {
         let c = small(seed);

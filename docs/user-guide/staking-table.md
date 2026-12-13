@@ -164,6 +164,14 @@ is never chosen. A different extension is a design change: set it on
 the structure (the [structure picker](structure-picker.md)'s **Extension**, from Edit or
 the Structures table) and run the structure checks again.
 
+A structure whose legs are chosen one by one from its type's set of leg
+extensions ([A leg extension per leg](structure-library.md#a-leg-extension-per-leg),
+in the line file for now) stands here with those legs: the Feet, Legs
+and Stakes tabs and its row *as placed* take them. *Still to build
+(decided 2026-12-13):* this tab choosing each leg on its own from the
+type's set, and **Apply the extension chosen** — one undoable edit per
+structure, after which the structure checks are run again.
+
 ## Guys
 
 ![The Guys tab: each guy's length to its anchor on the ground, its lead, bearing, angle and the ground's slope there](../images/plans/staking-guys.png)

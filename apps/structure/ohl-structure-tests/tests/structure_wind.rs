@@ -101,6 +101,7 @@ fn the_structure_application_takes_the_line_cases_wind_on_the_body() {
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )

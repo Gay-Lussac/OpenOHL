@@ -286,7 +286,8 @@ pub use practice::{
     RecordedPractice, in_force, plugin_practice, with_practice,
 };
 pub use quantities::{
-    SelfWeight, apply_counted, counted_self_weight, structure_quantities, undefined_joints,
+    SelfWeight, apply_counted, counted_self_weight, counted_self_weight_placed,
+    structure_quantities, undefined_joints,
 };
 pub use run::{
     CheckSummary, JointOptions, PoleInfo, PoleResult, RunInput, SectionUse, StructureCase,
@@ -1011,6 +1012,10 @@ pub fn placed_values(
             levels
         },
         feet: placed_feet(line, structure),
+        legs: line
+            .structure(structure)
+            .map(|s| s.legs.clone())
+            .unwrap_or_default(),
         ..PlacedValues::pending(structure, line_name, &structure_type, "")
     }
     // Version 7 only with a set's part of a point's pulls among them.

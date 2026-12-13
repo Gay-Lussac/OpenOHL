@@ -451,6 +451,14 @@ impl Line {
                 ));
             }
             s.check_strings_as_stored().map_err(LineError::Invalid)?;
+            // Each leg's own leg extension (2026-12-13) is one of a type's:
+            // the type itself checks the names when the line is resolved.
+            if !s.legs.is_empty() && s.structure_type.is_none() {
+                return invalid(format!(
+                    "structure {}: leg extensions chosen without a structure type",
+                    s.id
+                ));
+            }
         }
         let legacy = if whole {
             self.routes.iter().any(Route::is_legacy)

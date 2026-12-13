@@ -370,6 +370,9 @@ fn same_but_drawing(a: &Structure, b: &Structure) -> bool {
         orientation_deg,
         structure_type,
         extension,
+        // (The attachment points do not move with them; a flexible
+        // structure's model does: a change solves its sections again.)
+        legs,
         description,
         height_adjust,
         points,
@@ -400,6 +403,7 @@ fn same_but_drawing(a: &Structure, b: &Structure) -> bool {
         && *orientation_deg == b.orientation_deg
         && *structure_type == b.structure_type
         && *extension == b.extension
+        && *legs == b.legs
         && *description == b.description
         && *height_adjust == b.height_adjust
         && *points == b.points

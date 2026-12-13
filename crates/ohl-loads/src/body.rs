@@ -53,7 +53,7 @@ pub fn add_structure_loads(
     {
         return;
     }
-    let analyses = Analyses::load(types, sections);
+    let analyses = Analyses::load_for(types, sections, line);
     let sets = line.case_sets();
     for r in results {
         let Some(w) = weather_of(r) else {
@@ -95,7 +95,9 @@ pub fn add_structure_loads(
                 .map_or(0.0, |e| e.dz.si());
             // (weight, label, height above the structure's base).
             let mut rows: Vec<(f64, &str, f64)> = Vec::new();
-            if let Some((Ok(model), extended)) = analyses.model_of(t, s.extension.as_deref()) {
+            if let Some((Ok(model), extended, _)) =
+                analyses.model_of(t, s.extension.as_deref(), &s.legs)
+            {
                 let weights = body_weights(model, ice, snow.map(|x| x.load()));
                 let up = if extended { 0.0 } else { dz };
                 if weights.iced == 0 && weights.bare > 0 {

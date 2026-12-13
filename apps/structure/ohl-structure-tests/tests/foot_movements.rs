@@ -132,6 +132,7 @@ fn the_run_stands_on_the_moved_feet() {
                 extension: None,
                 bolts: None,
                 feet,
+                legs: None,
             },
             &default_budget(),
         )

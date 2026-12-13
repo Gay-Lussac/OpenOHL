@@ -1619,6 +1619,7 @@ fn full_run(
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &case_budget(budget),
     )?;

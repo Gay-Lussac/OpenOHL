@@ -233,6 +233,22 @@ impl FullProvider for FullCase {
                 on_feet.join(", ")
             ));
         }
+        // Legs chosen one by one on a type whose model cannot take them
+        // (decided 2026-12-13): never a silent equal-leg model.
+        for s in &self.shared.structures {
+            let legs = &s.placed.legs;
+            if self
+                .shared
+                .analyses
+                .legs_left_out(&s.t, s.placed.extension.as_deref(), legs)
+            {
+                out.push(format!(
+                    "{}: {}",
+                    s.placed.id,
+                    crate::analysis::legs_not_modelled(&s.t, legs)
+                ));
+            }
+        }
         out
     }
 }
@@ -377,11 +393,7 @@ impl FullShared {
         };
         let w = &self.weather[*w];
         let extension = s.placed.extension.as_deref();
-        if let Some((Ok(m), extended)) = self.analyses.model_of(&s.t, extension) {
-            let key = (
-                s.t.id.clone(),
-                extension.filter(|_| extended).map(str::to_owned),
-            );
+        if let Some((Ok(m), _, key)) = self.analyses.model_of(&s.t, extension, &s.placed.legs) {
             let mut ignored = Vec::new();
             return self
                 .analyses
@@ -542,10 +554,10 @@ fn full_model(
     labels: &[String],
 ) -> Result<(FullModel, Vec<ohl_structures_fe::Prescribed>), String> {
     let extension = placed.extension.as_deref();
-    if let Some((model, _)) = analyses.model_of(t, extension) {
+    if let Some((model, ..)) = analyses.model_of(t, extension, &placed.legs) {
         let model = model.as_ref().map_err(Clone::clone)?;
         // Its design code's plugin not found: not solved (2026-11-18).
-        if let Some(e) = analyses.plugin_error_of(t, extension) {
+        if let Some(e) = analyses.plugin_error_of(t, extension, &placed.legs) {
             return Err(e.clone());
         }
         let feet = crate::feet::on_model(model, Some(placed))

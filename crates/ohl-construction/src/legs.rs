@@ -382,7 +382,17 @@ fn norm(v: [f64; 3]) -> f64 {
 /// The feet and guys of type `t` with extension `extension`, in its axes,
 /// lifted to stand on the structure's origin.
 fn local(t: &StructureType, extension: Option<&str>) -> Result<Local, String> {
-    let body = t.extended(extension)?;
+    local_legs(t, extension, &ohl_structures::LegChoice::new())
+}
+
+/// [`local`] with each leg's own leg extension `legs` (as a structure
+/// choosing them places it, decided 2026-12-13).
+fn local_legs(
+    t: &StructureType,
+    extension: Option<&str>,
+    legs: &ohl_structures::LegChoice,
+) -> Result<Local, String> {
+    let body = t.extended_legs(extension, legs)?;
     let lift = t.lift(extension)?;
     let pos: HashMap<&str, [f64; 3]> = body
         .nodes
@@ -547,7 +557,13 @@ fn one<'a>(
 ) -> One {
     let mut out = One::default();
     let current = s.extension.as_deref();
-    let here = match cache.get(&(t.id.as_str(), current)) {
+    // A structure choosing its legs one by one: its own feet (made here,
+    // the few such structures each once).
+    let own = (!s.legs.is_empty()).then(|| local_legs(t, current, &s.legs));
+    let here = match own
+        .as_ref()
+        .or_else(|| cache.get(&(t.id.as_str(), current)))
+    {
         Some(Ok(l)) => l,
         Some(Err(e)) => {
             out.note = Some(format!("{}: {e}", s.id));
@@ -575,7 +591,13 @@ fn one<'a>(
     }
     let tried: Vec<Candidate> = names
         .iter()
-        .filter_map(|n| match cache.get(&(t.id.as_str(), *n)) {
+        .enumerate()
+        .map(|(k, n)| match (k, &own) {
+            // As placed: with its legs chosen.
+            (0, Some(o)) => (Some(o), n),
+            _ => (cache.get(&(t.id.as_str(), *n)), n),
+        })
+        .filter_map(|(l, n)| match l {
             Some(Ok(l)) => Some(Candidate {
                 extension: n.map(str::to_owned),
                 reveals: l

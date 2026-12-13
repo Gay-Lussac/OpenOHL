@@ -87,7 +87,8 @@ pub(crate) struct Flexible {
     /// Each point's (as asked) move by the structure's measured foot
     /// movements, line axes, m (empty: none; [`crate::feet`]).
     pub feet: Vec<[f64; 3]>,
-    /// What the foot movements left out, in words.
+    /// What the foot movements left out, and the legs chosen one by one
+    /// that its model cannot take, in words.
     pub feet_notes: Vec<String>,
 }
 
@@ -189,146 +190,150 @@ impl Analyses {
             made
         };
         let extension = placed.and_then(|s| s.extension.as_deref());
+        let no_legs = ohl_structures::LegChoice::new();
+        let legs = placed.map_or(&no_legs, |s| &s.legs);
         let orientation = placed.map_or(0.0, |s| s.orientation_deg);
         let mut feet_notes = Vec::new();
-        let (key, condensed, of_case) = if let Some((model, extended)) = self.model_of(t, extension)
-        {
-            let model = model.as_ref().map_err(|e| Rigid::ModelNotRead(e.clone()))?;
-            // Its design code's plugin not found (or failing): not flexible
-            // either — its solve would cap the tension-only members by
-            // another rule than its code's (2026-11-18).
-            if let Some(e) = self.plugin_error_of(t, extension) {
-                return Err(Rigid::ModelNotRead(e.clone()));
-            }
-            // Its measured foot movements (decided 2026-11-16): the
-            // reference state with its feet moved, and each point's move.
-            let feet = crate::feet::on_model(model, placed)
-                .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
-                .unwrap_or_default();
-            feet_notes.clone_from(&feet.notes);
-            let points: Vec<Attachment> = labels
-                .iter()
-                .map(|l| Attachment {
-                    label: l.clone(),
-                    link: placed_link(placed, l),
-                })
-                .collect();
-            let linearisation = match reference {
-                None => Linearisation::Unloaded,
-                Some(forces) => {
-                    let mut nodal = Vec::new();
-                    for (label, force) in forces {
-                        let link = placed_link(placed, label);
-                        if link == Link::Unlinked {
-                            return Err(Rigid::Unlinked(label.clone()));
-                        }
-                        let at = model
-                            .attachment_load(label, &link, *force)
-                            .ok_or_else(|| Rigid::NotInModel(label.clone()))?;
-                        nodal.extend(at.loads);
-                    }
-                    Linearisation::Tangent(Loads {
-                        nodal,
-                        self_weight: if model.analysis.self_weight { 1.0 } else { 0.0 },
-                        prescribed: feet.prescribed.clone(),
-                        ..Loads::default()
-                    })
+        let (key, condensed, of_case) =
+            if let Some((model, _, model_key)) = self.model_of(t, extension, legs) {
+                let model = model.as_ref().map_err(|e| Rigid::ModelNotRead(e.clone()))?;
+                // Its design code's plugin not found (or failing): not flexible
+                // either — its solve would cap the tension-only members by
+                // another rule than its code's (2026-11-18).
+                if let Some(e) = self.plugin_error_of(t, extension, legs) {
+                    return Err(Rigid::ModelNotRead(e.clone()));
                 }
-            };
-            // The structure's own wind and ice of each case, unfactored, at
-            // its joints as the check puts them; identical sets once.
-            let model_key = (
-                t.id.clone(),
-                extension.filter(|_| extended).map(str::to_owned),
-            );
-            let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
-                let mut ignored = Vec::new();
-                self.body_loads(
-                    &model_key,
-                    model,
-                    t,
-                    placed,
-                    case,
-                    Some(w),
-                    false,
-                    &mut ignored,
-                )
-                .nodal
-            }));
-            let key = CondenseKey::of_model(
-                &t.id,
-                extension.filter(|_| extended),
-                model,
-                &points,
-                &linearisation,
-            )
-            .with_extra(&extra, extra.is_empty())
-            .with_extra(&("feet", &feet.prescribed), feet.prescribed.is_empty());
-            let condensed = memo(&key, &|| {
-                condense_full(
+                // Its measured foot movements (decided 2026-11-16): the
+                // reference state with its feet moved, and each point's move.
+                let feet = crate::feet::on_model(model, placed)
+                    .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
+                    .unwrap_or_default();
+                feet_notes.clone_from(&feet.notes);
+                // Legs chosen one by one that its model cannot take (a
+                // separate model file): solved with the legs as written,
+                // NOT ON THE SAFE SIDE, said (decided 2026-12-13).
+                if self.legs_left_out(t, extension, legs) {
+                    feet_notes.push(crate::analysis::legs_not_modelled(t, legs));
+                }
+                let points: Vec<Attachment> = labels
+                    .iter()
+                    .map(|l| Attachment {
+                        label: l.clone(),
+                        link: placed_link(placed, l),
+                    })
+                    .collect();
+                let linearisation = match reference {
+                    None => Linearisation::Unloaded,
+                    Some(forces) => {
+                        let mut nodal = Vec::new();
+                        for (label, force) in forces {
+                            let link = placed_link(placed, label);
+                            if link == Link::Unlinked {
+                                return Err(Rigid::Unlinked(label.clone()));
+                            }
+                            let at = model
+                                .attachment_load(label, &link, *force)
+                                .ok_or_else(|| Rigid::NotInModel(label.clone()))?;
+                            nodal.extend(at.loads);
+                        }
+                        Linearisation::Tangent(Loads {
+                            nodal,
+                            self_weight: if model.analysis.self_weight { 1.0 } else { 0.0 },
+                            prescribed: feet.prescribed.clone(),
+                            ..Loads::default()
+                        })
+                    }
+                };
+                // The structure's own wind and ice of each case, unfactored, at
+                // its joints as the check puts them; identical sets once.
+                let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
+                    let mut ignored = Vec::new();
+                    self.body_loads(
+                        &model_key,
+                        model,
+                        t,
+                        placed,
+                        case,
+                        Some(w),
+                        false,
+                        &mut ignored,
+                    )
+                    .nodal
+                }));
+                let key = CondenseKey::of_model(
+                    &t.id,
+                    model_key.1.as_deref(),
                     model,
                     &points,
                     &linearisation,
-                    &extra,
-                    &feet.prescribed,
-                    budget,
                 )
-            })?;
-            (key, condensed, of_case)
-        } else if let Some(pole) = self.pole_of(&t.id) {
-            let pole = pole.as_ref().map_err(|e| Rigid::ModelNotRead(e.clone()))?;
-            // The points as the pole check places them: the type's.
-            let points: Vec<(String, [f64; 3])> = labels
-                .iter()
-                .map(|l| {
-                    t.point_local(l, None)
-                        .map(|p| (l.clone(), p))
-                        .ok_or_else(|| Rigid::NotInModel(l.clone()))
-                })
-                .collect::<Result<_, _>>()?;
-            let wires: Option<Vec<PoleLoad>> = reference.map(|forces| {
-                forces
-                    .iter()
-                    .filter_map(|(l, f)| {
-                        Some(PoleLoad {
-                            point: t.point_local(l, None)?,
-                            force: *f,
-                            moment: [0.0; 3],
-                        })
-                    })
-                    .collect()
-            });
-            // The wind on its shaft and its ice, unfactored, as the pole
-            // check takes them.
-            let foot = t.foot.map_or(0.0, |f| f.si());
-            let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
-                let mut b = PoleBody::default();
-                let mut iced = 1.0;
-                if let Ok(Some(ice)) = case.structure_ice_at(w, placed) {
-                    b.loads = crate::analysis::pole_ice(pole, ice, foot).0;
-                    let top = pole.diameter_at(pole.height());
-                    if top > 0.0 {
-                        iced = (top + 2.0 * ice.thickness) / top;
-                    }
-                }
-                let wind = case.structure_wind_at(w, placed);
-                let [tx, ty] = wind.towards_xy();
-                b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
-                b
-            }));
-            let base = crate::feet::on_pole(placed)
-                .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
-                .unwrap_or([0.0; 6]);
-            let key = CondenseKey::of_pole(&t.id, pole, &points, wires.as_deref())
                 .with_extra(&extra, extra.is_empty())
-                .with_extra(&("feet", base), base == [0.0; 6]);
-            let condensed = memo(&key, &|| {
-                condense_pole_full(pole, &points, wires.as_deref(), &extra, base, budget)
-            })?;
-            (key, condensed, of_case)
-        } else {
-            return Err(Rigid::NoModel);
-        };
+                .with_extra(&("feet", &feet.prescribed), feet.prescribed.is_empty());
+                let condensed = memo(&key, &|| {
+                    condense_full(
+                        model,
+                        &points,
+                        &linearisation,
+                        &extra,
+                        &feet.prescribed,
+                        budget,
+                    )
+                })?;
+                (key, condensed, of_case)
+            } else if let Some(pole) = self.pole_of(&t.id) {
+                let pole = pole.as_ref().map_err(|e| Rigid::ModelNotRead(e.clone()))?;
+                // The points as the pole check places them: the type's.
+                let points: Vec<(String, [f64; 3])> = labels
+                    .iter()
+                    .map(|l| {
+                        t.point_local(l, None)
+                            .map(|p| (l.clone(), p))
+                            .ok_or_else(|| Rigid::NotInModel(l.clone()))
+                    })
+                    .collect::<Result<_, _>>()?;
+                let wires: Option<Vec<PoleLoad>> = reference.map(|forces| {
+                    forces
+                        .iter()
+                        .filter_map(|(l, f)| {
+                            Some(PoleLoad {
+                                point: t.point_local(l, None)?,
+                                force: *f,
+                                moment: [0.0; 3],
+                            })
+                        })
+                        .collect()
+                });
+                // The wind on its shaft and its ice, unfactored, as the pole
+                // check takes them.
+                let foot = t.foot.map_or(0.0, |f| f.si());
+                let (extra, of_case) = distinct(body.iter().map(|(case, w)| {
+                    let mut b = PoleBody::default();
+                    let mut iced = 1.0;
+                    if let Ok(Some(ice)) = case.structure_ice_at(w, placed) {
+                        b.loads = crate::analysis::pole_ice(pole, ice, foot).0;
+                        let top = pole.diameter_at(pole.height());
+                        if top > 0.0 {
+                            iced = (top + 2.0 * ice.thickness) / top;
+                        }
+                    }
+                    let wind = case.structure_wind_at(w, placed);
+                    let [tx, ty] = wind.towards_xy();
+                    b.wind = [tx * wind.pressure * iced, ty * wind.pressure * iced];
+                    b
+                }));
+                let base = crate::feet::on_pole(placed)
+                    .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
+                    .unwrap_or([0.0; 6]);
+                let key = CondenseKey::of_pole(&t.id, pole, &points, wires.as_deref())
+                    .with_extra(&extra, extra.is_empty())
+                    .with_extra(&("feet", base), base == [0.0; 6]);
+                let condensed = memo(&key, &|| {
+                    condense_pole_full(pole, &points, wires.as_deref(), &extra, base, budget)
+                })?;
+                (key, condensed, of_case)
+            } else {
+                return Err(Rigid::NoModel);
+            };
         let condensed = condensed.turned(to_line_axes(orientation));
         let body = of_case
             .iter()
@@ -387,12 +392,14 @@ impl Analyses {
                 (l.clone(), [f[0] - r[0], f[1] - r[1], f[2] - r[2]])
             })
             .collect();
-        if let Some((model, extended)) = self.model_of(t, extension) {
+        let no_legs = ohl_structures::LegChoice::new();
+        let legs = placed.map_or(&no_legs, |s| &s.legs);
+        if let Some((model, _, model_key)) = self.model_of(t, extension, legs) {
             let model = model.as_ref().map_err(|e| Rigid::ModelNotRead(e.clone()))?;
             // Its design code's plugin not found (or failing): not flexible
             // either — its solve would cap the tension-only members by
             // another rule than its code's (2026-11-18).
-            if let Some(e) = self.plugin_error_of(t, extension) {
+            if let Some(e) = self.plugin_error_of(t, extension, legs) {
                 return Err(Rigid::ModelNotRead(e.clone()));
             }
             let nodal_of = |set: &[(String, [f64; 3])]| -> Result<Vec<_>, Rigid> {
@@ -424,14 +431,19 @@ impl Analyses {
             };
             let mut loads = nodal_of(&change)?;
             if let Some((case, w)) = body {
-                let key = (
-                    t.id.clone(),
-                    extension.filter(|_| extended).map(str::to_owned),
-                );
                 let mut ignored = Vec::new();
                 loads.extend(
-                    self.body_loads(&key, model, t, placed, case, Some(w), false, &mut ignored)
-                        .nodal,
+                    self.body_loads(
+                        &model_key,
+                        model,
+                        t,
+                        placed,
+                        case,
+                        Some(w),
+                        false,
+                        &mut ignored,
+                    )
+                    .nodal,
                 );
             }
             let u = ohl_structures_fe::condense::deflect_full(
@@ -633,7 +645,7 @@ pub fn flexible_structures(
     sections: &ohl_sections::SectionLibrary,
     budget: &Budget,
 ) -> FlexibleSetup {
-    let analyses = Analyses::load(types, sections);
+    let analyses = Analyses::load_for(types, sections, line);
     flexible_with(line, library, types, &analyses, budget)
 }
 
@@ -1030,7 +1042,7 @@ pub(crate) fn prepare_strung(
     done: Option<&(dyn Fn(usize, usize) + Sync)>,
     cancel: Option<&ohl_core::budget::CancelToken>,
 ) -> LoadsSetup {
-    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    let analyses = std::sync::Arc::new(Analyses::load_for(types, sections, strung));
     prepare_strung_with(
         strung, library, types, weather, cases, level, budget, done, cancel, analyses,
     )
@@ -1114,7 +1126,7 @@ pub fn solve_line_flexible(
     level: CalculationLevel,
     budget: &Budget,
 ) -> FlexibleRun {
-    let analyses = Analyses::load(types, sections);
+    let analyses = Analyses::load_for(types, sections, line);
     let setup = match level {
         CalculationLevel::Rigid => FlexibleSetup::default(),
         CalculationLevel::Linear | CalculationLevel::Full => {

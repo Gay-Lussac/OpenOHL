@@ -8,6 +8,84 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: OHL-Structure's Results with the legs chosen, O30.4 (a), second part)
+
+Taken as recommended under **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": OHL-Structure's run input
+gains the placed structure's legs at every place a run is made; the
+paused joint layout's runs get none (no change of what they do).
+
+- **OHL-Structure's Results** solve the placed structure with the legs
+  chosen in the line (from the line-values file, version 12): each
+  chosen leg's support lower along its leg member, the attachment points
+  where they were — said in the run's notes; the status block names the
+  legs (no longer NOT ON THE SAFE SIDE there). A self-weight counted from
+  the parts keeps the dead-load factor for such a structure (the longer
+  legs' joints are not counted; said).
+- **Never a silent equal-leg model**: a type whose model is a separate
+  `.ohlfe` file cannot take the legs. Its structure check, its level-3
+  stiffness and level-4 notes in the line's flexible solves, and
+  OHL-Structure's Results now all say NOT ON THE SAFE SIDE — what is
+  left out (the longer legs' members and lower supports), why it can be
+  unsafe (a longer, more slender leg in compression; the reactions
+  moved), what makes it safe (the members in the type's own file, or
+  the longest leg checked by hand).
+- Pinned values renewed, the only change being the version or the new
+  empty field (checked): the synthetic country's hashes (line file
+  version 29; set back to 28, those of before) and the reference
+  fingerprint's structures part (the types' empty `leg_extensions` left
+  out of their text, the part of before).
+
+## 2026-12-13 (built: a leg extension per leg, O30.4 (a), in part)
+
+**Decision (2026-12-13):** "ok" — to O30.4's questions (a) and (b) as
+recommended: (a) a set of leg extensions on a structure type (any leg
+may take any of them) and a per-leg choice on the placed structure, a
+change of the line file, with the solve and the structure model taking
+it; (b) "Apply the extension chosen" from the Staking table's
+Extensions tab, one undoable edit per structure, the structure checks
+then run again by the user. (c) the reveals' range stays the user's;
+(d) the longer guy in the analysis stays later; (e) the stations in an
+angle point's outer wedge stay as they are.
+
+Built so far (the rest of (a) and (b) in ROADMAP O30.4):
+
+- **The type's set** (`[[leg_extension]]` `name`, `dz` ≥ 0; structure
+  file version 40) and **each leg's choice on the placed structure**
+  (`legs`, leg A–D or a joint id → a leg extension's name; line file
+  version 29, written only when a structure chooses legs, so a line
+  without them is written byte for byte as before and an older program
+  refuses a line with them instead of modelling the legs equal; OHL XML
+  `<leg name extension/>`; line-values file version 12).
+- **The rule**: each chosen leg's support goes lower along its leg
+  member by the same rule as an extension's own leg, after the
+  extension's piece; a leg chosen this way replaces the extension's own
+  leg at that joint (the chosen length is the leg's length). The
+  attachment points do not move: the rigid solve is unchanged.
+- **Taken by**: the stick drawing, the staking table's feet and the Legs
+  tab, the structure checks and flexible solves (one model per type,
+  extension and legs, read only for the structures choosing legs: a line
+  without them reads the same models as before).
+- **NOT ON THE SAFE SIDE, said where it applies**: a type whose model is
+  a separate `.ohlfe` file cannot take the legs (its check says what is
+  left out, why it can be unsafe and what makes it safe); OHL-Structure
+  shows the legs chosen and says its Results solve the legs as drawn.
+
+The other answers of the day: **Decision (2026-12-13):** "you can go
+ahead with recommendations" — O41's questions 15–19 as recommended.
+**Decision (2026-12-13):** "leave it as is for now a check is needed" —
+DXF R12 stays the default; R2010 is to be checked in CAD programs
+(ROADMAP O26). **Decision (2026-12-13):** "ok wit recommendation" — O31
+part 1's question 1 (each structure's status from two project lines),
+built in part 2, is decided. O31 part 2's questions 1–3 taken as
+recommended under **Decision (2026-12-06):** "Unless it's very critical
+go ahead with recommendations": (1) a project choice "Compared with"
+kept with the sheet fields, the status before each material list and as
+a column of the `parts` table — queued (ROADMAP O31); (2) a changed
+type's common parts dismantled and ordered (a re-use option later if
+asked); (3) a dismantled part's destination not kept until an ERP
+connection needs it.
+
 ## 2026-12-13 (built: each item's status from two project lines, a bill per status, the bill of parts on the sheets, O31 part 2)
 
 O31 part 1's three questions taken as recommended under **Decision

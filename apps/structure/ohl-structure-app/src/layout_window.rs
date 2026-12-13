@@ -1505,6 +1505,7 @@ impl StructureApp {
                         extension: None,
                         bolts: Some(&bolts.0),
                         feet: None,
+                        legs: None,
                     },
                     &ohl_core::budget::Budget::new(),
                 )?;

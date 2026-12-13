@@ -149,6 +149,7 @@ fn run(text: &str) -> StructureRun {
             extension: None,
             bolts: None,
             feet: None,
+            legs: None,
         },
         &ohl_structures_fe::default_budget(),
     )
