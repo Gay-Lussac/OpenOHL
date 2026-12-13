@@ -26,6 +26,11 @@
 //! the template's `[layers]`) into the sheet's drawing model, so the
 //! preview, SVG, PDF, PNG and DXF hold the same items. Not drawn on one
 //! continuous drawing nor in the model-space DXF files.
+//!
+//! A **table** ([`Shape::Table`], roadmap O26 item 2) is an annotation
+//! too: two opposite corners on the paper, its text the table's source
+//! ([`Source`]); its rows are made when the sheets are drawn and drawn by
+//! [`crate::inset`].
 
 use serde::{Deserialize, Serialize};
 
@@ -57,16 +62,20 @@ pub enum Shape {
     Dimension,
     /// A text at its point (lines split at line breaks).
     Text,
+    /// A table inset between two opposite corners on the paper, its text
+    /// its source ([`Source`]; drawn by [`crate::inset`]).
+    Table,
 }
 
 impl Shape {
     /// Every shape, in the tool row's order.
-    pub const ALL: [Shape; 5] = [
+    pub const ALL: [Shape; 6] = [
         Shape::Text,
         Shape::Arrow,
         Shape::Line,
         Shape::Dimension,
         Shape::Cloud,
+        Shape::Table,
     ];
 
     /// Its key as kept.
@@ -77,6 +86,7 @@ impl Shape {
             Shape::Cloud => "cloud",
             Shape::Dimension => "dimension",
             Shape::Text => "text",
+            Shape::Table => "table",
         }
     }
 
@@ -88,6 +98,7 @@ impl Shape {
             Shape::Cloud => "Cloud",
             Shape::Dimension => "Dimension",
             Shape::Text => "Text",
+            Shape::Table => "Table",
         }
     }
 
@@ -97,6 +108,61 @@ impl Shape {
             Shape::Text => 1,
             _ => 2,
         }
+    }
+}
+
+/// The text size of a table when none is given, mm.
+pub const TABLE_TEXT_SIZE: f64 = 2.0;
+
+/// Where a table's rows come from (its text as kept: [`Source::key`]).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Source {
+    /// A check report saved on the project line (`report:<name>`): its
+    /// rows over the whole line, continued on the next sheets.
+    Report(String),
+    /// The bill of materials of the sheet's structures (`bom`): drawn on
+    /// every sheet of the route, each with its own structures.
+    Bom,
+    /// The heights of the sheet's structures (`heights`): as the bill.
+    Heights,
+}
+
+impl Source {
+    /// Read from its key (none: unknown).
+    pub fn parse(key: &str) -> Option<Self> {
+        match key.trim() {
+            "bom" => Some(Self::Bom),
+            "heights" => Some(Self::Heights),
+            k => k
+                .strip_prefix("report:")
+                .filter(|n| !n.trim().is_empty())
+                .map(|n| Self::Report(n.to_owned())),
+        }
+    }
+
+    /// Its key, as kept.
+    pub fn key(&self) -> String {
+        match self {
+            Self::Report(n) => format!("report:{n}"),
+            Self::Bom => "bom".into(),
+            Self::Heights => "heights".into(),
+        }
+    }
+
+    /// Its name in the program.
+    pub fn name(&self) -> String {
+        match self {
+            Self::Report(n) => format!("Check report \"{n}\""),
+            Self::Bom => "Bill of materials of the sheet's structures".into(),
+            Self::Heights => "Heights of the sheet's structures".into(),
+        }
+    }
+
+    /// Whether its rows are those of the sheet's structures (drawn on
+    /// every sheet of the route), else of the whole line (drawn on the
+    /// sheet it was placed on, continued on the next ones).
+    pub fn per_sheet(&self) -> bool {
+        matches!(self, Self::Bom | Self::Heights)
     }
 }
 
@@ -218,7 +284,37 @@ impl SheetAnnotation {
 
     /// Its text size, mm.
     pub fn text_size(&self) -> f64 {
-        self.size.unwrap_or(TEXT_SIZE)
+        self.size.unwrap_or(match self.shape {
+            Shape::Table => TABLE_TEXT_SIZE,
+            _ => TEXT_SIZE,
+        })
+    }
+
+    /// A table's source (none: not a table, or a source unknown).
+    pub fn source(&self) -> Option<Source> {
+        (self.shape == Shape::Table)
+            .then(|| Source::parse(&self.text))
+            .flatten()
+    }
+
+    /// A table's rectangle on the paper: left, top, right, bottom, mm
+    /// (none: not a table on the paper).
+    pub fn table_box(&self) -> Option<[f64; 4]> {
+        match (self.shape, self.points.as_slice()) {
+            (
+                Shape::Table,
+                [
+                    SheetPoint::Paper { at: a, .. },
+                    SheetPoint::Paper { at: b, .. },
+                ],
+            ) => Some([
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[0].max(b[0]),
+                a[1].max(b[1]),
+            ]),
+            _ => None,
+        }
     }
 
     /// Its distances along the route: the least and the largest, m.
@@ -272,6 +368,9 @@ pub struct SheetPlace {
     pub plan: Option<(Panel, f64, f64)>,
     /// The profile panel, its parts and mm per m of height.
     pub profile: (Panel, Vec<ProfilePart>, f64),
+    /// The tables placed on an earlier sheet whose rows continue on this
+    /// one (their ids): shown here too ([`crate::inset`]).
+    pub continued: Vec<String>,
 }
 
 impl SheetPlace {
@@ -377,6 +476,14 @@ impl SheetPlace {
     pub fn shows(&self, a: &SheetAnnotation) -> bool {
         if a.route() != self.route || a.points.len() != a.shape.points() {
             return false;
+        }
+        if a.shape == Shape::Table {
+            // A table of the sheet's structures is on every sheet; one of
+            // the line on its sheet and those it continues on.
+            return a.place() == Some(Place::Paper)
+                && (a.source().is_some_and(|s| s.per_sheet())
+                    || self.holds(a.points[0].along())
+                    || self.continued.contains(&a.id));
         }
         match a.place() {
             None => false,
@@ -572,6 +679,8 @@ fn items_of(a: &SheetAnnotation, p: &[[f64; 2]], place: &SheetPlace, pen: &Pen) 
             }
         }
         Shape::Cloud => items.push(path(cloud(p[0], p[1]), true, pen)),
+        // Its rows are made when the sheets are drawn: [`crate::inset`].
+        Shape::Table => {}
         Shape::Dimension => {
             items.push(path(p.to_vec(), false, pen));
             items.push(head(p[0], p[1], pen));
@@ -657,7 +766,7 @@ pub fn hit(a: &SheetAnnotation, place: &SheetPlace, mm: [f64; 2], tolerance: f64
     };
     match a.shape {
         Shape::Text => in_box(text_box(a, p[0])),
-        Shape::Cloud => in_box([
+        Shape::Cloud | Shape::Table => in_box([
             p[0][0].min(p[1][0]),
             p[0][1].min(p[1][1]),
             p[0][0].max(p[1][0]),

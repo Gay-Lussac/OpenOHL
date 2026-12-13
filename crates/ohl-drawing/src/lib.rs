@@ -54,6 +54,7 @@ pub mod curves;
 pub mod dxf;
 pub mod export;
 mod furniture;
+pub mod inset;
 mod layout;
 pub mod model;
 mod outline;
@@ -71,6 +72,8 @@ pub mod template;
 mod annotation_tests;
 #[cfg(test)]
 mod background_tests;
+#[cfg(test)]
+mod inset_tests;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]
@@ -180,6 +183,9 @@ pub struct Options {
     /// The annotations drawn by hand on the sheets (every route's: each
     /// sheet draws its route's, [`annotation`]).
     pub annotations: Arc<Vec<annotation::SheetAnnotation>>,
+    /// The tables placed on the sheets by their source ([`inset`]): made
+    /// by the program drawing them, for the sources the annotations take.
+    pub tables: Arc<inset::Tables>,
 }
 
 impl Options {
@@ -514,6 +520,7 @@ impl Default for Options {
             key_map_drawings: None,
             key_map_photo: None,
             annotations: Arc::new(Vec::new()),
+            tables: Arc::new(inset::Tables::new()),
         }
     }
 }

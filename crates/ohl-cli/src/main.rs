@@ -2698,6 +2698,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             });
             let (optimise, page) = sheet_page(args, page, sheet_template, &template)?;
             let sheet_fields = sheet_run::fields(fields.as_deref(), field, revision)?;
+            let (annotations, tables) = sheet_run::sheet_annotations(file, &line, ground)?;
             let options = ohl_drawing::Options {
                 horizontal_scale: *hscale,
                 vertical_scale: *vscale,
@@ -2777,7 +2778,8 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 },
                 bands: !*no_bands,
                 lidar_classes: sheet_lidar_classes.clone(),
-                annotations: sheet_run::sheet_annotations(file)?,
+                annotations,
+                tables,
                 ..Default::default()
             }
             .with_template(template.clone());

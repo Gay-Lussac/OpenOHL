@@ -320,7 +320,7 @@ pub fn aviation_files(model: &Model) -> Vec<(String, ohl_clearance::rules::Aviat
 }
 
 /// The ground of the checks, with where it comes from.
-fn ground_words(model: &Model) -> String {
+pub(crate) fn ground_words(model: &Model) -> String {
     match &model.check_surface {
         Some(n) => format!("surface {n} (the checks' surface)"),
         None if !model.ground_source.is_empty() => model.ground_source.clone(),

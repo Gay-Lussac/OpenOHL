@@ -15,6 +15,7 @@ ohl-terrain.workspace = true
 ohl-clearance.workspace = true
 # The project's drawings and orthophotos under the plan.
 ohl-background.workspace = true
+ohl-document.workspace = true
 serde.workspace = true
 toml.workspace = true
 miniz_oxide = "0.8"

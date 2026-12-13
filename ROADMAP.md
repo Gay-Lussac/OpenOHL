@@ -919,28 +919,63 @@ annotations, release build, 3 runs): the whole sheet set 1.07–1.08 s
 without them, 1.09–1.10 s with them (+0.02 s, their reading from the
 project file included).
 
+*Status (2026-12-13), part 2: item 2 built, in active development (not
+approved yet)* ([user guide](docs/user-guide/profile-sheets.md#tables-on-a-sheet)):
+tables placed on the Sheet preview window's sheet with its **Table**
+tool (two corners on the paper; moved, resized by a corner, edited,
+deleted, undone as the annotations), kept as sheet annotations of shape
+`table` whose text is the source — never their rows: the rows are made
+each time the sheets are drawn, from the line as saved and the reports
+kept with it. Sources: a check report saved on the project line (the
+phase distance and unequal wind pairs, the vegetation spans by chosen
+columns; any other check the first eight plain fields of its longest
+list), the bill of materials of the sheet's structures (types,
+extensions, insulator assemblies; adding up to the line's bill) and
+their heights. A report saved before the line changed says *OUT OF
+DATE* and what changed on the sheet; a report gone says *NOT
+AVAILABLE*; both in the sheet's warnings (preview, export, `ohl
+drawing`). A report's rows that do not fit continue at the same place on
+the next sheets, cut on the route's last sheet with the count left out;
+the tables of the sheet's structures are on every sheet with its own
+structures, cut likewise. Drawn on layer `OHL_TABLES` in every output.
+Measured on the synthetic
+line (A3 at 1:1000, PDF, SVG, DXF and PNG, 6 sheets, release build, 3
+runs): the whole sheet set 1.07–1.08 s without tables, 1.22 s with two
+(the bill on every sheet, a report of 60 rows continued over 4 sheets) —
+all of it the PNG's text (without PNG 0.12–0.13 s both); reading the
+sources 0.3 ms.
+
+> **Open question (2026-12-13, part 1's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) the
+> leader next, its paper end on the sheet holding the other end's
+> station (polylines and rotated texts later); (2) tables as built
+> above; (3) the "outside the paper" warning, in this part.
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 2, report tables as insets** (M): recommended as a sheet
-  annotation of shape `table` (two paper corners, the table's source as
-  its text) whose rows are made when the sheet is drawn — a saved check
-  report (out of date when the line changed since its state: said on the
-  sheet), and tables computed from the line as saved (the bill of
-  materials of the sheet's structures, the structure heights); rows that
-  do not fit continue in the same inset of the next sheet, else cut with
-  "continued" and the count left out.
+- **Part 1's question 1, the leader** (S–M): a text on the paper with a
+  line to a point of the plan or the profile.
 - **Item 4, a material list per structure** in its text block (S–M,
-  after item 2's bill of materials).
+  from item 2's bill: `ohl_bom::structure_parts`).
 - **Item 3, title, notes and appendix pages; several station ranges per
   route** (M).
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).
 
-> **Open question (2026-12-13):** a leader from a text on the paper to a
-> point of the plan or the profile (one annotation of two places), a
-> polyline of more points and rotated texts — not built in part 1.
-> **Recommended:** the leader first (it is the usual remark on a
-> sheet), with the paper end kept on the sheet holding the other end's
-> station.
+> **Open question (2026-12-13):** a table is drawn over what lies under
+> it (the plan's grid, a wire), with no white ground: the drawing model
+> has no filled shape but circles. **Recommended:** a filled rectangle in
+> the drawing model (SVG, PDF and PNG filled; DXF R12 left as lines, said)
+> under tables and, as an option, under the annotations' texts — with
+> item 6.
+
+> **Open question (2026-12-13):** a report's table shows the columns
+> chosen here for the phase distance, unequal wind and vegetation
+> checks; the field checks, safety volumes, ice shedding and plugins'
+> checks show the first eight plain fields of their results' longest
+> list. **Recommended:** chosen columns for the built-in checks next
+> (each from its window's results table), and a `table` a plugin may
+> give with its results (a plugin-interface change, asked first).
 
 ### Equivalence with the established line-design program (2026-11-14)
 From a chapter-by-chapter review on 2026-11-14 of the user manual of the

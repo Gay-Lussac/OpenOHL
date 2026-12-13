@@ -2464,11 +2464,34 @@ fn sheet_annotations_are_kept_checked_and_go_with_their_route() {
             kind: AnnotationKind::Note,
             ..sheet("x", "text", vec![paper(1.0)], "a")
         },
+        // A table: its corners on the paper, its source given.
+        sheet(
+            "x",
+            "table",
+            vec![profile(1.0, 1.0), profile(2.0, 1.0)],
+            "bom",
+        ),
+        sheet("x", "table", vec![paper(1.0), paper(60.0)], " "),
     ];
     for a in refused {
         let e = s.apply("ben", a.put()).unwrap_err().to_string();
         assert!(e.contains("annotation x"), "{e}");
     }
+    assert_eq!(s.sheet_annotations().len(), 2);
+    // A table of a saved report, its two corners on the paper.
+    s.apply(
+        "ben",
+        sheet(
+            "ben-3",
+            "table",
+            vec![paper(10.0), paper(90.0)],
+            "report:r1",
+        )
+        .put(),
+    )
+    .unwrap();
+    assert_eq!(s.sheet_annotations()[2].text, "report:r1");
+    s.undo("ben").unwrap();
     assert_eq!(s.sheet_annotations().len(), 2);
     // The branch's alignment deleted: its sheet text goes with it, in the
     // same entry.

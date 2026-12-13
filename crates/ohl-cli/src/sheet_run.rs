@@ -715,25 +715,56 @@ pub fn plan_backgrounds(
 
 /// The annotations drawn by hand on the sheets of project `file` (the
 /// desktop application's Sheet preview places them; roadmap O26 item 1),
-/// as the drawings read them; a line file has none.
+/// as the drawings read them, and the tables they place (item 2), made
+/// from `line` as read, the project's check reports and `ground` (none:
+/// the structures' heights above their bases); a line file has none.
 pub fn sheet_annotations(
     file: &Path,
-) -> Result<std::sync::Arc<Vec<ohl_drawing::annotation::SheetAnnotation>>, String> {
+    line: &ohl_line::Line,
+    ground: Option<&ohl_terrain::Terrain>,
+) -> Result<
+    (
+        std::sync::Arc<Vec<ohl_drawing::annotation::SheetAnnotation>>,
+        std::sync::Arc<ohl_drawing::inset::Tables>,
+    ),
+    String,
+> {
     if !crate::project::is_project(file) || !file.is_file() {
         return Ok(Default::default());
     }
     let session = crate::project::open_read_only(file)?;
-    Ok(std::sync::Arc::new(
-        session
-            .sheet_annotations()
-            .iter()
-            .filter_map(|a| {
-                serde_json::to_value(a)
-                    .ok()
-                    .and_then(|v| serde_json::from_value(v).ok())
-            })
-            .collect(),
-    ))
+    let list: Vec<ohl_drawing::annotation::SheetAnnotation> = session
+        .sheet_annotations()
+        .iter()
+        .filter_map(|a| {
+            serde_json::to_value(a)
+                .ok()
+                .and_then(|v| serde_json::from_value(v).ok())
+        })
+        .collect();
+    let keys = ohl_drawing::inset::sources(&list);
+    let tables = if keys.is_empty() {
+        Default::default()
+    } else {
+        let t = std::time::Instant::now();
+        let made = ohl_reports::sheet_tables::tables(
+            &keys,
+            line,
+            Some(&session),
+            ground.map(|g| ohl_reports::Ground {
+                terrain: g,
+                words: "the ground of this run",
+            }),
+        );
+        println!(
+            "  tables on the sheets: {} source{} read ({:.0?})",
+            keys.len(),
+            if keys.len() == 1 { "" } else { "s" },
+            t.elapsed()
+        );
+        made
+    };
+    Ok((std::sync::Arc::new(list), std::sync::Arc::new(tables)))
 }
 
 #[cfg(test)]

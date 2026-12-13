@@ -313,6 +313,117 @@ const SHOTS: &[Shot] = &[
             );
         },
     },
+    // Tables on a sheet (roadmap O26 item 2): the bill of the sheet's
+    // structures and a saved check report, out of date (a structure moved
+    // after it was saved), its rows continued on the next sheet; the
+    // Table tool's window open.
+    Shot {
+        name: "sheet-tables",
+        title: "",
+        size: [1700.0, 1000.0],
+        open: |h| {
+            use super::sheet_annotations::{preview, put_shape};
+            use ohl_drawing::annotation::Shape;
+            use ohl_session::reports::{self, CheckReport, ReportStatus};
+            sheets(h, |w| w.sheet_preview = Some(1));
+            let r = h.state_mut().ready().unwrap();
+            let s = r.model.session().unwrap();
+            // Invented pairs, enough to run on to the next sheet.
+            let rows: Vec<serde_json::Value> = (0..24)
+                .map(|k| {
+                    let (a, b) = (k % 6 + 1, k % 6 + 2);
+                    serde_json::json!({
+                        "case": if k % 2 == 0 { "wind 10 °C" } else { "ice" },
+                        "structures": [[format!("T{a}"), format!("T{b}")], [format!("T{a}"), format!("T{b}")]],
+                        "what": ["C1 L1", "C1 L2"],
+                        "distance": 2.1 + 0.07 * k as f64,
+                        "required": 2.35,
+                        "length_below": (2.35 - 2.1 - 0.07 * k as f64).max(0.0) * 40.0,
+                    })
+                })
+                .collect();
+            let report = CheckReport {
+                format: reports::REPORT_FILE_FORMAT.into(),
+                version: reports::REPORT_FILE_VERSION,
+                id: "pairs-2026-12".into(),
+                check: "phase-distance".into(),
+                title: "Phase distance".into(),
+                time: "2026-12-13T09:00:00Z".into(),
+                user: "tester".into(),
+                app: "OHL-Design".into(),
+                plugin: None,
+                status: ReportStatus::Checked,
+                note: String::new(),
+                state: s.check_state().unwrap(),
+                summary: "24 pairs".into(),
+                parameters: serde_json::json!({}),
+                results: serde_json::json!({ "rows": rows }),
+            };
+            let p = r.model.line.structure("T2").unwrap().position;
+            for (what, command) in [
+                ("saved check report", report.put()),
+                (
+                    "moved T2",
+                    ohl_session::Command::MoveStructure {
+                        id: "T2".into(),
+                        position: [p[0] + 0.5, p[1], p[2]],
+                    },
+                ),
+            ] {
+                r.perform(crate::edit::Action::Command {
+                    what: what.into(),
+                    command,
+                });
+            }
+            preview(h);
+            let (place, _) = h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .drawings
+                .sheet_place()
+                .unwrap();
+            // In the profile's empty room above the wires.
+            let p = place.profile.0.rect;
+            put_shape(
+                h,
+                Shape::Table,
+                &[
+                    [p[0] + 0.03 * p[2], p[1] + 3.0],
+                    [p[0] + 0.33 * p[2], p[1] + 0.3 * p[3]],
+                ],
+                "bom",
+            );
+            put_shape(
+                h,
+                Shape::Table,
+                &[
+                    [p[0] + 0.5 * p[2], p[1] + 3.0],
+                    [p[0] + 0.97 * p[2], p[1] + 0.45 * p[3]],
+                ],
+                "report:pairs-2026-12",
+            );
+            preview(h);
+            let r = h.state_mut().ready().unwrap();
+            r.drawings.annotate.selected = Some("tester-sheet-2".into());
+            r.drawings.annotate.tool = Some(Shape::Table);
+            r.drawings.annotate.sources = ohl_reports::sheet_tables::offered(r.model.session());
+            r.drawings.annotate.place_point(
+                Shape::Table,
+                &place,
+                [30.0, 150.0],
+                "tester",
+                &String::new,
+            );
+            r.drawings.annotate.place_point(
+                Shape::Table,
+                &place,
+                [120.0, 190.0],
+                "tester",
+                &String::new,
+            );
+        },
+    },
     Shot {
         name: "sheet-preview-profile",
         title: "",

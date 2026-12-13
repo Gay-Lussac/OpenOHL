@@ -886,6 +886,7 @@ Pens act on lines. `OHL_TITLE`, `OHL_TITLE_FIELDS`, `OHL_TITLE_IMAGE`, `OHL_LOGO
 | `OHL_LEGEND`, `OHL_KEY_MAP` | The legend, the key map |
 | `OHL_LIDAR`, `OHL_BACKGROUND_DRAWINGS`, `OHL_BACKGROUND_PHOTO` | LiDAR points, drawings and orthophotos under the plan |
 | `OHL_ANNOTATION` | The annotations drawn by hand on the sheets ([Annotations on a sheet](profile-sheets.md#annotations-on-a-sheet)); magenta, 0.35 mm by default |
+| `OHL_TABLES` | The tables placed on the sheets ([Tables on a sheet](profile-sheets.md#tables-on-a-sheet)); black, 0.25 mm by default |
 
 ## The template's words
 

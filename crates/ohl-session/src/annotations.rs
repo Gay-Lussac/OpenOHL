@@ -228,13 +228,17 @@ pub enum AnnotationKind {
 /// The shapes of a sheet annotation (its `tool`) and how many anchors
 /// each takes: a line, an arrow (its head at the second point, the text at
 /// the first), a cloud (two opposite corners), a dimension (its two ends;
-/// the text in place of the length measured) and a text.
-pub const SHEET_SHAPES: [(&str, usize); 5] = [
+/// the text in place of the length measured), a text and a table (two
+/// opposite corners on the paper; its text the table's source, roadmap
+/// O26 item 2: `report:<name>` a saved check report, `bom` the bill of
+/// materials of the sheet's structures, `heights` their heights).
+pub const SHEET_SHAPES: [(&str, usize); 6] = [
     ("line", 2),
     ("arrow", 2),
     ("cloud", 2),
     ("dimension", 2),
     ("text", 1),
+    ("table", 2),
 ];
 
 /// The text sizes of a sheet annotation, mm on paper.
@@ -457,6 +461,18 @@ fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
     }
     if a.tool == "text" && a.text.trim().is_empty() {
         return Err(refused(format!("annotation {id}: a text without its text")));
+    }
+    if a.tool == "table" {
+        if a.anchors.iter().any(|x| x.place() != "paper") {
+            return Err(refused(format!(
+                "annotation {id}: a table's corners are on the paper"
+            )));
+        }
+        if a.text.trim().is_empty() {
+            return Err(refused(format!(
+                "annotation {id}: a table without its source"
+            )));
+        }
     }
     if let Some(size) = a.size
         && !SHEET_TEXT_SIZES.contains(&size)

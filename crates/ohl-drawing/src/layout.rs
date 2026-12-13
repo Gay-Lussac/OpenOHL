@@ -2641,6 +2641,7 @@ impl Frame {
                     .collect(),
                 self.v,
             ),
+            continued: Vec::new(),
         }
     }
 }
@@ -3430,6 +3431,21 @@ fn draw_some(
     // The annotations no sheet shows: said on the first sheet drawn.
     let mut not_shown = annotations_not_shown(d, o, &layout);
     let annotation_pen = crate::annotation::pen(t);
+    // Every sheet's stretch (a table of the line continues from the sheet
+    // holding its station).
+    let stretches: Vec<(usize, f64, f64)> = layout
+        .iter()
+        .map(|sl| (sl.number, sl.from, sl.to))
+        .collect();
+    let holds = |k: usize, along: f64| {
+        let (number, from, to) = stretches[k];
+        along >= from - 1e-6 && (along < to - 1e-6 || (number == n && along <= to + 1e-6))
+    };
+    let holding = |along: f64| {
+        (0..stretches.len())
+            .find(|k| holds(*k, along))
+            .map(|k| stretches[k].0)
+    };
     layout
         .into_iter()
         .filter(|sl| only.is_none_or(|k| sl.number == k))
@@ -3560,8 +3576,37 @@ fn draw_some(
             if let Some(r) = paper.legend {
                 warnings.extend(furniture::legend(items, t, r, &f.legend.borrow()));
             }
-            // The annotations drawn by hand, over everything.
-            let place = f.place(&d.route, [page.width, page.height], sl.number == n);
+            // The annotations drawn by hand, over everything; the tables
+            // placed with them.
+            let mut place = f.place(&d.route, [page.width, page.height], sl.number == n);
+            if o.annotations
+                .iter()
+                .any(|a| a.shape == crate::annotation::Shape::Table)
+            {
+                let k = stretches
+                    .iter()
+                    .position(|x| x.0 == sl.number)
+                    .unwrap_or_default();
+                let sheets = crate::inset::Sheets {
+                    number: sl.number,
+                    last: n,
+                    holding: &holding,
+                    held: d
+                        .structures
+                        .iter()
+                        .filter(|m| holds(k, m.station))
+                        .map(|m| m.id.as_str())
+                        .collect(),
+                };
+                warnings.extend(crate::inset::draw(
+                    items,
+                    t,
+                    &mut place,
+                    &sheets,
+                    &o.annotations,
+                    &o.tables,
+                ));
+            }
             crate::annotation::draw(items, &place, &o.annotations, &annotation_pen);
             warnings.extend(not_shown.take());
             Sheet {

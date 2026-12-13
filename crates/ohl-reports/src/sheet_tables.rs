@@ -1,0 +1,552 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The tables placed on the sheets (roadmap O26 item 2), made from the
+//! line as saved and the check reports kept with it, for the sources
+//! the sheet annotations take ([`ohl_drawing::annotation::Source`]):
+//!
+//! - `report:<name>` — a check report saved on the project line
+//!   (Checks › Performed checks): its rows, said out of date when the
+//!   line changed since its saved state ([`ohl_session::reports::
+//!   changed_since`]); a report no more on the line is said not
+//!   available;
+//! - `bom` — the bill of materials of the sheet's structures: their types
+//!   and extensions and their insulator assemblies
+//!   ([`ohl_bom::structure_parts`]; wire lengths, hardware and spans are
+//!   per section: in the line's bill of materials);
+//! - `heights` — the heights of the sheet's structures
+//!   ([`crate::heights::heights`], above the ground when there is one).
+//!
+//! The same code makes them for the desktop application and for `ohl
+//! drawing`.
+
+use ohl_document::{Column, Table};
+use ohl_drawing::annotation::Source;
+use ohl_drawing::inset::{SheetTable, Tables};
+use ohl_line::Line;
+use ohl_session::Session;
+use ohl_session::reports::{CheckReport, changed_since};
+use serde_json::Value;
+
+use crate::Ground;
+
+/// The most columns a report's table takes when its check is not known
+/// (its results' first fields).
+pub const MAX_COLUMNS: usize = 8;
+
+/// The sources a table may take on project `session` (none: a line file,
+/// no reports): key and name, the reports by name.
+pub fn offered(session: Option<&Session>) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = [Source::Bom, Source::Heights]
+        .into_iter()
+        .map(|s| (s.key(), s.name()))
+        .collect();
+    let mut reports = session.map(Session::reports).unwrap_or_default();
+    reports.sort_by(|a, b| a.id.cmp(&b.id));
+    out.extend(reports.iter().map(|r| {
+        let s = Source::Report(r.id.clone());
+        (s.key(), format!("{} — {}", s.name(), r.title))
+    }));
+    out
+}
+
+/// The tables of sources `keys` (each key once): made from `line` (as
+/// saved), the check reports of `session` (none: a line file) and the
+/// ground `ground` (none: heights above the structures' bases); a source
+/// that cannot be made says why.
+///
+/// Expected cost: the line's state fingerprinted once when a report is
+/// asked for (one hash per object), a report's rows read; the bill and the
+/// heights linear in the structures (no solve).
+pub fn tables(
+    keys: &[String],
+    line: &Line,
+    session: Option<&Session>,
+    ground: Option<Ground<'_>>,
+) -> Tables {
+    let mut now = None;
+    let mut out = Tables::new();
+    for key in keys {
+        let made = match Source::parse(key) {
+            None => Err(format!("unknown source \"{key}\"")),
+            Some(Source::Bom) => Ok(bom(line)),
+            Some(Source::Heights) => Ok(heights(line, ground)),
+            Some(Source::Report(name)) => match session {
+                None => Err("check reports are kept in a project, not in a line file".into()),
+                Some(s) => match s.report(&name) {
+                    None => Err(format!(
+                        "no check report \"{name}\" on the project line \"{}\"",
+                        s.current_line()
+                    )),
+                    Some(r) => {
+                        if now.is_none() {
+                            now = Some(s.check_state().map_err(|e| e.to_string()));
+                        }
+                        let mut t = report(&r);
+                        t.out_of_date = match now.as_ref().expect("set above") {
+                            Ok(now) => {
+                                let c = changed_since(&r.state, now);
+                                (!c.is_empty()).then(|| c.summary())
+                            }
+                            Err(e) => Some(format!("the line's state could not be read: {e}")),
+                        };
+                        Ok(t)
+                    }
+                },
+            },
+        };
+        out.insert(key.clone(), made);
+    }
+    out
+}
+
+/// The bill of materials of the structures, a row per structure and
+/// part: merged on a sheet over the structures it holds.
+pub fn bom(line: &Line) -> SheetTable {
+    let mut notes = Vec::new();
+    let parts = ohl_bom::structure_parts(line, &mut notes);
+    let mut t = Table::new(vec![
+        Column::text("Part"),
+        Column::text("Item"),
+        Column::num("Count"),
+        Column::text("Structures"),
+    ]);
+    let mut of = Vec::new();
+    for p in &parts {
+        let item = match (&p.structure_type, &p.extension) {
+            (Some(t), Some(e)) => format!("{t} {e}"),
+            (Some(t), None) => t.clone(),
+            (None, _) => "given by its attachments".into(),
+        };
+        t.row(vec![
+            "structure".into(),
+            item,
+            "1".into(),
+            p.structure.clone(),
+        ]);
+        of.push(p.structure.clone());
+        for i in &p.insulators {
+            t.row(vec![
+                "insulator assembly".into(),
+                i.id.clone(),
+                i.count.to_string(),
+                p.structure.clone(),
+            ]);
+            of.push(p.structure.clone());
+        }
+    }
+    SheetTable {
+        title: "Bill of materials of the sheet's structures".into(),
+        table: t,
+        structures: Some(of),
+        merge: Some((2, 3)),
+        // A string not found is said, as the line's bill says it.
+        out_of_date: (!notes.is_empty()).then(|| notes.join("; ")),
+    }
+}
+
+/// The heights of the structures (above `ground`, else their bases).
+pub fn heights(line: &Line, ground: Option<Ground<'_>>) -> SheetTable {
+    let h = crate::heights::heights(line, None, ground, None, "");
+    let mut t = Table::new(vec![
+        Column::text("Structure"),
+        Column::text("Type"),
+        Column::num("Ground (m)"),
+        Column::num("Top z (m)"),
+        Column::num("Height (m)"),
+    ]);
+    for r in &h.rows {
+        let kind = if r.extension.is_empty() {
+            r.structure_type.clone()
+        } else {
+            format!("{} {}", r.structure_type, r.extension)
+        };
+        t.row(vec![
+            r.id.clone(),
+            kind,
+            crate::opt(r.ground, 2),
+            crate::fmt(r.top, 2),
+            crate::fmt(r.height, 2),
+        ]);
+    }
+    SheetTable {
+        title: match &h.ground {
+            Some(g) => format!("Heights of the sheet's structures above the ground ({g})"),
+            None => "Heights of the sheet's structures above their bases (no ground)".into(),
+        },
+        table: t,
+        structures: Some(h.rows.iter().map(|r| r.id.clone()).collect()),
+        merge: None,
+        out_of_date: None,
+    }
+}
+
+/// A column of a known check's rows: its heading, numeric, and how a
+/// row's cell is written.
+type Col = (&'static str, bool, fn(&Value) -> String);
+
+/// `v` as text: a number to `d` decimals, a string as it is, a list
+/// joined with " / ", else empty.
+fn text(v: &Value, d: usize) -> String {
+    match v {
+        Value::Number(n) => n.as_f64().map_or(String::new(), |x| format!("{x:.d$}")),
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => if *b { "yes" } else { "no" }.into(),
+        Value::Array(a) => a
+            .iter()
+            .map(|x| match x {
+                Value::Array(_) => text(x, d).replace(" / ", " "),
+                _ => text(x, d),
+            })
+            .collect::<Vec<_>>()
+            .join(" / "),
+        _ => String::new(),
+    }
+}
+
+/// A pair's two spans: each its first and last structure (`T1–T2`), or,
+/// in a report saved before they were kept, its section and span index.
+fn spans(r: &Value) -> String {
+    (0..2)
+        .map(|k| {
+            let s = &r["structures"][k];
+            let (a, b) = (text(&s[0], 0), text(&s[1], 0));
+            if a.is_empty() && b.is_empty() {
+                format!(
+                    "{} {}",
+                    text(&r["span"][k][0], 0),
+                    text(&r["span"][k][1], 0)
+                )
+            } else {
+                format!("{a}–{b}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+/// The phase distances' (and unequal wind's) rows: the pairs below z or
+/// near it, worst first.
+const PHASE_DISTANCE: [Col; 6] = [
+    ("Case", false, |r| text(&r["case"], 0)),
+    ("Spans", false, spans),
+    ("Conductors", false, |r| text(&r["what"], 0)),
+    ("Distance (m)", true, |r| text(&r["distance"], 2)),
+    ("z (m)", true, |r| text(&r["required"], 2)),
+    ("Below z (m)", true, |r| text(&r["length_below"], 1)),
+];
+
+/// The vegetation check's spans.
+const VEGETATION: [Col; 6] = [
+    ("Section", false, |r| text(&r["section"], 0)),
+    ("Span", true, |r| text(&r["span"], 0)),
+    ("Required (m)", true, |r| text(&r["required"], 2)),
+    ("Grow-in", true, |r| text(&r["encroaching"], 0)),
+    ("Fall-in", true, |r| text(&r["fall_in"], 0)),
+    ("Nearest (m)", true, |r| text(&r["nearest"]["distance"], 2)),
+];
+
+/// The rows of a known check: the list in its results and its columns.
+fn known(check: &str) -> Option<(&'static str, &'static [Col])> {
+    if check.ends_with("phase-distance") || check.ends_with("unequal-wind") {
+        Some(("rows", &PHASE_DISTANCE))
+    } else if check == "ohl.vegetation" {
+        Some(("spans", &VEGETATION))
+    } else {
+        None
+    }
+}
+
+/// A heading from a field's name: `length_below_m` → `Length below (m)`.
+fn heading(key: &str) -> String {
+    let (base, unit) = match key.strip_suffix("_m") {
+        Some(b) => (b, " (m)"),
+        None => (key, ""),
+    };
+    let words = base.replace(['_', '.'], " ");
+    let mut c = words.chars();
+    match c.next() {
+        Some(f) => format!("{}{}{unit}", f.to_uppercase(), c.as_str()),
+        None => unit.trim().to_owned(),
+    }
+}
+
+/// The longest list of objects in `v` (depth first, three levels down).
+fn longest_list(v: &Value, depth: usize) -> Option<&Vec<Value>> {
+    let own = match v {
+        Value::Array(a) if a.iter().any(Value::is_object) => Some(a),
+        _ => None,
+    };
+    if depth == 0 {
+        return own;
+    }
+    let inner: Vec<&Vec<Value>> = match v {
+        Value::Object(m) => m
+            .values()
+            .filter_map(|x| longest_list(x, depth - 1))
+            .collect(),
+        _ => Vec::new(),
+    };
+    own.into_iter().chain(inner).max_by_key(|a| a.len())
+}
+
+/// A check report's table: its title (the check, the name, its status,
+/// when and by whom) and its rows — a known check's columns, else the
+/// first [`MAX_COLUMNS`] plain fields (by name) of the longest list in its results,
+/// else its result in one line.
+pub fn report(r: &CheckReport) -> SheetTable {
+    let date = r.time.get(..10).unwrap_or(&r.time);
+    let title = format!(
+        "{} \"{}\" ({}, {date}, {})",
+        r.title,
+        r.id,
+        r.status.as_str(),
+        r.user
+    );
+    let table = match known(&r.check) {
+        Some((list, cols)) => {
+            let mut t = Table::new(
+                cols.iter()
+                    .map(|(h, num, _)| Column {
+                        name: (*h).into(),
+                        numeric: *num,
+                    })
+                    .collect(),
+            );
+            for row in r.results[list].as_array().into_iter().flatten() {
+                t.row(cols.iter().map(|(_, _, f)| f(row)).collect());
+            }
+            t
+        }
+        None => generic(r),
+    };
+    SheetTable {
+        title,
+        table,
+        structures: None,
+        merge: None,
+        out_of_date: None,
+    }
+}
+
+/// The table of a report of a check not known here (see [`report`]).
+fn generic(r: &CheckReport) -> Table {
+    let Some(list) = longest_list(&r.results, 3) else {
+        let mut t = Table::new(vec![Column::text("Result")]);
+        t.row(vec![r.summary.clone()]);
+        return t;
+    };
+    // The plain fields (and those one object down), by name.
+    let plain = |v: &Value| !v.is_object() && !(v.is_array() && text(v, 3).len() > 40);
+    let mut keys: Vec<String> = Vec::new();
+    for row in list.iter().filter_map(Value::as_object) {
+        for (k, v) in row {
+            let mut add = |key: String| {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            };
+            match v {
+                Value::Object(m) => {
+                    for (k2, _) in m.iter().filter(|(_, v2)| plain(v2)) {
+                        add(format!("{k}.{k2}"));
+                    }
+                }
+                v if plain(v) => add(k.clone()),
+                _ => {}
+            }
+        }
+    }
+    keys.truncate(MAX_COLUMNS);
+    let get =
+        |row: &Value, key: &str| -> Value { key.split('.').fold(row.clone(), |v, k| v[k].clone()) };
+    let numeric: Vec<bool> = keys
+        .iter()
+        .map(|k| {
+            list.iter()
+                .all(|row| get(row, k).is_number() || get(row, k).is_null())
+        })
+        .collect();
+    let mut t = Table::new(
+        keys.iter()
+            .zip(&numeric)
+            .map(|(k, n)| Column {
+                name: heading(k),
+                numeric: *n,
+            })
+            .collect(),
+    );
+    for row in list {
+        t.row(keys.iter().map(|k| text(&get(row, k), 3)).collect());
+    }
+    t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ohl_session::reports::{LineState, REPORT_FILE_FORMAT, REPORT_FILE_VERSION, ReportStatus};
+    use serde_json::json;
+
+    fn saved(check: &str, results: Value) -> CheckReport {
+        CheckReport {
+            format: REPORT_FILE_FORMAT.into(),
+            version: REPORT_FILE_VERSION,
+            id: "r1".into(),
+            check: check.into(),
+            title: "A check".into(),
+            time: "2026-12-13T10:00:00Z".into(),
+            user: "ana".into(),
+            app: "test".into(),
+            plugin: None,
+            status: ReportStatus::Checked,
+            note: String::new(),
+            state: LineState::default(),
+            summary: "2 below".into(),
+            parameters: json!({}),
+            results,
+        }
+    }
+
+    /// A phase distance report's pairs: its columns, the distances as
+    /// kept; the title says the check, name, status, date and author.
+    #[test]
+    fn a_known_checks_rows() {
+        let r = saved(
+            "my-code.phase-distance",
+            json!({"pairs": 4, "rows": [
+                {"case": "wind", "span": [["S1", 0], ["S2", 0]],
+                 "structures": [["T1", "T2"], ["T1", "T2"]],
+                 "what": ["C1 L1", "C1 L2"], "distance": 2.345, "required": 2.5,
+                 "length_below": 12.04},
+                {"case": "ice", "span": [["S1", 1], ["S2", 1]],
+                 "what": ["C1 L1", "C1 L3"], "distance": 3.0, "required": 2.5,
+                 "length_below": 0.0}
+            ]}),
+        );
+        let t = report(&r);
+        assert_eq!(t.title, "A check \"r1\" (checked, 2026-12-13, ana)");
+        let names: Vec<&str> = t.table.columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Case",
+                "Spans",
+                "Conductors",
+                "Distance (m)",
+                "z (m)",
+                "Below z (m)"
+            ]
+        );
+        assert_eq!(
+            t.table.rows[0].0,
+            [
+                "wind",
+                "T1–T2 / T1–T2",
+                "C1 L1 / C1 L2",
+                "2.35",
+                "2.50",
+                "12.0"
+            ]
+        );
+        // A report saved before the structures were kept: the spans.
+        assert_eq!(t.table.rows[1].0[1], "S1 1 / S2 1");
+    }
+
+    /// A check not known: the longest list's plain fields (one object
+    /// down too), numbers right-aligned; no list: its result in one line.
+    #[test]
+    fn an_unknown_checks_rows() {
+        let r = saved(
+            "plugin.sag-check",
+            json!({"notes": ["n"], "spans": [
+                {"span_id": "T1-T2", "sag_m": 12.25, "worst": {"case": "hot", "margin_m": 0.5},
+                 "points": [[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]]},
+                {"span_id": "T2-T3", "sag_m": 10.0, "worst": {"case": "ice", "margin_m": -0.25}}
+            ]}),
+        );
+        let t = report(&r).table;
+        let names: Vec<&str> = t.columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Sag (m)", "Span id", "Worst case", "Worst margin (m)"]
+        );
+        assert!(t.columns[0].numeric && !t.columns[1].numeric);
+        assert_eq!(t.rows[1].0, ["10.000", "T2-T3", "ice", "-0.250"]);
+        let t = report(&saved("plugin.x", json!({"ok": true}))).table;
+        assert_eq!(t.rows[0].0, ["2 below"]);
+    }
+
+    /// On a project: a report's table is out of date once the line
+    /// changed after it was saved, said with what changed; a report not
+    /// on the line, or a line file, is said not available; the bill and
+    /// the heights have a row per structure (and part).
+    #[test]
+    fn made_from_a_project() {
+        use ohl_session::Command;
+        let dir = std::env::temp_dir().join(format!("ohl-sheet-tables-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.ohl");
+        std::fs::remove_file(&path).ok();
+        let mut s = Session::open(&path).unwrap();
+        let line = Line::load(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+        )
+        .unwrap();
+        s.import(&line, "ana").unwrap();
+        let mut r = saved("x.check", json!({"rows": [{"a": 1.0}]}));
+        r.state = s.check_state().unwrap();
+        s.apply("ana", r.put()).unwrap();
+        let keys: Vec<String> = ["report:r1", "report:gone", "bom", "heights"]
+            .map(String::from)
+            .into();
+        let t = tables(&keys, s.line(), Some(&s), None);
+        assert_eq!(t["report:r1"].as_ref().unwrap().out_of_date, None);
+        let gone = t["report:gone"].as_ref().unwrap_err();
+        assert!(gone.contains("no check report \"gone\""), "{gone}");
+        let n = s.line().structures.len();
+        let heights = t["heights"].as_ref().unwrap();
+        assert_eq!(heights.table.rows.len(), n);
+        assert!(
+            heights.title.contains("above their bases"),
+            "{}",
+            heights.title
+        );
+        let bom = t["bom"].as_ref().unwrap();
+        assert_eq!(bom.structures.as_ref().unwrap().len(), bom.table.rows.len());
+        assert!(bom.table.rows.len() > n, "a string at least");
+        // The line changed: out of date, with what.
+        let p = s.line().structure("T2").unwrap().position;
+        s.apply(
+            "ana",
+            Command::MoveStructure {
+                id: "T2".into(),
+                position: [p[0] + 1.0, p[1], p[2]],
+            },
+        )
+        .unwrap();
+        let t = tables(&keys[..1], s.line(), Some(&s), None);
+        let stale = t["report:r1"]
+            .as_ref()
+            .unwrap()
+            .out_of_date
+            .clone()
+            .unwrap();
+        assert!(stale.contains("structure"), "{stale}");
+        // A line file keeps no reports.
+        let t = tables(&keys[..1], s.line(), None, None);
+        assert!(t["report:r1"].is_err());
+        let offered: Vec<String> = offered(Some(&s)).into_iter().map(|o| o.0).collect();
+        assert_eq!(offered, ["bom", "heights", "report:r1"]);
+        drop(s);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn headings_from_field_names() {
+        assert_eq!(heading("length_below_m"), "Length below (m)");
+        assert_eq!(heading("worst.case"), "Worst case");
+    }
+}

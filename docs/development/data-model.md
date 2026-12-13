@@ -5187,6 +5187,24 @@ sheet anchor is refused. No session schema change: older projects read
 as before; an older program leaves a sheet annotation out (it does not
 read) and its server refuses one put.
 
+**Sheet tables** (2026-12-13, roadmap O26 item 2): `tool` `table` (in
+`SHEET_SHAPES`): two `paper` anchors, the opposite corners of the room
+it may take (refused in the plan or the profile), its `text` the table's
+source (required): `bom` (the bill of materials of the sheet's
+structures), `heights` (their heights) or `report:<name>` (the check
+report of that name on the project line); `size` its text size (none:
+2 mm). Only the source is kept, never rows: they are made each time the
+sheets are drawn (`ohl_reports::sheet_tables::tables` → the drawing's
+`Options::tables`, `ohl_drawing::inset::Tables` = source key →
+`SheetTable { title, table: ohl_document::Table, structures: per-row
+structure ids (a table of the sheet's structures) or none (of the whole
+line), merge: (count column, list column), out_of_date: words }` or why
+not), drawn by `ohl_drawing::inset` on layer `OHL_TABLES`. A report's
+table is out of date when `reports::changed_since(report.state,
+check_state())` is not empty. `SheetPlace::continued` lists the tables
+continued from an earlier sheet (they are picked there too). No schema
+change; an older program refuses a `table` put and leaves one kept out.
+
 ### Performed checks (`ohl_session::reports`)
 
 A check's saved run: a `model_object` of kind `report` on the project

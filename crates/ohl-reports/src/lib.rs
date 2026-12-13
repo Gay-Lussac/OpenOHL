@@ -37,6 +37,7 @@ pub mod figure;
 pub mod gis;
 pub mod heights;
 pub mod internal;
+pub mod sheet_tables;
 pub mod summary;
 pub mod wire_clearances;
 

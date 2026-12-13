@@ -119,11 +119,13 @@ pub enum Layer {
     BackgroundPhoto,
     /// Annotations drawn by hand on the sheets ([`crate::annotation`]).
     Annotation,
+    /// Tables placed on the sheets as insets ([`crate::inset`]).
+    Tables,
 }
 
 impl Layer {
     /// Every layer.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Frame,
         Self::Title,
         Self::Logo,
@@ -155,6 +157,7 @@ impl Layer {
         Self::BackgroundDrawings,
         Self::BackgroundPhoto,
         Self::Annotation,
+        Self::Tables,
     ];
 
     /// Layer name in DXF.
@@ -191,6 +194,7 @@ impl Layer {
             Self::BackgroundDrawings => "OHL_BACKGROUND_DRAWINGS",
             Self::BackgroundPhoto => "OHL_BACKGROUND_PHOTO",
             Self::Annotation => "OHL_ANNOTATION",
+            Self::Tables => "OHL_TABLES",
         }
     }
 
@@ -206,6 +210,7 @@ impl Layer {
             | Self::TitleImage
             | Self::Revisions
             | Self::Stringing
+            | Self::Tables
             | Self::Bands
             | Self::Legend
             | Self::KeyMap => Color::BLACK,

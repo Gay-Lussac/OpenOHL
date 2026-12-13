@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: tables on the sheets, O26 part 2)
+
+Roadmap O26 item 2, from **Decision (2026-11-10):** "To work on next."
+Part 1's questions 1–3 answered: taken as recommended under the standing
+go-ahead, **Decision (2026-12-06):** "Unless it's very critical go ahead
+with recommendations" — (1) a leader from a paper text to a point of the
+plan or the profile, its paper end on the sheet holding the other end's
+station, after the tables (polylines and rotated texts later); (2) report
+tables as a sheet annotation `table` (two paper corners, the source as
+its text), from saved check reports and from the line as saved (the bill
+of materials and the heights of the sheet's structures), out of date
+said on the sheet, long tables continued on the next sheet else cut with
+"continued" and the count left out; (3) an "outside the paper" warning
+for a paper annotation off a smaller paper. No core change: the session's
+sheet annotations (`ohl-session`), `ohl-bom` (the bill structure by
+structure), `ohl-reports` (the tables made), `ohl-drawing` (drawn), the
+desktop app and the command line. *Built (2026-12-13)*
+([user guide](../user-guide/profile-sheets.md#tables-on-a-sheet),
+[data model](data-model.md#annotations-ohl_sessionannotations-2026-10-25)):
+
+- **Kept as a source, never as rows**: the table's rows are made each
+  time the sheets are drawn, from the line as saved and the reports kept
+  with it; so a table printed is the table of the line printed.
+- **Never a stale table printed silently**: a check report saved before
+  the line changed (its saved line state's fingerprints against the
+  line now) says *OUT OF DATE* and what changed on the sheet; a report
+  gone, or a line file, says *NOT AVAILABLE* and why; both in the
+  sheet's warnings too (preview, export report, `ohl drawing`).
+- **Which sheets**: a table of the sheet's structures (bill, heights)
+  on every sheet of the route with the structures that sheet holds (one
+  on a match line on the sheet it starts, so the sheets add up to the
+  line); a report's table on the sheet it was placed on, its rows
+  continued at the same place on the next sheets, cut on the route's
+  last sheet with the count left out — said in the table and the
+  warnings.
+- **A report's rows**: the phase distance and unequal wind checks' pairs
+  and the vegetation check's spans by chosen columns; any other check
+  (a plugin's) the first eight plain fields (by name) of the longest
+  list in its results, else its result in one line.
+- **The bill of the sheet's structures**: types and extensions and
+  insulator assemblies (`ohl_bom::structure_parts`, adding up to the
+  line's bill — tested); wire lengths, hardware and spans are per
+  section, not on a sheet.
+- **Not built**: a white ground under a table (drawn over what is under
+  it; asked in the roadmap); the leader (question 1) is next.
+
 ## 2026-12-13 (built: free annotation on the sheets, O26 part 1)
 
 Roadmap O26 item 1, from **Decision (2026-11-10):** "To work on next."
