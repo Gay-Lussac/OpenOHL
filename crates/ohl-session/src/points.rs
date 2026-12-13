@@ -138,7 +138,7 @@ pub const MAX_POINTS: usize = 1_000_000;
 /// The most points one action changes ([`action`]: one log entry, one
 /// undo step): the changes are held in memory three times while applied
 /// (asked, applied, their inverse: some 100 bytes a point each, 1.5 GB
-/// at this many) and written to the log packed (some 4 bytes a point
+/// at this many) and written to the log packed (some 7.5 bytes a point
 /// withheld). More: split by area.
 pub const MAX_ACTION: usize = 5_000_000;
 
@@ -311,8 +311,8 @@ pub(crate) fn entry(
 /// (zigzag; 0 without one), then whether withheld; `to` as differences
 /// from `from` (coordinates and intensity zigzag, class and returns
 /// exclusive-or), its indices as `from`'s, whether withheld — a point
-/// only withheld or restored is then a few zeros: some 4 bytes a point
-/// once compressed.
+/// only withheld or restored is then a few zeros: some 7.5 bytes a point
+/// as written (compressed, base64; measured 2026-12-13).
 pub mod packed {
     use base64::Engine;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

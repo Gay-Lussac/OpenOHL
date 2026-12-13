@@ -287,6 +287,10 @@ impl Model {
         // views read them again.
         if !applied.points.is_empty() {
             self.take_point_changes(&applied.points);
+            let n: usize = applied.points.iter().map(|p| p.1.len()).sum();
+            if n >= crate::lidar_edit::BACKGROUND {
+                self.point_entries.insert(applied.seq, n);
+            }
         }
         // Survey points of a surface changed (O37): the ground and the
         // targets made again from them.

@@ -433,6 +433,9 @@ pub struct Ready {
     /// The ground is to be built again from the LiDAR ground classes
     /// (their points changed).
     pub lidar_ground_again: bool,
+    /// An action on many LiDAR points applied in the background, with
+    /// its progress and Stop ([`crate::lidar_edit::PointsRun`], O41).
+    pub points_run: Option<crate::lidar_edit::PointsRun>,
     /// The revision of the ground being built ([`crate::revision`]).
     pub lidar_ground_rev: u64,
     /// With no ground: what the ground was last built from the LiDAR for
@@ -655,6 +658,7 @@ impl Ready {
             lidar_ground: Default::default(),
             cloud_reload: Default::default(),
             lidar_ground_again: false,
+            points_run: None,
             marks_from: MarksFrom::Clearances,
             clearances_drawn: None,
             lidar_ground_rev: 0,

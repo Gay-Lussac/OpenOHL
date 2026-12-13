@@ -765,6 +765,12 @@ impl ZoneWindow {
             .into_iter()
             // Survey points turned off or filtered out (O37): said.
             .chain(model.survey.as_ref().and_then(|s| s.left_out_note()))
+            // Withheld LiDAR points of the rules' classes (O41): said.
+            .chain(cloud.as_ref().and_then(|_| {
+                crate::lidar_edit::withheld_note(&model.withheld_counts, |c| {
+                    rules.iter().any(|r| r.classes.contains(&c))
+                })
+            }))
             .collect();
         // "Down to the ground" by the terrain's classes, for this run (the
         // window's rows stay as they are): what was taken is said.

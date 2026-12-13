@@ -563,6 +563,18 @@ impl WireFitWindow {
                         if let Some(n) = &self.reference_note {
                             ui.label(egui::RichText::new(n).small());
                         }
+                        // Withheld points of the wire classes (O41): said.
+                        let wire: Vec<u8> = ["conductor", "shield_wire"]
+                            .iter()
+                            .flat_map(|r| model.scheme.codes_with_role(r))
+                            .collect();
+                        if let Some(n) =
+                            crate::lidar_edit::withheld_note(&model.withheld_counts, |c| {
+                                wire.contains(&c)
+                            })
+                        {
+                            ui.label(egui::RichText::new(n).small());
+                        }
                         let fitted = rows.iter().filter(|r| matches!(r.fit, Some(Ok(_)))).count();
                         let temps: Vec<f64> = rows.iter().filter_map(|r| r.temperature).collect();
                         ui.horizontal_wrapped(|ui| {

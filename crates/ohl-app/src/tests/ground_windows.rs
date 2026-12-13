@@ -112,6 +112,28 @@ fn edit_a_point(h: &mut Harness<'_, App>) {
     h.run();
 }
 
+/// The window of 40 LiDAR points between T2 and T3, the action withhold
+/// (delete) chosen (O41).
+fn withhold_points(h: &mut Harness<'_, App>) {
+    {
+        let r = h.state_mut().ready().unwrap();
+        let a = r.model.line.structure("T2").unwrap().position;
+        let b = r.model.line.structure("T3").unwrap().position;
+        let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        let d = |x: &crate::model::LidarPoint| {
+            let at = crate::selection::lidar_xyz(&r.model, &x.0);
+            (at[0] - mid[0]).hypot(at[1] - mid[1])
+        };
+        let mut near: Vec<crate::model::LidarPoint> = r.model.points.clone();
+        near.sort_by(|p, q| d(p).total_cmp(&d(q)));
+        near.truncate(40);
+        let mut f = crate::lidar_edit::PointsForm::of(&r.model, &near).unwrap();
+        f.withhold = true;
+        r.editor = Some(crate::editors::Form::Points(f));
+    }
+    h.run();
+}
+
 /// Every window of the batch opens its own section of its page: Terrain
 /// surfaces (TIN), the three background windows and the Backgrounds menu,
 /// the three coordinate-system windows, Import and Export LAS/LAZ, Survey
@@ -703,6 +725,13 @@ const SHOTS: &[Shot] = &[
         title: "LiDAR point",
         project: lidar_project,
         open: edit_a_point,
+        around: &[],
+    },
+    Shot {
+        name: "lidar-points-withhold",
+        title: "LiDAR points (40)",
+        project: lidar_project,
+        open: withhold_points,
         around: &[],
     },
     Shot {

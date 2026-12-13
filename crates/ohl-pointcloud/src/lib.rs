@@ -2054,10 +2054,19 @@ impl CloudSource {
 
 impl PointSource for CloudSource {
     fn describe(&self) -> String {
-        format!(
-            "point cloud \"{}\" ({} points)",
-            self.cloud.name, self.cloud.points
-        )
+        // Withheld points (O41) are read by nothing: said wherever the
+        // cloud is named.
+        match self.store.withheld(&self.cloud) {
+            Ok(n) if n > 0 => format!(
+                "point cloud \"{}\" ({} points; {n} withheld points left out — kept in the \
+                 project, undo restores them)",
+                self.cloud.name, self.cloud.points
+            ),
+            _ => format!(
+                "point cloud \"{}\" ({} points)",
+                self.cloud.name, self.cloud.points
+            ),
+        }
     }
 
     fn class_scheme(&self) -> Option<String> {

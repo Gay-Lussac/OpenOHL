@@ -72,6 +72,7 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     m.cloud = read.cloud;
     m.points = read.points;
     m.class_counts = read.class_counts;
+    m.withheld_counts = read.withheld_counts;
     m.scheme = read.scheme;
     m.log.extend(log);
     // The points are others: what was computed from them is out of date
@@ -84,6 +85,7 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
     m.points_changed = Some(crate::lidar_edit::PointsChanged {
         classes,
         moved: Vec::new(),
+        gone: Vec::new(),
     });
     r.visible.insert(Layer::Points);
     r.status = Some((

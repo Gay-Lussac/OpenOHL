@@ -301,6 +301,21 @@ pub(super) fn editor_window(
         log::info!("window \"{}\": {o:?}", form.title());
     }
     let apply = |r: &mut Ready, form: Form, reset: bool| match form.command(&r.model, reset) {
+        // Many LiDAR points: in the background, with progress and Stop.
+        Ok((what, command))
+            if matches!(form, Form::Points(_))
+                && crate::lidar_edit::in_background(&r.model, &command) =>
+        {
+            let n = ohl_session::points::points_in(&command);
+            let kind = crate::lidar_edit::RunKind::Do(command);
+            match crate::lidar_edit::start(r, what, kind, n) {
+                Ok(()) => r.editor = None,
+                Err(e) => {
+                    r.status = Some((e, true));
+                    r.editor = Some(form);
+                }
+            }
+        }
         Ok((what, command)) => {
             if r.perform(crate::edit::Action::Command { what, command }) {
                 r.editor = None;
