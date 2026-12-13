@@ -52,6 +52,7 @@
   - [Wires](user-guide/tools-wires.md)
     - [Join two conductor paths](user-guide/join-conductor-paths.md)
   - [Measure](user-guide/tools-measure.md)
+  - [Terrain](user-guide/tools-terrain.md)
 
 # Reference: OHL-Design — the project (File, Versions)
 

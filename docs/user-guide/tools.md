@@ -6,8 +6,8 @@ explains how tools are held and used, what every tool window has in
 common, and lists every tool with a link to its own section. The tools
 themselves are explained theme by theme on the pages below:
 [General](tools-general.md), [Alignments](tools-alignments.md),
-[Structures](tools-structures.md), [Wires](tools-wires.md) and
-[Measure](tools-measure.md). The tools of the structure application are
+[Structures](tools-structures.md), [Wires](tools-wires.md),
+[Measure](tools-measure.md) and [Terrain](tools-terrain.md). The tools of the structure application are
 on their own page: [OHL-Structure tools](structure-tools.md).
 
 ## The hotbar
@@ -42,7 +42,7 @@ The arrangement of the slots is remembered for the next start.
 
 **E** opens the **inventory** (also **Edit › Tools › Tool inventory**):
 every tool of OHL-Design, grouped by theme — General, Alignments,
-Structures, Wires, Measure. **E** or **Escape** closes it.
+Structures, Wires, Measure, Terrain. **E** or **Escape** closes it.
 
 Only while the inventory is open can the hotbar be arranged:
 
@@ -65,6 +65,7 @@ themes; choosing one there holds it.
 | **Structures**: [Add structure](tools-structures.md#add-structure), [Place by station](tools-structures.md#place-by-station), [Move structure](tools-structures.md#move-structure), [Replace structure](tools-structures.md#replace-structure), [Link attachment point](tools-structures.md#link-attachment-point), [Move attachment point](tools-structures.md#move-attachment-point), [Add string](tools-structures.md#add-string), [Add post insulator](tools-structures.md#add-post-insulator) | Place, move and replace structures; their points and strings. |
 | **Wires**: [String wire](tools-wires.md#string-wire), [Add jumper](tools-wires.md#add-jumper), [Add on span](tools-wires.md#add-on-span) | Sections, jumpers, points and objects on the wires. |
 | **Measure**: [Distance](tools-measure.md#distance), [Height above ground](tools-measure.md#height-above-ground), [Stations](tools-measure.md#stations), [Wire to wire](tools-measure.md#wire-to-wire), [Clearance at a point](tools-measure.md#clearance-at-a-point), [Wire to object](tools-measure.md#wire-to-object), [Angle between points](tools-measure.md#angle-between-points), [Follow and snap](tools-measure.md#follow-and-snap), [Note](tools-measure.md#note) | Measure the line as drawn; write notes. |
+| **Terrain**: [Edit LiDAR points](tools-terrain.md#edit-lidar-points) | Select points of the whole cloud and change their class, withhold, crop or restore them. |
 | each tool (its icon and name) | Drag it onto a slot of the hotbar; hover it for what a click with it does. |
 | the frame around the tools | Drop a slot here to empty it. |
 | **×** (or **E**, **Escape**) | Closes the window. |
@@ -198,6 +199,7 @@ own: **M** holds Move structure, **G** opens the Go to structure window.
 | [Angle between points](tools-measure.md#angle-between-points) | Measure | the angle at the second of three points |
 | [Follow and snap](tools-measure.md#follow-and-snap) | Measure | the nearest LiDAR point along an object, measured live |
 | [Note](tools-measure.md#note) | Measure | a note kept on an object or a point |
+| [Edit LiDAR points](tools-terrain.md#edit-lidar-points) | Terrain | the LiDAR editing window: select points of the whole cloud, change their class, withhold, crop or restore them |
 
 **Edit › Tools** also holds **New structure from a template…** (at the
 end of the Structures group): a command that opens its window, not a

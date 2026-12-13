@@ -8,6 +8,46 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: the LiDAR editing window, a selection as a description, O41 phase 2)
+
+Roadmap O41 phase 2, from the plan validated by **Decision
+(2026-12-08):** "as recommended", the area drawn as decided 2026-11-14:
+"we could do in 3d from above" (the camera turned straight down when the
+tool is taken; the plan and profile keep no tool). No core change: the
+point store (`ohl-pointcloud`, a module `select`) and the desktop app.
+*Built (2026-12-13)* ([user guide](../user-guide/tools-terrain.md#edit-lidar-points),
+[theory](../theory/terrain.md#selecting-lidar-points)): a selection is a
+description — steps added, subtracted or intersected, each holding the
+points in or out of an area drawn, in a height band above or below a
+terrain surface, of classes, an intensity range or return numbers — then
+inverted when asked. It is evaluated against the store block by block,
+so it reaches every point of the cloud: a block wholly out is not read,
+one wholly in is counted from its stored count (or taken whole for
+Apply), the others decided point by point. A point within half the
+cloud's scale of an area's edge is inside. A band does not hold a point
+where its surface has no height; the preview counts them, and a crop
+withholding them is marked NOT ON THE SAFE SIDE (what is left out, why
+it can be unsafe, what makes it safe). The new tool *Edit LiDAR points*
+(theme Terrain, also Project › Terrain) opens the window (Select,
+Action, Preview, Apply): change the class, withhold, crop (withhold
+everything not selected), restore the withheld points selected; Apply
+needs a preview of the selection and action as they are (the counts per
+class and the time estimated); Escape cancels; Enter closes the area
+drawn and never applies. No format changed.
+
+Phase 1's questions 7–11, answered: taken as recommended under the
+standing go-ahead — **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations": 7. an export leaves withheld
+points out by default; a tick *with the withheld points (flagged)* comes
+with B4 (phase 4). 8. Reprojection moves withheld points with the cloud,
+in phase 4. 9. The 5 × 10⁶-point limit of one action is kept; built in
+this phase: the window offers to split a larger selection by area into
+several actions, each its own undo step, said and ticked before Apply.
+10. Built in this phase: joined to a server, the wait for the answer to
+an action on points grows with its estimate (15 s plus three times the
+time estimated; an application change, no format change). 11. Withheld
+points stay in their own table.
+
 ## 2026-12-13 (built: LiDAR points withheld, actions on many points as one undo step, O41 phase 1)
 
 Roadmap O41, asked 2026-11-14: "mass selection based on a surface …
