@@ -383,7 +383,8 @@ So an annotation stays on "its" sheet when the sheet set is made again
 with **other stations, another paper or other scales**: in the plan and
 the profile it moves with the route's drawing; on the paper it goes to
 the sheet that now holds its station, at the same place on the paper
-(a smaller paper may leave it outside: choose it again). An annotation
+(a smaller paper may leave it outside: the sheet's warnings say *… runs
+partly / lies wholly outside the paper*; move it on the Sheet preview). An annotation
 **no sheet shows** — outside the stations drawn, or in the plan with
 **the profile alone** — is not lost: the export and the preview say
 *n annotations on no sheet* with their names. Deleting the route's

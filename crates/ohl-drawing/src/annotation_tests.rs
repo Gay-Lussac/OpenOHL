@@ -464,3 +464,60 @@ fn every_output_holds_the_annotations() {
     let (b, ..) = crate::png::render(&without.drawing, 72.0).unwrap();
     assert_ne!(a, b);
 }
+
+/// A paper annotation placed on a larger paper falls outside a smaller
+/// one: said in the sheet's warnings (partly or wholly), never silently
+/// cut; on the paper it was placed on, nothing said.
+#[test]
+fn annotations_off_a_smaller_paper_are_said() {
+    let base = options(Vec::new());
+    let d = main_route(&base);
+    let a3 = page_format("A3").unwrap();
+    let s = sheets(&d, &base, &a3)[0].from + 10.0;
+    let list = vec![
+        annotation(
+            "near",
+            Shape::Text,
+            vec![point(Place::Paper, s, 20.0, 30.0)],
+            "Kept",
+        ),
+        annotation(
+            "part",
+            Shape::Cloud,
+            vec![
+                point(Place::Paper, s, 250.0, 150.0),
+                point(Place::Paper, s, 330.0, 190.0),
+            ],
+            "",
+        ),
+        annotation(
+            "far",
+            Shape::Text,
+            vec![point(Place::Paper, s, 380.0, 250.0)],
+            "Far",
+        ),
+    ];
+    let o = options(list);
+    let on_a3 = sheets(&d, &o, &a3).remove(0);
+    assert!(
+        !on_a3
+            .warnings
+            .iter()
+            .any(|w| w.contains("outside the paper")),
+        "{:?}",
+        on_a3.warnings
+    );
+    let on_a4 = sheets(&d, &o, &page_format("A4").unwrap());
+    let first = on_a4
+        .iter()
+        .find(|x| x.place.as_ref().unwrap().holds(s))
+        .unwrap();
+    let said: Vec<&String> = first
+        .warnings
+        .iter()
+        .filter(|w| w.contains("outside the paper"))
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].starts_with("Cloud part runs partly outside the paper (297 × 210 mm"));
+    assert!(said[1].starts_with("Text far lies wholly outside"));
+}

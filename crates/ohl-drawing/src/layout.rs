@@ -3609,6 +3609,7 @@ fn draw_some(
             }
             crate::annotation::draw(items, &place, &o.annotations, &annotation_pen);
             warnings.extend(not_shown.take());
+            warnings.extend(crate::annotation::off_paper(&place, &o.annotations));
             Sheet {
                 number: sl.number,
                 from: s0,

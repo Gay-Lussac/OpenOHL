@@ -51,6 +51,9 @@ desktop app and the command line. *Built (2026-12-13)*
   insulator assemblies (`ohl_bom::structure_parts`, adding up to the
   line's bill — tested); wire lengths, hardware and spans are per
   section, not on a sheet.
+- **Outside the paper** (question 3): a paper annotation or table that
+  runs off the paper (placed on a larger one) is said in the sheet's
+  warnings, partly or wholly, never cut silently.
 - **Not built**: a white ground under a table (drawn over what is under
   it; asked in the roadmap); the leader (question 1) is next.
 

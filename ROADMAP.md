@@ -938,7 +938,8 @@ drawing`). A report's rows that do not fit continue at the same place on
 the next sheets, cut on the route's last sheet with the count left out;
 the tables of the sheet's structures are on every sheet with its own
 structures, cut likewise. Drawn on layer `OHL_TABLES` in every output.
-Measured on the synthetic
+Also built: part 1's question 3, a paper annotation or table outside a
+smaller paper said in the sheet's warnings. Measured on the synthetic
 line (A3 at 1:1000, PDF, SVG, DXF and PNG, 6 sheets, release build, 3
 runs): the whole sheet set 1.07–1.08 s without tables, 1.22 s with two
 (the bill on every sheet, a report of 60 rows continued over 4 sheets) —
@@ -950,7 +951,7 @@ sources 0.3 ms.
 > "Unless it's very critical go ahead with recommendations": (1) the
 > leader next, its paper end on the sheet holding the other end's
 > station (polylines and rotated texts later); (2) tables as built
-> above; (3) the "outside the paper" warning, in this part.
+> above; (3) the "outside the paper" warning, built.
 
 Still to build, in order (sizes as in the equivalence list):
 - **Part 1's question 1, the leader** (S–M): a text on the paper with a

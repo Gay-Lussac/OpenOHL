@@ -738,6 +738,51 @@ pub fn not_shown<'a>(
         .collect()
 }
 
+/// The annotations on the paper of this sheet that fall outside it,
+/// partly or wholly (placed on a larger paper, the paper changed since):
+/// in words, one each (none: all on it). Their extent: a text's box, a
+/// table's room, the other shapes' points.
+pub fn off_paper(place: &SheetPlace, list: &[SheetAnnotation]) -> Vec<String> {
+    let [w, h] = place.paper;
+    list.iter()
+        .filter(|a| a.place() == Some(Place::Paper) && place.shows(a))
+        .filter_map(|a| {
+            let p = place.paper_points(a)?;
+            let b = match (a.shape, a.table_box()) {
+                (Shape::Table, Some(b)) => b,
+                (Shape::Text, _) => text_box(a, p[0]),
+                _ => p.iter().fold(
+                    [
+                        f64::INFINITY,
+                        f64::INFINITY,
+                        f64::NEG_INFINITY,
+                        f64::NEG_INFINITY,
+                    ],
+                    |b, q| {
+                        [
+                            b[0].min(q[0]),
+                            b[1].min(q[1]),
+                            b[2].max(q[0]),
+                            b[3].max(q[1]),
+                        ]
+                    },
+                ),
+            };
+            let outside = b[0] < -1e-6 || b[1] < -1e-6 || b[2] > w + 1e-6 || b[3] > h + 1e-6;
+            let wholly = b[0] > w || b[1] > h || b[2] < 0.0 || b[3] < 0.0;
+            outside.then(|| {
+                format!(
+                    "{} {} {} outside the paper ({w:.0} × {h:.0} mm; placed on a larger one?): \
+                     move it on the Sheet preview",
+                    a.shape.name(),
+                    a.id,
+                    if wholly { "lies wholly" } else { "runs partly" }
+                )
+            })
+        })
+        .collect()
+}
+
 /// Whether annotation `a` lies within `tolerance` mm of `mm` on this
 /// sheet: a line of it, its cloud's rectangle, a text's box (its width
 /// estimated from its characters).
