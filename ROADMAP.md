@@ -1198,17 +1198,30 @@ in the wire's vertical plane (passed over; radial by a circumscribed
 ground clearance keeps left out (a true bound), the rest checked through a
 tree by station; what is left out said.
 
-Left for part 2 (in this order; the obstacles built above):
-1. **The types' allowable spans in every condition** (part 1 question c,
-   taken as recommended): the weight span of each structure in every
-   condition of the run (the dynamic programme keeping one low point per
-   condition, not only the design and uplift ones) against its type's
-   limits; the wind span is the same in every condition.
-2. **Insulator swing limits** of the types' strings (`max_swing`,
-   `max_swing_across`; empty: not checked, said) in the wind cases,
-   from each structure's wind and weight spans.
-3. **Required structures and positions**: points the user pins (with a
-   type or not) kept besides every angle point.
+*Part 2, piece 2 built (2026-12-13), in active development, not approved
+yet* ([theory](docs/theory/spotting.md#allowable-spans-and-string-swing)):
+**the types' allowable spans in every condition** (part 1 question c,
+taken as recommended) — each structure's weight span in every condition of
+the run (the dynamic programme keeps its back span's part in each) against
+its type's allowable and least weight spans and 0 (uplift); the weight span
+now as the structure checks take it (the wire's vertical load over its
+vertical load per metre: the swung wire in its own plane, exact in closed
+form; before, the horizontal distance between the low points); and the
+**swing limits** of the types' suspension strings (`max_swing`,
+`max_swing_across`, own or insulator's; empty: not checked, said) across
+the line in every condition (the wire's wind on the wind span, a line
+angle's pull, half the string's wind and weight). A stricter round now
+checks both rounds' tensions.
+
+*Part 2, piece 3 built (2026-12-13), in active development, not approved
+yet* ([theory](docs/theory/spotting.md#pinned-structures)): **pinned
+structures** — Spot structures' *Pinned structures* and `ohl spot --pin
+STATION[:TYPE]`: stations (as shown along the route) where a structure must
+stand besides the alignment points, of a type or any; the rest placed
+between.
+
+Left for part 2 (in this order; the obstacles, allowable spans and pins
+built above):
 4. **A report of what governed** each span and structure (case,
    obstacle and rule, swing, uplift, allowable span) in the window and
    as `ohl spot --report FILE`.

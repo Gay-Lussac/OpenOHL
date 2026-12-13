@@ -10,12 +10,12 @@ Spotting chooses positions, types and heights of the structures along a route so
 - **Candidate stations** \\( s_0 < s_1 < \dots < s_{N-1} \\): every `step` metres from the start, plus the **required** stations (start, end, alignment points). Stations inside forbidden zones are dropped. No span may pass over a required station.
 - **Candidates** \\( k \\) (a structure type with an extension): cost \\( C_k \\), height of the lowest wire point \\( h_k \\), dead-end or not, allowable spans by line angle. At each station only the candidates that may stand there are kept: dead-ends at the ends; at an alignment point those whose allowable spans reach its angle.
 - **A span** from \\( (i, k) \\) to \\( (j, l) \\), of length \\( L = s_j - s_i \\), is feasible when \\( L_{min} \le L \le L_{max} \\) and the wire keeps the clearance \\( c \\).
-- **Each structure** \\( (j, l) \\) between spans \\( L_b \\) (back) and \\( L_a \\) (ahead) must keep its **wind span** \\( (L_b + L_a)/2 \\) and **weight span** \\( (L_b - x_b) + x_a \\) — \\( x \\) the horizontal distance of a span's low point from its back structure — within its allowable spans at its line angle (the start has only \\( L_a \\), the end only \\( L_b \\)).
+- **Each structure** \\( (j, l) \\) between spans \\( L_b \\) (back) and \\( L_a \\) (ahead) must keep its **wind span** \\( (L_b + L_a)/2 \\) and its **weight span** — the wire's vertical load at it over its vertical load per metre, in still air the wire's length from the low point of its back span to the low point of the span ahead — within its allowable spans at its line angle, in every condition of the run ([Allowable spans and string swing](#allowable-spans-and-string-swing); the start has only \\( L_a \\), the end only \\( L_b \\)).
 - **Cost**: \\( \sum C_k \\) over the structures \\( + \sum (C_{span} + p\\,\ell) \\) over the spans, with \\( \ell \\) the wire length of a span and \\( p \\) the price per metre of all its wires.
 
 ![Structure j between its back span L_b and its span ahead L_a: the wind span from mid-span to mid-span, the weight span from low point to low point](../images/theory/wind-weight-span.svg)
 
-*The wind span and the weight span of a structure, with the low points \\( x_b \\) and \\( x_a \\) measured from each span's back structure (schematic).*
+*The wind span and the weight span of a structure, with the low points \\( x_b \\) and \\( x_a \\) measured from each span's back structure (schematic; the weight span is measured along the wire between them).*
 
 ## The wire and the clearance
 
@@ -129,8 +129,9 @@ spans, which the spotting chooses. A run therefore goes in **rounds**:
 3. If it keeps them all, it is a valid proposal; the cheapest valid one
    of the rounds is given. If the \\( C_k \\) did not change, the rounds
    stop; otherwise the next round spots with the new ones.
-4. If it breaks one, the next round is stricter: each case's smaller
-   \\( C_k \\) of the two (more sag) and larger uplift parameter.
+4. If it breaks one, the next round is stricter: the cases of both
+   tensions checked (the smaller \\( C_k \\) of the two governs the
+   clearance; the weight spans and swings are checked at both).
 5. At most 4 rounds, or until a stricter round finds nothing.
 
 When no round's placement keeps every limit with its own tensions, the
@@ -153,29 +154,15 @@ resultant load). *Exact:* the swung plane's vertical part.
 
 ## Uplift
 
-A structure is **pulled up** when its weight span (from the low point of
-its back span to the low point of the span ahead, [The
-problem](#the-problem)) is below 0: its wires pull it upwards. With
-**Uplift** ticked (the default; `--no-uplift` turns it off), no structure
-with a suspension string may have a weight span below 0 in the design
-condition or any case checked. The dynamic programme keeps each state's
-low point in the uplift condition too, beside the design condition's.
-
-**The coldest case governs.** Between the same two points, a catenary with
-a larger parameter has its low point farther from the middle. The low
-point is pulled toward the lower structure, so the weight span of a
-structure in a hollow shrinks. The condition with the largest
-
-\\[ C^{up}_k = \max_i \frac{H_k}{v_{k,i}} \\]
-
-governs, with \\( v_{k,i} \\) the **vertical** load per metre only (the
-weight and the ice). This is normally the coldest case: the highest
-tension without ice.
-
-**Conservative — the wind left out of uplift.** A case with wind is taken
-with its vertical load only: a larger parameter than with the resultant,
-the low points shifted more, a smaller weight span. *Exact:* the swung
-wire's vertical part.
+A structure is **pulled up** when its weight span ([Allowable spans and
+string swing](#allowable-spans-and-string-swing)) is below 0: its wires
+pull it upwards. With **Uplift** ticked (the default; `--no-uplift` turns
+it off), no structure with a suspension string may have a weight span below
+0 in the design condition or any case checked. Each condition's weight
+span is computed as it is (decided 2026-12-13, below), so the condition
+that pulls hardest is found, not assumed: normally the coldest case, the
+highest tension without ice, whose larger parameter \\( H_k/w_k \\) pulls
+the low points of the spans beside a structure in a hollow farther away.
 
 **NOT ON THE SAFE SIDE unless the line's coldest case is checked.**
 *Left out:* every weather case not chosen — uplift is checked in the design
@@ -193,9 +180,100 @@ uplift of a strain structure is a structure load, not a string that lifts
 off. **Said** in the notes (*uplift checked: … dead-ends are not checked
 …*). Check the saved line's structure loads.
 
-The allowable weight spans of the types (Method 1, [The
-problem](#the-problem)) are checked in the design condition, as before. A
-type's own least weight span (`min_weight_span`) is checked there too.
+## Allowable spans and string swing
+
+**Decision (2026-12-13):** "Unless it's very critical go ahead with
+recommendations" (the standing go-ahead of 2026-12-06) — part 1's question
+(c) taken as recommended: the types' allowable wind and weight spans
+checked in **every condition** of the run (the most unfavourable), not in
+the design condition only; with them the **swing limits** of the types'
+suspension strings, where given (roadmap O33 part 2).
+
+**The weight span** is the structure checks' (Method 1, [Structure
+usage](../user-guide/loads.md#structure-usage-capacity-checks)): the wire's vertical load at the
+structure over its vertical load per metre \\( w_v \\). Take a wire of
+horizontal tension \\( H \\) along the line under a load \\( w \\) per
+metre of its length — \\( w_v \\) down, \\( w_h \\) across the line (the
+wind). Its equilibrium, with \\( x \\) along the line,
+
+\\[ H y'' = w_h \, s', \qquad H z'' = w_v \, s', \\]
+
+gives \\( y' = (w_h/w_v)(z' - h/l) \\) between two points at the same
+\\( y \\): the wire lies in the plane through its chord that holds its load,
+swung by \\( \varphi \\) with \\( \cos\varphi = w_v/w \\). In that plane it is
+a catenary of parameter \\( C' = H L'/(l\,w) \\) over a span
+\\( L' = \sqrt{l^2 + h^2 \sin^2\varphi} \\) with a rise
+\\( h \cos\varphi \\) (\\( l \\) the horizontal span, \\( h \\) the rise of
+its far end), its low point at
+
+\\[ u_0 = \frac{L'}{2} - C' \operatorname{asinh} \frac{h\cos\varphi}{2C' \sinh(L'/2C')} \\]
+
+from the back structure. The vertical load at each end, over
+\\( w_v \\), is then exact:
+
+\\[ g_{back} = C' \sinh\frac{u_0}{C'} - \frac{H}{w_v}\frac{h \sin^2\varphi}{l}, \qquad g_{ahead} = C' \sinh\frac{L' - u_0}{C'} + \frac{H}{w_v}\frac{h \sin^2\varphi}{l}. \\]
+
+They add up to the wire's length; in still air they are its lengths from
+the ends to the low point. A structure's weight span is its back span's
+\\( g_{ahead} \\) plus its span ahead's \\( g_{back} \\), in each condition
+at its own \\( H_k \\), \\( w_{v,k} \\) and \\( w_{h,k} \\). Before this part
+the design condition's weight span was taken as the horizontal distance
+between the low points: a little shorter than the wire between them,
+which is what loads the structure. *Exact* now, for one catenary between
+the two lowest wire points (the strings' swing and the spans' own
+tensions are the saved line's, [Several weather
+cases](#several-weather-cases)).
+
+**Checked in every condition**: the wind span (the same in each) against
+the allowable one; the largest weight span against the allowable one and
+the smallest against the type's own least weight span
+(`min_weight_span`), and against 0 for uplift. The dynamic programme keeps,
+for every state, its back span's part of the weight span in each condition
+(\\( M \\) values, one per condition), so every structure's weight span in
+every condition is exact for the chain it is reached by ([Dynamic
+programming](#dynamic-programming)). The results give each structure's
+largest and smallest weight span and their conditions.
+
+**String swing.** A suspension string hangs where the loads at its wire
+point balance. Across the line: the wire's wind on the wind span
+\\( a \\), the pull of a line angle \\( \theta \\) of the two spans
+\\( 2H\sin(\theta/2) \\) and half the string's own wind \\( pA/2 \\)
+(pressure \\( p \\), its wind area \\( A \\)); down: the wire's vertical
+load on the weight span \\( g \\) and half the string's weight
+\\( G/2 \\) — as the line's solve loads a string (half its wind and weight
+at its wire point):
+
+\\[ \tan\psi = \frac{w_h a + 2H\sin(\theta/2) + pA/2}{w_v g + G/2}. \\]
+
+A weight span below \\( -G/(2w_v) \\) gives a swing beyond 90° (the string
+pushed up). Each string hanging alone at its wire point — not a strain
+string, a post, or one of two strings to one clamp (a V-string does not
+swing) — is checked against **its own swing limit**, else its
+insulator's: the smaller of `max_swing` and `max_swing_across` (the swing
+across the line is the whole swing here). A type whose suspension strings
+give no limit is not checked, **said** in the notes (*type: n suspension
+string(s) without a swing limit … not checked*).
+
+**Conservative — the wind and the angle added.** The wind is taken from
+the outside of a line angle, its push added to the angle's pull, and on
+the whole wind span (at an angle the wind across the bisector is smaller
+by \\( \cos(\theta/2) \\)). *Exact:* the wind's direction in the case.
+
+**NOT ON THE SAFE SIDE — the swing along the line and the other wires'
+strings.** *Left out:* the swing along the line, and the strings of wires
+other than the spotted one. *Why it can be unsafe:* in the saved line the
+spans' tensions differ, which swings a string along the line too (its
+whole swing larger than across alone), and an earth wire's strings swing
+by its own loads. *What makes it safe:* the saved line checked with the
+[string checks](../user-guide/string-checks.md) and the strings' swing
+limits. **Said** in the notes whenever a swing is checked (*NOT ON THE SAFE
+SIDE: the strings' swing is checked across the line only …*).
+
+**Said** in every run: the allowable spans and swings are checked in the
+design condition and the cases chosen only (*the structures' allowable
+wind and weight spans and their strings' swing limits are checked in the
+design condition and in every case chosen …*): check the saved line's
+structures in all its load cases.
 
 ## Obstacles in plan
 
@@ -379,6 +457,21 @@ the saved line checked with the [vertical clearances](../user-guide/vertical-cle
 in all its weather cases before going on: that check, not the spotting, is
 the clearance of the line.
 
+## Pinned structures
+
+**Decision (2026-12-13):** "Unless it's very critical go ahead with
+recommendations" — roadmap O33's "required structures and positions": the
+user pins stations (Spot structures' *Pinned structures*, `ohl spot --pin
+STATION[:TYPE]`), each kept like an alignment point: a **required
+station** ([The problem](#the-problem)) no span passes over, where only the
+candidates of the pinned type (any of its priced extensions) may stand, or
+any candidate that may turn the angle there. A pin at an alignment point
+takes its angle. The dynamic programme is unchanged: the pinned station's
+states hold only the candidates allowed there, and `evaluate` refuses a
+placement without a structure at a pin or with another type there. The
+proposal is then the least-cost placement **with** the pins — never cheaper
+than the free one; the notes list the pins kept.
+
 ## Dynamic programming
 
 The state is \\( (j, l, i) \\): a structure of candidate \\( l \\) at station \\( j \\) whose back span starts at station \\( i \\). Its value \\( V(j, l, i) \\) is the least cost of a chain of structures from the start to it:
@@ -387,7 +480,7 @@ The state is \\( (j, l, i) \\): a structure of candidate \\( l \\) at station \\
 
 over the candidates \\( k \\) at \\( i \\) and the back stations \\( h \\) of \\( i \\), for feasible spans only, and where the structure \\( (i, k) \\) keeps its wind span \\( (s_i - s_h + s_j - s_i)/2 \\) and weight span. The answer is the least \\( V(N-1, l, i) \\) whose end structure keeps its own limits; the placement follows back from it.
 
-Keeping the back station in the state makes every wind span exact. The weight span at \\( i \\) also needs the low point of the back span \\( h \to i \\), which depends on the candidate at \\( h \\): the state keeps the low point of its cheapest way in. A placement that is only feasible through a dearer structure at \\( h \\) (whose different height shifts the low point just enough) can therefore be missed. This is rare — extensions of one type move the low point little — and the tests compare the result with an exhaustive search on small hilly profiles.
+Keeping the back station in the state makes every wind span exact. The weight span at \\( i \\) also needs the back span \\( h \to i \\)'s part of it in every condition, which depends on the candidate at \\( h \\): the state keeps those parts for its cheapest way in. A placement that is only feasible through a dearer structure at \\( h \\) (whose different height shifts the low point just enough) can therefore be missed. This is rare — extensions of one type move the low point little — and the tests compare the result with an exhaustive search on small hilly profiles.
 
 **Simplification:** that low point. It costs only optimality: the placement found keeps every limit with the low points of its own structures; a cheaper one may exist. Exact: the candidate at the back station in the state too (\\( K \\) times the states).
 
@@ -395,7 +488,7 @@ Keeping the back station in the state makes every wind span exact. The weight sp
 
 With \\( N \\) stations, \\( K \\) candidates and \\( R \\) stations within the longest span of each other:
 
-- states: \\( N K R \\), memory \\( O(N K R) \\);
+- states: \\( N K R \\), memory \\( O(N K R M) \\) with \\( M \\) conditions (each state keeps its back span's part of the weight span in each);
 - span checks: \\( N K^2 R \\), each walking the profile points of the span;
 - transitions: \\( O(N K^2 R^2) \\).
 
@@ -403,9 +496,12 @@ A 5 km route at 20 m steps with four candidates takes about 0.15 s in a debug bu
 
 ## Validation
 
+- Pinned structures: a pinned station with a type gets that type, a placement without it or with another type is refused, two pins at one station are refused (`pinned_structures_are_kept`); on the example's route a pin with a type between the alignment points and one at the alignment point (keeping its angle), a pin outside the route and one of a type that is no candidate refused with their stations (`pins_on_the_synthetic_route`).
 - Exhaustive search: on six rough profiles (seven inner stations, three candidates with wind, weight and uplift limits), every placement is evaluated and the least cost compared with the dynamic programme's (`ohl-spotting` tests).
 - Level ground (`benchmarks/spotting/flat.toml`, reference by hand in `reference_spotting.py`): the longest span keeping the clearance is \\( L_{max} = 2C \operatorname{acosh}(1 + (h - c)/C) \\), the optimum is the fewest spans of the longest grid length.
 - A hill under a span: the optimum takes a taller extension (or, without one, an extra structure).
 - Several conditions: a case that sags more gives the placement of the design condition with its parameter, and is named as governing; one that sags less changes nothing (`the_case_of_the_largest_sag_governs_the_clearance`). Exhaustive search as above with a case of more sag and an uplift case (`matches_exhaustive_search_with_cases_and_uplift`).
 - Uplift: a suspension structure in a hollow between two hills, pulled up in a cold case, is refused by `evaluate` and not placed by the dynamic programme (`uplift_keeps_suspension_structures_out_of_hollows`).
+- Weight spans: in still air the parts are the arc lengths to the low point of the catenary the sag-tension crate solves, and they add up to the wire's length; with wind they match the wire integrated as a space curve (shooting on its end slopes) within 0.05 m (`spans::tests`). A hilltop structure within its type's 2 000 m in the design condition (1 605 m) but not in a tight cold case (2 404 m) is refused and not placed (`allowable_weight_spans_are_kept_in_every_condition`).
+- String swing: the plain pendulum by hand, with a line angle's pull, and beyond 90° when pushed up (`spans::tests::swing_of_a_string`); a suspension structure in a hollow swinging beyond 45° in a wind case is refused and not placed, on level ground the same wind gives the pendulum's angle (`string_swing_limits_are_kept_in_the_wind`); exhaustive search with a wind case and swing limits (`matches_exhaustive_search_with_cases_and_uplift`); the example's main route with swing limits on its suspension type in a wind case (`string_swings_from_the_types_on_the_synthetic_route`).
 - The example's main route with an iced, a cold and a 120 °C case and uplift: the proposal kept with its own spans' tensions (checked again), the hot case governing the clearance and the cold one the uplift, and the saved line solved in the ice and at 120 °C within 1.5 m of the clearance over the surface (its wires run 6 m aside of the centreline) (`several_weather_cases_on_the_synthetic_route`).

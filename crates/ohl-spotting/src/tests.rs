@@ -41,6 +41,7 @@ fn candidate(
         cost,
         dead_end: id.starts_with("DE"),
         capacity: cap,
+        swings: Vec::new(),
     }
 }
 
@@ -58,6 +59,8 @@ fn flat(length: f64, candidates: Vec<Candidate>) -> Problem {
         clearance: 5.0,
         horizontal_tension: 21_000.0,
         weight: 15.0,
+        design_cos: 1.0,
+        wind_pressure: 0.0,
         cases: Vec::new(),
         uplift: false,
         obstacles: Default::default(),
@@ -149,6 +152,8 @@ fn angle_points_and_forbidden_zones() {
     p.required = vec![RequiredPoint {
         station: 530.0,
         angle_deg: 20.0,
+        only: Vec::new(),
+        pinned: false,
     }];
     p.forbidden = vec![[750.0, 900.0]];
     let r = spot(&p, &default_budget()).unwrap();
@@ -241,6 +246,8 @@ fn matches_exhaustive_search_on_hilly_ground() {
             clearance: 6.0,
             horizontal_tension: 18_000.0,
             weight: 15.0,
+            design_cos: 1.0,
+            wind_pressure: 0.0,
             cases: Vec::new(),
             uplift: false,
             obstacles: Default::default(),
@@ -291,6 +298,8 @@ fn timing_of_a_long_route() {
     let p = Problem {
         ground,
         required: vec![RequiredPoint {
+            only: Vec::new(),
+            pinned: false,
             station: 2510.0,
             angle_deg: 12.0,
         }],
@@ -325,6 +334,8 @@ fn timing_of_a_long_route() {
         clearance: 7.0,
         horizontal_tension: 25_000.0,
         weight: 16.0,
+        design_cos: 1.0,
+        wind_pressure: 0.0,
         cases: Vec::new(),
         uplift: false,
         obstacles: Default::default(),
@@ -347,19 +358,22 @@ fn timing_of_a_long_route() {
         .collect();
     p.evaluate(&placement).unwrap();
     // With a case of more sag, a cold case and uplift (roadmap O33): the
-    // same span checks, two more catenaries each (the design condition's
-    // and the uplift condition's).
+    // same span checks, the weight-span parts of three conditions each.
     let mut cases = p.clone();
     cases.cases = vec![
         CheckCase {
             name: "hot".into(),
             parameter: 1400.0,
-            uplift_parameter: 1400.0,
+            vertical_parameter: 1400.0,
+            vertical_load: 15.0,
+            wind_pressure: 0.0,
         },
         CheckCase {
             name: "cold".into(),
             parameter: 2200.0,
-            uplift_parameter: 2600.0,
+            vertical_parameter: 2600.0,
+            vertical_load: 15.0,
+            wind_pressure: 500.0,
         },
     ];
     cases.uplift = true;
@@ -468,6 +482,7 @@ fn spots_the_synthetic_main_route() {
         conductors: None,
         cases: Vec::new(),
         uplift: false,
+        pinned: Vec::new(),
     };
     let mut rp = route::route_problem(
         &line,
@@ -576,6 +591,7 @@ fn an_iced_design_condition_is_spotted_with_its_ice() {
         conductors: None,
         cases: Vec::new(),
         uplift: false,
+        pinned: Vec::new(),
     };
     let problem = |o: &route::RouteOptions| {
         route::route_problem(&line, &terrain, &types, &insulators, &cables, &cost, o)
@@ -638,11 +654,28 @@ fn an_iced_design_condition_is_spotted_with_its_ice() {
     }
 }
 
-fn case(name: &str, parameter: f64, uplift_parameter: f64) -> CheckCase {
+/// A case by its catenary parameters, the wire's vertical load 15 N/m,
+/// no wind on the strings (with `vertical_parameter` above `parameter`
+/// the wire is swung: `cos = parameter / vertical_parameter`).
+fn case(name: &str, parameter: f64, vertical_parameter: f64) -> CheckCase {
     CheckCase {
         name: name.into(),
         parameter,
-        uplift_parameter,
+        vertical_parameter,
+        vertical_load: 15.0,
+        wind_pressure: 0.0,
+    }
+}
+
+/// A case of horizontal tension `h` (N), vertical load `wv` and wind
+/// `wh` on the wire (N/m) and wind pressure `pressure` (Pa).
+fn wind_case(name: &str, h: f64, wv: f64, wh: f64, pressure: f64) -> CheckCase {
+    CheckCase {
+        name: name.into(),
+        parameter: h / wv.hypot(wh),
+        vertical_parameter: h / wv,
+        vertical_load: wv,
+        wind_pressure: pressure,
     }
 }
 
@@ -659,7 +692,7 @@ fn the_case_of_the_largest_sag_governs_the_clearance() {
     let base = flat(2000.0, cands);
     let alone = spot(&base, &default_budget()).unwrap();
     assert_eq!(alone.clearance_condition, Condition::Design);
-    assert_eq!(alone.uplift, None);
+    assert!(!alone.uplift);
     // A case sagging less (a larger parameter): the same placement.
     let mut less = base.clone();
     less.cases = vec![case("cold", 2000.0, 2000.0)];
@@ -746,28 +779,35 @@ fn uplift_keeps_suspension_structures_out_of_hollows() {
     ];
     p.max_span = 400.0;
     p.step = 100.0;
-    p.cases = vec![case("cold", 1400.0, 6000.0)];
+    p.cases = vec![case("cold", 6000.0, 6000.0)];
     let placement = [(0.0, 0), (300.0, 1), (600.0, 1), (900.0, 1), (1200.0, 0)];
     let free = p.evaluate(&placement).unwrap();
-    assert!(free.structures[2].uplift_span.is_none());
+    assert!(!free.uplift && free.structures[2].weight_smallest.0 < 0.0);
     p.uplift = true;
     let e = p.evaluate(&placement).unwrap_err();
     assert!(e.contains("600.0 m") && e.contains("pulled up"), "{e}");
     let r = spot(&p, &default_budget()).unwrap();
-    assert_eq!(r.uplift, Some(Condition::Case(0)));
+    assert!(r.uplift);
     for s in &r.structures {
-        let up = s.uplift_span.unwrap();
+        let up = s.weight_smallest.0;
         assert!(up >= -1e-9 || p.candidates[s.candidate].dead_end, "{r:?}");
     }
     // A dead-end may stand in the hollow, pulled up.
     let mut de = placement;
     de[2].1 = 0;
     let r = p.evaluate(&de).unwrap();
-    assert!(r.structures[2].uplift_span.unwrap() < 0.0);
+    assert!(r.structures[2].weight_smallest.0 < 0.0);
 }
 
-/// The dynamic programme with a case of more sag and an uplift case
-/// against every placement, as `matches_exhaustive_search_on_hilly_ground`.
+/// A suspension string of limit 45° (600 N, 0.15 m²) on a candidate.
+fn swung(mut c: Candidate) -> Candidate {
+    c.swings = vec![StringSwing::new(45.0, 600.0, 0.15)];
+    c
+}
+
+/// The dynamic programme with a case of more sag, a cold case, a wind case
+/// with the strings' swing limits and uplift against every placement, as
+/// `matches_exhaustive_search_on_hilly_ground`.
 #[test]
 fn matches_exhaustive_search_with_cases_and_uplift() {
     for seed in 0..6u64 {
@@ -789,14 +829,20 @@ fn matches_exhaustive_search_with_cases_and_uplift() {
             forbidden: Vec::new(),
             candidates: vec![
                 candidate("DE", None, 20.0, 10.0, None),
-                candidate("TAN", None, 18.0, 4.0, Some(limits(260.0, 380.0, None))),
-                candidate(
+                swung(candidate(
+                    "TAN",
+                    None,
+                    18.0,
+                    4.0,
+                    Some(limits(260.0, 380.0, None)),
+                )),
+                swung(candidate(
                     "TAN",
                     Some("+5"),
                     23.0,
                     5.5,
                     Some(limits(250.0, 360.0, None)),
-                ),
+                )),
             ],
             step: 75.0,
             max_span: 320.0,
@@ -804,7 +850,13 @@ fn matches_exhaustive_search_with_cases_and_uplift() {
             clearance: 6.0,
             horizontal_tension: 18_000.0,
             weight: 15.0,
-            cases: vec![case("hot", 1000.0, 1000.0), case("cold", 1500.0, 4000.0)],
+            design_cos: 1.0,
+            wind_pressure: 0.0,
+            cases: vec![
+                case("hot", 1000.0, 1000.0),
+                case("cold", 4000.0, 4000.0),
+                wind_case("wind", 15_000.0, 15.0, 9.0, 600.0),
+            ],
             uplift: true,
             obstacles: Default::default(),
             span_cost: 1.0,
@@ -892,6 +944,7 @@ fn several_weather_cases_on_the_synthetic_route() {
         min_span: 50.0,
         forbidden: Vec::new(),
         conductors: None,
+        pinned: Vec::new(),
     };
     let mut rp = route::route_problem(
         &line,
@@ -921,7 +974,14 @@ fn several_weather_cases_on_the_synthetic_route() {
     // 120 °C sags most here (20 mm of ice at -5 °C less than 80 °C), the
     // cold case lifts most.
     assert_eq!(rp.condition_name(r.clearance_condition), "hot", "{text}");
-    assert_eq!(rp.condition_name(r.uplift.unwrap()), "cold", "{text}");
+    let least = r
+        .structures
+        .iter()
+        .filter(|p| !rp.problem.candidates[p.candidate].dead_end)
+        .min_by(|a, b| a.weight_smallest.0.total_cmp(&b.weight_smallest.0))
+        .unwrap();
+    assert_eq!(rp.condition_name(least.weight_smallest.1), "cold", "{text}");
+    assert!(text.contains("uplift checked in every condition"), "{text}");
     let placement: Vec<(f64, usize)> = r
         .structures
         .iter()
@@ -1032,6 +1092,7 @@ cases = ["glaze ice"]
         min_span: 0.0,
         forbidden: Vec::new(),
         conductors: None,
+        pinned: Vec::new(),
     };
     let limit = Duration::from_secs(60);
     let mut rp = route::route_problem(
@@ -1109,5 +1170,364 @@ cases = ["glaze ice"]
         "{} vs {}",
         r.total,
         plain.total
+    );
+}
+
+/// The types' allowable weight spans in every condition (roadmap O33 part
+/// 2, question c): on a hilltop the weight span is largest in the tight
+/// cold case (2 404 m here against 1 605 m in the design condition), so a
+/// limit of 2 000 m kept in the design condition is broken there; the
+/// proposal keeps it in both.
+#[test]
+fn allowable_weight_spans_are_kept_in_every_condition() {
+    let mut p = flat(
+        1200.0,
+        vec![
+            candidate("DE", None, 20.0, 50.0, None),
+            candidate("TAN", None, 20.0, 10.0, Some(limits(1000.0, 2000.0, None))),
+        ],
+    );
+    p.ground = vec![[0.0, 100.0], [600.0, 160.0], [1200.0, 100.0]];
+    p.horizontal_tension = 75_000.0;
+    p.step = 100.0;
+    let placement = [(0.0, 0), (600.0, 1), (1200.0, 0)];
+    let design = p.evaluate(&placement).unwrap();
+    let w = design.structures[1].weight_span;
+    assert!((w - 1604.9).abs() < 0.5, "{w}");
+    p.cases = vec![case("cold", 9000.0, 9000.0)];
+    let e = p.evaluate(&placement).unwrap_err();
+    assert!(
+        e.contains("600.0 m") && e.contains("in cold over the 2000.0 m"),
+        "{e}"
+    );
+    let r = spot(&p, &default_budget()).unwrap();
+    for s in &r.structures {
+        assert!(s.weight_largest.0 <= 2000.0 + 1e-9, "{r:?}");
+        assert!(s.weight_largest.0 >= s.weight_span - 1e-9);
+    }
+    assert_ne!(stations(&r), [0.0, 600.0, 1200.0]);
+}
+
+/// The strings' swing limits in a wind case (roadmap O33 part 2): a
+/// suspension structure in a hollow carries little weight against the
+/// wind on its spans and swings beyond its 45°; on flat ground it does
+/// not. The proposal keeps every swing within the limit, and says the
+/// largest.
+#[test]
+fn string_swing_limits_are_kept_in_the_wind() {
+    let mut p = flat(
+        1200.0,
+        vec![
+            candidate("DE", None, 20.0, 50.0, None),
+            swung(candidate("TAN", None, 20.0, 10.0, None)),
+        ],
+    );
+    p.ground = vec![
+        [0.0, 100.0],
+        [300.0, 160.0],
+        [600.0, 140.0],
+        [900.0, 160.0],
+        [1200.0, 100.0],
+    ];
+    p.step = 100.0;
+    p.max_span = 400.0;
+    let placement = [(0.0, 0), (300.0, 1), (600.0, 1), (900.0, 1), (1200.0, 0)];
+    // Still air on a straight line: no swing.
+    let still = p.evaluate(&placement).unwrap();
+    assert!(still.structures[2].swing.unwrap().angle_deg.abs() < 1e-9);
+    p.cases = vec![wind_case("wind", 21_000.0, 15.0, 12.0, 700.0)];
+    let e = p.evaluate(&placement).unwrap_err();
+    assert!(
+        e.contains("600.0 m") && e.contains("in wind, over its 45.0°"),
+        "{e}"
+    );
+    let r = spot(&p, &default_budget()).unwrap();
+    for s in &r.structures {
+        if let Some(sw) = s.swing {
+            assert!(sw.angle_deg <= 45.0 + 1e-9, "{r:?}");
+            assert_eq!(sw.condition, Condition::Case(0));
+        }
+    }
+    // On flat ground the same wind keeps every string within 45°.
+    let mut level = p.clone();
+    level.ground = vec![[0.0, 100.0], [1200.0, 100.0]];
+    let r = level
+        .evaluate(&[(0.0, 0), (300.0, 1), (600.0, 1), (900.0, 1), (1200.0, 0)])
+        .unwrap();
+    let sw = r.structures[2].swing.unwrap();
+    // tan ψ = (12·300 + 0.5·700·0.15) / (15·g + 300), g the weight span.
+    let g = r.structures[2].weight_largest.0;
+    let expected = (12.0_f64 * 300.0 + 52.5)
+        .atan2(15.0 * g + 300.0)
+        .to_degrees();
+    assert!((sw.angle_deg - expected).abs() < 1e-9, "{sw:?} {expected}");
+}
+
+/// The synthetic main route with swing limits on the suspension type's
+/// strings and a wind case: the candidate takes them from its type, the
+/// proposal keeps them (checked again with its own spans' tensions), the
+/// results say the largest swing and the notes say the swing is checked
+/// across the line only; a type's strings without a limit are said.
+#[test]
+fn string_swings_from_the_types_on_the_synthetic_route() {
+    use ohl_core::units::{Angle, Stress, Temperature};
+    let (line, terrain, types, insulators, cables, cost) = synthetic_example();
+    let mut limited = ohl_structures::StructureLibrary::default();
+    for t in types.iter() {
+        let mut t = t.clone();
+        if t.id == "type-03" {
+            for st in t.strings.iter_mut().filter(|x| !x.strain) {
+                st.max_swing_across = Some(Angle::from_degrees(66.0));
+                st.wind_area = Some(ohl_core::units::Area::from_si(0.3));
+            }
+        }
+        let path = types.path(&t.id).unwrap().to_path_buf();
+        limited.insert(&path, t).unwrap();
+    }
+    let (swings, unlimited) =
+        route::string_swings(limited.get("type-03").unwrap(), None, &insulators).unwrap();
+    assert_eq!(unlimited, 0);
+    assert_eq!(swings, vec![StringSwing::new(66.0, 900.0, 0.3)]);
+    let mut wind = ohl_weather::WeatherCase::still("wind", Temperature::from_celsius(10.0));
+    wind.wind_pressure = Stress::from_si(400.0);
+    let options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: vec![wind],
+        uplift: true,
+        clearance: 7.0,
+        step: 20.0,
+        max_span: Some(450.0),
+        min_span: 50.0,
+        forbidden: Vec::new(),
+        conductors: None,
+        pinned: Vec::new(),
+    };
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &limited,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    assert!(rp.problem.candidates.iter().any(|c| !c.swings.is_empty()));
+    assert!(rp.notes.iter().any(|n| n == route::SWING_NOTE));
+    assert!(rp.notes.iter().any(|n| n == route::SPANS_NOTE));
+    let run = route::spot_route(
+        &mut rp,
+        &cables,
+        &options,
+        std::time::Duration::from_secs(300),
+        None,
+    )
+    .unwrap();
+    assert!(run.kept);
+    let r = &run.result;
+    let placement: Vec<(f64, usize)> = r
+        .structures
+        .iter()
+        .map(|p| (p.station, p.candidate))
+        .collect();
+    rp.problem.evaluate(&placement).unwrap();
+    for s in &r.structures {
+        if let Some(sw) = s.swing {
+            assert!(sw.angle_deg <= 66.0 + 1e-9);
+        }
+    }
+    // The limit is met somewhere (the angle point at 640 m: 64.9° without
+    // it), not far from the largest.
+    let largest = r
+        .structures
+        .iter()
+        .filter_map(|s| s.swing)
+        .map(|s| s.angle_deg)
+        .fold(0.0, f64::max);
+    assert!(largest > 55.0, "{largest}");
+    let text = route::report(&rp, r, &cost.currency);
+    assert!(
+        text.contains("string swing across the line checked"),
+        "{text}"
+    );
+    // Without the limits the type's strings are said not checked.
+    let rp0 = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    assert!(
+        rp0.notes
+            .iter()
+            .any(|n| n.starts_with("type-03: 2 suspension string(s) without a swing limit")),
+        "{:?}",
+        rp0.notes
+    );
+}
+
+/// Structures the user pins (roadmap O33 part 2): a pinned station gets a
+/// structure, of the type pinned when one is given (at an extra cost
+/// against the free optimum); a placement without it, or with another
+/// type there, is refused; two pins at one station are refused.
+#[test]
+fn pinned_structures_are_kept() {
+    let mut p = flat(
+        2000.0,
+        vec![
+            candidate("DE", None, 20.0, 10.0, None),
+            candidate("TAN", None, 20.0, 4.0, None),
+            candidate("TAN2", None, 21.0, 6.0, None),
+        ],
+    );
+    let free = spot(&p, &default_budget()).unwrap();
+    assert!(!stations(&free).contains(&650.0));
+    p.required = vec![RequiredPoint {
+        station: 650.0,
+        angle_deg: 0.0,
+        only: vec![2],
+        pinned: true,
+    }];
+    let r = spot(&p, &default_budget()).unwrap();
+    let at = r.structures.iter().find(|s| s.station == 650.0).unwrap();
+    assert_eq!(at.candidate, 2);
+    assert!(r.total >= free.total - 1e-9);
+    let placement: Vec<(f64, usize)> = r
+        .structures
+        .iter()
+        .map(|s| (s.station, s.candidate))
+        .collect();
+    p.evaluate(&placement).unwrap();
+    let mut other = placement.clone();
+    let k = other.iter().position(|x| x.0 == 650.0).unwrap();
+    other[k].1 = 1;
+    let e = p.evaluate(&other).unwrap_err();
+    assert!(e.contains("not the type pinned there"), "{e}");
+    let without: Vec<(f64, usize)> = placement.iter().copied().filter(|x| x.0 != 650.0).collect();
+    assert!(p.evaluate(&without).is_err());
+    p.required.push(p.required[0].clone());
+    assert!(matches!(
+        spot(&p, &default_budget()),
+        Err(SpotError::Invalid(_))
+    ));
+}
+
+/// Pins on the synthetic main route: one with a type between the
+/// alignment points, one without a type at the alignment point (it keeps
+/// the point's angle); a pin outside the route or of a type that is no
+/// candidate is refused with its station.
+#[test]
+fn pins_on_the_synthetic_route() {
+    let (line, terrain, types, insulators, cables, cost) = synthetic_example();
+    let mut options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 20_000.0,
+        temperature: 80.0,
+        weather: None,
+        cases: Vec::new(),
+        uplift: true,
+        clearance: 7.0,
+        step: 10.0,
+        max_span: Some(450.0),
+        min_span: 0.0,
+        forbidden: Vec::new(),
+        conductors: None,
+        pinned: Vec::new(),
+    };
+    let rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    let angle = rp.problem.required[0].clone();
+    options.pinned = vec![
+        route::Pin {
+            station: 200.0,
+            structure_type: Some("type-03".into()),
+        },
+        route::Pin {
+            station: angle.station,
+            structure_type: None,
+        },
+    ];
+    let mut rp = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap();
+    assert_eq!(rp.problem.required.len(), 2);
+    assert_eq!(rp.problem.required[1].angle_deg, angle.angle_deg);
+    assert!(rp.problem.required.iter().all(|r| r.pinned));
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.starts_with("structures pinned and kept"))
+    );
+    let run = route::spot_route(
+        &mut rp,
+        &cables,
+        &options,
+        std::time::Duration::from_secs(300),
+        None,
+    )
+    .unwrap();
+    let at = run
+        .result
+        .structures
+        .iter()
+        .find(|s| (s.station - 200.0).abs() < 1e-6)
+        .unwrap();
+    assert_eq!(
+        rp.problem.candidates[at.candidate].structure_type,
+        "type-03"
+    );
+    options.pinned[0].station = 5000.0;
+    let e = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap_err();
+    assert!(e.contains("inside the route only"), "{e}");
+    options.pinned[0] = route::Pin {
+        station: 200.0,
+        structure_type: Some("no-such-type".into()),
+    };
+    let e = route::route_problem(
+        &line,
+        &terrain,
+        &types,
+        &insulators,
+        &cables,
+        &cost,
+        &options,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("200.0 m: type no-such-type is no candidate"),
+        "{e}"
     );
 }

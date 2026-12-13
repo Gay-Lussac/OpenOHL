@@ -354,6 +354,34 @@ const SHOTS: &[Shot] = &[
         },
     },
     Shot {
+        name: "spot-structures-pinned",
+        title: Some("Spot structures"),
+        project: surveyed_example,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.spot.open(&r.model);
+                r.spot.pins = vec![(200.0, Some("type-03".into()))];
+                let ctx = h.ctx.clone();
+                let r = h.state_mut().ready().unwrap();
+                r.spot.start(&r.model, &ctx);
+            }
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().spot.running() {
+                assert!(t0.elapsed().as_secs() < 300, "no proposal in 300 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let r = h.state_mut().ready().unwrap();
+            assert!(
+                matches!(&r.spot.result, Some(Ok((_, run, _)))
+                    if run.result.structures.iter().any(|s| (s.station - 200.0).abs() < 1e-6)),
+                "{:?}",
+                r.spot.result.as_ref().map(|x| x.as_ref().err())
+            );
+        },
+    },
+    Shot {
         name: "angles-around-structures",
         title: Some("Angles around structures"),
         project: typed_project,

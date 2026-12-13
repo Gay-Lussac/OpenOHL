@@ -1399,6 +1399,7 @@ impl Calculation for SpottingLevel {
             cost,
             dead_end,
             capacity: None,
+            swings: Vec::new(),
         };
         let problem = Problem {
             ground: vec![[0.0, 0.0], [length, 0.0]],
@@ -1414,6 +1415,8 @@ impl Calculation for SpottingLevel {
             clearance: quantity_input::<Length>(inputs, "clearance")?.si(),
             horizontal_tension: quantity_input::<Force>(inputs, "horizontal_tension")?.si(),
             weight: quantity_input::<ForcePerLength>(inputs, "weight")?.si(),
+            design_cos: 1.0,
+            wind_pressure: 0.0,
             cases: Vec::new(),
             uplift: false,
             obstacles: Default::default(),
