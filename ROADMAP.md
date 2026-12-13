@@ -1015,6 +1015,25 @@ four formats, 3 runs): 1.13 s without, 1.49 s with a title, notes and
 appendix page per route. Not in the Sheet preview; one title page per
 route.
 
+> **Open question (2026-12-13, part 4's questions):** answered: taken as
+> recommended under the standing go-ahead — **Decision (2026-12-06):**
+> "Unless it's very critical go ahead with recommendations": (1) a field
+> value given wins over empty project info — built in part 5 (below);
+> (2) one title page per route, a combined index over routes only if
+> asked; (3) the extra pages (0, 0.1, A1 …) in the Sheet preview's sheet
+> picker — part 5; (4) names and stations over a tall tower's outline
+> left as they are unless asked; (5) a plugin's own table stays an open
+> core question (below).
+
+*Status (2026-12-13), part 5: part 4's question 1 built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/sheet-templates.md#fields)): the fields
+the project's info fills (`project`, `line`, `date`, `cases`, `crs`,
+`height_datum`) take a value given for them (`--field`, a fields file,
+the sheet's values) where the project's info is empty — a command-line
+run on a line file no longer loses a `--fields` file's `project`; the
+project's info, where given, still wins.
+
 Still to build, in order (sizes as in the equivalence list):
 - **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
   detail inset** (L).

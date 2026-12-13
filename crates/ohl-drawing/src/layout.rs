@@ -3590,11 +3590,42 @@ fn sheet_values(
             text.insert(k.clone(), v.clone());
         }
     }
+    // The project's info where it is given; where it is empty, a value the
+    // user gave for the same field (fields file, the sheet's values) is
+    // kept (decided 2026-12-13: a given field value wins over empty project
+    // info), else the field's own fallback.
+    let given: std::collections::BTreeSet<String> = o
+        .fields
+        .values
+        .iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .map(|(k, _)| k.clone())
+        .chain(
+            o.fields
+                .per_sheet
+                .iter()
+                .filter(|(_, m)| m.get(&sl.number).is_some_and(|v| !v.trim().is_empty()))
+                .map(|(k, _)| k.clone()),
+        )
+        .collect();
+    let mut info = |k: &str, v: &str, fallback: &dyn Fn() -> String| {
+        if !v.trim().is_empty() {
+            text.insert(k.to_owned(), v.to_owned());
+        } else if !given.contains(k) {
+            text.insert(k.to_owned(), fallback());
+        }
+    };
+    info("project", &o.info.project, &String::new);
+    info("line", &o.info.line, &String::new);
+    info("date", &o.info.date, &crate::today);
+    info("cases", &o.info.cases, &String::new);
+    info("crs", &o.info.crs, &String::new);
+    info("height_datum", &o.info.height_datum, &|| {
+        crate::height_datum_of(&o.info.crs)
+    });
     let mut put = |k: &str, v: String| {
         text.insert(k.to_owned(), v);
     };
-    put("project", o.info.project.clone());
-    put("line", o.info.line.clone());
     put("route", d.route.clone());
     put("route_name", d.name.clone());
     put("heading", heading(d, o));
@@ -3618,24 +3649,6 @@ fn sheet_values(
     put("ends", end_names(d, sl));
     put("scales", scales_text(o));
     put("format", page.name.clone());
-    put(
-        "date",
-        if o.info.date.is_empty() {
-            crate::today()
-        } else {
-            o.info.date.clone()
-        },
-    );
-    put("cases", o.info.cases.clone());
-    put("crs", o.info.crs.clone());
-    put(
-        "height_datum",
-        if o.info.height_datum.trim().is_empty() {
-            crate::height_datum_of(&o.info.crs)
-        } else {
-            o.info.height_datum.clone()
-        },
-    );
     put("program", format!("OpenOHL {}", env!("CARGO_PKG_VERSION")));
     put("plan_kind", o.template.legend.label("plan_sheets", &[]));
     for (k, v) in [

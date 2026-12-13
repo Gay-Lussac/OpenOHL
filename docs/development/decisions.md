@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: a given field value over empty project info, O26 part 5)
+
+Part 4's questions answered under the standing go-ahead, **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) a field value given wins over empty project info —
+built (below); (2) one title page per route, a combined index over
+routes only if asked; (3) the extra pages (0, 0.1, A1 …) in the Sheet
+preview's sheet picker — built in this part; (4) names and stations over
+a tall tower's outline left as they are unless asked; (5) a plugin's own
+table stays an open core question.
+
+- **Which fields**: those the project's info fills — `project`, `line`,
+  `date`, `cases`, `crs`, `height_datum`. Where the project gives one,
+  the project's wins (it is the project's own, and the app's sheets keep
+  showing what the project says); where it is empty, a value given for
+  that field (`--field`, a fields file's values, a sheet's own value) is
+  used; with neither, the fallback as before (today's date, the
+  coordinate system's height datum, `[if_empty]` or "–").
+- **Why**: a command-line run on a line file has no project info, so a
+  `--fields` file's `project` was overwritten by the empty info and the
+  title page said "–" — the value the user gave was lost silently.
+
 ## 2026-12-13 (built: title, notes and appendix pages, O26 part 4)
 
 Roadmap O26 item 3 (first half), from **Decision (2026-11-10):** "To

@@ -403,6 +403,14 @@ with `--field KEY=VALUE` (`KEY@SHEET=VALUE` for one sheet) or `--fields FILE.tom
 | `required` | `true`, `false` | `false` | The export is refused while it is empty, naming the field, for the plans too. A draft copy of the template can untick it |
 | `per_sheet` | `true`, `false` | `false` | One value per sheet |
 
+**Project fields you give.** `project`, `line`, `date`, `cases`, `crs` and
+`height_datum` come from the project. Where the project leaves one empty (a line file
+drawn from the command line has no project at all), a value you give it with
+`--field`, `--fields` or the sheet's values is used: `--field project="Line 7"` fills
+`{project}` there. Where the project gives one, the project's wins. With neither, the
+field's own fallback as before (today's date, the coordinate system's height datum, or
+`[if_empty]`).
+
 **No empty gaps: `[if_empty]`.** A field that comes out empty is written as `[if_empty]`
 says: by field (`height_datum = "heights above the survey's datum"`) or `"*"` for
 every other. Without it: "unknown datum" (`height_datum`), "unknown coordinate system"
