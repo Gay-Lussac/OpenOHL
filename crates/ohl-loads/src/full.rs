@@ -233,6 +233,22 @@ impl FullProvider for FullCase {
                 on_feet.join(", ")
             ));
         }
+        // Legs chosen one by one on a type whose model cannot take them
+        // (decided 2026-12-13): never a silent equal-leg model.
+        for s in &self.shared.structures {
+            let legs = &s.placed.legs;
+            if self
+                .shared
+                .analyses
+                .legs_left_out(&s.t, s.placed.extension.as_deref(), legs)
+            {
+                out.push(format!(
+                    "{}: {}",
+                    s.placed.id,
+                    crate::analysis::legs_not_modelled(&s.t, legs)
+                ));
+            }
+        }
         out
     }
 }

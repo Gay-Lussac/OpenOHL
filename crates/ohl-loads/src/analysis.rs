@@ -168,8 +168,8 @@ fn legs_key(extension: Option<&str>, legs: &ohl_structures::LegChoice) -> String
 
 /// The note of a structure choosing its legs `legs` checked on a model
 /// with the legs as the type draws them.
-fn legs_not_modelled(t: &StructureType, legs: &ohl_structures::LegChoice) -> String {
-    let legs: Vec<String> = legs.iter().map(|(l, n)| format!("{l} {n}")).collect();
+pub(crate) fn legs_not_modelled(t: &StructureType, legs: &ohl_structures::LegChoice) -> String {
+    let legs: Vec<String> = legs.iter().map(|(l, n)| format!("leg {l} {n}")).collect();
     format!(
         "NOT ON THE SAFE SIDE: the legs chosen one by one ({}) are not in the model of \
          type {} ({}): it is solved with its legs as the type draws them. Left out: the \
@@ -491,7 +491,8 @@ impl Analyses {
 
     /// Whether a structure choosing legs `legs` is solved on a model
     /// without them (a type whose model is a separate file, or models read
-    /// without the line): NOT ON THE SAFE SIDE, said where it is checked.
+    /// without the line): NOT ON THE SAFE SIDE, said where it is checked
+    /// (no model at all: false, nothing is solved on one).
     pub(crate) fn legs_left_out(
         &self,
         t: &StructureType,
@@ -502,6 +503,7 @@ impl Analyses {
             && !self
                 .models
                 .contains_key(&(t.id.clone(), Some(legs_key(extension, legs))))
+            && self.models.contains_key(&self.key_of(t, extension, legs))
     }
 
     /// Why the plugin of the design code the model of `t` on `extension`
@@ -520,6 +522,12 @@ impl Analyses {
     /// The pole of type `id`, when it has one.
     pub(crate) fn pole_of(&self, id: &str) -> Option<&Result<Pole, String>> {
         self.poles.get(id)
+    }
+
+    /// The keys of the models read (tests).
+    #[cfg(test)]
+    pub fn model_keys(&self) -> Vec<ModelKey> {
+        self.models.keys().cloned().collect()
     }
 
     /// The model of type `id` standing on `extension` (none: as written),

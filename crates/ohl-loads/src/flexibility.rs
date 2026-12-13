@@ -87,7 +87,8 @@ pub(crate) struct Flexible {
     /// Each point's (as asked) move by the structure's measured foot
     /// movements, line axes, m (empty: none; [`crate::feet`]).
     pub feet: Vec<[f64; 3]>,
-    /// What the foot movements left out, in words.
+    /// What the foot movements left out, and the legs chosen one by one
+    /// that its model cannot take, in words.
     pub feet_notes: Vec<String>,
 }
 
@@ -208,6 +209,12 @@ impl Analyses {
                     .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
                     .unwrap_or_default();
                 feet_notes.clone_from(&feet.notes);
+                // Legs chosen one by one that its model cannot take (a
+                // separate model file): solved with the legs as written,
+                // NOT ON THE SAFE SIDE, said (decided 2026-12-13).
+                if self.legs_left_out(t, extension, legs) {
+                    feet_notes.push(crate::analysis::legs_not_modelled(t, legs));
+                }
                 let points: Vec<Attachment> = labels
                     .iter()
                     .map(|l| Attachment {
