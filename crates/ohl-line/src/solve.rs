@@ -3071,6 +3071,18 @@ fn shared_out(
     )))
 }
 
+/// A span of chord `chord` and load `load` per metre far too slack at
+/// horizontal tension `h`: the catenary parameter \\( H/q \\) below half
+/// the span's extent across its load (\\( 2H < q\,S \\), a sag over a
+/// quarter of the span), the non-linear section's "too slack" rule
+/// (`ohl_sagtension`). A zero load is never far too slack.
+fn far_too_slack(h: f64, load: Vector3<f64>, chord: Vector3<f64>) -> bool {
+    let q = load.norm();
+    let along = load / q;
+    let across = (chord - along * chord.dot(&along)).norm();
+    2.0 * h < q * across
+}
+
 /// The reference's unstressed length shared out between the spans between
 /// `clamps` over frictionless sheaves in `case` ([`ohl_sagtension::sheaves`],
 /// decision 2026-10-25): the wire's tension (along it, at the
@@ -3081,7 +3093,11 @@ fn shared_out(
 /// section's length the residual; the spans' stretch under ice and wind
 /// (`stretches`, from the equal-H sharing) a fixed point around it (exit
 /// clause [`ohl_wirefe::model::STRETCH_PASSES`]). With the first span's
-/// tension and the wires' pull on each clamp (per section point).
+/// tension and the wires' pull on each clamp (per section point). A span
+/// trial whose element fails while far too slack (2H below its load per
+/// metre times its extent across that load) answers "too slack", so the
+/// search climbs back from a probe far below the root (decision
+/// 2026-12-13); any other failure stays an error.
 ///
 /// Simplification: the wire runs over the sheave at the clamp point (the
 /// sheave's size left out) and the sheaves have no friction.
@@ -3115,19 +3131,31 @@ fn over_sheaves(
     // lie close together).
     let last: std::cell::RefCell<Vec<Option<f64>>> =
         std::cell::RefCell::new(vec![None; n_spans(clamps)]);
+    // Span `s`'s load: its own (per unstressed metre) and the part per
+    // stretched metre (ice and wind with the loads per stretched metre).
+    let loads = |s: usize| {
+        span_loads_split(
+            cases.of(s),
+            cable,
+            chords[s],
+            reference.weight_scale[s] / thermal,
+            reference.loads_per,
+            cases.span_wind(s),
+        )
+    };
+    // A trial of span `s` failing far too slack is too slack, not an
+    // error: the sharing's search moves back up (a probe of it far below
+    // the root, the element failing near zero tension).
+    let far_too_slack = |s: usize, h: f64, k: f64| {
+        let (own, stretched) = loads(s);
+        far_too_slack(h, own + stretched * k, chords[s])
+    };
     // Span `s` at horizontal tension `h` with stretch `k`: its element and
     // state, and whether it carries loads per stretched metre.
     let span = |s: usize, h: f64, k: f64| {
         let at = |e: ohl_wirefe::ElementError| invalid(format!("span {}: {e}", s + 1));
         let d = chords[s];
-        let (own, stretched) = span_loads_split(
-            cases.of(s),
-            cable,
-            d,
-            reference.weight_scale[s] / thermal,
-            reference.loads_per,
-            cases.span_wind(s),
-        );
+        let (own, stretched) = loads(s);
         let load = own + stretched * k;
         let element = |l: f64| CableProperties {
             unstressed_length: l,
@@ -3179,7 +3207,11 @@ fn over_sheaves(
             total,
             h1,
             |s, h| {
-                let (props, state, _) = span(s, h, stretches[s])?;
+                let (props, state, _) = match span(s, h, stretches[s]) {
+                    Ok(found) => found,
+                    Err(_) if far_too_slack(s, h, stretches[s]) => return Ok(None),
+                    Err(e) => return Err(e),
+                };
                 Ok(Some(SheaveSpan {
                     unstressed: props.unstressed_length / thermal,
                     tension_start: state.tension_i,

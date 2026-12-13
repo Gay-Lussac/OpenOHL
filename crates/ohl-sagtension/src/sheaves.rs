@@ -128,7 +128,12 @@ pub fn share<E>(
         stop,
         detail: format!("first span's tension in [{lo:.6e}, {hi:.6e}] N"),
     };
-    // The sheaves move the tensions by tenths of a percent from equal H.
+    // The first bracket, 1 % either side of the guess (the equal-H
+    // tension), widened by halving or doubling. The sheaves move the
+    // tensions from equal H by tenths of a percent on a gently undulating
+    // section, but by 10–15 % on one climbing steadily: there the first
+    // lower end is too high and halving it probes far below the root
+    // (a span after it then answers too slack, `at_sheave`).
     let (mut lo, mut hi) = (guess / 1.01, guess * 1.01);
     let (mut f_lo, _) = excess(lo)?;
     while f_lo < 0.0 {
@@ -182,11 +187,16 @@ pub fn share<E>(
 
 /// Span `i`'s horizontal tension giving tension `t` at its back sheave
 /// (the wire's tension there equal to the span before's), from `guess`;
-/// with the span there. None: too slack at every tension up to `t`.
+/// with the span there. None: too slack at every tension up to `t`, or no
+/// tension gives `t` (the span's tension there above `t` wherever it is
+/// not too slack: `t`, the span before's, is too low to carry it).
 ///
 /// The wire's tension at an end is at least its horizontal tension, so
 /// the root lies at or below `t`; below the root the end's tension is
-/// lower (the taut branch, where it rises with \\( H \\)). Bracketed
+/// lower (the taut branch, where it rises with \\( H \\)). Below a
+/// least value it rises again (the slack branch), and where that least
+/// value lies above `t` there is no root: the search closes against the
+/// too slack side, which is too slack (decision 2026-12-13). Bracketed
 /// secant, exit clause [`SPAN_STEPS`].
 fn at_sheave<E>(
     span: &mut impl FnMut(usize, f64) -> Result<Option<SheaveSpan>, E>,
@@ -281,6 +291,11 @@ fn at_sheave<E>(
             side = -1;
         }
     }
+    // Closed with its lower side too slack: the bracket holds no root
+    // (`best`'s tension at the sheave stays above `t`), too slack.
+    if !f_lo.is_finite() {
+        return Ok(None);
+    }
     Ok(Some(best))
 }
 
@@ -332,5 +347,27 @@ mod tests {
         // The span below the sheave carries more H: B is high above its
         // low point in span 1 and less so in span 2.
         assert!(hs[1] > hs[0] + 100.0, "{hs:?}");
+    }
+
+    /// A span whose tension at its back sheave never comes down to the
+    /// span before's (here \\( T = H + a/H \\), least 2 000 N at
+    /// H = 1 000 N, too slack below 1 N) has no root there: "too slack"
+    /// (decision 2026-12-13), not the closest span the search closed on.
+    /// Where the least value lies below, the root on the taut branch.
+    #[test]
+    fn no_tension_at_the_sheave_is_too_slack() {
+        let a = 1.0e6;
+        let mut span = |_: usize, h: f64| -> Result<_, String> {
+            Ok((h >= 1.0).then(|| SheaveSpan {
+                unstressed: 100.0,
+                tension_start: h + a / h,
+                tension_end: h,
+            }))
+        };
+        assert_eq!(at_sheave(&mut span, 1, 1_900.0, 1_500.0), Ok(None));
+        // 2 500 N: H = 500 N (slack branch) or 2 000 N (taut).
+        let (h, s) = at_sheave(&mut span, 1, 2_500.0, 1_500.0).unwrap().unwrap();
+        assert!((s.tension_start - 2_500.0).abs() <= 1e-12 * 2_500.0);
+        assert!((h - 2_000.0).abs() < 1e-6, "{h}");
     }
 }
