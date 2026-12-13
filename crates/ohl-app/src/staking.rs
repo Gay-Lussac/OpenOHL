@@ -18,7 +18,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use eframe::egui;
-use ohl_construction::legs::{Fit, LegOptions, Legs, foot_name, name_of};
+use ohl_construction::legs::{Fit, LegOptions, Legs, foot_name};
 use ohl_construction::stakes::{Reference, StakeOptions, Stakes};
 use ohl_construction::staking_report as report;
 use ohl_line::staking::{Staking, angle_text};
@@ -843,7 +843,7 @@ fn choice_rows(l: &Legs) -> Vec<crate::check_ui::Row> {
                 vec![
                     Cell::text(&c.structure),
                     Cell::text(&c.structure_type),
-                    Cell::text(name_of(c.current.as_deref())),
+                    Cell::text(c.current_name()),
                     Cell::text(c.chosen.as_ref().map(|x| x.name()).unwrap_or_default()),
                     Cell::text(report::verdict_name(c.verdict)).bad(!c.verdict.fits()),
                     Cell::text(&c.words).bad(!c.verdict.fits()),

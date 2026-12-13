@@ -398,3 +398,139 @@ fn legs_chosen_one_by_one() {
     line.structures[0].structure_type = None;
     assert!(line.validate().is_err());
 }
+
+/// [`TOWER`] with a set of leg extensions `lengths` (each named "+dz",
+/// dz in m).
+fn tower_with_set(lengths: &[&str]) -> StructureLibrary {
+    let mut text = TOWER.to_owned();
+    for l in lengths {
+        text.push_str(&format!(
+            "\n[[leg_extension]]\nname = \"+{l}\"\ndz = \"{l} m\"\n"
+        ));
+    }
+    let mut lib = StructureLibrary::default();
+    let t = StructureType::parse(Path::new("t4.ohls"), &text).unwrap();
+    lib.insert(Path::new("t4.ohls"), t).unwrap();
+    lib
+}
+
+/// Each leg chosen on its own from the type's set (decided 2026-12-13),
+/// on ground rising 0.5 m per metre to the east (legs B and C 2 m above
+/// it, A and D at it): B and C 1.5 m longer (0.65 m reveal, nearest the
+/// middle of 0 to 1 m), A and D as drawn (a longer leg would stand
+/// deeper); the extension as placed kept. The reveals are those of the
+/// type made with the legs chosen.
+#[test]
+fn each_leg_chosen_on_its_own() {
+    let lib = tower_with_set(&["0.5", "1", "1.5", "2"]);
+    let line = line_with("T4", 1.0, 0.0);
+    let slope = |x: f64, _: f64| Some(50.0 + 0.5 * (x - 100.0));
+    let l = legs(&line, &lib, &slope, LegOptions::default(), 1, &|_| {});
+    let c = l.choice("S1").unwrap();
+    assert_eq!(c.verdict, Verdict::Change, "{}", c.words);
+    let chosen = c.chosen.as_ref().unwrap();
+    assert_eq!(chosen.extension, None);
+    let want: LegChoice = [("B", "+1.5"), ("C", "+1.5")]
+        .into_iter()
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .collect();
+    assert_eq!(chosen.legs, want);
+    assert!(c.changes());
+    assert_eq!(c.current_name(), "(none)");
+    assert_eq!(chosen.name(), "(none) with leg B +1.5, leg C +1.5");
+    assert!(
+        c.words
+            .contains("(none) with leg B +1.5, leg C +1.5 instead of (none)"),
+        "{}",
+        c.words
+    );
+    for (_, leg, r) in &chosen.reveals {
+        let want = if leg == "B" || leg == "C" { 0.65 } else { 0.0 };
+        assert!(near(r.unwrap(), want), "{leg} {r:?}");
+    }
+    // The structure placed with them: kept, the same reveals.
+    let mut placed = line.clone();
+    placed.structures[0].legs = chosen.legs.clone();
+    let again = legs(&placed, &lib, &slope, LegOptions::default(), 1, &|_| {});
+    let c2 = again.choice("S1").unwrap();
+    assert_eq!(c2.verdict, Verdict::Keep, "{}", c2.words);
+    assert!(!c2.changes());
+    assert_eq!(c2.current_name(), "(none) with leg B +1.5, leg C +1.5");
+    for r in &again.legs {
+        let want = if r.leg == "B" || r.leg == "C" {
+            0.65
+        } else {
+            0.0
+        };
+        assert!(near(r.reveal.unwrap(), want), "{r:?}");
+    }
+    // Every extension of this height tried with its legs: from the
+    // extension lowering B and C 1 m, B and C 1.5 m below the drawn foot
+    // too; not the taller extension.
+    let bc1 = c
+        .tried
+        .iter()
+        .find(|x| x.extension.as_deref() == Some("BC1"))
+        .unwrap();
+    assert_eq!(bc1.legs, want);
+    assert!(c.tried.iter().all(|x| x.extension.as_deref() != Some("+3")));
+}
+
+/// Steeper ground (1 m per metre): legs A and D stand 1 m in the ground
+/// as drawn, B and C 3 m above it. With lengths up to 4 m every leg
+/// reaches the ground, B and C 3 m longer, A and D deeper than asked
+/// (said); with 1 m at most B and C stay short: nothing chosen, never a
+/// leg short of the ground.
+#[test]
+fn per_leg_never_short_of_the_ground() {
+    let line = line_with("T4", 1.0, 0.0);
+    let steep = |x: f64, _: f64| Some(50.0 + 1.0 * (x - 100.0));
+    let lib = tower_with_set(&["1", "2", "3", "4"]);
+    let l = legs(&line, &lib, &steep, LegOptions::default(), 1, &|_| {});
+    let c = l.choice("S1").unwrap();
+    assert_eq!(c.verdict, Verdict::Deeper, "{}", c.words);
+    let chosen = c.chosen.as_ref().unwrap();
+    assert_eq!(chosen.legs.get("B").map(String::as_str), Some("+3"));
+    assert_eq!(chosen.legs.get("C").map(String::as_str), Some("+3"));
+    assert!(!chosen.legs.contains_key("A") && !chosen.legs.contains_key("D"));
+    assert!(c.words.contains("leg A (F1) 1.00 m"), "{}", c.words);
+    for (_, leg, r) in &chosen.reveals {
+        assert!(r.unwrap() <= 1.0 + 1e-6, "{leg} {r:?}");
+    }
+    let lib = tower_with_set(&["1"]);
+    let l = legs(&line, &lib, &steep, LegOptions::default(), 1, &|_| {});
+    let c = l.choice("S1").unwrap();
+    assert_eq!(c.verdict, Verdict::NoneReaches, "{}", c.words);
+    assert!(c.chosen.is_none() && !c.changes());
+    assert!(c.words.contains("short"), "{}", c.words);
+}
+
+/// A guy's anchor in leg A's quarter, lower than its foot: the letter A
+/// names the anchor, so the legs are chosen by their joints (the type
+/// made with them puts each foot where the estimate did).
+#[test]
+fn per_leg_keys_by_joint_where_a_letter_names_another() {
+    let anchor = "\n[[node]]\nid = \"G\"\npoint = [\"3 m\", \"3 m\", \"-1 m\"]\n\
+                  support = \"pinned\"\n[[member]]\nid = \"Y\"\nnodes = [\"T\", \"G\"]\n\
+                  kind = \"cable\"\n";
+    let head = TOWER.split("\n[[extension]]").next().unwrap();
+    let text = format!("{head}{anchor}\n[[leg_extension]]\nname = \"+0.5\"\ndz = \"0.5 m\"\n");
+    let mut lib = StructureLibrary::default();
+    let t = StructureType::parse(Path::new("t4.ohls"), &text).unwrap();
+    lib.insert(Path::new("t4.ohls"), t).unwrap();
+    let line = line_with("T4", 1.0, 0.0);
+    let o = LegOptions {
+        reveal_min: 0.0,
+        reveal_max: 0.6,
+    };
+    let l = legs(&line, &lib, &|_, _| Some(50.0), o, 1, &|_| {});
+    assert_eq!(l.legs.len(), 4, "{:?}", l.notes);
+    let c = l.choice("S1").unwrap();
+    assert_eq!(c.verdict, Verdict::Change, "{}", c.words);
+    let chosen = c.chosen.as_ref().unwrap();
+    let keys: Vec<&str> = chosen.legs.keys().map(String::as_str).collect();
+    assert_eq!(keys, ["F1", "F2", "F3", "F4"]);
+    for (_, _, r) in &chosen.reveals {
+        assert!(near(r.unwrap(), 0.5), "{r:?}");
+    }
+}
