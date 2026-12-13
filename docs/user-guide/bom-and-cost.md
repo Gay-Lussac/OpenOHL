@@ -298,24 +298,99 @@ out of the library on purpose, and said.*
 Under the table: the **mass** of the bill (in t; the parts without a mass
 named), the **notes**, and the parts library's references not found.
 
+### Compared with another line: what to order, dismantle and re-use
+
+*Built 2026-12-13, in active development (not approved yet).* The status of
+each structure and part — new, existing, moved, removed — comes from **two
+project lines and their difference**: the line worked on is the line *as
+planned*; **Compared with** names the line *as built* — another project
+line (e.g. the main line, while the new design is a branch of it) or a tag
+(a revision kept by name, e.g. *as built 2019*). Nothing is stored: the
+status is derived each time from the two lines as they are, so it cannot go
+stale; neither line is solved (milliseconds). Each line takes its own
+structure types, insulators and parts library where it keeps them, else
+the line worked on's (said under the table).
+
+![The window compared with the main line: Compared with: project line main, Show: every status, Statuses CSV…; the table by action — order, dismantle, re-use, keep — with each part's quantity, mass and structures; under it 1 new, 5 existing, 1 moved, 1 type changed, 1 removed, the mass per action and the notes](../images/structures/bom-parts-compared.png)
+
+*The example as a project: the main line as built (with an old structure
+T9), the line `planned` worked on — T2 moved 12 m, T4 of type 01 instead of
+02, T9 removed, a new T8.*
+
+**Structures are matched by their id.** A structure whose id the other
+line does not have is matched **by place**: with the one structure of the
+other line, also without a partner, standing within the place tolerance
+(horizontally) — and only when each is the other's only one there; a match
+by place is read as the same structure renumbered and said (*T4: matched by
+place with T4-old of project line main (0.20 m apart)*). Two or more within
+the tolerance is **ambiguous**: not matched, read as new and removed — every
+part ordered and dismantled, the most material, never less — and said.
+
+| Status | When | What is done with its parts |
+|---|---|---|
+| **new** | only in the line worked on | ordered |
+| **removed** | only in the line compared with | dismantled |
+| **type changed** | in both, another type or extension (also when moved; said) | the old ones dismantled, the new ones ordered — none re-used: a changed type is a new structure |
+| **moved** | in both, the same type and extension, further apart than the place tolerance or turned by more than the angle tolerance | those both lines give **re-used** (taken down and put up again at the new place); more ordered, fewer dismantled |
+| **existing** | in both, the same type and extension at the same place | those both lines give **kept**; more ordered (e.g. insulator sets added), fewer dismantled |
+
+Parts are compared structure by structure and row by row: the same part
+from the same source (the type, the extension, an insulator assembly — not
+counting how many are strung) through the same assemblies. The line worked
+on's bill is what is kept, re-used and ordered; the line compared with's
+what is kept, re-used and dismantled — each row from its own line's bill
+(its source, description and mass), every note of both bills kept (the
+compared line's marked with its name).
+
+| Control | Default | What it does — and what it changes |
+|---|---|---|
+| **Compared with:** | nothing (this line's bill) | A project line other than the one worked on, or a tag. The table becomes the difference; **Run** reads the line compared with again. Only in a project. |
+| **Show:** | every status | One status: the bill of the structures of that status (e.g. *removed*: what to dismantle; *new*: what to order for new structures). |
+| **Totals CSV…** | — | Compared: one row per action and part, `action,part,description,unit,quantity,mass_kg,structures,structure_ids,missing` and the key columns, of the statuses shown. |
+| **Statuses CSV…** | — | One row per structure: `structure,compared_structure,status,matched_by,moved_m,turned_deg,before,after,routes`. |
+| **Exchange file (JSON)…** | — | The bill with the comparison beside it (every status of the scope): [the exchange file](#the-exchange-file). |
+| **Options › Per structure** | off | Compared: one row per structure — its status, matched by (*id*, *place*), its id in the line compared with when another (*Was*), its type before and after, how far it moved (m) and turned (°), its routes. |
+| **Options › Same place within** | 0.5 m | Two structures this close (horizontally) stand at the same place: the same id further apart is moved; a structure whose id the other line lacks is matched with the one there. Larger: more read as existing or renumbered; smaller: more as moved, new and removed. No effect on the time. |
+| **Options › Turned by more than … is moved** | 1° | A structure turned by more is moved (its parts re-used); less: existing. No effect on the time. |
+| **Full report (CSV)…** | — | Every row with its status, action and source, as `ohl parts --against --csv` writes them: `structure,compared_structure,status,action,routes,source,via,part,description,unit,quantity,mass_kg,missing` and the key columns. |
+| a **row** | — | Selects the structures (a removed one is not in the line worked on: not selected). |
+
+![The statuses table on the same example: per structure its status (T2 moved 12 m, T4 type changed from type-02 to type-01, T8 new; T9 removed further down), matched by, was, type before and after, moved and turned, routes](../images/structures/bom-parts-statuses.png)
+
+Under the table: how many structures have each status, the **mass per
+action** (in t), how long the comparison took and what the line compared
+with took from the line worked on, and the notes. A line or tag that cannot
+be read (deleted, its structure types not read) is said in the error colour
+(*Not compared: …*) and no difference is shown.
+
+**Time**, measured (optimised build, synthetic data): the example (7 and 8
+structures) in 1 ms in the window and 3 ms by `ohl parts --against` (each
+with reading and resolving the line compared with); 800 and 810
+structures, every one renumbered so that all are matched by place (the most
+work the matching does), 6 ms for the two bills and 6 ms for the
+difference.
+
 ### The exchange file
 
 The exchange file (`ohl parts --json`, the window's **Exchange file
 (JSON)…**) is what another program — an ERP, a purchasing or a stores
 system — can read; OpenOHL connects to none. Format `ohl-parts-bill`,
-version 1:
+version 2 (since 2026-12-13: the comparison added; a file without one
+holds what version 1 held):
 
 | Field | What |
 |---|---|
-| `format`, `version` | `"ohl-parts-bill"`, `1`. |
+| `format`, `version` | `"ohl-parts-bill"`, `2`. |
 | `line`, `scope` | The line's name; `line`, `route <id>` or `structures`. |
 | `library` | The parts library's files it is made from. |
 | `mass_kg`, `parts_without_mass` | The mass of the parts that give one; the parts without. |
 | `totals` | Per part: `part`, `description`, `unit`, `quantity`, `mass_kg` (null without), `structures` (ids), `keys` (when given), `missing: true` for a part not in the library. |
 | `rows` | Per part on a structure and source: `structure`, `routes`, `structure_type`, `extension`, `source`, `via`, `part`, `description`, `unit`, `quantity`, `mass_kg`, `missing`. |
 | `notes` | `structure` (when about one) and `text`. |
+| `compared` | Only when compared with another line: `with` (the line or tag), `scope`, `tolerance_m`, `angle_tolerance_deg`, `library` (the compared line's parts library), `structures` (per structure: `structure`, `compared` when another id, `status` — `new`, `existing`, `moved`, `type_changed`, `removed` —, `matched_by` — `id` or `place` —, `moved_m`, `turned_deg`, `before`, `after`, `routes`), `totals` (per `action` — `order`, `dismantle`, `reuse`, `keep` — and part, as the totals above), `rows` (as the rows above with `compared`, `status` and `action`), `notes` (both bills' and the matching's). Every status of the scope, whatever the window shows. |
 
-A connection reads the `totals` with their `keys` (the ERP's item number
+The bill's own `totals` and `rows` stay those of the line worked on, so a
+reader of version 1 still reads them right. A connection reads the `totals` with their `keys` (the ERP's item number
 in a key of the user's naming) to order, or the `rows` to book the parts
 to each structure as a location; the two CSV files carry the same in
 columns. Quantities are in each part's own unit; nothing is converted.
@@ -336,6 +411,25 @@ the totals (or, with `--per-structure`, structure by structure), the mass
 and the notes; the library's references not found are printed first.
 `--csv` writes every row, `--totals-csv` the totals, `--json` the
 exchange file.
+
+```bash
+ohl parts project.ohl --against main --per-structure \
+    --totals-csv to-order.csv --statuses-csv statuses.csv --json parts.json
+ohl parts planned.ohl.json --against built.ohl.json --status removed
+```
+
+`--against` compares the line with another, as built: a project line, tag
+or revision of the project (`ohl project checkout` chooses the line worked
+on), or a line or project file. The text is then the counts per status and
+the totals per action (with `--per-structure`, each structure's status and
+what is done with each of its parts); `--status` (repeatable: `new`,
+`existing`, `moved`, `type-changed`, `removed`) keeps those structures;
+`--tolerance` (m, default 0.5) and `--angle-tolerance` (°, default 1) are
+the window's Options; `--csv`, `--totals-csv` write the difference,
+`--statuses-csv` each structure's status, `--json` the exchange file with
+the comparison of every status of the scope. What the line compared with
+takes from the line worked on's libraries, and the time, are printed
+first.
 
 ## From the command line
 

@@ -648,6 +648,7 @@ shared like any edit.
 | Table | Its rows | On which sheets |
 |---|---|---|
 | **Bill of materials of the sheet's structures** | per structure type (and extension) and per insulator assembly of the structures the sheet holds: the count and which structures; alike rows added up | on **every sheet** of the route, each with its own structures |
+| **Bill of parts of the sheet's structures** (built 2026-12-13, in active development, not approved yet) | per part of the structures the sheet holds, from the project's [parts library](bom-and-cost.md#parts) (their types, extensions and insulator assemblies opened down to parts): the quantity in its unit and which structures; alike rows added up; what the library does not give said under it; no parts library: said instead of the table | on every sheet, each with its own |
 | **Heights of the sheet's structures** | per structure the sheet holds: its type, the ground under it, its top and its height above the ground (as the [Structure heights report](reports.md) computes them; without a ground surface above its base, said in the title) | on every sheet, each with its own |
 | **Check report "name"** — one per report saved on the project line | the report's rows over the whole line, in the columns of the check's own results table ([below](#a-check-reports-columns)); a plugin's check the first eight plain fields (by name) of the longest list in its results, else its result in one line. The title says the check, the report's name, its status, date and author | on the sheet it was placed on, **continued on the next sheets** |
 
@@ -873,6 +874,7 @@ turns them on and chooses what they list
 |---|---|
 | `short` (default) | the type and extension (`DA 400 +3`), each assembly counted (`3 × I-123`) |
 | `full` | as short, each assembly with the wire points it holds (`3 × I-123: L1 L2 L3`) |
+| `parts` | the type and extension, then the structure's parts from the project's [parts library](bom-and-cost.md#parts), each counted in its unit (`4 pcs EX-EARTH-ROD`); what the library does not give (its type, an extension or an insulator assembly not listed, a part not in it) said under them and in the warnings; no parts library: *parts not known* and why (built 2026-12-13, in active development, not approved yet) |
 
 ![Part of sheet 1 of the example line with the material lists on: over each structure's name and station, its type and its insulator assemblies counted](../images/plans/sheet-material-lists.png)
 
@@ -997,7 +999,7 @@ Crossings are drawn as surveyed."""
 appendix = ["bill", "heights", "report:pairs"]
 ```
 
-(keys: `bill`, `bom`, `heights`, `report:NAME`).
+(keys: `bill`, `bom`, `parts`, `heights`, `report:NAME`).
 
 ### The time the extra pages take
 

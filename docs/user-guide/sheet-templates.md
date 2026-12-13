@@ -788,7 +788,7 @@ insulator assemblies ([Material lists](profile-sheets.md#material-lists-over-the
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `show` | `true`, `false` | `false` | Written |
-| `form` | `"short"`, `"full"` | `"short"` | `short`: the type and extension, each assembly counted (`3 × I-123`); `full`: each assembly with the wire points it holds too (`3 × I-123: L1 L2 L3`) |
+| `form` | `"short"`, `"full"`, `"parts"` | `"short"` | `short`: the type and extension, each assembly counted (`3 × I-123`); `full`: each assembly with the wire points it holds too (`3 × I-123: L1 L2 L3`); `parts`: the type and extension, then the structure's parts from the project's [parts library](bom-and-cost.md#parts), each counted in its unit (`4 pcs EX-EARTH-ROD`), what the library does not give for it said under them and in the warnings (built 2026-12-13, in active development, not approved yet) |
 | `size` | A length | 1.8 mm | Its text's size; each line 1.3 times as high |
 
 ```toml

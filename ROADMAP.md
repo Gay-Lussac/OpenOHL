@@ -1517,7 +1517,7 @@ milliseconds (no solve): `ohl parts` on the typed example
 line, reading the line and the libraries included, under 0.01 s
 (optimised build, 5 runs; `ohl bom` 0.01 s).
 
-> **Open question (2026-12-13, part 1):** the status of an item (new,
+> **Question (2026-12-13, part 1):** the status of an item (new,
 > existing, moved, removed) — kept per object, or derived from two
 > project lines (as built, as planned) and their difference?
 > **Recommended:** two project lines and their difference (the survey
@@ -1525,21 +1525,70 @@ line, reading the line and the libraries included, under 0.01 s
 > stale); a bill per status and the difference between two designs from
 > it (`ohl parts --against`, the window's *Compared with* a project
 > line); structures matched by id, by place within a tolerance as the
-> fallback, said.
+> fallback, said. *Answered: taken as recommended under the standing
+> go-ahead* — **Decision (2026-12-06):** "Unless it's very critical go
+> ahead with recommendations"; built in part 2.
 
-> **Open question (2026-12-13, part 1):** the parts of a structure type
+> **Question (2026-12-13, part 1):** the parts of a structure type
 > are named from the parts library (no change of the `.ohls` format). A
 > list kept in the structure type's own file would move with the type
 > when it is shared — a format change of `ohl-structures` read and
 > written by both applications. **Recommended:** keep them in the parts
 > library; a type's parts shown on its library page (read from the parts
-> library) if asked.
+> library) if asked. *Answered: taken as recommended under the standing
+> go-ahead* (2026-12-06): they stay in the parts library.
 
-> **Open question (2026-12-13, part 1):** the sheets' material lists and
+> **Question (2026-12-13, part 1):** the sheets' material lists and
 > bill tables (O26) count types and insulator assemblies. **Recommended:**
 > a template choice `[structure_materials] form = "parts"` listing a
 > structure's parts from the parts library, and the bill of parts as a
-> table source on the sheets, in a later part.
+> table source on the sheets, in a later part. *Answered: taken as
+> recommended under the standing go-ahead* (2026-12-06); built in part 2.
+
+*Status (2026-12-13), part 2: each item's status from two project lines,
+a bill per status and the bill of parts on the sheets built, in active
+development (not approved yet)*
+([user guide](docs/user-guide/bom-and-cost.md#compared-with-another-line-what-to-order-dismantle-and-re-use),
+[sheets](docs/user-guide/profile-sheets.md#material-lists-over-the-structures)):
+the bill of parts *Compared with* another project line or a tag (as
+built; `ohl parts --against` also a revision or a line file): each
+structure's status — new, existing, moved, type changed, removed —
+matched by id, else by place within 0.5 m (one each way; ambiguous ones
+not matched, read as new and removed, said), moved beyond 0.5 m or 1°
+turned (both settable); what is done with each part — order, dismantle,
+re-use (a moved structure's), keep — row by row from both lines' bills,
+a changed type's old parts dismantled and new ones ordered; totals per
+action and part, a bill per status, the statuses table; CSV of the
+statuses, rows and totals; the exchange file version 2 with the
+comparison beside the bill. Derived each time, never stored; each line
+with its own structure types, insulators and parts library where it
+keeps them (else the line worked on's, said). No solve: the example in
+milliseconds, 800 structures all matched by place in 6 ms (and 6 ms for
+the two bills). On the sheets: `[structure_materials] form = "parts"`
+(each structure's parts; what the library does not give said in the list
+and the warnings) and the table source `parts` (the bill of parts of the
+sheet's structures).
+
+> **Open question (2026-12-13, part 2):** the status on the sheets — a
+> material list or the bill of parts table marked new / moved / removed
+> needs the line compared with, which is a project's choice, not the
+> template's. **Recommended:** a project choice *Compared with* kept with
+> the sheet fields (as the versions drawn are), the status written
+> before each list's first line (`new: type-02`) and as a column of the
+> `parts` table; removed structures are not drawn (not on the line), so
+> the dismantling stays in the window's bill and the appendix.
+
+> **Open question (2026-12-13, part 2):** the parts common to the old
+> and the new type of a structure whose type changed (an earthing set,
+> insulator sets) are dismantled and ordered, none re-used.
+> **Recommended:** keep (a changed type is a new structure, the most
+> material ordered); an option *re-use common parts on a changed type*
+> later if wanted.
+
+> **Open question (2026-12-13, part 2):** reuse or scrap of a dismantled
+> part (to stores, to another structure, to scrap) is not kept.
+> **Recommended:** a small side table per structure and part in the
+> project (no core change), when an ERP connection needs it.
 
 ### O32. Units other than SI in the application
 Every view, table, report and export in US customary units on request

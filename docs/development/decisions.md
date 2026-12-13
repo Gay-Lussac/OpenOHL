@@ -8,6 +8,45 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: each item's status from two project lines, a bill per status, the bill of parts on the sheets, O31 part 2)
+
+O31 part 1's three questions taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations": (1) the status from two project lines and their
+difference; (2) a type's parts stay in the parts library; (3) the bill
+of parts on the sheets.
+
+- **The status is derived, never stored**: from the line worked on (as
+  planned) and another project line, tag or revision, or a line file (as
+  built), each time; nothing to go stale, no format or core change, no
+  solve (milliseconds: 800 structures in about 6 ms). Statuses: new,
+  existing, moved, type changed, removed.
+- **Matched by id, else by place**: a structure whose id the other line
+  lacks is matched with the one unmatched structure of the other line
+  within a tolerance (0.5 m horizontally by default; one each way),
+  said; **two or more there: ambiguous, not matched** — read as new and
+  removed, every part ordered and dismantled (the most material), and
+  said. The same id further apart than the tolerance, or turned by more
+  than 1°, is moved.
+- **What is done with each part**: new → order; removed → dismantle;
+  type (or extension) changed → the old parts dismantled, the new ones
+  ordered, **none re-used** (a changed type is a new structure); moved →
+  what both lines give re-used, the rest ordered or dismantled; existing
+  → what both give kept, the rest ordered or dismantled. Matched row by
+  row: the same part from the same source (without the count strung)
+  through the same assemblies.
+- **Each line's own libraries**: the line compared with takes its own
+  structure types, insulators and parts library where it keeps them,
+  else the line worked on's — said.
+- **The exchange file goes to version 2**: `compared` beside the bill
+  (every status of the scope); the bill's own totals and rows stay the
+  planned line's, so a version-1 reader reads them right.
+- **On the sheets**: `[structure_materials] form = "parts"` (each
+  structure's parts, what the library does not give said in the list and
+  the warnings) and the table source `parts` (the bill of parts of the
+  sheet's structures). The status is not on the sheets: the line compared
+  with is the project's choice, not the template's (asked, ROADMAP O31).
+
 ## 2026-12-13 (built: the parts library and the bill of parts, O31 part 1)
 
 Roadmap O31 (material management), from **Decision (2026-12-08):**
