@@ -94,12 +94,18 @@ pub enum Tool {
     /// nearest point of those classes measured live; a click keeps it
     /// ([`crate::follow`]).
     Follow,
+    /// The LiDAR editing window (O41): taken, the camera turns straight
+    /// down; clicks draw an area's corners, Enter closes it; the window
+    /// selects every point of the cloud by areas, a height band, classes
+    /// and more, and changes their class, withholds, crops or restores
+    /// them ([`crate::lidar_window`]).
+    LidarEdit,
 }
 
 impl Tool {
     /// Every tool, theme by theme ([`THEMES`]): the inventory and the
     /// Edit › Tools list them in this order.
-    pub const ALL: [Tool; 27] = [
+    pub const ALL: [Tool; 28] = [
         Tool::Select,
         Tool::Edit,
         Tool::Delete,
@@ -127,6 +133,7 @@ impl Tool {
         Tool::MeasureAngle,
         Tool::Follow,
         Tool::Note,
+        Tool::LidarEdit,
     ];
 
     /// Its theme, by its name in [`THEMES`].
@@ -152,6 +159,7 @@ impl Tool {
             | Tool::MeasureAngle
             | Tool::Follow
             | Tool::Note => "Measure",
+            Tool::LidarEdit => "Terrain",
         }
     }
 
@@ -185,6 +193,7 @@ impl Tool {
             Tool::MeasureObject => "Wire to object",
             Tool::MeasureAngle => "Angle between points",
             Tool::Follow => "Follow and snap",
+            Tool::LidarEdit => "Edit LiDAR points",
         }
     }
 
@@ -221,6 +230,7 @@ impl Tool {
             Tool::MeasureObject => "↘",
             Tool::MeasureAngle => "Λ",
             Tool::Follow => "🎯",
+            Tool::LidarEdit => "⬠",
         }
     }
 
@@ -310,6 +320,9 @@ impl Tool {
             }
             Tool::Follow => {
                 "click a wire, a jumper or a structure, tick the LiDAR classes, move the cursor along it: the nearest point of those classes measured live; click again: kept in the project (N: the closest spot; Escape: another object)"
+            }
+            Tool::LidarEdit => {
+                "the camera turns straight down and the LiDAR editing window opens: click the corners of an area (Enter: closed, Backspace: undo a corner), choose what else selects the points, Preview, then Apply (Escape: cancel)"
             }
         }
     }
@@ -422,6 +435,7 @@ impl Tool {
             Tool::MeasureObject => "measure_object",
             Tool::MeasureAngle => "measure_angle",
             Tool::Follow => "follow",
+            Tool::LidarEdit => "lidar_edit",
         }
     }
 }
@@ -678,7 +692,14 @@ impl WheelSteps {
 
 /// The tools' themes, in the order the inventory and Edit › Tools show
 /// them.
-pub const THEMES: [&str; 5] = ["General", "Alignments", "Structures", "Wires", "Measure"];
+pub const THEMES: [&str; 6] = [
+    "General",
+    "Alignments",
+    "Structures",
+    "Wires",
+    "Measure",
+    "Terrain",
+];
 
 /// The inventory (E): every tool, grouped by theme; drag one onto a slot
 /// of the hotbar, or drag a slot here to empty it.

@@ -9,8 +9,9 @@
 //! server, opened like any project, kept up to date by applying the edits
 //! the server broadcasts, in its order ([`ohl_server::client::replay`]).
 //! Edits are requests to the server ([`Model::remote_request`]): the
-//! application waits for the answer (a few ms on a network, at most 15 s),
-//! applying what others did meanwhile, then re-solves what changed — like
+//! application waits for the answer (a few ms on a network, at most 15 s;
+//! longer for an action on many LiDAR points: [`answer_timeout`]), applying
+//! what others did meanwhile, then re-solves what changed — like
 //! a local edit. Others' edits arrive between frames ([`Model::poll_remote`]).
 //!
 //! Hosting starts a server on the project file in this process and joins
@@ -127,6 +128,21 @@ impl Remote {
 
 /// Longest wait for the server's answer to an edit (an exit clause).
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Longest wait for the server's answer to `op`: [`ANSWER_TIMEOUT`],
+/// grown for an action on LiDAR points by three times the time it is
+/// estimated to take (O41 question 10, taken as recommended: an action on
+/// 5 × 10⁶ points is estimated at 7.5 s to apply, and its message of some
+/// 37 MB is sent and answered meanwhile). An undo or redo waits as an
+/// edit does (its size is the server's to know).
+pub fn answer_timeout(op: &Op) -> Duration {
+    let points = match op {
+        Op::Do { command } => ohl_session::points::points_in(command),
+        _ => 0,
+    };
+    let estimate = points as f64 / 1e6 * crate::lidar_edit::SECONDS_PER_MILLION;
+    ANSWER_TIMEOUT + Duration::from_secs_f64(3.0 * estimate)
+}
 
 /// One `Applied` for several (the sections of all, the last log entry).
 fn merge(applied: Vec<Applied>) -> Option<Applied> {
@@ -631,6 +647,7 @@ impl Model {
     /// did meanwhile is applied first); then re-solves what changed.
     pub fn remote_request(&mut self, what: &str, op: Op) -> Result<String, EditError> {
         let started = Instant::now();
+        let timeout = answer_timeout(&op);
         let r = self
             .remote
             .as_mut()
@@ -649,10 +666,10 @@ impl Model {
         let mut applied = Vec::new();
         let mut others = Vec::new();
         let answer = loop {
-            if started.elapsed() > ANSWER_TIMEOUT {
+            if started.elapsed() > timeout {
                 break Err(format!(
                     "no answer from the server in {} s",
-                    ANSWER_TIMEOUT.as_secs()
+                    timeout.as_secs()
                 ));
             }
             let Some(r) = &self.remote else {

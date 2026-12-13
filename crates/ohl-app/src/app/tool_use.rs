@@ -201,6 +201,21 @@ impl Ready {
             self.follow_click(tool, &u);
             return;
         }
+        // Edit LiDAR points: a corner of the area being drawn (the ground
+        // under the pointer; with the camera straight down, the place in
+        // plan).
+        if tool == Tool::LidarEdit {
+            let at = u.at.or_else(|| u.target.focus(&self.model, self.case));
+            let res = match (&mut self.lidar_window, at) {
+                (None, _) => Err("Edit LiDAR points: its window is closed".to_owned()),
+                (Some(_), None) => Err("Edit LiDAR points: no ground under the pointer".to_owned()),
+                (Some(w), Some(at)) => w.corner(at),
+            };
+            if let Err(e) = res {
+                self.status = Some((e, true));
+            }
+            return;
+        }
         // The Note tool: a note's window on what was clicked.
         if tool == Tool::Note {
             self.note_click(tool, &u);
