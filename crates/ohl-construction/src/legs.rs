@@ -1061,6 +1061,98 @@ pub fn foot_name(joint: &str, leg: &str) -> String {
     }
 }
 
+/// One foot of a placed structure whose type has a set of leg extensions,
+/// with what each length of the set would make of it
+/// ([`foot_choices`]).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct FootChoice {
+    /// The foot as placed (with the structure's legs).
+    pub row: LegRow,
+    /// The key its choice is written under in the line (`legs`): the
+    /// leg's letter, or its joint where no letter names it.
+    pub key: String,
+    /// Its leg extension as placed (none: as the extension makes it).
+    pub chosen: Option<String>,
+    /// As the extension makes it (none), then each length of the set:
+    /// the reveal it gives (none: no ground) and how it fits.
+    pub options: Vec<(Option<String>, Option<f64>, Fit)>,
+}
+
+/// Each foot of structure `s` of type `t` as placed, and per foot each
+/// length of the type's set of leg extensions with the reveal it gives
+/// that foot (the other legs as placed), against the reveals `o`. Exact:
+/// one [`StructureType::extended_legs`] call per foot and length (the few
+/// of one structure, e.g. for its Properties). Empty when the type has no
+/// set; refused as the type refuses the structure's legs.
+pub fn foot_choices(
+    s: &Structure,
+    t: &StructureType,
+    ground: Ground<'_>,
+    o: &LegOptions,
+) -> Result<Vec<FootChoice>, String> {
+    if t.leg_extensions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ext = s.extension.as_deref();
+    let lift = t.lift(ext)?;
+    let placed = local_legs(t, ext, &s.legs)?;
+    let body = t.extended_legs(ext, &s.legs)?;
+    // The reveal of `joint` with legs `legs`, and whether `key` names it
+    // there (none: the type refuses them).
+    let reveal_with = |legs: &LegChoice, joint: &str, key: &str| {
+        let b = t.extended_legs(ext, legs).ok()?;
+        let named = b.chosen.iter().any(|c| c.0 == joint && c.1 == key);
+        let p = b
+            .nodes
+            .iter()
+            .find(|n| n.id == joint)?
+            .point
+            .map(|v| v.si());
+        let g = place(s, [p[0], p[1], p[2] + lift]);
+        Some((ground(g[0], g[1]).map(|z| g[2] - z), named))
+    };
+    let mut out = Vec::new();
+    for f in &placed.feet {
+        let row = leg_row(s, f, ground, o);
+        let mine = body.chosen.iter().find(|c| c.0 == f.joint);
+        let unique =
+            !f.leg.is_empty() && placed.feet.iter().filter(|g| g.leg == f.leg).count() == 1;
+        let mut key = match mine {
+            Some(c) => c.1.clone(),
+            None if unique => f.leg.clone(),
+            None => f.joint.clone(),
+        };
+        let mut others = s.legs.clone();
+        if let Some(c) = mine {
+            others.remove(&c.1);
+        }
+        let mut options = Vec::new();
+        let none = reveal_with(&others, &f.joint, "").and_then(|x| x.0);
+        options.push((None, none, Fit::of(none, o)));
+        for l in &t.leg_extensions {
+            let mut legs = others.clone();
+            legs.insert(key.clone(), l.name.clone());
+            let mut got = reveal_with(&legs, &f.joint, &key);
+            if got.is_some_and(|x| !x.1) && key != f.joint {
+                // The letter names another joint: by the foot's joint.
+                legs.remove(&key);
+                key = f.joint.clone();
+                legs.insert(key.clone(), l.name.clone());
+                got = reveal_with(&legs, &f.joint, &key);
+            }
+            let r = got.filter(|x| x.1).and_then(|x| x.0);
+            options.push((Some(l.name.clone()), r, Fit::of(r, o)));
+        }
+        out.push(FootChoice {
+            row,
+            key,
+            chosen: mine.map(|c| c.2.clone()),
+            options,
+        });
+    }
+    Ok(out)
+}
+
 /// The legs, guys and extension choices of the typed structures of
 /// `line` (as placed), their types from `types`, the ground from
 /// `ground`, on `threads` threads; `done` is called with the structures

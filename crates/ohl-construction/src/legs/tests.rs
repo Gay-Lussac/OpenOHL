@@ -533,4 +533,57 @@ fn per_leg_keys_by_joint_where_a_letter_names_another() {
     for (_, _, r) in &chosen.reveals {
         assert!(near(r.unwrap(), 0.5), "{r:?}");
     }
+    // One structure's feet with each length (as Properties shows them):
+    // leg A keyed by its joint, the others by their letters.
+    let s = &line.structures[0];
+    let t = lib.get("T4").unwrap();
+    let feet = foot_choices(s, t, &|_, _| Some(50.0), &o).unwrap();
+    assert_eq!(feet.len(), 4);
+    for f in &feet {
+        let key = if f.row.leg == "A" {
+            &f.row.joint
+        } else {
+            &f.row.leg
+        };
+        assert_eq!(&f.key, key, "{f:?}");
+        assert!(near(f.options[1].1.unwrap(), 0.5), "{f:?}");
+    }
+}
+
+/// One structure's feet with each length of the set (Properties): leg B
+/// placed 1.5 m longer on ground rising to the east — as placed it fits;
+/// as drawn it would be short of the ground, said; the other legs as
+/// placed meanwhile. A type without a set: none.
+#[test]
+fn each_foot_with_each_length() {
+    let lib = tower_with_set(&["0.5", "1.5"]);
+    let mut line = line_with("T4", 1.0, 0.0);
+    line.structures[0].legs = [("B".to_owned(), "+1.5".to_owned())].into();
+    let slope = |x: f64, _: f64| Some(50.0 + 0.5 * (x - 100.0));
+    let s = &line.structures[0];
+    let feet = foot_choices(s, lib.get("T4").unwrap(), &slope, &LegOptions::default()).unwrap();
+    let b = feet.iter().find(|f| f.row.leg == "B").unwrap();
+    assert_eq!(b.key, "B");
+    assert_eq!(b.chosen.as_deref(), Some("+1.5"));
+    assert!(near(b.row.reveal.unwrap(), 0.65));
+    assert_eq!(b.options.len(), 3);
+    assert_eq!(b.options[0].0, None);
+    assert!(near(b.options[0].1.unwrap(), 2.0));
+    assert_eq!(b.options[0].2, Fit::Short);
+    assert_eq!(b.options[2].0.as_deref(), Some("+1.5"));
+    assert!(near(b.options[2].1.unwrap(), 0.65));
+    assert_eq!(b.options[2].2, Fit::Fits);
+    let c = feet.iter().find(|f| f.row.leg == "C").unwrap();
+    assert_eq!((c.key.as_str(), c.chosen.as_deref()), ("C", None));
+    assert_eq!(c.row.fit, Fit::Short);
+    assert!(
+        foot_choices(
+            s,
+            library().get("T4").unwrap(),
+            &slope,
+            &LegOptions::default()
+        )
+        .unwrap()
+        .is_empty()
+    );
 }

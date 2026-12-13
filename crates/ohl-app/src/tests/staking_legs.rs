@@ -4,7 +4,7 @@
 
 //! Tests: a leg extension per leg (roadmap O30.4, decided 2026-12-13) —
 //! the Staking table's Extensions tab choosing each leg on its own and
-//! **Apply the extension chosen** (one undoable edit).
+//! **Apply the extension chosen** (one undoable edit), Properties' legs.
 
 use ohl_construction::legs::{LegOptions, Verdict};
 
@@ -145,6 +145,50 @@ fn the_extension_chosen_is_applied_as_one_edit() {
     }
     // Undone: the project's line as before, byte for byte.
     let r = harness.state_mut().ready().unwrap();
+    assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
+    assert_eq!(r.model.stored_line().unwrap().to_json(), before);
+}
+
+/// Properties of T4 (type-02 has a set of leg extensions): a row per leg
+/// with its leg extension (a list of the set, each length with the
+/// reveal it gives), its reveal and fit; a leg changed there is one edit
+/// of the structure, undone byte for byte. With OHL_RENDER_PNG: the page,
+/// for the docs.
+#[test]
+fn properties_show_and_change_the_legs() {
+    let model = legs_project("properties-legs");
+    let before = model.stored_line().unwrap().to_json();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    harness.state_mut().ready().unwrap().selection = Selection::Structure("T4".into());
+    harness.state_mut().show_tab(crate::app::Tab::Properties);
+    harness.run_steps(3);
+    harness.get_by_label("Legs");
+    for leg in ["leg A (L0C)", "leg B (L0D)", "leg C (L0A)", "leg D (L0B)"] {
+        harness.get_by_label(leg);
+    }
+    assert_eq!(harness.query_all_by_value("as the extension").count(), 4);
+    if let Some(dir) = ohl_core::env::var_os("OHL_RENDER_PNG")
+        && let Ok(image) = harness.render()
+    {
+        let path = std::path::PathBuf::from(dir).join("properties-legs.png");
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+    }
+    // Leg D (L0B, the second row) 0.2 m longer from its list: one edit.
+    harness
+        .query_all_by_value("as the extension")
+        .nth(1)
+        .unwrap()
+        .click();
+    harness.run();
+    harness.get_by_label_contains("+0.2 — reveal").click();
+    harness.run();
+    let r = harness.state_mut().ready().unwrap();
+    let t4 = r.model.stored_line().unwrap().structure("T4").unwrap();
+    assert_eq!(t4.legs.get("D").map(String::as_str), Some("+0.2"));
+    assert_eq!(t4.legs.len(), 1);
     assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
     assert_eq!(r.model.stored_line().unwrap().to_json(), before);
 }
