@@ -2596,6 +2596,53 @@ pub struct Sheet {
     pub drawing: Drawing,
     /// Problems: a span longer than the sheet, a profile taller than it.
     pub warnings: Vec<String>,
+    /// Where the plan and the profile are on it (a profile sheet; none:
+    /// a plan's sheet): what places an annotation and finds the point
+    /// under a click ([`crate::annotation`]).
+    pub place: Option<crate::annotation::SheetPlace>,
+}
+
+impl Frame {
+    /// Where the panels of this frame are on paper `paper` (mm), for
+    /// route `route`; `last`: the route's last sheet.
+    pub(crate) fn place(
+        &self,
+        route: &str,
+        paper: [f64; 2],
+        last: bool,
+    ) -> crate::annotation::SheetPlace {
+        use crate::annotation::{Panel, ProfilePart, SheetPlace};
+        let width = self.width();
+        SheetPlace {
+            route: route.to_owned(),
+            paper,
+            from: self.s0,
+            to: self.s1,
+            last,
+            left: self.left,
+            h: self.h,
+            plan: self.plan.then_some((
+                Panel {
+                    rect: [self.left, self.plan_top, width, self.plan_h],
+                },
+                self.plan_axis,
+                self.plan_k,
+            )),
+            profile: (
+                Panel {
+                    rect: [self.left, self.prof_top, width, self.prof_h],
+                },
+                self.parts
+                    .iter()
+                    .map(|p| ProfilePart {
+                        along: [p.s0, p.s1],
+                        top: p.z1,
+                    })
+                    .collect(),
+                self.v,
+            ),
+        }
+    }
 }
 
 impl Sheet {
@@ -3380,6 +3427,9 @@ fn draw_some(
 ) -> Vec<Sheet> {
     let n = layout.len();
     let t = &o.template;
+    // The annotations no sheet shows: said on the first sheet drawn.
+    let mut not_shown = annotations_not_shown(d, o, &layout);
+    let annotation_pen = crate::annotation::pen(t);
     layout
         .into_iter()
         .filter(|sl| only.is_none_or(|k| sl.number == k))
@@ -3510,6 +3560,10 @@ fn draw_some(
             if let Some(r) = paper.legend {
                 warnings.extend(furniture::legend(items, t, r, &f.legend.borrow()));
             }
+            // The annotations drawn by hand, over everything.
+            let place = f.place(&d.route, [page.width, page.height], sl.number == n);
+            crate::annotation::draw(items, &place, &o.annotations, &annotation_pen);
+            warnings.extend(not_shown.take());
             Sheet {
                 number: sl.number,
                 from: s0,
@@ -3518,9 +3572,37 @@ fn draw_some(
                 page: sl.page,
                 drawing,
                 warnings,
+                place: Some(place),
             }
         })
         .collect()
+}
+
+/// The annotations of route `d` that none of the sheets of `layout`
+/// shows, in words (none: every one is shown).
+fn annotations_not_shown(d: &RouteDrawing, o: &Options, layout: &[SheetLayout]) -> Option<String> {
+    if !o.annotations.iter().any(|a| a.route() == d.route) {
+        return None;
+    }
+    let n = layout.len();
+    let places: Vec<_> = layout
+        .iter()
+        .map(|sl| {
+            let paper = Paper::new(d, o, &sl.page);
+            let f = paper.frame(o, sl.from, sl.to, sl.parts.clone());
+            f.place(&d.route, [sl.page.width, sl.page.height], sl.number == n)
+        })
+        .collect();
+    let ids = crate::annotation::not_shown(&d.route, &o.annotations, &places);
+    (!ids.is_empty()).then(|| {
+        format!(
+            "{} annotation{} on no sheet (outside the stations drawn, or in the plan with the \
+             profile alone): {}",
+            ids.len(),
+            if ids.len() == 1 { "" } else { "s" },
+            ids.join(", ")
+        )
+    })
 }
 
 /// The profile (or the options' station range of it) in model space:

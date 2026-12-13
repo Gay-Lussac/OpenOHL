@@ -929,6 +929,7 @@ fn places_notes_and_counts_through_a_merge() {
         author: "ana".into(),
         time: String::new(),
         last: None,
+        size: None,
     };
     s.apply("ana", note.put()).unwrap();
     s.commit("ana", "a note on T7").unwrap();

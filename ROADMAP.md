@@ -903,6 +903,45 @@ From a review on 2026-11-10 of what a sheet can hold.
 6. **DXF beyond R12**: line weights, true colours, embedded logos.
 > **Decision (2026-11-10):** To work on next.
 
+*Status (2026-12-13), part 1: item 1 built, in active development (not
+approved yet)* ([user guide](docs/user-guide/profile-sheets.md#annotations-on-a-sheet)):
+lines, arrows, clouds, dimensions and texts placed on the Sheet preview
+window's sheet, selected, moved, edited and deleted there; kept as the
+project's annotations (kind `sheet`, one command each, undone and shared
+as every edit); anchored to the route — in the plan by station and
+offset, in the profile by station and height, on the paper on the sheet
+holding the station it was placed at — so they stay on their sheet when
+the set is made again; one no sheet shows is said; drawn into the
+sheet's drawing model (layer `OHL_ANNOTATION`): preview, PDF, SVG, PNG
+and DXF R12 alike, and by `ohl drawing` on a project file. Measured on
+the synthetic line (A3 at 1:1000, PDF, SVG, DXF and PNG, 6 sheets, 15
+annotations, release build, 3 runs): the whole sheet set 1.07–1.08 s
+without them, 1.09–1.10 s with them (+0.02 s, their reading from the
+project file included).
+
+Still to build, in order (sizes as in the equivalence list):
+- **Item 2, report tables as insets** (M): recommended as a sheet
+  annotation of shape `table` (two paper corners, the table's source as
+  its text) whose rows are made when the sheet is drawn — a saved check
+  report (out of date when the line changed since its state: said on the
+  sheet), and tables computed from the line as saved (the bill of
+  materials of the sheet's structures, the structure heights); rows that
+  do not fit continue in the same inset of the next sheet, else cut with
+  "continued" and the count left out.
+- **Item 4, a material list per structure** in its text block (S–M,
+  after item 2's bill of materials).
+- **Item 3, title, notes and appendix pages; several station ranges per
+  route** (M).
+- **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
+  detail inset** (L).
+
+> **Open question (2026-12-13):** a leader from a text on the paper to a
+> point of the plan or the profile (one annotation of two places), a
+> polyline of more points and rotated texts — not built in part 1.
+> **Recommended:** the leader first (it is the usual remark on a
+> sheet), with the paper end kept on the sheet holding the other end's
+> station.
+
 ### Equivalence with the established line-design program (2026-11-14)
 From a chapter-by-chapter review on 2026-11-14 of the user manual of the
 line-design program most utilities use today, against OpenOHL (the

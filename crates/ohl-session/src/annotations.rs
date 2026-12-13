@@ -14,6 +14,20 @@
 //! object it is attached to**: a command that leaves an anchor without
 //! its object deletes the annotation in the same log entry
 //! (`orphaned`), so one undo brings both back.
+//!
+//! **Sheet annotations** (roadmap O26 item 1, [`AnnotationKind::Sheet`]):
+//! lines, arrows, clouds, dimensions and texts placed by hand on the
+//! profile sheets of a route. They are kept the same way, but each point
+//! is anchored to the route's drawing, not to the line's objects: in the
+//! plan by its distance along the route and its offset
+//! ([`Anchor::Plan`]), in the profile by its distance along the route and
+//! its height ([`Anchor::Profile`]), or on the paper of the sheet that
+//! holds a distance along the route ([`Anchor::Paper`]) — so a sheet
+//! annotation stays on "its" sheet when the sheet set is made again with
+//! other station ranges, paper or scales. They are not measurements:
+//! [`crate::Session::annotations`] leaves them out,
+//! [`crate::Session::sheet_annotations`] gives them; they go with their
+//! route's alignment.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -84,6 +98,38 @@ pub enum Anchor {
         /// Its class.
         class: u8,
     },
+    /// A point of a route's plan on its sheets (a sheet annotation): its
+    /// distance along the route and its offset from the route's axis.
+    Plan {
+        /// The route drawn (its alignment's id, as the sheets' route).
+        route: String,
+        /// Distance along the route from its start, m (the drawing's
+        /// station before the alignment's start station and equations).
+        along: f64,
+        /// Offset from the axis, m (right positive looking ahead).
+        offset: f64,
+    },
+    /// A point of a route's profile on its sheets (a sheet annotation):
+    /// its distance along the route and its height.
+    Profile {
+        /// The route drawn.
+        route: String,
+        /// Distance along the route from its start, m.
+        along: f64,
+        /// Height, m (the line's height datum).
+        height: f64,
+    },
+    /// A point on the paper of a route's sheet (a sheet annotation): on
+    /// the sheet holding `along`, at `at` mm from the paper's top left
+    /// corner (right, down).
+    Paper {
+        /// The route drawn.
+        route: String,
+        /// The distance along the route whose sheet it is on, m.
+        along: f64,
+        /// mm from the paper's top left corner: right, down.
+        at: [f64; 2],
+    },
     /// A point in space (the ground, a survey point, a point of the
     /// profile's plane).
     Point {
@@ -108,7 +154,31 @@ impl Anchor {
             }
             Anchor::Jumper { jumper, .. } => Some((Kind::Jumper, jumper)),
             Anchor::AlignmentPoint { id } => Some((Kind::AlignmentPoint, id)),
+            Anchor::Plan { route, .. }
+            | Anchor::Profile { route, .. }
+            | Anchor::Paper { route, .. } => Some((Kind::Alignment, route)),
             Anchor::Lidar { .. } | Anchor::Point { .. } => None,
+        }
+    }
+
+    /// A sheet annotation's anchor: its route and where along it.
+    pub fn on_sheet(&self) -> Option<(&str, f64)> {
+        match self {
+            Anchor::Plan { route, along, .. }
+            | Anchor::Profile { route, along, .. }
+            | Anchor::Paper { route, along, .. } => Some((route, *along)),
+            _ => None,
+        }
+    }
+
+    /// Where a sheet anchor is (`plan`, `profile`, `paper`; "" for the
+    /// others).
+    pub fn place(&self) -> &'static str {
+        match self {
+            Anchor::Plan { .. } => "plan",
+            Anchor::Profile { .. } => "profile",
+            Anchor::Paper { .. } => "paper",
+            _ => "",
         }
     }
 
@@ -130,6 +200,10 @@ impl Anchor {
                 section(s).is_some_and(|x| x.span_points.iter().any(|p| &p.label == label))
             }
             Anchor::AlignmentPoint { id } => line.alignment_points.iter().any(|p| &p.id == id),
+            // A sheet annotation goes with its route's alignment.
+            Anchor::Plan { route, .. }
+            | Anchor::Profile { route, .. }
+            | Anchor::Paper { route, .. } => line.alignments.iter().any(|a| &a.id == route),
             Anchor::Lidar { .. } | Anchor::Point { .. } => true,
         }
     }
@@ -145,7 +219,26 @@ pub enum AnnotationKind {
     Leader,
     /// Text at its anchor.
     Note,
+    /// Drawn by hand on a route's profile sheets ([`SHEET_SHAPES`]): its
+    /// anchors are [`Anchor::Plan`], [`Anchor::Profile`] or
+    /// [`Anchor::Paper`] (all of one).
+    Sheet,
 }
+
+/// The shapes of a sheet annotation (its `tool`) and how many anchors
+/// each takes: a line, an arrow (its head at the second point, the text at
+/// the first), a cloud (two opposite corners), a dimension (its two ends;
+/// the text in place of the length measured) and a text.
+pub const SHEET_SHAPES: [(&str, usize); 5] = [
+    ("line", 2),
+    ("arrow", 2),
+    ("cloud", 2),
+    ("dimension", 2),
+    ("text", 1),
+];
+
+/// The text sizes of a sheet annotation, mm on paper.
+pub const SHEET_TEXT_SIZES: std::ops::RangeInclusive<f64> = 1.0..=20.0;
 
 /// The value an annotation had when it was last computed (a reader
 /// without the solved line shows it, saying so).
@@ -188,6 +281,9 @@ pub struct Annotation {
     /// The value when last computed (a dimension).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<LastValue>,
+    /// A sheet annotation's text size, mm on paper (none: 2.5 mm).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f64>,
 }
 
 impl Annotation {
@@ -271,6 +367,15 @@ pub(crate) fn check_value(id: &str, value: &Value) -> Result<(), SessionError> {
             "annotation {id}: its \"id\" field differs"
         )));
     }
+    if a.kind == AnnotationKind::Sheet {
+        return check_sheet(id, &a);
+    }
+    if let Some(x) = a.anchors.iter().find(|x| x.on_sheet().is_some()) {
+        return Err(refused(format!(
+            "annotation {id}: a point of a sheet ({}) on a measurement or a note",
+            x.place()
+        )));
+    }
     let wanted = match (a.kind, a.tool.as_str()) {
         (AnnotationKind::Dimension, "height" | "clearance") => 1,
         (
@@ -305,6 +410,66 @@ pub(crate) fn check_value(id: &str, value: &Value) -> Result<(), SessionError> {
     Ok(())
 }
 
+/// A sheet annotation checked: a shape of [`SHEET_SHAPES`] with its
+/// anchors, all of one place (the plan, the profile or the paper) of one
+/// route, finite; a text with its text; a size within
+/// [`SHEET_TEXT_SIZES`].
+fn check_sheet(id: &str, a: &Annotation) -> Result<(), SessionError> {
+    let Some((_, wanted)) = SHEET_SHAPES.iter().find(|(s, _)| *s == a.tool) else {
+        let shapes: Vec<&str> = SHEET_SHAPES.iter().map(|(s, _)| *s).collect();
+        return Err(refused(format!(
+            "annotation {id}: shape \"{}\" ({})",
+            a.tool,
+            shapes.join(", ")
+        )));
+    };
+    if a.anchors.len() != *wanted {
+        return Err(refused(format!(
+            "annotation {id}: {} points, a {} takes {wanted}",
+            a.anchors.len(),
+            a.tool
+        )));
+    }
+    let mut first: Option<(&str, &str)> = None;
+    for x in &a.anchors {
+        let Some((route, along)) = x.on_sheet() else {
+            return Err(refused(format!(
+                "annotation {id}: a sheet annotation's points are on the plan, the profile or \
+                 the paper of a sheet"
+            )));
+        };
+        if first.is_some_and(|q| q != (route, x.place())) {
+            return Err(refused(format!(
+                "annotation {id}: its points are on one route, all in its plan, all in its \
+                 profile or all on the paper"
+            )));
+        }
+        first = Some((route, x.place()));
+        let finite = match x {
+            Anchor::Plan { offset, .. } => offset.is_finite(),
+            Anchor::Profile { height, .. } => height.is_finite(),
+            Anchor::Paper { at, .. } => at.iter().all(|v| v.is_finite()),
+            _ => true,
+        };
+        if !finite || !along.is_finite() {
+            return Err(refused(format!("annotation {id}: a point is not a number")));
+        }
+    }
+    if a.tool == "text" && a.text.trim().is_empty() {
+        return Err(refused(format!("annotation {id}: a text without its text")));
+    }
+    if let Some(size) = a.size
+        && !SHEET_TEXT_SIZES.contains(&size)
+    {
+        return Err(refused(format!(
+            "annotation {id}: text size {size} mm ({} to {} mm)",
+            SHEET_TEXT_SIZES.start(),
+            SHEET_TEXT_SIZES.end()
+        )));
+    }
+    Ok(())
+}
+
 /// The annotations among `objects` whose anchors `line` no longer holds
 /// (their object deleted, a span gone): to delete with it.
 pub(crate) fn orphaned<'a>(
@@ -320,14 +485,27 @@ pub(crate) fn orphaned<'a>(
 }
 
 impl crate::Session {
-    /// The current line's annotations (those that do not read are left
-    /// out), in the order they were made.
+    /// The current line's annotations — kept measurements, notes and
+    /// leaders; neither the sheet annotations ([`Self::sheet_annotations`])
+    /// nor those that do not read —, in the order they were made.
     pub fn annotations(&self) -> Vec<Annotation> {
+        self.annotations_where(|a| a.kind != AnnotationKind::Sheet)
+    }
+
+    /// The current line's sheet annotations ([`AnnotationKind::Sheet`]),
+    /// in the order they were made.
+    pub fn sheet_annotations(&self) -> Vec<Annotation> {
+        self.annotations_where(|a| a.kind == AnnotationKind::Sheet)
+    }
+
+    /// The annotations that read and `keep`, in the order they were made.
+    fn annotations_where(&self, keep: impl Fn(&Annotation) -> bool) -> Vec<Annotation> {
         let mut v: Vec<(i64, Annotation)> = self
             .objects
             .iter()
             .filter(|((k, _), _)| *k == Kind::Annotation)
             .filter_map(|(_, o)| Some((o.ord, serde_json::from_value((*o.value).clone()).ok()?)))
+            .filter(|(_, a): &(i64, Annotation)| keep(a))
             .collect();
         v.sort_by_key(|(ord, _)| *ord);
         v.into_iter().map(|(_, a)| a).collect()

@@ -252,6 +252,67 @@ const SHOTS: &[Shot] = &[
             until(h, |r| r.drawings.sheet_previewed().is_some());
         },
     },
+    // Annotations on a sheet (roadmap O26 item 1): an arrow with its text
+    // and a dimension in the profile, a cloud in the plan, a text on the
+    // paper; the arrow selected and the Text tool's window open.
+    Shot {
+        name: "sheet-annotations",
+        title: "",
+        size: [1700.0, 1000.0],
+        open: |h| {
+            use super::sheet_annotations::{preview, put_shape};
+            use ohl_drawing::annotation::Shape;
+            sheets(h, |w| w.sheet_preview = Some(1));
+            preview(h);
+            let (place, _) = h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .drawings
+                .sheet_place()
+                .unwrap();
+            let p = place.profile.0.rect;
+            let plan = place.plan.as_ref().unwrap().0.rect;
+            put_shape(
+                h,
+                Shape::Arrow,
+                &[[p[0] + 40.0, p[1] + 12.0], [p[0] + 90.0, p[1] + 35.0]],
+                "Check the clearance here",
+            );
+            put_shape(
+                h,
+                Shape::Dimension,
+                &[[p[0] + 150.0, p[1] + 20.0], [p[0] + 150.0, p[1] + 60.0]],
+                "",
+            );
+            put_shape(
+                h,
+                Shape::Cloud,
+                &[
+                    [plan[0] + 120.0, plan[1] + 0.25 * plan[3]],
+                    [plan[0] + 170.0, plan[1] + 0.75 * plan[3]],
+                ],
+                "",
+            );
+            put_shape(
+                h,
+                Shape::Text,
+                &[[plan[0] + 5.0, plan[1] - 4.0]],
+                "Issued for review",
+            );
+            preview(h);
+            let r = h.state_mut().ready().unwrap();
+            r.drawings.annotate.selected = Some("tester-sheet-1".into());
+            r.drawings.annotate.tool = Some(Shape::Text);
+            r.drawings.annotate.place_point(
+                Shape::Text,
+                &place,
+                [200.0, 30.0],
+                "tester",
+                &String::new,
+            );
+        },
+    },
     Shot {
         name: "sheet-preview-profile",
         title: "",

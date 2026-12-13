@@ -322,11 +322,129 @@ export's warnings for it. Nothing is written.
 | *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
 | the size line | The sheet's paper in mm, as the export draws it. |
 | the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
-| the sheet | The page at the window's width; scroll to see the rest. |
+| **Annotate** (?) and its tools | Lines, arrows, clouds, dimensions and texts drawn by hand on the sheet: [Annotations on a sheet](#annotations-on-a-sheet). |
+| the sheet | The page at the window's width; scroll to see the rest. The annotation tools act on it. |
 
 Closing the window unticks **Preview sheet**. The sheets over the
 profile and the plan (all of them, as bands and match lines) are the
 other preview: [Sheet preview](drawings.md#sheet-preview).
+
+## Annotations on a sheet
+
+*Built, in active development (not approved yet).* **Lines, arrows,
+clouds, dimensions and texts drawn by hand on the sheets** — a remark
+for the builder, a cloud round what changed, a height marked — kept with
+the project and drawn on every output of the sheets (PDF, SVG, DXF, PNG)
+exactly as in the preview, without a CAD program afterwards. They are
+placed on the [Sheet preview window](#the-sheet-preview-window)'s sheet:
+the Profile and Plan pages take no tool.
+
+![The Sheet preview window with annotations: an arrow with its text and a dimension of 8.00 m in the profile, a cloud in the plan, the text Issued for review on the paper, the arrow selected with Edit and Delete above the sheet, and the Add a text window open](../images/plans/sheet-annotations.png)
+
+*Sheet 1 of the example line with an arrow, a dimension, a cloud and a
+text; the arrow selected, the Text tool's window open.*
+
+### How to use them
+
+1. **Plans & sheets › Profile sheets…**, tick **Preview sheet**: the
+   Sheet preview window opens on a sheet (◀ ▶ for the others).
+2. In the row **Annotate**, click a tool:
+
+   | Tool | Clicks | Then |
+   |---|---|---|
+   | **Select** | click an annotation; drag it; double-click it | selected (outlined, said above the sheet with **Edit…** and **Delete**); moved where it is dropped; its window to edit it |
+   | **Text** | where the text starts | its window: the text and its size, **Add the text** |
+   | **Arrow** | its tail (where its text goes), then its head | its window: the text at its tail (may be empty), **Add the arrow** |
+   | **Line** | its two ends | added at once |
+   | **Dimension** | its two ends | its window: the text in place of the length (empty: the length), **Add the dimension** |
+   | **Cloud** | two opposite corners | added at once: a cloud round that rectangle |
+
+3. The sheet is drawn again with it (*updating…*), as the export draws
+   it.
+
+**Escape** takes back a first point placed, else the selection; in a
+window, it cancels. **Delete** (or Backspace) deletes the annotation
+selected. Every addition, move, change and deletion is **one undo
+step** (Edit › Undo) and is shared with everyone on the project's
+server like any edit.
+
+### Where an annotation stays
+
+Where the **first click** falls decides what the annotation is tied to;
+its other point is taken in the same place:
+
+| First click | Kept as | Drawn |
+|---|---|---|
+| in the **plan** panel | its station along the route and its offset from the axis (m) | on every sheet whose plan shows that stretch, cut at the panel's edges (a line across a match line: its part on each sheet) |
+| in the **profile** panel | its station along the route and its height (m) | on every sheet whose profile shows that stretch, at that height (a stepped datum: in its part's range), cut at the panel's edges |
+| **elsewhere on the paper** (the frame, the margin, the title block) | its place on the paper (mm from the top left corner) and the station of the sheet's middle | on the one sheet holding that station |
+
+So an annotation stays on "its" sheet when the sheet set is made again
+with **other stations, another paper or other scales**: in the plan and
+the profile it moves with the route's drawing; on the paper it goes to
+the sheet that now holds its station, at the same place on the paper
+(a smaller paper may leave it outside: choose it again). An annotation
+**no sheet shows** — outside the stations drawn, or in the plan with
+**the profile alone** — is not lost: the export and the preview say
+*n annotations on no sheet* with their names. Deleting the route's
+alignment deletes its annotations in the same undo step.
+
+### The window (Text, Arrow, Dimension; Edit…)
+
+| Field | What it does |
+|---|---|
+| **Text** | A text's text (required; a line break starts a new line); an arrow's text at its tail; a dimension's text in place of the length. |
+| **Size (mm)** | The text's height on paper, 1 to 20 mm, 2.5 by default. |
+| **Delete** (editing) | Takes it off the sheets (Undo brings it back). |
+| **Add the text** / **Add the arrow** / **Add the dimension** / **Apply** | Keeps it (greyed for a text without text). Enter starts a new line of the text, so the action is clicked. |
+| **Cancel** | Closes the window; nothing changes (also Escape). |
+
+### What a dimension writes
+
+Without a text of its own, a dimension writes what its two ends span:
+
+- **in the plan**: the distance between them in the plan as drawn —
+  straightened along the route, so on a curved route it is the distance
+  along and across the axis, not the true distance on the ground, m to
+  0.1;
+- **in the profile**: the height between them (m to 0.01) when it
+  stands more upright than flat on the paper, else the distance along
+  the route (m to 0.1);
+- **on the paper**: their distance on the paper, mm.
+
+It is a drawn dimension, not a check: it is not on or off the safe side,
+and the clearances of the line are those of
+[the checks](vertical-clearances.md). It is computed again from its
+points whenever the sheet is drawn; points placed in the profile keep
+their height when the line changes, so a dimension placed to a wire does
+not follow the wire (use a measurement of
+[the measuring tools](tools-measure.md) for a value that follows the
+line).
+
+### How they are drawn
+
+On their own layer `OHL_ANNOTATION` (magenta, 0.35 mm; a template's
+[`[layers.OHL_ANNOTATION]`](sheet-templates.md) changes the pen), over
+everything else on the sheet, in every format the sheets are written
+in. Not drawn on **one continuous drawing** nor in the model-space DXF
+files (`R-plan-model.dxf`, `R-profile-model.dxf`).
+
+### From the command line
+
+`ohl drawing` on a **project file** (`.ohl`) draws its annotations on the
+sheets as the window does; a line file (`.ohl.json`) has none. They are
+placed in the desktop application only.
+
+### Good to know
+
+- Who: a designer or an admin adds, moves, changes and deletes any
+  annotation; a viewer only their own (as the kept measurements and
+  notes).
+- They are kept with the project line (each branch its own), apart from
+  the line itself: the line's checks and reports do not see them.
+- The time they take: the example line's whole sheet set (six sheets
+  in PDF, SVG, DXF and PNG) took 1.09–1.10 s with 15 annotations against
+  1.07–1.08 s without (`ohl drawing` on the project, three runs each).
 
 ## The files
 
@@ -392,6 +510,10 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 - No title block editor in the app: the template file is edited
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.
+- Annotations are drawn on the sheets only, not on one continuous
+  drawing; a polyline of more than two points, rotated texts and leaders
+  from the paper to a point of the plan or the profile are not there
+  yet.
 - The time the optimised paper and **Compare sizes** take is not measured
   yet.
 - A sheet that runs on, a span longer than the sheet, a stepped datum or

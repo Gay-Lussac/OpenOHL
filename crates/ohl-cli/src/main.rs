@@ -2777,6 +2777,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 },
                 bands: !*no_bands,
                 lidar_classes: sheet_lidar_classes.clone(),
+                annotations: sheet_run::sheet_annotations(file)?,
                 ..Default::default()
             }
             .with_template(template.clone());

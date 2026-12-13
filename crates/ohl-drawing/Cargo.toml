@@ -23,6 +23,7 @@ resvg = { version = "0.48", default-features = false, features = ["text", "syste
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 [dev-dependencies]
+serde_json.workspace = true
 ohl-cables.workspace = true
 ohl-weather.workspace = true
 
