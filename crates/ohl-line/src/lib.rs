@@ -201,8 +201,17 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// C3, decided 2026-12-09 and 2026-12-10), written only by a line with a
 /// route carrying them (else 27 or older, [`Line::to_json`]: an older
 /// program must not solve such a route's sections under the line's
-/// criteria).
-pub const LINE_FILE_VERSION: u32 = 28;
+/// criteria). 29 adds each leg's own leg extension on a placed structure
+/// (`legs`: [`Structure::legs`]; roadmap O30.4 (a), decided 2026-12-13),
+/// written only by a line with a structure choosing one (else 28 or
+/// older: an older program refuses the file rather than model the legs
+/// equal).
+pub const LINE_FILE_VERSION: u32 = 29;
+
+/// The version before each leg's own leg extension (`legs` on a
+/// structure; decided 2026-12-13): what a line without them is written as
+/// (when a route carries its own parameters).
+const BEFORE_LEGS_VERSION: u32 = 28;
 
 /// The version before a route's own parameters (`parameters` on a route;
 /// decided 2026-12-10): what a line without them is written as (when it
@@ -1662,6 +1671,13 @@ pub struct Structure {
     /// Height extension of the structure type.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<String>,
+    /// Each leg's own leg extension (decided 2026-12-13, line file 29;
+    /// [`ohl_structures::LegChoice`]): leg `A`–`D` or a joint id → the name
+    /// of one of the type's `[[leg_extension]]`s. Empty: the legs as the
+    /// extension makes them. The attachment points do not move; the
+    /// legs' supports go lower ([`ohl_structures::StructureType::extended_legs`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub legs: ohl_structures::LegChoice,
     /// What it is, in words (free text).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
@@ -1763,6 +1779,8 @@ struct StructureFile {
     #[serde(default)]
     extension: Option<String>,
     #[serde(default)]
+    legs: ohl_structures::LegChoice,
+    #[serde(default)]
     description: String,
     #[serde(default)]
     height_adjust: f64,
@@ -1833,6 +1851,7 @@ impl From<StructureFile> for Structure {
             orientation_deg: f.orientation_deg,
             structure_type: f.structure_type,
             extension: f.extension,
+            legs: f.legs,
             description: f.description,
             height_adjust: f.height_adjust,
             points,
@@ -4344,7 +4363,8 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
-            _ if self.routes_carry_parameters() => LINE_FILE_VERSION,
+            _ if self.structures.iter().any(|s| !s.legs.is_empty()) => LINE_FILE_VERSION,
+            _ if self.routes_carry_parameters() => BEFORE_LEGS_VERSION,
             _ if self
                 .structures
                 .iter()
@@ -5124,7 +5144,7 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 28);
+        assert_eq!(LINE_FILE_VERSION, 29);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));

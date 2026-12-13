@@ -437,6 +437,7 @@ fn write_structure(out: &mut String, s: &Structure) {
         structure_type,
         extension,
         description,
+        legs,
         height_adjust,
         points,
         strings,
@@ -487,12 +488,20 @@ fn write_structure(out: &mut String, s: &Structure) {
         && local.is_empty()
         && load_cases.is_empty()
         && fields.is_empty()
+        && legs.is_empty()
     {
         out.push_str("/>\n");
         return;
     }
     out.push_str(">\n");
     write_on_routes(out, routes, "    ");
+    // Each leg's own leg extension (line file 29, 2026-12-13).
+    for (leg, name) in legs {
+        out.push_str("    <leg");
+        attr(out, "name", leg);
+        attr(out, "extension", name);
+        out.push_str("/>\n");
+    }
     if !local.is_empty() {
         // The local conditions (2026-11-03).
         out.push_str("    <local");
@@ -2118,9 +2127,22 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
             "member",
             "on_route",
             "field",
+            "leg",
         ],
     )?;
     let id = text(e, "id")?.to_owned();
+    // Each leg's own leg extension (line file 29, 2026-12-13).
+    let mut legs = ohl_structures::LegChoice::new();
+    for l in e.children_named("leg") {
+        check(l, &["name", "extension"], &[])?;
+        let leg = text(l, "name")?.to_owned();
+        if legs
+            .insert(leg.clone(), text(l, "extension")?.to_owned())
+            .is_some()
+        {
+            return Err(format!("structure {id}: leg {leg} given twice"));
+        }
+    }
     let flag = |a: &Element, name: &str| -> Result<bool, String> {
         match a.attr(name) {
             None | Some("false") | Some("0") => Ok(false),
@@ -2332,6 +2354,7 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
         orientation_deg: optional(e, "orientation_deg")?.unwrap_or(0.0),
         structure_type: owned(e, "type"),
         extension: owned(e, "extension"),
+        legs,
         height_adjust: optional(e, "height_adjust")?.unwrap_or(0.0),
         description: owned(e, "description").unwrap_or_default(),
         points,

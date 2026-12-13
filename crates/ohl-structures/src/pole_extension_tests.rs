@@ -347,3 +347,91 @@ fn extensions_are_checked() {
     let e = t.extended(Some("x")).unwrap_err();
     assert!(e.contains("name the joint"), "{e}");
 }
+
+/// The type's set of leg extensions (`[[leg_extension]]`, decided
+/// 2026-12-13): any leg takes any of them; a chosen leg replaces the
+/// extension's own leg at its joint; nothing chosen is the type as before.
+#[test]
+fn a_leg_extension_per_leg() {
+    use crate::LegChoice;
+    let set = "\n[[leg_extension]]\nname = \"0\"\ndz = \"0 m\"\n\
+               [[leg_extension]]\nname = \"+0.5\"\ndz = \"0.5 m\"\n\
+               [[leg_extension]]\nname = \"+1\"\ndz = \"1 m\"\n";
+    let t = parse(&format!("{TOWER}{set}")).unwrap();
+    assert_eq!(t.leg_extensions.len(), 3);
+    assert_eq!(t.leg_extension("+1").unwrap().dz.si(), 1.0);
+    let choice = |pairs: &[(&str, &str)]| -> LegChoice {
+        pairs
+            .iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect()
+    };
+    // Nothing chosen: exactly the extension as before.
+    for e in [None, Some("+0"), Some("+2"), Some("legs")] {
+        assert_eq!(
+            t.extended_legs(e, &LegChoice::new()).unwrap(),
+            t.extended(e).unwrap()
+        );
+        assert_eq!(
+            t.stick_parts_legs(e, &LegChoice::new()).unwrap(),
+            t.stick_parts(e).unwrap()
+        );
+    }
+    let at = |x: &crate::ExtendedBody, id: &str| {
+        x.nodes
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| n.point.map(|v| v.si()))
+            .unwrap()
+    };
+    // On the body: leg C 0.5 m lower along L3, leg A as drawn (0).
+    let x = t
+        .extended_legs(None, &choice(&[("C", "+0.5"), ("A", "0")]))
+        .unwrap();
+    assert!(near(at(&x, "F3"), [-2.1, -2.1, -0.5]), "{:?}", at(&x, "F3"));
+    assert!(near(at(&x, "F1"), [2.0, 2.0, 0.0]));
+    assert_eq!(x.lowered, [("F3".to_owned(), "C".to_owned())]);
+    assert_eq!(x.chosen.len(), 2);
+    // On the piece of "+2": leg A chosen 0.5 m replaces the extension's own
+    // 1 m at E1; leg B by joint id 1 m.
+    let y = t
+        .extended_legs(Some("+2"), &choice(&[("A", "+0.5"), ("E2", "+1")]))
+        .unwrap();
+    assert!(near(at(&y, "E1"), [2.5, 2.5, -2.5]), "{:?}", at(&y, "E1"));
+    assert!(near(at(&y, "E2"), [-2.6, 2.6, -3.0]), "{:?}", at(&y, "E2"));
+    // Drawn: the lowered leg below the ground by its dz.
+    let lines = t.stick_parts_legs(None, &choice(&[("C", "+1")])).unwrap();
+    assert!(lines.iter().any(|(_, l)| near(l[0], [-2.2, -2.2, -1.0])));
+    // Refused: a leg extension the type does not hold, an unknown leg, two
+    // legs on one joint.
+    for (c, why) in [
+        (choice(&[("A", "+9")]), "no leg extension \"+9\""),
+        (choice(&[("Q", "+1")]), "A, B, C, D"),
+        (choice(&[("A", "+1"), ("F1", "0")]), "chosen by leg"),
+    ] {
+        let e = t.extended_legs(None, &c).unwrap_err();
+        assert!(e.contains(why), "{e}");
+    }
+    // What is refused in the set.
+    for (bad, why) in [
+        (
+            "[[leg_extension]]\nname = \"\"\ndz = \"1 m\"\n",
+            "empty or given twice",
+        ),
+        (
+            "[[leg_extension]]\nname = \"a\"\ndz = \"1 m\"\n[[leg_extension]]\nname = \"a\"\ndz = \"2 m\"\n",
+            "empty or given twice",
+        ),
+        (
+            "[[leg_extension]]\nname = \"a\"\ndz = \"-1 m\"\n",
+            "0 or above",
+        ),
+        (
+            "[[leg_extension]]\nname = \"a\"\ndz = \"1 m\"\nleg = \"A\"\n",
+            "unknown field",
+        ),
+    ] {
+        let e = parse(bad).unwrap_err();
+        assert!(e.contains(why), "{bad}: {e}");
+    }
+}

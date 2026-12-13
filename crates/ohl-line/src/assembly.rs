@@ -424,6 +424,7 @@ impl Structure {
     pub fn new(id: impl Into<String>, position: Point) -> Self {
         Structure {
             routes: Default::default(),
+            legs: Default::default(),
             weather_groups: Vec::new(),
             soil_resistivity_ohm_m: None,
             earthing_resistance_ohm: None,
@@ -1164,6 +1165,7 @@ mod tests {
         let (points, strings, wires) = from_v1(attachments);
         Structure {
             routes: Default::default(),
+            legs: Default::default(),
             weather_groups: Vec::new(),
             soil_resistivity_ohm_m: None,
             earthing_resistance_ohm: None,

@@ -364,8 +364,12 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// members' runs cross, each running on through the joint as one part
 /// (`[[crossing]]`: [`StructureType::crossings`],
 /// [`crate::connections::CROSSING_VERSION`]); a file is written at 39 only
-/// when it has one.
-pub const STRUCTURE_FILE_VERSION: u32 = 39;
+/// when it has one. Version 40 (2026-12-13, roadmap O30.4 (a)) adds the
+/// type's set of leg extensions, lengths any leg may take
+/// (`[[leg_extension]]`: [`StructureType::leg_extensions`],
+/// [`crate::extensions::LEG_EXTENSIONS_VERSION`]); a file holding one is
+/// written at 40.
+pub const STRUCTURE_FILE_VERSION: u32 = 40;
 
 /// The structure file version of the detailing practice's values for the
 /// member sizer (`[layout_practice.sizing]` `longest_piece`,
@@ -1165,7 +1169,7 @@ pub struct TypeWire {
     pub weight: Option<ohl_core::units::Force>,
 }
 
-pub use crate::extensions::{ExtendedBody, Extension, LegExtension};
+pub use crate::extensions::{ExtendedBody, Extension, LegChoice, LegExtension, LegLength};
 pub use crate::pole::{InlinePole, PoleRef, PoleRing, PoleShape};
 
 /// Allowable spans at a line angle (Method 1).
@@ -1454,6 +1458,11 @@ pub struct StructureType {
     /// Height extensions.
     #[serde(rename = "extension", default)]
     pub extensions: Vec<Extension>,
+    /// Version 40 (decided 2026-12-13): the set of leg extensions, lengths
+    /// any leg may take ([`crate::extensions::LegLength`]); a placed
+    /// structure chooses one per leg.
+    #[serde(rename = "leg_extension", default)]
+    pub leg_extensions: Vec<crate::extensions::LegLength>,
     /// Outline polylines (stick drawing); empty: mast and crossarms are
     /// drawn from the attachment points.
     #[serde(rename = "body", default)]
@@ -2936,6 +2945,17 @@ impl StructureType {
     /// polyline, the mast or a crossarm), in the same order: what the line
     /// application and the drawings draw a member with.
     pub fn stick_parts(&self, extension: Option<&str>) -> Result<Vec<StickPart>, String> {
+        self.stick_parts_legs(extension, &crate::extensions::LegChoice::new())
+    }
+
+    /// [`StructureType::stick_parts`] with each leg's own leg extension
+    /// (`legs`, [`StructureType::extended_legs`]); legs that do not
+    /// resolve are refused.
+    pub fn stick_parts_legs(
+        &self,
+        extension: Option<&str>,
+        legs: &crate::extensions::LegChoice,
+    ) -> Result<Vec<StickPart>, String> {
         let dz = self.lift(extension)?;
         if !self.body.is_empty() || !self.members.is_empty() {
             let foot = self.foot_level();
@@ -2943,9 +2963,12 @@ impl StructureType {
                 .and_then(|n| self.extension(n))
                 .filter(|e| e.changes_model());
             let whole = with.is_some_and(|e| e.has_body());
-            let extended = with
-                .and_then(|e| self.extended(Some(&e.name)).ok())
-                .unwrap_or_else(|| self.extended(None).expect("no extension"));
+            let extended = if legs.is_empty() {
+                with.and_then(|e| self.extended(Some(&e.name)).ok())
+                    .unwrap_or_else(|| self.extended(None).expect("no extension"))
+            } else {
+                self.extended_legs(with.map(|e| e.name.as_str()), legs)?
+            };
             let up = |p: &[Length; 3]| {
                 let z = p[2].si();
                 [
@@ -3003,9 +3026,27 @@ impl StructureType {
         rotation_deg: f64,
         extension: Option<&str>,
     ) -> Result<Vec<Vec<[f64; 3]>>, String> {
+        self.place_stick_legs(
+            position,
+            rotation_deg,
+            extension,
+            &crate::extensions::LegChoice::new(),
+        )
+    }
+
+    /// [`StructureType::place_stick`] with each leg's own leg extension
+    /// (`legs`).
+    pub fn place_stick_legs(
+        &self,
+        position: [f64; 3],
+        rotation_deg: f64,
+        extension: Option<&str>,
+        legs: &crate::extensions::LegChoice,
+    ) -> Result<Vec<Vec<[f64; 3]>>, String> {
         Ok(self
-            .stick(extension)?
+            .stick_parts_legs(extension, legs)?
             .into_iter()
+            .map(|(_, l)| l)
             .map(|l| {
                 l.into_iter()
                     .map(|p| to_global(position, rotation_deg, p))

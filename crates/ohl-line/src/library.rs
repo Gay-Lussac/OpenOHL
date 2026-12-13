@@ -101,6 +101,7 @@ fn without_component(
 ) {
     let probe = Structure {
         routes: Default::default(),
+        legs: Default::default(),
         weather_groups: Vec::new(),
         soil_resistivity_ohm_m: None,
         earthing_resistance_ohm: None,
@@ -589,6 +590,12 @@ fn merge_type(
             s.id
         ))
     })?;
+    // Each leg's own leg extension: one the type holds, on a leg it has
+    // (refused, naming them, else).
+    if !s.legs.is_empty() {
+        t.extended_legs(s.extension.as_deref(), &s.legs)
+            .map_err(|m| invalid(format!("structure {}: {m}", s.id)))?;
+    }
     // The type's feet on the ground at the position, raised by the
     // height adjustment.
     let at = crate::links::feet(s);
@@ -700,7 +707,7 @@ fn merge_type(
     }
     (s.points, s.strings, s.wires) = (points, strings, wires);
     s.members = t
-        .place_stick(at, s.orientation_deg, s.extension.as_deref())
+        .place_stick_legs(at, s.orientation_deg, s.extension.as_deref(), &s.legs)
         .map_err(|m| invalid(format!("structure {}: {m}", s.id)))?;
     if let (Some(m), Some(stored)) = (kept, stored) {
         m.insert(s.id.clone(), (stored, s.clone()));

@@ -604,6 +604,24 @@ At level 3 every extension piece gets all its parameters: an extension's member 
 
 The structure application's **Body › Extensions** adds a piece by hand or builds it in one go: under every foot of the body (its supported joints, else its lowest joints) a joint `dz` lower along the foot's leg (the same leg rule) with the foot's support, a leg member to the foot (group `X<name>-leg`), the faces between neighbouring feet braced (one diagonal or X, horizontals at the bottom on request, group `X<name>-bracing`), cross-sections as the body's last member; ids `X<name>-J<n>` and `X<name>-M<n>` (`+3` → `X3-J1`).
 
+#### A leg extension per leg
+
+*Built (2026-12-13), in active development, not approved yet.* A type may hold a **set of leg extensions**: lengths any of its legs may take (structure file version 40). A placed structure then chooses one per leg, so each leg reaches the ground on its own, as in practice:
+
+```toml
+[[leg_extension]]
+name = "0"            # the leg as drawn
+dz = "0 m"
+
+[[leg_extension]]
+name = "+1.5"
+dz = "1.5 m"          # 0 or above: how much lower the leg's support goes
+```
+
+In the line file the placed structure names them by leg (A, B, C, D by quarter as above, or a joint id): `"legs": {"B": "+1.5", "C": "+1.5"}` (line file version 29, written only when a structure chooses legs: an older program refuses such a file instead of modelling the legs equal). Each chosen leg is lowered by the same leg rule (2. above), after the extension's piece; a leg chosen this way replaces the extension's own leg extension at that joint. The attachment points do not move, so the sags and clearances stay as they are. A leg extension the type does not hold, a leg it cannot find, or two legs on one joint are refused when the line is read with its libraries, naming the structure.
+
+What takes the legs chosen: the stick drawing, the [Staking table](staking-table.md#legs)'s feet and Legs tab, and the structure checks and flexible solves of OHL-Design (a model per type, extension and legs). Not yet: a type whose model is a separate `.ohlfe` file has no legs to choose — its check says **NOT ON THE SAFE SIDE** (the longer legs' members and lower supports left out: a longer leg is a more slender member in compression and moves the reactions; safe: the members in the type's own file, or the longest leg checked by hand); OHL-Structure shows the legs chosen in its status block, NOT ON THE SAFE SIDE, its Results still solving the legs as drawn. The 3D view's solid bodies draw the legs as the type draws them (the stick drawing shows them chosen).
+
 ### Capacity
 
 The structure checks ([Structure usage](loads.md#structure-usage-capacity-checks)) read what a type can carry from its `[capacity]` — the values from its design (drawings, calculations, the manufacturer); OpenOHL ships none. Both methods are optional:

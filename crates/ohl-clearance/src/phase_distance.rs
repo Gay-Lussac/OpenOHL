@@ -1156,6 +1156,7 @@ pub(crate) mod tests {
             orientation_deg: 0.0,
             structure_type: None,
             extension: None,
+            legs: Default::default(),
             description: String::new(),
             height_adjust: 0.0,
             points: vec![p("A", 30.0), p("B", 30.0)],
