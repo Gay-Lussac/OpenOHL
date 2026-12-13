@@ -143,7 +143,11 @@ orientation](drawings.md#paper-size-and-orientation).
 ### 7. The files
 
 The drawing is written in the formats ticked, one set of files per route
-([The files](#the-files)), into the folder chosen.
+([The files](#the-files)), into the folder chosen. With **DXF** ticked,
+**DXF version** chooses R12 (opens everywhere) or R2010 (line weights,
+true colours, fills and images):
+
+![The Profile sheets window with PDF and DXF ticked and the DXF version list open under the formats: as the template (R12), R12, R2010](../images/plans/profile-sheets-dxf-version.png)
 
 ## The window, setting by setting
 
@@ -182,12 +186,13 @@ computed number changes with them.
 | **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
 | **Side profiles** | m, none (−2000 to 2000 each) | **+** adds a ground profile beside the axis at an offset (right positive looking ahead; the first at 10 m, the next on the other side), dashed in the profile; **×** removes it. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
 | **Plan across** **own scale 1:** | off; half the horizontal scale's number when ticked (10 to 100 000) | The plan across the line at its own scale (along it the horizontal scale stays, to line up with the profile): a wider or narrower band on the same paper. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
-| **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF holds no images: PNG and JPEG logos are left out of it. | — |
+| **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF R12 holds no images: PNG and JPEG logos are left out of it (DXF R2010: an image file beside the DXF). | — |
 | **Elevations** | **off** | **off**, **above**, **below**: each structure seen along the line on the plan, a leader from where it stands. The plan panel grows to hold them. See [Elevations](drawings.md#elevations). | [Elevations](../theory/drawings.md#elevations) |
 | **Elevations**: **base** | mm on paper, 10 (0 to 500) | From the line to the elevation's base. Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
 | **Elevations**: **at** | °, 90 (−180 to 180) | The angle between the line and the elevation's height (90°: perpendicular; 0°: along the line). Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
 | **PNG** | dpi, 150 (30 to 600) | The PNG images' resolution (also the route plan's and the other plans'). Higher: larger images, longer to write. | — |
 | **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**, **CSV**, **XML** (each says what it writes on hover). PNG renders each sheet: the longest. | [The files](#the-files) |
+| **DXF version** (with DXF ticked) | as the template (R12 in the built-in one) | **as the template (…)**, **R12** or **R2010** (each says what it holds on hover), for the sheets and the model space; the Route plan, Situation plans and Phase plan windows write the version chosen here too (else their own template's). R12 opens in every CAD program but has no line weights, true colours, fills or images; R2010 keeps the pens' weights and colours, the tables' white ground, the logos and the orthophoto (as image files beside each DXF: keep them in its folder). Same drawing, about the same time and size ([measured](#what-the-dxf-version-costs)). Neither has been opened in a given CAD program yet. | [Files](drawings.md#files) |
 
 ![The plan of a sheet: the axis, the line width either side, the corridor's edges, the side profiles; a structure beside the line within the line width drawn, one beyond it not, a crossing wire cut at the edge](../images/plans/line-width-band.svg)
 
@@ -621,11 +626,12 @@ wide is made smaller, then shortened with "…". On their own layer
 template's text colour; the warnings in red. **On a white ground**: a
 white rectangle as large as its frame lies under it, so the plan's grid,
 the wires or the orthophoto under a table do not show through (SVG, PDF,
-PNG, the preview). DXF R12 cannot fill: there the ground is left out and
-said (the file's comments, the export's warning "the tables' white
-ground left out"), and the drawing under a table shows through it —
-place it on free paper for an R12 file. (The ground is the same in the
-appendix pages, white on white.)
+PNG, the preview, DXF R2010 as a solid hatch). DXF R12 cannot fill:
+there the ground is left out and said (the file's comments, the export's
+warning "the tables' white ground left out"), and the drawing under a
+table shows through it — place it on free paper for an R12 file, or
+choose **DXF version** R2010. (The ground is the same in the appendix
+pages, white on white.)
 
 ### From the command line
 
@@ -807,6 +813,7 @@ For route `R` (`R-profile…` with the profile alone; a **Name** in place of
 | SVG, PNG, DXF | `R.svg`, `R.png`, `R.dxf` | `R-sheet-01.svg` … (with [title, notes and appendix pages](#title-notes-and-appendix-pages): `R-sheet-00`, `R-sheet-00.1` … before, `R-sheet-A1` … after) |
 | PDF | `R.pdf` (one page) | `R.pdf`, a page per sheet (and per extra page, in order) |
 | DXF model space | `R-plan-model.dxf` (not with the profile alone), `R-profile-model.dxf` | the same |
+| DXF R2010's images | `R-image-1.png` … | `R-sheet-01-image-1.png` … (a sheet's logos and orthophoto, `.png` or `.jpg` as they came; the DXF refers to them by name) |
 | CSV, XML | `R-profile.csv`, `R-profile.xml` | the same |
 
 What each format holds: [Files](drawings.md#files).
@@ -856,9 +863,10 @@ circuit as in **Weather cases per circuit**, no **Compare sizes**, no
 
 ## What is not there yet
 
-- No DWG files (DXF R12 only, without line weights, true colours or
-  images: the orthophotos and PNG/JPEG logos are left out of it, with a
-  warning).
+- No DWG files. DXF R12 has no line weights, true colours, fills or
+  images (the orthophotos and PNG/JPEG logos are left out of it, with a
+  warning); DXF R2010 has them, but neither version has been opened in a
+  given CAD program yet.
 - No title block editor in the app: the template file is edited
   ([Sheet templates](sheet-templates.md)).
 - PDF fonts are not embedded.

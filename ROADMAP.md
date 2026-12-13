@@ -1054,9 +1054,22 @@ plan, the profile or the orthophoto under it no longer shows through.
 DXF R12 cannot fill: the ground is left out there and said (the file's
 comments, the export's warnings).
 
+*Status (2026-12-13), part 5: item 6 built, in active development (not
+approved yet)*
+([user guide](docs/user-guide/drawings.md#files)): DXF R2010 (`AC1024`)
+beside R12, written by OpenOHL itself (no library), chosen by the
+export window's **DXF version**, `ohl drawing --dxf-version` or the
+template's `[dxf] version`; R12 stays the default (it opens in every CAD
+program). R2010 holds each pen's line weight (the nearest standard
+weight) and true colour, the tables' white ground (solid hatch), filled
+dots, every character (UTF-8), and PNG/JPEG logos and the plan's
+orthophoto as images written beside the file and referred to by name.
+Tested by reading both back (the project's own DXF reader, the file's
+sections, handles and owners); **not opened in any CAD program yet**
+(none can be run here).
+
 Still to build, in order (sizes as in the equivalence list):
-- **Item 6, DXF beyond R12** (M); **item 5, the true plan and a plan
-  detail inset** (L).
+- **Item 5, the true plan and a plan detail inset** (L).
 
 > **Open question (2026-12-13, part 2's questions):** answered: taken as
 > recommended under the standing go-ahead — **Decision (2026-12-06):**

@@ -8,6 +8,39 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-13 (built: DXF R2010 beside R12, O26 part 5)
+
+Item 6 of O26, its choices taken as recommended under **Decision
+(2026-12-06):** "Unless it's very critical go ahead with
+recommendations".
+
+- **R2010 (`AC1024`), not R2000 or R2018**: the first version with
+  UTF-8 text (no code page to choose), and true colours, line weights,
+  solid hatches and images in the form every later version still reads;
+  the oldest such version keeps the widest set of programs that open it
+  (programs reading DWG-era DXF read 2010 and later alike). R2018 adds
+  nothing the sheets use.
+- **R12 stays the default**: it opens in every program, including old
+  and simple ones, and nothing in a sheet is wrong in it — what it cannot
+  hold is said. R2010 is chosen in the window, on the command line or in
+  the template (a house style).
+- **Written by OpenOHL itself**: no DXF library (none in the project,
+  and the format part needed is small); validated by reading back with
+  the project's own DXF reader (`ohl-background`) and by checking every
+  handle is unique, every entity owned by the model space, every line
+  weight a standard one. Not opened in a CAD program: none can be run
+  where OpenOHL is built and tested — said in the guide.
+- **Images beside the file**, referred to by their bare name (relative,
+  so a folder moved whole keeps them): DXF cannot embed a raster image.
+  The orthophoto is cut to the plan panel by the image's clip boundary.
+- **Black stays index 7** (black on paper, white on a dark model
+  space), as do dark greys; other colours get their true colour beside
+  the nearest indexed one, so a program without true colours still draws
+  close.
+- **A filled dot keeps its circle** (the fill's colour, the thinnest
+  weight) beside its hatch, so a reader that skips hatches still has
+  the dot.
+
 ## 2026-12-13 (built: tables on a white ground, O26 part 5)
 
 Part 2's question 1, taken 2026-12-13 as recommended under **Decision

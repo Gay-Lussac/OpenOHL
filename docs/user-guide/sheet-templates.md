@@ -998,9 +998,28 @@ from `[line_styles.kinds.*] label` and `[roles.*] label`, the corridor's plan la
 | PNG | drawn |
 | PDF | embedded as images (SVG drawn at about 300 dpi), cropped to what they cover |
 | DXF R12 | SVG images as their **outlines** (layer `OHL_TITLE_IMAGE`); PNG and JPEG left out, said in the export's warnings (R12 has no images) |
+| DXF R2010 | SVG images as their outlines; PNG and JPEG as **images**, each written beside the DXF as its own file (`…-image-1.png`) and referred to by its name |
 
 The orthophoto under the plan: embedded in SVG (JPEG), the JPEG itself in PDF, drawn in
-PNG, left out of DXF (said in the export's warnings).
+PNG, left out of DXF R12 (said in the export's warnings), an image beside the file in
+DXF R2010 (cut to the plan panel by the image's clip boundary).
+
+## DXF
+
+`[dxf]` chooses the version of the DXF files written of the sheets, the
+plans and the model space, for every project drawn with the template:
+
+```toml
+[dxf]
+version = "R2010"
+```
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `version` | `"R12"`, `"R2010"` | `"R12"` | R12 opens in every CAD program but has no line weights, true colours, fills or images; R2010 has them ([what each holds](drawings.md#files)) |
+
+The export window's **DXF version** and `ohl drawing --dxf-version` choose
+another for one export.
 
 ## What is not there yet
 
@@ -1008,8 +1027,6 @@ PNG, left out of DXF (said in the export's warnings).
   of an open font, on a template's request) is planned.
 - No title block editor in the app: the file is the editor (Save as
   file…, edit, Load file…).
-- No DXF 2000 with image references (PNG/JPEG logos and the plan's
-  orthophoto in DXF).
 - The drawings' texts under the plan are not turned with the drawing.
 - On the route, situation and phase plans a template sets the frame, the
   title block and the words only ([Which drawing uses

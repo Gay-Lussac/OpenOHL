@@ -46,6 +46,7 @@ ohl drawing examples/synthetic-line/synthetic-line.ohl.json \
 | `--profile-only` | the profile alone, without the plan |
 | `--side-offset`, `--clearance`, `--logo` | as for `ohl line --drawings` |
 | `--dpi` | resolution of PNG images (default 150) |
+| `--dxf-version R12\|R2010` | the version of the DXF files: R12 (opens everywhere) or R2010 (line weights, true colours, the tables' white ground, images beside the file); default the template's `[dxf] version`, else R12 ([Files](#files)) |
 | `--elevations` | the structures' elevations on the plan: `off` (default), `above` or `below` the line ([Elevations](#elevations)) |
 | `--elevation-offset` | from the line to the elevations' base, mm on paper (default 10) |
 | `--elevation-rotation` | angle between the line and the elevations' height, degrees (default 90: standing perpendicular to the line) |
@@ -225,7 +226,8 @@ lie under the sheets' plan, **straightened along the line** like the
 wires and the structures: the drawings' lines on the layer
 `OHL_BACKGROUND_DRAWINGS`, the orthophoto resampled into each sheet's
 plan panel under a white veil on `OHL_BACKGROUND_PHOTO` (SVG, PDF, PNG;
-DXF R12 has no images and leaves it out, with a warning). The sheet
+DXF R12 has no images and leaves it out, with a warning; DXF R2010 holds
+it as an image written beside the file). The sheet
 template switches them on (`[plan_background]`, e.g. a plugin's preset);
 the export window's ticks and `--plan-drawings`, `--plan-orthophoto`
 switch them on or off over it. Display only: nothing computed and no
@@ -384,18 +386,32 @@ For route `R` (`R-profile…` with `--profile-only`):
 - **PNG**: the SVG rendered at `--dpi`, with the computer's fonts.
   Images are limited to 40 million pixels: larger ones are drawn at a lower
   resolution (reported).
-- **DXF** (release 12, `AC1009`, ASCII): a format most CAD programs read; not tried
-  in a given program yet (no DWG file is written). Entities are LINE,
-  POLYLINE, TEXT and CIRCLE on layers `OHL_GROUND`, `OHL_WIRES`,
-  `OHL_STRUCTURES`, `OHL_MEMBERS`, `OHL_ELEVATIONS`, `OHL_ISOCLEARANCE`, `OHL_CLEARANCE`, `OHL_GRID`,
-  `OHL_TITLE`… Colours are
-  the nearest of DXF's indexed colours; dashes are line types `OHL_DASH1`…
-  R12 has no line weights, true colours or images, so pens become colours
-  only; SVG logos are written as their outlines (`OHL_TITLE_IMAGE`), PNG
-  and JPEG logos are left out with a warning. Texts other than ASCII use
-  R12's own codes (`%%d` °, `%%p` ±, `%%c` ⌀, `%%nnn` a Windows-1252
-  character). The template's parts have their layers ([Sheet
-  templates](sheet-templates.md#images-per-format)). Three kinds of file:
+- **DXF** (ASCII), in one of two versions — the export window's **DXF
+  version**, `--dxf-version`, else the template's `[dxf] version`
+  ([Sheet templates](sheet-templates.md#dxf)), else R12. Neither has been
+  opened in a given CAD program yet (none can be run where OpenOHL is
+  built and tested; the tests read both back with OpenOHL's own DXF
+  reader and check their structure); no DWG file is written. Both put the
+  drawing on layers `OHL_GROUND`, `OHL_WIRES`, `OHL_STRUCTURES`,
+  `OHL_MEMBERS`, `OHL_ELEVATIONS`, `OHL_ISOCLEARANCE`, `OHL_CLEARANCE`,
+  `OHL_GRID`, `OHL_TITLE`…, with dashes as line types `OHL_DASH1`…; the
+  template's parts have their layers ([Sheet
+  templates](sheet-templates.md#images-per-format)).
+
+  | | **R12** (`AC1009`, the default) | **R2010** (`AC1024`) |
+  |---|---|---|
+  | Read by | every CAD program that reads DXF, and DWG-based ones on import | CAD programs reading DXF of 2010 or later (the DWG-based ones, and the free ones of the last ten years) |
+  | Entities | LINE, POLYLINE, TEXT, CIRCLE | LINE, LWPOLYLINE, TEXT, CIRCLE, HATCH, IMAGE |
+  | Colours | the nearest of DXF's 255 indexed colours | the true colour of each pen and layer (beside the nearest indexed one); black and dark greys stay index 7 — black on paper, white on a dark screen |
+  | Line weights | none (pens become colours only) | each pen's width, to the nearest of DXF's standard weights (0.25 mm → 0.25, 0.12 → 0.13) |
+  | The tables' white ground | left out (said) | a solid fill |
+  | Filled dots | circles | filled circles |
+  | SVG logos | their outlines (`OHL_TITLE_IMAGE`) | the same |
+  | PNG and JPEG logos, the plan's orthophoto | left out (said) | images, their files written beside the DXF (`R-sheet-01-image-1.png` …) and referred to by name: keep them in its folder |
+  | Texts | ASCII; others in R12's codes (`%%d` °, `%%p` ±, `%%c` ⌀, `%%nnn` a Windows-1252 character, else `?`) | every character (UTF-8); bold in a style of its own (`OHL_BOLD`) |
+
+  What R12 leaves out is written in the file's first lines (comments) and
+  in the export's warnings, never silently. Three kinds of file:
   - the **sheets** in mm, as printed (what lies outside the panels is cut
     away);
   - `R-plan-model.dxf`: the plan in **project coordinates**, metres —
@@ -760,7 +776,8 @@ Not there yet: links to public map services, the corridor's land use.
 
 ## What is not there yet
 
-- No DWG files (DXF only); DXF has no line
-  weights, true colours or raster logos.
+- No DWG files (DXF only). DXF R12 has no line weights, true colours,
+  fills or raster images (DXF R2010 has them); neither version has been
+  opened in a given CAD program yet.
 - No title block editor in the app (the template file is edited).
 - PDF fonts are not embedded (the standard Helvetica of every PDF reader).

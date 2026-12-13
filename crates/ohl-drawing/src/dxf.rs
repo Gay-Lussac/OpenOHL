@@ -655,12 +655,19 @@ pub fn write_dxf(d: &Drawing, version: DxfVersion, stem: &str) -> Dxf {
                     if let Some(fill) = c.fill {
                         nw.disc(&mut e, c.layer.name(), fill, at, c.radius);
                     }
-                    if let Some(pen) = &c.stroke {
+                    // The outline also of a disc without one (in the
+                    // fill's colour, the thinnest weight), as R12 writes
+                    // it: a reader that skips hatches still has the dot.
+                    let (outline, weight) = match &c.stroke {
+                        Some(pen) => (Some(pen.color), line_weight(pen.width)),
+                        None => (c.fill, LINE_WEIGHTS[0]),
+                    };
+                    if let Some(outline) = outline {
                         let look = Look {
                             layer: c.layer.name(),
                             ltype: None,
-                            color: pen.color,
-                            weight: Some(line_weight(pen.width)),
+                            color: outline,
+                            weight: Some(weight),
                         };
                         nw.head(&mut e, "CIRCLE", &look);
                         e.pair(100, "AcDbCircle");
@@ -1677,5 +1684,243 @@ mod tests {
                 .any(|p| (p[0] - t2.station).abs() < 1e-3 && (p[1] - 4.0 * t2.base).abs() < 1e-2),
             "{masts:?}"
         );
+    }
+
+    #[test]
+    fn versions_parse() {
+        for (t, v) in [
+            ("R12", DxfVersion::R12),
+            ("12", DxfVersion::R12),
+            ("ac1009", DxfVersion::R12),
+            ("r2010", DxfVersion::R2010),
+            ("2010", DxfVersion::R2010),
+            ("AC1024", DxfVersion::R2010),
+        ] {
+            assert_eq!(DxfVersion::parse(t), Some(v), "{t}");
+        }
+        assert_eq!(DxfVersion::parse("R14"), None);
+        assert_eq!(DxfVersion::default(), DxfVersion::R12);
+        assert_eq!(line_weight(0.25), 25);
+        assert_eq!(line_weight(0.7), 70);
+        assert_eq!(line_weight(0.12), 13);
+        assert_eq!(true_color(Color::BLACK), (7, None));
+        assert_eq!(true_color(Color(255, 255, 255)), (255, Some(0xffffff)));
+        assert_eq!(true_color(Color(0, 0x66, 0xcc)).1, Some(0x0066cc));
+        assert_eq!(dxf_text_utf8("5 % Ω ^ a\nb"), "5 %%% Ω ^  a b");
+    }
+
+    /// The handles an R2010 file gives (codes 5 and 105) and every
+    /// reference to one (owners 330, pointers 340, 350, 360): each
+    /// reference names a handle given (or 0, no owner), no handle twice,
+    /// `$HANDSEED` above them all.
+    fn check_handles(pairs: &[(i32, String)]) {
+        let mut given = std::collections::BTreeSet::new();
+        for (c, v) in pairs {
+            if (*c == 5 || *c == 105) && !given.insert(v.clone()) {
+                panic!("handle {v} twice");
+            }
+        }
+        let seed = pairs
+            .iter()
+            .position(|(c, v)| *c == 9 && v == "$HANDSEED")
+            .map(|k| u32::from_str_radix(&pairs[k + 1].1, 16).unwrap())
+            .expect("$HANDSEED");
+        // Handles in the header (the seed itself) are not given.
+        let header_end = pairs
+            .iter()
+            .position(|(c, v)| *c == 0 && v == "ENDSEC")
+            .unwrap();
+        for (c, v) in &pairs[header_end..] {
+            if *c == 5 || *c == 105 {
+                assert!(u32::from_str_radix(v, 16).unwrap() < seed, "{v} ≥ seed");
+            }
+            if matches!(c, 330 | 340 | 350 | 360) {
+                assert!(
+                    v == "0" || given.contains(v),
+                    "code {c}: {v} names no handle"
+                );
+            }
+        }
+    }
+
+    /// A tiny PNG and a tiny JPEG as data URIs.
+    fn rasters() -> (String, String) {
+        let mut d = Drawing::sheet(4.0, 2.0);
+        d.items.push(Item::Fill(crate::model::Fill::rect(
+            Layer::Logo,
+            [0.0, 0.0, 2.0, 2.0],
+            Color(200, 0, 0),
+        )));
+        let (png, _) = crate::png::render(&d, 25.4).unwrap();
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+            .encode(&[128u8; 3 * 6 * 4], 6, 4, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        (
+            format!("data:image/png;base64,{}", crate::base64(&png)),
+            format!("data:image/jpeg;base64,{}", crate::base64(&jpeg)),
+        )
+    }
+
+    /// R2010 (O26 item 6): a route's sheet with a filled area, a PNG logo
+    /// and a photo in a clip region, read back — by the project's own DXF
+    /// reader (what CAD readers take: layers, true colours, lines, texts)
+    /// and by its structure (sections, handles and owners, line weights,
+    /// the image objects); the same lines and texts as in R12.
+    #[test]
+    fn r2010_sheets_read_back() {
+        let o = Options {
+            clearance: Some(7.0),
+            vertical_scale: 500.0,
+            ..Options::default()
+        };
+        let d = main_route(&o);
+        let mut sheet = sheets(&d, &o, &page_format("A3").unwrap())
+            .remove(0)
+            .drawing;
+        let (png, jpeg) = rasters();
+        sheet.items.push(Item::Fill(crate::model::Fill::rect(
+            Layer::Tables,
+            [300.0, 20.0, 60.0, 30.0],
+            Color(255, 255, 255),
+        )));
+        sheet.items.push(Item::Image(Image {
+            layer: Layer::Logo,
+            at: [10.0, 10.0],
+            width: 40.0,
+            height: 10.0,
+            href: png,
+            pixels: None,
+        }));
+        sheet.items.push(Item::Clip(Clip {
+            rect: [100.0, 50.0, 50.0, 50.0],
+            items: vec![Item::Image(Image {
+                layer: Layer::BackgroundPhoto,
+                at: [80.0, 40.0],
+                width: 60.0,
+                height: 40.0,
+                href: jpeg,
+                pixels: Some([6, 4]),
+            })],
+        }));
+        sheet.items.push(Item::Text(crate::model::Text {
+            layer: Layer::Annotation,
+            at: [200.0, 100.0],
+            text: "Ω 5 % ±".into(),
+            size: 3.0,
+            anchor: Anchor::Start,
+            bold: true,
+            color: Color::BLACK,
+        }));
+        let new = write_dxf(&sheet, DxfVersion::R2010, "main-sheet-01");
+        let old = write_dxf(&sheet, DxfVersion::R12, "main-sheet-01");
+        assert_eq!(
+            (new.fills_left_out, new.logos_left_out, new.photos_left_out),
+            (0, 0, 0)
+        );
+        assert_eq!(
+            (old.fills_left_out, old.logos_left_out, old.photos_left_out),
+            (1, 1, 1)
+        );
+        assert!(old.images.is_empty());
+        let names: Vec<&str> = new.images.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            ["main-sheet-01-image-1.png", "main-sheet-01-image-2.jpg"]
+        );
+
+        let pairs = read_pairs(&new.text).unwrap();
+        assert!(pairs.last().is_some_and(|p| p.1 == "EOF"));
+        let sections: Vec<&str> = pairs
+            .windows(2)
+            .filter(|w| w[0] == (0, "SECTION".to_owned()))
+            .map(|w| w[1].1.as_str())
+            .collect();
+        assert_eq!(
+            sections,
+            [
+                "HEADER", "CLASSES", "TABLES", "BLOCKS", "ENTITIES", "OBJECTS"
+            ]
+        );
+        assert!(new.text.contains("$ACADVER\n  1\nAC1024"));
+        check_handles(&pairs);
+        let counts = entity_counts(&pairs);
+        assert!(
+            counts["LWPOLYLINE"] > 10 && counts["TEXT"] > 10,
+            "{counts:?}"
+        );
+        assert!(!counts.contains_key("POLYLINE") && !counts.contains_key("VERTEX"));
+        assert_eq!(counts["IMAGE"], 2);
+        assert!(counts["HATCH"] >= 1, "{counts:?}");
+        // Every entity owned by the model space, every weight a standard
+        // one, the true colours given.
+        let model = pairs
+            .windows(4)
+            .find(|w| w[0].1 == "BLOCK_RECORD" && w[3] == (100, "AcDbSymbolTableRecord".into()))
+            .map(|w| w[1].1.clone())
+            .unwrap();
+        let start = pairs.iter().position(|p| p.1 == "ENTITIES").unwrap();
+        let end = start + pairs[start..].iter().position(|p| p.1 == "ENDSEC").unwrap();
+        for w in pairs[start..end].windows(3) {
+            if w[0].0 == 0 {
+                assert_eq!(w[1].0, 5, "{:?}", w[0]);
+                assert_eq!(w[2], (330, model.clone()));
+            }
+        }
+        for (c, v) in &pairs[start..end] {
+            if *c == 370 {
+                assert!(LINE_WEIGHTS.contains(&v.parse().unwrap()), "{v}");
+            }
+        }
+        assert!(new.text.contains("420\n26316"), "the wires' 0066cc");
+        assert!(new.text.contains("  2\nSOLID") && new.text.contains("420\n16777215"));
+        assert!(new.text.contains("  1\nΩ 5 %%% ±") && new.text.contains("  7\nOHL_BOLD"));
+        // The images: their definitions, the photo cut by its clip
+        // boundary (its left 20 mm of 60 hidden: from pixel 1.5 of 6).
+        assert!(new.text.contains("  1\nmain-sheet-01-image-1.png"));
+        let clip_x: Vec<f64> = values(&pairs, "IMAGE", 14).concat();
+        assert!(clip_x.contains(&1.5), "{clip_x:?}");
+
+        // The project's reader takes both versions alike.
+        let a = ohl_background::dxf::read_dxf(new.text.as_bytes()).unwrap();
+        let b = ohl_background::dxf::read_dxf(old.text.as_bytes()).unwrap();
+        assert_eq!(a.lines.len(), b.lines.len());
+        assert_eq!(a.texts.len(), b.texts.len());
+        for (x, y) in a.lines.iter().zip(&b.lines) {
+            assert_eq!(x.points.len(), y.points.len());
+            for (p, q) in x.points.iter().zip(&y.points) {
+                assert!((p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
+            }
+        }
+        let wires = a.layers.iter().find(|l| l.name == "OHL_WIRES").unwrap();
+        assert_eq!(wires.color, [0x00, 0x66, 0xcc]);
+        assert!(
+            a.texts.iter().any(|t| t.text == "Ω 5 % ±"),
+            "UTF-8 text kept"
+        );
+        // The hatches: the fill, and the filled dots (each with its
+        // outline too, read above as R12's circle).
+        assert_eq!(a.skipped.get("HATCH"), Some(&counts["HATCH"]));
+        assert!(counts["HATCH"] > 1, "{counts:?}");
+        assert_eq!(a.skipped.get("IMAGE"), Some(&2));
+    }
+
+    /// Model space in R2010: the plan in project coordinates as in R12.
+    #[test]
+    fn r2010_model_space_reads_back() {
+        let o = Options {
+            vertical_scale: 500.0,
+            ..Options::default()
+        };
+        let d = main_route(&o);
+        let plan = plan_model(&d, &o);
+        let new = write_dxf(&plan, DxfVersion::R2010, "main-plan-model");
+        let pairs = read_pairs(&new.text).unwrap();
+        check_handles(&pairs);
+        assert!(new.text.contains("$INSUNITS\n 70\n6"));
+        let a = ohl_background::dxf::read_dxf(new.text.as_bytes()).unwrap();
+        let b = ohl_background::dxf::read_dxf(write(&plan).as_bytes()).unwrap();
+        assert_eq!(a.lines.len(), b.lines.len());
+        assert_eq!(a.texts.len(), b.texts.len());
     }
 }

@@ -94,6 +94,8 @@ pub struct DrawingsWindow {
     pub all_cases: bool,
     /// PNG resolution, dpi.
     pub dpi: f64,
+    /// The DXF version (none: the sheet template's `[dxf] version`).
+    pub dxf_version: Option<ohl_drawing::dxf::DxfVersion>,
     /// Line width: half width of the plan, m — what is shown along the
     /// line in the drawings and in the profile view (one setting).
     pub line_width: f64,
@@ -169,6 +171,7 @@ impl Default for DrawingsWindow {
             clearance: None,
             all_cases: false,
             dpi: 150.0,
+            dxf_version: None,
             line_width: DEFAULT_LINE_WIDTH,
             break_clearance: ohl_drawing::BREAK_CLEARANCE_MM,
             elevations: ohl_drawing::Elevations::default(),
@@ -284,6 +287,10 @@ pub struct DrawingSettings {
     pub all_cases: bool,
     /// PNG resolution, dpi.
     pub dpi: f64,
+    /// The DXF version, `R12` or `R2010` (empty: the sheet template's;
+    /// none in projects saved before 2026-12-13).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dxf_version: String,
     /// Line width (half width), m: the drawings' and the profile's.
     pub line_width: f64,
     /// Sheet break clearance on paper, mm.
@@ -349,6 +356,9 @@ impl DrawingSettings {
             clearance: w.clearance,
             all_cases: w.all_cases,
             dpi: w.dpi,
+            dxf_version: w
+                .dxf_version
+                .map_or_else(String::new, |v| v.name().to_owned()),
             line_width: w.line_width,
             break_clearance: w.break_clearance,
             elevations: w.elevations.place.key().to_owned(),
@@ -428,6 +438,7 @@ impl DrawingSettings {
         w.clearance = self.clearance.filter(|c| c.is_finite() && *c >= 0.0);
         w.all_cases = self.all_cases;
         w.dpi = ok(self.dpi, 10.0..=2400.0, d.dpi);
+        w.dxf_version = ohl_drawing::dxf::DxfVersion::parse(&self.dxf_version);
         w.line_width = ok(self.line_width, LINE_WIDTHS, d.line_width);
         w.break_clearance =
             ohl_drawing::check_break_clearance(self.break_clearance).unwrap_or(d.break_clearance);
@@ -1223,6 +1234,8 @@ impl Input {
             return Err("the line has no route".into());
         }
         let template = crate::sheet_ui::resolve(model, &w.sheet.template, &w.plugin_templates)?;
+        // Resolved here: the other plans write the sheets' version.
+        let dxf = w.dxf_version.unwrap_or(template.dxf.version);
         let mut optimise = None;
         let page = match w.page.as_str() {
             "" => None,
@@ -1683,6 +1696,7 @@ impl Input {
                 page,
                 optimise,
                 dpi: w.dpi,
+                dxf: Some(dxf),
                 ..Export::default()
             },
             same_paper: w.same_paper,
@@ -2682,6 +2696,39 @@ fn sheet_pixels(
     })
 }
 
+/// The **DXF version** row of the settings grid: as the template says
+/// (none), R12 or R2010; `template` the sheet template chosen (its
+/// `[dxf] version`).
+fn dxf_version_row(
+    ui: &mut egui::Ui,
+    chosen: &mut Option<ohl_drawing::dxf::DxfVersion>,
+    template: Option<&ohl_drawing::SheetTemplate>,
+) {
+    use ohl_drawing::dxf::DxfVersion;
+    let own = template.map_or(DxfVersion::R12, |t| t.dxf.version);
+    let words = |v: Option<DxfVersion>| match v {
+        None => format!("as the template ({own})"),
+        Some(v) => v.name().to_owned(),
+    };
+    ui.label("DXF version");
+    egui::ComboBox::from_id_salt("drawings-dxf-version")
+        .selected_text(words(*chosen))
+        .show_ui(ui, |ui| {
+            for v in [None, Some(DxfVersion::R12), Some(DxfVersion::R2010)] {
+                ui.selectable_value(chosen, v, words(v))
+                    .on_hover_text(v.unwrap_or(own).description());
+            }
+        })
+        .response
+        .on_hover_text(format!(
+            "{}. R12 opens in every CAD program; R2010 keeps the line weights, the true \
+             colours, the tables' white ground and the images (written beside each DXF: keep \
+             them in its folder). Same drawing, about the same time.",
+            chosen.unwrap_or(own).description()
+        ));
+    ui.end_row();
+}
+
 impl DrawingsWindow {
     /// The optimiser of the window's ticked sizes, orientations and
     /// mixing.
@@ -3231,6 +3278,9 @@ impl DrawingsWindow {
                 ui.end_row();
 
                 crate::export_form::formats_row(ui, &Format::ALL, &mut self.formats);
+                if self.formats.contains(&Format::Dxf) {
+                    dxf_version_row(ui, &mut self.dxf_version, template.as_deref().ok());
+                }
             });
             if let Ok(t) = &template {
                 sheet_sections(ui, &mut self.sheet, t, model);
@@ -3269,9 +3319,9 @@ impl DrawingsWindow {
                 .on_hover_text(PREVIEW_HELP);
             ui.label(
                 egui::RichText::new(
-                    "DXF: R12 sheets in mm, plus the plan in project coordinates and the \
-                         profile (station × exaggerated height) in metres. PDF: a page per \
-                         sheet. CSV/XML: the profile's numbers.",
+                    "DXF: sheets in mm (R12 or R2010), plus the plan in project coordinates \
+                         and the profile (station × exaggerated height) in metres. PDF: a page \
+                         per sheet. CSV/XML: the profile's numbers.",
                 )
                 .small()
                 .weak(),

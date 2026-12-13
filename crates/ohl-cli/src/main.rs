@@ -783,6 +783,13 @@ struct DrawingArgs {
     /// Resolution of PNG images, dots per inch.
     #[arg(long, default_value_t = 150.0)]
     dpi: f64,
+    /// The version of the DXF files (--format dxf): R12 (opens in every
+    /// CAD program; no line weights, true colours, fills or images) or
+    /// R2010 (line weights, true colours, the tables' white ground, PNG
+    /// and JPEG logos and the orthophoto as images written beside each
+    /// file); default: the sheet template's `[dxf] version`, else R12.
+    #[arg(long, value_parser = dxf_version, value_name = "R12|R2010")]
+    dxf_version: Option<ohl_drawing::dxf::DxfVersion>,
     /// Structures' elevations on the plan: off, above or below the line
     /// (each structure seen along the line, a leader from where it stands;
     /// layer OHL_ELEVATIONS); default: the sheet template's, else off.
@@ -827,6 +834,11 @@ struct DrawingArgs {
     /// Output directory (created).
     #[arg(long)]
     out: PathBuf,
+}
+
+/// The DXF version: R12 or R2010.
+fn dxf_version(text: &str) -> Result<ohl_drawing::dxf::DxfVersion, String> {
+    ohl_drawing::dxf::DxfVersion::parse(text).ok_or_else(|| format!("{text}: write R12 or R2010"))
 }
 
 /// Where the elevations go: off, above or below.
@@ -951,6 +963,7 @@ fn drawing_command(args: &DrawingArgs) -> ExitCode {
             page: None, // from --page, read with the other drawing options
             optimise: None,
             dpi: args.dpi,
+            dxf: args.dxf_version,
             ..Default::default()
         },
         from: args.from.clone(),
@@ -3082,9 +3095,14 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                             return Err(format!("--plans {other}: use phase, route, situation"));
                         }
                     };
+                    // The plans' DXF in the version the sheets take.
+                    let plan_target = ohl_drawing::export::Export {
+                        dxf: Some(target.dxf_version(&options.template)),
+                        ..target.clone()
+                    };
                     let mut w = ohl_drawing::export::write_plan(
                         sheets,
-                        &target,
+                        &plan_target,
                         &format!("{}-{what}", route.id),
                         &format!("Route {} {} — {what}", route.id, d.name),
                         &spec.out,

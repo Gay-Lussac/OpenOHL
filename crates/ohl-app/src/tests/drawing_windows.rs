@@ -194,6 +194,23 @@ const SHOTS: &[Shot] = &[
         open: |h| sheets(h, |_| {}),
     },
     Shot {
+        name: "profile-sheets-dxf-version",
+        title: "Profile sheets",
+        size: [1400.0, 1200.0],
+        open: |h| {
+            sheets(h, |w| {
+                w.formats = vec![
+                    ohl_drawing::export::Format::Pdf,
+                    ohl_drawing::export::Format::Dxf,
+                ];
+                w.dxf_version = Some(ohl_drawing::dxf::DxfVersion::R2010);
+            });
+            h.run_steps(2);
+            h.get_by_value("R2010").click();
+            h.run_steps(4);
+        },
+    },
+    Shot {
         name: "profile-sheets-optimised",
         title: "Profile sheets",
         size: [1400.0, 1700.0],
