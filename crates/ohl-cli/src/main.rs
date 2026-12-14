@@ -2700,20 +2700,33 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 }),
                 None => ohl_sections::SectionLibrary::default(),
             };
-            ohl_structures_fe::drawn::Bodies::load(&types, &sections)
+            crate::project::bodies_with_legs(
+                ohl_structures_fe::drawn::Bodies::load(&types, &sections),
+                &line,
+                &types,
+                &sections,
+            )
         } else {
             ohl_structures_fe::drawn::Bodies::default()
         };
         let members = |line: &ohl_line::Line, id: &str| {
             let st = line.structure(id)?;
-            let b = bodies.get(st.structure_type.as_deref()?, st.extension.as_deref())?;
+            let b = bodies.get_placed(
+                st.structure_type.as_deref()?,
+                st.extension.as_deref(),
+                &st.legs,
+            )?;
             let at = ohl_line::links::feet(st);
             Some(b.placed_lines(at, st.orientation_deg)).filter(|l| !l.is_empty())
         };
         // Poles at levels 2 and 3: their outline on the same layer.
         let poles = |line: &ohl_line::Line, id: &str| {
             let st = line.structure(id)?;
-            let b = bodies.get(st.structure_type.as_deref()?, st.extension.as_deref())?;
+            let b = bodies.get_placed(
+                st.structure_type.as_deref()?,
+                st.extension.as_deref(),
+                &st.legs,
+            )?;
             let at = ohl_line::links::feet(st);
             Some(b.placed_pole_rings(at, st.orientation_deg)).filter(|r| !r.is_empty())
         };

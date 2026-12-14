@@ -936,7 +936,12 @@ fn steel(
                 Some(p) => ohl_sections::SectionLibrary::load(&p).unwrap_or_default(),
                 None => Default::default(),
             };
-        ohl_structures_fe::drawn::Bodies::load(&structures, &sections)
+        crate::project::bodies_with_legs(
+            ohl_structures_fe::drawn::Bodies::load(&structures, &sections),
+            line,
+            &structures,
+            &sections,
+        )
     } else {
         Default::default()
     };
@@ -951,7 +956,7 @@ fn steel(
         let body = st
             .structure_type
             .as_deref()
-            .and_then(|t| bodies.get(t, st.extension.as_deref()));
+            .and_then(|t| bodies.get_placed(t, st.extension.as_deref(), &st.legs));
         if let Some(b) = body {
             let at = ohl_line::links::feet(st);
             for (points, radius) in b.placed_steel(at, st.orientation_deg, DEFAULT_RADIUS) {

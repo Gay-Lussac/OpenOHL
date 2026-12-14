@@ -155,7 +155,12 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             }),
             None => Default::default(),
         };
-        bodies = ohl_structures_fe::drawn::Bodies::load(&structures, &sections);
+        bodies = crate::project::bodies_with_legs(
+            ohl_structures_fe::drawn::Bodies::load(&structures, &sections),
+            &line,
+            &structures,
+            &sections,
+        );
     }
     let library = ohl_cables::Library::load(&libs.cables).map_err(|e| e.to_string())?;
     let chosen = cases(&a.cases, &mut line)?;
