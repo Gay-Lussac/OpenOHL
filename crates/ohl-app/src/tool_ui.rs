@@ -10,7 +10,7 @@
 
 use eframe::egui;
 
-pub use ohl_ui::tool_window::{Keys, Pressed, anchor, buttons, heading, label};
+pub use ohl_ui::tool_window::{Keys, Pressed, anchor, buttons, buttons_with, heading, label};
 
 use crate::tools::Tool;
 

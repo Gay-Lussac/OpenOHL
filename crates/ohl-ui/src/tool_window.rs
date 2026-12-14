@@ -146,7 +146,22 @@ pub fn buttons(
     why_not: Option<&str>,
     keys: Keys,
 ) -> Option<Pressed> {
+    buttons_with(ui, action, enabled, why_not, keys, |_| ()).0
+}
+
+/// As [`buttons`], with `also` drawn between the action and Cancel (a
+/// second action of the window, e.g. *Withhold all (delete)*): what it
+/// gives is returned beside what the row asked for.
+pub fn buttons_with<R>(
+    ui: &mut egui::Ui,
+    action: &str,
+    enabled: bool,
+    why_not: Option<&str>,
+    keys: Keys,
+    also: impl FnOnce(&mut egui::Ui) -> R,
+) -> (Option<Pressed>, R) {
     let mut out = None;
+    let mut extra = None;
     ui.separator();
     // Their ids from the window's own, not from the count of widgets drawn
     // above them: a list above that changes in the frame of a press (a
@@ -172,6 +187,7 @@ pub fn buttons(
             if b.clicked() {
                 out = Some(Pressed::Action);
             }
+            extra = Some(also(ui));
             if ui
                 .button("Cancel")
                 .on_hover_text("Escape: nothing changes")
@@ -181,7 +197,7 @@ pub fn buttons(
             }
         });
     });
-    out
+    (out, extra.expect("drawn above"))
 }
 
 #[cfg(test)]

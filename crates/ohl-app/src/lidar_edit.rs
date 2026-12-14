@@ -342,6 +342,23 @@ impl PointsForm {
             .count()
     }
 
+    /// Every class of the points ticked (**All**), or none (**None**:
+    /// nothing changes until one is ticked again).
+    pub fn tick_all(&mut self, on: bool) {
+        self.skip = if on {
+            BTreeSet::new()
+        } else {
+            self.classes().into_keys().collect()
+        };
+    }
+
+    /// **Withhold all (delete)**: every class ticked, the action withhold
+    /// — then applied as Apply applies it (one action, one undo step).
+    pub fn withhold_all(&mut self) {
+        self.tick_all(true);
+        self.withhold = true;
+    }
+
     /// Window title.
     pub fn title(&self) -> String {
         match self.points.len() {
@@ -541,6 +558,22 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
             } else {
                 "change the points of class:"
             });
+            ui.add_enabled_ui(editable, |ui| {
+                if ui
+                    .small_button("All")
+                    .on_hover_text("tick every class")
+                    .clicked()
+                {
+                    f.tick_all(true);
+                }
+                if ui
+                    .small_button("None")
+                    .on_hover_text("untick every class (nothing changes until one is ticked)")
+                    .clicked()
+                {
+                    f.tick_all(false);
+                }
+            });
             for (code, n) in &counts {
                 let mut on = !f.skip.contains(code);
                 if ui
@@ -616,6 +649,30 @@ pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
         .small()
         .weak(),
     );
+}
+
+/// The button **Withhold all (delete)** of the window of several points
+/// (beside Apply): whether it was pressed. Greyed when read-only.
+pub fn withhold_all_button(ui: &mut egui::Ui, f: &PointsForm) -> bool {
+    let n = f.points.len();
+    let b = ui
+        .add_enabled(
+            f.read_only.is_none(),
+            egui::Button::new("Withhold all (delete)"),
+        )
+        .on_hover_text(format!(
+            "every class ticked, withhold chosen and applied: the {n} points selected \
+             withheld as one action (one undo step: Edit › Undo restores them; from \
+             {BACKGROUND} points on in the background, with its progress and Stop; at most \
+             {} points in one action) — {}",
+            ohl_session::points::MAX_ACTION,
+            estimate(n)
+        ));
+    let b = match &f.read_only {
+        Some(why) => b.on_disabled_hover_text(format!("read-only: {why}")),
+        None => b,
+    };
+    b.clicked()
 }
 
 /// What a run in the background does.
@@ -1019,11 +1076,15 @@ pub fn area_picked(
 /// Every frame: after points changed, the 3D view and the profile read
 /// them again, the clearances are checked again (when checked after every
 /// edit), and the ground built from the cloud is built again in the
-/// background when ground points changed; its answer taken.
-pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
+/// background when ground points changed; its answer taken. While LiDAR
+/// points are edited (the tool held, its window or a window of points
+/// open) a click in the 3D view does not capture the mouse. `editor_open`:
+/// an object's window was open when the frame began (it takes Escape
+/// first).
+pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) {
     use crate::scene::Layer;
     run_frame(ctx, r);
-    crate::lidar_window::frame(ctx, r);
+    crate::lidar_window::frame(ctx, r, editor_open);
     // A box or lasso drawn in a view: its points in the Edit window.
     for picked in [r.view3d.area_picked.take(), r.profile.area_picked.take()]
         .into_iter()
@@ -1031,6 +1092,9 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
     {
         area_picked(r, picked);
     }
+    r.view3d.no_capture = r.hotbar.tool() == crate::tools::Tool::LidarEdit
+        || r.lidar_window.is_some()
+        || matches!(r.editor, Some(crate::editors::Form::Points(_)));
     if let Some(changed) = r.model.points_changed.take() {
         // A point selected follows.
         for (from, to) in &changed.moved {

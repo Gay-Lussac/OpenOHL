@@ -31,9 +31,15 @@
 //!   cloud, checked by hand, the exact copies withheld
 //!   ([`crate::lidar_clean`]).
 //!
-//! Escape cancels the window (nothing changes). Enter closes the area
-//! being drawn, so it never applies (the action changes up to millions of
-//! points: only the button applies it).
+//! Escape steps back one level at a time ([`frame`], 2026-12-14): what
+//! lies over the window first (a box or lasso being dragged, a window of
+//! LiDAR points, a menu), then the corners being clicked, then the window
+//! (closed as Cancel: nothing changes, the tool stays held, a click in the
+//! 3D view opens it again), then the tool. Enter closes the area being
+//! drawn, so it never applies (the action changes up to millions of
+//! points: only the button applies it). While the tool is held the mouse
+//! is never captured ([`crate::view3d::View3d::no_capture`]): the corners
+//! are clicked where the pointer is and the view moves meanwhile.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -251,6 +257,26 @@ impl LidarWindow {
         self.drawing = None;
         self.corners.clear();
         Ok(())
+    }
+
+    /// Whether Escape has a drawing to give up: corners clicked, or an
+    /// area being drawn again (its step holds one).
+    pub fn drawing_to_give_up(&self) -> bool {
+        self.drawing.is_some_and(|k| {
+            !self.corners.is_empty()
+                || self
+                    .selection
+                    .steps
+                    .get(k)
+                    .is_some_and(|s| s.filter.area.is_some())
+        })
+    }
+
+    /// The area being drawn given up (Escape): the corners clicked go, an
+    /// area drawn before stays.
+    pub fn give_up_drawing(&mut self) {
+        self.drawing = None;
+        self.corners.clear();
     }
 
     /// What the 3D view draws: the corners clicked (closed back to the
@@ -559,7 +585,7 @@ fn step_ui(
                 if *drawing == Some(k) {
                     ui.label(
                         egui::RichText::new(format!(
-                            "drawing: {} corners — Enter closes it",
+                            "drawing: {} corners — Enter closes it, Escape gives it up",
                             corners.len()
                         ))
                         .color(ui.visuals().warn_fg_color),
@@ -948,7 +974,14 @@ fn preview_ui(ui: &mut egui::Ui, w: &mut LidarWindow, model: &Model, cloud: bool
 
 /// Every frame: the window when open (opened by taking the tool: the
 /// camera turned straight down), its area drawn, its keys, what it asks.
-pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
+///
+/// Escape, one level at a time: it waits while something over the window
+/// takes it — a box or lasso being dragged, an object's window open when
+/// the frame began (`editor_open`: the LiDAR points of a box), the mouse
+/// captured, a menu —; then it gives up the corners being clicked; then
+/// it closes the window as Cancel, the tool staying held (the next
+/// Escape leaves it, as every tool).
+pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) {
     use crate::tools::Tool;
     let held = r.hotbar.tool() == Tool::LidarEdit;
     if held && !r.lidar_tool_was {
@@ -982,7 +1015,23 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
             w.corners.pop();
         }
     }
-    let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let waits = editor_open
+        || r.view3d.area.is_some()
+        || r.profile.area.is_some()
+        || r.view3d.captured
+        || r.context_menu.is_some()
+        || egui::Popup::is_any_open(ctx);
+    let mut escape =
+        !waits && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    if escape && w.drawing_to_give_up() {
+        w.give_up_drawing();
+        escape = false;
+        r.status = Some((
+            "Edit LiDAR points: the area being drawn given up (Escape again closes the window)"
+                .into(),
+            false,
+        ));
+    }
     let asked = if escape {
         Some(Asked::Close)
     } else {
@@ -998,11 +1047,18 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready) {
                 s.watch.stop.cancel();
             }
             keep = false;
-            r.status = Some(("Edit LiDAR points: closed, nothing changed".into(), false));
-            if held {
-                r.hotbar.hold(Tool::Select);
-                r.lidar_tool_was = false;
-            }
+            // The tool stays held (as every tool's window): a click in the
+            // 3D view opens the window again, Escape leaves the tool.
+            r.status = Some((
+                if held {
+                    "Edit LiDAR points: closed, nothing changed — a click in the 3D view opens it \
+                     again, Escape leaves the tool"
+                } else {
+                    "Edit LiDAR points: closed, nothing changed"
+                }
+                .into(),
+                false,
+            ));
         }
         Some(Asked::Apply(actions)) => apply(r, actions),
         Some(Asked::GoTo(points)) => {

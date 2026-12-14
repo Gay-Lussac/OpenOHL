@@ -286,9 +286,12 @@ pub(super) fn editor_window(
     if shown == crate::dockable::Shown::Closed {
         outcome = Some(Outcome::Cancel);
     }
+    // Escape gives up a box or lasso being drawn first (the view takes
+    // it), then cancels the window.
+    let drawing = r.view3d.area.is_some() || r.profile.area.is_some();
     if outcome.is_none() {
         outcome = ctx.input(|i| {
-            if i.key_pressed(egui::Key::Escape) {
+            if i.key_pressed(egui::Key::Escape) && !drawing {
                 Some(Outcome::Cancel)
             } else if i.key_pressed(egui::Key::Enter) {
                 Some(Outcome::Apply)
@@ -729,9 +732,12 @@ pub(super) fn sag_limits_window(ctx: &egui::Context, r: &mut Ready) {
     tool_window(r, "sag-limits", "Sag to the limits").show(ctx, |ui| {
         outcome = r.sag_limits.ui(ui, &r.model);
     });
+    // Escape gives up a box or lasso being drawn first (the view takes
+    // it), then cancels the window.
+    let drawing = r.view3d.area.is_some() || r.profile.area.is_some();
     if outcome.is_none() {
         outcome = ctx.input(|i| {
-            if i.key_pressed(egui::Key::Escape) {
+            if i.key_pressed(egui::Key::Escape) && !drawing {
                 Some(Outcome::Cancel)
             } else if i.key_pressed(egui::Key::Enter) {
                 Some(Outcome::Apply)

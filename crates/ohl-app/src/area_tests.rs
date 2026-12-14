@@ -473,6 +473,108 @@ fn points_withheld_from_the_window_and_restored() {
     );
 }
 
+/// The window of several points: All / None over the class ticks;
+/// Withhold all (delete) gives the same as withhold, every class ticked
+/// and Apply — one log entry, one undo step restoring every stored byte.
+#[test]
+fn all_none_and_withhold_all() {
+    use crate::lidar_edit::PointsForm;
+    let (file, _) = project_with_cloud("withhold-all", 40);
+    let before = stored(&file);
+    let mut h = harness(load(&file), false);
+    h.run();
+    // Points of at least two classes.
+    let drawn: Vec<crate::model::LidarPoint> = {
+        let r = h.state_mut().ready().unwrap();
+        let mut v: Vec<_> = r.model.points.iter().take(30).copied().collect();
+        let c0 = v[0].1;
+        let more: Vec<_> = r
+            .model
+            .points
+            .iter()
+            .skip(30)
+            .filter(|p| p.1 != c0)
+            .take(10)
+            .copied()
+            .collect();
+        v.extend(more);
+        v
+    };
+    let classes: std::collections::BTreeSet<u8> = drawn.iter().map(|p| p.1).collect();
+    assert!(classes.len() > 1, "{classes:?}");
+    let n = drawn.len();
+    let entries = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.session().unwrap().log().unwrap().len()
+    };
+    let form = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let mut f = PointsForm::of(&r.model, &drawn).unwrap();
+        // A class left out, the action change: as a user may leave it.
+        f.skip.insert(*classes.iter().next().unwrap());
+        r.editor = Some(Form::Points(f));
+        h.run();
+    };
+    let skip = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let Some(Form::Points(f)) = &r.editor else {
+            panic!("{:?}", r.status)
+        };
+        f.skip.clone()
+    };
+    form(&mut h);
+    h.get_by_label("None").click();
+    h.run();
+    assert_eq!(skip(&mut h), classes, "None: every class unticked");
+    h.get_by_label("All").click();
+    h.run();
+    assert!(skip(&mut h).is_empty(), "All: every class ticked");
+    // By hand: withhold, every class, Apply.
+    let n0 = entries(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let Some(Form::Points(f)) = &mut r.editor else {
+            panic!()
+        };
+        f.withhold = true;
+    }
+    h.run();
+    h.get_by_label_contains(&format!("{n} points are withheld"));
+    crate::tests::press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    h.run();
+    assert_eq!(entries(&mut h), n0 + 1);
+    let by_hand = stored(&file);
+    let held = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.model.withheld_counts.iter().map(|c| c.1).sum::<u64>()
+    };
+    assert_eq!(held(&mut h), n as u64);
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Undo);
+    h.run();
+    assert_eq!(stored(&file), before);
+    // Withhold all (delete): one click, the same.
+    form(&mut h);
+    let n1 = entries(&mut h);
+    h.get_by_label("Withhold all (delete)").click();
+    h.run();
+    assert!(h.state_mut().ready().unwrap().editor.is_none(), "applied");
+    assert_eq!(entries(&mut h), n1 + 1, "one log entry");
+    assert_eq!(held(&mut h), n as u64);
+    assert_eq!(stored(&file), by_hand, "as by hand");
+    // One undo step: every point back.
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .perform(crate::edit::Action::Undo);
+    h.run();
+    assert_eq!(stored(&file), before);
+    assert_eq!(held(&mut h), 0);
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
 /// Measures (O41) withhold, restore and class change of 10⁵ and 10⁶ LiDAR
 /// points on the synthetic country's sample cloud (its four sample tiles,
 /// 16 points/m²), the log entry's size, the project open (the model,

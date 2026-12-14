@@ -636,16 +636,28 @@ impl Form {
         }
         // Read-only (a viewer's LiDAR point): nothing to apply.
         let editable = !matches!(self, Form::Points(f) if f.read_only.is_some());
-        match crate::tool_ui::buttons(
+        // Several LiDAR points: Withhold all (delete) beside Apply.
+        let (pressed, withhold_all) = crate::tool_ui::buttons_with(
             ui,
             "Apply",
             editable,
             Some("Read-only: nothing to apply"),
             crate::tool_ui::Keys::Both,
-        ) {
+            |ui| match self {
+                Form::Points(f) if f.points.len() > 1 => {
+                    crate::lidar_edit::withhold_all_button(ui, f)
+                }
+                _ => false,
+            },
+        );
+        match pressed {
             Some(crate::tool_ui::Pressed::Action) => out = Some(Outcome::Apply),
             Some(crate::tool_ui::Pressed::Cancel) => out = Some(Outcome::Cancel),
             None => {}
+        }
+        if withhold_all && let Form::Points(f) = self {
+            f.withhold_all();
+            out = Some(Outcome::Apply);
         }
         out
     }

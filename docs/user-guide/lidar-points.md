@@ -269,7 +269,7 @@ guide ↗*) opens this section.
 | Control | What it does |
 |---|---|
 | ***n* points selected — new class** | One new class for all of them (coordinates change one point at a time). With *withhold*: *n points selected* only. |
-| **change the points of class:** (with *withhold*: **withhold the points of class:**) a tick per class among them, with its count | Points of the classes unticked are left as they are. |
+| **change the points of class:** (with *withhold*: **withhold the points of class:**) a tick per class among them, with its count | Points of the classes unticked are left as they are. **All** ticks every class, **None** unticks them all (2026-12-14). |
 | *n points change class* / *n points are withheld* — *the time* | Of the classes ticked, those the action changes (for *change*: not of the new class already), and the time it is estimated to take (measured rates). More than 5 000 000 (one action's limit): said in red — untick classes or select a smaller area. |
 | the list | Each point's coordinates and class (it scrolls). |
 
@@ -280,6 +280,24 @@ points (one command's limit) is several commands in one log entry, still
 one undo step. A viewer, or a cloud that is not the project's own (LiDAR
 files or a COPC file given at start), sees the window read-only, with the
 reason.
+
+**Withhold all (delete)** (several points, between Apply and Cancel;
+2026-12-14) selects and removes in one click: it ticks every class,
+chooses *withhold* and applies — the same as those three steps and Apply:
+one action, one undo step (Edit › Undo restores every point), in the
+background from 100 000 points on with its progress and Stop; a box or
+lasso holds at most 5 000 000 points (one action), more are refused when
+drawn. Greyed for a viewer, with the reason.
+
+While the window is open the 3D view still moves (drag, pan, the wheel,
+the movement keys over the view): a click in the view does not capture
+the mouse in the first-person scheme while LiDAR points are edited, and
+the window stays open. **Escape** goes back one level at a time: while a
+box or lasso is dragged it gives that up only; then it closes this window
+(as Cancel); with the tool **Edit LiDAR points** held, the next Escapes
+step back through that tool
+([its Escape](tools-terrain.md#edit-lidar-points)); else the next one
+holds Select again.
 
 **Many points: in the background.** From 100 000 points on, Apply closes
 the window and the action runs in the background in the window
@@ -293,7 +311,7 @@ answer, as for every edit.
 
 ### Withholding points
 
-![The LiDAR points window for 40 points: the action withhold (delete) chosen, the ticks per class, the count of points withheld and the time estimated](../images/terrain/lidar-points-withhold.png)
+![The LiDAR points window for 40 points: the action withhold (delete) chosen, the ticks per class with All and None, the count of points withheld and the time estimated, and the buttons Apply, Withhold all (delete) and Cancel](../images/terrain/lidar-points-withhold.png)
 
 A point **withheld** stays in the project with everything it had, but is
 gone for everything that reads the cloud: the views do not draw it, the

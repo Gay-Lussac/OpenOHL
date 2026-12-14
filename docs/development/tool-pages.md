@@ -35,11 +35,16 @@ not approved yet.
    line: the window's **action first**, named by what it does (Apply, Add
    the point, Delete, Replace, Keep, Add the line and the bolt), strong;
    **Cancel last** (a question that is not a cancellation keeps its own
-   word: Stay, Back). A greyed action says on hover why.
+   word: Stay, Back); a second action of the window goes between them
+   (`tool_window::buttons_with`, e.g. *Withhold all (delete)* of the
+   LiDAR points window). A greyed action says on hover why.
 5. **Keys** (said on the buttons' hover):
    - **Escape** cancels the window, whatever else would take it (an
      alignment laid out, the tool held, the Detail view): the window is
-     closed, nothing changes, what was being laid out stays.
+     closed, nothing changes, what was being laid out stays. Only a
+     drag under way (a box or lasso of LiDAR points) is given up first;
+     the LiDAR editing window steps back one level at a time
+     ([Edit LiDAR points](../user-guide/tools-terrain.md#edit-lidar-points)).
    - **Enter** does the action where it is safe; **a deletion's
      confirmation never takes Enter**.
    - While the window is open, the tool's own keys (Enter, Backspace,

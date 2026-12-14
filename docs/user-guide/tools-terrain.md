@@ -24,9 +24,16 @@ or restoring withheld points. How the selection decides each point:
 1. Hold the tool (the inventory, **E**, Terrain; or **Project › Terrain
    › Edit LiDAR points…**). The camera of the 3D view turns straight
    down and the window opens, ready to draw an area.
-2. Click the corners of the area in the 3D view, in order. The corners
-   are drawn joined and closed back to the first. **Backspace** takes the
-   last corner back; **Enter** closes the area (at least three corners).
+2. Click the corners of the area in the 3D view, in order: each click is
+   a corner where the pointer is. The corners are drawn joined and closed
+   back to the first. **Backspace** takes the last corner back; **Enter**
+   closes the area (at least three corners). Between the clicks, and once
+   the area is closed, the view moves as always — drag to turn it (or to
+   look around in the first-person scheme), right or middle drag to pan,
+   the wheel to zoom, the movement keys over the view: while the tool is
+   held the mouse is **never captured** (first-person scheme included,
+   2026-12-14), so a click is a corner at once and the window's controls
+   stay in reach.
 3. Tick what else selects the points (a height band, classes,
    intensity, returns), add more steps if needed, and choose the action.
 4. **Preview**: the points the action would change are counted per
@@ -53,9 +60,24 @@ or restoring withheld points. How the selection decides each point:
 | **Clean** | Duplicate points of the whole cloud found, checked and the exact copies withheld ([below](#clean-duplicate-points)). |
 
 The buttons: **Apply** (greyed until a preview of the selection and
-action as they are; its hover says why), **Cancel**. **Escape** cancels
-the window: it closes, nothing changes, Select is held again. **Enter**
-closes the area being drawn and never applies.
+action as they are; its hover says why), **Cancel** (the window closes,
+nothing changes, the tool stays held). **Enter** closes the area being
+drawn and never applies.
+
+**Escape steps back one level at a time** (2026-12-14):
+
+1. while a box or lasso is being dragged (Alt + drag), it gives up that
+   box or lasso only;
+2. with the **LiDAR points (n)** window of a box or lasso open, it closes
+   that window, as its Cancel (nothing changes);
+3. while the corners of an area are being clicked (or after **Draw
+   again**), it gives up that drawing only: the corners clicked go, an
+   area drawn before stays;
+4. with the window open, it closes the window, as Cancel: nothing
+   changes, the tool stays held — a click in the 3D view opens the window
+   again, its first corner there;
+5. with the window closed, it leaves the tool (Select is held again), as
+   with every tool.
 
 **Good to know.**
 

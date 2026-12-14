@@ -322,7 +322,7 @@ impl Tool {
                 "click a wire, a jumper or a structure, tick the LiDAR classes, move the cursor along it: the nearest point of those classes measured live; click again: kept in the project (N: the closest spot; Escape: another object)"
             }
             Tool::LidarEdit => {
-                "the camera turns straight down and the LiDAR editing window opens: click the corners of an area (Enter: closed, Backspace: undo a corner), choose what else selects the points, Preview, then Apply (Escape: cancel)"
+                "the camera turns straight down and the LiDAR editing window opens: click the corners of an area where the pointer is (Enter: closed, Backspace: undo a corner; the view moves meanwhile, the mouse is not captured), choose what else selects the points, Preview, then Apply (Escape, one level at a time: the corners, then the window, then the tool)"
             }
         }
     }

@@ -888,6 +888,9 @@ pub(super) fn tool_windows(
     alignment_windows(ctx, r);
     crate::replace::window(ctx, r, rs);
     link_windows::link_windows(ctx, r);
+    // An editor open when the frame began takes Escape before the LiDAR
+    // editing window ([`crate::lidar_window::frame`]).
+    let editor_open = r.editor.is_some();
     editor_window(ctx, r, rs);
     sag_limits_window(ctx, r);
     // The jumper being laid out drawn as String wire's points, the On span
@@ -897,7 +900,7 @@ pub(super) fn tool_windows(
         ctx.request_repaint();
     }
     r.string_library_frame(ctx);
-    crate::lidar_edit::frame(ctx, r);
+    crate::lidar_edit::frame(ctx, r, editor_open);
     display_window(ctx, r);
     angles_window(ctx, r);
     survey_window(ctx, r);
@@ -1146,7 +1149,11 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         )
         .clicked()
     {
+        // Held already (its window closed): the window opens again.
         r.hotbar.hold(crate::tools::Tool::LidarEdit);
+        r.lidar_window
+            .get_or_insert_with(crate::lidar_window::LidarWindow::new)
+            .look_down = true;
         ui.close();
     }
     if ui
@@ -1497,6 +1504,7 @@ pub(super) fn escape_busy(ctx: &egui::Context, r: &Ready) -> bool {
         || !r.measuring.picks.is_empty()
         || r.view3d.handles.drag.is_some()
         || r.view3d.area.is_some()
+        || r.profile.area.is_some()
         || r.lidar_window.is_some()
         || egui::Popup::is_any_open(ctx)
 }

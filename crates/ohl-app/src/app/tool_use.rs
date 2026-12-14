@@ -203,13 +203,16 @@ impl Ready {
         }
         // Edit LiDAR points: a corner of the area being drawn (the ground
         // under the pointer; with the camera straight down, the place in
-        // plan).
+        // plan). Its window closed (Escape, Cancel), the click opens it
+        // again, this corner the first of its area.
         if tool == Tool::LidarEdit {
             let at = u.at.or_else(|| u.target.focus(&self.model, self.case));
-            let res = match (&mut self.lidar_window, at) {
-                (None, _) => Err("Edit LiDAR points: its window is closed".to_owned()),
-                (Some(_), None) => Err("Edit LiDAR points: no ground under the pointer".to_owned()),
-                (Some(w), Some(at)) => w.corner(at),
+            let w = self
+                .lidar_window
+                .get_or_insert_with(crate::lidar_window::LidarWindow::new);
+            let res = match at {
+                None => Err("Edit LiDAR points: no ground under the pointer".to_owned()),
+                Some(at) => w.corner(at),
             };
             if let Err(e) = res {
                 self.status = Some((e, true));

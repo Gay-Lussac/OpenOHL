@@ -2370,6 +2370,23 @@ change.
 > **Decision (2026-12-13):** "you can go ahead with recommendations" —
 > questions 15–19 as recommended.
 
+**Built (2026-12-14), editing points made simpler, in active
+development, not approved yet**
+([tool](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-terrain.md#edit-lidar-points),
+[window](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/lidar-points.md#editing-lidar-points)):
+while LiDAR points are edited (the tool *Edit LiDAR points* held, its
+window or a *LiDAR points (n)* window open) a click in the 3D view never
+captures the mouse in the first-person scheme — before, the first click
+captured it (no corner), the next corners went to the crosshair and
+Escape closed the window and left the tool while the mouse stayed
+captured; the view moves meanwhile (drags, wheel, movement keys).
+Escape steps back one level at a time: a box or lasso being dragged, the
+*LiDAR points (n)* window, the corners being clicked, the tool's window
+(closed as Cancel, the tool kept; a click opens it again), then the
+tool. *LiDAR points (n)*: **All** / **None** over the class ticks and
+**Withhold all (delete)** beside Apply (every class, withhold, applied:
+one undo step). No format change.
+
 Questions (phase 2), answered: taken as recommended under the standing
 go-ahead — **Decision (2026-12-06):** "Unless it's very critical go
 ahead with recommendations" (12: the top view stays at the camera's

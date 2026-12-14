@@ -50,6 +50,11 @@ pub struct View3d {
     texture: Option<egui::TextureId>,
     /// The mouse is captured (first person).
     pub captured: bool,
+    /// A click never captures the mouse (and a captured one is freed),
+    /// whatever the scheme: set by the application each frame while LiDAR
+    /// points are edited ([`crate::lidar_edit::frame`]) — the tool's clicks
+    /// are corners where the pointer is, the windows stay in reach.
+    pub no_capture: bool,
     /// Where the view is on the screen (its centre is the crosshair).
     pub rect: Option<egui::Rect>,
     /// It was drawn in the last frame (its page is in front).
@@ -910,7 +915,8 @@ impl View3d {
         // window's focus, or by a scheme without capture.
         if self.captured {
             let release = ui.input(|i| i.key_pressed(egui::Key::Escape) || !i.focused)
-                || !self.controls.capture;
+                || !self.controls.capture
+                || self.no_capture;
             if release {
                 Self::set_captured(&mut self.captured, ui.ctx(), false);
             }
@@ -1292,7 +1298,10 @@ impl View3d {
             );
         }
         let alt = ui.input(|i| i.modifiers.alt);
-        if self.controls.capture && pressed_here && !pressed_on_handle && !handle_drag && !alt {
+        // Clicks capture the mouse in the first-person scheme, not while
+        // LiDAR points are edited.
+        let capture = self.controls.capture && !self.no_capture;
+        if capture && pressed_here && !pressed_on_handle && !handle_drag && !alt {
             Self::set_captured(&mut self.captured, ui.ctx(), true);
             // Swallow its release, unless it came in the same frame.
             self.swallow_release =
@@ -1301,8 +1310,7 @@ impl View3d {
         }
         // In the first-person scheme the left button only captures the
         // mouse here (its clicks act once captured).
-        let acts =
-            |b: egui::PointerButton| !(self.controls.capture && b == egui::PointerButton::Primary);
+        let acts = |b: egui::PointerButton| !(capture && b == egui::PointerButton::Primary);
         // A left-click on a drag handle (released without moving) only
         // selects, also with a tool held.
         let on_handle = self.left_press_on_handle;
@@ -1417,7 +1425,7 @@ impl View3d {
         // WASD only while the mouse is locked in first person (decided
         // 2026-10-25: never while typing in a field elsewhere); without the
         // first-person scheme, over the view and no field being typed in.
-        let flying = if self.controls.capture {
+        let flying = if self.controls.capture && !self.no_capture {
             self.captured
         } else {
             (response.hovered() || response.has_focus()) && !ui.ctx().egui_wants_keyboard_input()
