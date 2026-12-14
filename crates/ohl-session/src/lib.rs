@@ -1842,7 +1842,7 @@ pub(crate) fn places_kept(was: &[Option<i64>]) -> Vec<i64> {
             let hi = (j < n).then(|| place(j));
             let room = match (lo, hi) {
                 (_, None) => true,
-                (Some(lo), Some(hi)) => hi - lo - 1 >= k,
+                (Some(lo), Some(hi)) => hi - lo > k,
                 (None, Some(hi)) => hi >= k,
             };
             if room {
