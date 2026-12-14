@@ -1177,3 +1177,165 @@ fn library_files_and_coordinate_systems() {
     near.crs = "EPSG:21781".into();
     assert!(plan(&near, &[], &imported(far), &add()).is_err());
 }
+
+/// A line of the straight line's towers `at` (id, x), in that order
+/// (sets 1 and 11), circuit A on set 1 and B on set 11 in one section
+/// each over all of them (the circuits A and B given in its list).
+fn over(at: &[(&str, f64)]) -> Line {
+    let mut line = straight(
+        "main",
+        "P",
+        at.iter()
+            .map(|(t, x)| tower(t, *x, 0.0, 500.0, &[1, 11]))
+            .collect(),
+        ["A", "B"]
+            .iter()
+            .map(|c| {
+                let set = if *c == "A" { 1 } else { 11 };
+                let points: Vec<(&str, u32)> = at.iter().map(|(t, _)| (*t, set)).collect();
+                section(&format!("{c}1"), c, &points, 25e3)
+            })
+            .collect(),
+        vec![],
+    );
+    line.adopt_circuits();
+    line
+}
+
+/// Towers T1…T12 300 m apart ([`over`]), without T`gone` and with
+/// tower N 150 m after T1 put second in the lists when `inserted`.
+fn twelve(gone: Option<usize>, inserted: bool) -> Line {
+    let mut at: Vec<(String, f64)> = (1..=12)
+        .filter(|k| Some(*k) != gone)
+        .map(|k| (format!("T{k}"), 300.0 * (k - 1) as f64))
+        .collect();
+    if inserted {
+        at.insert(1, ("N".to_owned(), 150.0));
+    }
+    let at: Vec<(&str, f64)> = at.iter().map(|(t, x)| (t.as_str(), *x)).collect();
+    over(&at)
+}
+
+/// The objects of `b` that differ from `a`'s (added, changed or
+/// deleted), by kind and id, the order of the lists left aside.
+fn real_changes(a: &Line, b: &Line) -> BTreeSet<(String, String)> {
+    fn by_id(line: &Line) -> BTreeMap<(String, String), Value> {
+        let v = json(line);
+        let mut out = BTreeMap::new();
+        for (list, kind) in [
+            ("routes", "route"),
+            ("alignments", "alignment"),
+            ("alignment_points", "alignment_point"),
+            ("structures", "structure"),
+            ("sections", "section"),
+            ("jumpers", "jumper"),
+            ("spacers", "spacer"),
+            ("systems", "system"),
+            ("circuits", "circuit"),
+        ] {
+            for o in v[list].as_array().into_iter().flatten() {
+                let id = o["id"].as_str().unwrap_or_default().to_owned();
+                out.insert((kind.to_owned(), id), o.clone());
+            }
+        }
+        out
+    }
+    let (x, y) = (by_id(a), by_id(b));
+    x.keys()
+        .chain(y.keys())
+        .filter(|k| x.get(*k) != y.get(*k))
+        .cloned()
+        .collect()
+}
+
+/// `line` in a project file of its own (removed when dropped).
+struct Project {
+    path: std::path::PathBuf,
+    session: Option<Session>,
+}
+
+impl Project {
+    fn of(line: &Line, name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "ohl-import-order-{}-{name}.{}",
+            std::process::id(),
+            ohl_core::files::PROJECT_EXTENSION
+        ));
+        Self::remove(&path);
+        let mut s = Session::open(&path).unwrap();
+        s.import(line, "ana").unwrap();
+        Self {
+            path,
+            session: Some(s),
+        }
+    }
+
+    fn session(&mut self) -> &mut Session {
+        self.session.as_mut().expect("open")
+    }
+
+    fn remove(path: &std::path::Path) {
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
+}
+
+impl Drop for Project {
+    fn drop(&mut self) {
+        self.session = None;
+        Self::remove(&self.path);
+    }
+}
+
+/// A line imported again with a tower inserted near its start (N between
+/// T1 and T2, second in the import's lists) and one deleted (T3): the
+/// import replaces the line, and the session's change lists the objects
+/// that really changed — and, today, every tower and alignment point
+/// after T3 besides, put again only because its place in its list moved
+/// up by one (order-only changes).
+#[test]
+fn a_reimport_changes_only_what_changed() {
+    let mut project = Project::of(&twelve(None, false), "reimport");
+    let s = project.session();
+    let before = s.export();
+    let theirs = twelve(Some(3), true);
+    let p = plan(&before, &[], &imported(theirs), &ImportOptions::default()).unwrap();
+    let applied = s
+        .apply(
+            "ana",
+            Command::ReplaceLine {
+                line: Box::new(p.line.clone()),
+            },
+        )
+        .unwrap();
+    let after = s.export();
+    let real = real_changes(&before, &after);
+    let expected: BTreeSet<(String, String)> = [
+        ("alignment", "main"),
+        ("alignment_point", "PN"),
+        ("alignment_point", "PT3"),
+        ("section", "A1"),
+        ("section", "B1"),
+        ("structure", "N"),
+        ("structure", "T3"),
+    ]
+    .iter()
+    .map(|(k, id)| ((*k).to_owned(), (*id).to_owned()))
+    .collect();
+    assert_eq!(real, expected);
+    let listed: BTreeSet<(String, String)> = applied
+        .objects
+        .iter()
+        .map(|(k, id)| (k.as_str().to_owned(), id.clone()))
+        .collect();
+    assert!(listed.is_superset(&real), "{listed:?}");
+    let order_only: BTreeSet<(String, String)> = listed.difference(&real).cloned().collect();
+    // Today: T4…T12 and their points PT4…PT12 among them, each moved up
+    // one place.
+    for k in 4..=12 {
+        assert!(order_only.contains(&("structure".to_owned(), format!("T{k}"))));
+        assert!(order_only.contains(&("alignment_point".to_owned(), format!("PT{k}"))));
+    }
+    assert_eq!(order_only.len(), 18, "{order_only:?}");
+}
