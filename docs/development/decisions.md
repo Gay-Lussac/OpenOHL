@@ -48,7 +48,38 @@ active development, not approved yet:
    side (their sections alone, after the bands) and checked there — no
    longer only said NOT ON THE SAFE SIDE. A case without such a span
    solves nothing more: the example lines' results bit for bit as before.
-   The Wire clearances window keeps its note (no second pass there).
+   The Wire clearances window kept its note at first (no second pass
+   there); then, below, the same there.
+
+Then, taken as recommended under **Decision (2026-12-06):** "Unless it's
+very critical go ahead with recommendations", within the approved change:
+
+4. **The Wire clearances window does both too.** The spans its bands do
+   not hold are solved at every 10 Pa from each side with every section
+   whose spans come within the rules' reach of theirs (by the spans'
+   chords and margins), their jumpers too when a rule between the wires
+   takes jumpers, the export's neighbour lines at the same steps; those
+   spans are checked there against every wire, the ground and the points
+   (the other wires targets only, their findings the states'). A jumper's
+   other still-air shape is a position of its own, that jumper checked
+   there. Nothing more without either: results as before.
+5. **Where `ohl zones` spent its time on a large line.** On a synthetic
+   line of 3 000 towers (12 488 sections, 10 569 jumpers) the run with
+   jumpers did not end: after the solve, the jumpers whose shape may swap
+   between two of the band's pressures are solved again from the other
+   pressure's shape, and that solve searched every solved section for the
+   jumper's ends (each looked up in the line by a search of its own) and
+   every jumper for its shapes — 96 % of the samples. They are now looked
+   up (the line's lookups and the solved sections by section, as the
+   solve itself does): the same answers bit for bit (tested against the
+   search; the findings of a 300-tower line identical), the swaps in
+   seconds.
+6. **Every failed section said.** A section or jumper failing to solve is
+   said once by its id; a failed section whose id began another's ("S1"
+   after "S10") was not said before.
+7. The jumpers' wind positions from their other still-air shape stay for
+   the jumper paths' speed part (NOT ON THE SAFE SIDE where no falling
+   wind reaches that shape, said).
 
 ## 2026-12-14 (built: the internal clearances with the legs chosen, O30.4 (a); part c's questions taken)
 

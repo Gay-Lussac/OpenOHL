@@ -2477,6 +2477,13 @@ windows and `ohl zones` for the spans the band does not hold (lifted to or
 above their chord, or without a band): their sections alone solved at
 every 10 Pa from each side, checked there
 ([clearances](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/clearances.md#wind-positions)).
+Then the same in the Wire clearances window (between wires): those
+spans checked at their steps against the wires within the rules' reach
+solved there (their jumpers too when a rule takes jumpers), and a
+jumper's other still-air shape a position of its own. On a synthetic line
+of 3 000 towers the jumpers' swaps between the band's pressures had taken
+the run's time (their ends searched through every solved section): now
+looked up, the same results.
 Still open:
 - Jumpers: the margin 0 stays NOT ON THE SAFE SIDE (a jumper about a
   decimetre outside its band at a low pressure from one side); a jumper
@@ -2485,9 +2492,8 @@ Still open:
   reaches that shape, said); a jumper with two shapes 0.2 m apart: a
   10 Pa path, or a margin; the jumper paths' cost (6 to 10 times a windy
   solve's jumper part) — their speed is the next part.
-- The Wire clearances window (between wires) has no second pass: its
-  lifted spans stay said NOT ON THE SAFE SIDE (tick the wind steps), and
-  it does not check a jumper's other still-air shape.
+- A finding in a jumper's other still-air shape is drawn in the 3D view
+  with the shape it hangs in (the case as drawn).
 - The 0.3 mm per pascal of spacing behind the 200 Pa rule is measured on
   one real line and two example lines: a measured bound, not a proven one;
   winds at an angle above 1000 Pa and the ice series not measured again.

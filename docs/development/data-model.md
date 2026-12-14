@@ -780,10 +780,16 @@ The clearance runs: `positions::Job::{side, top, fallen_only}` and
 falls from a side: the jumpers' other shapes alone, a level of the band);
 since 2026-12-14 `WindState::{other_shapes, lifted_only}`, states added
 after the solve (`zone::other_shape_states`: a jumper's second still-air
-shape; `zone_run::lifted_steps`: the 10 Pa steps of the spans the band
-does not hold, `zone_arc::Unheld`, their sections alone), and each
-case's band about its own first solve's axis (`SwingArc::bands_about`
-bounding it about the span's);
+shape, `zone::other_shapes_with_still` with the still air's index;
+`zone_run::lifted_steps` → `LiftedSteps {states, shapes, jumpers, spans,
+failed}`: the 10 Pa steps of the spans the band does not hold,
+`zone_arc::Unheld`, their sections alone after `LiftedSteps::trimmed`, or
+with the sections of a `context` and their jumpers — the Wire clearances
+window's positions after its states, `clearance::Extra {state, focus}`,
+each checked for its own wires only), and each case's band about its own
+first solve's axis (`SwingArc::bands_about` bounding it about the
+span's); `ohl_line::lookups::shapes_indexed` public (the jumpers' swaps
+solved with the solved sections looked up by section);
 a line solve shared by its key (`positions::solve_key`, the side and
 direction left out without wind since 2026-11-17) and the jumpers solved
 per key and path (`zone::Solved::{fell, other_still, jumps, notes}`;
