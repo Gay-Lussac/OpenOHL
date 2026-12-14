@@ -1752,6 +1752,49 @@ impl SwingArc {
             .map(|&s| self.place(s).radius)
             .fold(0.0, f64::max)
     }
+
+    /// The largest distance of the arc from another axis `axis` (the
+    /// span's, when the band is about the case's own, 2026-12-14), m: at
+    /// most its centre's distance from `axis` plus its radius at each
+    /// station — between two stations both its centre's distance from a
+    /// line (convex along a segment) and its radius (linear) are at most
+    /// their larger value at the two.
+    fn spread_about(&self, axis: &Axis) -> f64 {
+        self.stations
+            .iter()
+            .map(|&s| axis.distance(self.centre(s)) + self.place(s).radius)
+            .fold(0.0, f64::max)
+    }
+
+    /// Its bands along another axis `axis` (the span's, when the band is
+    /// about the case's own, 2026-12-14): between each two stations, every
+    /// direction within the larger of their [`SwingArc::spread_about`]
+    /// terms, over the places along `axis` its centres reach, widened by
+    /// that radius (a point within R of a centre lies within R of its place
+    /// along any axis). A lower bound of the distance to the arc, coarser
+    /// than its own (no directions).
+    fn bands_about(&self, axis: &Axis) -> Bands {
+        let mut out = Bands::empty(axis.length);
+        let at = |s: f64| {
+            let c = self.centre(s);
+            let r = self.place(s).radius;
+            (axis.along(c), axis.distance(c) + r, r)
+        };
+        let ends: Vec<(f64, f64, f64)> = self.stations.iter().map(|&s| at(s)).collect();
+        for w in ends.windows(2) {
+            let (a0, d0, r0) = w[0];
+            let (a1, d1, r1) = w[1];
+            let reach = r0.max(r1);
+            let (k0, k1) = (
+                out.band_of(a0.min(a1) - reach),
+                out.band_of(a0.max(a1) + reach),
+            );
+            for b in &mut out.bands[k0..=k1] {
+                b.add(d0.max(d1), f64::INFINITY, f64::NEG_INFINITY, true);
+            }
+        }
+        out
+    }
 }
 
 /// The geometry of a position.
@@ -1990,11 +2033,15 @@ impl Positions {
         let axis = self.spans[span].axis;
         let spread = match &shape {
             Shape::Wire(w) => w.spread(&axis),
-            Shape::Arc(a) => a.spread(),
+            Shape::Arc(a) if a.axis == axis => a.spread(),
+            Shape::Arc(a) => a.spread_about(&axis),
         };
         let bands = match &shape {
             Shape::Wire(w) => w.bands(&axis),
-            Shape::Arc(a) => a.bands(),
+            Shape::Arc(a) if a.axis == axis => a.bands(),
+            // A band about the case's own axis (2026-12-14): bounded about
+            // the span's.
+            Shape::Arc(a) => a.bands_about(&axis),
         };
         let s = &mut self.spans[span];
         s.capsule = s.capsule.max(spread + shape.outer());
@@ -3157,11 +3204,26 @@ pub fn solve_positions(
                     .find(|x| x.section == w.section && x.span == w.span)
             };
             let levels: &[&Wire] = levels_of.get(&id).map_or(&[], Vec::as_slice);
-            let axis = out.spans[id].axis;
+            // The band about the case's own axis (2026-12-14): the span's
+            // attachments as the case's first solve holding its section
+            // gives them — the span's axis when the case is the run's
+            // first, and whatever the order of the cases (until then the
+            // run's first solve: at a dead end the clamp moves with the
+            // case, so a band depended on which case came first).
+            let axis = (0..list.len())
+                .find_map(|k| {
+                    solve_of(k)
+                        .sections
+                        .shapes
+                        .iter()
+                        .find(|x| x.section == w.section)
+                })
+                .and_then(|x| span_axis(x, w.span))
+                .unwrap_or(out.spans[id].axis);
             let shape = |x: &Wire| WireShape::new(x.clone(), &axis);
             let arc = match (pick(l), pick(r)) {
-                // About its end clamps blown to the left: the span's axis
-                // (it was made from that solve, the first).
+                // About its end clamps blown to the left, the case's first
+                // solve (its own, whatever the order of the cases).
                 (Some(wl), Some(wr)) if jumper => {
                     jumper_band_levels(Some(wl), w, Some(wr), levels, options.jumper_band_margin)
                 }
@@ -3192,7 +3254,10 @@ pub fn solve_positions(
                 None if jumper => {
                     jumpers_out += 1;
                     if still_only {
-                        out.add_at(id, c, PositionKind::Still, Shape::Wire(shape(w)), None);
+                        // A solved position: placed along the span's axis
+                        // (its bounds' axis).
+                        let own = WireShape::new(w.clone(), &out.spans[id].axis);
+                        out.add_at(id, c, PositionKind::Still, Shape::Wire(own), None);
                     }
                 }
                 None => {
@@ -4500,5 +4565,96 @@ mod tests {
         assert_eq!((p.spans.len(), p.positions.len()), (1, 1));
         assert!((p.spans[0].capsule - 4.0).abs() < 1e-12);
         assert_eq!(p.describe(0), "hot, case");
+    }
+
+    /// The bands of a run do not depend on the order of its cases
+    /// (2026-12-14): two windy cases of other temperatures (the dead-end
+    /// clamps elsewhere) in both orders give the same bands, bit for bit,
+    /// each that of its case solved alone; and every band about an axis
+    /// other than its span's is bounded about the span's (the bound below
+    /// the exact distance).
+    #[test]
+    fn the_bands_do_not_depend_on_the_order_of_the_cases() {
+        use std::path::Path;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let cases = ohl_weather::WeatherCases::load(
+            &root.join("examples/synthetic-line/weather-cases.ohlwc"),
+        )
+        .unwrap()
+        .select(&["high wind".into(), "rime ice + wind".into()], &[])
+        .unwrap();
+        assert_eq!(cases.len(), 2);
+        let options = PositionOptions {
+            swing_arc: true,
+            jumpers: true,
+            ..Default::default()
+        };
+        let run = |cases: &[WeatherCase]| {
+            solve_positions(&line, &library, cases, options, &Budget::new()).unwrap()
+        };
+        let bands = |p: &Positions| -> Vec<(String, String, usize, SwingArc)> {
+            let mut out: Vec<(String, String, usize, SwingArc)> = p
+                .positions
+                .iter()
+                .filter_map(|x| match &x.shape {
+                    Shape::Arc(a) => {
+                        let w = &p.spans[x.span].wire;
+                        Some((
+                            p.cases[x.case].clone(),
+                            w.section.clone(),
+                            w.span,
+                            a.clone(),
+                        ))
+                    }
+                    Shape::Wire(_) => None,
+                })
+                .collect();
+            out.sort_by(|a, b| (&a.0, &a.1, a.2).cmp(&(&b.0, &b.1, b.2)));
+            out
+        };
+        let one = run(&cases);
+        let other = run(&[cases[1].clone(), cases[0].clone()]);
+        let (a, b) = (bands(&one), bands(&other));
+        assert!(a.len() > 10, "{}", a.len());
+        assert!(a.iter().any(|x| x.1.starts_with("jumper:")));
+        assert!(a == b, "the bands depend on the order of the cases");
+        // Each case's bands as alone.
+        let mut alone = bands(&run(&cases[..1]));
+        alone.extend(bands(&run(&cases[1..])));
+        alone.sort_by(|a, b| (&a.0, &a.1, a.2).cmp(&(&b.0, &b.1, b.2)));
+        assert!(a == alone, "a band differs from its case's alone");
+        // The bounds of the bands about another axis than their span's.
+        let mut other_axis = 0;
+        for p in [&one, &other] {
+            for x in &p.positions {
+                let (Shape::Arc(arc), span) = (&x.shape, &p.spans[x.span]) else {
+                    continue;
+                };
+                if arc.axis == span.axis {
+                    continue;
+                }
+                other_axis += 1;
+                let (r, _, _) = arc.extent();
+                for k in 0..200 {
+                    let f = k as f64 / 199.0;
+                    let s = span.axis.length * (1.2 * f - 0.1);
+                    let c = arc.centre(s.clamp(0.0, arc.axis.length));
+                    let t = k as f64 * 0.7;
+                    let q = [
+                        c[0] + (r + 3.0) * t.cos() * 0.8,
+                        c[1] + (r + 3.0) * t.sin() * 0.8,
+                        c[2] - 2.0 + (k % 7) as f64,
+                    ];
+                    let exact = arc.nearest(q).0;
+                    let lower = x.bands.lower(&span.axis.polar(q), f64::INFINITY);
+                    assert!(lower <= exact + 1e-9, "{lower} > {exact}");
+                    assert!(span.axis.distance(q) - span.capsule <= exact + 1e-9);
+                }
+            }
+        }
+        assert!(other_axis > 0, "no band about another axis than its span's");
     }
 }
