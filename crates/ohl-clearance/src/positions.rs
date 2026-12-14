@@ -377,6 +377,9 @@ pub enum PositionKind {
     StepLeft,
     /// Blown to the right at an intermediate wind pressure.
     StepRight,
+    /// A jumper's second stable shape in still air (2026-12-14: the loop
+    /// lying to the other side, [`ohl_line::jumper::JumperShape::other_still`]).
+    OtherStill,
 }
 
 impl PositionKind {
@@ -394,6 +397,7 @@ impl PositionKind {
             Self::Still => "still",
             Self::StepLeft => "left (step)",
             Self::StepRight => "right (step)",
+            Self::OtherStill => "still, the jumper's other shape",
         }
     }
 }
@@ -2443,6 +2447,9 @@ struct Solve {
     /// The jumpers with a second stable shape in still air
     /// ([`ohl_line::jumper::JumperShape::other_still`]).
     other_still: Vec<(String, Vec<P3>, f64)>,
+    /// Those shapes as wires, each checked as a position of its own
+    /// (2026-12-14, [`PositionKind::OtherStill`]).
+    other_wires: Vec<Wire>,
     /// The jumps of each jumper on its way along the wind, Pa
     /// ([`ohl_line::jumper::JumperShape::jumps`]).
     jumps: Vec<(String, Vec<f64>)>,
@@ -2609,6 +2616,11 @@ impl Solves {
                 wires_of(line, &sections.shapes, &all)
             };
             let (snaps, fell, fallen, other_still, jumps) = jumper_paths(&solved_jumpers);
+            let other: Vec<ohl_line::jumper::JumperShape> = solved_jumpers
+                .iter()
+                .filter_map(ohl_line::jumper::JumperShape::other_still_shape)
+                .collect();
+            let other_wires = wires_of(line, &[], &other);
             Ok(Solve {
                 sections,
                 wires,
@@ -2617,6 +2629,7 @@ impl Solves {
                 fell,
                 fallen,
                 other_still,
+                other_wires,
                 jumps,
                 jumpers: solved_jumpers,
             })
@@ -2741,40 +2754,46 @@ pub fn jumper_snap_held_note(case: &str, snaps: &[(String, f64)]) -> Option<Stri
 
 /// What the results say of jumpers with a second stable shape in still air
 /// (2026-11-17; `others`: jumper id, the most its points lie from the
-/// shape checked, m, and whether a falling wind reaches it — then checked
-/// in the band). The shape checked in still air is the one a jumper takes
-/// hung from its clamps (solved from the hinged catenary): which of its
-/// shapes a real one is in depends on how it was hung and on the winds
-/// since. Not reached by any wind solved: not on the safe side. None
-/// without such jumpers.
+/// shape hung from its clamps, m, and whether it is **open**: in a windy
+/// case whose falling wind does not reach it). Both shapes are checked in
+/// still air as positions (2026-12-14, [`PositionKind::OtherStill`]; until
+/// then only the shape hung from its clamps — solved from the hinged
+/// catenary, as installed —, the other said not on the safe side): which
+/// of them a real jumper is in depends on how it was hung and on the winds
+/// since. Its wind positions are solved from the shape hung from its
+/// clamps: where no falling wind reaches the other shape, those from the
+/// other shape are not solved — not on the safe side. None without such
+/// jumpers.
 pub fn other_still_notes(others: &[(String, f64, bool)]) -> Vec<String> {
     let mut out = Vec::new();
-    let list = |reached: bool| -> Vec<String> {
-        let mut l: Vec<&(String, f64, bool)> = others.iter().filter(|x| x.2 == reached).collect();
+    let list = |open: bool| -> Vec<String> {
+        let mut l: Vec<&(String, f64, bool)> = others.iter().filter(|x| x.2 == open).collect();
         l.sort_by(|a, b| a.0.cmp(&b.0));
         l.iter()
             .map(|(j, d, _)| format!("{j}, up to {d:.2} m apart"))
             .collect()
     };
-    let open = list(false);
+    let open = list(true);
     if !open.is_empty() {
         out.push(format!(
             "NOT ON THE SAFE SIDE: {} jumper(s) have a second stable shape in still air (the loop \
-             lying to the other side; {}): only the shape a jumper takes hung from its clamps \
-             (solved from the hinged catenary, as installed) is checked, not the other — which \
-             one a real jumper is in depends on how it was hung and on the winds since. Check \
-             its shape on site, or the other shape by hand",
+             lying to the other side; {}): both shapes are checked in still air, but in the \
+             wind only from the shape a jumper takes hung from its clamps (as installed). Left \
+             out: its positions in the wind when it hangs in the other shape — blown from there \
+             it can swing to places its swing band does not hold, nearer than shown. Check its \
+             shape on site, or those positions by hand",
             open.len(),
             open.join("; ")
         ));
     }
-    let reached = list(true);
-    if !reached.is_empty() {
+    let closed = list(false);
+    if !closed.is_empty() {
         out.push(format!(
-            "{} jumper(s) have a second stable shape in still air ({}): it is the shape they keep \
-             once a wind from a side has fallen again — checked with their swing bands",
-            reached.len(),
-            reached.join("; ")
+            "{} jumper(s) have a second stable shape in still air ({}): both shapes are checked \
+             in still air; in a wind the shape they keep once it has fallen again is held by \
+             their swing bands",
+            closed.len(),
+            closed.join("; ")
         ));
     }
     out
@@ -3085,6 +3104,21 @@ pub fn solve_positions(
                     job.pressure,
                 );
             }
+            // A jumper's second stable shape in still air (2026-12-14):
+            // checked as a position of its own, whatever the band holds.
+            for w in &solve.other_wires {
+                let Some(&id) = span_index.get(&(w.section.clone(), w.span)) else {
+                    continue;
+                };
+                let axis = out.spans[id].axis;
+                out.add_at(
+                    id,
+                    c,
+                    PositionKind::OtherStill,
+                    Shape::Wire(WireShape::new(w.clone(), &axis)),
+                    None,
+                );
+            }
             span_ids.push(ids);
         }
         if !(windy && options.swing_arc) {
@@ -3333,14 +3367,18 @@ pub fn solve_positions(
             .flat_map(|&j| &solves.made[of_job[j]].fallen)
             .collect();
         for &j in list {
+            let windy = is_windy(&cases[jobs[j].case]);
             for (id, other, apart) in &solves.made[of_job[j]].other_still {
                 let reached = fallen.iter().any(|(k, f)| k == id && same_shape(f, other));
+                // In a windy case its falling wind does not reach it: its
+                // positions in the wind from that shape are not solved.
+                let open = windy && !reached;
                 match others.iter_mut().find(|x| &x.0 == id) {
                     Some(x) => {
                         x.1 = x.1.max(*apart);
-                        x.2 &= reached;
+                        x.2 |= open;
                     }
-                    None => others.push((id.clone(), *apart, reached)),
+                    None => others.push((id.clone(), *apart, open)),
                 }
             }
         }
@@ -3753,7 +3791,7 @@ mod tests {
     #[test]
     fn a_second_still_air_shape_is_said() {
         assert!(other_still_notes(&[]).is_empty());
-        let n = other_still_notes(&[("J1".into(), 2.61, false), ("J2".into(), 0.4, true)]);
+        let n = other_still_notes(&[("J1".into(), 2.61, true), ("J2".into(), 0.4, false)]);
         assert_eq!(n.len(), 2);
         assert!(
             n[0].starts_with("NOT ON THE SAFE SIDE: 1 jumper(s)"),
@@ -3762,6 +3800,11 @@ mod tests {
         );
         assert!(n[0].contains("J1, up to 2.61 m apart"), "{}", n[0]);
         assert!(n[0].contains("hung from its clamps"), "{}", n[0]);
+        assert!(
+            n[0].contains("both shapes are checked in still air"),
+            "{}",
+            n[0]
+        );
         assert!(n[1].contains("J2, up to 0.40 m apart") && !n[1].contains("NOT ON"));
     }
 

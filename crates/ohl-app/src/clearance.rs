@@ -400,6 +400,8 @@ impl Input {
                 full,
                 side: (full > 0.0).then_some(case.wind_from),
                 band_only: false,
+                other_shapes: false,
+                lifted_only: false,
             }],
             solved: Some(vec![(shapes, jumpers)]),
             sections: Vec::new(),

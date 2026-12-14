@@ -534,6 +534,15 @@ pub struct WindState {
     /// Solved for the swing band only (one of its levels, 2026-11-16:
     /// [`crate::positions::BandLevels::at`]), not checked itself.
     pub band_only: bool,
+    /// The jumpers' second stable shapes in still air alone (2026-12-14,
+    /// [`other_shape_states`]: the case's still air, each jumper with
+    /// another stable shape in it checked in that shape too), no sections;
+    /// added after the solve.
+    pub other_shapes: bool,
+    /// A wind step solved for the spans the swing band does not hold alone
+    /// (2026-12-14, the second solve pass of [`run_zone_check`]): its
+    /// sections hold those spans only, no jumpers.
+    pub lifted_only: bool,
 }
 
 impl WindState {
@@ -557,6 +566,13 @@ impl WindState {
     /// "high wind, 300 of 600 Pa from the left", "everyday"; a wind at an
     /// angle: "storm, 300 of 600 Pa from 45°".
     pub fn describe(&self) -> String {
+        if self.other_shapes {
+            return if self.full > 0.0 {
+                format!("{}, no wind, the jumpers' other stable shape", self.name)
+            } else {
+                format!("{}, the jumpers' other stable shape", self.name)
+            };
+        }
         if self.fallen_only() {
             return format!(
                 "{}, still air after {:.0} Pa {} (jumpers' other shapes)",
@@ -655,11 +671,47 @@ pub fn wind_states(
                     full,
                     side,
                     band_only,
+                    other_shapes: false,
+                    lifted_only: false,
                 });
             }
         }
     }
     out
+}
+
+/// The still air of each case once more, for the jumpers' second stable
+/// shapes alone (2026-12-14, [`WindState::other_shapes`];
+/// [`JumperShape::other_still_shape`]): one per still-air state of
+/// `states` (as `solved` gives them, [`solve_states`]) in which a jumper
+/// has another stable shape, with those shapes — both still-air shapes of
+/// a jumper checked as positions, the findings naming the shape. Nothing
+/// solved; none without such a jumper.
+pub fn other_shape_states(
+    states: &[WindState],
+    solved: &Solved,
+) -> Vec<(WindState, Vec<JumperShape>)> {
+    states
+        .iter()
+        .zip(&solved.jumpers)
+        .filter(|(s, _)| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
+        .filter_map(|(s, jumpers)| {
+            let other: Vec<JumperShape> = jumpers
+                .iter()
+                .filter_map(JumperShape::other_still_shape)
+                .collect();
+            (!other.is_empty()).then(|| {
+                (
+                    WindState {
+                        other_shapes: true,
+                        band_only: false,
+                        ..s.clone()
+                    },
+                    other,
+                )
+            })
+        })
+        .collect()
 }
 
 /// Puts the wind of `c` from `side` of `sides` and gives the side the
@@ -995,10 +1047,9 @@ fn swaps_between_levels(
         }
         // Neighbouring solved pressures whose jumper shapes do not lead to
         // each other.
-        let still = of
-            .iter()
-            .copied()
-            .find(|&k| states[k].side.is_none() && states[k].pressure == 0.0);
+        let still = of.iter().copied().find(|&k| {
+            states[k].side.is_none() && states[k].pressure == 0.0 && !states[k].other_shapes
+        });
         let mut pairs: Vec<(WindSide, usize, usize)> = Vec::new();
         for side in [WindSide::Right, WindSide::Left] {
             let mut at: Vec<(f64, usize)> = of
@@ -1148,6 +1199,7 @@ impl ZoneFinding {
         match (self.arc, s.side) {
             (Some(a), _) => format!("arc {}", arc_angle(a)),
             (None, Some(_)) => format!("{:.0} Pa {}", s.pressure, s.from()),
+            (None, None) if s.other_shapes => "no wind, other shape".into(),
             (None, None) => "no wind".into(),
         }
     }
