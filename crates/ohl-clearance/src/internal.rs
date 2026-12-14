@@ -396,8 +396,11 @@ pub struct StructureBody {
 /// views draw them, `ohl internal` and OHL-Design's check take them (one
 /// copy for both, code review 2026-10-26): each member's centre line and
 /// its solid where its profile is known; a pole one member, `pole`, its
-/// axis and its outline's solid. A structure without a type or a body
-/// (level 1) is left out.
+/// axis and its outline's solid. A structure choosing its legs one by one
+/// takes its body with those legs when `bodies` holds it
+/// ([`Bodies::get_placed`](ohl_structures_fe::drawn::Bodies::get_placed),
+/// decided 2026-12-13, O30.4); without legs chosen, its type's. A
+/// structure without a type or a body (level 1) is left out.
 pub fn structure_bodies(
     line: &Line,
     bodies: &ohl_structures_fe::drawn::Bodies,
@@ -407,7 +410,7 @@ pub fn structure_bodies(
         let Some(b) = st
             .structure_type
             .as_deref()
-            .and_then(|t| bodies.get(t, st.extension.as_deref()))
+            .and_then(|t| bodies.get_placed(t, st.extension.as_deref(), &st.legs))
         else {
             continue;
         };
@@ -2356,6 +2359,75 @@ mod tests {
             "{ring_row:?}"
         );
         assert!(ring_row.distance < ring_row.required);
+    }
+
+    /// The legs chosen one by one (decided 2026-12-13, O30.4): two
+    /// structures of the example's type-02 (given a set of leg extensions
+    /// +0.5 and +1.0 m, invented), the first choosing leg A +1.0, the
+    /// second none. A wire point 0.5 m below the first's lowered foot
+    /// (INVENTED) is found 0.5 m from its body with the legs, not the
+    /// 1.5 m or so of the type's legs as drawn; the second's body is the
+    /// same with or without the bodies of the legs chosen made.
+    #[test]
+    fn a_structure_with_its_legs_chosen() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ex = root.join("examples/synthetic-line/Structures");
+        let dir = std::env::temp_dir().join(format!("ohl-clearance-legs-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        for e in std::fs::read_dir(&ex).unwrap() {
+            let p = e.unwrap().path();
+            std::fs::copy(&p, dir.join(p.file_name().unwrap())).unwrap();
+        }
+        let text = std::fs::read_to_string(ex.join("type-02.ohls")).unwrap();
+        let set = "[[leg_extension]]\nname = \"+0.5\"\ndz = \"0.5 m\"\n\n\
+                   [[leg_extension]]\nname = \"+1.0\"\ndz = \"1 m\"\n\n[[node]]";
+        let text = text
+            .replacen("version = 8\n", "version = 40\n", 1)
+            .replacen("[[node]]", set, 1);
+        std::fs::write(dir.join("type-02.ohls"), text).unwrap();
+        let types = ohl_structures::StructureLibrary::load_dir(&dir).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        let sections =
+            ohl_sections::SectionLibrary::load(&root.join("libraries/sections")).unwrap();
+
+        let (mut line, _) = example();
+        line.structures.truncate(2);
+        for st in &mut line.structures {
+            st.structure_type = Some("type-02".into());
+            st.extension = None;
+            st.legs.clear();
+        }
+        let plain = ohl_structures_fe::drawn::Bodies::load(&types, &sections);
+        let without = structure_bodies(&line, &plain);
+        let legs: ohl_structures::LegChoice = [("A".to_owned(), "+1.0".to_owned())].into();
+        line.structures[0].legs = legs.clone();
+        let key = ("type-02".to_owned(), None, legs);
+        let with_legs = plain.with_legs(&types, &sections, [&key]);
+        let before = structure_bodies(&line, &plain);
+        let after = structure_bodies(&line, &with_legs);
+        assert_eq!((before.len(), after.len()), (2, 2));
+        // Without the bodies of the legs chosen: the type's, as before.
+        assert_eq!(before, without);
+        // The second, choosing none: the same body either way.
+        assert_eq!(after[1], without[1]);
+        // The first: its lowered foot 1 m below the type's lowest point.
+        let lowest = |b: &StructureBody| {
+            b.members
+                .iter()
+                .flat_map(|m| m.line.iter().copied())
+                .min_by(|a, b| a[2].total_cmp(&b[2]))
+                .unwrap()
+        };
+        assert!((lowest(&without[0])[2] - lowest(&after[0])[2] - 1.0).abs() < 1e-9);
+        let foot = lowest(&after[0]);
+        let wire = vec![vec![[foot[0], foot[1], foot[2] - 0.5]]];
+        let (near, ..) = nearest(&wire, &prepare(&after[0])).unwrap();
+        let (far, ..) = nearest(&wire, &prepare(&without[0])).unwrap();
+        assert!(near <= 0.5 + 1e-9, "{near}");
+        assert!(far > 1.2, "{far}");
+        // As many members: the leg moved, none added.
+        assert_eq!(after[0].members.len(), without[0].members.len());
     }
 
     /// Internal rules in a rule file read and write back; defaults (every

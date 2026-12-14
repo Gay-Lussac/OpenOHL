@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-14 (built: the internal clearances with the legs chosen, O30.4 (a); part c's questions taken)
+
+Taken as recommended under **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations" — part c's four questions
+(O30.4): 1. the internal clearances take the legs chosen (covered by the
+approved change of 2026-12-13, **Decision (2026-12-13):** "ok": the solve
+and the structure model take each leg's extension); 2. OHL-Structure's
+solid profiles of a placed structure keep their fallback (plain profiles
+where a leg is lowered, said in the hover) until the set's editor is
+built; 3. `ohl staking --apply` only if asked; 4. the example type stays
+without a set (the tests' copy holds it). Built, in active development,
+not approved yet: `ohl_clearance::internal::structure_bodies` measures a
+structure's body with its legs chosen (`Bodies::get_placed`), in
+OHL-Design and `ohl internal`; `ohl` makes the bodies with legs for the
+structures that choose them (`Bodies::with_legs`) and takes them for the
+electric field's steel and the drawings' members too (as OHL-Design
+already did). A line without legs chosen: the same results in the same time (`ohl
+internal`, before and after, runs alternated: the example line with
+structure types, 50 parts checked, the same CSV, 0.07 s; a synthetic
+country of 3 000 towers, all at detail level 1, the same CSV, 84–87 s
+both, within noise).
+
 ## 2026-12-14 (built: each leg chosen on its own, Apply the extension chosen, the legs in Properties and in 3D, O30.4 (a)+(b))
 
 Built as decided — **Decision (2026-12-13):** "ok" (O30.4 (a) and (b),

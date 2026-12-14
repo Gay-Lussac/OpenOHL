@@ -1299,6 +1299,35 @@ pub fn load_resolved(
     Ok((line, types))
 }
 
+/// `bodies` with those of the structures of `line` that choose their legs
+/// one by one (decided 2026-12-13, O30.4: the type's model read with the
+/// legs, `drawn::Bodies::with_legs`), as OHL-Design keeps them; the
+/// members' profiles from `sections`. A line without legs chosen: `bodies`
+/// as they are (nothing read; one look at each structure).
+pub fn bodies_with_legs(
+    bodies: ohl_structures_fe::drawn::Bodies,
+    line: &ohl_line::Line,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+) -> ohl_structures_fe::drawn::Bodies {
+    let wanted: std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> = line
+        .structures
+        .iter()
+        .filter(|s| !s.legs.is_empty())
+        .filter_map(|s| {
+            Some((
+                s.structure_type.clone()?,
+                s.extension.clone(),
+                s.legs.clone(),
+            ))
+        })
+        .collect();
+    if wanted.is_empty() {
+        return bodies;
+    }
+    bodies.with_legs(types, sections, &wanted)
+}
+
 fn kind_name(k: Kind) -> &'static str {
     k.as_str()
 }

@@ -202,7 +202,9 @@ again). After it the window says to **run the structure checks again**
 (Checks › Compute structure loads): the legs and the extension change
 the structure's model, its members' lengths, buckling and forces. Run
 here again for the table with them: the structure is then kept as
-placed. The 3D view draws the structure with its new legs at once.
+placed. The 3D view draws the structure with its new legs at once; the
+[internal clearances](internal-clearances.md) take them the next time
+they are run.
 
 Each leg can also be changed by hand in the structure's
 [Properties](project-windows.md#properties) (**Legs**).

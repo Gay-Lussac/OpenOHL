@@ -4422,6 +4422,7 @@ dependencies = [
  "ohl-cables",
  "ohl-core",
  "ohl-line",
+ "ohl-sections",
  "ohl-structures",
  "ohl-structures-fe",
  "ohl-terrain",

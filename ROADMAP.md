@@ -1524,11 +1524,22 @@ take the model's ground, built by the codes), the coded objects in the
    example's own file unchanged). A type without a set: the table as before, bit
    for bit and in the same time (3 000 towers: 4.5 s; with a set of four
    lengths 3 % longer).
+   *Built (2026-12-14), in active development, not approved yet:* the
+   internal clearances (OHL-Design and `ohl internal`) measure a
+   structure's body with the legs chosen; `ohl`'s electric field steel
+   and drawings take them too; a line without legs chosen gives the same
+   results in the same time.
+   > **Decision (2026-12-14):** taken as recommended under **Decision
+   > (2026-12-06):** "Unless it's very critical go ahead with
+   > recommendations" — part c's questions: 1. the internal clearances
+   > take the legs chosen (covered by the approved change of
+   > 2026-12-13); 2. OHL-Structure's solid profiles of a placed structure
+   > keep their fallback (plain profiles where a leg is lowered) until the
+   > set's editor is built; 3. `ohl staking --apply` only if asked; 4. the
+   > example type stays without a set (the tests' copy holds it).
    *Still to build:* an editor of the set in OHL-Structure (written in
-   the type's file today); the internal clearances (OHL-Design and `ohl`)
-   take the type's body without the legs chosen (`ohl_clearance` — a core
-   change, asked); `ohl staking --apply` on the command line (only if
-   asked).
+   the type's file today), then the lowered legs' solid profiles in its
+   3D view; `ohl staking --apply` on the command line (only if asked).
    > **Decision (2026-12-13):** "Approve" (the core changes page) — (f)
    > the staking table on the whole country made quicker (the core
    > staking table's 2.24 s, most of the window's time; no result or

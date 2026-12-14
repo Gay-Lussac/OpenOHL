@@ -20,5 +20,9 @@ ohl-cables.workspace = true
 ohl-weather.workspace = true
 ohl-wirefe.workspace = true
 
+[dev-dependencies]
+# The members' profiles of the example's type in the test of the legs chosen.
+ohl-sections.workspace = true
+
 [lints]
 workspace = true

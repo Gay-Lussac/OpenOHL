@@ -57,7 +57,9 @@ Theory: [Rules](../theory/internal-clearances.md#rules).
 Each structure at detail level 2 or 3 of the scope is checked. Before Run,
 *1 What it checks* says how many have a body when some have none ("2 of
 7 structures have a body …"). The others are listed in the results under
-*structure(s) not checked*, each with the reason.
+*structure(s) not checked*, each with the reason. A structure whose legs
+are chosen one by one ([a leg extension per leg](structure-library.md#a-leg-extension-per-leg))
+is measured against its body with those legs, as the 3D view draws it.
 
 ### 3. The live parts
 
