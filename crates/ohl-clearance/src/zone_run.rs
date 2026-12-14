@@ -137,14 +137,39 @@ pub fn fewer_band_levels(states: &[WindState], cases: &[ArcCase]) -> Option<Stri
 
 /// The second solve pass of a zone check (2026-12-14): the wind steps of
 /// the spans the swing band does not hold ([`crate::zone_arc::Unheld`]).
-struct LiftedSteps {
+pub struct LiftedSteps {
     /// The steps, each [`WindState::lifted_only`].
-    states: Vec<WindState>,
-    /// Per step, the sections of those spans, every other span without
-    /// points (not checked).
-    shapes: Vec<Vec<ohl_line::solve::SectionShape>>,
+    pub states: Vec<WindState>,
+    /// Per step, the sections solved (those of the spans, `context`'s and
+    /// those coupled to them; [`LiftedSteps::trimmed`]: the spans' only,
+    /// every other span without points).
+    pub shapes: Vec<Vec<ohl_line::solve::SectionShape>>,
+    /// Per step, the jumpers solved (with `jumpers`: those of the sections
+    /// solved; else none).
+    pub jumpers: Vec<Vec<ohl_line::jumper::JumperShape>>,
+    /// Per step, the spans checked there (section, span).
+    pub spans: Vec<Vec<(String, usize)>>,
     /// Sections that failed.
-    failed: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+impl LiftedSteps {
+    /// The spans of each step alone: the other sections left out, the
+    /// other spans of their sections without points (not checked).
+    #[must_use]
+    pub fn trimmed(mut self) -> Self {
+        for (shapes, spans) in self.shapes.iter_mut().zip(&self.spans) {
+            shapes.retain(|s| spans.iter().any(|(id, _)| *id == s.section));
+            for s in shapes.iter_mut() {
+                for (k, span) in s.spans.iter_mut().enumerate() {
+                    if !spans.contains(&(s.section.clone(), k)) {
+                        span.points.clear();
+                    }
+                }
+            }
+        }
+        self
+    }
 }
 
 /// The spans of `unheld` checked at their wind steps (2026-12-14): every
@@ -152,20 +177,28 @@ struct LiftedSteps {
 /// the case's full pressure, from each side its full blowouts were solved
 /// from, their sections alone solved ([`solve_states`]) — as the danger
 /// trees, safety volumes and `ohl analysis` check them
-/// ([`crate::positions::solve_positions`]). None without such spans: no
-/// solve. Cost: one solve of those sections per step and side; exit
-/// clause: `budget`.
-fn lifted_steps(
+/// ([`crate::positions::solve_positions`]). With them the sections of
+/// `context` solved too, with `jumpers` their jumpers (as targets: the
+/// Wire clearances window's rules between the wires, 2026-12-14);
+/// [`LiftedSteps::trimmed`] for the spans alone. None without such spans:
+/// no solve. Cost: one solve of those sections (and jumpers) per step and
+/// side; exit clause: `budget`.
+#[allow(clippy::too_many_arguments)]
+pub fn lifted_steps(
     line: &Line,
     library: &ohl_cables::Library,
     states: &[WindState],
     cases: &[ArcCase],
     unheld: &[crate::zone_arc::Unheld],
+    context: &[String],
+    jumpers: bool,
     budget: &Budget,
 ) -> Result<LiftedSteps, String> {
     let mut out = LiftedSteps {
         states: Vec::new(),
         shapes: Vec::new(),
+        jumpers: Vec::new(),
+        spans: Vec::new(),
         failed: Vec::new(),
     };
     if unheld.is_empty() {
@@ -176,8 +209,6 @@ fn lifted_steps(
         step: crate::positions::BAND_LEVEL_ROUNDING,
         ..Default::default()
     };
-    // Per step: its spans (section, span).
-    let mut spans_of: Vec<Vec<(String, usize)>> = Vec::new();
     for (c, case) in cases.iter().enumerate() {
         let spans: Vec<(String, usize)> = unheld
             .iter()
@@ -203,27 +234,30 @@ fn lifted_steps(
                     lifted_only: true,
                     ..states[k].clone()
                 });
-                spans_of.push(spans.clone());
+                out.spans.push(spans.clone());
             }
         }
     }
-    let mut sections: Vec<String> = unheld.iter().map(|u| u.1.clone()).collect();
+    let mut sections: Vec<String> = unheld
+        .iter()
+        .map(|u| u.1.clone())
+        .chain(context.iter().cloned())
+        .collect();
     sections.sort();
     sections.dedup();
     let done = std::sync::atomic::AtomicUsize::new(0);
-    let solved = solve_states(line, library, &out.states, &sections, false, budget, &done)?;
+    let solved = solve_states(
+        line,
+        library,
+        &out.states,
+        &sections,
+        jumpers,
+        budget,
+        &done,
+    )?;
     out.failed = solved.failed;
-    for (mut shapes, spans) in solved.shapes.into_iter().zip(&spans_of) {
-        shapes.retain(|s| spans.iter().any(|(id, _)| *id == s.section));
-        for s in &mut shapes {
-            for (k, span) in s.spans.iter_mut().enumerate() {
-                if !spans.contains(&(s.section.clone(), k)) {
-                    span.points.clear();
-                }
-            }
-        }
-        out.shapes.push(shapes);
-    }
+    out.shapes = solved.shapes;
+    out.jumpers = solved.jumpers;
     Ok(out)
 }
 
@@ -415,7 +449,8 @@ pub fn run_zone_check(
             // The spans the band does not hold: their wind steps, a second
             // solve pass of their sections alone (2026-12-14).
             let mut solved = solved;
-            let extra = lifted_steps(line, library, &states, &cases, &unheld, budget)?;
+            let extra = lifted_steps(line, library, &states, &cases, &unheld, &[], false, budget)?
+                .trimmed();
             // Both still-air shapes of a jumper checked as positions
             // (2026-12-14): the other ones in states of their own.
             let other = crate::zone::other_shape_states(&states, &solved);
@@ -855,11 +890,31 @@ mod tests {
         };
         let states = wind_states(&cases, |_| true, &arc);
         let banded = arc_cases(&states);
-        let none = lifted_steps(&line, &library, &states, &banded, &[], &Budget::new()).unwrap();
+        let none = lifted_steps(
+            &line,
+            &library,
+            &states,
+            &banded,
+            &[],
+            &[],
+            false,
+            &Budget::new(),
+        )
+        .unwrap();
         assert!(none.states.is_empty() && none.shapes.is_empty());
         let unheld = vec![(0, "S2".to_owned(), 1)];
-        let extra =
-            lifted_steps(&line, &library, &states, &banded, &unheld, &Budget::new()).unwrap();
+        let extra = lifted_steps(
+            &line,
+            &library,
+            &states,
+            &banded,
+            &unheld,
+            &[],
+            false,
+            &Budget::new(),
+        )
+        .unwrap()
+        .trimmed();
         // 10 … 590 Pa from both sides.
         assert_eq!(extra.states.len(), 2 * 59);
         assert!(extra.failed.is_empty(), "{:?}", extra.failed);

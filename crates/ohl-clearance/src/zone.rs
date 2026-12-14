@@ -691,17 +691,32 @@ pub fn other_shape_states(
     states: &[WindState],
     solved: &Solved,
 ) -> Vec<(WindState, Vec<JumperShape>)> {
+    other_shapes_with_still(states, &solved.jumpers)
+        .into_iter()
+        .map(|(_, s, j)| (s, j))
+        .collect()
+}
+
+/// [`other_shape_states`] of the jumpers solved in each state (`jumpers`,
+/// per state), each with the index in `states` of the still air it comes
+/// from (for its spans: the Wire clearances window, 2026-12-14).
+pub fn other_shapes_with_still(
+    states: &[WindState],
+    jumpers: &[Vec<JumperShape>],
+) -> Vec<(usize, WindState, Vec<JumperShape>)> {
     states
         .iter()
-        .zip(&solved.jumpers)
-        .filter(|(s, _)| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
-        .filter_map(|(s, jumpers)| {
+        .zip(jumpers)
+        .enumerate()
+        .filter(|(_, (s, _))| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
+        .filter_map(|(k, (s, jumpers))| {
             let other: Vec<JumperShape> = jumpers
                 .iter()
                 .filter_map(JumperShape::other_still_shape)
                 .collect();
             (!other.is_empty()).then(|| {
                 (
+                    k,
                     WindState {
                         other_shapes: true,
                         band_only: false,

@@ -465,11 +465,18 @@ Two options, alone or together:
   spans there, the band kept too (until then they said **NOT ON THE SAFE
   SIDE** for such spans unless the wind steps were ticked). A case
   without such a span solves nothing more, its results bit for bit as
-  before. The Wire clearances window (between wires) still says
-  **NOT ON THE SAFE SIDE** for them: what is left out there is the wire
-  between the band's levels; why it can be unsafe: the band does not hold
-  such a wire there, so two wires can come closer than shown; what makes
-  it safe: the wind steps (every 10 Pa) ticked for that case.
+  before. The Wire clearances window (between wires) does the same since
+  2026-12-14 (**Decision (2026-12-06):** "Unless it's very critical go
+  ahead with recommendations", within the approved change): at those
+  steps it solves the spans' sections and every section whose spans come
+  within the rules' reach of theirs (by the spans' chords and margins, as
+  the other routes' sections are read), with their jumpers when a rule
+  between the wires takes jumpers, and checks those spans there against
+  every wire solved, the ground, the points and the export's neighbour
+  lines (solved at the same steps) — the other wires there targets only,
+  their own findings the states' (until then it said **NOT ON THE SAFE
+  SIDE** for such spans unless the wind steps were ticked). The band and
+  the swing arc of those spans are kept too.
 
   **Jumpers**: the jumpers a rule checks (`wires` jumpers or
   both) have a band of their own, about the line through their two end

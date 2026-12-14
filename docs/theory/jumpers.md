@@ -415,7 +415,9 @@ jumper hung from its clamps as installed — and the other one, a position
 of its own (`JumperShape::other_still_shape`; the results name it: "still,
 the jumper's other shape" for the danger trees, safety volumes and `ohl
 analysis`, "no wind, the jumpers' other stable shape" in the clearance
-windows and `ohl zones`). Until 2026-12-14 only the first was checked and
+windows — the Wire clearances window too since 2026-12-14: that jumper
+checked there against every other wire in still air, the ground and the
+points — and `ohl zones`). Until 2026-12-14 only the first was checked and
 the other said **NOT ON THE SAFE SIDE**. The results still say each jumper
 with a second shape and how far apart.
 

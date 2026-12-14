@@ -398,11 +398,15 @@ Not on the safe side, and said in the results each time it applies:
   band without a margin …*, and the window says it under the setting.
   Enter a jumper band margin for your jumpers or tick the wind steps.
 - **A jumper with a second stable shape in still air** (a loop that can
-  lie to either side): only the shape it takes hung from its clamps is
-  checked. The results name it and how far apart the two shapes are, *NOT
-  ON THE SAFE SIDE* unless the still air after a wind from a side is that
-  shape (then checked with the band, and said so). Check the jumper's
-  shape on site.
+  lie to either side), in the wind: both shapes are checked in still air
+  (since 2026-12-14), but every wind position is solved from the shape it
+  takes hung from its clamps. What is left out: its positions in the wind
+  when it hangs in the other shape; why it can be unsafe: blown from
+  there the loop can swing elsewhere than its band holds, nearer a target
+  than shown; what makes it safe: its shape seen on site, or the still air
+  after a wind from a side being that shape (then checked with the band,
+  and said so). The results name it and how far apart the two shapes are,
+  *NOT ON THE SAFE SIDE* where no falling wind reaches the other shape.
 - **A jumper that snapped over to another shape as the wind rose**, where
   its shape as the wind falls again is not held (a solve below the snap
   without it): said per case. With the swing arc or the wind steps each

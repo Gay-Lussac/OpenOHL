@@ -82,6 +82,22 @@ Two options add positions:
   solves per windy case (still air, left, right), and one per **band
   level** and side: wires solved at pressures between, at most 200 Pa
   apart, which the band of each wire also holds.
+  A span the wind pulls to or above the line between its clamps (a steep
+  span with the wind along it), which its band does not hold, or one
+  without a band, is checked at its **wind steps** too (2026-12-14): every
+  10 Pa from each side, its section and the sections within the rules'
+  reach solved once more after the bands — with their jumpers when a rule
+  between the wires takes jumpers — and that span checked there against
+  them, the ground and the points (the findings there read "… of … Pa
+  from …"). The results say how many such spans a case has; a case
+  without one costs nothing more.
+- a jumper with **two stable shapes in still air** (a loop that can lie
+  to either side) is checked in both (2026-12-14): the other one is a
+  position of its own, that jumper checked there against every other
+  wire, the ground and the points, a finding there reading "no wind, the
+  jumpers' other stable shape". In the wind it is solved from the shape
+  hung from its clamps; where no falling wind reaches the other shape the
+  results say NOT ON THE SAFE SIDE (check its shape on site).
 
 ![Left, in plan: a wind from the left blows the wire to the right, looking ahead along the line; middle, the wind steps: the wire solved at 0, Δp, 2Δp … up to the case's pressure P, exact there and blind between; right, the swing arc: a band covering every angle between still air and the blowouts](../images/clearances/wind-choice.svg)
 
@@ -405,6 +421,15 @@ time it applies):
   outside its swing (up to 0.31 m on the example line and 2.1 m on a real line; with the default band levels 0.18 m on the example line and, solving the jumpers as the wind rises and falls, up to 0.13 m on the real line (0.62 m before 2026-11-17, 1.9 m before 2026-11-16)). Enter a jumper
   band margin for your jumpers or tick the wind steps. *Said*, and under
   the wind before Run.
+- **A jumper with a second stable shape in still air**, in the wind: both
+  shapes are checked in still air, but its wind positions are solved from
+  the shape hung from its clamps. What is left out: its positions in the
+  wind when it hangs in the other shape; why it can be unsafe: blown from
+  there it can swing elsewhere than its band holds, nearer a wire than
+  shown; what makes it safe: its shape seen on site, or the still air
+  after a wind from a side being that shape (then said as checked).
+  *Said* where no falling wind reaches the other shape
+  ([theory](../theory/jumpers.md#a-second-shape-in-still-air)).
 - **Case pairs** are checked at each case's full wind only, not swung or
   stepped. *Said* with the swing arc or the steps on, and under the wind
   before Run.

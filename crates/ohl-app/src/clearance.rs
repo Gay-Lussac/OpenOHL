@@ -941,6 +941,91 @@ fn other_wires(
     Ok(per)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Spans taken as not held by their swing band besides those found
+    /// (tests: the wind lifts no span of the example lines).
+    pub(crate) static UNHELD: std::cell::RefCell<Vec<ohl_clearance::zone_arc::Unheld>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A position of its own after the states of a check (2026-12-14): a
+/// jumper's other stable shape in still air
+/// ([`ohl_clearance::zone::other_shapes_with_still`]), a step of the spans
+/// the swing band does not hold ([`ohl_clearance::zone_run::lifted_steps`]).
+/// Checked for its own wires only (`focus`); the other wires there are
+/// targets — their findings are the states'.
+struct Extra {
+    /// The position.
+    state: WindState,
+    /// The wires checked there: section (`jumper:ID` for a jumper), span
+    /// (None: every one).
+    focus: Vec<(String, Option<usize>)>,
+}
+
+impl Extra {
+    /// Whether `w` is checked in this position.
+    fn takes(&self, w: &Wire) -> bool {
+        self.focus
+            .iter()
+            .any(|(s, k)| *s == w.section && k.is_none_or(|k| k == w.span))
+    }
+}
+
+/// The sections solved with the spans the swing band does not hold
+/// (`unheld`) at their wind steps (2026-12-14), as targets: for the rules
+/// between this line's wires of the cases `cases`, every section of those
+/// solved (`solved`; empty: every one) whose spans come within the rules'
+/// reach of theirs — by the spans' chords and margins, every point of a
+/// wire within its margin of its chord's midpoint, as the other routes'
+/// sections are read ([`worked_context`]). None without such a rule.
+fn step_context(
+    line: &Line,
+    solved: &[String],
+    unheld: &[ohl_clearance::zone_arc::Unheld],
+    rules: &[Rule],
+    cases: &[String],
+) -> Vec<String> {
+    let wire_rules: Vec<&Rule> = rules
+        .iter()
+        .filter(|r| matches!(r.target, ohl_clearance::Target::SameLine { .. }))
+        .filter(|r| cases.iter().any(|c| ohl_clearance::applies(r, c)))
+        .collect();
+    if wire_rules.is_empty() {
+        return Vec::new();
+    }
+    let voltages = ohl_clearance::voltages_of(line).unwrap_or_default();
+    let by_id: std::collections::HashMap<&str, &ohl_line::Structure> =
+        line.structures.iter().map(|s| (s.id.as_str(), s)).collect();
+    let chords =
+        |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
+    let mut grid = ohl_scope::bound::SegmentGrid::new(50.0);
+    let (mut margin, mut top): (f64, f64) = (0.0, 0.0);
+    for s in &line.sections {
+        for c in chords(s) {
+            top = top.max(c.top);
+            if unheld.iter().any(|u| u.1 == s.id && u.2 == c.span) {
+                grid.add(c.a, c.b);
+                margin = margin.max(c.margin);
+            }
+        }
+    }
+    let reach = wire_rules
+        .iter()
+        .map(|r| r.reach_in_plan(&voltages, &voltages, top))
+        .fold(0.0, f64::max);
+    line.sections
+        .iter()
+        .filter(|s| solved.is_empty() || solved.contains(&s.id))
+        .filter(|s| {
+            chords(s)
+                .iter()
+                .any(|c| grid.nearest(c.a, c.b, reach + c.margin + margin).is_some())
+        })
+        .map(|s| s.id.clone())
+        .collect()
+}
+
 /// Runs the check. On a line whose routes carry parameters of their own
 /// (O17, the one country-wide model's C3): every section is solved under
 /// its routes' parameters ([`ohl_line::parameters`]); a section on routes
@@ -1258,12 +1343,16 @@ fn run_one(input: &Input) -> Result<Report, String> {
             }
         };
         // Its findings' positions: the states again, after the others'.
-        let offset = g * states.len();
+        // (After the states of the groups before and their own
+        // positions after the states, [`Extra`].)
+        let offset = if g == 0 { 0 } else { report.states.len() };
         if g > 0 {
             report.states.extend(states.iter().cloned());
         }
         let suffix = calc.map_or(String::new(), |c| format!(", {}", c.label()));
-        // Every position solved (here, unless given).
+        // Every position solved (here, unless given); the notes of the
+        // jumpers with a second stable shape in still air (2026-12-14).
+        let mut other_notes: Vec<String> = Vec::new();
         let solved: Vec<(Vec<SectionShape>, Vec<JumperShape>)> = match (&input.solved, calc) {
             (Some(s), None) => s.clone(),
             _ => {
@@ -1279,6 +1368,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 for f in &s.failed {
                     report.notes.push(format!("not solved{suffix}: {f}"));
                 }
+                other_notes = ohl_clearance::zone_run::other_still_of(states, &s);
                 s.shapes.into_iter().zip(s.jumpers).collect()
             }
         };
@@ -1286,19 +1376,20 @@ fn run_one(input: &Input) -> Result<Report, String> {
         let others = other_wires(input, &near, calc, states, &budget, &mut report)?;
         // The circuits, routes and alignments chosen only (decided 2026-10-27).
         let on = input.check.wires_on(line);
-        let wires: Vec<Vec<Wire>> = solved
+        let chosen = |w: &Wire| {
+            input.check.takes_circuit(&w.circuit)
+                && on.as_ref().is_none_or(|(sections, jumpers)| {
+                    match w.section.strip_prefix("jumper:") {
+                        Some(j) => jumpers.contains(j),
+                        None => sections.contains(&w.section),
+                    }
+                })
+        };
+        let mut wires: Vec<Vec<Wire>> = solved
             .iter()
             .map(|(shapes, jumpers)| {
                 let mut wires = ohl_clearance::wires_of(line, shapes, jumpers);
-                wires.retain(|w| {
-                    input.check.takes_circuit(&w.circuit)
-                        && on.as_ref().is_none_or(|(sections, jumpers)| {
-                            match w.section.strip_prefix("jumper:") {
-                                Some(j) => jumpers.contains(j),
-                                None => sections.contains(&w.section),
-                            }
-                        })
-                });
+                wires.retain(chosen);
                 wires
             })
             .collect();
@@ -1313,15 +1404,121 @@ fn run_one(input: &Input) -> Result<Report, String> {
         }
         // The neighbours' wires a checked wire can come within the rules'
         // reach of (as the network's checks take them).
-        let others: Vec<Vec<Wire>> = others
+        let mut others: Vec<Vec<Wire>> = others
             .into_iter()
             .zip(&wires)
             .map(|(o, w)| targets_near(o, w, reach))
             .collect();
-        for (k, state) in states.iter().enumerate() {
+        // The swing bands (before the positions: the spans they do not
+        // hold are checked at their steps).
+        let arc_made = match input.arc {
+            Some(margins) => {
+                let cases = ohl_clearance::zone_arc::arc_cases(states);
+                let (shapes, jumpers): (Vec<Vec<SectionShape>>, Vec<Vec<JumperShape>>) =
+                    solved.iter().cloned().unzip();
+                let made = ohl_clearance::zone_arc::zone_arcs_with(
+                    line,
+                    &shapes,
+                    &jumpers,
+                    &cases,
+                    margins,
+                    true,
+                    &ohl_core::budget::Budget::new(),
+                    &|| {},
+                )?;
+                Some((cases, made))
+            }
+            None => None,
+        };
+        #[cfg(test)]
+        let arc_made = arc_made.map(|(cases, (arcs, notes, mut unheld))| {
+            UNHELD.with(|u| unheld.extend(u.borrow().iter().cloned()));
+            (cases, (arcs, notes, unheld))
+        });
+        // Positions of their own after the states (2026-12-14): a
+        // jumper's other stable shape in still air, the spans the band
+        // does not hold at their wind steps — each checked for those wires
+        // ([`Extra`]), the others there as targets.
+        let mut extra: Vec<Extra> = Vec::new();
+        let jumpers_of: Vec<Vec<JumperShape>> = solved.iter().map(|(_, j)| j.clone()).collect();
+        for (k, state, other) in ohl_clearance::zone::other_shapes_with_still(states, &jumpers_of) {
+            let ids: Vec<&str> = other.iter().map(|j| j.jumper.as_str()).collect();
+            let mut jumpers: Vec<JumperShape> = solved[k]
+                .1
+                .iter()
+                .filter(|j| !ids.contains(&j.jumper.as_str()))
+                .cloned()
+                .collect();
+            jumpers.extend(other.iter().cloned());
+            let mut w = ohl_clearance::wires_of(line, &solved[k].0, &jumpers);
+            w.retain(chosen);
+            wires.push(w);
+            others.push(others[k].clone());
+            extra.push(Extra {
+                state,
+                focus: ids
+                    .iter()
+                    .map(|id| (format!("jumper:{id}"), None))
+                    .collect(),
+            });
+        }
+        if let Some((cases, (_, _, unheld))) = &arc_made
+            && !unheld.is_empty()
+        {
+            let context = step_context(line, &solved_sections, unheld, rules, &report.cases);
+            // Their jumpers too where a rule between the wires takes
+            // jumpers (the spans checked against them there).
+            let jumpers = !context.is_empty()
+                && rules.iter().any(|r| {
+                    matches!(r.target, ohl_clearance::Target::SameLine { .. })
+                        && r.wires != ohl_clearance::Wires::Sections
+                });
+            let steps = ohl_clearance::zone_run::lifted_steps(
+                line,
+                &input.library,
+                states,
+                cases,
+                unheld,
+                &context,
+                jumpers,
+                &budget(),
+            )?;
+            for f in &steps.failed {
+                let note = format!("not solved{suffix}: {f}");
+                if !report.notes.contains(&note) {
+                    report.notes.push(note);
+                }
+            }
+            let near_steps = other_wires(input, &near, calc, &steps.states, &budget, &mut report)?;
+            for ((((state, shapes), jumpers), spans), o) in steps
+                .states
+                .into_iter()
+                .zip(&steps.shapes)
+                .zip(&steps.jumpers)
+                .zip(steps.spans)
+                .zip(near_steps)
+            {
+                let mut w = ohl_clearance::wires_of(line, shapes, jumpers);
+                w.retain(chosen);
+                others.push(targets_near(o, &w, reach));
+                wires.push(w);
+                extra.push(Extra {
+                    state,
+                    focus: spans.into_iter().map(|(s, k)| (s, Some(k))).collect(),
+                });
+            }
+        }
+        report.states.extend(extra.iter().map(|e| e.state.clone()));
+        let n = states.len();
+        for k in 0..n + extra.len() {
             if input.cancel.is_cancelled() {
                 return Err("stopped".into());
             }
+            let (state, focus) = match k.checked_sub(n) {
+                None => (&states[k], None),
+                Some(j) => (&extra[j].state, Some(&extra[j])),
+            };
+            let takes = |w: &Wire| focus.is_none_or(|e| e.takes(w));
             // The swing band's levels (2026-11-16): for the band only.
             if state.band_only {
                 continue;
@@ -1345,6 +1542,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
             for c in &checks {
                 let rule = &rules[c.rule];
                 match &c.outcome {
+                    // Said by the states themselves.
+                    Outcome::Skipped(_) if focus.is_some() => {}
                     Outcome::Skipped(why) => {
                         let text = match why {
                             Skipped::NoGround => format!("{}: no ground", rule.name),
@@ -1373,7 +1572,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                     Outcome::Wires(list) => {
                         for (w, r) in list.iter().enumerate() {
                             // The other routes' wires are targets only.
-                            if !checked(&c.wires[w]) {
+                            if !checked(&c.wires[w]) || !takes(&c.wires[w]) {
                                 continue;
                             }
                             findings(
@@ -1390,7 +1589,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
                         results[c.rule].extend(
                             list.iter()
                                 .enumerate()
-                                .filter(|(w, _)| checked(&c.wires[*w]))
+                                .filter(|(w, _)| checked(&c.wires[*w]) && takes(&c.wires[*w]))
                                 .map(|(_, r)| r.clone()),
                         );
                     }
@@ -1407,7 +1606,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
                         // wires are targets only).
                         let same = !matches!(rule.target, ohl_clearance::Target::OtherLines);
                         let kept = |p: &&ohl_clearance::PairResult| {
-                            checked(&c.wires[p.a]) || (same && checked(&targets[p.b]))
+                            (checked(&c.wires[p.a]) || (same && checked(&targets[p.b])))
+                                && (takes(&c.wires[p.a]) || (same && takes(&targets[p.b])))
                         };
                         for p in pairs.iter().filter(kept) {
                             findings(
@@ -1427,22 +1627,8 @@ fn run_one(input: &Input) -> Result<Report, String> {
             }
         }
         // The swing arc between the wires: all swung together by one wind.
-        if let Some(margins) = input.arc {
-            let cases = ohl_clearance::zone_arc::arc_cases(states);
-            let (shapes, jumpers): (Vec<Vec<SectionShape>>, Vec<Vec<JumperShape>>) =
-                solved.iter().cloned().unzip();
-            let (mut arcs, notes) =
-                ohl_clearance::zone_arc::zone_arcs(line, &shapes, &jumpers, &cases, margins);
-            arcs.retain(|a| {
-                let w = &a.wire;
-                input.check.takes_circuit(&w.circuit)
-                    && on.as_ref().is_none_or(|(sections, jumpers)| {
-                        match w.section.strip_prefix("jumper:") {
-                            Some(j) => jumpers.contains(j),
-                            None => sections.contains(&w.section),
-                        }
-                    })
-            });
+        if let Some((cases, (mut arcs, notes, _))) = arc_made {
+            arcs.retain(|a| chosen(&a.wire));
             report.notes.extend(notes);
             swing_findings(
                 input,
@@ -1456,6 +1642,13 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 (offset, &suffix),
                 &checked,
             )?;
+        }
+        // Jumpers with a second stable shape in still air: both checked
+        // (2026-12-14), said.
+        for n in other_notes {
+            if !report.notes.contains(&n) {
+                report.notes.push(n);
+            }
         }
         // The case pairs: each case as it is (its own wind, from each side
         // checked; not the steps) against the other.
@@ -1497,7 +1690,7 @@ fn run_one(input: &Input) -> Result<Report, String> {
         let t = Instant::now();
         add_surroundings(
             &mut found,
-            offset..offset + states.len(),
+            offset..offset + n + extra.len(),
             &wires,
             rules,
             input.ground.as_deref(),
