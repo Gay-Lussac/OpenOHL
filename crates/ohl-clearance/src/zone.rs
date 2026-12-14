@@ -30,7 +30,7 @@
 //!
 //! The whole check, as the windows and `ohl zones` run it: [`run_zone_check`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -954,6 +954,8 @@ pub fn solve_states(
     }
     let mut out = Solved::default();
     let results = results.into_inner().expect("not poisoned");
+    // The sections and jumpers said failed (once each, by id).
+    let mut said: HashSet<String> = HashSet::new();
     for (state, &u) in states.iter().zip(&of_state) {
         let (r, jr) = results[u].clone().unwrap_or_default();
         let fallen_only = state.fallen_only();
@@ -965,7 +967,7 @@ pub fn solve_states(
                 Err(_) if fallen_only => {}
                 Err(e) => {
                     let id = format!("jumper {}", jumper.id);
-                    if !out.failed.iter().any(|f| f.starts_with(&id)) {
+                    if said.insert(id.clone()) {
                         out.failed.push(format!("{id} ({}): {e}", state.describe()));
                     }
                 }
@@ -991,7 +993,7 @@ pub fn solve_states(
             match r {
                 Ok(s) => shapes.push(s),
                 Err(e) => {
-                    if !out.failed.iter().any(|f| f.starts_with(&section.id)) {
+                    if said.insert(section.id.clone()) {
                         out.failed
                             .push(format!("{} ({}): {e}", section.id, state.describe()));
                     }
@@ -2116,6 +2118,39 @@ mod tests {
             Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
         let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
         (line, library)
+    }
+
+    /// The sections that fail are said once each, by their id (2026-12-14):
+    /// a section whose id begins another's ("S1", "S10") is said too —
+    /// until then a failed "S10" hid a failed "S1" (its id searched as the
+    /// beginning of the words said).
+    #[test]
+    fn every_failed_section_is_said_once() {
+        let (mut line, library) = example();
+        let mut s10 = line.sections[0].clone();
+        s10.id = "S10".into();
+        for s in [&mut s10, &mut line.sections[0]] {
+            s.cable = "no such wire".into();
+        }
+        line.sections.insert(0, s10);
+        let states = wind_states(
+            &[
+                WeatherCase::still("still", Temperature::from_celsius(15.0)),
+                windy(300.0),
+            ],
+            |_| true,
+            &Default::default(),
+        );
+        assert!(states.len() > 1);
+        let done = AtomicUsize::new(0);
+        let solved =
+            solve_states(&line, &library, &states, &[], false, &Budget::new(), &done).unwrap();
+        let ids: Vec<&str> = solved
+            .failed
+            .iter()
+            .map(|f| f.split(' ').next().unwrap())
+            .collect();
+        assert_eq!(ids, ["S10", "S1"], "{:?}", solved.failed);
     }
 
     /// A windy case: 15 °C, `pa` Pa.

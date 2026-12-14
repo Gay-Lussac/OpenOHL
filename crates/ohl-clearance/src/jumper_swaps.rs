@@ -13,6 +13,8 @@
 //! structures ([`jumpers_part`]) — and its band holds those shapes too
 //! (rising and falling).
 
+use std::collections::HashMap;
+
 use ohl_core::budget::Budget;
 use ohl_line::Line;
 use ohl_line::jumper::JumperShape;
@@ -124,7 +126,8 @@ pub struct Solved<'a> {
 /// shapes of two models (a stiff jumper gone taut: solved as a cable).
 ///
 /// Expected cost: two rod solves from a near shape per stiff jumper and
-/// pair (~1 ms each in release). Exit clause: none of its own (each solve's).
+/// pair (~1 ms each in release), the jumpers' ends looked up (linear in
+/// the jumpers). Exit clause: none of its own (each solve's).
 pub fn cross_swaps(
     line: &Line,
     library: &ohl_cables::Library,
@@ -140,43 +143,64 @@ pub fn cross_swaps(
                 .zip(b)
                 .any(|(x, y)| crate::geometry::distance(*x, *y) > ohl_line::jumper::RISE_TOLERANCE)
     };
-    let first = |list: &[JumperShape], id: &str| list.iter().find(|j| j.jumper == id).cloned();
-    let mut out = Vec::new();
-    for def in &line.jumpers {
-        // (On a tap on another jumper: that tap not known alone.)
-        if def
-            .taps()
-            .any(|t| matches!(t, ohl_line::Tap::Jumper { .. }))
-        {
-            continue;
+    // Each jumper's first shape by its id (2026-12-14: looked up, not
+    // searched for every jumper — on a line of 10 000 jumpers that search
+    // and the one below took the run's time).
+    fn firsts(list: &[JumperShape]) -> HashMap<&str, &JumperShape> {
+        let mut m: HashMap<&str, &JumperShape> = HashMap::with_capacity(list.len());
+        for j in list {
+            m.entry(j.jumper.as_str()).or_insert(j);
         }
-        let (Some(lo), Some(up)) = (first(lower.jumpers, &def.id), first(upper.jumpers, &def.id))
-        else {
-            continue;
-        };
-        if lo.points.len() != up.points.len() {
-            continue;
-        }
-        let leads = |at: &Solved, from: &JumperShape, own: &JumperShape| {
-            ohl_line::jumper::solve_jumper_from(
-                line,
-                library,
-                at.case,
-                at.shapes,
-                def,
-                from.points.clone(),
-            )
-            .is_ok_and(|s| !far(&s.points, &own.points))
-        };
-        if !leads(upper, &lo, &up) || !leads(lower, &up, &lo) {
-            out.push(Swap {
-                side,
-                jumper: def.id.clone(),
-                at: upper.pressure,
-            });
-        }
+        m
     }
-    out
+    let (lows, ups) = (firsts(lower.jumpers), firsts(upper.jumpers));
+    // The line's lookups and both lists of solved sections by section,
+    // open while the jumpers are solved (the jumpers' ends found in them,
+    // not searched through the line: the same answers, bit for bit,
+    // [`ohl_line::lookups`]).
+    ohl_line::lookups::indexed(line, Some(library), || {
+        ohl_line::lookups::shapes_indexed(lower.shapes, || {
+            ohl_line::lookups::shapes_indexed(upper.shapes, || {
+                let mut out = Vec::new();
+                for def in &line.jumpers {
+                    // (On a tap on another jumper: that tap not known alone.)
+                    if def
+                        .taps()
+                        .any(|t| matches!(t, ohl_line::Tap::Jumper { .. }))
+                    {
+                        continue;
+                    }
+                    let (Some(&lo), Some(&up)) =
+                        (lows.get(def.id.as_str()), ups.get(def.id.as_str()))
+                    else {
+                        continue;
+                    };
+                    if lo.points.len() != up.points.len() {
+                        continue;
+                    }
+                    let leads = |at: &Solved, from: &JumperShape, own: &JumperShape| {
+                        ohl_line::jumper::solve_jumper_from(
+                            line,
+                            library,
+                            at.case,
+                            at.shapes,
+                            def,
+                            from.points.clone(),
+                        )
+                        .is_ok_and(|s| !far(&s.points, &own.points))
+                    };
+                    if !leads(upper, lo, up) || !leads(lower, up, lo) {
+                        out.push(Swap {
+                            side,
+                            jumper: def.id.clone(),
+                            at: upper.pressure,
+                        });
+                    }
+                }
+                out
+            })
+        })
+    })
 }
 
 /// The part of `line` the jumpers `ids` need solved: those jumpers and the
@@ -362,6 +386,90 @@ pub fn swaps_note(case: &str, wanted: &[(WindSide, f64, Vec<String>)]) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The jumpers' shapes of two neighbouring pressures compared with the
+    /// line's lookups and the solved sections looked up by section
+    /// (2026-12-14: on a line of 10 000 jumpers their search took the
+    /// run's time): each jumper solved from the other pressure's shape,
+    /// and the swaps found, bit for bit as searched.
+    #[test]
+    fn the_swaps_are_found_as_searched() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        assert!(!line.jumpers.is_empty());
+        let mut lo_case =
+            WeatherCase::still("wind", ohl_core::units::Temperature::from_celsius(15.0));
+        let mut up_case = lo_case.clone();
+        lo_case.wind_pressure = ohl_core::units::Stress::from_si(150.0);
+        up_case.wind_pressure = ohl_core::units::Stress::from_si(300.0);
+        let solve = |c: &WeatherCase| {
+            let shapes: Vec<ohl_line::solve::SectionShape> =
+                ohl_line::solve::solve_line(&line, &library, c)
+                    .into_iter()
+                    .map(Result::unwrap)
+                    .collect();
+            let jumpers: Vec<JumperShape> =
+                ohl_line::jumper::solve_jumpers(&line, &library, c, &shapes)
+                    .into_iter()
+                    .map(Result::unwrap)
+                    .collect();
+            (shapes, jumpers)
+        };
+        let (lo, up) = (solve(&lo_case), solve(&up_case));
+        let at = |c: &'static str| -> (&WeatherCase, &(Vec<_>, Vec<JumperShape>), f64) {
+            if c == "lo" {
+                (&lo_case, &lo, 150.0)
+            } else {
+                (&up_case, &up, 300.0)
+            }
+        };
+        let solved = |c| {
+            let (case, (shapes, jumpers), pressure) = at(c);
+            Solved {
+                pressure,
+                case,
+                shapes,
+                jumpers,
+            }
+        };
+        let found = cross_swaps(
+            &line,
+            &library,
+            WindSide::Right,
+            &solved("lo"),
+            &solved("up"),
+        );
+        let searched = ohl_line::lookups::searched(|| {
+            cross_swaps(
+                &line,
+                &library,
+                WindSide::Right,
+                &solved("lo"),
+                &solved("up"),
+            )
+        });
+        assert_eq!(format!("{found:?}"), format!("{searched:?}"));
+        for (def, from) in line.jumpers.iter().zip(&lo.1) {
+            let one = || {
+                ohl_line::jumper::solve_jumper_from(
+                    &line,
+                    &library,
+                    &up_case,
+                    &up.0,
+                    def,
+                    from.points.clone(),
+                )
+                .map(|s| format!("{s:?}"))
+                .map_err(|e| e.to_string())
+            };
+            let looked = ohl_line::lookups::indexed(&line, Some(&library), || {
+                ohl_line::lookups::shapes_indexed(&up.0, one)
+            });
+            assert_eq!(looked, ohl_line::lookups::searched(one), "{}", def.id);
+        }
+    }
 
     /// Each jump between two solved pressures of its side gives the
     /// pressures every 10 Pa strictly inside that interval, the jumpers

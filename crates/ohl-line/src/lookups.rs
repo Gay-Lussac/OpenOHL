@@ -302,9 +302,11 @@ impl ShapeIds {
 }
 
 /// Runs `f` with the solved shapes `shapes` looked up by section
-/// ([`shapes_with`]): for a solve of many jumpers between them. Already
-/// open for them on this thread, or a few: as they are.
-pub(crate) fn shapes_indexed<R>(shapes: &[SectionShape], f: impl FnOnce() -> R) -> R {
+/// (`shapes_with`): for a solve of many jumpers between them (also one
+/// by one, as `ohl_clearance::jumper_swaps` solves them, 2026-12-14). The
+/// same answers as searching them, bit for bit. Already open for them on
+/// this thread, or a few: as they are.
+pub fn shapes_indexed<R>(shapes: &[SectionShape], f: impl FnOnce() -> R) -> R {
     let at = (shapes.as_ptr() as usize, shapes.len());
     let open = OPEN.with(|o| {
         o.borrow()
