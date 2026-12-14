@@ -80,6 +80,7 @@ very critical go ahead with recommendations", within the approved change:
 7. The jumpers' wind positions from their other still-air shape stay for
    the jumper paths' speed part (NOT ON THE SAFE SIDE where no falling
    wind reaches that shape, said).
+
 ## 2026-12-14 (built: an import keeps the order of the objects)
 
 Built as approved — **Decision (2026-12-13):** "Approve" (the core
