@@ -54,6 +54,9 @@ pub struct PointExtras<'a> {
     /// "Solve all" clicked (every weather case solved, not only those
     /// shown).
     pub solve_all: &'a mut bool,
+    /// The reveals of the feet asked (the Staking table's settings): a
+    /// structure's legs against them.
+    pub leg_options: ohl_construction::legs::LegOptions,
 }
 
 pub fn ui(
@@ -246,6 +249,10 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                      (Edit) or the Structures table.",
         );
     }
+    let editable = point.editable;
+    if let Some(a) = legs_ui(ui, model, s, &point.leg_options, editable) {
+        cx.action = Some(a);
+    }
     if let Some(position) = position {
         // Typed position: applied as one move.
         let buffer = match position {
@@ -422,6 +429,174 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             }
         }
     }
+}
+
+/// What a leg's leg extension is called in Properties: its name, or "as
+/// the extension" when none is chosen.
+fn leg_extension_name(name: Option<&str>) -> String {
+    name.map_or_else(|| "as the extension".to_owned(), str::to_owned)
+}
+
+/// A typed structure's legs (roadmap O30.4, decided 2026-12-13): each
+/// foot with its leg extension, its reveal above the ground and how it
+/// fits the Staking table's reveals `o`; when the model can be edited,
+/// each leg's leg extension chosen from the type's set (one undoable edit
+/// each), every length listed with the reveal it gives, those leaving the
+/// leg short of the ground (or too deep) in red. Nothing for a type
+/// without a set and a structure without legs.
+fn legs_ui(
+    ui: &mut egui::Ui,
+    model: &Model,
+    s: &ohl_line::Structure,
+    o: &ohl_construction::legs::LegOptions,
+    editable: bool,
+) -> Option<crate::edit::Action> {
+    use ohl_construction::legs::{Fit, foot_choices, foot_name};
+    let t = s
+        .structure_type
+        .as_deref()
+        .and_then(|id| model.types.as_ref()?.0.get(id))?;
+    if t.leg_extensions.is_empty() && s.legs.is_empty() {
+        return None;
+    }
+    ui.separator();
+    ui.label(egui::RichText::new("Legs").strong())
+        .on_hover_text(
+            "Each leg's own leg extension from the type's set (any leg may take any of \
+             them), its foot's reveal above the ground straight below it and how it fits \
+             the reveals of the Staking table's settings. The Staking table's Extensions tab \
+             chooses them from the ground (never a leg short of it) and applies them.",
+        );
+    let ground = model.ground.clone();
+    let height = |x: f64, y: f64| ground.as_ref().and_then(|g| g.height(x, y));
+    let feet = match foot_choices(s, t, &height, o) {
+        Ok(f) => f,
+        Err(e) => {
+            ui.colored_label(ui.visuals().error_fg_color, format!("Legs: {e}"));
+            return None;
+        }
+    };
+    if feet.is_empty() {
+        ui.label("The type has no supported joints (level 3): no legs to choose.");
+        return None;
+    }
+    let bad = ui.visuals().error_fg_color;
+    let mut out = None;
+    // Edited as the project stores it (the type not resolved into it).
+    let stored = model
+        .stored_line()
+        .and_then(|l| l.structure(&s.id))
+        .filter(|_| editable);
+    let editable = stored.is_some();
+    egui::Grid::new("structure-legs")
+        .num_columns(4)
+        .striped(true)
+        .show(ui, |ui| {
+            for h in ["leg", "leg extension", "reveal", "fit"] {
+                ui.label(egui::RichText::new(h).small());
+            }
+            ui.end_row();
+            for f in &feet {
+                ui.label(foot_name(&f.row.joint, &f.row.leg));
+                let current = f.chosen.as_deref();
+                if editable {
+                    egui::ComboBox::from_id_salt(("structure-leg", &s.id, &f.row.joint))
+                        .selected_text(leg_extension_name(current))
+                        .show_ui(ui, |ui| {
+                            for (name, r, fit) in &f.options {
+                                let what = match r {
+                                    Some(r) => format!("reveal {r:.2} m, {}", fit.name()),
+                                    None => "no ground".to_owned(),
+                                };
+                                let mut text = egui::RichText::new(format!(
+                                    "{} — {what}",
+                                    leg_extension_name(name.as_deref())
+                                ));
+                                if *fit != Fit::Fits {
+                                    text = text.color(bad);
+                                }
+                                if ui
+                                    .selectable_label(name.as_deref() == current, text)
+                                    .clicked()
+                                    && name.as_deref() != current
+                                {
+                                    out = stored.and_then(|s| leg_command(s, f, name));
+                                }
+                            }
+                        });
+                } else {
+                    ui.label(leg_extension_name(current));
+                }
+                ui.label(f.row.reveal.map_or("—".into(), |r| format!("{r:.2} m")));
+                let fit = egui::RichText::new(f.row.fit.name());
+                ui.label(if f.row.fit == Fit::Fits {
+                    fit
+                } else {
+                    fit.color(bad)
+                });
+                ui.end_row();
+            }
+        });
+    let short: Vec<String> = feet
+        .iter()
+        .filter(|f| f.row.fit == Fit::Short)
+        .map(|f| foot_name(&f.row.joint, &f.row.leg))
+        .collect();
+    if !short.is_empty() {
+        ui.colored_label(
+            bad,
+            format!(
+                "Short of the ground (higher than {:.2} m above it): {} — choose a longer leg \
+                 extension (the Staking table's Extensions tab never leaves a leg short of the \
+                 ground).",
+                o.reveal_max,
+                short.join(", ")
+            ),
+        );
+    }
+    if editable {
+        ui.label(
+            egui::RichText::new(
+                "A leg changed changes the structure's model: run the structure checks again.",
+            )
+            .small()
+            .weak(),
+        );
+    }
+    out
+}
+
+/// The edit giving structure `s`'s foot `f` the leg extension `name`
+/// (none: as the extension makes it), written under the foot's key.
+fn leg_command(
+    s: &ohl_line::Structure,
+    f: &ohl_construction::legs::FootChoice,
+    name: &Option<String>,
+) -> Option<crate::edit::Action> {
+    let mut new = s.clone();
+    // Its choice as written before (the key names this foot then).
+    if f.chosen.is_some() {
+        new.legs.remove(&f.key);
+    }
+    if let Some(n) = name {
+        new.legs.insert(f.key.clone(), n.clone());
+    }
+    let what = format!(
+        "{} of structure {}: leg extension {}",
+        ohl_construction::legs::foot_name(&f.row.joint, &f.row.leg),
+        s.id,
+        leg_extension_name(name.as_deref())
+    );
+    let value = serde_json::to_value(&new).ok()?;
+    Some(crate::edit::Action::Command {
+        what,
+        command: ohl_session::Command::Put {
+            kind: ohl_session::Kind::Structure,
+            id: s.id.clone(),
+            value,
+            ord: None,
+        },
+    })
 }
 
 /// An attachment (a structure's set): its strings and the wires on it.

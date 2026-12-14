@@ -234,3 +234,45 @@ fn a_separate_model_file_says_the_legs_are_left_out() {
     assert_eq!(cases(&plain), cases(&r));
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// OHL-Structure's 3D view draws the placed structure's legs as its
+/// Results solve them (O30.4, 2026-12-13): every joint of the view's
+/// geometry where the run's model has it — foot F2 1 m lower — and
+/// without legs the geometry of before.
+#[test]
+fn the_view_draws_the_legs_the_run_models() {
+    use ohl_structure_edit::geometry::{geometry_placed, geometry_with};
+    let text = format!("{HEAD}{JOINTS}{MEMBERS}");
+    let t = StructureType::parse(Path::new("portal.ohls"), &text).unwrap();
+    let insulators = ohl_structures::InsulatorLibrary::default();
+    let lib = ohl_sections::SectionLibrary::parse(TUBE).unwrap();
+    let legs = f2_longer();
+    let g = geometry_placed(&t, &insulators, None, &legs);
+    let model = ohl_structures_fe::model::Model::from_structure_type_placed(
+        &text,
+        &lib,
+        &ohl_structures::bolts::BoltLibrary::default(),
+        None,
+        &legs,
+    )
+    .unwrap();
+    for n in &model.nodes {
+        let j = g.joints.iter().find(|j| j.0 == n.id).unwrap();
+        assert!(
+            (0..3).all(|k| (j.1[k] - n.point[k]).abs() < 1e-9),
+            "{} {:?} {:?}",
+            n.id,
+            j.1,
+            n.point
+        );
+    }
+    let f2 = g.joints.iter().find(|j| j.0 == "F2").unwrap();
+    assert!((f2.1[2] + 1.0).abs() < 1e-9, "{f2:?}");
+    assert_eq!(
+        format!(
+            "{:?}",
+            geometry_placed(&t, &insulators, None, &LegChoice::new())
+        ),
+        format!("{:?}", geometry_with(&t, &insulators, None))
+    );
+}

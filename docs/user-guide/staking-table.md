@@ -160,17 +160,52 @@ nearest the middle of the reveals set; else the least deep one that
 **reaches the ground with every leg** (red: *deeper than asked*, with by
 how much); else **none** (red: *none reaches*, with by how much the least
 short one falls short). An extension leaving a leg short of the ground
-is never chosen. A different extension is a design change: set it on
-the structure (the [structure picker](structure-picker.md)'s **Extension**, from Edit or
-the Structures table) and run the structure checks again.
+is never chosen. A different extension is a design change: apply it
+(below) or set it on the structure (the [structure picker](structure-picker.md)'s
+**Extension**, from Edit or the Structures table), and run the structure
+checks again.
 
-A structure whose legs are chosen one by one from its type's set of leg
-extensions ([A leg extension per leg](structure-library.md#a-leg-extension-per-leg),
-in the line file for now) stands here with those legs: the Feet, Legs
-and Stakes tabs and its row *as placed* take them. *Still to build
-(decided 2026-12-13):* this tab choosing each leg on its own from the
-type's set, and **Apply the extension chosen** — one undoable edit per
-structure, after which the structure checks are run again.
+### Each leg on its own
+
+*Built (2026-12-14), in active development, not approved yet.* A type
+with a **set of leg extensions** ([A leg extension per leg](structure-library.md#a-leg-extension-per-leg))
+gets each leg chosen on its own, as in practice: for each extension of
+the structure's height, each foot takes from the set (or none) the
+length that fits **nearest the middle** of the reveals set; where none
+fits, the **least deep** length that reaches the ground; where none
+reaches, the one least short (the row then *none reaches*). A leg short
+of the ground is never chosen. A leg's options are worked out along its
+own leg line from the extension's foot (the length's own drop, as the
+type lowers it); the legs chosen are then checked with the type's own
+model of the extension and legs (every foot within 1 mm) before the row
+offers them. The extension with legs chosen then competes with the
+plain extensions by the same rules. The legs are named by letter (A–D
+by quarter), or by the foot's joint where a letter would name another
+joint. **To choose** reads, for example, *(none) with leg C +0.1, leg D
++0.2*; the Feet, Legs and Stakes tabs and the row *as placed* take the
+legs a structure already has. A type without a set gives the table of
+before, bit for bit (measured on a synthetic country of 3 000 towers on
+sloping ground: the same files, the same time, 4.5 s; with a set of four
+lengths 3 % longer).
+
+### Apply the extension chosen
+
+![The Extensions tab with T4 picked: Apply the extension chosen, and beside it "T4: from (none) to (none) with leg C +0.1, leg D +0.2"; the table below with T2 kept and T4 to change](../images/plans/staking-apply.png)
+
+Click a structure's row, then **Apply the extension chosen**: the
+structure takes the extension and the legs chosen as **one edit**
+(Edit › Undo gives the project back as it was). The line beside the
+button says what it would do (*T4: from … to …*), or why it cannot: no
+row clicked, nothing chosen, nothing to change, a project open
+read-only, or the structure changed since the table was made (Run
+again). After it the window says to **run the structure checks again**
+(Checks › Compute structure loads): the legs and the extension change
+the structure's model, its members' lengths, buckling and forces. Run
+here again for the table with them: the structure is then kept as
+placed. The 3D view draws the structure with its new legs at once.
+
+Each leg can also be changed by hand in the structure's
+[Properties](project-windows.md#properties) (**Legs**).
 
 ## Guys
 
@@ -274,7 +309,8 @@ CSV columns — stakes:
 `alignment,structure,kind,label,station,offset,easting,northing,ground,distance,bearing_deg,from_ahead_deg,line_angle_deg`;
 legs:
 `structure,joint,leg,easting,northing,elevation,ground,reveal,fit,member,member_length,batter_deg,to_ground,total,meets_easting,meets_northing,meets_elevation,note`;
-extensions: `structure,type,as_placed,verdict,chosen,words`; guys:
+extensions: `structure,type,as_placed,verdict,chosen,words` (*as_placed* and
+*chosen* with their legs, as in the tab: *(none) with leg C +0.1*); guys:
 `structure,member,attachment_joint,anchor_joint,attachment_elevation,modelled_length,anchor_easting,anchor_northing,anchor_elevation,length,lead,bearing_deg,angle_deg,slope_deg,note`.
 
 *Validation:* `ohl-line` `staking::tests` (stations in order along each

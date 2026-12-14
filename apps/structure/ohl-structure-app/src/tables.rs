@@ -485,7 +485,7 @@ impl StructureApp {
         };
         let t = f.structure_arc();
         let revision = f.revision();
-        let g = self.geometry_of(&t, revision, None);
+        let g = self.geometry_of(&t, revision, None, Default::default());
         if panel == Panel::Generators {
             // Shown while the generator's form is.
             self.body.preview.clear();

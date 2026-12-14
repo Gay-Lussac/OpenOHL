@@ -334,6 +334,8 @@ impl Model {
                 return Err(e);
             }
         };
+        // Legs chosen one by one changed: the bodies drawn with them.
+        self.bodies_with_legs();
         if cfg!(test) && whole.is_none() {
             // In place equals the whole way (every test's edit).
             let again = self.session_line(&mut EditTimes::default())?;

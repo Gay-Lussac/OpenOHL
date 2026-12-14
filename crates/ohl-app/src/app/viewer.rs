@@ -286,6 +286,7 @@ impl TabViewer for Viewer<'_> {
                         start_link: &mut start_link,
                         cut_at: &mut cut_at,
                         solve_all: &mut solve_all,
+                        leg_options: r.staking.leg_options,
                     },
                 );
                 if solve_all {

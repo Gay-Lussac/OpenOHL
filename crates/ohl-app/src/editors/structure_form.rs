@@ -269,10 +269,12 @@ impl StructureForm {
                 s.orientation_deg = self.orientation_deg;
             }
             if s.structure_type != self.structure_type {
-                // The type's stick drawing comes with the new type.
+                // The type's stick drawing comes with the new type; the
+                // legs chosen were the old type's.
                 s.members.clear();
                 s.omit.clear();
                 s.omit_sets.clear();
+                s.legs.clear();
             }
             s.structure_type = self.structure_type.clone();
             s.extension = self.extension.clone();

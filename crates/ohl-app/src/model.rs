@@ -1016,6 +1016,44 @@ pub fn drawn_bodies(
     std::sync::Arc::new(ohl_structures_fe::drawn::Bodies::load(structures, &library))
 }
 
+/// What the structures of `line` choosing their legs one by one are drawn
+/// with: their type, extension and legs (O30.4, decided 2026-12-13).
+fn leg_keys(line: &ohl_line::Line) -> std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> {
+    line.structures
+        .iter()
+        .filter(|s| !s.legs.is_empty())
+        .filter_map(|s| {
+            Some((
+                s.structure_type.clone()?,
+                s.extension.clone(),
+                s.legs.clone(),
+            ))
+        })
+        .collect()
+}
+
+impl Model {
+    /// The drawn bodies kept in step with the legs the line's structures
+    /// choose one by one: made for those newly chosen, nothing done when
+    /// they are the same (a line without legs chosen: one look at each
+    /// structure).
+    pub(crate) fn bodies_with_legs(&mut self) {
+        let Some((types, _)) = &self.types else {
+            return;
+        };
+        let wanted = leg_keys(&self.line);
+        if self.bodies.has_legs_of(&wanted) {
+            return;
+        }
+        let library =
+            ohl_sections::SectionLibrary::load(&self.sections_folder()).unwrap_or_else(|e| {
+                log::warn!("cross-section library not read for the drawn members: {e}");
+                Default::default()
+            });
+        self.bodies = std::sync::Arc::new(self.bodies.with_legs(types, &library, &wanted));
+    }
+}
+
 /// A LiDAR class of up to this many points is loaded whole (larger ones
 /// are thinned to the point budget).
 pub const SMALL_CLASS: u64 = 20_000;
@@ -3108,6 +3146,7 @@ impl Model {
         self.library = library;
         self.bodies = drawn_bodies(types.as_ref(), &self.sections_folder());
         self.types = types;
+        self.bodies_with_legs();
         self.resolve_cache = Default::default();
         self.reference_part().1.forget();
         self.now_in_step(false);
@@ -3937,6 +3976,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             log::warn!("branch {name}: {e}");
         }
     }
+    // The structures choosing their legs one by one: drawn with them.
+    model.bodies_with_legs();
     Ok(model)
 }
 

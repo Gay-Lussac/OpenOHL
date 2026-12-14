@@ -1003,7 +1003,23 @@ pub(super) fn tool_windows(
     if let Some(go) = r.parts.show(ctx, &r.model) {
         r.go_to_all(go);
     }
-    r.staking.show(ctx, &r.model);
+    if let Some((what, command)) = r.staking.show(ctx, &r.model) {
+        // "Apply the extension chosen" (O30.4 (b), decided 2026-12-13): one
+        // undoable edit, the structure checks then run again (said).
+        let applied = r.perform(crate::edit::Action::Command {
+            what: what.clone(),
+            command,
+        });
+        let outcome = if applied {
+            Ok(what)
+        } else {
+            Err(r
+                .status
+                .as_ref()
+                .map_or_else(|| "the edit was refused".to_owned(), |s| s.0.clone()))
+        };
+        r.staking.applied(outcome);
+    }
     r.spot.show(ctx, &r.model);
     r.stringing_chart.ui(ctx, &r.model);
     r.clipping_offsets.ui(ctx, &r.model);

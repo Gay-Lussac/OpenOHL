@@ -463,11 +463,26 @@ impl Replace {
         new.omit.clear();
         new.omit_sets.clear();
         new.members.clear();
+        // The legs chosen one by one were the old type's (decided
+        // 2026-12-13): the new one stands on its legs as its extension makes
+        // them, said.
+        new.legs.clear();
+        let legs_note = (!old_stored.legs.is_empty()).then(|| {
+            format!(
+                "Its legs chosen one by one ({}) are not taken over: choose them again for \
+                 type {structure_type} (Staking table, Extensions; or Properties).",
+                ohl_construction::legs::legs_words(&old_stored.legs)
+            )
+        });
         let note = match (&old_stored.extension, &extension) {
             (Some(e), None) => Some(format!(
                 "Type {structure_type} has no extension \"{e}\": placed without one."
             )),
             _ => None,
+        };
+        let note = match (note, legs_note) {
+            (Some(a), Some(b)) => Some(format!("{a} {b}")),
+            (a, b) => a.or(b),
         };
         let placed = placed(model, stored, &new)?;
         let wires: Vec<NewWire> = placed

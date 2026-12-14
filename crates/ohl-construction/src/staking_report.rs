@@ -17,7 +17,7 @@ use ohl_document::{Column, Document, Table, esc};
 use ohl_line::Line;
 use ohl_line::staking::{Staking, StakingRow, angle_text};
 
-use crate::legs::{Choice, Fit, GuyRow, LegRow, Legs, Verdict, foot_name, name_of};
+use crate::legs::{Choice, Fit, GuyRow, LegRow, Legs, Verdict, foot_name};
 use crate::stakes::{Axes, Stake, StakeKind, Stakes};
 
 /// `v` with `d` decimals, no minus before a zero.
@@ -200,7 +200,7 @@ pub fn choices_csv(l: &Legs) -> String {
             "{},{},{},{},{},{}",
             csv_field(&c.structure),
             csv_field(&c.structure_type),
-            csv_field(&name_of(c.current.as_deref())),
+            csv_field(&c.current_name()),
             csv_field(verdict_name(c.verdict)),
             csv_field(&c.chosen.as_ref().map(|x| x.name()).unwrap_or_default()),
             csv_field(&c.words),
@@ -627,7 +627,7 @@ fn sheet(d: &mut Document, index: &Index<'_>, with_legs: bool, id: &str) {
             let chosen = c
                 .chosen
                 .as_ref()
-                .is_some_and(|y| y.extension == x.extension);
+                .is_some_and(|y| y.extension == x.extension && y.legs == x.legs);
             t.row_flagged(
                 vec![
                     if chosen {
