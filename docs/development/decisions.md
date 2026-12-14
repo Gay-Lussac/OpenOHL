@@ -8,6 +8,79 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-14 (built: the swing band's gaps not on the safe side, O43)
+
+**Decision (2026-12-13):** "Approve" (the core changes page) — both
+still-air shapes of a jumper checked as positions; a second solve pass
+only for the spans the wind lifts; the bands independent of the order of
+the cases; the margin stays the user's (at 0 still NOT ON THE SAFE SIDE);
+the jumper paths' speed afterwards. No file format change. Built, in
+active development, not approved yet:
+
+1. **The bands independent of the order of the cases.** A case's band is
+   made about the span's axis as the case's own first solve gives it (at
+   a dead end the clamp moves with the case): bit for bit the band of
+   that case solved alone. Until now the run's first solve gave every
+   case's axis, so a band depended on which case came first. The span
+   keeps one axis for the bounds of its distances; a band about another
+   axis is bounded about it from its centres' distance plus its radius
+   in every direction (a lower bound, coarser than its own). Found on the
+   way: the jumpers' bands of every case but the first were already about
+   their own axis, but bounded as if about the span's — now bounded about
+   the span's. What changes: the bands (and the danger trees, safety
+   volumes, `ohl analysis` built on them) of the windy cases of a run
+   that are not its first solve: on the example line the safety volumes
+   of its two windy cases by −0.6 % to +1.5 % in volume (each now the
+   volume of its case alone); a run of one case, and the clearance windows
+   and `ohl zones` (whose bands were already each case's own still air's),
+   unchanged.
+2. **A jumper's other still-air shape checked.** Both shapes enter the
+   checks as positions: "still, the jumper's other shape" (danger trees,
+   safety volumes, `ohl analysis`), "no wind, the jumpers' other stable
+   shape" (the clearance windows and `ohl zones`: a state added after the
+   solve, only where a jumper has one). Still **NOT ON THE SAFE SIDE**,
+   said: a jumper hanging in its other shape in the wind (its wind
+   positions are solved from the shape hung from its clamps) where no
+   falling wind reaches that shape. Jumpers with one shape: unchanged.
+3. **A second solve pass for the spans the band does not hold** in the
+   clearance windows and `ohl zones`: the spans the wind lifts to or above
+   their chord, or without a band, are solved at every 10 Pa from each
+   side (their sections alone, after the bands) and checked there — no
+   longer only said NOT ON THE SAFE SIDE. A case without such a span
+   solves nothing more: the example lines' results bit for bit as before.
+   The Wire clearances window kept its note at first (no second pass
+   there); then, below, the same there.
+
+Then, taken as recommended under **Decision (2026-12-06):** "Unless it's
+very critical go ahead with recommendations", within the approved change:
+
+4. **The Wire clearances window does both too.** The spans its bands do
+   not hold are solved at every 10 Pa from each side with every section
+   whose spans come within the rules' reach of theirs (by the spans'
+   chords and margins), their jumpers too when a rule between the wires
+   takes jumpers, the export's neighbour lines at the same steps; those
+   spans are checked there against every wire, the ground and the points
+   (the other wires targets only, their findings the states'). A jumper's
+   other still-air shape is a position of its own, that jumper checked
+   there. Nothing more without either: results as before.
+5. **Where `ohl zones` spent its time on a large line.** On a synthetic
+   line of 3 000 towers (12 488 sections, 10 569 jumpers) the run with
+   jumpers did not end: after the solve, the jumpers whose shape may swap
+   between two of the band's pressures are solved again from the other
+   pressure's shape, and that solve searched every solved section for the
+   jumper's ends (each looked up in the line by a search of its own) and
+   every jumper for its shapes — 96 % of the samples. They are now looked
+   up (the line's lookups and the solved sections by section, as the
+   solve itself does): the same answers bit for bit (tested against the
+   search; the findings of a 300-tower line identical), the swaps in
+   seconds.
+6. **Every failed section said.** A section or jumper failing to solve is
+   said once by its id; a failed section whose id began another's ("S1"
+   after "S10") was not said before.
+7. The jumpers' wind positions from their other still-air shape stay for
+   the jumper paths' speed part (NOT ON THE SAFE SIDE where no falling
+   wind reaches that shape, said).
+
 ## 2026-12-14 (built: the internal clearances with the legs chosen, O30.4 (a); part c's questions taken)
 
 Taken as recommended under **Decision (2026-12-06):** "Unless it's very

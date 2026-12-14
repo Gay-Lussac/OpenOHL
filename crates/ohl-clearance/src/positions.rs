@@ -377,6 +377,9 @@ pub enum PositionKind {
     StepLeft,
     /// Blown to the right at an intermediate wind pressure.
     StepRight,
+    /// A jumper's second stable shape in still air (2026-12-14: the loop
+    /// lying to the other side, [`ohl_line::jumper::JumperShape::other_still`]).
+    OtherStill,
 }
 
 impl PositionKind {
@@ -394,6 +397,7 @@ impl PositionKind {
             Self::Still => "still",
             Self::StepLeft => "left (step)",
             Self::StepRight => "right (step)",
+            Self::OtherStill => "still, the jumper's other shape",
         }
     }
 }
@@ -1752,6 +1756,49 @@ impl SwingArc {
             .map(|&s| self.place(s).radius)
             .fold(0.0, f64::max)
     }
+
+    /// The largest distance of the arc from another axis `axis` (the
+    /// span's, when the band is about the case's own, 2026-12-14), m: at
+    /// most its centre's distance from `axis` plus its radius at each
+    /// station — between two stations both its centre's distance from a
+    /// line (convex along a segment) and its radius (linear) are at most
+    /// their larger value at the two.
+    fn spread_about(&self, axis: &Axis) -> f64 {
+        self.stations
+            .iter()
+            .map(|&s| axis.distance(self.centre(s)) + self.place(s).radius)
+            .fold(0.0, f64::max)
+    }
+
+    /// Its bands along another axis `axis` (the span's, when the band is
+    /// about the case's own, 2026-12-14): between each two stations, every
+    /// direction within the larger of their [`SwingArc::spread_about`]
+    /// terms, over the places along `axis` its centres reach, widened by
+    /// that radius (a point within R of a centre lies within R of its place
+    /// along any axis). A lower bound of the distance to the arc, coarser
+    /// than its own (no directions).
+    fn bands_about(&self, axis: &Axis) -> Bands {
+        let mut out = Bands::empty(axis.length);
+        let at = |s: f64| {
+            let c = self.centre(s);
+            let r = self.place(s).radius;
+            (axis.along(c), axis.distance(c) + r, r)
+        };
+        let ends: Vec<(f64, f64, f64)> = self.stations.iter().map(|&s| at(s)).collect();
+        for w in ends.windows(2) {
+            let (a0, d0, r0) = w[0];
+            let (a1, d1, r1) = w[1];
+            let reach = r0.max(r1);
+            let (k0, k1) = (
+                out.band_of(a0.min(a1) - reach),
+                out.band_of(a0.max(a1) + reach),
+            );
+            for b in &mut out.bands[k0..=k1] {
+                b.add(d0.max(d1), f64::INFINITY, f64::NEG_INFINITY, true);
+            }
+        }
+        out
+    }
 }
 
 /// The geometry of a position.
@@ -1990,11 +2037,15 @@ impl Positions {
         let axis = self.spans[span].axis;
         let spread = match &shape {
             Shape::Wire(w) => w.spread(&axis),
-            Shape::Arc(a) => a.spread(),
+            Shape::Arc(a) if a.axis == axis => a.spread(),
+            Shape::Arc(a) => a.spread_about(&axis),
         };
         let bands = match &shape {
             Shape::Wire(w) => w.bands(&axis),
-            Shape::Arc(a) => a.bands(),
+            Shape::Arc(a) if a.axis == axis => a.bands(),
+            // A band about the case's own axis (2026-12-14): bounded about
+            // the span's.
+            Shape::Arc(a) => a.bands_about(&axis),
         };
         let s = &mut self.spans[span];
         s.capsule = s.capsule.max(spread + shape.outer());
@@ -2396,6 +2447,9 @@ struct Solve {
     /// The jumpers with a second stable shape in still air
     /// ([`ohl_line::jumper::JumperShape::other_still`]).
     other_still: Vec<(String, Vec<P3>, f64)>,
+    /// Those shapes as wires, each checked as a position of its own
+    /// (2026-12-14, [`PositionKind::OtherStill`]).
+    other_wires: Vec<Wire>,
     /// The jumps of each jumper on its way along the wind, Pa
     /// ([`ohl_line::jumper::JumperShape::jumps`]).
     jumps: Vec<(String, Vec<f64>)>,
@@ -2562,6 +2616,11 @@ impl Solves {
                 wires_of(line, &sections.shapes, &all)
             };
             let (snaps, fell, fallen, other_still, jumps) = jumper_paths(&solved_jumpers);
+            let other: Vec<ohl_line::jumper::JumperShape> = solved_jumpers
+                .iter()
+                .filter_map(ohl_line::jumper::JumperShape::other_still_shape)
+                .collect();
+            let other_wires = wires_of(line, &[], &other);
             Ok(Solve {
                 sections,
                 wires,
@@ -2570,6 +2629,7 @@ impl Solves {
                 fell,
                 fallen,
                 other_still,
+                other_wires,
                 jumps,
                 jumpers: solved_jumpers,
             })
@@ -2694,40 +2754,46 @@ pub fn jumper_snap_held_note(case: &str, snaps: &[(String, f64)]) -> Option<Stri
 
 /// What the results say of jumpers with a second stable shape in still air
 /// (2026-11-17; `others`: jumper id, the most its points lie from the
-/// shape checked, m, and whether a falling wind reaches it — then checked
-/// in the band). The shape checked in still air is the one a jumper takes
-/// hung from its clamps (solved from the hinged catenary): which of its
-/// shapes a real one is in depends on how it was hung and on the winds
-/// since. Not reached by any wind solved: not on the safe side. None
-/// without such jumpers.
+/// shape hung from its clamps, m, and whether it is **open**: in a windy
+/// case whose falling wind does not reach it). Both shapes are checked in
+/// still air as positions (2026-12-14, [`PositionKind::OtherStill`]; until
+/// then only the shape hung from its clamps — solved from the hinged
+/// catenary, as installed —, the other said not on the safe side): which
+/// of them a real jumper is in depends on how it was hung and on the winds
+/// since. Its wind positions are solved from the shape hung from its
+/// clamps: where no falling wind reaches the other shape, those from the
+/// other shape are not solved — not on the safe side. None without such
+/// jumpers.
 pub fn other_still_notes(others: &[(String, f64, bool)]) -> Vec<String> {
     let mut out = Vec::new();
-    let list = |reached: bool| -> Vec<String> {
-        let mut l: Vec<&(String, f64, bool)> = others.iter().filter(|x| x.2 == reached).collect();
+    let list = |open: bool| -> Vec<String> {
+        let mut l: Vec<&(String, f64, bool)> = others.iter().filter(|x| x.2 == open).collect();
         l.sort_by(|a, b| a.0.cmp(&b.0));
         l.iter()
             .map(|(j, d, _)| format!("{j}, up to {d:.2} m apart"))
             .collect()
     };
-    let open = list(false);
+    let open = list(true);
     if !open.is_empty() {
         out.push(format!(
             "NOT ON THE SAFE SIDE: {} jumper(s) have a second stable shape in still air (the loop \
-             lying to the other side; {}): only the shape a jumper takes hung from its clamps \
-             (solved from the hinged catenary, as installed) is checked, not the other — which \
-             one a real jumper is in depends on how it was hung and on the winds since. Check \
-             its shape on site, or the other shape by hand",
+             lying to the other side; {}): both shapes are checked in still air, but in the \
+             wind only from the shape a jumper takes hung from its clamps (as installed). Left \
+             out: its positions in the wind when it hangs in the other shape — blown from there \
+             it can swing to places its swing band does not hold, nearer than shown. Check its \
+             shape on site, or those positions by hand",
             open.len(),
             open.join("; ")
         ));
     }
-    let reached = list(true);
-    if !reached.is_empty() {
+    let closed = list(false);
+    if !closed.is_empty() {
         out.push(format!(
-            "{} jumper(s) have a second stable shape in still air ({}): it is the shape they keep \
-             once a wind from a side has fallen again — checked with their swing bands",
-            reached.len(),
-            reached.join("; ")
+            "{} jumper(s) have a second stable shape in still air ({}): both shapes are checked \
+             in still air; in a wind the shape they keep once it has fallen again is held by \
+             their swing bands",
+            closed.len(),
+            closed.join("; ")
         ));
     }
     out
@@ -3038,6 +3104,21 @@ pub fn solve_positions(
                     job.pressure,
                 );
             }
+            // A jumper's second stable shape in still air (2026-12-14):
+            // checked as a position of its own, whatever the band holds.
+            for w in &solve.other_wires {
+                let Some(&id) = span_index.get(&(w.section.clone(), w.span)) else {
+                    continue;
+                };
+                let axis = out.spans[id].axis;
+                out.add_at(
+                    id,
+                    c,
+                    PositionKind::OtherStill,
+                    Shape::Wire(WireShape::new(w.clone(), &axis)),
+                    None,
+                );
+            }
             span_ids.push(ids);
         }
         if !(windy && options.swing_arc) {
@@ -3157,11 +3238,26 @@ pub fn solve_positions(
                     .find(|x| x.section == w.section && x.span == w.span)
             };
             let levels: &[&Wire] = levels_of.get(&id).map_or(&[], Vec::as_slice);
-            let axis = out.spans[id].axis;
+            // The band about the case's own axis (2026-12-14): the span's
+            // attachments as the case's first solve holding its section
+            // gives them — the span's axis when the case is the run's
+            // first, and whatever the order of the cases (until then the
+            // run's first solve: at a dead end the clamp moves with the
+            // case, so a band depended on which case came first).
+            let axis = (0..list.len())
+                .find_map(|k| {
+                    solve_of(k)
+                        .sections
+                        .shapes
+                        .iter()
+                        .find(|x| x.section == w.section)
+                })
+                .and_then(|x| span_axis(x, w.span))
+                .unwrap_or(out.spans[id].axis);
             let shape = |x: &Wire| WireShape::new(x.clone(), &axis);
             let arc = match (pick(l), pick(r)) {
-                // About its end clamps blown to the left: the span's axis
-                // (it was made from that solve, the first).
+                // About its end clamps blown to the left, the case's first
+                // solve (its own, whatever the order of the cases).
                 (Some(wl), Some(wr)) if jumper => {
                     jumper_band_levels(Some(wl), w, Some(wr), levels, options.jumper_band_margin)
                 }
@@ -3192,7 +3288,10 @@ pub fn solve_positions(
                 None if jumper => {
                     jumpers_out += 1;
                     if still_only {
-                        out.add_at(id, c, PositionKind::Still, Shape::Wire(shape(w)), None);
+                        // A solved position: placed along the span's axis
+                        // (its bounds' axis).
+                        let own = WireShape::new(w.clone(), &out.spans[id].axis);
+                        out.add_at(id, c, PositionKind::Still, Shape::Wire(own), None);
                     }
                 }
                 None => {
@@ -3268,14 +3367,18 @@ pub fn solve_positions(
             .flat_map(|&j| &solves.made[of_job[j]].fallen)
             .collect();
         for &j in list {
+            let windy = is_windy(&cases[jobs[j].case]);
             for (id, other, apart) in &solves.made[of_job[j]].other_still {
                 let reached = fallen.iter().any(|(k, f)| k == id && same_shape(f, other));
+                // In a windy case its falling wind does not reach it: its
+                // positions in the wind from that shape are not solved.
+                let open = windy && !reached;
                 match others.iter_mut().find(|x| &x.0 == id) {
                     Some(x) => {
                         x.1 = x.1.max(*apart);
-                        x.2 &= reached;
+                        x.2 |= open;
                     }
-                    None => others.push((id.clone(), *apart, reached)),
+                    None => others.push((id.clone(), *apart, open)),
                 }
             }
         }
@@ -3688,7 +3791,7 @@ mod tests {
     #[test]
     fn a_second_still_air_shape_is_said() {
         assert!(other_still_notes(&[]).is_empty());
-        let n = other_still_notes(&[("J1".into(), 2.61, false), ("J2".into(), 0.4, true)]);
+        let n = other_still_notes(&[("J1".into(), 2.61, true), ("J2".into(), 0.4, false)]);
         assert_eq!(n.len(), 2);
         assert!(
             n[0].starts_with("NOT ON THE SAFE SIDE: 1 jumper(s)"),
@@ -3697,6 +3800,11 @@ mod tests {
         );
         assert!(n[0].contains("J1, up to 2.61 m apart"), "{}", n[0]);
         assert!(n[0].contains("hung from its clamps"), "{}", n[0]);
+        assert!(
+            n[0].contains("both shapes are checked in still air"),
+            "{}",
+            n[0]
+        );
         assert!(n[1].contains("J2, up to 0.40 m apart") && !n[1].contains("NOT ON"));
     }
 
@@ -4500,5 +4608,96 @@ mod tests {
         assert_eq!((p.spans.len(), p.positions.len()), (1, 1));
         assert!((p.spans[0].capsule - 4.0).abs() < 1e-12);
         assert_eq!(p.describe(0), "hot, case");
+    }
+
+    /// The bands of a run do not depend on the order of its cases
+    /// (2026-12-14): two windy cases of other temperatures (the dead-end
+    /// clamps elsewhere) in both orders give the same bands, bit for bit,
+    /// each that of its case solved alone; and every band about an axis
+    /// other than its span's is bounded about the span's (the bound below
+    /// the exact distance).
+    #[test]
+    fn the_bands_do_not_depend_on_the_order_of_the_cases() {
+        use std::path::Path;
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let cases = ohl_weather::WeatherCases::load(
+            &root.join("examples/synthetic-line/weather-cases.ohlwc"),
+        )
+        .unwrap()
+        .select(&["high wind".into(), "rime ice + wind".into()], &[])
+        .unwrap();
+        assert_eq!(cases.len(), 2);
+        let options = PositionOptions {
+            swing_arc: true,
+            jumpers: true,
+            ..Default::default()
+        };
+        let run = |cases: &[WeatherCase]| {
+            solve_positions(&line, &library, cases, options, &Budget::new()).unwrap()
+        };
+        let bands = |p: &Positions| -> Vec<(String, String, usize, SwingArc)> {
+            let mut out: Vec<(String, String, usize, SwingArc)> = p
+                .positions
+                .iter()
+                .filter_map(|x| match &x.shape {
+                    Shape::Arc(a) => {
+                        let w = &p.spans[x.span].wire;
+                        Some((
+                            p.cases[x.case].clone(),
+                            w.section.clone(),
+                            w.span,
+                            a.clone(),
+                        ))
+                    }
+                    Shape::Wire(_) => None,
+                })
+                .collect();
+            out.sort_by(|a, b| (&a.0, &a.1, a.2).cmp(&(&b.0, &b.1, b.2)));
+            out
+        };
+        let one = run(&cases);
+        let other = run(&[cases[1].clone(), cases[0].clone()]);
+        let (a, b) = (bands(&one), bands(&other));
+        assert!(a.len() > 10, "{}", a.len());
+        assert!(a.iter().any(|x| x.1.starts_with("jumper:")));
+        assert!(a == b, "the bands depend on the order of the cases");
+        // Each case's bands as alone.
+        let mut alone = bands(&run(&cases[..1]));
+        alone.extend(bands(&run(&cases[1..])));
+        alone.sort_by(|a, b| (&a.0, &a.1, a.2).cmp(&(&b.0, &b.1, b.2)));
+        assert!(a == alone, "a band differs from its case's alone");
+        // The bounds of the bands about another axis than their span's.
+        let mut other_axis = 0;
+        for p in [&one, &other] {
+            for x in &p.positions {
+                let (Shape::Arc(arc), span) = (&x.shape, &p.spans[x.span]) else {
+                    continue;
+                };
+                if arc.axis == span.axis {
+                    continue;
+                }
+                other_axis += 1;
+                let (r, _, _) = arc.extent();
+                for k in 0..200 {
+                    let f = k as f64 / 199.0;
+                    let s = span.axis.length * (1.2 * f - 0.1);
+                    let c = arc.centre(s.clamp(0.0, arc.axis.length));
+                    let t = k as f64 * 0.7;
+                    let q = [
+                        c[0] + (r + 3.0) * t.cos() * 0.8,
+                        c[1] + (r + 3.0) * t.sin() * 0.8,
+                        c[2] - 2.0 + (k % 7) as f64,
+                    ];
+                    let exact = arc.nearest(q).0;
+                    let lower = x.bands.lower(&span.axis.polar(q), f64::INFINITY);
+                    assert!(lower <= exact + 1e-9, "{lower} > {exact}");
+                    assert!(span.axis.distance(q) - span.capsule <= exact + 1e-9);
+                }
+            }
+        }
+        assert!(other_axis > 0, "no band about another axis than its span's");
     }
 }

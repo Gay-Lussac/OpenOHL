@@ -608,8 +608,9 @@ pub struct JumperShape {
     /// stable shape found (the loop to the other side; its points lie
     /// more than [`OTHER_STILL_APART`] from those of the shape solved
     /// somewhere), its points (`from` to `to`). None: none found (or not
-    /// looked for). Not checked: the clearance results say so
-    /// ([`JumperShape::other_still_apart`]).
+    /// looked for). Checked by the clearance checks as a position of its
+    /// own since 2026-12-14 ([`JumperShape::other_still_shape`]; until then
+    /// only said, [`JumperShape::other_still_apart`]).
     pub other_still: Option<Vec<Point>>,
 }
 
@@ -636,11 +637,26 @@ impl JumperShape {
         let Falling::Other(points) = &self.falling else {
             return None;
         };
+        self.with_points(points)
+    }
+
+    /// The jumper in its second stable shape in still air
+    /// ([`JumperShape::other_still`], 2026-12-14: checked as a position of
+    /// its own): this shape with those points (its lowest point and sag
+    /// from them; its forces as solved — the clearance checks read the
+    /// points alone). None without one.
+    pub fn other_still_shape(&self) -> Option<JumperShape> {
+        self.with_points(self.other_still.as_ref()?)
+    }
+
+    /// This shape with `points` instead, its lowest point and sag from them,
+    /// nothing found along the wind.
+    fn with_points(&self, points: &[Point]) -> Option<JumperShape> {
         let low = *points.iter().min_by(|x, y| x[2].total_cmp(&y[2]))?;
         let (a, b) = (v(*points.first()?), v(*points.last()?));
         let pts: Vec<Vector3<f64>> = points.iter().map(|q| v(*q)).collect();
         Some(JumperShape {
-            points: points.clone(),
+            points: points.to_vec(),
             low_point: low,
             sag: sag_below_chord(&pts, a, b),
             snap: None,

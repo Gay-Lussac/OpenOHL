@@ -455,9 +455,28 @@ Two options, alone or together:
   the results; the danger trees, safety
   volumes and `ohl analysis` then also check it at its wind steps of
   10 Pa from both sides (solved for that case when the steps are off).
-  The vertical and radial clearance windows and `ohl zones` say
-  **NOT ON THE SAFE SIDE** for such spans unless the wind steps are
-  ticked.
+  Since 2026-12-14 the vertical and radial clearance windows and `ohl
+  zones` do too (**Decision (2026-12-13):** "Approve" — a second solve
+  pass only for the spans the wind lifts): their states are fixed before
+  the solve, so once the bands are made a **second pass** solves the
+  sections of those spans alone at every 10 Pa between still air and the
+  case's full pressure, from each side its blowouts were solved from
+  (`zone_run::lifted_steps`, positions `lifted_only`), and checks those
+  spans there, the band kept too (until then they said **NOT ON THE SAFE
+  SIDE** for such spans unless the wind steps were ticked). A case
+  without such a span solves nothing more, its results bit for bit as
+  before. The Wire clearances window (between wires) does the same since
+  2026-12-14 (**Decision (2026-12-06):** "Unless it's very critical go
+  ahead with recommendations", within the approved change): at those
+  steps it solves the spans' sections and every section whose spans come
+  within the rules' reach of theirs (by the spans' chords and margins, as
+  the other routes' sections are read), with their jumpers when a rule
+  between the wires takes jumpers, and checks those spans there against
+  every wire solved, the ground, the points and the export's neighbour
+  lines (solved at the same steps) — the other wires there targets only,
+  their own findings the states' (until then it said **NOT ON THE SAFE
+  SIDE** for such spans unless the wind steps were ticked). The band and
+  the swing arc of those spans are kept too.
 
   **Jumpers**: the jumpers a rule checks (`wires` jumpers or
   both) have a band of their own, about the line through their two end
@@ -485,8 +504,10 @@ Two options, alone or together:
   holds both shapes; a jumper that snaps over to another stable shape on
   the way is said per case — checked in both shapes where the falling wind
   holds it, else **NOT ON THE SAFE SIDE** —, one with a second stable
-  shape in still air is said (**NOT ON THE SAFE SIDE** unless a falling
-  wind reaches it), and one whose shape jumps between the band's pressures
+  shape in still air is checked in both shapes in still air since
+  2026-12-14 (a position of its own; in the wind **NOT ON THE SAFE SIDE**
+  unless a falling wind reaches it: [Jumpers](jumpers.md#a-second-shape-in-still-air)),
+  and one whose shape jumps between the band's pressures
   is solved every 10 Pa there
   ([Jumpers](jumpers.md#as-the-wind-falls-again)). A point of a solved position on
   the band's axis (nearer than 1 µm, `positions::ON_AXIS`: a jumper's end
@@ -833,10 +854,19 @@ cases (each wind twice, from 90° and from 270°): 22,340 asked, 3,557 made
 family (10 °C, 200 to 650 Pa, steps and band): 131 solves in 118 s
 together against 413 solves in 200 s one case at a time (a computer
 shared with other work), the positions bit for bit the same. A case's
-band is made about each span's axis as the run's first solve gives it
-(at a dead end the clamp moves with the wind), as before 2026-11-16: run
-with other cases, a band can differ from that case's band alone by that
-clamp's movement (its wire positions do not).
+band is made about the span's axis as **the case's own** first solve
+gives it (2026-12-14, **Decision (2026-12-13):** "Approve" — the bands
+independent of the order of the cases): bit for bit the band of that case
+solved alone, whatever the other cases and their order (positions test
+`the_bands_do_not_depend_on_the_order_of_the_cases`). Until then it was
+made about the axis of the run's first solve: at a dead end the clamp
+moves with the case, so a band depended on which case came first (by that
+clamp's movement; the wire positions did not). The span keeps one axis for
+the bounds of its distances (the first solve's); a band about another
+axis is bounded about it from its centres' distance plus its radius, in
+every direction — a lower bound, coarser than its own, so a check never
+misses a distance. Before 2026-12-14 the jumpers' bands of every case but
+the first were bounded as if about the span's axis, which they were not.
 
 ## How it is made fast
 

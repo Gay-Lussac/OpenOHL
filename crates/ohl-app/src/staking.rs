@@ -114,6 +114,13 @@ impl StakingWindow {
         self.running.is_some()
     }
 
+    /// How many answers were taken (a run's answer counts one more): an
+    /// answer newer than one seen before, told apart from it (tests).
+    #[cfg(test)]
+    pub(crate) fn answers(&self) -> u64 {
+        self.arrived
+    }
+
     /// Computes the table of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
         let line = model.line.clone();

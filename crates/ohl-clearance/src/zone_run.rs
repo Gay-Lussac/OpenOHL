@@ -101,7 +101,7 @@ pub fn jumpers_unsafe(
 ) -> bool {
     let stepped = states
         .iter()
-        .any(|s| !s.band_only && s.pressure > 0.0 && s.pressure < s.full - 1e-9);
+        .any(|s| !s.band_only && !s.lifted_only && s.pressure > 0.0 && s.pressure < s.full - 1e-9);
     arc.is_some_and(|m| m.jumper <= 0.0)
         && !stepped
         && arcs.iter().any(|a| a.wire.section.starts_with("jumper:"))
@@ -135,9 +135,135 @@ pub fn fewer_band_levels(states: &[WindState], cases: &[ArcCase]) -> Option<Stri
     crate::positions::band_levels_note(&levels, gap)
 }
 
+/// The second solve pass of a zone check (2026-12-14): the wind steps of
+/// the spans the swing band does not hold ([`crate::zone_arc::Unheld`]).
+pub struct LiftedSteps {
+    /// The steps, each [`WindState::lifted_only`].
+    pub states: Vec<WindState>,
+    /// Per step, the sections solved (those of the spans, `context`'s and
+    /// those coupled to them; [`LiftedSteps::trimmed`]: the spans' only,
+    /// every other span without points).
+    pub shapes: Vec<Vec<ohl_line::solve::SectionShape>>,
+    /// Per step, the jumpers solved (with `jumpers`: those of the sections
+    /// solved; else none).
+    pub jumpers: Vec<Vec<ohl_line::jumper::JumperShape>>,
+    /// Per step, the spans checked there (section, span).
+    pub spans: Vec<Vec<(String, usize)>>,
+    /// Sections that failed.
+    pub failed: Vec<String>,
+}
+
+impl LiftedSteps {
+    /// The spans of each step alone: the other sections left out, the
+    /// other spans of their sections without points (not checked).
+    #[must_use]
+    pub fn trimmed(mut self) -> Self {
+        for (shapes, spans) in self.shapes.iter_mut().zip(&self.spans) {
+            shapes.retain(|s| spans.iter().any(|(id, _)| *id == s.section));
+            for s in shapes.iter_mut() {
+                for (k, span) in s.spans.iter_mut().enumerate() {
+                    if !spans.contains(&(s.section.clone(), k)) {
+                        span.points.clear();
+                    }
+                }
+            }
+        }
+        self
+    }
+}
+
+/// The spans of `unheld` checked at their wind steps (2026-12-14): every
+/// 10 Pa ([`crate::positions::BAND_LEVEL_ROUNDING`]) between still air and
+/// the case's full pressure, from each side its full blowouts were solved
+/// from, their sections alone solved ([`solve_states`]) — as the danger
+/// trees, safety volumes and `ohl analysis` check them
+/// ([`crate::positions::solve_positions`]). With them the sections of
+/// `context` solved too, with `jumpers` their jumpers (as targets: the
+/// Wire clearances window's rules between the wires, 2026-12-14);
+/// [`LiftedSteps::trimmed`] for the spans alone. None without such spans:
+/// no solve. Cost: one solve of those sections (and jumpers) per step and
+/// side; exit clause: `budget`.
+#[allow(clippy::too_many_arguments)]
+pub fn lifted_steps(
+    line: &Line,
+    library: &ohl_cables::Library,
+    states: &[WindState],
+    cases: &[ArcCase],
+    unheld: &[crate::zone_arc::Unheld],
+    context: &[String],
+    jumpers: bool,
+    budget: &Budget,
+) -> Result<LiftedSteps, String> {
+    let mut out = LiftedSteps {
+        states: Vec::new(),
+        shapes: Vec::new(),
+        jumpers: Vec::new(),
+        spans: Vec::new(),
+        failed: Vec::new(),
+    };
+    if unheld.is_empty() {
+        return Ok(out);
+    }
+    let steps = crate::rules::WindSteps {
+        stepped: true,
+        step: crate::positions::BAND_LEVEL_ROUNDING,
+        ..Default::default()
+    };
+    for (c, case) in cases.iter().enumerate() {
+        let spans: Vec<(String, usize)> = unheld
+            .iter()
+            .filter(|u| u.0 == c)
+            .map(|u| (u.1.clone(), u.2))
+            .collect();
+        if spans.is_empty() {
+            continue;
+        }
+        let full = states[case.still].full;
+        for p in steps.pressures(full, crate::zone::MAX_STEPS) {
+            if p <= 0.0 || p >= full {
+                continue;
+            }
+            for k in [case.left, case.right].into_iter().flatten() {
+                let mut c = states[k].case.clone();
+                c.wind_pressure = ohl_core::units::Stress::from_si(p);
+                out.states.push(WindState {
+                    case: c,
+                    pressure: p,
+                    band_only: false,
+                    other_shapes: false,
+                    lifted_only: true,
+                    ..states[k].clone()
+                });
+                out.spans.push(spans.clone());
+            }
+        }
+    }
+    let mut sections: Vec<String> = unheld
+        .iter()
+        .map(|u| u.1.clone())
+        .chain(context.iter().cloned())
+        .collect();
+    sections.sort();
+    sections.dedup();
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let solved = solve_states(
+        line,
+        library,
+        &out.states,
+        &sections,
+        jumpers,
+        budget,
+        &done,
+    )?;
+    out.failed = solved.failed;
+    out.shapes = solved.shapes;
+    out.jumpers = solved.jumpers;
+    Ok(out)
+}
+
 /// The notes of the jumpers with a second stable shape in still air
-/// ([`crate::positions::other_still_notes`]): reached when the still air
-/// after a wind from a side of the same case has it.
+/// ([`crate::positions::other_still_notes`]): open when found in a windy
+/// case whose still air after a wind from a side does not have it.
 pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec<String> {
     let mut others: Vec<(String, f64, bool)> = Vec::new();
     for (k, s) in states.iter().enumerate() {
@@ -154,12 +280,13 @@ pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec
                         })
                     })
             });
+            let open = s.full > 0.0 && !reached;
             match others.iter_mut().find(|x| &x.0 == id) {
                 Some(x) => {
                     x.1 = x.1.max(*apart);
-                    x.2 &= reached;
+                    x.2 |= open;
                 }
-                None => others.push((id.clone(), *apart, reached)),
+                None => others.push((id.clone(), *apart, open)),
             }
         }
     }
@@ -260,7 +387,11 @@ pub fn run_zone_check(
         steps.push(Step::Ground);
     }
     progress.plan(&steps, groups.len());
-    let base = line;
+    let base_line = line;
+    // The states of every calculation: those given, then each one's second
+    // pass (2026-12-14).
+    let base = states.len();
+    let mut all_states = states.clone();
     let mut merged: Option<Merged> = None;
     for (k, calc) in groups.iter().copied().enumerate() {
         progress.calculation(k);
@@ -273,9 +404,9 @@ pub fn run_zone_check(
         };
         let own_line;
         let line: &Line = match calc {
-            None => base,
+            None => base_line,
             Some(_) => {
-                own_line = crate::calculation::line_for(base, calc).into_owned();
+                own_line = crate::calculation::line_for(base_line, calc).into_owned();
                 &own_line
             }
         };
@@ -305,15 +436,46 @@ pub fn run_zone_check(
             if !cases.is_empty() {
                 progress.begin(Step::Arcs, cases.len() as u64);
             }
-            let (arcs, arc_notes) = crate::zone_arc::zone_arcs_with(
+            let (arcs, arc_notes, unheld) = crate::zone_arc::zone_arcs_with(
                 line,
                 &solved.shapes,
                 &solved.jumpers,
                 &cases,
                 margins,
+                true,
                 budget,
                 &|| progress.add(1),
             )?;
+            // The spans the band does not hold: their wind steps, a second
+            // solve pass of their sections alone (2026-12-14).
+            let mut solved = solved;
+            let extra = lifted_steps(line, library, &states, &cases, &unheld, &[], false, budget)?
+                .trimmed();
+            // Both still-air shapes of a jumper checked as positions
+            // (2026-12-14): the other ones in states of their own.
+            let other = crate::zone::other_shape_states(&states, &solved);
+            let mut states = states.clone();
+            for (state, jumpers) in other {
+                states.push(state);
+                solved.shapes.push(Vec::new());
+                solved.jumpers.push(jumpers);
+                solved.fell.push(Vec::new());
+                solved.other_still.push(Vec::new());
+                solved.jumps.push(Vec::new());
+            }
+            for (state, shapes) in extra.states.into_iter().zip(extra.shapes) {
+                states.push(state);
+                solved.shapes.push(shapes);
+                solved.jumpers.push(Vec::new());
+                solved.fell.push(Vec::new());
+                solved.other_still.push(Vec::new());
+                solved.jumps.push(Vec::new());
+            }
+            for f in extra.failed {
+                if !solved.failed.contains(&f) {
+                    solved.failed.push(f);
+                }
+            }
             // Points around the wires at every wind position, within reach.
             let reach = match zone.search {
                 Some(d) => d,
@@ -337,6 +499,8 @@ pub fn run_zone_check(
                 .iter()
                 .flatten()
                 .flat_map(|s| &s.spans)
+                // (The second pass's other spans: none.)
+                .filter(|s| !s.points.is_empty())
                 .map(|s| s.points.iter().map(|p| [p[0], p[1]]).collect())
                 .chain(
                     solved
@@ -409,7 +573,7 @@ pub fn run_zone_check(
                 let below: Vec<(f64, &Vec<String>, bool)> = states
                     .iter()
                     .zip(&solved.fell)
-                    .filter(|(s, _)| s.name == name && s.top().is_some())
+                    .filter(|(s, _)| s.name == name && s.top().is_some() && !s.lifted_only)
                     .map(|(s, f)| (s.pressure, f, s.fallen_only()))
                     .collect();
                 let (held, open) = crate::positions::falling_covers(&snaps, &below);
@@ -457,9 +621,24 @@ pub fn run_zone_check(
                 solving,
                 checking,
                 (cuts, started.elapsed()),
+                states[base..].to_vec(),
             ))
         })()?;
-        let (report, solved, arc_spans, cases, solving, checking, cut) = one;
+        let (mut report, solved, arc_spans, cases, solving, checking, mut cut, extra) = one;
+        // The second pass's states after those of the calculations before
+        // (each calculation's own; their findings renumbered).
+        let shift = all_states.len() - base;
+        if shift > 0 {
+            let renumber = |f: &mut crate::zone::ZoneFinding| {
+                if f.state >= base {
+                    f.state += shift;
+                }
+            };
+            report.findings.iter_mut().for_each(renumber);
+            report.lowest.iter_mut().flatten().for_each(renumber);
+            cut.0.iter_mut().for_each(|c| renumber(&mut c.finding));
+        }
+        all_states.extend(extra);
         let failed = solved.failed;
         merged = Some(match merged {
             None => (report, failed, arc_spans, cases, solving, checking, cut),
@@ -507,7 +686,7 @@ pub fn run_zone_check(
         .collect();
     Ok(ZoneCheckResult {
         rules,
-        states,
+        states: all_states,
         arc_spans,
         band_margin: arc,
         arcs: cases,
@@ -681,4 +860,132 @@ pub fn line_voltages(line: &Line) -> Vec<f64> {
     v.sort_by(f64::total_cmp);
     v.dedup();
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::WindSteps;
+    use crate::zone::wind_states;
+
+    /// The second solve pass (2026-12-14): a span the band does not hold is
+    /// solved every 10 Pa from both sides, its section alone, the other
+    /// spans without points — each step's wire bit for bit that of a run
+    /// stepped by 10 Pa; nothing without such a span.
+    #[test]
+    fn the_spans_the_band_does_not_hold_are_solved_at_their_steps() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let cases = ohl_weather::WeatherCases::load(
+            &root.join("examples/synthetic-line/weather-cases.ohlwc"),
+        )
+        .unwrap()
+        .select(&["high wind".into()], &[])
+        .unwrap();
+        let arc = WindSteps {
+            arc: true,
+            ..Default::default()
+        };
+        let states = wind_states(&cases, |_| true, &arc);
+        let banded = arc_cases(&states);
+        let none = lifted_steps(
+            &line,
+            &library,
+            &states,
+            &banded,
+            &[],
+            &[],
+            false,
+            &Budget::new(),
+        )
+        .unwrap();
+        assert!(none.states.is_empty() && none.shapes.is_empty());
+        let unheld = vec![(0, "S2".to_owned(), 1)];
+        let extra = lifted_steps(
+            &line,
+            &library,
+            &states,
+            &banded,
+            &unheld,
+            &[],
+            false,
+            &Budget::new(),
+        )
+        .unwrap()
+        .trimmed();
+        // 10 … 590 Pa from both sides.
+        assert_eq!(extra.states.len(), 2 * 59);
+        assert!(extra.failed.is_empty(), "{:?}", extra.failed);
+        let stepped = WindSteps {
+            stepped: true,
+            step: 10.0,
+            ..Default::default()
+        };
+        let steps = wind_states(&cases, |_| true, &stepped);
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        let all = solve_states(&line, &library, &steps, &[], false, &Budget::new(), &done).unwrap();
+        for (s, shapes) in extra.states.iter().zip(&extra.shapes) {
+            assert!(s.lifted_only && !s.band_only && s.side.is_some());
+            assert!(s.pressure > 0.0 && s.pressure < s.full);
+            assert_eq!(shapes.len(), 1);
+            assert_eq!(shapes[0].section, "S2");
+            for (k, span) in shapes[0].spans.iter().enumerate() {
+                assert_eq!(span.points.is_empty(), k != 1);
+            }
+            let twin = steps
+                .iter()
+                .position(|t| t.side == s.side && t.pressure == s.pressure)
+                .expect("a step");
+            let whole = all.shapes[twin].iter().find(|x| x.section == "S2").unwrap();
+            assert!(whole.spans[1].points == shapes[0].spans[1].points);
+        }
+    }
+
+    /// A jumper's second stable shape in still air (2026-12-14): a state of
+    /// its own after the still air of its case, holding that shape alone
+    /// (no sections), named in the findings; none without such a jumper.
+    #[test]
+    fn a_jumper_s_other_still_shape_is_a_state_of_its_own() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let line =
+            Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let cases = ohl_weather::WeatherCases::load(
+            &root.join("examples/synthetic-line/weather-cases.ohlwc"),
+        )
+        .unwrap()
+        .select(&["high wind".into(), "everyday".into()], &[])
+        .unwrap();
+        let arc = WindSteps {
+            arc: true,
+            ..Default::default()
+        };
+        let states = wind_states(&cases, |_| true, &arc);
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        let mut solved =
+            solve_states(&line, &library, &states, &[], true, &Budget::new(), &done).unwrap();
+        assert!(crate::zone::other_shape_states(&states, &solved).is_empty());
+        // The everyday case's still air: its jumper given another shape.
+        let k = states
+            .iter()
+            .position(|s| s.name == "everyday" && s.side.is_none())
+            .unwrap();
+        let j = &mut solved.jumpers[k][0];
+        let other: Vec<[f64; 3]> = j.points.iter().map(|p| [p[0], p[1] + 2.0, p[2]]).collect();
+        j.other_still = Some(other.clone());
+        let added = crate::zone::other_shape_states(&states, &solved);
+        assert_eq!(added.len(), 1);
+        let (s, jumpers) = &added[0];
+        assert!(s.other_shapes && s.side.is_none() && s.pressure == 0.0);
+        assert_eq!(s.describe(), "everyday, the jumpers' other stable shape");
+        assert_eq!(jumpers.len(), 1);
+        assert_eq!(jumpers[0].points, other);
+        assert_eq!(jumpers[0].other_still, None);
+        // Not a still air of the swing arc's.
+        let mut all = states.clone();
+        all.push(s.clone());
+        assert_eq!(arc_cases(&all), arc_cases(&states));
+    }
 }

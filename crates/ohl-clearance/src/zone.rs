@@ -30,7 +30,7 @@
 //!
 //! The whole check, as the windows and `ohl zones` run it: [`run_zone_check`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -534,6 +534,15 @@ pub struct WindState {
     /// Solved for the swing band only (one of its levels, 2026-11-16:
     /// [`crate::positions::BandLevels::at`]), not checked itself.
     pub band_only: bool,
+    /// The jumpers' second stable shapes in still air alone (2026-12-14,
+    /// [`other_shape_states`]: the case's still air, each jumper with
+    /// another stable shape in it checked in that shape too), no sections;
+    /// added after the solve.
+    pub other_shapes: bool,
+    /// A wind step solved for the spans the swing band does not hold alone
+    /// (2026-12-14, the second solve pass of [`run_zone_check`]): its
+    /// sections hold those spans only, no jumpers.
+    pub lifted_only: bool,
 }
 
 impl WindState {
@@ -557,6 +566,13 @@ impl WindState {
     /// "high wind, 300 of 600 Pa from the left", "everyday"; a wind at an
     /// angle: "storm, 300 of 600 Pa from 45°".
     pub fn describe(&self) -> String {
+        if self.other_shapes {
+            return if self.full > 0.0 {
+                format!("{}, no wind, the jumpers' other stable shape", self.name)
+            } else {
+                format!("{}, the jumpers' other stable shape", self.name)
+            };
+        }
         if self.fallen_only() {
             return format!(
                 "{}, still air after {:.0} Pa {} (jumpers' other shapes)",
@@ -655,11 +671,62 @@ pub fn wind_states(
                     full,
                     side,
                     band_only,
+                    other_shapes: false,
+                    lifted_only: false,
                 });
             }
         }
     }
     out
+}
+
+/// The still air of each case once more, for the jumpers' second stable
+/// shapes alone (2026-12-14, [`WindState::other_shapes`];
+/// [`JumperShape::other_still_shape`]): one per still-air state of
+/// `states` (as `solved` gives them, [`solve_states`]) in which a jumper
+/// has another stable shape, with those shapes — both still-air shapes of
+/// a jumper checked as positions, the findings naming the shape. Nothing
+/// solved; none without such a jumper.
+pub fn other_shape_states(
+    states: &[WindState],
+    solved: &Solved,
+) -> Vec<(WindState, Vec<JumperShape>)> {
+    other_shapes_with_still(states, &solved.jumpers)
+        .into_iter()
+        .map(|(_, s, j)| (s, j))
+        .collect()
+}
+
+/// [`other_shape_states`] of the jumpers solved in each state (`jumpers`,
+/// per state), each with the index in `states` of the still air it comes
+/// from (for its spans: the Wire clearances window, 2026-12-14).
+pub fn other_shapes_with_still(
+    states: &[WindState],
+    jumpers: &[Vec<JumperShape>],
+) -> Vec<(usize, WindState, Vec<JumperShape>)> {
+    states
+        .iter()
+        .zip(jumpers)
+        .enumerate()
+        .filter(|(_, (s, _))| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
+        .filter_map(|(k, (s, jumpers))| {
+            let other: Vec<JumperShape> = jumpers
+                .iter()
+                .filter_map(JumperShape::other_still_shape)
+                .collect();
+            (!other.is_empty()).then(|| {
+                (
+                    k,
+                    WindState {
+                        other_shapes: true,
+                        band_only: false,
+                        ..s.clone()
+                    },
+                    other,
+                )
+            })
+        })
+        .collect()
 }
 
 /// Puts the wind of `c` from `side` of `sides` and gives the side the
@@ -902,6 +969,8 @@ pub fn solve_states(
     }
     let mut out = Solved::default();
     let results = results.into_inner().expect("not poisoned");
+    // The sections and jumpers said failed (once each, by id).
+    let mut said: HashSet<String> = HashSet::new();
     for (state, &u) in states.iter().zip(&of_state) {
         let (r, jr) = results[u].clone().unwrap_or_default();
         let fallen_only = state.fallen_only();
@@ -913,7 +982,7 @@ pub fn solve_states(
                 Err(_) if fallen_only => {}
                 Err(e) => {
                     let id = format!("jumper {}", jumper.id);
-                    if !out.failed.iter().any(|f| f.starts_with(&id)) {
+                    if said.insert(id.clone()) {
                         out.failed.push(format!("{id} ({}): {e}", state.describe()));
                     }
                 }
@@ -939,7 +1008,7 @@ pub fn solve_states(
             match r {
                 Ok(s) => shapes.push(s),
                 Err(e) => {
-                    if !out.failed.iter().any(|f| f.starts_with(&section.id)) {
+                    if said.insert(section.id.clone()) {
                         out.failed
                             .push(format!("{} ({}): {e}", section.id, state.describe()));
                     }
@@ -995,10 +1064,9 @@ fn swaps_between_levels(
         }
         // Neighbouring solved pressures whose jumper shapes do not lead to
         // each other.
-        let still = of
-            .iter()
-            .copied()
-            .find(|&k| states[k].side.is_none() && states[k].pressure == 0.0);
+        let still = of.iter().copied().find(|&k| {
+            states[k].side.is_none() && states[k].pressure == 0.0 && !states[k].other_shapes
+        });
         let mut pairs: Vec<(WindSide, usize, usize)> = Vec::new();
         for side in [WindSide::Right, WindSide::Left] {
             let mut at: Vec<(f64, usize)> = of
@@ -1148,6 +1216,7 @@ impl ZoneFinding {
         match (self.arc, s.side) {
             (Some(a), _) => format!("arc {}", arc_angle(a)),
             (None, Some(_)) => format!("{:.0} Pa {}", s.pressure, s.from()),
+            (None, None) if s.other_shapes => "no wind, other shape".into(),
             (None, None) => "no wind".into(),
         }
     }
@@ -2064,6 +2133,39 @@ mod tests {
             Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json")).unwrap();
         let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
         (line, library)
+    }
+
+    /// The sections that fail are said once each, by their id (2026-12-14):
+    /// a section whose id begins another's ("S1", "S10") is said too —
+    /// until then a failed "S10" hid a failed "S1" (its id searched as the
+    /// beginning of the words said).
+    #[test]
+    fn every_failed_section_is_said_once() {
+        let (mut line, library) = example();
+        let mut s10 = line.sections[0].clone();
+        s10.id = "S10".into();
+        for s in [&mut s10, &mut line.sections[0]] {
+            s.cable = "no such wire".into();
+        }
+        line.sections.insert(0, s10);
+        let states = wind_states(
+            &[
+                WeatherCase::still("still", Temperature::from_celsius(15.0)),
+                windy(300.0),
+            ],
+            |_| true,
+            &Default::default(),
+        );
+        assert!(states.len() > 1);
+        let done = AtomicUsize::new(0);
+        let solved =
+            solve_states(&line, &library, &states, &[], false, &Budget::new(), &done).unwrap();
+        let ids: Vec<&str> = solved
+            .failed
+            .iter()
+            .map(|f| f.split(' ').next().unwrap())
+            .collect();
+        assert_eq!(ids, ["S10", "S1"], "{:?}", solved.failed);
     }
 
     /// A windy case: 15 °C, `pa` Pa.

@@ -66,6 +66,18 @@ swings to the side. The window checks the wire in:
   wire solved at pressures between, at least one every 200 Pa) — widened
   by the **band margin** (0.15 m). Three solves per windy case and one
   per band level and side.
+  A span the wind pulls to or above the line between its clamps (a steep
+  span with the wind along it), or one without a band, is checked at its
+  wind steps too — every 10 Pa from each side, its sections alone solved
+  once more after the bands (2026-12-14; the results say how many, and
+  the findings there read "… of … Pa from …"); a case without such a span
+  costs nothing more.
+- a jumper with **two stable shapes in still air** (a loop that can lie
+  to either side) is checked in both (2026-12-14): a finding in the other
+  one reads "no wind, the jumpers' other stable shape". In the wind it is
+  solved from the shape hung from its clamps; where no falling wind
+  reaches the other shape the results say NOT ON THE SAFE SIDE (check its
+  shape on site).
 - the **wind steps** (off by default): still air and every pressure from
   0 up to the case's, in steps (50 Pa), each solved exactly. One solve per
   step and side.
@@ -386,11 +398,15 @@ Not on the safe side, and said in the results each time it applies:
   band without a margin …*, and the window says it under the setting.
   Enter a jumper band margin for your jumpers or tick the wind steps.
 - **A jumper with a second stable shape in still air** (a loop that can
-  lie to either side): only the shape it takes hung from its clamps is
-  checked. The results name it and how far apart the two shapes are, *NOT
-  ON THE SAFE SIDE* unless the still air after a wind from a side is that
-  shape (then checked with the band, and said so). Check the jumper's
-  shape on site.
+  lie to either side), in the wind: both shapes are checked in still air
+  (since 2026-12-14), but every wind position is solved from the shape it
+  takes hung from its clamps. What is left out: its positions in the wind
+  when it hangs in the other shape; why it can be unsafe: blown from
+  there the loop can swing elsewhere than its band holds, nearer a target
+  than shown; what makes it safe: its shape seen on site, or the still air
+  after a wind from a side being that shape (then checked with the band,
+  and said so). The results name it and how far apart the two shapes are,
+  *NOT ON THE SAFE SIDE* where no falling wind reaches the other shape.
 - **A jumper that snapped over to another shape as the wind rose**, where
   its shape as the wind falls again is not held (a solve below the snap
   without it): said per case. With the swing arc or the wind steps each

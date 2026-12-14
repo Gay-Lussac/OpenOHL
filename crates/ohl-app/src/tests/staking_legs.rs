@@ -165,9 +165,14 @@ fn the_extension_chosen_is_applied_as_one_edit() {
         .query_by_label_contains("Run the structure checks again")
         .unwrap();
     // Run again: T4 kept as placed with its legs; the button then has
-    // nothing to apply.
+    // nothing to apply. Waits for the new answer (the one before is
+    // there while the run is under way: not taken for it).
+    let seen = harness.state_mut().ready().unwrap().staking.answers();
     run_in(&harness, "Staking table").click();
-    run_until(&mut harness, done);
+    run_until(&mut harness, |a: &mut App| {
+        let r = a.ready().unwrap();
+        r.staking.answers() > seen && !r.staking.running()
+    });
     // The table's columns settle over a few frames (a column grown).
     harness.run_steps(8);
     {

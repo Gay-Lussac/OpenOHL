@@ -83,7 +83,7 @@ pub struct ArcCase {
 pub fn arc_cases(states: &[WindState]) -> Vec<ArcCase> {
     let mut out = Vec::new();
     for (k, s) in states.iter().enumerate() {
-        if !(s.full > 0.0 && s.side.is_none() && s.pressure == 0.0) {
+        if !(s.full > 0.0 && s.side.is_none() && s.pressure == 0.0 && !s.other_shapes) {
             continue;
         }
         let find = |side: WindSide| {
@@ -149,32 +149,50 @@ pub fn zone_arcs(
     cases: &[ArcCase],
     margins: crate::positions::BandMargins,
 ) -> (Vec<ZoneArc>, Vec<String>) {
-    zone_arcs_with(
+    let (arcs, notes, _) = zone_arcs_with(
         line,
         shapes,
         jumpers,
         cases,
         margins,
+        false,
         &ohl_core::budget::Budget::new(),
         &|| {},
     )
-    .expect("no limit")
+    .expect("no limit");
+    (arcs, notes)
 }
 
+/// A span the swing band does not hold in a case (2026-12-14): its case
+/// ([`ArcCase`], index), section and span.
+pub type Unheld = (usize, String, usize);
+
+/// The swing arcs made, what could not be made, and the spans the band
+/// does not hold ([`zone_arcs_with`]).
+pub type ZoneArcs = (Vec<ZoneArc>, Vec<String>, Vec<Unheld>);
+
 /// [`zone_arcs`] within `budget` (looked at for each span), calling
-/// `tick()` after each case.
+/// `tick()` after each case; also the spans the band does not hold in a
+/// case whose wind is not stepped — the wind lifts them to or above their
+/// chord ([`SwingArc::above_axis`]), or they have no band — for a second
+/// solve pass at their wind steps (2026-12-14). With `steps_after` the
+/// notes say they are checked there (else, those the wind lifts, not on
+/// the safe side).
+#[allow(clippy::too_many_arguments)]
 pub fn zone_arcs_with(
     line: &Line,
     shapes: &[Vec<SectionShape>],
     jumpers: &[Vec<JumperShape>],
     cases: &[ArcCase],
     margins: crate::positions::BandMargins,
+    steps_after: bool,
     budget: &ohl_core::budget::Budget,
     tick: &dyn Fn(),
-) -> Result<(Vec<ZoneArc>, Vec<String>), String> {
+) -> Result<ZoneArcs, String> {
     let run = budget.start();
     let mut out = Vec::new();
     let mut notes = Vec::new();
+    let mut unheld: Vec<Unheld> = Vec::new();
     for (c, case) in cases.iter().enumerate() {
         let wires = |k: Option<usize>| {
             k.map(|k| {
@@ -207,6 +225,9 @@ pub fn zone_arcs_with(
                     jumpers_out += 1;
                 } else {
                     left_out += 1;
+                    if !case.stepped {
+                        unheld.push((c, w.section.clone(), w.span));
+                    }
                 }
             };
             let pick = |list: &Option<Vec<Wire>>| -> Option<Option<Wire>> {
@@ -251,6 +272,9 @@ pub fn zone_arcs_with(
                 Some(arc) => {
                     if !jumper && arc.above_axis() {
                         lifted += 1;
+                        if !case.stepped {
+                            unheld.push((c, w.section.clone(), w.span));
+                        }
                     }
                     let radius = arc.extent().0;
                     out.push(ZoneArc {
@@ -267,12 +291,24 @@ pub fn zone_arcs_with(
         if left_out > 0 {
             notes.push(format!(
                 "\"{}\": {left_out} spans without a swing arc (a wire not solved, or not running \
-                 steadily along its span)",
-                case.name
+                 steadily along its span){}",
+                case.name,
+                if steps_after && !case.stepped {
+                    ": checked at their wind steps (every 10 Pa) instead"
+                } else {
+                    ""
+                }
             ));
         }
         if lifted > 0 {
-            notes.push(if case.stepped {
+            notes.push(if steps_after && !case.stepped {
+                format!(
+                    "\"{}\": {lifted} spans whose wire the wind pulls to or above the line between \
+                     its clamps: the swing band does not hold such a wire between its levels; \
+                     checked at their wind steps too (every 10 Pa, solved for them alone)",
+                    case.name
+                )
+            } else if case.stepped {
                 format!(
                     "\"{}\": {lifted} spans whose wire the wind pulls to or above the line between \
                      its clamps: the swing band does not hold such a wire between its \
@@ -299,7 +335,7 @@ pub fn zone_arcs_with(
         }
         tick();
     }
-    Ok((out, notes))
+    Ok((out, notes, unheld))
 }
 
 /// The wires of a rule's check among `arcs`: (arc index) of those the rule

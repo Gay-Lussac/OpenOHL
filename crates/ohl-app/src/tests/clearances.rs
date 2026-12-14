@@ -452,6 +452,175 @@ fn wire_clearances_on_the_swing_arc() {
     }
 }
 
+/// A jumper's other stable shape in still air (O43, 2026-12-14) is a
+/// position of its own in the Wire clearances window: checked for that
+/// jumper alone ("…, the jumpers' other stable shape"), every other wire
+/// there a target; nothing more without one. The example's jumpers have
+/// one shape: an invented other shape, 3 m lower.
+#[test]
+fn wire_clearances_check_a_jumper_s_other_still_shape() {
+    let m = synthetic();
+    assert_eq!(m.cases[0].case.wind_pressure.si(), 0.0, "still air first");
+    let rules = ohl_clearance::RuleSet::ground(100.0).rules;
+    let plain = crate::clearance::run(&clearance_input(&m, rules.clone())).unwrap();
+    let mut jumpers = m.cases[0].jumpers.clone();
+    assert!(!jumpers.is_empty(), "jumpers in the example");
+    let id = jumpers[0].jumper.clone();
+    jumpers[0].other_still = Some(
+        jumpers[0]
+            .points
+            .iter()
+            .map(|p| [p[0], p[1], p[2] - 3.0])
+            .collect(),
+    );
+    let with = crate::clearance::run(&crate::clearance::Input {
+        solved: Some(vec![(m.cases[0].shapes.clone(), jumpers)]),
+        ..clearance_input(&m, rules)
+    })
+    .unwrap();
+    assert_eq!(with.states.len(), plain.states.len() + 1);
+    let other = plain.states.len();
+    assert!(with.states[other].other_shapes);
+    let jumper = Selection::Jumper(id.clone());
+    for f in with.findings.iter().filter(|f| f.state == other) {
+        assert_eq!(f.wire, jumper, "{}", f.case);
+        assert!(
+            f.case.contains("the jumpers' other stable shape"),
+            "{}",
+            f.case
+        );
+    }
+    for f in &with.findings {
+        let p = plain
+            .findings
+            .iter()
+            .find(|g| g.rule == f.rule && g.wire == f.wire && g.other == f.other)
+            .unwrap();
+        if f.wire == jumper {
+            // 3 m lower: governs, below the other shape's by about 3 m.
+            assert_eq!(f.state, other);
+            assert!(
+                (p.distance - f.distance - 3.0).abs() < 0.5,
+                "{} {}",
+                p.distance,
+                f.distance
+            );
+            assert_eq!(f.positions, p.positions + 1);
+        } else {
+            assert_eq!(f.distance.to_bits(), p.distance.to_bits());
+            assert_eq!((f.state, f.positions), (p.state, p.positions));
+        }
+    }
+}
+
+/// The spans the swing band does not hold (O43, 2026-12-14; the wind
+/// lifts them to or above their chord, or they have no band) in the Wire
+/// clearances window: checked at their wind steps, every 10 Pa from each
+/// side — their sections and those within the rules' reach solved there
+/// (with their jumpers: the rule between the wires takes them), the
+/// others targets: to the ground at the same positions and distance as a
+/// run stepped by 10 Pa, between two spans never above it, never above
+/// the run without the steps, every finding there one of theirs. No such span: nothing more solved. (No
+/// example span is lifted: S2's second span taken as one, by the
+/// check's test list of such spans.)
+#[test]
+fn wire_clearances_check_the_spans_the_band_does_not_hold_at_their_steps() {
+    let m = synthetic();
+    let windy: Vec<ohl_weather::WeatherCase> = m
+        .cases
+        .iter()
+        .map(|c| c.case.clone())
+        .filter(|c| c.name == "high wind")
+        .collect();
+    assert_eq!(windy.len(), 1);
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"Ground\"\ntarget = \"ground\"\nvertical = 100\nwires = \"sections\"\n\n\
+         [[rule]]\nname = \"Phases\"\ntarget = \"same_line\"\nradial = 30\nwires = \"both\"\n",
+    )
+    .unwrap()
+    .rules;
+    let arc = ohl_clearance::rules::WindSteps {
+        arc: true,
+        ..Default::default()
+    };
+    let run = |wind: &ohl_clearance::rules::WindSteps| {
+        crate::clearance::run(&crate::clearance::Input {
+            states: ohl_clearance::zone::wind_states(&windy, |_| true, wind),
+            solved: None,
+            arc: wind.arc.then(|| wind.margins()),
+            ..clearance_input(&m, rules.clone())
+        })
+        .unwrap()
+    };
+    let plain = run(&arc);
+    assert!(plain.states.iter().all(|s| !s.lifted_only));
+    crate::clearance::UNHELD.with(|u| *u.borrow_mut() = vec![(0, "S2".to_owned(), 1)]);
+    let with = run(&arc);
+    crate::clearance::UNHELD.with(|u| u.borrow_mut().clear());
+    let n = plain.states.len();
+    // 10 … 590 Pa from both sides.
+    assert_eq!(with.states.len(), n + 2 * 59);
+    assert!(with.states[n..].iter().all(|s| s.lifted_only));
+    let span = Selection::Span {
+        section: "S2".into(),
+        span: 1,
+    };
+    let steps: Vec<&crate::clearance::Finding> =
+        with.findings.iter().filter(|f| f.state >= n).collect();
+    assert!(!steps.is_empty());
+    for f in &steps {
+        assert!(f.wire == span || f.other.as_ref() == Some(&span), "{f:?}");
+    }
+    let stepped = run(&ohl_clearance::rules::WindSteps {
+        stepped: true,
+        step: 10.0,
+        ..Default::default()
+    });
+    let find = |r: &crate::clearance::Report, f: &crate::clearance::Finding| {
+        r.findings
+            .iter()
+            .find(|g| g.rule == f.rule && g.wire == f.wire && g.other == f.other)
+            .cloned()
+    };
+    let mut pairs = 0;
+    for f in with
+        .findings
+        .iter()
+        .filter(|f| f.wire == span || f.other.as_ref() == Some(&span))
+    {
+        let p = find(&plain, f).unwrap();
+        assert!(f.distance <= p.distance, "{} {}", f.distance, p.distance);
+        let s = find(&stepped, f).unwrap();
+        if f.rule == "Ground" {
+            // The same positions (still air, the blowouts, the steps).
+            assert_eq!(f.distance.to_bits(), s.distance.to_bits());
+            assert_eq!(f.positions, s.positions);
+            assert_eq!(f.positions, p.positions + 2 * 59);
+        } else if matches!(f.other, Some(Selection::Span { .. })) {
+            // Between two spans: the steps' as the stepped run's (and the
+            // swing arc's, the blowouts').
+            assert!(
+                f.distance <= s.distance + 1e-9,
+                "{} {}",
+                f.distance,
+                s.distance
+            );
+            pairs += 1;
+        }
+    }
+    assert!(pairs > 0);
+    // Every other wire's finding as without.
+    for f in with
+        .findings
+        .iter()
+        .filter(|f| f.wire != span && f.other.as_ref() != Some(&span))
+    {
+        let p = find(&plain, f).unwrap();
+        assert_eq!(f.distance.to_bits(), p.distance.to_bits());
+        assert_eq!((f.state, f.positions), (p.state, p.positions));
+    }
+}
+
 /// The Clearances window finds the example rules next to the model; checks run
 /// on demand (Checks › Run checks), not at start; the violations are drawn.
 #[test]
