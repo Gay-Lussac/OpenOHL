@@ -530,9 +530,25 @@ pub(super) fn remove(line: &mut Line, removed: &[Removed]) {
                 .collect::<Vec<_>>()
         })
         .collect();
-    line.sections.retain(|s| !sections.contains(s.id.as_str()));
     let spared: BTreeSet<String> = pieces.iter().map(|p| p.id.clone()).collect();
-    line.sections.extend(pieces);
+    // The first piece under the section's id in its place, the others
+    // (new) at the end of the sections (the project's order kept,
+    // decided 2026-12-13).
+    let mut pieces: Vec<Option<ohl_line::Section>> = pieces.into_iter().map(Some).collect();
+    let old = std::mem::take(&mut line.sections);
+    line.sections = old
+        .into_iter()
+        .filter_map(|s| {
+            if !sections.contains(s.id.as_str()) {
+                return Some(s);
+            }
+            pieces
+                .iter_mut()
+                .find(|p| p.as_ref().is_some_and(|p| p.id == s.id))
+                .and_then(Option::take)
+        })
+        .collect();
+    line.sections.extend(pieces.into_iter().flatten());
     line.jumpers.retain(|j| !jumpers.contains(j.id.as_str()));
     // Spacers on what is gone (a spared piece's only where both ends'
     // span points are still on it).

@@ -208,7 +208,9 @@ It is a [project line](project-lines.md) of its own (only what it changes
 is kept) and a branch over that working set: an edit that would change
 another route's own objects is refused, a tower shared with another route
 may be changed (the other route is then **reached**: its main gets the
-change too when the branch is merged).
+change too when the branch is merged). Another route's object only moved
+in the line's order (a whole line replaced in another order) is not
+changed: not refused, and the route not reached (2026-12-14).
 
 ```bash
 ohl project route-branch example.ohl new works-a --route main --user tester  # from the mains now
@@ -240,7 +242,12 @@ desktop app's Project lines window), commit, then:
   same structures; elsewhere they are two objects and no overlap
   (2026-12-12; an object without a place, a spacer for one, is told).
   Overlaps are told, never blocking: whoever merges second brings in and
-  settles.
+  settles. An object only **moved in its list** — the same object at
+  another place in the line's order, as when a whole line is replaced
+  in another order — is no change (2026-12-14): it is not listed, does
+  not make its route changed or reached and is no overlap. (An import
+  keeps the project's order anyway, new objects at the end:
+  [Import and export](import-export.md#the-order-of-the-objects).)
 - **merge** (from the main line, its changes committed) merges the branch
   into the mains three-way, route by route — base: the branch's start on
   the route, ours: the route's main now, theirs: the branch — and writes
@@ -314,7 +321,8 @@ ohl project branch-summary example.ohl works-a --impact --temperature 40
   names the sections that named the old one and name the new one, if any
   (a rule of the page, not of the file). An object only joining or leaving a route (an alignment
   moved near it) is not counted as changed; the route is (merge groups,
-  routes reached).
+  routes reached). An object only moved in the line's order (its value
+  the same) is not counted at all, nor its route (2026-12-14).
 - **Wires and loads**: the sections whose wire changes (changed, or
   through a structure changed) and the structures whose loads change (on
   those sections, changed themselves, or in a changed structure group).

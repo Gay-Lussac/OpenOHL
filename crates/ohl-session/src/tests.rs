@@ -1899,6 +1899,69 @@ fn relabelling_a_point_takes_what_names_it() {
     assert_eq!(ja(&s, "JA").points[0].label, "K");
 }
 
+/// The places of objects given in a new order: their own where the order
+/// allows (gaps of deleted objects kept, new ones at the end), others in
+/// between; always strictly increasing and never below 0, and, with room
+/// between the places, every place of the longest run in order kept
+/// (random lists).
+#[test]
+fn places_are_kept_where_the_order_allows() {
+    let cases: [(&[Option<i64>], &[i64]); 10] = [
+        (&[Some(0), Some(1), Some(2)], &[0, 1, 2]),
+        // One deleted: the gap stays.
+        (&[Some(0), Some(2), Some(3)], &[0, 2, 3]),
+        // New ones at the end of their kind.
+        (&[Some(0), Some(2), None, None], &[0, 2, 3, 4]),
+        // A new one in a gap.
+        (&[Some(0), None, Some(5)], &[0, 1, 5]),
+        // A new one with no room: the next kept one placed again.
+        (&[Some(0), None, Some(1), Some(5)], &[0, 1, 2, 5]),
+        // At the start, with room and without.
+        (&[None, Some(3), Some(4)], &[2, 3, 4]),
+        (&[None, Some(0), Some(1)], &[0, 1, 2]),
+        // The first moved to the end: only it placed again.
+        (&[Some(1), Some(2), Some(3), Some(0)], &[1, 2, 3, 4]),
+        // The last moved to the start.
+        (&[Some(3), Some(0), Some(1), Some(2)], &[0, 1, 2, 3]),
+        (&[], &[]),
+    ];
+    for (was, want) in cases {
+        assert_eq!(places_kept(was), want, "{was:?}");
+    }
+    let mut rng = crate::in_place_tests::Rng(0x5eed_0bd3);
+    for _ in 0..2000 {
+        let n = rng.below(9);
+        let mut free: Vec<i64> = (0..12).collect();
+        let was: Vec<Option<i64>> = (0..n)
+            .map(|_| {
+                (rng.below(4) > 0 && !free.is_empty()).then(|| free.remove(rng.below(free.len())))
+            })
+            .collect();
+        let got = places_kept(&was);
+        assert!(got.windows(2).all(|w| w[0] < w[1]), "{was:?} {got:?}");
+        assert!(got.iter().all(|p| *p >= 0), "{was:?} {got:?}");
+        // With room between every two places (as after deletions): the
+        // best, every place of the longest run in order kept.
+        let spaced: Vec<Option<i64>> = was.iter().map(|w| w.map(|p| 10 * p + 10)).collect();
+        let g = places_kept(&spaced);
+        let k = spaced
+            .iter()
+            .zip(&g)
+            .filter(|(w, g)| **w == Some(**g))
+            .count();
+        let mut tails: Vec<i64> = Vec::new();
+        for p in spaced.iter().flatten() {
+            let l = tails.partition_point(|t| t < p);
+            if l == tails.len() {
+                tails.push(*p);
+            } else {
+                tails[l] = *p;
+            }
+        }
+        assert_eq!(k, tails.len(), "{spaced:?} {g:?}");
+    }
+}
+
 /// Replacing the line keeps the replacing line's order; spacers are in
 /// the spatial index.
 #[test]

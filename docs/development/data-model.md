@@ -4482,7 +4482,14 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   `kind/name` for a library file; a system's or a circuit's own id,
   `group/NAME` for a structure group, `case/CASE` for a load case's own
   list, `SET@STRUCTURE` for a circuit start); `ord` its place among the objects of
-  its kind (the line file's order); `version` counts its changes (1 when
+  its kind (the line file's order: the objects sorted by it; an order
+  only, not a count — gaps where objects were deleted, never below 0;
+  since 2026-12-14 a whole line replaced (`replace_line`, an import)
+  keeps each object's `ord` where the new order allows,
+  `ohl_session::places_kept`: the longest run of objects already in
+  order keeps theirs, the others are placed between, new ones after the
+  last — so an object only after one deleted or before one added is not
+  written again); `version` counts its changes (1 when
   made) and lets undo see another user's change; `json` the object as in
   the line file; `gone` 0 an object, 1 a **tombstone** (an object of the
   line's base deleted on it: `json` `null`, `ord` and `version` 0), 2 a
@@ -4893,7 +4900,14 @@ its rows over the revision it starts from, nothing else) with a record in
   the moved base is then empty on that route. **What it changed** is read
   object by object since R3: an object only joining or leaving a route
   (its value the same at the bases and the head) is no change of it; the
-  route still counts as changed (its route revision changes).
+  route still counts as changed (its route revision changes). An object
+  only **moved in its list** (another `ord`, the same value hash:
+  `trees::same_value`) is no change at all since 2026-12-14: it neither
+  changes nor reaches its routes (`route_branch_work`, the merge groups,
+  the overlaps) and the page does not count it, nor do the rules of
+  shared towers refuse it on another route (`check_shared`, rule 0); the
+  route trees still hold its new place (a route revision is still made
+  for it, so that a revision is rebuilt to the bit).
 - **The page *What this branch changes*** (R3, `ohl_session::branch_page`)
   is kept in memory only (per session: the objects differing from the
   bases with their value hashes and routes, the overlap index); nothing

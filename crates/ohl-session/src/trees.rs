@@ -83,6 +83,15 @@ pub(crate) type Found = BTreeMap<(Kind, String), (i64, H)>;
 
 pub(crate) type Changed = BTreeMap<(Kind, String), (Option<(i64, H)>, Option<(i64, H)>)>;
 
+/// Whether an object's entries on two sides are the same value, its place
+/// among its kind aside (both absent, or both there with one value hash):
+/// a change of its place alone is no change of the object (decided
+/// 2026-12-13: the route coverage and the branch page ignore order-only
+/// changes).
+pub(crate) fn same_value(was: Option<(i64, H)>, now: Option<(i64, H)>) -> bool {
+    was.map(|(_, h)| h) == now.map(|(_, h)| h)
+}
+
 /// Hexadecimal ([`ohl_core::text::hex`], typed for a hash: it is passed
 /// as a function to maps of hashes).
 pub(crate) fn hex(h: &H) -> String {

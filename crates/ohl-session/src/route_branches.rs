@@ -18,7 +18,9 @@
 //!   (a stage), its state and the routes already merged.
 //! - **What it changed** is read from the route histories alone: on each
 //!   route, the branch head's route tree against the route's base (the
-//!   cost of what differs). The routes it changed but does not cover are
+//!   cost of what differs); an object whose place in its list alone moved
+//!   (its value the same) is no change (decided 2026-12-13: order-only
+//!   changes ignored). The routes it changed but does not cover are
 //!   the routes it **reaches** (through shared towers); routes are in one
 //!   **merge group** when an object it changed lies on both.
 //! - **Merged back** three-way per route (base: the branch's base on the
@@ -658,6 +660,9 @@ impl Session {
                 match (was, now) {
                     (None, Some(_)) => w.added.push(key),
                     (Some(_), None) => w.deleted.push(key),
+                    // Moved in its list only: no change of the object,
+                    // the route neither changed nor reached by it.
+                    _ if crate::trees::same_value(was, now) => {}
                     _ => w.changed.push(key),
                 }
             }
@@ -1283,7 +1288,9 @@ impl Session {
             match (was.get(&k), now.get(&k)) {
                 (None, Some(_)) => c.added.insert(k),
                 (Some(_), None) => c.deleted.insert(k),
-                (Some(x), Some(y)) if x != y => c.changed.insert(k),
+                // Its value, not its place in its list (an order-only
+                // change is none).
+                (Some(x), Some(y)) if x.1 != y.1 => c.changed.insert(k),
                 _ => false,
             };
         }

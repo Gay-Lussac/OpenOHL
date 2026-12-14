@@ -14537,7 +14537,14 @@ or three, L four or more. The phases, in order:
             a line keeps the order of the objects it keeps (new ones at
             the end), the route coverage and the branch page ignoring
             order-only changes (a core change of the line, the import and
-            the session's route coverage): not built.
+            the session's route coverage): **built 2026-12-14** (in
+            active development, not approved yet; [decision log](docs/development/decisions.md#2026-12-14-built-an-import-keeps-the-order-of-the-objects),
+            [user guide](docs/user-guide/import-export.md#the-order-of-the-objects)):
+            a whole line replaced keeps each object's place where the new
+            order allows (`places_kept`), an import into a line keeps the
+            project's order (new objects at the end of their list), and a
+            change of place alone neither changes nor reaches a route nor
+            is counted on the branch page.
       - [x] R4 Rights on branches (M): the branch scope and target, the
         cap, widening, approvals per route, audit, property tests, the
         security review's section. **Built 2026-12-11** (in active

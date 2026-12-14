@@ -368,9 +368,12 @@ fn import(
         .importer(format)
         .ok_or_else(|| format!("no importer {format}"))?;
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let line = i
+    let mut line = i
         .import(&data, Some(base), options)
         .map_err(|e| format!("{}: {e}", path.display()))?;
+    // The project's order kept, new objects at the end (decided
+    // 2026-12-13).
+    ohl_io::import_into::keep_order(base, &mut line);
     line.validate().map_err(|e| e.to_string())?;
     Ok(Box::new(line))
 }
