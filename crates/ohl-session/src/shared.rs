@@ -37,7 +37,8 @@
 //!
 //! 0. changing an object of a route outside the working set (creating,
 //!    changing or deleting it), or a structure all of whose routes are
-//!    outside;
+//!    outside (an object only moved in its list, its value the same, is
+//!    not changed: decided 2026-12-13);
 //! 1. deleting or renaming a structure the other routes' objects use;
 //! 2. removing or omitting a wire point a section or jumper of another
 //!    route ends on or passes through (a structure type or extension
@@ -1571,8 +1572,39 @@ impl Session {
         }
         // The other line objects changed (rules 0 and 6).
         if !in_part {
+            // Objects only moved in their lists (put again as they are at
+            // another place: a whole line replaced in another order): no
+            // change of them, nothing to check (decided 2026-12-13:
+            // order-only changes ignored). A put as it is without a place
+            // is checked as before.
+            let moved_only: BTreeSet<(Kind, String)> = prims
+                .iter()
+                .filter_map(|p| match p {
+                    Command::Put {
+                        kind,
+                        id,
+                        value,
+                        ord: Some(w),
+                    } => self
+                        .objects
+                        .get(&(*kind, id.clone()))
+                        .is_some_and(|o| o.ord != *w && *o.value == *value)
+                        .then(|| (*kind, id.clone())),
+                    _ => None,
+                })
+                .collect();
             for ((kind, id), value) in &after {
-                if of_kind(*kind).is_none() || *kind == Kind::Structure {
+                let unchanged = || {
+                    value.is_some_and(|v| {
+                        self.objects
+                            .get(&(*kind, id.clone()))
+                            .is_some_and(|o| *o.value == *v)
+                    })
+                };
+                if of_kind(*kind).is_none()
+                    || *kind == Kind::Structure
+                    || (moved_only.contains(&(*kind, id.clone())) && unchanged())
+                {
                     continue;
                 }
                 let before_r = ctx.routes_now(*kind, id);

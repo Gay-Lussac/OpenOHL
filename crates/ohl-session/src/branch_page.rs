@@ -12,7 +12,9 @@
 //!   of what differs, [`Session::route_branch_work`]) and, while some of
 //!   its work is not committed, its working state against its head. The
 //!   values before are read from the base route trees by hash; no state is
-//!   compared whole.
+//!   compared whole. An object whose place in its list alone moved (its
+//!   value the same) is no change, as for the route coverage (decided
+//!   2026-12-13).
 //! - **Kept current**: each command applied on the branch marks the
 //!   objects it changed (a cost of those objects); the page reads them
 //!   again when next asked (their routes, their values at the bases). The
@@ -67,6 +69,15 @@ struct KeyState {
     base: Option<(i64, H)>,
     now: Option<(i64, H)>,
     routes: BTreeSet<String>,
+}
+
+impl KeyState {
+    /// Whether the object differs from the bases: added, deleted or of
+    /// another value — not only moved in its list (decided 2026-12-13:
+    /// order-only changes are not counted).
+    fn changed(&self) -> bool {
+        !crate::trees::same_value(self.base, self.now)
+    }
 }
 
 /// What the page is made from, kept per branch between commands.
@@ -799,7 +810,7 @@ impl Session {
             }
             self.place(name, b, &mut core, &fresh, false)?;
         }
-        core.keys.retain(|_, s| s.base != s.now);
+        core.keys.retain(|_, s| s.changed());
         core.libraries.retain(|_, (x, y)| x != y);
         // Joining or leaving a route counted where the working state still
         // differs from the base on that route (not where the route was
@@ -959,7 +970,7 @@ impl Session {
                 }
             }
         }
-        core.keys.retain(|_, s| s.base != s.now);
+        core.keys.retain(|_, s| s.changed());
         Ok(())
     }
 

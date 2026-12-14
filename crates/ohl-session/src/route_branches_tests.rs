@@ -438,3 +438,79 @@ fn a_branch_deleted_goes_with_its_record_unless_a_stage_is_made_from_it() {
     s.create_route_branch("ana", "w", &routes(&["main"]), MAIN, "")
         .unwrap();
 }
+
+/// A change that only moves objects in their lists — the line replaced
+/// by itself in another order, as a format may give it — changes no
+/// object (decided 2026-12-13): the branch over `main` takes it (route
+/// `branch`'s section moved in its list is not refused as a change of
+/// another route's object), and having also moved T1 it changed, reaches
+/// and shows on its page what a branch moving T1 alone does, though its
+/// route trees hold every object of both routes at another place
+/// (before: every object moved counted as changed, route `branch`
+/// reached).
+#[test]
+fn order_only_changes_reach_no_route_and_are_not_counted() {
+    let mut s = open("order-only");
+    for (name, turn) in [("plain", false), ("turned", true)] {
+        s.select_line(MAIN).unwrap();
+        s.create_route_branch("ana", name, &routes(&["main"]), MAIN, "T1 moved")
+            .unwrap();
+        s.select_line(name).unwrap();
+        if turn {
+            let mut line = s.export();
+            line.structures.reverse();
+            line.sections.reverse();
+            line.alignment_points.reverse();
+            line.jumpers.reverse();
+            s.apply(
+                "ana",
+                Command::ReplaceLine {
+                    line: Box::new(line.clone()),
+                },
+            )
+            .unwrap();
+            let ids = |l: &Line| {
+                l.structures
+                    .iter()
+                    .map(|x| x.id.clone())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(ids(s.line()), ids(&line));
+        }
+        shift(&mut s, "T1", 0.2);
+        s.commit("ana", &format!("T1 moved ({name})")).unwrap();
+    }
+    s.select_line(MAIN).unwrap();
+    let plain = s.route_branch_work("plain").unwrap();
+    let turned = s.route_branch_work("turned").unwrap();
+    assert_eq!(plain.changed_routes(), routes(&["main"]), "{plain:?}");
+    assert_eq!(
+        turned.changed_routes(),
+        plain.changed_routes(),
+        "{turned:?}"
+    );
+    assert!(turned.reached.is_empty() && plain.reached.is_empty());
+    assert_eq!(turned.groups, plain.groups);
+    for r in ["main", "branch"] {
+        let w = &turned.routes.get(r);
+        let p = &plain.routes.get(r);
+        assert_eq!(
+            w.map(|w| (&w.added, &w.changed, &w.deleted)),
+            p.map(|p| (&p.added, &p.changed, &p.deleted)),
+            "{r}"
+        );
+    }
+    let (a, b) = (
+        s.branch_page("plain").unwrap(),
+        s.branch_page("turned").unwrap(),
+    );
+    assert!(!a.objects.is_empty());
+    assert_eq!(b.objects, a.objects);
+    assert_eq!(b.counts, a.counts);
+    assert_eq!(b.reached, a.reached);
+    // The overlaps worked out and the overlap index agree: T1, changed
+    // by both, and nothing only moved.
+    let worked = s.route_branch_overlaps("turned").unwrap();
+    assert_eq!(s.indexed_overlaps("turned").unwrap(), worked);
+    assert_eq!(worked.len(), 1);
+}

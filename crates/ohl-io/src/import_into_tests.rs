@@ -1430,3 +1430,99 @@ fn the_order_of_the_lists_changes_no_result() {
         assert_eq!(solved(&line), solved(&turned), "{}", line.name);
     }
 }
+
+/// On a branch over route `branch`, the project's line read again
+/// without T6 (a variant of route `branch` alone; the project lists T6
+/// first among its structures, so that every structure after it moves up
+/// one place in the list when it goes): the import removes T6 and
+/// changes S3 and T6's alignment point, all on route `branch`; nothing on
+/// route `main` is put again, and the branch changes, reaches and shows
+/// that route only (decided 2026-12-13).
+#[test]
+fn a_reimport_on_a_branch_reaches_only_the_route_it_touches() {
+    let mut ours = example();
+    let k = ours.structures.iter().position(|s| s.id == "T6").unwrap();
+    let t6 = ours.structures.remove(k);
+    ours.structures.insert(0, t6);
+    let mut theirs = ours.clone();
+    theirs.structures.retain(|s| s.id != "T6");
+    for s in &mut theirs.sections {
+        s.points.retain(|p| p.structure != "T6");
+    }
+    for p in &mut theirs.alignment_points {
+        if p.structure.as_deref() == Some("T6") {
+            p.structure = None;
+        }
+    }
+    theirs.validate().unwrap();
+    let mut project = Project::of(&ours, "branch-reimport");
+    let s = project.session();
+    s.commit("ana", "as imported").unwrap();
+    let covered: BTreeSet<String> = ["branch".to_owned()].into();
+    s.create_route_branch(
+        "ana",
+        "variant",
+        &covered,
+        ohl_session::versions::MAIN,
+        "T6 out",
+    )
+    .unwrap();
+    s.select_line("variant").unwrap();
+    let p = plan(
+        &s.export(),
+        &[],
+        &imported(theirs),
+        &ImportOptions::default(),
+    )
+    .unwrap();
+    let applied = s
+        .apply(
+            "ana",
+            Command::ReplaceLine {
+                line: Box::new(p.line.clone()),
+            },
+        )
+        .unwrap();
+    let listed: BTreeSet<(String, String)> = applied
+        .objects
+        .iter()
+        .map(|(k, id)| (k.as_str().to_owned(), id.clone()))
+        .collect();
+    let want: BTreeSet<(String, String)> = [
+        ("alignment_point", "P4"),
+        ("section", "S3"),
+        ("structure", "T6"),
+    ]
+    .iter()
+    .map(|(k, id)| ((*k).to_owned(), (*id).to_owned()))
+    .collect();
+    assert_eq!(listed, want);
+    s.commit("ana", "read again without T6").unwrap();
+    let work = s.route_branch_work("variant").unwrap();
+    assert_eq!(
+        work.changed_routes(),
+        BTreeSet::from(["branch".to_owned()]),
+        "{work:?}"
+    );
+    assert!(work.reached.is_empty(), "{work:?}");
+    let page = s.branch_page("variant").unwrap();
+    let rows: BTreeSet<(String, String, &str)> = page
+        .objects
+        .iter()
+        .map(|r| (r.kind.clone(), r.id.clone(), r.how.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("alignment_point", "P4", "changed"),
+            ("section", "S3", "changed"),
+            ("structure", "T6", "deleted"),
+        ]
+        .iter()
+        .map(|(k, id, h)| ((*k).to_owned(), (*id).to_owned(), *h))
+        .collect(),
+        "{:?}",
+        page.objects
+    );
+    assert!(page.reached.is_empty());
+}
