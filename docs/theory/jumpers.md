@@ -408,12 +408,28 @@ clearance run looks for it (`WindPath::still_shapes`): the still-air shape
 mirrored about the vertical plane through the jumper's ends is solved
 again (`jumper::mirror_about_chord`, `Rod::solve_from`); a stable shape
 more than 0.05 m from the first (`OTHER_STILL_APART`) is a second shape
-(`JumperShape::other_still`). **Only the shape found from the hinged
-catenary is checked** — the jumper hung from its clamps as installed —
-and the results say each jumper with a second shape and how far apart:
-**NOT ON THE SAFE SIDE** where no wind solved reaches it, else (the still
-air after a wind from a side is that shape: checked with the band) said
-as checked. Measured on the real line (10 °C): 6 of its 526 jumpers have
+(`JumperShape::other_still`). **Both shapes are checked in still air**
+(**Decision (2026-12-13):** "Approve" — both still-air shapes of a jumper
+checked as positions): the shape found from the hinged catenary — the
+jumper hung from its clamps as installed — and the other one, a position
+of its own (`JumperShape::other_still_shape`; the results name it: "still,
+the jumper's other shape" for the danger trees, safety volumes and `ohl
+analysis`, "no wind, the jumpers' other stable shape" in the clearance
+windows and `ohl zones`). Until 2026-12-14 only the first was checked and
+the other said **NOT ON THE SAFE SIDE**. The results still say each jumper
+with a second shape and how far apart.
+
+**NOT ON THE SAFE SIDE — a jumper hanging in its other shape in the wind**
+(said in the results of a windy case whose still air after a wind from a
+side does not reach that shape). What is left out: its positions in the
+wind when it hangs in the other shape — every wind position is solved
+rising from the shape hung from its clamps. Why it can be unsafe: blown
+from the other shape the loop can swing elsewhere than the band holds,
+nearer a target than shown. What makes it safe: its shape seen on site
+(the shape checked in the wind is the one it hangs in), or those positions
+checked by hand; where the still air after a wind from a side is the
+other shape, the band holds the shapes of that falling wind (said as
+checked). Measured on the real line (10 °C): 6 of its 526 jumpers have
 a second still-air shape, 1.2–5.5 m from the first (two loops of 17.6 m
 among them); in a 300 Pa and a 500 Pa case one and two of them are reached
 by the still air after a wind. Cost: one rod solve per stiff jumper in

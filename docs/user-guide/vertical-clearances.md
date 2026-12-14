@@ -66,6 +66,18 @@ swings to the side. The window checks the wire in:
   wire solved at pressures between, at least one every 200 Pa) — widened
   by the **band margin** (0.15 m). Three solves per windy case and one
   per band level and side.
+  A span the wind pulls to or above the line between its clamps (a steep
+  span with the wind along it), or one without a band, is checked at its
+  wind steps too — every 10 Pa from each side, its sections alone solved
+  once more after the bands (2026-12-14; the results say how many, and
+  the findings there read "… of … Pa from …"); a case without such a span
+  costs nothing more.
+- a jumper with **two stable shapes in still air** (a loop that can lie
+  to either side) is checked in both (2026-12-14): a finding in the other
+  one reads "no wind, the jumpers' other stable shape". In the wind it is
+  solved from the shape hung from its clamps; where no falling wind
+  reaches the other shape the results say NOT ON THE SAFE SIDE (check its
+  shape on site).
 - the **wind steps** (off by default): still air and every pressure from
   0 up to the case's, in steps (50 Pa), each solved exactly. One solve per
   step and side.

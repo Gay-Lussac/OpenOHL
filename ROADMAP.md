@@ -2468,18 +2468,26 @@ falling wind, a second still-air shape said, swaps between the band's
 pressures solved every 10 Pa
 ([clearances](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/clearances.md),
 [jumpers](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/jumpers.md)).
+Built 2026-12-14 (in active development, not approved yet; the approved
+core change below): the bands independent of the order of the cases (each
+case's band about its own first solve's axis: bit for bit that case
+alone); both still-air shapes of a jumper checked as positions (the
+findings name the other shape); a second solve pass in the clearance
+windows and `ohl zones` for the spans the band does not hold (lifted to or
+above their chord, or without a band): their sections alone solved at
+every 10 Pa from each side, checked there
+([clearances](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/clearances.md#wind-positions)).
 Still open:
 - Jumpers: the margin 0 stays NOT ON THE SAFE SIDE (a jumper about a
-  decimetre outside its band at a low pressure from one side); a
-  jumper's other still-air shape (a loop stable to either side) is said,
-  not checked — adding it as a position awaits a decision; a jumper
-  with two shapes 0.2 m apart: a 10 Pa path, or a margin; the jumper
-  paths' cost (6 to 10 times a windy solve's jumper part).
-- A run's bands depend on which case is solved first (a span's axis
-  through a dead-end clamp as first solved); the wire positions are exact.
-- The clearance windows and `ohl zones` only say NOT ON THE SAFE SIDE for
-  lifted spans (their states are fixed before the solve): their steps
-  would need a second solve pass.
+  decimetre outside its band at a low pressure from one side); a jumper
+  hanging in its other still-air shape is solved in the wind only from the
+  shape hung from its clamps (NOT ON THE SAFE SIDE where no falling wind
+  reaches that shape, said); a jumper with two shapes 0.2 m apart: a
+  10 Pa path, or a margin; the jumper paths' cost (6 to 10 times a windy
+  solve's jumper part) — their speed is the next part.
+- The Wire clearances window (between wires) has no second pass: its
+  lifted spans stay said NOT ON THE SAFE SIDE (tick the wind steps), and
+  it does not check a jumper's other still-air shape.
 - The 0.3 mm per pascal of spacing behind the 200 Pa rule is measured on
   one real line and two example lines: a measured bound, not a proven one;
   winds at an angle above 1000 Pa and the ice series not measured again.
@@ -2491,7 +2499,7 @@ Still open:
 > only for the spans the wind lifts; the bands independent of the order
 > of the cases; the margin stays the user's (at 0 still NOT ON THE SAFE
 > SIDE); the jumper paths' speed afterwards. A core change of the solve
-> and the clearance checks: approved, not built.
+> and the clearance checks: approved; built 2026-12-14 (above).
 
 ### Done and taken out of this list
 Built, in active development (not approved yet); the details are in the
