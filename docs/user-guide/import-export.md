@@ -434,6 +434,35 @@ coordinate systems must be the same (else reproject one first). The
 renames are made with the project's own rename (what refers to an object
 follows as when it is renamed by hand).
 
+#### The order of the objects
+
+*Built 2026-12-14, in active development (not approved yet).* An import
+into a line keeps **the project's order** of the objects it keeps: each
+list of the line — routes, alignments, alignment points, structures,
+sections, jumpers, spacers, systems, circuits, circuit starts and
+structure groups — has the project's objects where they were, and the
+objects the import adds come **at the end of their own list** (a new
+structure after the project's last structure, a new section after its
+last section), in the order the file gives them. A project structure
+given the imported id keeps its place, and so does the part of a section
+split at the stretch's end that keeps its id (another part is new: at
+the end). This holds for this window, for **Import into the line**
+([above](#the-import-into-the-line-and-export-windows)) and for `ohl
+project import-file` into a project that holds a line.
+
+So the change an import writes is **only what it changes**: an object
+after one the import deleted, or before one it added, is not written
+again. Before (until 2026-12-14), a line re-imported with one structure
+deleted near its start wrote every later structure and alignment point
+again, each only moved up one place in its list; those order-only
+changes showed on a [branch over routes](versions.md#branches-over-routes)
+as changes, could reach routes the import never touched, and were
+counted on its page. A branch now ignores a change of place alone
+anyway (the same value at another place in the list). The order is the
+lists' only: a solve, a check and every result are the same whatever the
+order (tested: the line solved with every list reversed gives each
+section's solve bit for bit).
+
 From the command line, the same without the window (in active
 development):
 

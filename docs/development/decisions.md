@@ -80,6 +80,60 @@ very critical go ahead with recommendations", within the approved change:
 7. The jumpers' wind positions from their other still-air shape stay for
    the jumper paths' speed part (NOT ON THE SAFE SIDE where no falling
    wind reaches that shape, said).
+## 2026-12-14 (built: an import keeps the order of the objects)
+
+Built as approved — **Decision (2026-12-13):** "Approve" (the core
+changes page: an import into a line keeps the project's order for the
+objects it keeps, new ones at the end; the route coverage and the branch
+page ignore order-only changes; a core change of the line, the import
+and the session's route coverage). In active development, not approved
+yet ([user guide](../user-guide/import-export.md#the-order-of-the-objects),
+[versions](../user-guide/versions.md#branches-over-routes)). No format
+change.
+
+- **The line's stored order** (`ohl_session`, `replace_line`): a whole
+  line replaced kept the new line's order by numbering every object's
+  place 0, 1, 2… anew, so an object after one deleted (or before one
+  added) was written again only because its number moved — order-only
+  changes, as many as objects after it. Now each object keeps its place
+  where the new order allows (`places_kept`: the longest run of objects
+  already in order keeps theirs, the others are placed between them, new
+  ones after the last); a place is an order only (gaps stay, never below
+  0). The line read back is in the same order as before.
+- **The import** keeps the project's order: the objects it keeps stay
+  where they were, its new objects come at the end of their own list (a
+  new structure after the last structure, a new section after the last
+  section…), in the order read. Into an existing project this was so
+  already, but for the part of a section split at the stretch's end that
+  keeps its id (now in the section's place); for a format's line read
+  over the project's line (Import into the line, `ohl project
+  import-file`) the lists are put in the project's order
+  (`ohl_io::import_into::keep_order`).
+- **The route coverage and the branch page**: an object whose value is
+  the same at another place in its list is no change
+  (`trees::same_value`): it neither changes nor reaches its routes, makes
+  no merge group or overlap, and is not counted on the page. The route
+  trees still keep the place (a revision is still rebuilt to the bit). On
+  a branch over routes (a working set), another route's object put again
+  as it is at another place is no longer refused as a change of it (the
+  rules of shared towers, rule 0; a put as it is without a new place is
+  checked as before).
+- **The order changes no result**: the line solved with every list
+  reversed gives every section's solve bit for bit (test; the example
+  line and a straight line of twelve towers, in still air and in wind
+  with ice).
+- **Measured** (`ohl synth`, 3 000 pylons, seed 1; a re-import leaving
+  out the second tower and putting a new one second; bench-fast build,
+  medians of 3 at load < 15): objects written 15 488 → 12 (the 12 real
+  changes; before: 12 478 sections and 2 998 towers besides, each only
+  at another place in its list), apply 0.83 → 0.50 s, commit 0.57 → 0.17 s, plan unchanged
+  (2.4 s). An existing project re-imported with one section left out
+  near the start: only the real changes written (before: every later
+  section again), time unchanged. Seen beside it, not changed here: the
+  first re-import of a country just made from `ohl synth` writes 1 537
+  objects whose stored value differs from the line read back (wire
+  places, circuits held only through their sections), with and without
+  this change.
 
 ## 2026-12-14 (built: the internal clearances with the legs chosen, O30.4 (a); part c's questions taken)
 
