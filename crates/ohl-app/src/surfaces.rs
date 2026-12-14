@@ -26,7 +26,7 @@ use std::time::Instant;
 
 use eframe::egui;
 use ohl_session::surfaces::SurfaceInfo;
-use ohl_terrain::Terrain;
+use ohl_terrain::{Progress, Terrain};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Model;
@@ -89,10 +89,34 @@ const COLORS: [[u8; 3]; 6] = [
     [150, 150, 150],
 ];
 
+/// The stages of reading a stored surface, in words.
+const READ_STORED: &str = "reading the surface from the project";
+const INDEXING: &str = "indexing the triangles";
+const TRIANGULATING_KEPT: &str = "triangulating the survey points";
+const STORING: &str = ohl_io::surfaces::stage::STORING;
+
 /// Reads a stored surface.
 pub fn load(project: &Path, name: &str) -> Result<Terrain, String> {
+    load_watched(project, name, &Progress::default())
+}
+
+/// [`load`] saying its stage in `progress` and stopping between stages
+/// when asked (nothing is changed: a read).
+fn load_watched(project: &Path, name: &str, progress: &Progress) -> Result<Terrain, String> {
     let session = ohl_session::Session::open(project).map_err(|e| e.to_string())?;
+    read_mesh(&session, name, progress)
+}
+
+/// Surface `name` of `session` as a terrain, its stages in `progress`.
+fn read_mesh(
+    session: &ohl_session::Session,
+    name: &str,
+    progress: &Progress,
+) -> Result<Terrain, String> {
+    progress.stage(READ_STORED, "", None);
     let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
+    progress.check().map_err(|e| e.to_string())?;
+    progress.stage(INDEXING, "", None);
     Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))
 }
 
@@ -103,15 +127,17 @@ pub fn load_ground(
     project: &Path,
     name: &str,
     scheme: &ohl_lidar::ClassScheme,
+    progress: &Progress,
 ) -> Result<(Terrain, Option<crate::model::Survey>), String> {
     let session = ohl_session::Session::open(project).map_err(|e| e.to_string())?;
+    progress.stage(READ_STORED, "", None);
     if let Some(kept) = session.surface_survey(name).map_err(|e| e.to_string())? {
+        progress.check().map_err(|e| e.to_string())?;
+        progress.stage(TRIANGULATING_KEPT, "", None);
         let (survey, ground) = crate::model::Survey::from_kept(name, kept, scheme)?;
         return Ok((ground, Some(survey)));
     }
-    let (points, triangles) = session.surface(name).map_err(|e| e.to_string())?;
-    let t = Terrain::from_mesh(points, triangles).map_err(|e| format!("{name}: {e}"))?;
-    Ok((t, None))
+    read_mesh(&session, name, progress).map(|t| (t, None))
 }
 
 /// The names of the project's terrain surfaces (TIN layers), sorted.
@@ -242,6 +268,15 @@ impl LidarBuild {
     }
 }
 
+/// A job in the background: what, since, its stage and progress (and
+/// Stop), the answer.
+struct Job {
+    what: String,
+    started: Instant,
+    progress: Arc<Progress>,
+    rx: Receiver<Done>,
+}
+
 /// The surface manager window.
 #[derive(Default)]
 pub struct SurfacesWindow {
@@ -253,8 +288,8 @@ pub struct SurfacesWindow {
     rename: Option<(String, String)>,
     /// A deletion waiting for confirmation.
     confirm_delete: Option<String>,
-    /// Background jobs: what, since, the answer.
-    jobs: Vec<(String, Instant, Receiver<Done>)>,
+    /// Background jobs.
+    jobs: Vec<Job>,
     /// The last result.
     pub status: Option<(String, bool)>,
     /// Import: name (empty: the surface's own), format (empty: from the
@@ -264,8 +299,9 @@ pub struct SurfacesWindow {
     pub(crate) import_options: String,
     /// Build from LiDAR.
     pub lidar: LidarBuild,
-    /// An import waiting for the worker's answer.
-    importing: bool,
+    /// An import waiting for the worker's answer: what, since, its
+    /// progress.
+    importing: Option<(String, Instant, Arc<Progress>)>,
     /// A surface to read as the ground (made active by an import).
     pending_ground: Option<String>,
     /// Surfaces to read as shown ones (stored again by an import).
@@ -287,22 +323,29 @@ impl SurfacesWindow {
 
     /// Whether a job runs.
     pub fn busy(&self) -> bool {
-        !self.jobs.is_empty() || self.importing
+        !self.jobs.is_empty() || self.importing.is_some()
     }
 
     fn spawn(
         &mut self,
         what: String,
         ctx: &egui::Context,
-        f: impl FnOnce() -> Done + Send + 'static,
+        f: impl FnOnce(&Progress) -> Done + Send + 'static,
     ) {
         let (tx, rx) = channel();
         let c = ctx.clone();
+        let progress = Arc::new(Progress::default());
+        let p = progress.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(f());
+            let _ = tx.send(f(&p));
             c.request_repaint();
         });
-        self.jobs.push((what, Instant::now(), rx));
+        self.jobs.push(Job {
+            what,
+            started: Instant::now(),
+            progress,
+            rx,
+        });
     }
 
     /// Loads surface `name` as the ground (`ground`) or as one shown.
@@ -310,11 +353,11 @@ impl SurfacesWindow {
         let file = model.sources.file.clone();
         let n = name.to_owned();
         let scheme = model.scheme.clone();
-        self.spawn(format!("reading {name}"), ctx, move || {
+        self.spawn(format!("reading {name}"), ctx, move |p| {
             let r = if ground {
-                load_ground(&file, &n, &scheme).map(|(t, s)| (Arc::new(t), s))
+                load_ground(&file, &n, &scheme, p).map(|(t, s)| (Arc::new(t), s))
             } else {
-                load(&file, &n).map(|t| (Arc::new(t), None))
+                load_watched(&file, &n, p).map(|t| (Arc::new(t), None))
             };
             Done::Loaded(n.clone(), ground, r)
         });
@@ -324,8 +367,8 @@ impl SurfacesWindow {
     pub fn load_check(&mut self, model: &Model, name: &str, ctx: &egui::Context) {
         let file = model.sources.file.clone();
         let n = name.to_owned();
-        self.spawn(format!("reading {name} for the checks"), ctx, move || {
-            Done::Check(n.clone(), load(&file, &n).map(Arc::new))
+        self.spawn(format!("reading {name} for the checks"), ctx, move |p| {
+            Done::Check(n.clone(), load_watched(&file, &n, p).map(Arc::new))
         });
     }
 
@@ -354,18 +397,31 @@ impl SurfacesWindow {
     /// changed).
     pub fn poll(&mut self, model: &mut Model, plugins: &mut crate::plugins::Plugins) -> bool {
         let mut changed = false;
-        if self.importing
+        if self.importing.is_some()
             && let Some(r) = plugins.surfaces_stored.take()
         {
-            self.importing = false;
+            let (what, _, progress) = self.importing.take().expect("an import");
             match r {
                 Ok((names, notes)) => self.stored_noting(model, Ok(names), &notes),
+                Err(_) if progress.stopped() => {
+                    self.status = Some((stopped(&what), false));
+                }
                 Err(e) => self.stored(model, Err(e)),
             }
         }
         let mut keep = Vec::new();
-        for (what, t, rx) in std::mem::take(&mut self.jobs) {
-            match rx.try_recv() {
+        for job in std::mem::take(&mut self.jobs) {
+            let (what, t) = (job.what.as_str(), job.started);
+            // A job stopped: its answer is not taken (a read) or nothing
+            // was kept; said once it is over.
+            if job.progress.stopped() {
+                match job.rx.try_recv() {
+                    Err(std::sync::mpsc::TryRecvError::Empty) => keep.push(job),
+                    _ => self.status = Some((stopped(what), false)),
+                }
+                continue;
+            }
+            match job.rx.try_recv() {
                 Ok(Done::Loaded(name, ground, r)) => match r {
                     Ok((terrain, survey)) => {
                         if ground {
@@ -413,7 +469,7 @@ impl SurfacesWindow {
                         Err(e) => (e, true),
                     });
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => keep.push((what, t, rx)),
+                Err(std::sync::mpsc::TryRecvError::Empty) => keep.push(job),
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
             }
         }
@@ -468,6 +524,26 @@ impl SurfacesWindow {
             }
             Err(e) => self.status = Some((e, true)),
         }
+    }
+
+    /// A job shown as under way since `ago` at `progress`, whose answer
+    /// never comes (the window's pictures and tests).
+    #[cfg(test)]
+    pub(crate) fn show_job(
+        &mut self,
+        what: &str,
+        ago: std::time::Duration,
+        progress: Arc<Progress>,
+    ) {
+        let (tx, rx) = channel();
+        // Kept open: the job stays under way.
+        std::mem::forget(tx);
+        self.jobs.push(Job {
+            what: what.to_owned(),
+            started: Instant::now().checked_sub(ago).unwrap_or_else(Instant::now),
+            progress,
+            rx,
+        });
     }
 
     /// This user's choice (remembered on this computer with the other
@@ -856,17 +932,11 @@ impl SurfacesWindow {
                         },
                     );
                 });
-                for (what, t, _) in &self.jobs {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(format!("{what} — {:.1} s", t.elapsed().as_secs_f64()));
-                    });
+                for job in &self.jobs {
+                    job_rows(ui, &job.what, job.started, &job.progress);
                 }
-                if self.importing {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label("importing…");
-                    });
+                if let Some((what, t, progress)) = &self.importing {
+                    job_rows(ui, what, *t, progress);
                 }
                 if let Some((t, error)) = &self.status {
                     if *error {
@@ -1049,13 +1119,18 @@ impl SurfacesWindow {
                     .save_file()
                 {
                     let file = project.to_owned();
-                    self.spawn(format!("writing {name}"), ctx, move || {
-                        Done::Written(export(&file, &name, &out))
+                    self.spawn(format!("writing {name}"), ctx, move |p| {
+                        Done::Written(export(&file, &name, &out, p))
                     });
                 }
                 false
             }
             Action::Import(path) => {
+                let progress = Arc::new(Progress::default());
+                let what = format!(
+                    "importing {}",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                );
                 let options = match ohl_io::parse_options(&self.import_options) {
                     Ok(o) => o,
                     Err(e) => {
@@ -1071,8 +1146,9 @@ impl SurfacesWindow {
                     user: user.to_owned(),
                     name: (!self.import_name.trim().is_empty())
                         .then(|| self.import_name.trim().to_owned()),
+                    progress: progress.clone(),
                 });
-                self.importing = plugins.storing;
+                self.importing = plugins.storing.then(|| (what, Instant::now(), progress));
                 false
             }
             Action::Lidar => {
@@ -1083,10 +1159,21 @@ impl SurfacesWindow {
                 let corridor = build
                     .corridor
                     .then(|| ohl_lidar::Corridor::along_spans(&model.line, model.sources.corridor));
+                // The points to read, when known: those of the classes
+                // chosen in the whole cloud (not near the line only).
+                let total = (!build.corridor && !model.class_counts.is_empty()).then(|| {
+                    let chosen = build.chosen(&lidar_classes(model));
+                    model
+                        .class_counts
+                        .iter()
+                        .filter(|(c, _)| chosen.contains(c))
+                        .map(|(_, n)| *n)
+                        .sum()
+                });
                 let (file, user) = (project.to_owned(), user.to_owned());
-                self.spawn(format!("building {}", build.name), ctx, move || {
+                self.spawn(format!("building {}", build.name), ctx, move |p| {
                     Done::Stored(build_from_lidar(
-                        &cloud, &scheme, corridor, &build, &file, &user,
+                        &cloud, &scheme, corridor, &build, total, &file, &user, p,
                     ))
                 });
                 false
@@ -1110,13 +1197,78 @@ impl SurfacesWindow {
                     model.ground_source.clone()
                 };
                 let (file, user) = (project.to_owned(), user.to_owned());
-                self.spawn("keeping the ground".into(), ctx, move || {
-                    Done::Stored(keep(&file, &user, "ground", &source, &g))
+                self.spawn("keeping the ground".into(), ctx, move |p| {
+                    Done::Stored(p.keeping().map_err(|e| e.to_string()).and_then(|()| {
+                        p.stage(STORING, "", None);
+                        keep(&file, &user, "ground", &source, &g)
+                    }))
                 });
                 false
             }
         }
     }
+}
+
+/// What a job stopped says.
+fn stopped(what: &str) -> String {
+    format!("{what}: stopped — nothing was kept, the project is as it was")
+}
+
+/// A time in words: "42 s", "3 min 05 s", "1 h 02 min".
+fn took(d: std::time::Duration) -> String {
+    let s = d.as_secs();
+    if s < 60 {
+        format!("{s} s")
+    } else if s < 3600 {
+        format!("{} min {:02} s", s / 60, s % 60)
+    } else {
+        format!("{} h {:02} min", s / 3600, s % 3600 / 60)
+    }
+}
+
+/// A job's rows: what, its stage, a bar of the stage (its share where it
+/// is measured), the time so far and left, and Stop while nothing is
+/// kept yet.
+fn job_rows(ui: &mut egui::Ui, what: &str, started: Instant, progress: &Progress) {
+    let seen = progress.seen();
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(what).strong());
+            ui.label(format!("— {}", seen.stage));
+        });
+        let bar = match seen.fraction() {
+            Some(f) => egui::ProgressBar::new(f).show_percentage(),
+            // Not animated: the window is drawn again every 100 ms
+            // while a job runs (the time so far).
+            None => egui::ProgressBar::new(0.0).text("this stage is not measured"),
+        };
+        ui.add(bar.desired_width(ui.available_width().min(420.0)));
+        ui.horizontal(|ui| {
+            let left = match (seen.fraction(), seen.left()) {
+                (Some(_), Some(d)) => format!("about {} left in this stage", took(d)),
+                (Some(_), None) => "estimating…".to_owned(),
+                (None, _) if seen.done > 0 && !seen.unit.is_empty() => {
+                    format!("{} {} so far — no estimate", seen.done, seen.unit)
+                }
+                (None, _) => "no estimate".to_owned(),
+            };
+            ui.label(format!("{} so far · {left}", took(started.elapsed())));
+            if seen.stopping {
+                ui.label(egui::RichText::new("stopping…").weak());
+            } else if ui
+                .add_enabled(seen.stoppable, egui::Button::new("Stop"))
+                .on_hover_text("Stops it: nothing is kept, the project stays as it was")
+                .on_disabled_hover_text(
+                    "Storing in the project: no longer stopped (a surface is kept whole or \
+                     not at all)",
+                )
+                .clicked()
+            {
+                progress.stop();
+            }
+        });
+    });
 }
 
 /// A user's choice in the window.
@@ -1134,8 +1286,10 @@ pub(crate) enum Action {
 }
 
 /// Writes a stored surface as LandXML or OBJ (by the extension).
-fn export(project: &Path, name: &str, out: &Path) -> Result<String, String> {
-    let t = load(project, name)?;
+fn export(project: &Path, name: &str, out: &Path, progress: &Progress) -> Result<String, String> {
+    let t = load_watched(project, name, progress)?;
+    progress.keeping().map_err(|e| e.to_string())?;
+    progress.stage(format!("writing {}", out.display()), "", None);
     let text = match out.extension().and_then(|e| e.to_str()) {
         Some("obj") => ohl_terrain::formats::write_obj(name, &t),
         _ => ohl_terrain::formats::write_landxml(&[(name, &t)]),
@@ -1169,13 +1323,18 @@ fn keep(
 
 /// The ground classes of the point cloud (lowest point per cell),
 /// triangulated, kept in the project. Exit clause: 10 minutes of decoding.
+/// Its stages and the points read (of `total`, when known) said in
+/// `progress`; stopped when asked, up to storing (nothing kept).
+#[allow(clippy::too_many_arguments)]
 fn build_from_lidar(
     cloud: &str,
     scheme: &ohl_lidar::ClassScheme,
     corridor: Option<ohl_lidar::Corridor>,
     build: &LidarBuild,
+    total: Option<u64>,
     project: &Path,
     user: &str,
+    progress: &Progress,
 ) -> Result<Vec<String>, String> {
     // A project's cloud or a COPC file: only the blocks (nodes) of the
     // classes chosen in the corridor are read.
@@ -1189,23 +1348,42 @@ fn build_from_lidar(
     }
     let cell = build.cell.max(0.1);
     let mut points = ohl_lidar::LowestPerCell::new(Some(cell));
-    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-    source
-        .visit(
-            corridor.as_ref(),
-            Some(&ground),
-            &budget,
-            &mut |x, y, z, _| points.add(x, y, z),
-        )
-        .map_err(|e| e.to_string())?;
+    // Stop cancels the reading through the budget's token.
+    let token = ohl_core::budget::CancelToken::new();
+    let budget = ohl_core::budget::Budget::new()
+        .time_limit(std::time::Duration::from_secs(600))
+        .cancel_token(token.clone());
+    progress.stage("reading the LiDAR points", "points", total);
+    let mut read = 0u64;
+    let visited = source.visit(
+        corridor.as_ref(),
+        Some(&ground),
+        &budget,
+        &mut |x, y, z, _| {
+            points.add(x, y, z);
+            read += 1;
+            if read.is_multiple_of(1 << 16) {
+                progress.set(read);
+                if progress.stopped() {
+                    token.cancel();
+                }
+            }
+        },
+    );
+    progress.check().map_err(|e| e.to_string())?;
+    visited.map_err(|e| e.to_string())?;
+    progress.set(read);
     if points.points().len() < 3 {
         return Err(format!("fewer than three points of classes {ground:?}"));
     }
+    progress.stage("triangulating the ground", "", None);
     let t = points
         .terrain(Some(build.max_edge))
         .map_err(|e| e.to_string())?;
     let source =
         crate::check_ground::lidar_source(&ground, cell, build.max_edge, corridor.is_some());
+    progress.keeping().map_err(|e| e.to_string())?;
+    progress.stage(STORING, "", None);
     keep(project, user, build.name.trim(), &source, &t)
 }
 
@@ -1237,5 +1415,85 @@ mod several_surfaces_tests {
         );
         // Nothing read in as the ground: the active surface stays it.
         assert_eq!(w.pending_ground, None);
+    }
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+
+    /// The time of the window's long jobs on a big project (by hand:
+    /// `OHL_TIMING_PROJECT` a copy of a project with a point cloud,
+    /// `OHL_TIMING_SURFACE` a big surface file; the copy is changed).
+    #[test]
+    #[ignore = "by hand, on a copy of a big project"]
+    fn time_the_long_jobs() {
+        let (Ok(project), Ok(file)) = (
+            std::env::var("OHL_TIMING_PROJECT"),
+            std::env::var("OHL_TIMING_SURFACE"),
+        ) else {
+            return;
+        };
+        let project = PathBuf::from(project);
+        let s = ohl_session::Session::open(&project).unwrap();
+        let user = s
+            .users()
+            .unwrap()
+            .into_iter()
+            .find(|(_, r)| *r >= ohl_session::Role::Designer)
+            .map(|(u, _)| u)
+            .expect("a designer");
+        let line = s.line().clone();
+        let mut r = ohl_io::Registry::with_builtin();
+        let t = Instant::now();
+        let progress = Progress::default();
+        let stored = ohl_io::surfaces::import_into_watched(
+            &mut r,
+            Path::new(&file),
+            None,
+            &ohl_io::Options::default(),
+            &s,
+            &user,
+            Some("timing import"),
+            ohl_io::surfaces::WhenTaken::Rename,
+            &progress,
+        )
+        .unwrap();
+        println!("import stages: {:.2?}", progress.stages());
+        println!(
+            "import: {:.2?} ({} triangles)",
+            t.elapsed(),
+            stored[0].triangles
+        );
+        drop(s);
+        let t = Instant::now();
+        let progress = Progress::default();
+        let got = load_watched(&project, &stored[0].name, &progress).unwrap();
+        println!(
+            "read: {:.2?} ({} triangles)",
+            t.elapsed(),
+            got.num_triangles()
+        );
+        println!("read stages: {:.2?}", progress.stages());
+        let build = LidarBuild {
+            name: "timing lidar".into(),
+            ..LidarBuild::default()
+        };
+        let corridor = Some(ohl_lidar::Corridor::along_spans(&line, 100.0));
+        let t = Instant::now();
+        let progress = Progress::default();
+        let kept = build_from_lidar(
+            &project.to_string_lossy(),
+            &ohl_lidar::ClassScheme::asprs(),
+            corridor,
+            &build,
+            None,
+            &project,
+            &user,
+            &progress,
+        )
+        .unwrap();
+        println!("LiDAR ground: {:.2?} ({kept:?})", t.elapsed());
+        println!("LiDAR stages: {:.2?}", progress.stages());
     }
 }

@@ -408,6 +408,63 @@ fn until(h: &mut Harness<'_, App>, done: impl Fn(&mut crate::app::Ready) -> bool
     h.run_steps(6);
 }
 
+/// The surfaces window with an import under way, as it shows for a big
+/// file: its reader 62 % through the data after 25 s, 41 s since the
+/// import began. The progress, to stop it.
+fn import_under_way(h: &mut Harness<'_, App>) -> std::sync::Arc<ohl_terrain::Progress> {
+    use std::time::Duration;
+    let p = std::sync::Arc::new(ohl_terrain::Progress::default());
+    p.stage(ohl_io::surfaces::stage::FILE, "bytes", Some(184_000_000));
+    p.set(184_000_000);
+    p.stage(ohl_io::surfaces::stage::DATA, "bytes", Some(184_000_000));
+    p.set(114_080_000);
+    p.started_ago(Duration::from_secs(25));
+    let r = h.state_mut().ready().unwrap();
+    r.surfaces.show(&r.model);
+    r.surfaces.show_job(
+        "importing ground-5m.obj",
+        Duration::from_secs(41),
+        p.clone(),
+    );
+    p
+}
+
+/// A surface job in the window: what, its stage, the bar of the stage at
+/// its share, the time so far and left in the stage, and Stop — which
+/// stops it (nothing kept) and says so while it stops.
+#[test]
+fn a_surface_job_shows_its_stage_bar_time_left_and_stop() {
+    let mut h = harness(synthetic_project("surface-job-progress"));
+    let p = import_under_way(&mut h);
+    h.run_steps(4);
+    h.get_by_label_contains("importing ground-5m.obj");
+    h.get_by_label_contains("reading the data");
+    let bar = h.get_by_role(egui::accesskit::Role::ProgressIndicator);
+    assert_eq!(bar.accesskit_node().numeric_value(), Some(62.0));
+    // 62 % in 25 s: about 15 s left.
+    h.get_by_label_contains("41 s so far · about 15 s left in this stage");
+    h.get_by_label("Stop").click();
+    h.run_steps(4);
+    assert!(p.stopped());
+    h.get_by_label_contains("stopping…");
+    // A stage not measured: no share, said; once storing, Stop is no
+    // longer offered.
+    let q = std::sync::Arc::new(ohl_terrain::Progress::default());
+    q.keeping().unwrap();
+    q.stage(ohl_io::surfaces::stage::STORING, "", None);
+    let r = h.state_mut().ready().unwrap();
+    r.surfaces
+        .show_job("keeping the ground", std::time::Duration::ZERO, q);
+    h.run_steps(4);
+    h.get_by_label_contains("this stage is not measured");
+    h.get_by_label_contains("no estimate");
+    let stops: Vec<bool> = h
+        .query_all_by_label("Stop")
+        .map(|n| n.accesskit_node().is_disabled())
+        .collect();
+    assert_eq!(stops, [true]);
+}
+
 /// The surfaces window with the example's survey imported and a surface
 /// built from its LiDAR ground (class 2) kept beside it.
 fn surfaces_filled(h: &mut Harness<'_, App>) {
@@ -688,6 +745,15 @@ const SHOTS: &[Shot] = &[
             let road = kept.points.iter().position(|p| p.code == "ROAD").unwrap();
             w.edit = crate::survey_points::PointEdit::of(kept, road);
             r.survey_points = Some(w);
+        },
+        around: &[],
+    },
+    Shot {
+        name: "surface-import-progress",
+        title: "Terrain surfaces (TIN)",
+        project: synthetic_project,
+        open: |h| {
+            import_under_way(h);
         },
         around: &[],
     },

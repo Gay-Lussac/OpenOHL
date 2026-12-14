@@ -16,6 +16,7 @@
 //!
 //! Readers are linear in the file size (a 300 MB LandXML: a few seconds).
 
+use crate::progress::{self, Progress};
 use crate::{Terrain, TerrainError};
 
 /// A surface read from a file: its name and mesh.
@@ -101,6 +102,24 @@ fn landxml_scale(text: &str) -> Result<f64, TerrainError> {
 /// Reads the TIN surfaces of a LandXML file (surfaces without faces are
 /// left out). Point ids may be any text; faces refer to them.
 pub fn read_landxml(text: &str) -> Result<Vec<Mesh>, TerrainError> {
+    read_landxml_watched(text, &Progress::default())
+}
+
+/// [`read_landxml`], saying in `progress` how many bytes of `text` are
+/// read and stopping when asked.
+pub fn read_landxml_watched(text: &str, progress: &Progress) -> Result<Vec<Mesh>, TerrainError> {
+    progress.measure("bytes", text.len() as u64);
+    progress.check()?;
+    // Points and faces read since the last update.
+    let mut items = 0usize;
+    let mut tick = |at: &str| -> Result<(), TerrainError> {
+        items += 1;
+        if items.is_multiple_of(progress::EVERY) {
+            progress.set(progress::offset(text, at));
+            progress.check()?;
+        }
+        Ok(())
+    };
     let scale = landxml_scale(text)?;
     let mut out = Vec::new();
     let mut rest = text;
@@ -136,6 +155,7 @@ pub fn read_landxml(text: &str) -> Result<Vec<Mesh>, TerrainError> {
         // Points.
         while let Some(k) = b.find("<P") {
             let t = &b[k + 2..];
+            tick(t)?;
             if !t.starts_with([' ', '>', '\t', '\n', '\r']) {
                 b = t;
                 continue;
@@ -173,6 +193,7 @@ pub fn read_landxml(text: &str) -> Result<Vec<Mesh>, TerrainError> {
         let mut f = body;
         while let Some(k) = f.find("<F") {
             let t = &f[k + 2..];
+            tick(t)?;
             if !t.starts_with([' ', '>', '\t', '\n', '\r']) {
                 f = t;
                 continue;
@@ -215,6 +236,7 @@ pub fn read_landxml(text: &str) -> Result<Vec<Mesh>, TerrainError> {
             "LandXML: no TIN surface (<Surface> with <Faces>)".into()
         ));
     }
+    progress.set(text.len() as u64);
     Ok(out)
 }
 
@@ -259,9 +281,20 @@ pub fn write_landxml(surfaces: &[(&str, &Terrain)]) -> String {
 
 /// Reads an OBJ mesh (vertices and faces; the rest ignored).
 pub fn read_obj(text: &str, name: &str) -> Result<Mesh, TerrainError> {
+    read_obj_watched(text, name, &Progress::default())
+}
+
+/// [`read_obj`], saying in `progress` how many bytes of `text` are read
+/// and stopping when asked.
+pub fn read_obj_watched(text: &str, name: &str, progress: &Progress) -> Result<Mesh, TerrainError> {
+    progress.measure("bytes", text.len() as u64);
     let mut points = Vec::new();
     let mut triangles = Vec::new();
     for (n, line) in text.lines().enumerate() {
+        if n % progress::EVERY == 0 {
+            progress.set(progress::offset(text, line));
+            progress.check()?;
+        }
         let mut it = line.split_whitespace();
         match it.next() {
             Some("v") => {
@@ -310,6 +343,7 @@ pub fn read_obj(text: &str, name: &str) -> Result<Mesh, TerrainError> {
     if triangles.is_empty() {
         return Err(bad("OBJ: no face".into()));
     }
+    progress.set(text.len() as u64);
     Ok(Mesh {
         name: name.to_owned(),
         points,

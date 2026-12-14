@@ -153,6 +153,8 @@ pub struct SurfaceImport {
     pub user: String,
     /// Name (`None`: the surface's own, else the file's).
     pub name: Option<String>,
+    /// Its stage and progress, and Stop (the window shows them).
+    pub progress: std::sync::Arc<ohl_terrain::Progress>,
 }
 
 /// The surfaces an import kept (their names, and what the import warns
@@ -250,7 +252,7 @@ impl Worker {
 /// ("name: note").
 fn store_surfaces(r: &mut ohl_io::Registry, job: &SurfaceImport) -> SurfacesKept {
     let session = ohl_session::Session::open(&job.project).map_err(|e| e.to_string())?;
-    let stored = ohl_io::surfaces::import_into(
+    let stored = ohl_io::surfaces::import_into_watched(
         r,
         &job.path,
         job.format.as_deref(),
@@ -259,6 +261,7 @@ fn store_surfaces(r: &mut ohl_io::Registry, job: &SurfaceImport) -> SurfacesKept
         &job.user,
         job.name.as_deref(),
         ohl_io::surfaces::WhenTaken::Rename,
+        &job.progress,
     )?;
     let notes = stored
         .iter()

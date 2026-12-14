@@ -2125,6 +2125,15 @@ surfaces shown and the wires crossing, with distances along and heights
 above the ground (a reading, not a check). Survey points turned off
 drawn grey in the plan and profile, those filtered out not drawn,
 counted; the Survey points window's intro wrapped.
+**Progress of the surface jobs built 2026-12-14 (in active development,
+not approved yet)**
+([user guide](docs/user-guide/terrain-surfaces.md#while-it-runs-progress-and-stop)):
+an import of ground data, a surface built from the LiDAR, a surface read
+show their stage, a bar of the stage where it is measured (the file's
+bytes, the bytes of LandXML, OBJ and CSV/XYZ read, the LiDAR points
+read), the time so far and an estimate of the time left in the stage,
+and **Stop** up to storing (nothing kept, the project as it was); the
+readers of DXF, shapefiles, KML and plugins show their stage only.
 Left for part 3: the checks' surface (when not the ground) sorted by its
 codes when it keeps a survey (part 1's question 1, taken as
 recommended), the profile printed, and the rest of O37 below.

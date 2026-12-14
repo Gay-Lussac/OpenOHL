@@ -11,6 +11,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use ohl_plugins::{WasmHost, WasmTerrainPlugin};
+use ohl_terrain::Progress;
 use ohl_terrain::formats::Mesh;
 
 use crate::{Options, Registry};
@@ -58,6 +59,31 @@ pub trait SurfaceImporter {
                 notes: Vec::new(),
             })
         })
+    }
+    /// [`SurfaceImporter::import`] saying in `progress` how much of
+    /// `data` is read ([`Progress::measure`]) and stopping when asked. By
+    /// default the stage is not measured: the reader does not say (a
+    /// plugin's, DXF, shapefile, KML); a Stop asked meanwhile takes effect
+    /// once it is done.
+    fn import_watched(
+        &mut self,
+        data: &[u8],
+        name: &str,
+        options: &Options,
+        _progress: &Progress,
+    ) -> Result<Vec<Mesh>, String> {
+        self.import(data, name, options)
+    }
+    /// [`SurfaceImporter::survey_at`] with its progress, like
+    /// [`SurfaceImporter::import_watched`].
+    fn survey_at_watched(
+        &mut self,
+        path: &Path,
+        data: &[u8],
+        options: &Options,
+        _progress: &Progress,
+    ) -> Option<Result<SurveyRead, String>> {
+        self.survey_at(path, data, options)
     }
 }
 
@@ -111,8 +137,18 @@ impl SurfaceImporter for LandXml {
     fn extension(&self) -> &str {
         "xml"
     }
-    fn import(&mut self, data: &[u8], _: &str, _: &Options) -> Result<Vec<Mesh>, String> {
-        ohl_terrain::formats::read_landxml(&crate::xml::decode(data)?).map_err(|e| e.to_string())
+    fn import(&mut self, data: &[u8], name: &str, options: &Options) -> Result<Vec<Mesh>, String> {
+        self.import_watched(data, name, options, &Progress::default())
+    }
+    fn import_watched(
+        &mut self,
+        data: &[u8],
+        _: &str,
+        _: &Options,
+        progress: &Progress,
+    ) -> Result<Vec<Mesh>, String> {
+        ohl_terrain::formats::read_landxml_watched(&crate::xml::decode(data)?, progress)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -128,8 +164,17 @@ impl SurfaceImporter for Obj {
     fn extension(&self) -> &str {
         "obj"
     }
-    fn import(&mut self, data: &[u8], name: &str, _: &Options) -> Result<Vec<Mesh>, String> {
-        ohl_terrain::formats::read_obj(text(data)?, name)
+    fn import(&mut self, data: &[u8], name: &str, options: &Options) -> Result<Vec<Mesh>, String> {
+        self.import_watched(data, name, options, &Progress::default())
+    }
+    fn import_watched(
+        &mut self,
+        data: &[u8],
+        name: &str,
+        _: &Options,
+        progress: &Progress,
+    ) -> Result<Vec<Mesh>, String> {
+        ohl_terrain::formats::read_obj_watched(text(data)?, name, progress)
             .map(|m| vec![m])
             .map_err(|e| e.to_string())
     }
@@ -167,6 +212,25 @@ impl SurfaceImporter for Points {
         _: &Options,
     ) -> Option<Result<Vec<ohl_terrain::SurveyPoint>, String>> {
         Some(text(data).and_then(|t| ohl_terrain::read_points(t).map_err(|e| e.to_string())))
+    }
+    fn survey_at_watched(
+        &mut self,
+        _: &Path,
+        data: &[u8],
+        _: &Options,
+        progress: &Progress,
+    ) -> Option<Result<SurveyRead, String>> {
+        Some(
+            text(data)
+                .and_then(|t| {
+                    ohl_terrain::read_points_watched(t, progress).map_err(|e| e.to_string())
+                })
+                .map(|points| SurveyRead {
+                    points,
+                    crs: None,
+                    notes: Vec::new(),
+                }),
+        )
     }
 }
 
@@ -736,11 +800,77 @@ pub fn import_into(
     name: Option<&str>,
     when_taken: WhenTaken,
 ) -> Result<Vec<Stored>, String> {
+    import_into_watched(
+        registry,
+        path,
+        format,
+        options,
+        session,
+        user,
+        name,
+        when_taken,
+        &Progress::default(),
+    )
+}
+
+/// The bytes of the file at `path`, read in pieces of 8 MiB: their count
+/// said in `progress` (stage [`stage::FILE`]), stopping when asked.
+fn read_watched(path: &Path, progress: &Progress) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    const PIECE: u64 = 8 << 20;
+    let mut file = std::fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    progress.stage(stage::FILE, "bytes", Some(len));
+    let mut data = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
+    while (&mut file).take(PIECE).read_to_end(&mut data)? > 0 {
+        progress.set(data.len() as u64);
+        if progress.stopped() {
+            return Err(std::io::Error::other(ohl_terrain::progress::STOPPED));
+        }
+    }
+    Ok(data)
+}
+
+/// The stages of [`import_into_watched`], in words (the window shows
+/// them).
+pub mod stage {
+    /// The file's bytes read (measured in bytes).
+    pub const FILE: &str = "reading the file";
+    /// The reader at work on the bytes: the surfaces or survey points
+    /// read (measured in bytes for LandXML, OBJ, CSV/XYZ; not for DXF,
+    /// shapefiles, KML and the formats of plugins).
+    pub const DATA: &str = "reading the data";
+    /// The points converted into the project's coordinate system.
+    pub const CONVERTING: &str = "converting the coordinates";
+    /// Survey points given heights, filtered and triangulated.
+    pub const TRIANGULATING: &str = "triangulating the points";
+    /// Each surface checked (indices, areas, overlaps).
+    pub const CHECKING: &str = "checking the surface";
+    /// Kept in the project (Stop no longer taken).
+    pub const STORING: &str = "storing in the project";
+}
+
+/// [`import_into`] saying its stage and progress in `progress` and
+/// stopping when asked — up to storing: once the surfaces are being kept
+/// Stop is no longer taken ([`Progress::keeping`]), so a stopped import
+/// keeps nothing and leaves the project as it was.
+#[allow(clippy::too_many_arguments)]
+pub fn import_into_watched(
+    registry: &mut Registry,
+    path: &Path,
+    format: Option<&str>,
+    options: &Options,
+    session: &ohl_session::Session,
+    user: &str,
+    name: Option<&str>,
+    when_taken: WhenTaken,
+    progress: &Progress,
+) -> Result<Vec<Stored>, String> {
     let id = crate::format_of(path, format);
     let importer = registry
         .surface_importer(&id)
         .ok_or_else(|| format!("no surface format \"{id}\""))?;
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let data = read_watched(path, progress).map_err(|e| format!("{}: {e}", path.display()))?;
     let stem = path
         .file_stem()
         .map_or("surface".into(), |s| s.to_string_lossy().into_owned());
@@ -752,10 +882,13 @@ pub fn import_into(
         reader_options.remove(*k);
     }
     let at = |e: String| format!("{}: {e}", path.display());
+    let stopped = || progress.check().map_err(|e| e.to_string());
+    progress.stage(stage::DATA, "", None);
     let read = importer
-        .survey_at(path, &data, &reader_options)
+        .survey_at_watched(path, &data, &reader_options, progress)
         .map(|r| r.map_err(at))
         .transpose()?;
+    stopped()?;
     // The file's coordinate system against the project's (decided
     // 2026-12-08: converted into it where a conversion is defined); after
     // the option crs, the one the format names (KML: WGS 84).
@@ -780,6 +913,7 @@ pub fn import_into(
         Ok(match &crs {
             SurfaceCrs::Note(n) => n.clone(),
             SurfaceCrs::Convert(t, from, exact) => {
+                progress.stage(stage::CONVERTING, "", None);
                 let shift = convert_points(t, from, &ours, points)?;
                 Some(ohl_lidar::crs::conversion_words(from, &ours, *exact, shift))
             }
@@ -803,6 +937,8 @@ pub fn import_into(
             for (p, [x, y, z]) in points.iter_mut().zip(xyz) {
                 (p.x, p.y, p.z) = (x, y, z);
             }
+            stopped()?;
+            progress.stage(stage::TRIANGULATING, "", None);
             // Points without a height (O37 part 2): a surface's, or left
             // out, or refused — before the filter, which reads heights.
             notes.extend(give_heights(&mut points, options, session).map_err(at)?);
@@ -836,7 +972,10 @@ pub fn import_into(
                     importer.id()
                 )));
             }
-            meshes = importer.import(&data, &stem, &reader_options).map_err(at)?;
+            meshes = importer
+                .import_watched(&data, &stem, &reader_options, progress)
+                .map_err(at)?;
+            stopped()?;
             for m in &mut meshes {
                 crs_notes.push(
                     convert(&mut m.points)
@@ -881,6 +1020,8 @@ pub fn import_into(
                 "a surface \"{name}\" exists already (replace it, or choose another name)"
             ));
         }
+        stopped()?;
+        progress.stage(format!("{} \"{name}\"", stage::CHECKING), "", None);
         // Checked like any surface (indices, areas).
         let t = m.terrain().map_err(|e| format!("{name}: {e}"))?;
         // Triangles overlapping in plan: two heights at one place. Said;
@@ -932,6 +1073,14 @@ pub fn import_into(
         taken.push(name.clone());
         named.push((name, t, notes, survey.map(|(s, ..)| s)));
     }
+    // From here on what is read is kept: a Stop asked before ends the
+    // import with nothing kept, one asked later is refused.
+    progress.keeping().map_err(|e| e.to_string())?;
+    progress.stage(
+        stage::STORING,
+        "surfaces",
+        (named.len() > 1).then_some(named.len() as u64),
+    );
     let mut out = Vec::new();
     for (name, t, notes, survey) in named {
         session
@@ -951,6 +1100,7 @@ pub fn import_into(
             survey: survey.map(|s| s.counts()),
             notes,
         });
+        progress.add(1);
     }
     session.checkpoint().map_err(|e| e.to_string())?;
     Ok(out)

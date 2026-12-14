@@ -26,8 +26,10 @@ use std::fmt;
 pub mod contours;
 pub mod formats;
 mod overlaps;
+pub mod progress;
 
 pub use overlaps::Overlaps;
+pub use progress::Progress;
 
 use spade::{
     ConstrainedDelaunayTriangulation, HasPosition, Point2, PositionInTriangulation, Triangulation,
@@ -61,6 +63,8 @@ pub enum TerrainError {
     },
     /// Fewer than three points, or all points on a line.
     Degenerate(String),
+    /// Stopped by the user ([`Progress::stop`]).
+    Stopped,
 }
 
 impl fmt::Display for TerrainError {
@@ -68,6 +72,7 @@ impl fmt::Display for TerrainError {
         match self {
             Self::Parse { line, message } => write!(f, "survey line {line}: {message}"),
             Self::Degenerate(m) => write!(f, "terrain: {m}"),
+            Self::Stopped => f.write_str(progress::STOPPED),
         }
     }
 }
@@ -112,10 +117,24 @@ fn split_fields(line: &str) -> Vec<&str> {
 /// so PNEZD files work with a `p,n,e,z,d` header. Empty lines and lines
 /// starting with `#` are skipped.
 pub fn read_points(text: &str) -> Result<Vec<SurveyPoint>, TerrainError> {
+    read_points_watched(text, &Progress::default())
+}
+
+/// [`read_points`], saying in `progress` how many bytes of `text` are
+/// read and stopping when asked.
+pub fn read_points_watched(
+    text: &str,
+    progress: &Progress,
+) -> Result<Vec<SurveyPoint>, TerrainError> {
+    progress.measure("bytes", text.len() as u64);
     let default = [Column::X, Column::Y, Column::Z, Column::Code, Column::Line];
     let mut columns: Option<Vec<Column>> = None;
     let mut points = Vec::new();
     for (k, raw) in text.lines().enumerate() {
+        if k % progress::EVERY == 0 {
+            progress.set(progress::offset(text, raw));
+            progress.check()?;
+        }
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -166,6 +185,7 @@ pub fn read_points(text: &str) -> Result<Vec<SurveyPoint>, TerrainError> {
         }
         points.push(point);
     }
+    progress.set(text.len() as u64);
     Ok(points)
 }
 

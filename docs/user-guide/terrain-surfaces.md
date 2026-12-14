@@ -63,7 +63,7 @@ there is none.**
 | **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
 | **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
 | **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). Survey points also take the **filter** (below): `codes_only`, `codes_out`, `area`, `z_min`, `z_max`; DXF, shapefile and KML points take `code_field`, `heights_from`, `no_height` and `zero_is_height` ([Survey points from DXF, shapefiles and KML](#survey-points-from-dxf-shapefiles-and-kml)). The hover lists them all. |
-| **Import…** | — | Chooses the file and imports it in the background. |
+| **Import…** | — | Chooses the file and imports it in the background: its stage, progress and **Stop** under the window ([While it runs](#while-it-runs-progress-and-stop)). |
 
 | Format | Extension | What is read |
 |---|---|---|
@@ -145,6 +145,56 @@ import (1 by their code, 5 outside the area) — kept in the project,
 turned off: …*), and every check reading the survey says so again (*NOT
 ON THE SAFE SIDE: … filtered out on import are in neither the terrain nor
 the targets …*). A mesh format refuses the filter options.
+
+### While it runs: progress and Stop
+
+*Built 2026-12-14, in active development — not approved yet.* An import,
+a surface built from the LiDAR (below), and a surface read (made active,
+shown, or read for the checks) run in the background; under the window
+each says what it does:
+
+![The Terrain surfaces window with an import under way: the job named, its stage "reading the data", the bar at 62 %, the time so far and about 15 s left in this stage, and Stop](../images/terrain/surface-import-progress.png)
+
+- **its stage** in words, in the order they come: *reading the file*,
+  *reading the data* (the reader at work on the file's content),
+  *converting the coordinates* (only when the file's system is another),
+  *triangulating the points* (survey points), *checking the surface
+  "name"* (indices, areas, overlaps), *storing in the project*. A surface
+  built from the LiDAR: *reading the LiDAR points*, *triangulating the
+  ground*, *storing in the project*. A surface read: *reading the surface
+  from the project*, then *indexing the triangles* (or *triangulating the
+  survey points* when it keeps them);
+- **a bar of the stage** with its share done where the stage is
+  measured: the file's bytes read; the bytes of a LandXML, OBJ or CSV/XYZ
+  file read by its reader; the LiDAR points read when the whole cloud is
+  read (near the line only, the points read so far are counted, with no
+  share: how many lie near the line is known only at the end). **The
+  other stages are not measured** and the bar says *this stage is not
+  measured*: the readers of DXF, shapefiles, KML and **of terrain
+  plugins** (they do not report how far they are; a plugin's format
+  cannot be changed for it), the triangulation, the checks and storing;
+- **the time so far** (the whole job) and **an estimate of the time left
+  in the stage**, from the rate measured in it: *estimating…* until 2 % of
+  the stage is done, *no estimate* in a stage not measured. There is no
+  estimate of the whole job: the stages take very different times by
+  format and size;
+- **Stop**: stops the job and **keeps nothing — the project stays as it
+  was**: nothing is written to the project before *storing in the
+  project*. A stopped job says so under the window (*importing ground.obj: stopped
+  — nothing was kept, the project is as it was*). Stop works between the
+  pieces of a stage (every few thousand lines or 65 536 LiDAR points); in
+  a stage not measured (a plugin's reader, the triangulation) it takes
+  effect when that stage ends. From *storing in the project* on, **Stop
+  is greyed**: a surface is stored whole or not at all, so the job
+  finishes.
+
+The progress costs nothing measurable (measured 2026-12-14, five runs
+each way, medians): an import of a 184 MB OBJ (a 5 m grid, 6.0 million
+triangles) 2.17 s with it, 2.18 s without; reading that surface back
+0.48 s both ways; a surface built from a project's LiDAR 0.61 s both
+ways. Of the import, reading the file took 0.02 s (from the disk cache),
+reading the data 0.66 s, checking the surface 0.89 s and storing it
+0.61 s.
 
 ### Survey points from DXF, shapefiles and KML
 

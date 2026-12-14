@@ -818,3 +818,133 @@ fn survey_points_are_kept_with_their_surface_and_filtered() {
     assert!(err.contains("apply to survey points"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A reader that asks Stop while it works (as a user would, from the
+/// window) and then reads its square anyway.
+struct StoppedWhileReading;
+
+impl crate::surfaces::SurfaceImporter for StoppedWhileReading {
+    fn id(&self) -> &str {
+        "stopped-obj"
+    }
+    fn description(&self) -> &str {
+        "an OBJ reader stopped while it reads"
+    }
+    fn extension(&self) -> &str {
+        "sobj"
+    }
+    fn import(
+        &mut self,
+        data: &[u8],
+        name: &str,
+        _: &Options,
+    ) -> Result<Vec<ohl_terrain::formats::Mesh>, String> {
+        ohl_terrain::formats::read_obj(std::str::from_utf8(data).unwrap(), name)
+            .map(|m| vec![m])
+            .map_err(|e| e.to_string())
+    }
+    fn import_watched(
+        &mut self,
+        data: &[u8],
+        name: &str,
+        options: &Options,
+        progress: &ohl_terrain::Progress,
+    ) -> Result<Vec<ohl_terrain::formats::Mesh>, String> {
+        assert!(progress.stop());
+        self.import(data, name, options)
+    }
+}
+
+/// A surface import says its stages in order, the file's bytes and the
+/// reader's measured to the whole; stopped (before reading, or while the
+/// reader works), it keeps nothing: the project's surfaces stay as they
+/// were.
+#[test]
+fn surface_import_progress_and_stop() {
+    use crate::surfaces::{WhenTaken, import_into_watched, stage};
+    use ohl_terrain::Progress;
+    let dir = std::env::temp_dir().join(format!("ohl-io-progress-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
+    s.set_user("ann", "ann", ohl_session::Role::Admin).unwrap();
+    let mut r = Registry::with_builtin();
+    r.add_surface_importer(Box::new(StoppedWhileReading));
+    let o = Options::new();
+    let square = "v 0 0 0\nv 10 0 0\nv 10 10 0\nv 0 10 0\nf 1 2 3\nf 1 3 4\n";
+    let obj = dir.join("square.obj");
+    std::fs::write(&obj, square).unwrap();
+    let p = Progress::default();
+    let kept = import_into_watched(
+        &mut r,
+        &obj,
+        None,
+        &o,
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+        &p,
+    )
+    .unwrap();
+    assert_eq!(kept.len(), 1);
+    let stages: Vec<String> = p.stages().into_iter().map(|s| s.0).collect();
+    assert_eq!(
+        stages,
+        [
+            stage::FILE.to_owned(),
+            stage::DATA.to_owned(),
+            format!("{} \"square\"", stage::CHECKING),
+            stage::STORING.to_owned(),
+        ]
+    );
+    let surfaces = |s: &ohl_session::Session| -> Vec<(String, u64)> {
+        s.surfaces()
+            .unwrap()
+            .into_iter()
+            .map(|i| (i.name, i.triangles))
+            .collect()
+    };
+    let before = surfaces(&s);
+    // Stopped before it starts: the file is not even read through.
+    let p = Progress::default();
+    assert!(p.stop());
+    let e = import_into_watched(
+        &mut r,
+        &obj,
+        None,
+        &o,
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+        &p,
+    )
+    .unwrap_err();
+    assert!(e.contains(ohl_terrain::progress::STOPPED), "{e}");
+    assert_eq!(p.stages().last().unwrap().0, stage::FILE);
+    // Stopped while the reader works: what it read is not kept.
+    let stopped = dir.join("square.sobj");
+    std::fs::write(&stopped, square).unwrap();
+    let p = Progress::default();
+    let e = import_into_watched(
+        &mut r,
+        &stopped,
+        None,
+        &o,
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+        &p,
+    )
+    .unwrap_err();
+    assert!(e.contains(ohl_terrain::progress::STOPPED), "{e}");
+    assert!(p.stopped());
+    assert_eq!(surfaces(&s), before);
+    assert_eq!(
+        surfaces(&ohl_session::Session::open(&dir.join("p.ohl")).unwrap()),
+        before
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
