@@ -1759,6 +1759,39 @@ fn free_file_name(name: &str, names: &BTreeSet<String>) -> String {
         .expect("a name is free")
 }
 
+/// `line`, a line read over the project's `base` (a format's importer
+/// given the project's line), put in the project's order: each list's
+/// objects that `base` has (by id; a circuit start by its structure and
+/// set, a structure group by its name) in `base`'s order, the others
+/// after them — at the end of their list — in the order read (decided
+/// 2026-12-13: an import keeps the project's order of the objects it
+/// keeps, new ones at the end). Nothing else changes; the order is the
+/// lists' only (a solve does not depend on it).
+pub fn keep_order(base: &Line, line: &mut Line) {
+    fn order_as<T, K: Ord>(list: &mut [T], base: &[T], key: impl Fn(&T) -> K) {
+        let at: BTreeMap<K, usize> = base.iter().enumerate().map(|(i, x)| (key(x), i)).collect();
+        // Stable: the new ones keep the order read.
+        list.sort_by_cached_key(|x| at.get(&key(x)).copied().unwrap_or(usize::MAX));
+    }
+    order_as(&mut line.routes, &base.routes, |x| x.id.clone());
+    order_as(&mut line.alignments, &base.alignments, |x| x.id.clone());
+    order_as(&mut line.alignment_points, &base.alignment_points, |x| {
+        x.id.clone()
+    });
+    order_as(&mut line.structures, &base.structures, |x| x.id.clone());
+    order_as(&mut line.sections, &base.sections, |x| x.id.clone());
+    order_as(&mut line.jumpers, &base.jumpers, |x| x.id.clone());
+    order_as(&mut line.spacers, &base.spacers, |x| x.id.clone());
+    order_as(&mut line.systems, &base.systems, |x| x.id.clone());
+    order_as(&mut line.circuits, &base.circuits, |x| x.id.clone());
+    order_as(&mut line.circuit_starts, &base.circuit_starts, |x| {
+        (x.structure.clone(), x.set)
+    });
+    order_as(&mut line.structure_groups, &base.structure_groups, |x| {
+        x.name.clone()
+    });
+}
+
 /// `ours` with each of `theirs` that `take` takes added, or replacing the
 /// one of the same id (in its place).
 fn merge_into<T>(

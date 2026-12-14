@@ -1786,6 +1786,85 @@ fn objects_of(line: &Line) -> Vec<(Kind, String, Value)> {
     out
 }
 
+/// The places among their kind of objects given in a new order, `was`
+/// each one's place now (`None`: a new object): strictly increasing, as
+/// few of them changed as that order allows. The longest run of objects
+/// whose places are in order already keeps them; the others take places
+/// between (one after the last kept: the end of its kind), and where two
+/// kept places leave too little room between them (or none below the
+/// first, places never going below 0) the later kept one gives its place
+/// up and is placed again. A place is an order only: the gaps of objects
+/// deleted stay (decided 2026-12-13: an import keeps the project's order
+/// of the objects it keeps, new ones at the end).
+pub(crate) fn places_kept(was: &[Option<i64>]) -> Vec<i64> {
+    let n = was.len();
+    let place = |i: usize| was[i].expect("a place");
+    // The longest strictly increasing run of places (patience sorting):
+    // `tails[l]`, the object ending the best run of length l + 1 found.
+    let mut tails: Vec<usize> = Vec::new();
+    let mut before: Vec<Option<usize>> = vec![None; n];
+    for (i, w) in was.iter().enumerate() {
+        let Some(p) = *w else { continue };
+        let l = tails.partition_point(|&t| place(t) < p);
+        if l > 0 {
+            before[i] = Some(tails[l - 1]);
+        }
+        if l == tails.len() {
+            tails.push(i);
+        } else {
+            tails[l] = i;
+        }
+    }
+    let mut kept = vec![false; n];
+    let mut at = tails.last().copied();
+    while let Some(i) = at {
+        kept[i] = true;
+        at = before[i];
+    }
+    let mut out = vec![0; n];
+    let mut lo: Option<i64> = None;
+    let mut i = 0;
+    while i < n {
+        if kept[i] {
+            out[i] = place(i);
+            lo = Some(out[i]);
+            i += 1;
+            continue;
+        }
+        // The run of objects placed again [i, j), up to the next kept one
+        // with room enough before it.
+        let mut j = i;
+        let hi = loop {
+            while j < n && !kept[j] {
+                j += 1;
+            }
+            let k = (j - i) as i64;
+            let hi = (j < n).then(|| place(j));
+            let room = match (lo, hi) {
+                (_, None) => true,
+                (Some(lo), Some(hi)) => hi - lo - 1 >= k,
+                (None, Some(hi)) => hi >= k,
+            };
+            if room {
+                break hi;
+            }
+            kept[j] = false;
+        };
+        let k = (j - i) as i64;
+        let first = match (lo, hi) {
+            (Some(lo), _) => lo + 1,
+            (None, Some(hi)) => hi - k,
+            (None, None) => 0,
+        };
+        for (m, o) in out[i..j].iter_mut().enumerate() {
+            *o = first + m as i64;
+        }
+        lo = Some(out[j - 1]);
+        i = j;
+    }
+    out
+}
+
 /// Whether the wind sides of line `before` (and the route views kept with
 /// them, [`ohl_line::solve::Sides`]) hold for `after`, the line a command
 /// the whole way made of its objects (`changed`): it changed no route,
@@ -3510,13 +3589,24 @@ impl Session {
                         });
                     }
                 }
-                // In the replacing line's order: each object's place among
-                // its kind.
-                let mut nth: BTreeMap<Kind, i64> = BTreeMap::new();
+                // In the replacing line's order, each object keeping its
+                // place among its kind where that order allows
+                // ([`places_kept`]): an object only after one deleted or
+                // before one added is not put again (an order-only change).
+                let mut was: BTreeMap<Kind, Vec<Option<i64>>> = BTreeMap::new();
+                for (kind, id, _) in &new {
+                    let ord = self.objects.get(&(*kind, id.clone())).map(|o| o.ord);
+                    was.entry(*kind).or_default().push(ord);
+                }
+                let mut places: BTreeMap<Kind, std::vec::IntoIter<i64>> = was
+                    .into_iter()
+                    .map(|(k, w)| (k, places_kept(&w).into_iter()))
+                    .collect();
                 for (kind, id, value) in new {
-                    let n = nth.entry(kind).or_default();
-                    let place = *n;
-                    *n += 1;
+                    let place = places
+                        .get_mut(&kind)
+                        .and_then(Iterator::next)
+                        .expect("a place per object");
                     if self
                         .objects
                         .get(&(kind, id.clone()))

@@ -848,7 +848,7 @@ fn an_id_the_import_uses_twice_over_is_untangled() {
 /// A project section running through a removed tower and on beyond
 /// the stretch's end (circuit B strung from T5 to T10 in one, through
 /// T8) is split at the end (decided 2026-10-27): its part T8–T10 stays,
-/// under its id, the part inside goes; the line checks.
+/// under its id and in its place, the part inside goes; the line checks.
 #[test]
 fn a_section_crossing_the_stretch_is_split_at_its_end() {
     let (mut ours, theirs) = project_and_variant();
@@ -867,14 +867,17 @@ fn a_section_crossing_the_stretch_is_split_at_its_end() {
         25e3,
     );
     ours.sections.retain(|s| s.id != "B3" && s.id != "B4");
-    ours.sections.push(serde_json::from_value(through).unwrap());
+    ours.sections
+        .insert(0, serde_json::from_value(through).unwrap());
     ours.jumpers.retain(|j| j.id != "JB8");
     ours.validate().unwrap();
     let p = plan(&ours, &[], &imported(theirs), &ImportOptions::default()).unwrap();
     let r = p.removed.iter().find(|r| r.id == "B34").unwrap();
     assert_eq!(r.pieces, [(4, 6)], "{r:?}");
     assert!(r.why.contains("split"), "{}", r.why);
-    let kept = p.line.sections.iter().find(|s| s.id == "B34").unwrap();
+    // Kept in its place, first among the sections (the project's order).
+    let kept = &p.line.sections[0];
+    assert_eq!(kept.id, "B34");
     let at: Vec<&str> = kept.points.iter().map(|q| q.structure.as_str()).collect();
     assert_eq!(at, ["T8", "T9", "T10"]);
     assert!(
@@ -1330,12 +1333,100 @@ fn a_reimport_changes_only_what_changed() {
         .map(|(k, id)| (k.as_str().to_owned(), id.clone()))
         .collect();
     assert!(listed.is_superset(&real), "{listed:?}");
-    let order_only: BTreeSet<(String, String)> = listed.difference(&real).cloned().collect();
-    // Today: T4…T12 and their points PT4…PT12 among them, each moved up
-    // one place.
-    for k in 4..=12 {
-        assert!(order_only.contains(&("structure".to_owned(), format!("T{k}"))));
-        assert!(order_only.contains(&("alignment_point".to_owned(), format!("PT{k}"))));
+    // Exactly those: no object put again for its place alone (before
+    // 2026-12-13: T4…T12 and PT4…PT12 too, each moved up one place).
+    assert_eq!(listed, real);
+    // The project's order kept, the new tower and point at the end of
+    // their lists; the same read back from the file.
+    let order = |l: &Line| -> (Vec<String>, Vec<String>) {
+        (
+            l.structures.iter().map(|x| x.id.clone()).collect(),
+            l.alignment_points.iter().map(|x| x.id.clone()).collect(),
+        )
+    };
+    let mut want: Vec<String> = (1..=12)
+        .filter(|k| *k != 3)
+        .map(|k| format!("T{k}"))
+        .collect();
+    want.push("N".into());
+    assert_eq!(order(&after).0, want);
+    assert_eq!(
+        order(&after).1,
+        want.iter().map(|t| format!("P{t}")).collect::<Vec<_>>()
+    );
+    let path = project.path.clone();
+    project.session = None;
+    let reopened = Session::open(&path).unwrap();
+    assert_eq!(order(&reopened.export()), order(&after));
+    assert_eq!(reopened.export(), after);
+}
+
+/// A format's line read over the project's (its importer given the
+/// project's line) in another order, with an object of its own: put in
+/// the project's order, the new one at the end of its list; nothing
+/// else changes.
+#[test]
+fn a_line_read_over_the_project_keeps_its_order() {
+    let base = example();
+    let mut read = base.clone();
+    read.structures.reverse();
+    read.sections.reverse();
+    read.alignment_points.reverse();
+    read.routes.reverse();
+    read.alignments.reverse();
+    let mut new = read.structures[0].clone();
+    new.id = "N1".into();
+    new.position[1] += 40.0;
+    read.structures.insert(1, new);
+    keep_order(&base, &mut read);
+    let ids = |l: &Line| -> Vec<String> { l.structures.iter().map(|s| s.id.clone()).collect() };
+    let mut want = ids(&base);
+    want.push("N1".into());
+    assert_eq!(ids(&read), want);
+    read.structures.retain(|s| s.id != "N1");
+    assert_eq!(read, base);
+}
+
+/// The order of the line's lists changes no result: the line solved with
+/// every list reversed gives every section's solve bit for bit as before
+/// (so a line re-imported in another order solves as the project did).
+#[test]
+fn the_order_of_the_lists_changes_no_result() {
+    for line in [example(), twelve(None, false)] {
+        let mut turned = line.clone();
+        turned.routes.reverse();
+        turned.alignments.reverse();
+        turned.alignment_points.reverse();
+        turned.structures.reverse();
+        turned.sections.reverse();
+        turned.jumpers.reverse();
+        turned.spacers.reverse();
+        turned.validate().unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let lib = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let solved = |l: &Line| -> BTreeMap<String, String> {
+            let l = l.resolve(&Default::default(), &Default::default()).unwrap();
+            let mut out = BTreeMap::new();
+            let mut windy = ohl_weather::WeatherCase::still(
+                "-5C wind ice",
+                ohl_core::units::Temperature::from_celsius(-5.0),
+            );
+            windy.wind_pressure = ohl_core::units::Stress::from_pascals(500.0);
+            windy.ice_thickness = ohl_core::units::Length::from_si(0.01);
+            for case in [
+                ohl_weather::WeatherCase::still(
+                    "40C",
+                    ohl_core::units::Temperature::from_celsius(40.0),
+                ),
+                windy,
+            ] {
+                for r in ohl_line::solve::solve_line(&l, &lib, &case) {
+                    let r = r.unwrap();
+                    out.insert(format!("{} {}", case.name, r.section), format!("{r:?}"));
+                }
+            }
+            out
+        };
+        assert_eq!(solved(&line), solved(&turned), "{}", line.name);
     }
-    assert_eq!(order_only.len(), 18, "{order_only:?}");
 }

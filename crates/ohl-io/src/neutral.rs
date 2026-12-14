@@ -326,9 +326,12 @@ pub fn import_into_project(
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut s = ohl_session::Session::open(project).map_err(|e| e.to_string())?;
     let base = s.has_line().then(|| s.export());
-    let line = importer
+    let mut line = importer
         .import(&data, base.as_ref(), options)
         .map_err(|e| format!("{}: {e}", path.display()))?;
+    if let Some(base) = &base {
+        crate::import_into::keep_order(base, &mut line);
+    }
     line.validate().map_err(|e| e.to_string())?;
     let applied = if base.is_some() {
         s.apply(
