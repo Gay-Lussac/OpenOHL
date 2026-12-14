@@ -174,7 +174,7 @@ choice, remembered on this computer (not in the project)*.
 | **name** | Its name in the scheme, or *(not in the scheme)*. |
 | **roles** | What the class is for the checks (ground, vegetation, building…). A class's roles are set in the scheme file, not here. |
 | **points** | How many points of the cloud are of the class (— none). |
-| **colour** | The colour it is drawn in: a click changes it, at once in every view. |
+| **colour** | The colour it is drawn in: a click opens the picker, **OK** (or Enter) applies the colour chosen in every view, **Cancel** (Escape, or a click outside) keeps it as it was — the views are drawn again once, not at each step of the picker. |
 | **↺** | Back to the colour of its roles (greyed out while it has none of its own). |
 
 **What it changes.** The colours change the drawing only. Choosing

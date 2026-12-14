@@ -5042,6 +5042,7 @@ name = "ohl-ui"
 version = "0.0.2"
 dependencies = [
  "eframe",
+ "egui_kittest",
  "log",
  "resvg",
 ]

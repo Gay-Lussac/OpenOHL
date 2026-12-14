@@ -12,6 +12,7 @@
 //! fields, the short sentences OHL-Design makes of an edit's message, each
 //! application's tools and icons.
 
+pub mod color;
 pub mod glyphs;
 pub mod icons;
 pub mod link_question;

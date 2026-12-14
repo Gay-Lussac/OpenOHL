@@ -188,10 +188,14 @@ impl ClassWindow {
                                     ui.label(
                                         counts.get(&code).map_or("—".into(), |n| n.to_string()),
                                     );
-                                    let mut col = crate::scene::class_color(&model.scheme, code)
+                                    let col = crate::scene::class_color(&model.scheme, code)
                                         .unwrap_or([128, 128, 128]);
                                     let own = def.as_ref().and_then(ClassDef::rgb).is_some();
-                                    if ui.color_edit_button_srgb(&mut col).changed() {
+                                    // Applied on OK only: each change redraws the
+                                    // whole point cloud.
+                                    if let Some(col) =
+                                        ohl_ui::color::confirmed_color_button(ui, col)
+                                    {
                                         set_color(&mut model.scheme, code, Some(format_rgb(col)));
                                         changed = true;
                                     }

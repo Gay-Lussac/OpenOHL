@@ -603,8 +603,9 @@ impl SurfacesWindow {
                                     action = Some(Action::Show(s.name.clone(), shown));
                                 }
                                 if let Some(c) = model.surface_settings.shown.get(&s.name) {
-                                    let mut col = *c;
-                                    if ui.color_edit_button_srgb(&mut col).changed() {
+                                    // Applied on OK only: each change redraws the
+                                    // whole surface.
+                                    if let Some(col) = ohl_ui::color::confirmed_color_button(ui, *c) {
                                         action = Some(Action::Color(s.name.clone(), col));
                                     }
                                 }
