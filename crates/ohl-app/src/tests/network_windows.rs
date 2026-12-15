@@ -597,6 +597,11 @@ fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
             .map(|c| format!("{:?}", c.0))
     );
     assert!(kept(&bob_dir).len() == 1, "a kept copy is never deleted");
+    // Leaving opens the project file again, no longer hosted, on a thread
+    // of its own: waited for, so that nothing is written into the test's
+    // folder once it is removed.
+    run_until(&mut h, |a| a.ready().is_some() || a.failed().is_some());
+    assert!(h.state().failed().is_none(), "{:?}", h.state().failed());
 }
 
 /// A join whose thread ends without an answer (it failed on its way) is
