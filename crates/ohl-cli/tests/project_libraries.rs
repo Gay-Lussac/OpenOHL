@@ -217,3 +217,41 @@ fn missing_project_is_not_created() {
     assert!(!project.exists());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A wire type the wire library leaves out (it does not read) is said by
+/// `ohl line`, with its reason; the line on the others still solves.
+#[test]
+fn line_says_the_wire_types_left_out() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("libtest-left-out-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    let wires = dir.join("wires");
+    std::fs::create_dir_all(&wires).unwrap();
+    std::fs::copy(
+        root().join("libraries/cables/acsr-examples.ohlw"),
+        wires.join("acsr-examples.ohlw"),
+    )
+    .unwrap();
+    std::fs::write(
+        wires.join("faulty.ohlw"),
+        "[[cable]]\nid = \"faulty-1\"\nname = \"Faulty\"\n",
+    )
+    .unwrap();
+    let line = example("synthetic-line.ohl.json").display().to_string();
+    let weather = example("weather-cases.ohlwc").display().to_string();
+    let wires = wires.display().to_string();
+    let out = ohl(
+        &dir,
+        &["line", &line, "--weather", &weather, "--library", &wires],
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stdout}\n{stderr}");
+    let said = stderr
+        .lines()
+        .find(|l| l.starts_with("warning: wire library: left out"))
+        .unwrap_or_else(|| panic!("{stderr}"));
+    assert!(said.contains("wire type faulty-1 does not read"), "{said}");
+    std::fs::remove_dir_all(&dir).ok();
+}

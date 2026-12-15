@@ -1360,6 +1360,7 @@ pub(super) fn model_panel(
         if let Some((k, id)) = clicked {
             r.go_to_failure(k, &id);
         }
+        left_out_ui(ui, r.model.library.skipped());
         ui.separator();
         // The file's name, its path on hover (never printed: as OHL-Structure's
         // header).
@@ -1378,6 +1379,36 @@ pub(super) fn model_panel(
             .show(ui, |ui| {
                 for l in &r.model.log {
                     ui.label(egui::RichText::new(l).small());
+                }
+            });
+    });
+}
+
+/// The wire types the wire library left out when it was read (they do
+/// not read or do not check, or their id is taken), each with its reason,
+/// beside the failures and warnings of the cases: the sections on them
+/// find no wire. A long list scrolls.
+fn left_out_ui(ui: &mut egui::Ui, skipped: &[String]) {
+    if skipped.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(
+        egui::RichText::new(format!(
+            "Wire library: {} wire type{} left out",
+            skipped.len(),
+            if skipped.len() == 1 { "" } else { "s" }
+        ))
+        .color(ui.visuals().warn_fg_color),
+    )
+    .id_salt("wires-left-out")
+    .default_open(skipped.len() <= 10)
+    .show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("wires-left-out-scroll")
+            .max_height(200.0)
+            .show(ui, |ui| {
+                for s in skipped {
+                    ui.label(egui::RichText::new(s).small().weak());
                 }
             });
     });

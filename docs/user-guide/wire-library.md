@@ -148,7 +148,13 @@ final lines after creep and after load and the span's state marked.
 
 ## Validation when loading
 
-A wire type with any of these problems is **left out**, with its reason, and the rest of the file still loads (2026-10-27: what is imported is kept as it came, the rules checked afterwards; a file is no longer refused for one wire type). The reasons are listed in the app's load log and the library page, and as warnings by `ohl line`; the sections on a wire type left out find no wire until it is mended. The library page (and the format checks) stay strict: a file you edit and save with such a problem is refused there, naming it:
+A wire type with any of these problems is **left out**, with its reason, and the rest of the file still loads (2026-10-27: what is imported is kept as it came, the rules checked afterwards; a file is no longer refused for one wire type). Each wire type left out is said, with the file and the reason:
+
+- **OHL-Design**: on the [Model page](project-windows.md#model) (*Wire library: N wire types left out*, beside the failures and warnings of the weather cases), in what was loaded, and on the library page of the file;
+- **`ohl line`**: a warning per wire type (`warning: wire library: left out …`) before the line is solved;
+- **`ohl sagtension`**: a warning per wire type in the report; a job on a wire type that was left out is refused with the reason it was left out (not as *not found*).
+
+The sections on a wire type left out find no wire until it is mended. The library page (and the format checks) stay strict: a file you edit and save with such a problem is refused there, naming it:
 
 - unknown fields, missing required fields, unknown units, an `id` given twice (the first kept), `id` with characters other than letters, digits, `-`, `_`;
 - non-positive `diameter`, `mass_per_length`, `rated_tensile_strength`, `area`;

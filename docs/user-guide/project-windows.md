@@ -143,7 +143,8 @@ circuit, each one undoable change.
 
 **What it is**: a page (View › Advanced › Model; on the left by default) with the
 **layers** of the views, the sections that **failed to solve** and the
-solved sections' **warnings**, and what was **loaded**. **Model page:
+solved sections' **warnings**, the wire types the wire library **left
+out**, and what was **loaded**. **Model page:
 user guide ↗** at its top opens this section.
 
 | Control or part | Default | What it does |
@@ -153,6 +154,7 @@ user guide ↗** at its top opens this section.
 | *Solved when shown: …* | | The weather cases not solved yet: [solved when a view shows them](desktop-app.md#weather-cases-shown). |
 | ***case*: N sections or jumpers failed** (folded when more than 10) | | Each one a link: that weather case is shown, the object selected and the views brought to it; its reason beside it. |
 | ***case*: N warnings** (folded when more than 10) | | The solved sections' warnings, each a link the same way: a span above the wire's rated tensile strength, a state beyond its stress-strain curves, a string beyond the compression it may take. A long list scrolls. |
+| **Wire library: N wire types left out** (folded when more than 10; shown only when there are some) | | The wire types the wire library left out when it was read (they do not read, do not check, or their id is taken), each with its file and reason ([Validation when loading](wire-library.md#validation-when-loading)): the sections on them find no wire until the file is mended. A long list scrolls. |
 | the file's name | | The project or line file open (its path on hover). |
 | **Loaded (N lines)** | folded | What was read when the project opened and how long it took. |
 

@@ -1449,3 +1449,59 @@ fn library_files_of_a_kind_are_that_kinds_by_name() {
         .collect();
     assert_eq!(after, before);
 }
+
+/// A wire type the wire library leaves out when the model loads (it does
+/// not read) is said with its reason: in what was loaded, and on the
+/// Model page beside the failures and warnings of the cases.
+#[test]
+fn a_wire_type_left_out_is_said_on_the_model_page() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-left-out-{}", std::process::id())),
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(
+        root().join("libraries/cables/acsr-examples.ohlw"),
+        dir.join("acsr-examples.ohlw"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("faulty.ohlw"),
+        "[[cable]]\nid = \"faulty-1\"\nname = \"Faulty\"\n",
+    )
+    .unwrap();
+    let ex = root().join("examples/synthetic-line");
+    let model = model::load(
+        Sources {
+            file: ex.join("synthetic-line.ohl.json"),
+            library: Some(dir.clone()),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            point_budget: 1000,
+            corridor: 60.0,
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    assert!(
+        model
+            .log
+            .iter()
+            .any(|l| l.contains("left out") && l.contains("wire type faulty-1 does not read")),
+        "{:?}",
+        model.log
+    );
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    assert!(
+        h.query_by_label_contains("Wire library: 1 wire type left out")
+            .is_some()
+    );
+    assert!(
+        h.query_by_label_contains("wire type faulty-1 does not read")
+            .is_some()
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
