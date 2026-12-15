@@ -252,7 +252,18 @@ weather cases:
 2. A top wire (and the lowest of no span) is drawn in the weather case of
    its **least sag**; every other wire — the lowest, those between, a wire
    alone in its span — in the case of its **largest sag**, each section by
-   its spans' largest sag, both wind sides.
+   its spans' largest sag, in the case as it is drawn. **A case with wind
+   is drawn from its own side only** (as every view draws it since
+   2026-12-15, [Weather cases shown](desktop-app.md#weather-cases-shown)):
+   its sag is the same from either side (at angle structures nearly so,
+   [theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission)),
+   so the same case is chosen; only the wires' blown-out position in the
+   plan differs. To draw the other
+   side too, the project needs the case with the opposite direction (e.g.
+   *storm — from the left (270°)* beside *storm — from the right (90°)*):
+   tick **the other weather cases too (dashed)** below and it is drawn
+   dashed with the others (in the views: tick both in View › Display
+   weather cases…).
 3. Every weather case is solved first, in the background while the window
    is open: under the tick the window says how many are still to solve,
    then what was chosen, e.g. *Plan submission: the top wires at their

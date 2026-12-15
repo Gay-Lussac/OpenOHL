@@ -318,10 +318,16 @@ is solved:
    wires (the level tolerance of the lines under the lowest arm). Earth
    wires count: the Swiss ordinance defines an earth wire as a conductor
    connected to the earth (LeV, SR 734.31, Annex 1, 5, p. 44).
-3. **The sag** of a section in a case: the largest, over its spans and
-   the wind sides drawn, of the vertical distance from the chord between
-   the clamps to the wire — the ordinance's definition of a conductor's
-   sag (LeV, Annex 1, 20, p. 45).
+3. **The sag** of a section in a case: the largest, over its spans, of
+   the vertical distance from the chord between the clamps to the wire —
+   the ordinance's definition of a conductor's sag (LeV, Annex 1, 20,
+   p. 45) — in the case as it is drawn: a case with wind from its own
+   side only (since 2026-12-15; before, both sides drawn). The sag is the
+   same from either side where a span is mirrored about its chord (a
+   straight line); only the blown-out position in plan differs. At an
+   angle structure the strings swing differently towards the inside and
+   the outside of the angle, so the other side's sag may differ a little;
+   a project that has the case from both sides takes both.
 4. **The case.** A section that is a top wire of a span and the lowest of
    none is drawn in the case of its least sag; every other section in the
    case of its largest sag. Ties: the first case in the project's order.
