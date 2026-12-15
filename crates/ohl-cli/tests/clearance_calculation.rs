@@ -81,3 +81,50 @@ fn a_ground_rule_takes_its_own_calculation() {
     assert!((lowest("own") - lowest("rs")).abs() > 0.01, "{table}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `--clearance-route` and `--clearance-alignment` (2026-12-15): an id
+/// the line does not have is refused in the words of a rule file's
+/// refusal (its wires would not be checked), with the line's ids.
+#[test]
+fn an_unknown_clearance_route_or_alignment_is_refused() {
+    let ex = root().join("examples/synthetic-line");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .arg("line")
+            .arg(ex.join("synthetic-line.ohl.json"))
+            .arg("--weather")
+            .arg(ex.join("weather-cases.ohlwc"))
+            .args(["--case", "max temperature"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let route = run(&["--clearance-route", "main", "--clearance-route", "north"]);
+    let said = String::from_utf8_lossy(&route.stderr);
+    assert!(!route.status.success(), "{said}");
+    assert!(
+        said.contains(
+            "--clearance-route: no route with the id \"north\" on the line (their wires would \
+             not be checked); the line's routes: \"main\", \"branch\""
+        ),
+        "{said}"
+    );
+    let alignment = run(&["--clearance-alignment", "Main route"]);
+    let said = String::from_utf8_lossy(&alignment.stderr);
+    assert!(!alignment.status.success(), "{said}");
+    assert!(
+        said.contains("--clearance-alignment: no alignment with the id \"Main route\""),
+        "{said}"
+    );
+    let known = run(&[
+        "--clearance-route",
+        "main",
+        "--clearance-alignment",
+        "branch",
+    ]);
+    assert!(
+        known.status.success(),
+        "{}",
+        String::from_utf8_lossy(&known.stderr)
+    );
+}

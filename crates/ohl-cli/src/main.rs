@@ -498,11 +498,13 @@ struct LineArgs {
     other_line: Vec<PathBuf>,
     /// Check the clearance rules only on the sections and jumpers on this
     /// route, by id (repeatable; with `--clearance-alignment`: on either;
-    /// `ohl drawing` takes `--route` for the route drawn).
+    /// `ohl drawing` takes `--route` for the route drawn). An id the line
+    /// does not have is refused.
     #[arg(long = "clearance-route")]
     routes: Vec<String>,
     /// Check the clearance rules only on the sections and jumpers on this
-    /// alignment, by id (repeatable).
+    /// alignment, by id (repeatable). An id the line does not have is
+    /// refused.
     #[arg(long = "clearance-alignment")]
     alignments: Vec<String>,
     /// Write every clearance found (per rule, wire and measure) as CSV.

@@ -1724,10 +1724,17 @@ fn listed(items: &[String]) -> String {
 }
 
 /// The refusal of the ids in `given` that are none of `own` (each an id
-/// and its name, `""`: none), for `[check]` key `key` of objects called
-/// `kind`; `None`: each one is known. A name given for an id is said as
-/// such, with its object's id.
-fn unknown_ids(key: &str, kind: &str, given: &[String], own: &[(&str, &str)]) -> Option<String> {
+/// and its name, `""`: none), given under `label` (`[check] routes`,
+/// `--clearance-route`) for a list `key` of objects called `kind`;
+/// `None`: each one is known. A name given for an id is said as such,
+/// with its object's id.
+fn unknown_ids(
+    label: &str,
+    key: &str,
+    kind: &str,
+    given: &[String],
+    own: &[(&str, &str)],
+) -> Option<String> {
     let unknown: Vec<String> = given
         .iter()
         .filter(|g| !own.iter().any(|(id, _)| id == g))
@@ -1743,7 +1750,7 @@ fn unknown_ids(key: &str, kind: &str, given: &[String], own: &[(&str, &str)]) ->
     }
     let ids: Vec<String> = own.iter().map(|(id, _)| format!("\"{id}\"")).collect();
     Some(format!(
-        "[check] {key}: no {kind} with the id {} on the line (their wires would not be \
+        "{label}: no {kind} with the id {} on the line (their wires would not be \
          checked); the line's {key}: {}",
         listed(&unknown),
         listed(&ids)
@@ -1762,6 +1769,24 @@ pub fn routes_known(
     routes: &[String],
     alignments: &[String],
 ) -> Result<(), String> {
+    routes_known_as(
+        line,
+        routes,
+        alignments,
+        ["[check] routes", "[check] alignments"],
+    )
+}
+
+/// [`routes_known`] for ids given elsewhere than a rule file, each list
+/// refused under its own label (`["--clearance-route",
+/// "--clearance-alignment"]` of `ohl line`, decided 2026-12-15: the same
+/// words as a rule file's refusal).
+pub fn routes_known_as(
+    line: &ohl_line::Line,
+    routes: &[String],
+    alignments: &[String],
+    labels: [&str; 2],
+) -> Result<(), String> {
     let r: Vec<(&str, &str)> = line
         .routes
         .iter()
@@ -1773,8 +1798,8 @@ pub fn routes_known(
         .map(|a| (a.id.as_str(), a.name.as_str()))
         .collect();
     let said: Vec<String> = [
-        unknown_ids("routes", "route", routes, &r),
-        unknown_ids("alignments", "alignment", alignments, &a),
+        unknown_ids(labels[0], "routes", "route", routes, &r),
+        unknown_ids(labels[1], "alignments", "alignment", alignments, &a),
     ]
     .into_iter()
     .flatten()
@@ -1792,7 +1817,7 @@ pub fn routes_known(
 /// of each (decided 2026-12-15, as [`routes_known`]).
 pub fn sections_known(line: &ohl_line::Line, sections: &[String]) -> Result<(), String> {
     let s: Vec<(&str, &str)> = line.sections.iter().map(|s| (s.id.as_str(), "")).collect();
-    unknown_ids("sections", "section", sections, &s).map_or(Ok(()), Err)
+    unknown_ids("[check] sections", "sections", "section", sections, &s).map_or(Ok(()), Err)
 }
 
 /// What a desktop clearance window solves (`[check]` of a rule file).
@@ -3010,6 +3035,19 @@ mod tests {
             e.contains("\"Main route\" (the name of route \"main\")")
                 && e.contains("[check] alignments: no alignment with the id \"x\""),
             "{e}"
+        );
+        // Given elsewhere (`ohl line --clearance-route`): the same words
+        // under that label.
+        assert_eq!(
+            routes_known_as(
+                &line,
+                &v(&["north"]),
+                &[],
+                ["--clearance-route", "--clearance-alignment"]
+            )
+            .unwrap_err(),
+            "--clearance-route: no route with the id \"north\" on the line (their wires \
+             would not be checked); the line's routes: \"main\", \"branch\""
         );
         // Many: the first 20 of each list, the others counted.
         let many: Vec<String> = (1..=25).map(|k| format!("X{k}")).collect();

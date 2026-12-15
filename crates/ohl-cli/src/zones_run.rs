@@ -213,34 +213,16 @@ fn measure_of(set: &RuleSet, asked: Option<&str>) -> Result<Measure, String> {
 }
 
 /// Refuses a route or an alignment id the line does not have
-/// (`--route`, `--alignment`).
+/// (`--route`, `--alignment`; `ohl line --clearance-route`,
+/// `--clearance-alignment`), in the words of a rule file's refusal
+/// (decided 2026-12-15): every unknown id, the line's ids of that kind.
 pub fn known_routes(
     line: &ohl_line::Line,
     routes: &[String],
     alignments: &[String],
     flags: [&str; 2],
 ) -> Result<(), String> {
-    for r in routes {
-        if !line.routes.iter().any(|x| &x.id == r) {
-            let ids: Vec<&str> = line.routes.iter().map(|x| x.id.as_str()).collect();
-            return Err(format!(
-                "{} {r}: no such route (routes: {})",
-                flags[0],
-                ids.join(", ")
-            ));
-        }
-    }
-    for a in alignments {
-        if !line.alignments.iter().any(|x| &x.id == a) {
-            let ids: Vec<&str> = line.alignments.iter().map(|x| x.id.as_str()).collect();
-            return Err(format!(
-                "{} {a}: no such alignment (alignments: {})",
-                flags[1],
-                ids.join(", ")
-            ));
-        }
-    }
-    Ok(())
+    ohl_clearance::rules::routes_known_as(line, routes, alignments, flags)
 }
 
 /// Opens a project file (`None`: a line file).

@@ -217,7 +217,10 @@ fn zones_by_a_rule_file_with_its_check() {
     let nowhere = routed("nowhere");
     assert_eq!(nowhere.status.code(), Some(2));
     assert!(
-        String::from_utf8_lossy(&nowhere.stderr).contains("--route nowhere: no such route"),
+        String::from_utf8_lossy(&nowhere.stderr).contains(
+            "--route: no route with the id \"nowhere\" on the line (their wires would not \
+             be checked); the line's routes: \"main\", \"branch\""
+        ),
         "{}",
         String::from_utf8_lossy(&nowhere.stderr)
     );
