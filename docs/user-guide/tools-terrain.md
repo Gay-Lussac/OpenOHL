@@ -12,7 +12,7 @@ a box or lasso of the points drawn are changed with the
 ![The LiDAR editing window: one step selecting the points of class 5 inside an area of four corners, the action withhold, and the preview counting the points per class with the time Apply takes](../images/tools/tool-edit-lidar-points.png)
 
 **What it is for.** Selecting points of the whole cloud — not only
-those drawn — by areas drawn from above, a height band above or below a
+those drawn — by areas in plan, a height band above or below a
 terrain surface, classes, intensity and return numbers, and then
 changing their class, withholding them (deleting as *withheld*: kept in
 the project, gone for every view and check), cropping the cloud to them,
@@ -21,33 +21,45 @@ or restoring withheld points. How the selection decides each point:
 
 **How to use it.**
 
-1. Hold the tool (the inventory, **E**, Terrain; or **Project › Terrain
-   › Edit LiDAR points…**). The camera of the 3D view turns straight
-   down and the window opens, ready to draw an area.
+1. Hold the tool (its hotbar slot, by a click or its key; the inventory,
+   **E**, Terrain; or **Project › Terrain › Edit LiDAR points…**).
+   **Nothing opens and the view does not move** (2026-12-15): the status
+   line says what to do.
 2. Click the corners of the area in the 3D view, in order: each click is
-   a corner where the pointer is. The corners are drawn joined and closed
-   back to the first. **Backspace** takes the last corner back; **Enter**
-   closes the area (at least three corners). Between the clicks, and once
-   the area is closed, the view moves as always — drag to turn it (or to
-   look around in the first-person scheme), right or middle drag to pan,
-   the wheel to zoom, the movement keys over the view: while the tool is
-   held the mouse is **never captured** (first-person scheme included,
-   2026-12-14), so a click is a corner at once and the window's controls
-   stay in reach.
-3. Tick what else selects the points (a height band, classes,
+   a corner on the ground where the pointer is, in the view as it is —
+   seen from the side or from above. The corners are drawn joined, and
+   closed back to the first from the third on. **Backspace** takes the
+   last corner back. Between the clicks the view moves as always — drag
+   to turn it (or to look around in the first-person scheme), right or
+   middle drag to pan, the wheel to zoom, the movement keys over the
+   view: while the tool is held the mouse is **never captured**
+   (first-person scheme included, 2026-12-14), so a click is a corner at
+   once. For an area exact in plan, **Look down** at the start of the
+   hint under the hotbar turns the view straight down (nothing else of
+   the view changes; the tool never does it by itself).
+3. **Enter** closes the area and **only then opens the window**, with
+   that area in its first step. With fewer than three corners nothing
+   opens and the status line says why; the corners stay to add more.
+4. Tick what else selects the points (a height band, classes,
    intensity, returns), add more steps if needed, and choose the action.
-4. **Preview**: the points the action would change are counted per
+5. **Preview**: the points the action would change are counted per
    class, and the time Apply takes is estimated.
-5. **Apply**: one action, one undo step. From 10⁵ points on it runs in
+6. **Apply**: one action, one undo step. From 10⁵ points on it runs in
    the background with its progress and **Stop** (nothing changes when
    stopped).
+
+A window opens when an area is finished: **Enter** for the corners
+clicked (this window), or **releasing a box or lasso** — Alt + drag, Alt
++ Shift + drag, already closed — whose points open at once in the
+[LiDAR points window](lidar-points.md#editing-lidar-points), the tool
+held or not.
 
 **The window.**
 
 | Field | What it does |
 |---|---|
 | **Select** | Steps in order, starting from no point. The first step's points, then each next step **added**, **subtracted** or **intersected** (its first box). A step holds the points meeting everything it ticks; nothing ticked: every point. **×** removes a step. |
-| in an area | Inside or outside an area drawn in the 3D view, its number of corners. **Draw again** draws it anew. A point on the edge (within half a millimetre) is inside. |
+| in an area | Inside or outside an area in plan, its corners clicked on the ground in the 3D view; its number of corners. **Draw again** draws it anew (its corners clicked, Enter closes it; the window stays open). A point on the edge (within half a millimetre) is inside. |
 | in a height band | From … to … m above a surface: **the ground** (the surface the views and checks use, or the ground built from the LiDAR ground classes) or a terrain surface of the project. Negative heights are below it. Default 0 to 2 m. |
 | of the classes | The classes ticked (by default those in the cloud). |
 | of an intensity | From … to …, both included (default 0 to 65 535). |
@@ -74,8 +86,8 @@ drawn and never applies.
    again**), it gives up that drawing only: the corners clicked go, an
    area drawn before stays;
 4. with the window open, it closes the window, as Cancel: nothing
-   changes, the tool stays held — a click in the 3D view opens the window
-   again, its first corner there;
+   changes, the tool stays held — the next corners clicked and Enter
+   open it again, with a new selection;
 5. with the window closed, it leaves the tool (Select is held again), as
    with every tool.
 

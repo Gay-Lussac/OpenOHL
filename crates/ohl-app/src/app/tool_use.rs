@@ -202,9 +202,10 @@ impl Ready {
             return;
         }
         // Edit LiDAR points: a corner of the area being drawn (the ground
-        // under the pointer; with the camera straight down, the place in
-        // plan). Its window closed (Escape, Cancel), the click opens it
-        // again, this corner the first of its area.
+        // under the pointer, in the view as it is). No window yet (the
+        // tool just taken, or its window closed by Escape or Cancel): this
+        // corner the first of a new area, the window opening only when
+        // Enter closes it ([`crate::lidar_window::frame`]).
         if tool == Tool::LidarEdit {
             let at = u.at.or_else(|| u.target.focus(&self.model, self.case));
             let w = self

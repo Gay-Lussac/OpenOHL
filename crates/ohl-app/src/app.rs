@@ -438,10 +438,12 @@ pub struct Ready {
     /// An action on many LiDAR points applied in the background, with
     /// its progress and Stop ([`crate::lidar_edit::PointsRun`], O41).
     pub points_run: Option<crate::lidar_edit::PointsRun>,
-    /// The LiDAR editing window (O41 phase 2), when open.
+    /// The LiDAR editing window (O41 phase 2): open, or its first area's
+    /// corners being clicked before Enter opens it
+    /// ([`crate::lidar_window::LidarWindow::open`]).
     pub lidar_window: Option<crate::lidar_window::LidarWindow>,
-    /// The tool Edit LiDAR points was held last frame (taking it opens the
-    /// window and turns the camera straight down).
+    /// The tool Edit LiDAR points was held last frame (taking it says on
+    /// the status line what to do; it opens nothing, the camera stays).
     pub lidar_tool_was: bool,
     /// The revision of the ground being built ([`crate::revision`]).
     pub lidar_ground_rev: u64,

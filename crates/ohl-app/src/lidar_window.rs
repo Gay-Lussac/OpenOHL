@@ -6,9 +6,11 @@
 //! points* of the Terrain theme): Select, Action, Preview, Apply.
 //!
 //! - **Select**: a selection as a description ([`ohl_pointcloud::select`])
-//!   — areas drawn in the 3D view with the camera turned straight down
-//!   when the tool is taken (decided 2026-11-14: "we could do in 3d from
-//!   above"; the plan and profile keep no tool), inside or outside; a
+//!   — areas in plan, their corners clicked on the ground in the 3D view
+//!   as it is (decided 2026-11-14: "we could do in 3d from above"; the
+//!   plan and profile keep no tool; since 2026-12-15 taking the tool
+//!   leaves the camera where it is, *Look down* in the tool's hint turns
+//!   it straight down), inside or outside; a
 //!   height band above or below a terrain surface; classes, an intensity
 //!   range, return numbers; steps added, subtracted, intersected, the
 //!   whole inverted. It reaches every point of the cloud, read from the
@@ -31,12 +33,19 @@
 //!   cloud, checked by hand, the exact copies withheld
 //!   ([`crate::lidar_clean`]).
 //!
+//! Taking the tool opens nothing and moves no camera (2026-12-15): its
+//! clicks are the first area's corners, and **Enter closes the area and
+//! only then opens the window** with it ([`LidarWindow::open`]; fewer than
+//! three corners: nothing opens, the status line says why). A box or
+//! lasso (Alt + drag) is an area finished already: its points open in the
+//! LiDAR points window at once ([`crate::lidar_edit::area_picked`]).
+//!
 //! Escape steps back one level at a time ([`frame`], 2026-12-14): what
 //! lies over the window first (a box or lasso being dragged, a window of
 //! LiDAR points, a menu), then the corners being clicked, then the window
-//! (closed as Cancel: nothing changes, the tool stays held, a click in the
-//! 3D view opens it again), then the tool. Enter closes the area being
-//! drawn, so it never applies (the action changes up to millions of
+//! (closed as Cancel: nothing changes, the tool stays held, the next
+//! corners and Enter open it again), then the tool. Enter closes the area
+//! being drawn, so it never applies (the action changes up to millions of
 //! points: only the button applies it). While the tool is held the mouse
 //! is never captured ([`crate::view3d::View3d::no_capture`]): the corners
 //! are clicked where the pointer is and the view moves meanwhile.
@@ -145,9 +154,9 @@ pub struct LidarWindow {
     pub split: bool,
     /// What the last job said; whether it is an error.
     pub status: Option<(String, bool)>,
-    /// The camera is to turn straight down (the tool taken), once the 3D
-    /// view has one.
-    pub look_down: bool,
+    /// Its window is shown: from the first area closed by Enter on
+    /// (before, the tool's corners are clicked with no window open).
+    pub open: bool,
     /// The Clean section (duplicate points).
     pub clean: crate::lidar_clean::Clean,
 }
@@ -175,7 +184,8 @@ impl ohl_pointcloud::select::Surface for Tin {
 }
 
 impl LidarWindow {
-    /// A window with one step: inside an area (drawn next), withholding.
+    /// A window with one step: inside an area (drawn next), withholding;
+    /// not shown until that area is closed.
     pub fn new() -> Self {
         Self {
             selection: Selection {
@@ -559,7 +569,7 @@ fn step_ui(
         if ui
             .checkbox(&mut on, "in an area")
             .on_hover_text(
-                "an area drawn in the 3D view from above: click its corners, Enter closes it",
+                "an area in plan: click its corners on the ground in the 3D view, Enter closes it",
             )
             .changed()
         {
@@ -595,7 +605,9 @@ fn step_ui(
                     ui.label(format!("{n} corners"));
                     if ui
                         .button("Draw again")
-                        .on_hover_text("click its corners in the 3D view (camera straight down)")
+                        .on_hover_text(
+                            "click its corners on the ground in the 3D view, Enter closes it",
+                        )
                         .clicked()
                     {
                         *drawing = Some(k);
@@ -730,7 +742,7 @@ pub fn ui(ctx: &egui::Context, w: &mut LidarWindow, model: &Model) -> Option<Ask
         .show(ctx, |ui| {
             crate::tool_ui::intro(
                 ui,
-                "Select points of the whole cloud — by areas drawn from above, a height band, classes, intensity or returns — then change their class, withhold, crop or restore them.",
+                "Select points of the whole cloud — by areas in plan, a height band, classes, intensity or returns — then change their class, withhold, crop or restore them.",
                 "The selection is a description evaluated against every point stored in the project, not only those drawn: a block of the cloud wholly outside is not read, one wholly inside is taken whole, the others point by point. A point on an area's edge (within half a millimetre) is inside. Withheld points stay in the project, gone for every view and check (each says how many it left out); Edit › Undo restores them. Preview counts the points per class and estimates the time; Apply is one undo step, run in the background with progress and Stop.",
                 HELP,
             );
@@ -972,8 +984,20 @@ fn preview_ui(ui: &mut egui::Ui, w: &mut LidarWindow, model: &Model, cloud: bool
     }
 }
 
-/// Every frame: the window when open (opened by taking the tool: the
-/// camera turned straight down), its area drawn, its keys, what it asks.
+/// What the status line says when the tool is taken: what to do, since
+/// nothing opens and the view stays.
+pub const TAKEN: &str = "Edit LiDAR points: click the corners of an area on the ground in the 3D \
+     view (the view moves between clicks), then Enter opens the window with it — Look down in \
+     the hint below turns the view straight down";
+
+/// Every frame: the corners being clicked (the tool held, no window yet)
+/// or the window when open, its area drawn, its keys, what it asks.
+///
+/// Taking the tool moves no camera and opens nothing; its first click
+/// keeps a [`LidarWindow`] not shown yet. Enter closes the area being
+/// drawn: the first time, the window opens with it; with fewer than three
+/// corners nothing opens and the status line says why. Backspace takes a
+/// corner back; the last one taken back, or the tool left, the corners go.
 ///
 /// Escape, one level at a time: it waits while something over the window
 /// takes it — a box or lasso being dragged, an object's window open when
@@ -985,22 +1009,30 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     use crate::tools::Tool;
     let held = r.hotbar.tool() == Tool::LidarEdit;
     if held && !r.lidar_tool_was {
-        r.lidar_window
-            .get_or_insert_with(LidarWindow::new)
-            .look_down = true;
+        r.status = Some((TAKEN.into(), false));
     }
     r.lidar_tool_was = held;
+    let typing = ctx.egui_wants_keyboard_input();
     let Some(mut w) = r.lidar_window.take() else {
+        // No corner clicked yet: Enter says what it needs.
+        if held
+            && !typing
+            && !editor_open
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
+        {
+            r.status = Some((
+                "Edit LiDAR points: no corner clicked — click at least three corners of an \
+                 area in the 3D view, then Enter opens the window"
+                    .into(),
+                true,
+            ));
+        }
         return;
     };
-    if w.look_down
-        && let Some(c) = &mut r.view3d.camera
-    {
-        c.pitch = STRAIGHT_DOWN;
-        w.look_down = false;
-    }
-    // The area being drawn: Enter closes it, Backspace takes a corner
-    // back (not while a field is typed in).
+    // The area being drawn: Enter closes it (the first time, the window
+    // opens with it), Backspace takes a corner back (not while a field is
+    // typed in).
     if w.drawing.is_some() && !ctx.text_edit_focused() {
         let (enter, back) = ctx.input_mut(|i| {
             (
@@ -1008,8 +1040,28 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace),
             )
         });
-        if enter && let Err(e) = w.close_area() {
-            r.status = Some((e, true));
+        if enter {
+            match w.close_area() {
+                Ok(()) if !w.open => {
+                    w.open = true;
+                    r.status = Some((
+                        "Edit LiDAR points: the area closed, its window open — choose what else \
+                         selects the points, Preview, then Apply"
+                            .into(),
+                        false,
+                    ));
+                }
+                Ok(()) => {}
+                Err(e) if !w.open => {
+                    r.status = Some((
+                        format!(
+                            "Edit LiDAR points: {e} — the window opens once the area is closed"
+                        ),
+                        true,
+                    ));
+                }
+                Err(e) => r.status = Some((format!("Edit LiDAR points: {e}"), true)),
+            }
         }
         if back {
             w.corners.pop();
@@ -1023,21 +1075,32 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         || egui::Popup::is_any_open(ctx);
     let mut escape =
         !waits && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    // Not shown yet: its corners go with the last one taken back, the
+    // tool left or Escape.
+    let mut gone = !w.open && (!held || w.corners.is_empty());
     if escape && w.drawing_to_give_up() {
         w.give_up_drawing();
         escape = false;
+        gone |= !w.open;
         r.status = Some((
-            "Edit LiDAR points: the area being drawn given up (Escape again closes the window)"
-                .into(),
+            if w.open {
+                "Edit LiDAR points: the area being drawn given up (Escape again closes the window)"
+            } else {
+                "Edit LiDAR points: the corners given up (Escape again leaves the tool)"
+            }
+            .into(),
             false,
         ));
     }
-    let asked = if escape {
+    // Not shown yet (the corners being clicked): no window drawn.
+    let asked = if gone || !w.open {
+        None
+    } else if escape {
         Some(Asked::Close)
     } else {
         ui(ctx, &mut w, &r.model)
     };
-    let mut keep = true;
+    let mut keep = !gone;
     match asked {
         Some(Asked::Close) => {
             if let Some(j) = &w.job {
@@ -1051,8 +1114,8 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             // 3D view opens the window again, Escape leaves the tool.
             r.status = Some((
                 if held {
-                    "Edit LiDAR points: closed, nothing changed — a click in the 3D view opens it \
-                     again, Escape leaves the tool"
+                    "Edit LiDAR points: closed, nothing changed — click the corners of an area \
+                     and press Enter to open it again, Escape leaves the tool"
                 } else {
                     "Edit LiDAR points: closed, nothing changed"
                 }
@@ -1097,7 +1160,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
 /// How far the camera stands from a pair of duplicates gone to, m.
 pub const GO_TO_DISTANCE: f64 = 3.0;
 
-/// The camera's pitch looking straight down: as far as it turns
+/// The camera's pitch looking straight down (Look down in the tool's hint): as far as it turns
 /// ([`ohl_render::Camera::orbit`] keeps it below 1.55 rad, 88.8°).
 pub const STRAIGHT_DOWN: f64 = 1.55;
 

@@ -94,8 +94,9 @@ pub enum Tool {
     /// nearest point of those classes measured live; a click keeps it
     /// ([`crate::follow`]).
     Follow,
-    /// The LiDAR editing window (O41): taken, the camera turns straight
-    /// down; clicks draw an area's corners, Enter closes it; the window
+    /// The LiDAR editing window (O41): taken, nothing opens and the
+    /// camera stays; clicks draw an area's corners, Enter closes it and
+    /// opens the window with it; the window
     /// selects every point of the cloud by areas, a height band, classes
     /// and more, and changes their class, withholds, crops or restores
     /// them ([`crate::lidar_window`]).
@@ -322,7 +323,7 @@ impl Tool {
                 "click a wire, a jumper or a structure, tick the LiDAR classes, move the cursor along it: the nearest point of those classes measured live; click again: kept in the project (N: the closest spot; Escape: another object)"
             }
             Tool::LidarEdit => {
-                "the camera turns straight down and the LiDAR editing window opens: click the corners of an area where the pointer is (Enter: closed, Backspace: undo a corner; the view moves meanwhile, the mouse is not captured), choose what else selects the points, Preview, then Apply (Escape, one level at a time: the corners, then the window, then the tool)"
+                "click the corners of an area on the ground where the pointer is (Backspace: undo a corner; the view moves between clicks, the mouse is not captured), Enter: the area closed and the LiDAR editing window opens with it — choose what else selects the points, Preview, then Apply (Alt + drag: a box, Alt + Shift + drag: a lasso, its points in the LiDAR points window; Look down: the view straight down; Escape, one level at a time: the corners, then the window, then the tool)"
             }
         }
     }
@@ -589,10 +590,34 @@ fn slot_frame(
     }
 }
 
+/// What the hotbar's hint asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HintAsked {
+    /// Look down (Edit LiDAR points): the 3D view turned straight down,
+    /// for an area exact in plan; never done by the tool itself.
+    LookDown,
+}
+
+/// Edit LiDAR points' button at the start of the hotbar's hint: its
+/// label and hover text.
+pub const LOOK_DOWN: (&str, &str) = (
+    "Look down",
+    "turn the 3D view straight down (nothing else moves): an area's corners exact in plan",
+);
+
 /// The hotbar at the bottom of the window: click a slot to hold its tool,
 /// drop a tool on a slot (from the inventory or another slot); click
-/// empties a slot.
-pub fn hotbar_ui(ctx: &egui::Context, hotbar: &mut Hotbar, at: egui::Pos2, arranging: bool) {
+/// empties a slot. Its hint line holds what the tool asks for there
+/// (Edit LiDAR points: Look down, when the hotbar is the 3D view's:
+/// `in_3d`).
+pub fn hotbar_ui(
+    ctx: &egui::Context,
+    hotbar: &mut Hotbar,
+    at: egui::Pos2,
+    arranging: bool,
+    in_3d: bool,
+) -> Option<HintAsked> {
+    let mut asked = None;
     egui::Area::new(egui::Id::new("hotbar"))
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(at - egui::vec2(0.0, 8.0))
@@ -645,16 +670,28 @@ pub fn hotbar_ui(ctx: &egui::Context, hotbar: &mut Hotbar, at: egui::Pos2, arran
                 hotbar.tool().help()
             );
             ui.set_max_width(slots.response.rect.width());
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(&text)
-                        .small()
-                        .color(egui::Color32::from_gray(200)),
+            ui.horizontal(|ui| {
+                if in_3d
+                    && hotbar.tool() == Tool::LidarEdit
+                    && ui
+                        .small_button(LOOK_DOWN.0)
+                        .on_hover_text(LOOK_DOWN.1)
+                        .clicked()
+                {
+                    asked = Some(HintAsked::LookDown);
+                }
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&text)
+                            .small()
+                            .color(egui::Color32::from_gray(200)),
+                    )
+                    .truncate(),
                 )
-                .truncate(),
-            )
-            .on_hover_text(text);
+                .on_hover_text(text);
+            });
         });
+    asked
 }
 
 /// Hotbar steps from wheel events: one per mouse-wheel notch; trackpad

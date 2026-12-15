@@ -341,9 +341,9 @@ const SHOTS: &[Shot] = &[
         name: "edit-lidar-points",
         title: "Edit LiDAR points",
         open: |h| {
-            // The tool taken (camera straight down), an area of four
-            // corners drawn round the cloud's west half, class 5, the
-            // preview counted.
+            // The tool taken (the camera where it was), an area of four
+            // corners clicked round the cloud's west half, Enter: the
+            // window open with it; class 5, the preview counted.
             h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
             h.run();
             let o = h.state_mut().ready().unwrap().model.origin;
@@ -355,9 +355,10 @@ const SHOTS: &[Shot] = &[
                     Some([o[0] + c[0], o[1] + c[1], o[2]]),
                 );
             }
+            crate::tests::press(h, egui::Key::Enter, egui::Modifiers::NONE);
             let r = h.state_mut().ready().unwrap();
             let w = r.lidar_window.as_mut().unwrap();
-            w.close_area().unwrap();
+            assert!(w.open, "Enter opens the window");
             w.selection.steps[0].filter.classes = Some(vec![5]);
             w.start(&r.model, true).unwrap();
             let t = std::time::Instant::now();
@@ -379,13 +380,24 @@ const SHOTS: &[Shot] = &[
         name: "edit-lidar-points-clean",
         title: "Edit LiDAR points",
         open: |h| {
-            // The tool taken, no area drawn; duplicates planted in the
-            // cloud found by the Clean section.
+            // The tool taken, an area of three corners and Enter: the
+            // window open; duplicates planted in the cloud found by the
+            // Clean section.
             h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
             h.run();
+            let o = h.state_mut().ready().unwrap().model.origin;
+            for c in [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0]] {
+                use_tool(
+                    h,
+                    Tool::LidarEdit,
+                    Selection::None,
+                    Some([o[0] + c[0], o[1] + c[1], o[2]]),
+                );
+            }
+            crate::tests::press(h, egui::Key::Enter, egui::Modifiers::NONE);
             let r = h.state_mut().ready().unwrap();
             let w = r.lidar_window.as_mut().unwrap();
-            w.drawing = None;
+            assert!(w.open, "Enter opens the window");
             w.clean.start(&r.model).unwrap();
             let t = std::time::Instant::now();
             while h

@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The LiDAR editing window (O41 phase 2): the tool taken, an area drawn
-//! from above, the preview, withhold, restore, class change and crop
-//! applied as one undo step each, a split into actions.
+//! The LiDAR editing window (O41 phase 2): the tool taken (the camera
+//! left where it is, nothing opened), an area's corners clicked, Enter
+//! opening the window with it, the preview, withhold, restore, class
+//! change and crop applied as one undo step each, a split into actions.
 
 use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use ohl_pointcloud::select::{Filter, Op, Picked, Step};
 
 use crate::app::App;
@@ -72,22 +74,10 @@ fn the_lidar_window_selects_by_area_and_class_and_acts_as_one_undo_step() {
     let before = stored(&file);
     let mut h = harness(load(&file), false);
     h.run();
-    // Taking the tool opens the window and turns the camera straight
-    // down.
+    // Taking the tool opens nothing (2026-12-15).
     h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
     h.run();
-    {
-        let r = h.state_mut().ready().unwrap();
-        assert!(r.lidar_window.is_some(), "the window opens");
-        let w = r.lidar_window.as_ref().unwrap();
-        // Without a GPU the view has no camera: turned once it has one.
-        assert!(
-            r.view3d.camera.map_or(w.look_down, |c| c.pitch
-                == crate::lidar_window::STRAIGHT_DOWN),
-            "straight down"
-        );
-        assert_eq!(r.lidar_window.as_ref().unwrap().drawing, Some(0));
-    }
+    assert!(h.state_mut().ready().unwrap().lidar_window.is_none());
     // Four corners clicked, closed: the points with x < o.x (15 columns
     // of 30, the rounding of the cloud's coordinates aside) and of class
     // 5.
@@ -107,12 +97,28 @@ fn the_lidar_window_selects_by_area_and_class_and_acts_as_one_undo_step() {
     }
     h.run();
     assert_eq!(window(&mut h).corners.len(), 4);
+    assert!(!window(&mut h).open, "no window before Enter");
     assert_eq!(
         h.state_mut().ready().unwrap().view3d.draft.len(),
         5,
         "drawn closed"
     );
-    window(&mut h).close_area().unwrap();
+    // Enter: the area closed, the window open with it.
+    crate::tests::press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    {
+        let w = window(&mut h);
+        assert!(w.open && w.drawing.is_none() && w.corners.is_empty());
+        assert_eq!(
+            w.selection.steps[0]
+                .filter
+                .area
+                .as_ref()
+                .unwrap()
+                .corners
+                .len(),
+            4
+        );
+    }
     window(&mut h).selection.steps[0].filter.classes = Some(vec![5]);
     // The expected points, from the store's own points.
     let all: Vec<_> = {
@@ -442,13 +448,19 @@ fn measure_lidar_selection() {
 #[test]
 fn duplicates_found_checked_and_withheld_as_one_undo_step() {
     use ohl_pointcloud::dedup::Kind;
-    let (file, _) = project_with_cloud("lidar-dedup", 30);
+    let (file, o) = project_with_cloud("lidar-dedup", 30);
     plant_duplicates(&file);
     let before = stored(&file);
     let mut h = harness(load(&file), false);
     h.run();
+    // The tool taken, an area's three corners and Enter: the window open.
     h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
     h.run();
+    for c in [[-10.0, -10.0], [10.0, -10.0], [10.0, 10.0]] {
+        corner(&mut h, [o[0] + c[0], o[1] + c[1], o[2]]);
+    }
+    crate::tests::press(&mut h, egui::Key::Enter, egui::Modifiers::NONE);
+    assert!(window(&mut h).open);
     {
         let r = h.state_mut().ready().unwrap();
         let w = r.lidar_window.as_mut().unwrap();
@@ -669,9 +681,11 @@ fn corner(h: &mut Harness<'_, App>, at: [f64; 3]) {
     h.run();
 }
 
-/// Escape steps back one level at a time (2026-12-14): a box being drawn,
-/// the LiDAR points window over the tool's, the corners being clicked,
-/// the window (the tool stays held; a click opens it again), the tool.
+/// Escape steps back one level at a time (2026-12-14, the window opened
+/// by Enter since 2026-12-15): the corners being clicked before the
+/// window opens, a box being drawn, the LiDAR points window over the
+/// tool's, the corners of an area drawn again, the window (the tool stays
+/// held; corners and Enter open it again), the tool.
 #[test]
 fn escape_steps_back_one_level_at_a_time() {
     use crate::tests::press;
@@ -683,31 +697,41 @@ fn escape_steps_back_one_level_at_a_time() {
     h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
     h.run();
     let esc = |h: &mut Harness<'_, App>| press(h, egui::Key::Escape, egui::Modifiers::NONE);
+    let enter = |h: &mut Harness<'_, App>| press(h, egui::Key::Enter, egui::Modifiers::NONE);
+    // (tool, the window: shown, drawing, corners; an object's window
+    // open; the mouse not captured)
     let state = |h: &mut Harness<'_, App>| {
         let r = h.state_mut().ready().unwrap();
         (
             r.hotbar.tool(),
             r.lidar_window
                 .as_ref()
-                .map(|w| (w.drawing, w.corners.len())),
+                .map(|w| (w.open, w.drawing, w.corners.len())),
             r.editor.is_some(),
             r.view3d.no_capture,
         )
     };
     assert_eq!(
         state(&mut h),
-        (Tool::LidarEdit, Some((Some(0), 0)), false, true),
-        "the window open, drawing; no capture while the tool is held"
+        (Tool::LidarEdit, None, false, true),
+        "nothing open; no capture while the tool is held"
     );
-    // The corners being clicked: given up only.
+    // The corners being clicked, no window: given up only.
     corner(&mut h, [o[0] - 10.0, o[1] - 10.0, o[2]]);
     corner(&mut h, [o[0] + 10.0, o[1] - 10.0, o[2]]);
-    assert_eq!(state(&mut h).1, Some((Some(0), 2)));
+    assert_eq!(state(&mut h).1, Some((false, Some(0), 2)));
     esc(&mut h);
-    assert_eq!(
-        state(&mut h),
-        (Tool::LidarEdit, Some((None, 0)), false, true)
+    assert_eq!(state(&mut h), (Tool::LidarEdit, None, false, true));
+    assert!(
+        h.state_mut().ready().unwrap().view3d.draft.is_empty(),
+        "no longer drawn"
     );
+    // Three corners and Enter: the window open.
+    for c in [[-10.0, -10.0], [10.0, -10.0], [10.0, 10.0]] {
+        corner(&mut h, [o[0] + c[0], o[1] + c[1], o[2]]);
+    }
+    enter(&mut h);
+    assert_eq!(state(&mut h).1, Some((true, None, 0)));
     // The LiDAR points window of a box over the tool's, a box being drawn
     // in the profile: the box first, then that window.
     {
@@ -740,44 +764,23 @@ fn escape_steps_back_one_level_at_a_time() {
     }
     assert_eq!(
         state(&mut h),
-        (Tool::LidarEdit, Some((None, 0)), true, true)
+        (Tool::LidarEdit, Some((true, None, 0)), true, true)
     );
     esc(&mut h);
     assert_eq!(
         state(&mut h),
-        (Tool::LidarEdit, Some((None, 0)), false, true),
+        (Tool::LidarEdit, Some((true, None, 0)), false, true),
         "the LiDAR points window closed, the tool's stays"
     );
-    // The window: closed as Cancel, the tool held.
-    esc(&mut h);
-    assert_eq!(state(&mut h), (Tool::LidarEdit, None, false, true));
-    // A click opens it again, its first corner there; Escape: the corner,
-    // the window, the tool.
+    // The area drawn again (Draw again), a corner clicked: Escape gives
+    // up that drawing only, the area drawn before stays.
+    window(&mut h).drawing = Some(0);
     corner(&mut h, [o[0], o[1], o[2]]);
-    assert_eq!(state(&mut h).1, Some((Some(0), 1)));
+    assert!(window(&mut h).drawing_to_give_up());
     esc(&mut h);
-    assert_eq!(state(&mut h).1, Some((None, 0)));
-    esc(&mut h);
-    assert_eq!(state(&mut h), (Tool::LidarEdit, None, false, true));
-    esc(&mut h);
-    assert_eq!(state(&mut h), (Tool::Select, None, false, false), "Select");
-    // Draw again, given up: the area drawn before stays.
-    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
-    h.run();
-    for c in [[-10.0, -10.0], [10.0, -10.0], [10.0, 10.0]] {
-        corner(&mut h, [o[0] + c[0], o[1] + c[1], o[2]]);
-    }
-    window(&mut h).close_area().unwrap();
-    {
-        let w = window(&mut h);
-        w.drawing = Some(0);
-        assert!(w.drawing_to_give_up());
-    }
-    esc(&mut h);
-    let w = window(&mut h);
-    assert_eq!(w.drawing, None);
+    assert_eq!(state(&mut h).1, Some((true, None, 0)));
     assert_eq!(
-        w.selection.steps[0]
+        window(&mut h).selection.steps[0]
             .filter
             .area
             .as_ref()
@@ -787,6 +790,181 @@ fn escape_steps_back_one_level_at_a_time() {
         3,
         "the area drawn before stays"
     );
+    // The window: closed as Cancel, the tool held.
+    esc(&mut h);
+    assert_eq!(state(&mut h), (Tool::LidarEdit, None, false, true));
+    // A click: the first corner of a new area, no window; Escape: the
+    // corner, then the tool.
+    corner(&mut h, [o[0], o[1], o[2]]);
+    assert_eq!(state(&mut h).1, Some((false, Some(0), 1)));
+    esc(&mut h);
+    assert_eq!(state(&mut h), (Tool::LidarEdit, None, false, true));
+    esc(&mut h);
+    assert_eq!(state(&mut h), (Tool::Select, None, false, false), "Select");
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Clicks add corners without opening the window; Enter with fewer than
+/// three opens nothing and says why (the corners kept); the third and
+/// Enter open it with that area. Backspace takes corners back (the last
+/// one gone, nothing is left); the tool left, the corners go. Enter with
+/// no corner says what it needs.
+#[test]
+fn clicks_add_corners_and_enter_opens_the_window() {
+    use crate::tests::press;
+    let (file, o) = project_with_cloud("lidar-enter", 30);
+    let mut h = harness(load(&file), false);
+    h.run();
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+    h.run();
+    let enter = |h: &mut Harness<'_, App>| press(h, egui::Key::Enter, egui::Modifiers::NONE);
+    // (Its intro sentence: the window drawn.)
+    let shown = |h: &mut Harness<'_, App>| {
+        h.query_by_label_contains("Select points of the whole cloud")
+            .is_some()
+    };
+    let status = |h: &mut Harness<'_, App>| {
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .status
+            .clone()
+            .unwrap_or_default()
+    };
+    assert!(status(&mut h).0.contains("then Enter opens the window"));
+    // Enter with no corner: nothing opens, said.
+    enter(&mut h);
+    assert!(h.state_mut().ready().unwrap().lidar_window.is_none());
+    let s = status(&mut h);
+    assert!(s.1 && s.0.contains("no corner clicked"), "{s:?}");
+    // Two corners: kept, drawn, no window.
+    corner(&mut h, [o[0] - 10.0, o[1] - 10.0, o[2]]);
+    corner(&mut h, [o[0] + 10.0, o[1] - 10.0, o[2]]);
+    assert!(!window(&mut h).open);
+    assert!(!shown(&mut h), "no window while the corners are clicked");
+    assert_eq!(h.state_mut().ready().unwrap().view3d.draft.len(), 2);
+    // Enter with two: nothing opens, said; the corners stay.
+    enter(&mut h);
+    {
+        let w = window(&mut h);
+        assert!(!w.open);
+        assert_eq!(w.corners.len(), 2);
+    }
+    assert!(!shown(&mut h));
+    let s = status(&mut h);
+    assert!(
+        s.1 && s.0.contains("at least three corners (2 clicked)"),
+        "{s:?}"
+    );
+    // The third and Enter: the window open with the area.
+    corner(&mut h, [o[0] + 10.0, o[1] + 10.0, o[2]]);
+    assert!(!shown(&mut h));
+    enter(&mut h);
+    {
+        let w = window(&mut h);
+        assert!(w.open);
+        assert_eq!(w.drawing, None);
+        let a = w.selection.steps[0].filter.area.as_ref().unwrap();
+        assert_eq!(a.corners.len(), 3);
+        assert!(a.inside);
+    }
+    assert!(shown(&mut h), "the window shown");
+    assert!(status(&mut h).0.contains("the area closed"));
+    // Closed (Escape): corners, Backspace twice — the last one gone,
+    // nothing is left, no window.
+    press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+    assert!(h.state_mut().ready().unwrap().lidar_window.is_none());
+    corner(&mut h, [o[0], o[1], o[2]]);
+    corner(&mut h, [o[0] + 5.0, o[1], o[2]]);
+    press(&mut h, egui::Key::Backspace, egui::Modifiers::NONE);
+    assert_eq!(window(&mut h).corners.len(), 1);
+    press(&mut h, egui::Key::Backspace, egui::Modifiers::NONE);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.lidar_window.is_none());
+        assert!(r.view3d.draft.is_empty());
+        assert_eq!(r.hotbar.tool(), Tool::LidarEdit);
+    }
+    // Corners, then another tool: they go.
+    corner(&mut h, [o[0], o[1], o[2]]);
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::Select);
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.lidar_window.is_none());
+        assert!(r.view3d.draft.is_empty());
+    }
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Taking the tool — by its method, its hotbar key, Project › Terrain ›
+/// Edit LiDAR points… — moves no camera and opens no window
+/// (2026-12-15: the view turned straight down and the window opened).
+/// Look down in the hotbar's hint, clicked, turns the view straight down;
+/// nothing else of the camera changes.
+#[test]
+fn taking_the_tool_moves_no_camera_and_opens_nothing() {
+    let gpu = ohl_render::headless_device().is_ok();
+    assert!(
+        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+        "no GPU"
+    );
+    let (file, _) = project_with_cloud("lidar-take", 30);
+    let mut h = harness(load(&file), gpu);
+    run_settled(&mut h);
+    let cam = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().view3d.camera;
+    let before = cam(&mut h);
+    assert_eq!(before.is_some(), gpu, "a camera with a GPU");
+    let check = |h: &mut Harness<'_, App>, how: &str| {
+        run_settled(h);
+        let r = h.state_mut().ready().unwrap();
+        assert_eq!(r.hotbar.tool(), Tool::LidarEdit, "{how}");
+        assert!(r.lidar_window.is_none(), "{how}: no window");
+        assert_eq!(r.view3d.camera, before, "{how}: the camera stays");
+        assert!(
+            r.status
+                .as_ref()
+                .is_some_and(|s| s.0.contains("then Enter opens the window")),
+            "{how}: said what to do: {:?}",
+            r.status
+        );
+    };
+    let leave = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.hotbar.hold(Tool::Select);
+        r.status = None;
+        run_settled(h);
+    };
+    // Its method (a window's or a menu's way).
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+    check(&mut h, "held");
+    leave(&mut h);
+    // Its key: the slot it went to.
+    let slot = {
+        let r = h.state_mut().ready().unwrap();
+        r.hotbar
+            .slots
+            .iter()
+            .position(|s| *s == Some(Tool::LidarEdit))
+            .unwrap()
+    };
+    let key = egui::Key::from_name(&(slot + 1).to_string()).unwrap();
+    crate::tests::press(&mut h, key, egui::Modifiers::NONE);
+    check(&mut h, "its key");
+    leave(&mut h);
+    // The menu.
+    crate::tests::line_menu(&mut h, "Terrain");
+    h.get_by_label("Edit LiDAR points…").click();
+    check(&mut h, "the menu");
+    // Look down: straight down, the rest of the camera kept.
+    if gpu {
+        h.get_by_label(crate::tools::LOOK_DOWN.0).click();
+        run_settled(&mut h);
+        let after = cam(&mut h).unwrap();
+        let mut want = before.unwrap();
+        want.pitch = crate::lidar_window::STRAIGHT_DOWN;
+        assert_eq!(after, want, "straight down, nothing else moved");
+    }
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
@@ -807,7 +985,7 @@ fn run_settled(h: &mut Harness<'_, App>) {
 /// the pointer is — the mouse is not captured (it was: its first click
 /// made no corner, the next went to the crosshair, and Escape left the
 /// tool while the mouse stayed captured); the view pans, zooms and turns
-/// with the window open, the corners kept; a mouse captured before is
+/// while the corners are clicked, kept; a mouse captured before is
 /// freed.
 #[test]
 fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
@@ -871,6 +1049,7 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
         assert!(!r.view3d.captured, "not captured");
         let w = r.lidar_window.as_ref().unwrap();
         assert_eq!(w.corners.len(), 2, "each click a corner: {:?}", r.status);
+        assert!(!w.open, "no window before Enter");
         let (a, b) = (w.corners[0], w.corners[1]);
         assert!(
             (a[0] - b[0]).hypot(a[1] - b[1]) > 1.0,
@@ -911,6 +1090,6 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
     crate::tests::press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
     let r = h.state_mut().ready().unwrap();
     assert_eq!(r.hotbar.tool(), Tool::LidarEdit);
-    assert!(r.lidar_window.as_ref().unwrap().corners.is_empty());
+    assert!(r.lidar_window.is_none());
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }

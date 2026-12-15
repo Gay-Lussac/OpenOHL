@@ -2248,7 +2248,8 @@ reaches every point of the cloud inside it, not only those drawn; the
 action is previewed (counts per class, the time) and applied as one undo
 step in the background with progress and Stop.
 - Selecting: A1 an area clicked in the 3D view from above (decided 2026-11-14: "we could do in 3d from above" — the camera turned straight
-  down when the tool is taken; the plan and profile keep no tool), the
+  down when the tool is taken, until 2026-12-15: since then it stays, see
+  below; the plan and profile keep no tool), the
   points inside or outside; A2 an area from a DXF polyline, a GeoJSON or
   shapefile polygon; A3 a corridor from the alignments or the conductors;
   A4 a height band above or below a surface; A5 classes, intensity,
@@ -2386,6 +2387,8 @@ Escape steps back one level at a time: a box or lasso being dragged, the
 tool. *LiDAR points (n)*: **All** / **None** over the class ticks and
 **Withhold all (delete)** beside Apply (every class, withhold, applied:
 one undo step). No format change.
+
+**Built (2026-12-15), the tool taken without moving the view, in active development, not approved yet** ([tool](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-terrain.md#edit-lidar-points)): taking *Edit LiDAR points* (hotbar by click or key, inventory, menu) neither turns the camera nor opens the window; its clicks are corners on the ground in the view as it is, **Enter** closes the area and only then opens the window with it (fewer than three corners: nothing opens, said); *Look down* in the hotbar's hint turns the view straight down only when clicked; a box or lasso still opens *LiDAR points (n)* at once. **Decision (2026-12-15):** "the lidar point tool in the hotbar directly switches the view to down when it's selected with the mouse which is not ideal and it opens the window too i would like to be able to select the area without the view moving by cliking and only when i click enter the window opens."
 
 Questions (phase 2), answered: taken as recommended under the standing
 go-ahead — **Decision (2026-12-06):** "Unless it's very critical go

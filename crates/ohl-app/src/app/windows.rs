@@ -443,6 +443,12 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
         }
     }
     if !ctx.text_edit_focused() {
+        // The corners of a LiDAR area being clicked: Backspace takes one
+        // back ([`crate::lidar_window::frame`]), it deletes nothing.
+        let lidar_corners = r
+            .lidar_window
+            .as_ref()
+            .is_some_and(|w| w.drawing.is_some() && !w.corners.is_empty());
         // Redo first: Shift+⌘Z also matches ⌘Z when shift is ignored.
         let (save, redo, undo, delete, move_key, inventory, slot) = ctx.input_mut(|i| {
             use egui::{Key, Modifiers};
@@ -465,7 +471,7 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
                 redo,
                 undo,
                 i.consume_key(Modifiers::NONE, Key::Delete)
-                    || i.consume_key(Modifiers::NONE, Key::Backspace),
+                    || (!lidar_corners && i.consume_key(Modifiers::NONE, Key::Backspace)),
                 i.consume_key(Modifiers::NONE, Key::M),
                 i.consume_key(Modifiers::NONE, Key::E),
                 digits
@@ -876,7 +882,13 @@ pub(super) fn tool_windows(
             (false, _, Some(c)) => c.center_bottom(),
             _ => ctx.content_rect().center_bottom(),
         };
-        crate::tools::hotbar_ui(ctx, &mut r.hotbar, at, r.inventory);
+        // Look down (Edit LiDAR points): asked, never done by the tool.
+        if crate::tools::hotbar_ui(ctx, &mut r.hotbar, at, r.inventory, shown)
+            == Some(crate::tools::HintAsked::LookDown)
+            && let Some(c) = &mut r.view3d.camera
+        {
+            c.pitch = crate::lidar_window::STRAIGHT_DOWN;
+        }
     }
     crate::tools::inventory_ui(ctx, &mut r.inventory, &mut r.hotbar);
     goto_window(ctx, r);
@@ -1156,17 +1168,17 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
     if ui
         .button("Edit LiDAR points…")
         .on_hover_text(
-            "Select points of the whole cloud (areas drawn from above, a height band, classes, \
-             intensity, returns) and change their class, withhold, crop or restore them: the \
-             tool Edit LiDAR points, the camera turned straight down",
+            "Select points of the whole cloud (areas in plan, a height band, classes, \
+             intensity, returns) and change their class, withhold, crop or restore them: takes \
+             the tool Edit LiDAR points — click the corners of an area in the 3D view, Enter \
+             opens the window (the view does not move)",
         )
         .clicked()
     {
-        // Held already (its window closed): the window opens again.
+        // The tool only: nothing opens and the camera stays; its corners
+        // and Enter open the window ([`crate::lidar_window::frame`]).
         r.hotbar.hold(crate::tools::Tool::LidarEdit);
-        r.lidar_window
-            .get_or_insert_with(crate::lidar_window::LidarWindow::new)
-            .look_down = true;
+        r.status = Some((crate::lidar_window::TAKEN.into(), false));
         ui.close();
     }
     if ui

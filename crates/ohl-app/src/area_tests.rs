@@ -708,3 +708,80 @@ fn measure_points_withheld() {
     println!("project open with {held} points withheld {open1:.2?} (before {open0:.2?})");
     assert_eq!(held, 1_000_000);
 }
+
+/// With the tool Edit LiDAR points held, a box (Alt + drag) and a lasso
+/// (Alt + Shift + drag) are areas finished already: their points open in
+/// the LiDAR points window at once, as Enter opens the tool's window for
+/// clicked corners (2026-12-15); the corners being clicked stay.
+#[test]
+fn with_the_lidar_tool_held_a_box_or_lasso_opens_the_points_window_at_once() {
+    use crate::tools::Tool;
+    let (file, o) = project_with_cloud("area-lidar-tool", 30);
+    let mut h = harness(load(&file), false);
+    h.run();
+    profile(&mut h);
+    h.state_mut().ready().unwrap().hotbar.hold(Tool::LidarEdit);
+    h.run();
+    // Two corners clicked in the 3D view, no window yet.
+    for c in [[-10.0, -10.0], [10.0, -10.0]] {
+        let r = h.state_mut().ready().unwrap();
+        r.use_tool(crate::selection::Use {
+            target: crate::selection::Selection::None,
+            at: Some([o[0] + c[0], o[1] + c[1], o[2]]),
+            on: None,
+        });
+        h.run();
+    }
+    let (rect, dots) = {
+        let r = h.state_mut().ready().unwrap();
+        (r.profile.rect.unwrap(), r.profile.lidar_dots().to_vec())
+    };
+    let (mut lo, mut hi) = (dots[0].0, dots[0].0);
+    for (q, _) in &dots {
+        lo = lo.min(*q);
+        hi = hi.max(*q);
+    }
+    let inner = rect.shrink(1.0);
+    let (a, b) = (
+        inner.clamp(lo - egui::vec2(6.0, 6.0)),
+        inner.clamp(hi + egui::vec2(6.0, 6.0)),
+    );
+    let local = |p: egui::Pos2| [f64::from(p.x - rect.min.x), f64::from(p.y - rect.min.y)];
+    let corners = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        r.lidar_window.as_ref().map(|w| (w.open, w.corners.len()))
+    };
+    // The box: its points in the LiDAR points window, the tool's window
+    // still closed, its corners kept.
+    let boxed = sorted(dots_in(&mut h, &crate::area::Area::Box(local(a), local(b))));
+    assert!(!boxed.is_empty());
+    drag(&mut h, &[a, a + (b - a) * 0.5, b], egui::Modifiers::ALT);
+    assert_eq!(in_window(&mut h), boxed);
+    assert_eq!(corners(&mut h), Some((false, 2)));
+    assert_eq!(
+        h.state_mut().ready().unwrap().hotbar.tool(),
+        Tool::LidarEdit
+    );
+    // The lasso: a triangle over the left half.
+    h.state_mut().ready().unwrap().editor = None;
+    h.run();
+    let mid = egui::pos2(0.5 * (a.x + b.x), b.y);
+    let tri = [a, egui::pos2(mid.x, a.y), mid];
+    let path: Vec<egui::Pos2> = (0..=30)
+        .map(|k| {
+            let t = f32::from(k as u8) / 30.0 * 3.0;
+            let (i, f) = (t.floor() as usize % 3, t.fract());
+            let (p, q) = (tri[i], tri[(i + 1) % 3]);
+            p + (q - p) * f
+        })
+        .collect();
+    let lassoed = sorted(dots_in(
+        &mut h,
+        &crate::area::Area::Lasso(path.iter().map(|p| local(*p)).collect()),
+    ));
+    assert!(!lassoed.is_empty() && lassoed.len() < boxed.len());
+    drag(&mut h, &path, egui::Modifiers::ALT | egui::Modifiers::SHIFT);
+    assert_eq!(in_window(&mut h), lassoed);
+    assert_eq!(corners(&mut h), Some((false, 2)));
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}

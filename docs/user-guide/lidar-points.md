@@ -251,6 +251,22 @@ selection, the times measured and the limits:
 [Editing](desktop-app.md#editing). The window's intro line (*User
 guide ↗*) opens this section.
 
+To select points of the **whole cloud** (not only those drawn), hold the
+tool [Edit LiDAR points](tools-terrain.md#edit-lidar-points), in order:
+
+1. Take it (its hotbar slot, the inventory, or **Project › Terrain ›
+   Edit LiDAR points…**): nothing opens and the view does not move.
+2. Click the corners of an area on the ground in the 3D view as it is;
+   **Backspace** takes one back, the view moves between clicks. **Look
+   down** in the hint under the hotbar turns the view straight down for
+   an area exact in plan.
+3. **Enter** closes the area and opens the LiDAR editing window with it
+   (fewer than three corners: nothing opens, the status line says why).
+
+A window opens when an area is finished: Enter for clicked corners (the
+LiDAR editing window), or releasing a box or lasso (**LiDAR points
+(n)**, at once, whatever tool is held).
+
 | Control | What it does |
 |---|---|
 | **action**: **change** / **withhold (delete)** | *change* (the default): the coordinates (one point) or the class, below. *withhold (delete)*: the points are deleted as **withheld** — see [Withholding points](#withholding-points); the coordinates and the class are then shown, not changed. |

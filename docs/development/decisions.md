@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-15 (built: Edit LiDAR points taken without moving the view, O41)
+
+**Decision (2026-12-15):** "the lidar point tool in the hotbar directly switches the view to down when it's selected with the mouse which is not ideal and it opens the window too i would like to be able to select the area without the view moving by cliking and only when i click enter the window opens."
+
+- Taking the tool *Edit LiDAR points* — its hotbar slot by a click or
+  its key, the inventory, Project › Terrain — no longer turns the camera
+  straight down (decided 2026-12-13 from "we could do in 3d from above")
+  and no longer opens the LiDAR editing window; the status line says
+  what to do.
+- Its clicks are an area's corners on the ground under the pointer in
+  the view as it is; **Enter** closes the area and only then opens the
+  window with it. Fewer than three corners: nothing opens, the status
+  line says why. Escape keeps its levels (a box or lasso, the *LiDAR
+  points (n)* window, the corners, the window as Cancel, the tool).
+- An exact area in plan: **Look down**, a small button at the start of
+  the hotbar's hint while the tool is held, turns the view straight
+  down (only the pitch; nothing else of the camera), never by itself.
+  No other way to look straight down existed.
+- A box or lasso (Alt + drag) is an area finished when released: its
+  points open in *LiDAR points (n)* at once, as before.
+- No core change, no format change.
+  ([user guide](../user-guide/tools-terrain.md#edit-lidar-points))
+
 ## 2026-12-15 (built: a height model as a terrain background, O50 first stage)
 
 **Decision (2026-12-14):** "would it be possible to have some automatic
