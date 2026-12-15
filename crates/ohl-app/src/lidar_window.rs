@@ -201,6 +201,34 @@ impl LidarWindow {
         }
     }
 
+    /// The window shown at once with its Clean section open (Project ›
+    /// Terrain › Find duplicate LiDAR points…, 2026-12-15): one step with
+    /// no area and none to draw ("in an area" unticked), withholding. The
+    /// tool is not taken and the camera does not move.
+    pub fn at_clean() -> Self {
+        let mut w = Self::new();
+        w.drawing = None;
+        w.open = true;
+        w.clean.reveal = true;
+        w
+    }
+
+    /// The window of `r` shown at its Clean section ([`Self::at_clean`]):
+    /// one open already keeps its selection (the section opened); one not
+    /// shown yet (an area's corners being clicked) gives them up for it.
+    pub fn show_clean(r: &mut crate::app::Ready) {
+        match &mut r.lidar_window {
+            Some(w) if w.open => w.clean.reveal = true,
+            w => *w = Some(Self::at_clean()),
+        }
+        r.status = Some((
+            "Find duplicate LiDAR points: the LiDAR points window at Clean — Find duplicates \
+             searches the whole cloud"
+                .into(),
+            false,
+        ));
+    }
+
     /// The selection and points the action acts on: crop selects
     /// everything else; a class change leaves the points of the new class
     /// as they are; restore looks at the withheld points.

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use ohl_pointcloud::select::{Filter, Op, Picked, Step};
 
 use crate::app::App;
@@ -965,6 +965,81 @@ fn taking_the_tool_moves_no_camera_and_opens_nothing() {
         want.pitch = crate::lidar_window::STRAIGHT_DOWN;
         assert_eq!(after, want, "straight down, nothing else moved");
     }
+    std::fs::remove_dir_all(file.parent().unwrap()).ok();
+}
+
+/// Project › Terrain › Find duplicate LiDAR points… (2026-12-15): the
+/// LiDAR points window opens at once at its Clean section, "in an area"
+/// unticked and no area to draw; the tool is not taken and the camera
+/// does not move. Find duplicates there finds the planted copies; Escape
+/// and Cancel close the window.
+#[test]
+fn find_duplicates_opens_the_window_at_clean_without_the_tool() {
+    let gpu = ohl_render::headless_device().is_ok();
+    assert!(
+        gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+        "no GPU"
+    );
+    let (file, _) = project_with_cloud("lidar-find-duplicates", 30);
+    plant_duplicates(&file);
+    let mut h = harness(load(&file), gpu);
+    run_settled(&mut h);
+    let cam = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().view3d.camera;
+    let before = cam(&mut h);
+    let tool = h.state_mut().ready().unwrap().hotbar.tool();
+    assert_ne!(tool, Tool::LidarEdit);
+    let open = |h: &mut Harness<'_, App>| {
+        crate::tests::line_menu(h, "Terrain");
+        h.get_by_label("Find duplicate LiDAR points…").click();
+        run_settled(h);
+    };
+    open(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        let w = r.lidar_window.as_ref().expect("the window");
+        assert!(w.open, "shown at once");
+        assert_eq!(w.drawing, None, "no area to draw");
+        assert!(w.corners.is_empty());
+        assert!(w.selection.steps.iter().all(|s| s.filter.area.is_none()));
+        assert_eq!(r.hotbar.tool(), tool, "the tool not taken");
+        assert_eq!(r.view3d.camera, before, "the camera stays");
+    }
+    // At Clean: its button shown; "in an area" unticked.
+    let area = h.get_by_label("in an area");
+    assert_eq!(
+        area.accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::False)
+    );
+    h.get_by_label("Find duplicates").click();
+    h.run_steps(2);
+    let t = Instant::now();
+    while window(&mut h).clean.search.is_some() {
+        assert!(t.elapsed() < Duration::from_secs(60), "the search ends");
+        std::thread::sleep(Duration::from_millis(20));
+        h.run_steps(1);
+    }
+    h.run_steps(2);
+    let found = window(&mut h).clean.found.clone().expect("found");
+    assert_eq!(
+        found.report.exact,
+        std::collections::BTreeMap::from([(2, 3)]),
+        "the planted copies"
+    );
+    assert_eq!(cam(&mut h), before, "the camera stays");
+    // Escape closes it, nothing changed, no tool held.
+    crate::tests::press(&mut h, egui::Key::Escape, egui::Modifiers::NONE);
+    run_settled(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.lidar_window.is_none(), "closed by Escape");
+        assert_eq!(r.hotbar.tool(), tool);
+    }
+    // Cancel too.
+    open(&mut h);
+    assert!(window(&mut h).open);
+    h.get_by_label("Cancel").click();
+    run_settled(&mut h);
+    assert!(h.state_mut().ready().unwrap().lidar_window.is_none());
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 

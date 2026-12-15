@@ -52,7 +52,9 @@ A window opens when an area is finished: **Enter** for the corners
 clicked (this window), or **releasing a box or lasso** — Alt + drag, Alt
 + Shift + drag, already closed — whose points open at once in the
 [LiDAR points window](lidar-points.md#editing-lidar-points), the tool
-held or not.
+held or not. **Project › Terrain › Find duplicate LiDAR points…** opens
+this window at once at its Clean section, with no area (2026-12-15:
+[Clean](#clean-duplicate-points)).
 
 **The window.**
 
@@ -126,8 +128,11 @@ class only reported. How they are found:
 
 **How to use it.**
 
-1. Open **Clean** at the bottom of the window (the tool *Edit LiDAR
-   points*, as above).
+1. **Project › Terrain › Find duplicate LiDAR points…** opens the
+   window at once with **Clean** open (2026-12-15): no area to draw
+   (*in an area* unticked), the tool not taken, the view not moved;
+   **Escape** or **Cancel** closes it. Or, in the window opened by the
+   tool *Edit LiDAR points* (as above), open **Clean** at its bottom.
 2. **Find duplicates**: every point of the cloud is read in the
    background, with progress and **Stop**; nothing is changed. The time
    it takes is shown beside the button.

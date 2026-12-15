@@ -267,6 +267,14 @@ A window opens when an area is finished: Enter for clicked corners (the
 LiDAR editing window), or releasing a box or lasso (**LiDAR points
 (n)**, at once, whatever tool is held).
 
+**Duplicate points** (overlapping flight strips, tiles imported twice):
+**Project › Terrain › Find duplicate LiDAR points…** opens the LiDAR
+editing window at once at its **Clean** section, with no area to draw
+(*in an area* unticked); the tool is not taken and the view does not
+move (2026-12-15). **Find duplicates** searches the whole cloud; Escape
+or Cancel closes the window. The section, step by step:
+[Clean: duplicate points](tools-terrain.md#clean-duplicate-points).
+
 | Control | What it does |
 |---|---|
 | **action**: **change** / **withhold (delete)** | *change* (the default): the coordinates (one point) or the class, below. *withhold (delete)*: the points are deleted as **withheld** — see [Withholding points](#withholding-points); the coordinates and the class are then shown, not changed. |

@@ -1182,6 +1182,20 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         ui.close();
     }
     if ui
+        .button("Find duplicate LiDAR points…")
+        .on_hover_text(
+            "Opens the LiDAR points window at its Clean section: duplicate points found over the \
+             whole cloud, checked, the exact copies withheld. No area to draw; the tool is not \
+             taken and the view does not move",
+        )
+        .clicked()
+    {
+        // Clean without drawing an area first (2026-12-15: the window
+        // otherwise opens only once an area is closed by Enter).
+        crate::lidar_window::LidarWindow::show_clean(r);
+        ui.close();
+    }
+    if ui
         .button("Contour lines…")
         .on_hover_text(
             "Contour lines of the ground every interval: drawn in the plan, written as DXF or a \
