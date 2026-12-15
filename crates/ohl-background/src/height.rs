@@ -16,7 +16,7 @@
 //! - **Storage.** Heights rounded to 1 cm (the quantisation: at most
 //!   0.5 cm off), predicted from their neighbours (the median edge
 //!   predictor of LOCO-I), the residuals' bytes split in planes and
-//!   compressed with zstd: lossless at 1 cm. No-data samples kept in a
+//!   compressed with Zstandard: lossless at 1 cm. No-data samples kept in a
 //!   mask. See [`encode`].
 //! - **Extent.** Full detail (from level 0) within `near` of the line,
 //!   coarser (from level `far_level`) within `far`: a tile is kept when
@@ -46,8 +46,8 @@ pub const SIDE: usize = CELLS as usize + 1;
 /// Heights are kept at this step, m (1 cm).
 pub const STEP: f64 = 0.01;
 
-/// The zstd level of the tiles.
-const ZSTD_LEVEL: i32 = 9;
+/// The Zstandard level of the tiles.
+const COMPRESSION_LEVEL: i32 = 9;
 
 /// Tables of the height model.
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS height_model (
@@ -993,7 +993,7 @@ fn med(a: i32, b: i32, c: i32) -> i32 {
 }
 
 /// Encodes a tile's heights: 1 cm steps, predicted, residual byte planes,
-/// zstd; a no-data mask when there is no data somewhere. Lossless at 1 cm.
+/// Zstandard; a no-data mask when there is no data somewhere. Lossless at 1 cm.
 pub fn encode(h: &[f32]) -> Vec<u8> {
     let n = SIDE * SIDE;
     debug_assert_eq!(h.len(), n);
@@ -1029,7 +1029,7 @@ pub fn encode(h: &[f32]) -> Vec<u8> {
         }
     }
     let mut out = vec![1u8, u8::from(gaps)];
-    let body = zstd::bulk::compress(&planes, ZSTD_LEVEL).unwrap_or_default();
+    let body = zstd::bulk::compress(&planes, COMPRESSION_LEVEL).unwrap_or_default();
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(&body);
     if gaps {
@@ -1039,7 +1039,7 @@ pub fn encode(h: &[f32]) -> Vec<u8> {
                 mask[i / 8] |= 1 << (i % 8);
             }
         }
-        out.extend_from_slice(&zstd::bulk::compress(&mask, ZSTD_LEVEL).unwrap_or_default());
+        out.extend_from_slice(&zstd::bulk::compress(&mask, COMPRESSION_LEVEL).unwrap_or_default());
     }
     out
 }

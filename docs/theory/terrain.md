@@ -871,7 +871,7 @@ neighbours \\( a, b, c \\) by the median edge predictor of LOCO-I
 (Weinberger, Seroussi and Sapiro 2000): \\( \hat z = \min(a, b) \\) if
 \\( c \ge \max(a, b) \\), \\( \max(a, b) \\) if \\( c \le \min(a, b) \\),
 else \\( a + b - c \\). The residuals (zig-zag coded, their four bytes in
-four planes) are compressed with zstd (RFC 8878); no-data samples are
+four planes) are compressed with Zstandard (RFC 8878); no-data samples are
 kept in a bit mask. This is lossless at 1 cm. **Simplification:** heights
 are kept at 1 cm, not at the file's float precision; for the view only,
 nothing measures on them.
@@ -1177,6 +1177,6 @@ error of a simplified height field); M. J. Weinberger, G. Seroussi,
 G. Sapiro, "The LOCO-I lossless image compression algorithm: principles
 and standardization into JPEG-LS", *IEEE Transactions on Image
 Processing* 9 (8), 2000, pp. 1309–1324 (the median edge predictor);
-Y. Collet, M. Kucherawy, "Zstandard compression and the
-'application/zstd' media type", RFC 8878, 2021. None is in the
+Y. Collet, M. Kucherawy (ed.), *Zstandard Compression* (RFC 8878),
+2021. None is in the
 project's reference library yet; no page is cited.

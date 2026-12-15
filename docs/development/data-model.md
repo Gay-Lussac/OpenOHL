@@ -4650,9 +4650,9 @@ height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT N
   level `k` every `2^k`-th sample of level 0; `dev` the largest
   distance of its samples from the next coarser level's surface (m),
   `lo`, `hi` its height range; `data`: format byte 1, a no-data
-  flag, the length of the body (u32 LE), the body (zstd of the four byte
+  flag, the length of the body (u32 LE), the body (Zstandard of the four byte
   planes of the zig-zag residuals of the heights in cm after the median
-  edge predictor), then (no-data flag set) the zstd of a bit mask of the
+  edge predictor), then (no-data flag set) the Zstandard of a bit mask of the
   no-data samples. Written by an import to `height_tile_import`, put in
   place in one transaction (a stopped import drops it).
 - `background_image`: `x0`, `y0` the image's top-left corner, `px`, `py`

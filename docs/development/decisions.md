@@ -22,8 +22,8 @@ we can use the same data in the plan view as in 3d?"; "no
   estimate before Run, progress and Stop (Stop keeps nothing: the tiles
   are written to a table of their own, put in place in one step).
 - **Storage chosen:** heights rounded to 1 cm, predicted (median edge
-  predictor), residual byte planes, zstd: lossless at 1 cm. Measured
-  against 16-bit heights at 1 cm above each tile's lowest (zstd at the
+  predictor), residual byte planes, Zstandard: lossless at 1 cm. Measured
+  against 16-bit heights at 1 cm above each tile's lowest (Zstandard at the
   same level) on the 1 549 tiles of a 2 m national model around a line
   in the mountains: 55 kB a full-detail tile against 75 kB (65 against
   80 kB one level up), and the 16-bit form cannot hold 92 % of the tiles

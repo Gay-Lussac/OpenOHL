@@ -383,7 +383,7 @@ fn tiles_far_from_the_line_are_left_out() {
 }
 
 /// The plainer codec the stored one was weighed against: 1 cm steps
-/// above the tile's lowest, as 16-bit integers (two byte planes), zstd at
+/// above the tile's lowest, as 16-bit integers (two byte planes), Zstandard at
 /// the same level; `None` where a tile spans more than 655 m.
 fn encode_u16_offset(h: &[f32]) -> Option<Vec<u8>> {
     let q: Vec<i64> = h
