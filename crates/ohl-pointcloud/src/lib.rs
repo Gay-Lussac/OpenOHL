@@ -390,6 +390,14 @@ fn whole_chunk(chunk_size: f64, scale: f64) -> f64 {
     (chunk_size / scale).round().max(1.0) * scale
 }
 
+/// The plan box of chunk `(cx, cy)` of `size` m (lower and upper corner).
+fn chunk_box((cx, cy): (i64, i64), size: f64) -> ([f64; 2], [f64; 2]) {
+    (
+        [cx as f64 * size, cy as f64 * size],
+        [(cx + 1) as f64 * size, (cy + 1) as f64 * size],
+    )
+}
+
 /// A block selected for reading: id, chunk x and y, class, count, z0, the
 /// corridor near its chunk (none: every point).
 type Selected = (
@@ -1646,6 +1654,7 @@ impl Store {
             &run,
             &mut stats,
             None,
+            None,
             &mut |p, class, _| {
                 visit(p[0], p[1], p[2], class);
                 true
@@ -1731,11 +1740,12 @@ impl Store {
             .into_iter()
             .filter(|r| wanted[r.3 as usize])
             .collect();
-        // The corridor near each chunk (shared by its class blocks): the
-        // per-point test then looks at a few segments only. Made on every
-        // core (2026-11-04: with a fine grid each, [`Corridor::local`]).
-        let near: HashMap<(i64, i64), Option<std::sync::Arc<Corridor>>> = match area {
-            None => HashMap::new(),
+        // The chunks the corridor reaches (2026-12-15: only which, on
+        // every core; the corridor near each chunk, with its fine grid,
+        // is made as its blocks are read and let go after — made for every
+        // chunk at once it took most of a large zone check's memory).
+        let near: std::collections::HashSet<(i64, i64)> = match area {
+            None => Default::default(),
             Some(a) => {
                 let mut keys: Vec<(i64, i64)> = rows.iter().map(|r| (r.1, r.2)).collect();
                 keys.sort_unstable();
@@ -1751,12 +1761,10 @@ impl Store {
                         .map(|part| {
                             s.spawn(move || {
                                 part.iter()
-                                    .map(|&(cx, cy)| {
-                                        let l = a.local(
-                                            [cx as f64 * c, cy as f64 * c],
-                                            [(cx + 1) as f64 * c, (cy + 1) as f64 * c],
-                                        );
-                                        ((cx, cy), (!l.is_empty()).then(|| std::sync::Arc::new(l)))
+                                    .copied()
+                                    .filter(|&k| {
+                                        let (lo, hi) = chunk_box(k, c);
+                                        a.touches(lo, hi)
                                     })
                                     .collect::<Vec<_>>()
                             })
@@ -1770,17 +1778,11 @@ impl Store {
             }
         };
         for (id, cx, cy, class, count, z0) in rows {
-            let local = match area {
-                None => None,
-                Some(_) => match near.get(&(cx, cy)).cloned().flatten() {
-                    Some(l) => Some(l),
-                    None => {
-                        stats.skipped += 1;
-                        continue;
-                    }
-                },
-            };
-            selected.push((id, cx, cy, class, count, z0, local));
+            if area.is_some() && !near.contains(&(cx, cy)) {
+                stats.skipped += 1;
+                continue;
+            }
+            selected.push((id, cx, cy, class, count, z0, None));
         }
         // Blocks outside the area's chunk range were not even listed.
         stats.skipped = total - selected.len();
@@ -1796,6 +1798,7 @@ impl Store {
             &run,
             &mut stats,
             progress,
+            area,
             &mut |p, class, local| {
                 local.is_none_or(|a| a.contains(p[0], p[1])) && {
                     visit(p[0], p[1], p[2], class);
@@ -1890,13 +1893,18 @@ impl Store {
     ) -> Result<(), StoreError> {
         let whole: Vec<(Selected, Read)> =
             selected.iter().map(|s| (s.clone(), Read::Whole)).collect();
-        self.decode_levels(cloud, &whole, run, stats, None, visit)
+        self.decode_levels(cloud, &whole, run, stats, None, None, visit)
     }
 
     /// Decodes the blocks `selected`, each as its [`Read`] says, in
     /// parallel batches of about 4 million points (bounded memory, threads
     /// busy) and hands their points to `visit(point, class, block's
-    /// corridor)`, which says whether it took the point.
+    /// corridor)`, which says whether it took the point. With `area`: a
+    /// block's points outside it are left out, tested against the part of
+    /// it near the block's chunk ([`Corridor::local`]), made batch by
+    /// batch (a chunk's part kept while the next batch has blocks of it)
+    /// and let go after (memory bounded as the batches').
+    #[allow(clippy::too_many_arguments)]
     fn decode_levels(
         &self,
         cloud: &CloudInfo,
@@ -1904,8 +1912,11 @@ impl Store {
         run: &ohl_core::budget::Run<'_>,
         stats: &mut Stats,
         progress: Option<&ReadProgress>,
+        area: Option<&Corridor>,
         visit: &mut BlockVisitor<'_>,
     ) -> Result<(), StoreError> {
+        type Local = Option<std::sync::Arc<Corridor>>;
+        let mut near: HashMap<(i64, i64), Local> = HashMap::new();
         let units = (cloud.chunk_size / cloud.scale).round() as i64;
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
         let mut whole_stmt = self
@@ -1925,6 +1936,49 @@ impl Store {
                 end += 1;
             }
             let batch = &selected[start..end];
+            // The corridor near each chunk of the batch (shared by its
+            // class blocks): the per-point test then looks at a few
+            // segments only. Made on every core (2026-11-04: with a fine
+            // grid each); those of the batch before kept for the chunks
+            // it shares with this one, the others let go.
+            let locals: Vec<Local> = match area {
+                None => batch.iter().map(|(meta, _)| meta.6.clone()).collect(),
+                Some(a) => {
+                    let mut keys: Vec<(i64, i64)> =
+                        batch.iter().map(|(meta, _)| (meta.1, meta.2)).collect();
+                    keys.sort_unstable();
+                    keys.dedup();
+                    near.retain(|k, _| keys.binary_search(k).is_ok());
+                    keys.retain(|k| !near.contains_key(k));
+                    let c = cloud.chunk_size;
+                    let per = keys.len().div_ceil(threads).max(1);
+                    let made: Vec<((i64, i64), Local)> = std::thread::scope(|s| {
+                        let handles: Vec<_> = keys
+                            .chunks(per)
+                            .map(|part| {
+                                s.spawn(move || {
+                                    part.iter()
+                                        .map(|&k| {
+                                            let (lo, hi) = chunk_box(k, c);
+                                            let l = a.local(lo, hi);
+                                            (k, (!l.is_empty()).then(|| std::sync::Arc::new(l)))
+                                        })
+                                        .collect::<Vec<_>>()
+                                })
+                            })
+                            .collect();
+                        handles
+                            .into_iter()
+                            .flat_map(|h| h.join().expect("a corridor thread"))
+                            .collect()
+                    });
+                    near.extend(made);
+                    batch
+                        .iter()
+                        .map(|(meta, _)| near.get(&(meta.1, meta.2)).cloned().flatten())
+                        .collect()
+                }
+            };
             let blobs: Vec<Vec<u8>> = batch
                 .iter()
                 .map(|(b, read)| match read {
@@ -1943,12 +1997,14 @@ impl Store {
                 let handles: Vec<_> = batch
                     .chunks(per)
                     .zip(blobs.chunks(per))
-                    .map(|(metas, blobs)| {
+                    .zip(locals.chunks(per))
+                    .map(|((metas, blobs), locals)| {
                         scope.spawn(move || {
                             metas
                                 .iter()
                                 .zip(blobs)
-                                .map(|(((_, cx, cy, _, n, z0, local), read), blob)| {
+                                .zip(locals)
+                                .map(|((((_, cx, cy, _, n, z0, _), read), blob), local)| {
                                     let (cx, cy, z0) = (*cx, *cy, *z0);
                                     let n = read.decoded(*n);
                                     let (x, y, z) = Columns::decode_xyz(blob, n)?;

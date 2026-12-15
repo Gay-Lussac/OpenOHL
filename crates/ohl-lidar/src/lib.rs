@@ -119,11 +119,19 @@ pub fn tiles_in(path: &Path) -> Result<Vec<PathBuf>, LidarError> {
 /// wire polylines are tens of thousands of segments).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Corridor {
-    segments: Vec<[[f64; 2]; 2]>,
+    /// The segments, shared by the corridor and its local parts
+    /// ([`Corridor::local`]; 2026-12-15: each part kept a copy of its
+    /// segments, most of a large zone check's memory).
+    segments: std::sync::Arc<Vec<[[f64; 2]; 2]>>,
+    /// The segments it holds, by id in `segments` (sorted; none: every
+    /// one): a local part's.
+    ids: Option<Vec<u32>>,
     half_width: f64,
     /// Grid cell size, m.
     cell: f64,
-    /// Segments within `half_width` of each cell (by bounding boxes).
+    /// Segments within `half_width` of each cell (by bounding boxes;
+    /// none for a local part: its fine grid answers in its box, its
+    /// segments one by one outside it).
     cells: HashMap<(i64, i64), Vec<u32>>,
     /// A fine grid over a local corridor's box ([`Corridor::local`]).
     fine: Option<Fine>,
@@ -160,7 +168,14 @@ const FINE_MARGIN: f64 = 1e-6;
 const FINE_CELLS: f64 = 65_536.0;
 
 impl Fine {
-    fn new(segments: &[[[f64; 2]; 2]], half_width: f64, min: [f64; 2], max: [f64; 2]) -> Self {
+    /// Over the segments `ids` of `segments` (its lists hold their ids).
+    fn new(
+        segments: &[[[f64; 2]; 2]],
+        ids: &[u32],
+        half_width: f64,
+        min: [f64; 2],
+        max: [f64; 2],
+    ) -> Self {
         let (w, h) = ((max[0] - min[0]).max(0.0), (max[1] - min[1]).max(0.0));
         let size = (half_width / 4.0)
             .max(0.25)
@@ -176,7 +191,8 @@ impl Fine {
             let k = ((v - o) / size).floor();
             (k >= 0.0).then_some((k as usize).min(n - 1))
         };
-        for (k, s) in segments.iter().enumerate() {
+        for &k in ids {
+            let s = &segments[k as usize];
             let lo = [
                 s[0][0].min(s[1][0]) - half_width,
                 s[0][1].min(s[1][1]) - half_width,
@@ -222,7 +238,7 @@ impl Fine {
                         inside[c] = true;
                         near[c] = Vec::new();
                     } else {
-                        near[c].push((low, k as u32));
+                        near[c].push((low, k));
                     }
                 }
             }
@@ -284,10 +300,15 @@ impl Corridor {
 
     /// Corridor around polylines (x, y).
     pub fn new(polylines: &[Vec<[f64; 2]>], half_width: f64) -> Self {
-        let segments: Vec<[[f64; 2]; 2]> = polylines
-            .iter()
-            .flat_map(|l| l.windows(2).map(|w| [w[0], w[1]]))
-            .collect();
+        // Exactly as many as there are (2026-12-15: grown one by one, a
+        // zone check's millions of segments took up to twice their room).
+        let n = polylines.iter().map(|l| l.len().saturating_sub(1)).sum();
+        let mut segments: Vec<[[f64; 2]; 2]> = Vec::with_capacity(n);
+        segments.extend(
+            polylines
+                .iter()
+                .flat_map(|l| l.windows(2).map(|w| [w[0], w[1]])),
+        );
         Self::from_segments(segments, half_width)
     }
 
@@ -310,13 +331,34 @@ impl Corridor {
                 }
             }
         }
+        // The lists as long as they are (grown one by one: up to twice).
+        for ids in cells.values_mut() {
+            ids.shrink_to_fit();
+        }
         Self {
-            segments,
+            segments: std::sync::Arc::new(segments),
+            ids: None,
             half_width,
             cell,
             cells,
             fine: None,
         }
+    }
+
+    /// The ids of the segments it holds.
+    fn held(&self) -> Box<dyn Iterator<Item = u32> + '_> {
+        match &self.ids {
+            Some(ids) => Box::new(ids.iter().copied()),
+            None => Box::new(0..self.segments.len() as u32),
+        }
+    }
+
+    /// Whether one of the segments `ids` is within the width of (x, y).
+    fn any_within(&self, ids: &[u32], x: f64, y: f64) -> bool {
+        ids.iter().any(|&k| {
+            let [a, b] = self.segments[k as usize];
+            ohl_core::geometry::distance_to_segment([x, y], a, b) <= self.half_width
+        })
     }
 
     /// Whether (x, y) is inside.
@@ -325,35 +367,36 @@ impl Corridor {
             return match cell {
                 FineCell::Outside => false,
                 FineCell::Inside => true,
-                FineCell::Near(ids) => ids.iter().any(|&k| {
-                    let [a, b] = self.segments[k as usize];
-                    ohl_core::geometry::distance_to_segment([x, y], a, b) <= self.half_width
-                }),
+                FineCell::Near(ids) => self.any_within(ids, x, y),
             };
+        }
+        // A local part outside its fine grid's box: its segments one by
+        // one (the same answer as an index over them).
+        if let Some(ids) = &self.ids {
+            return self.any_within(ids, x, y);
         }
         let key = (
             (x / self.cell).floor() as i64,
             (y / self.cell).floor() as i64,
         );
-        self.cells.get(&key).is_some_and(|ids| {
-            ids.iter().any(|&k| {
-                let [a, b] = self.segments[k as usize];
-                ohl_core::geometry::distance_to_segment([x, y], a, b) <= self.half_width
-            })
-        })
+        self.cells
+            .get(&key)
+            .is_some_and(|ids| self.any_within(ids, x, y))
     }
 
     /// Plan bounds of the corridor (`min`, `max`); `None` without
     /// segments.
     pub fn bounds(&self) -> Option<([f64; 2], [f64; 2])> {
         let r = self.half_width;
-        self.segments.iter().flatten().fold(None, |b, p| {
-            let (lo, hi) = b.unwrap_or(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]));
-            Some((
-                [lo[0].min(p[0] - r), lo[1].min(p[1] - r)],
-                [hi[0].max(p[0] + r), hi[1].max(p[1] + r)],
-            ))
-        })
+        self.held()
+            .flat_map(|k| self.segments[k as usize])
+            .fold(None, |b, p| {
+                let (lo, hi) = b.unwrap_or(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]));
+                Some((
+                    [lo[0].min(p[0] - r), lo[1].min(p[1] - r)],
+                    [hi[0].max(p[0] + r), hi[1].max(p[1] + r)],
+                ))
+            })
     }
 
     /// Whether the corridor may reach into the plan box `min`–`max`
@@ -364,19 +407,23 @@ impl Corridor {
 
     /// Ids of the segments that may reach into the box (sorted, unique).
     fn near_box(&self, min: [f64; 2], max: [f64; 2]) -> Vec<u32> {
-        let key = |v: f64| (v / self.cell).floor() as i64;
         let r = self.half_width;
+        let reaches = |k: &u32| {
+            let s = &self.segments[*k as usize];
+            s[0][0].min(s[1][0]) - r <= max[0]
+                && s[0][0].max(s[1][0]) + r >= min[0]
+                && s[0][1].min(s[1][1]) - r <= max[1]
+                && s[0][1].max(s[1][1]) + r >= min[1]
+        };
+        if let Some(ids) = &self.ids {
+            return ids.iter().copied().filter(reaches).collect();
+        }
+        let key = |v: f64| (v / self.cell).floor() as i64;
         let mut ids: Vec<u32> = Vec::new();
         for i in key(min[0])..=key(max[0]) {
             for j in key(min[1])..=key(max[1]) {
                 if let Some(cell) = self.cells.get(&(i, j)) {
-                    ids.extend(cell.iter().copied().filter(|&k| {
-                        let s = &self.segments[k as usize];
-                        s[0][0].min(s[1][0]) - r <= max[0]
-                            && s[0][0].max(s[1][0]) + r >= min[0]
-                            && s[0][1].min(s[1][1]) - r <= max[1]
-                            && s[0][1].max(s[1][1]) + r >= min[1]
-                    }));
+                    ids.extend(cell.iter().copied().filter(reaches));
                 }
             }
         }
@@ -387,26 +434,30 @@ impl Corridor {
 
     /// The part of the corridor that may reach into the plan box
     /// `min`–`max`: same width, only the segments near the box (empty if
-    /// none). Queries on it are cheaper: within the box a fine grid
-    /// answers most at once (its cells wholly inside, wholly outside or
-    /// with the segments near them), the same answers as the whole
-    /// corridor's.
+    /// none; shared with the corridor, not copied). Queries on it are
+    /// cheaper: within the box a fine grid answers most at once (its
+    /// cells wholly inside, wholly outside or with the segments near
+    /// them), the same answers as the whole corridor's.
     pub fn local(&self, min: [f64; 2], max: [f64; 2]) -> Self {
-        let segments: Vec<[[f64; 2]; 2]> = self
-            .near_box(min, max)
-            .into_iter()
-            .map(|k| self.segments[k as usize])
-            .collect();
-        let fine = (!segments.is_empty() && max[0] >= min[0] && max[1] >= min[1])
-            .then(|| Fine::new(&segments, self.half_width, min, max));
-        let mut out = Self::from_segments(segments, self.half_width);
-        out.fine = fine;
-        out
+        let ids = self.near_box(min, max);
+        let fine = (!ids.is_empty() && max[0] >= min[0] && max[1] >= min[1])
+            .then(|| Fine::new(&self.segments, &ids, self.half_width, min, max));
+        Self {
+            segments: std::sync::Arc::clone(&self.segments),
+            ids: Some(ids),
+            half_width: self.half_width,
+            cell: self.cell,
+            cells: HashMap::new(),
+            fine,
+        }
     }
 
     /// Whether there is no segment.
     pub fn is_empty(&self) -> bool {
-        self.segments.is_empty()
+        match &self.ids {
+            Some(ids) => ids.is_empty(),
+            None => self.segments.is_empty(),
+        }
     }
 }
 
@@ -901,6 +952,22 @@ mod tests {
                     n += usize::from(brute);
                 }
                 assert!(n > 0, "some points inside");
+                // Outside its box (2026-12-15: no index of its own, its
+                // segments one by one): the corridor's answers within the
+                // box's reach, nothing farther.
+                for _ in 0..2_000 {
+                    let x = min[0] - 2.0 * width + next() * (max[0] - min[0] + 4.0 * width);
+                    let y = min[1] - 2.0 * width + next() * (max[1] - min[1] + 4.0 * width);
+                    let mine = local.near_box([x, y], [x, y]).iter().any(|&k| {
+                        let [a, b] = whole.segments[k as usize];
+                        ohl_core::geometry::distance_to_segment([x, y], a, b) <= width
+                    });
+                    assert_eq!(local.contains(x, y), mine, "({x}, {y}) at {width} m");
+                }
+                // Its segments shared with the corridor, not copied.
+                assert!(std::sync::Arc::ptr_eq(&local.segments, &whole.segments));
+                let (lo, hi) = local.bounds().expect("segments");
+                assert!(local.touches(lo, hi) && !local.local(lo, hi).is_empty());
             }
             // On the edge itself: points exactly at the width from a
             // segment's end.
