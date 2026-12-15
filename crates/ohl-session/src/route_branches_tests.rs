@@ -457,25 +457,7 @@ fn order_only_changes_reach_no_route_and_are_not_counted() {
             .unwrap();
         s.select_line(name).unwrap();
         if turn {
-            let mut line = s.export();
-            line.structures.reverse();
-            line.sections.reverse();
-            line.alignment_points.reverse();
-            line.jumpers.reverse();
-            s.apply(
-                "ana",
-                Command::ReplaceLine {
-                    line: Box::new(line.clone()),
-                },
-            )
-            .unwrap();
-            let ids = |l: &Line| {
-                l.structures
-                    .iter()
-                    .map(|x| x.id.clone())
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(ids(s.line()), ids(&line));
+            turn_line(&mut s);
         }
         shift(&mut s, "T1", 0.2);
         s.commit("ana", &format!("T1 moved ({name})")).unwrap();
@@ -513,4 +495,82 @@ fn order_only_changes_reach_no_route_and_are_not_counted() {
     let worked = s.route_branch_overlaps("turned").unwrap();
     assert_eq!(s.indexed_overlaps("turned").unwrap(), worked);
     assert_eq!(worked.len(), 1);
+}
+
+/// The line worked on replaced by itself with every list reversed (as a
+/// format may give it): every object at another place, none changed.
+fn turn_line(s: &mut Session) {
+    let mut line = s.export();
+    line.structures.reverse();
+    line.sections.reverse();
+    line.alignment_points.reverse();
+    line.jumpers.reverse();
+    s.apply(
+        "ana",
+        Command::ReplaceLine {
+            line: Box::new(line.clone()),
+        },
+    )
+    .unwrap();
+    let ids = |l: &Line| {
+        l.structures
+            .iter()
+            .map(|x| x.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(s.line()), ids(&line));
+}
+
+/// Alternatives compared object by object: a branch that only puts its
+/// line in another order shows no difference from the main line, one
+/// that also moves T1 shows T1 alone (with no change of its place), and
+/// two branches moving T1 alike, one of them in another order, show none
+/// (before: every object moved in its list counted on its route).
+#[test]
+fn alternatives_compared_leave_out_objects_only_moved_in_their_lists() {
+    let mut s = open("compare-order");
+    for (name, turn, dx) in [
+        ("turned", true, 0.0),
+        ("plain", false, 0.2),
+        ("both", true, 0.2),
+    ] {
+        s.select_line(MAIN).unwrap();
+        s.create_route_branch("ana", name, &routes(&["main"]), MAIN, "")
+            .unwrap();
+        s.select_line(name).unwrap();
+        if turn {
+            turn_line(&mut s);
+        }
+        if dx != 0.0 {
+            shift(&mut s, "T1", dx);
+        }
+        s.commit("ana", name).unwrap();
+    }
+    s.select_line(MAIN).unwrap();
+    // The reversed line is stored at other places (else this test shows
+    // nothing).
+    let whole = s
+        .diff_revisions(
+            &s.branch_revision("turned").unwrap().unwrap(),
+            &s.branch_revision(MAIN).unwrap().unwrap(),
+        )
+        .unwrap();
+    assert!(whole.objects.len() > 2, "{}", whole.summary());
+    let c = s.compare_route_branches("turned", MAIN).unwrap();
+    assert!(c.diff.is_empty(), "{}", c.diff.summary());
+    assert!(c.routes.is_empty(), "{:?}", c.routes);
+    let c = s.compare_route_branches("both", MAIN).unwrap();
+    assert_eq!(c.diff.keys(), vec![(Kind::Structure, "T1".to_owned())]);
+    assert!(
+        c.diff.objects[0].fields.iter().all(|f| f.path != "(order)"),
+        "{:?}",
+        c.diff.objects[0].fields
+    );
+    assert_eq!(c.routes, BTreeMap::from([("main".to_owned(), 1)]));
+    assert_eq!(
+        c.routes,
+        s.compare_route_branches("plain", MAIN).unwrap().routes
+    );
+    let c = s.compare_route_branches("both", "plain").unwrap();
+    assert!(c.diff.is_empty() && c.routes.is_empty(), "{c:?}");
 }

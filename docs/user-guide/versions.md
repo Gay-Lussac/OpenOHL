@@ -272,7 +272,10 @@ desktop app's Project lines window), commit, then:
   branch is compared and drawn but never merged (a temporary by-pass for
   the building time); `close … --tag` tags it when built and drops it.
 - **compare** diffs two branches (alternatives for the same stretch) and
-  counts, per route, the objects that differ.
+  counts, per route, the objects that differ. An object only moved in its
+  list is no difference here either (2026-12-15): two alternatives that
+  hold the same objects in another order compare equal, and an object
+  that differs is shown without its place.
 
 Only the branch's maker or an admin widens, narrows, keeps, drops or
 closes it. The branches are kept in the project file as notes beside
@@ -674,7 +677,7 @@ keeps no route histories: the page says so in red.
 | **Bring in…**, then **Bring in** | While you work on the branch: the mains' changes since it started (a stage: its parent's) come in, its conflicts settled as above; its routes then start again from there. |
 | **Keep as a stage**, **Open again**, **Drop** | Its maker or an admin. A stage is compared and drawn but never merged (a temporary by-pass for the building time); a dropped branch keeps its project line until it is deleted. A merged branch stays merged. |
 | tag name (*by-pass built*), **Close the stage** | A stage built: its last revision tagged with that name, the branch dropped. |
-| **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. |
+| **Compare with** ▾, **Compare** | Two branches' last revisions compared (alternatives for the same stretch): what differs, and how many objects per route. An object only moved in the line's order is no difference. |
 | **What this branch changes…** | Opens the third part of the page, for this branch (below). |
 
 The page's fourth part, **Members and rights**, is greyed out until a

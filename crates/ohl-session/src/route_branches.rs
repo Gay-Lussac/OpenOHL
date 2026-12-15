@@ -1196,13 +1196,24 @@ impl Session {
 
     /// Branches `a` and `b` compared (alternatives): the diff between
     /// their heads and, per route either changed, the objects that differ.
+    /// An object with the same value at another place in its list is no
+    /// difference (as for the route coverage and the branch page), and an
+    /// object that differs shows no change of its place.
     pub fn compare_route_branches(&self, a: &str, b: &str) -> Result<Comparison, SessionError> {
         let head = |n: &str| {
             self.branch_revision(n)?
                 .ok_or_else(|| refused(format!("branch \"{n}\" has no revision")))
         };
         let (ha, hb) = (head(a)?, head(b)?);
-        let diff = self.diff_revisions(&ha, &hb)?;
+        let (ra, rb) = (self.revision(&ha)?, self.revision(&hb)?);
+        let mut d = self.differs(TreeSide::Stored(&ra.tree), TreeSide::Stored(&rb.tree))?;
+        d.objects
+            .retain(|_, (was, now)| !crate::trees::same_value(*was, *now));
+        let (sa, sb) = self.partial_states(&d, None, None)?;
+        let mut diff = crate::versions::diff(&sa, &sb);
+        for o in &mut diff.objects {
+            o.fields.retain(|f| f.path != "(order)");
+        }
         let ta = crate::route_histories::tree_heads(&self.heads_at(
             &*self.conn,
             &ha,
@@ -1217,8 +1228,15 @@ impl Session {
         let routes = self
             .route_diffs(&routes, &ta, &tb)?
             .into_iter()
-            .filter(|(_, d)| !d.objects.is_empty() || !d.libraries.is_empty())
-            .map(|(r, d)| (r, d.objects.len() + d.libraries.len()))
+            .map(|(r, d)| {
+                let moved_only = d
+                    .objects
+                    .values()
+                    .filter(|(was, now)| crate::trees::same_value(*was, *now))
+                    .count();
+                (r, d.objects.len() - moved_only + d.libraries.len())
+            })
+            .filter(|(_, n)| *n > 0)
             .collect();
         Ok(Comparison { diff, routes })
     }
