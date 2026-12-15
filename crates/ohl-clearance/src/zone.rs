@@ -2564,7 +2564,11 @@ mod tests {
             ..CheckScope::default()
         })
         .unwrap_err();
-        assert!(none.contains("circuits chosen"), "{none}");
+        // A name the line does not have: refused as such (2026-12-15).
+        assert!(
+            none.contains("no circuit named \"no such circuit\" on the line"),
+            "{none}"
+        );
         // The routes and alignments chosen (2026-10-27): their sections
         // only; none of the line: refused.
         let mut part = line.clone();

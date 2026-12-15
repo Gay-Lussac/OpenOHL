@@ -221,6 +221,55 @@ fn zones_by_a_rule_file_with_its_check() {
         "{}",
         String::from_utf8_lossy(&nowhere.stderr)
     );
+    // The rule file's circuits (2026-12-15): a name the line does not
+    // have is refused with the names given and the line's circuits (it
+    // would check fewer wires, unsaid), as `--circuits` refuses one; the
+    // line's names check their sections; `--circuits` replaces the list.
+    let by_file = |circuits: &str, extra: &[&str]| {
+        let file = s.dir.join("circuits.ohlr");
+        std::fs::write(
+            &file,
+            RULES.replace("[check]\n", &format!("[check]\ncircuits = [{circuits}]\n")),
+        )
+        .unwrap();
+        let mut args = vec![
+            "zones".to_owned(),
+            text(&line),
+            "--rules".to_owned(),
+            text(&file),
+            "--weather".to_owned(),
+            text(&weather),
+            "--no-cloud".to_owned(),
+            "--terrain".to_owned(),
+            text(&survey),
+        ];
+        args.extend(extra.iter().map(|x| (*x).to_owned()));
+        ohl(&args)
+    };
+    let unknown = by_file("\"220 kV Example 1\", \"Branch\"", &[]);
+    let said = String::from_utf8_lossy(&unknown.stderr);
+    assert_eq!(unknown.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(
+            "[check] circuits: no circuit named \"220 kV Example 1\" on the line (their wires \
+             would not be checked); the line's circuits: \"Branch\", \"Example 1\""
+        ),
+        "{said}"
+    );
+    let known = by_file("\"Example 1\"", &[]);
+    let said = String::from_utf8_lossy(&known.stdout);
+    assert_eq!(known.status.code(), Some(1), "{said}");
+    assert!(said.contains("circuits Example 1"), "{said}");
+    assert!(said.contains("solved 2 section(s)"), "{said}");
+    let chosen = by_file("\"220 kV Example 1\"", &["--circuits", "Example 1"]);
+    let said = String::from_utf8_lossy(&chosen.stdout);
+    assert_eq!(
+        chosen.status.code(),
+        Some(1),
+        "{said}\n{}",
+        String::from_utf8_lossy(&chosen.stderr)
+    );
+    assert!(said.contains("solved 2 section(s)"), "{said}");
     let rows = std::fs::read_to_string(&csv).unwrap();
     let tree: Vec<&str> = rows
         .lines()

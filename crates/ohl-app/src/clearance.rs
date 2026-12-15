@@ -1035,6 +1035,9 @@ fn step_context(
 /// (decided 2026-12-09: "it should take the safe side option by
 /// default"), said in the notes.
 pub fn run(input: &Input) -> Result<Report, String> {
+    // The rule file's circuits, each one the line has (an unknown name
+    // refused: its wires would be left out unsaid).
+    input.check.circuits_known(&input.line)?;
     let mut report = run_one(input)?;
     // The window's own settings (C3's question 14): said.
     let on: Option<BTreeSet<String>> =

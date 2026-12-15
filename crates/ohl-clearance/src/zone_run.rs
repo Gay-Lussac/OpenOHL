@@ -329,7 +329,9 @@ pub fn run_zone_check(
         && points.is_some()
         && rules.iter().any(|r| !r.classes.is_empty());
     let mut sections = sections_needed(line, &rules);
-    // The circuits chosen only.
+    // The circuits chosen only, each one the line has (an unknown name
+    // refused: its wires would be left out unsaid).
+    check.circuits_known(line)?;
     if !check.circuits.is_empty() {
         sections.retain(|id| {
             line.sections

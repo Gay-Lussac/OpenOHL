@@ -356,7 +356,7 @@ Read by the window from the whole file:
 | `[wind]` | `band_margin` | `"0.15 m"` | **band margin** |
 | `[wind]` | `jumper_band_margin` | `"0 m"` | **jumper band margin** |
 | `[wind]` | `band_spacing` | `"200 Pa"` | **band level every … Pa** |
-| `[check]` | `circuits`, `routes`, `alignments` | every circuit, the whole line | **Scope** |
+| `[check]` | `circuits`, `routes`, `alignments` | every circuit, the whole line; a circuit the line does not have: Run refused, with the line's circuits (2026-12-15) | **Scope** |
 | `[check]` | `method` | each section's own | **Solved by**: `"fe"`, `"rs"` |
 | `[check]` | `search_distance` | none | **Ignore LiDAR points farther than** |
 | `[check]` | `local` | false | **Use local conditions** |

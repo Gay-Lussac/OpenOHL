@@ -266,7 +266,7 @@ Read by the window from the file's `[check]` table:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `circuits`, `routes`, `alignments`, `sections` | every circuit, the whole line | **Scope** |
+| `circuits`, `routes`, `alignments`, `sections` | every circuit, the whole line; a circuit the line does not have: Run refused, with the line's circuits (2026-12-15) | **Scope** |
 | `local` | false | **Use local conditions** |
 | `wind_study_min` | none | **Least pressure** |
 | `wind_study_cases` | none: every case of the rules with wind | **Cases taking it** (wind study) |

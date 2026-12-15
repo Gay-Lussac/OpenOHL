@@ -2015,7 +2015,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `zone::solve_states` solves each distinct state once
   (`positions::solve_key`).
 - `[check]` (optional, `CheckScope`): `circuits` (circuit names; empty:
-  every circuit), `method` (`fe` / `rs`: every section solved by it;
+  every circuit; a name the line does not have refused where the list
+  is read, `ohl_clearance::rules::circuits_known`, 2026-12-15), `method` (`fe` / `rs`: every section solved by it;
   absent: each section's own), `search_distance` (m: LiDAR points
   farther from the wires are ignored), and since 2026-10-27 `routes` and
   `alignments` (ids; both empty: the whole line; else only the sections

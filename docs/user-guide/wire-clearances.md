@@ -379,7 +379,7 @@ The rest of the file:
 | `[wind]` | `steps` | false | **wind stepped** |
 | `[wind]` | `step` | the project's `clearance_wind_step` (50 Pa) | **step** |
 | `[wind]` | `sides` | `"both"` | **from**: `both`, `left`, `right` |
-| `[check]` | `circuits`, `routes`, `alignments` | every circuit, the whole line | **2 Scope** |
+| `[check]` | `circuits`, `routes`, `alignments` | every circuit, the whole line; a circuit the line does not have: Run refused, with the line's circuits (2026-12-15) | **2 Scope** |
 | `[check]` | `cases` | every case of the rules | **2 Scope › Weather cases** |
 | `[check]` | `method` | each section's own | not shown here: every section solved by `"fe"` or `"rs"` (the window applies it) |
 

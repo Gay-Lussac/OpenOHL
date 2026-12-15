@@ -294,8 +294,15 @@ impl Scope {
             && self.alignments.is_empty()
     }
 
-    /// Why a check cannot run on it, if it cannot: nothing ticked.
+    /// Why a check cannot run on it, if it cannot: a circuit the line
+    /// does not have (as a rule file's `[check]` may name one: its wires
+    /// would be left out unsaid), nothing ticked.
     pub fn why_not(&self, line: &ohl_line::Line) -> Option<String> {
+        if let Some(c) = &self.circuits
+            && let Err(e) = ohl_clearance::rules::circuits_known(line, c)
+        {
+            return Some(format!("{e}: tick the circuits again (Scope)"));
+        }
         (!line.sections.is_empty() && self.sections_of(line).is_empty())
             .then(|| "the scope takes no section: tick a circuit (Scope)".to_owned())
     }
@@ -825,6 +832,11 @@ fn circuits_menu(
     });
     if changed {
         keep_hidden(&before, &mut scope.circuits, &all, &names);
+        // A name the line does not have (from a rule file's `[check]`,
+        // refused by Run) goes once the circuits are ticked again.
+        if let Some(list) = &mut scope.circuits {
+            list.retain(|n| all.contains(n));
+        }
     }
     changed
 }
@@ -2812,5 +2824,33 @@ mod tests {
         h.get_by_label("S1 span 1");
         assert!(h.query_by_label("From structure").is_none(), "not shown");
         assert!(h.query_by_label("8, 9").is_none(), "not shown");
+    }
+
+    /// A rule file's `[check]` naming a circuit the line does not have
+    /// (2026-12-15): the windows reading it through their scope refuse
+    /// Run with the names given and the line's circuits — before, its
+    /// wires were left out unsaid; the line's names run.
+    #[test]
+    fn a_scope_naming_an_unknown_circuit_does_not_run() {
+        let model = crate::tests::synthetic();
+        let line = &model.line;
+        let name = line.sections[0].circuit_name.clone();
+        let check = |c: &[&str]| ohl_clearance::rules::CheckScope {
+            circuits: c.iter().map(|x| (*x).to_owned()).collect(),
+            ..Default::default()
+        };
+        assert_eq!(
+            Scope::of_check(&check(&[name.as_str()])).why_not(line),
+            None
+        );
+        let why = Scope::of_check(&check(&[name.as_str(), "110 kV invented"]))
+            .why_not(line)
+            .expect("refused");
+        assert!(
+            why.contains("no circuit named \"110 kV invented\" on the line")
+                && why.contains(&format!("\"{name}\""))
+                && why.ends_with("tick the circuits again (Scope)"),
+            "{why}"
+        );
     }
 }

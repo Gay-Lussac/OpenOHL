@@ -175,6 +175,13 @@ alignments = ["A 2"]            # alignment ids, besides whole routes
 cases = ["hot*", "ice"]         # the Wire clearances window: the weather cases run; none: every case of the rules (2026-10-28)
 ```
 
+`circuits` names the circuits by their names. A name the line does not
+have is refused (2026-12-15): `ohl zones`, the reports and the desktop
+windows that read the list stop with the names given and the line's
+circuit names, as `--circuits` does — a check that left out the wires of
+a circuit it does not know would not be on the safe side. An id is
+refused too, with its circuit's name.
+
 `routes` and `alignments` (2026-10-27; built, in active development, not
 approved yet): only the sections and jumpers with a structure on a route
 or an alignment named are solved and checked (a section reaching into
@@ -627,7 +634,7 @@ are.
 | `--lidar-classes FILE` | Class scheme (`.ohlc`); default the point cloud's own, else ASPRS. |
 | `--library`, `--structures`, `--insulators` | As for `ohl line`: for a project, the libraries it keeps with its current line; else (and for a kind the project holds none of) the shipped wire and insulator libraries, the `Structures` folder next to the file. |
 | `--swing-arc`, `--wind-step PA`, `--wind-sides both\|left\|right`, `--band-margin M`, `--jumper-band-margin M` | Override the rule file's `[wind]`: add the swing arc, step the wind by this step, the sides, the swing band's margin (m, 2026-10-21; default the file's, else 0.15 m), the jumpers' bands' own margin (m, 2026-10-21; default the file's, else 0 m). |
-| `--search-distance M`, `--circuits NAME`, `--method fe\|rs` | Override the rule file's `[check]` (`--circuits` repeatable; `""`: the sections without a circuit). |
+| `--search-distance M`, `--circuits NAME`, `--method fe\|rs` | Override the rule file's `[check]` (`--circuits` repeatable, by id or name; `""`: the sections without a circuit). An unknown circuit is refused, in `--circuits` and, without it, in the rule file's `circuits` (2026-12-15). |
 | `--route ID`, `--alignment ID` | Check only the sections and jumpers on these routes or alignments (repeatable, 2026-10-27; override the rule file's `routes` and `alignments`; an unknown id is refused). `ohl line --rules` takes `--clearance-route` and `--clearance-alignment` for the same (`--route` names the route drawn in `ohl drawing`). |
 | `--csv FILE` | Every finding: `status` (`violation`, then `ok` for each rule's lowest clearance that keeps it), rule, section, span, the span's `from_structure` and `to_structure` (2026-12-02; empty for a jumper), case, wind pressure and side (`arc` on the swing arc), target, class, clearance and required distance, count, the wire and target points, and `arc_deg` (the angle on the swing arc, degrees from the vertical, positive to the right; empty off it). |
 | `--time-limit S` | Stop after this many seconds: solving every wind position and reading the points. Default (2026-10-27): 900 s and 20 s more per million LiDAR points of the rules' classes in the cloud, as the desktop windows; printed before the run, and said with what makes a run faster when reached. |

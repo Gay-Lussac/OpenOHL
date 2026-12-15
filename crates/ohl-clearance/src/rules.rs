@@ -1661,6 +1661,51 @@ impl RawVegetation {
     }
 }
 
+/// Whether every circuit name `given` (a rule file's `[check]` list, a
+/// window's circuits ticked; `""`: the sections without one) is the name
+/// of a circuit of `line` or of its sections: else an error with the
+/// names unknown and the line's circuit names (decided 2026-12-15: a
+/// check that leaves out the wires of a circuit it does not know is not
+/// on the safe side, so it is refused, as `--circuits` refuses an
+/// unknown one). The list names circuits by name: an id is refused too,
+/// with its circuit's name.
+pub fn circuits_known(line: &ohl_line::Line, given: &[String]) -> Result<(), String> {
+    let mut names: Vec<&str> = line
+        .circuits
+        .iter()
+        .map(|c| c.name.as_str())
+        .chain(line.sections.iter().map(|s| s.circuit_name.as_str()))
+        .filter(|n| !n.is_empty())
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    let unknown: Vec<String> = given
+        .iter()
+        .filter(|g| !g.is_empty() && names.binary_search(&g.as_str()).is_err())
+        .map(|g| match line.circuits.iter().find(|c| &c.id == g) {
+            Some(c) => format!("\"{g}\" (the id of circuit \"{}\")", c.name),
+            None => format!("\"{g}\""),
+        })
+        .collect();
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "[check] circuits: no circuit named {} on the line (their wires would not be \
+         checked); the line's circuits: {}",
+        unknown.join(", "),
+        if names.is_empty() {
+            "none".to_owned()
+        } else {
+            names
+                .iter()
+                .map(|n| format!("\"{n}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    ))
+}
+
 /// What a desktop clearance window solves (`[check]` of a rule file).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CheckScope {
@@ -1742,6 +1787,13 @@ impl CheckScope {
     /// Whether a section of circuit `name` is checked.
     pub fn takes_circuit(&self, name: &str) -> bool {
         self.circuits.is_empty() || self.circuits.iter().any(|c| c == name)
+    }
+
+    /// Whether every circuit it names is a circuit of `line` (see
+    /// [`circuits_known`]): else the error, with the names given and the
+    /// line's circuits.
+    pub fn circuits_known(&self, line: &ohl_line::Line) -> Result<(), String> {
+        circuits_known(line, &self.circuits)
     }
 
     /// The sections and jumpers of `line` on the routes and alignments
@@ -2748,6 +2800,45 @@ mod tests {
         assert_eq!(RuleSet::parse(&set.to_toml()).unwrap().check, set.check);
         assert!(RuleSet::parse(&format!("{head}[check]\nwind_study_min = \"0 Pa\"\n")).is_err());
         assert!(CheckScope::default().takes_wind_study("anything"));
+    }
+
+    /// The circuits of `[check]` (2026-12-15): a name the line does not
+    /// have is refused with the names given and the line's circuit names
+    /// (a check would leave its wires out unsaid); an id too, with its
+    /// circuit's name; the line's names, `""` and no list pass.
+    #[test]
+    fn an_unknown_circuit_in_the_check_table_is_refused() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut line =
+            ohl_line::Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json"))
+                .unwrap();
+        let scope = |c: &[&str]| CheckScope {
+            circuits: c.iter().map(|x| (*x).to_owned()).collect(),
+            ..CheckScope::default()
+        };
+        for ok in [&[][..], &["Example 1"], &["Branch", "Example 1", ""]] {
+            assert_eq!(scope(ok).circuits_known(&line), Ok(()), "{ok:?}");
+        }
+        let e = scope(&["Example 1", "380 kV North", "Branch 2"])
+            .circuits_known(&line)
+            .unwrap_err();
+        assert_eq!(
+            e,
+            "[check] circuits: no circuit named \"380 kV North\", \"Branch 2\" on the line \
+             (their wires would not be checked); the line's circuits: \"Branch\", \"Example 1\""
+        );
+        line.circuits.push(ohl_line::circuits::Circuit {
+            id: "C9".into(),
+            name: "Spare".into(),
+            ..Default::default()
+        });
+        assert_eq!(scope(&["Spare"]).circuits_known(&line), Ok(()));
+        let e = scope(&["C9"]).circuits_known(&line).unwrap_err();
+        assert!(
+            e.contains("\"C9\" (the id of circuit \"Spare\")")
+                && e.contains("\"Branch\", \"Example 1\", \"Spare\""),
+            "{e}"
+        );
     }
 
     /// `[wind] arc = true` is read and written back; a file without it

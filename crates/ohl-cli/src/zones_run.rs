@@ -544,6 +544,12 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         check.circuits = line
             .circuit_names_for(&args.circuits)
             .map_err(|e| format!("--circuits: {e}"))?;
+    } else {
+        // The rule file's list: an unknown name refused too (its wires
+        // would be left out unsaid), before the points are read.
+        check
+            .circuits_known(&line)
+            .map_err(|e| format!("{}: {e}", libs.describe(&args.rules)))?;
     }
     if !args.routes.is_empty() || !args.alignments.is_empty() {
         known_routes(
