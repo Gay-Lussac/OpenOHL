@@ -74,6 +74,7 @@ pub(super) fn file_entries(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         }
         ui.separator();
         crate::backgrounds::import_entries(ui, r);
+        crate::height_model::import_entry(ui, r);
     });
     if ui
         .add_enabled(

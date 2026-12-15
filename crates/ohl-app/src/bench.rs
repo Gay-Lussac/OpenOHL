@@ -77,6 +77,8 @@ pub struct Measured {
     pub phases: Vec<(&'static str, f64)>,
     /// Segments, points, triangles the 3D view drew.
     pub drawn: [u64; 3],
+    /// The height model's tiles and triangles the 3D view drew.
+    pub height: (usize, u64),
     /// Shapes egui was given.
     pub shapes: usize,
     /// The repaint delay asked for by an idle frame (MAX: none).
@@ -339,6 +341,12 @@ pub fn measure_with(
         } else {
             [0; 3]
         };
+        let hs = r.view3d.height.stats;
+        let height = if matches!(tab, Tab::View3d) {
+            (hs.drawn, hs.triangles)
+        } else {
+            (0, 0)
+        };
         let max_ms = times.iter().copied().fold(0.0, f64::max);
         out.push(Measured {
             look,
@@ -347,6 +355,7 @@ pub fn measure_with(
             tessellate_ms: median(&mut tess),
             phases,
             drawn,
+            height,
             shapes,
             idle_repaint,
             settle_frames,
@@ -380,6 +389,12 @@ pub fn report(rows: &[Measured]) -> String {
             m.settle_frames,
             m.pick_ms,
         );
+        if m.height.0 > 0 {
+            s += &format!(
+                "    height model: {} tiles, {} tri\n",
+                m.height.0, m.height.1
+            );
+        }
         for (n, ms) in &m.phases {
             if *ms >= 0.01 {
                 s += &format!("    {n:<28} {ms:>8.2} ms\n");
@@ -406,7 +421,13 @@ fn frame_benchmark() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(20);
     let model = from_env().unwrap_or_else(synthetic);
-    let rows = measure(model, &LOOKS, frames);
+    // OHL_BENCH_HIDE_HEIGHT: the height model's layer hidden.
+    let hide = ohl_core::env::var_os("OHL_BENCH_HIDE_HEIGHT").is_some();
+    let rows = measure_with(model, &LOOKS, frames, |app| {
+        if hide && let Some(r) = app.ready() {
+            r.visible.remove(&crate::scene::Layer::HeightModel);
+        }
+    });
     println!("{}", report(&rows));
 }
 

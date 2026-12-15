@@ -63,6 +63,9 @@ pub struct Loaded {
     pub drawings: Vec<LoadedDrawing>,
     /// The kind of each image layer given one (the others: orthophotos).
     pub kinds: std::collections::BTreeMap<String, ohl_background::LayerKind>,
+    /// The height model, if the project keeps one (its tiles are read
+    /// when drawn).
+    pub height: Option<ohl_background::height::HeightModel>,
 }
 
 impl Loaded {
@@ -103,7 +106,7 @@ impl Loaded {
 
     /// Whether there is anything.
     pub fn is_empty(&self) -> bool {
-        self.images.is_empty() && self.drawings.is_empty()
+        self.images.is_empty() && self.drawings.is_empty() && self.height.is_none()
     }
 }
 
@@ -151,10 +154,19 @@ pub fn load(file: &Path, log: &mut Vec<String>) -> Loaded {
             drawings.len()
         ));
     }
+    let height = match ohl_background::height::HeightStore::read_only(file) {
+        Ok(Some(s)) => s.model().ok().flatten(),
+        Ok(None) => None,
+        Err(e) => {
+            log.push(format!("height model not read: {e}"));
+            None
+        }
+    };
     Loaded {
         images,
         drawings,
         kinds,
+        height,
     }
 }
 
@@ -174,6 +186,8 @@ pub struct PlanCache {
     store: Option<ohl_background::Store>,
     textures: HashMap<TileKey, Option<egui::TextureHandle>>,
     used: VecDeque<TileKey>,
+    /// The height model's relief.
+    relief: crate::height_model::ReliefCache,
 }
 
 impl std::fmt::Debug for PlanCache {
@@ -190,6 +204,7 @@ impl PlanCache {
         self.store = None;
         self.textures.clear();
         self.used.clear();
+        self.relief.forget();
     }
 
     fn texture(
@@ -257,6 +272,19 @@ impl PlanCache {
         let meets = |lo: [f64; 2], hi: [f64; 2]| {
             lo[0] <= view.1[0] && hi[0] >= view.0[0] && lo[1] <= view.1[1] && hi[1] >= view.0[1]
         };
+        // The height model's relief, under the images.
+        if visible.contains(&Layer::HeightModel)
+            && !model
+                .hidden_backgrounds
+                .contains(crate::height_model::PLAN_KEY)
+            && let Some(m) = &bg.height
+        {
+            let (lo, hi) = m.bounds();
+            if meets(lo, hi) {
+                self.relief
+                    .paint(ctx, painter, model, m, view, to_screen, scale);
+            }
+        }
         if visible.contains(&Layer::Orthophotos) && !bg.images.is_empty() {
             if self.file != model.sources.file || self.store.is_none() {
                 self.file = model.sources.file.clone();
@@ -597,6 +625,7 @@ pub fn reload(r: &mut crate::app::Ready, shown: Option<Shown>) {
     r.plan.forget_backgrounds();
     r.view3d.dirty.insert(Layer::Drawings);
     r.view3d.dirty.insert(Layer::Orthophotos);
+    r.view3d.height.forget();
     r.profile.invalidate();
     r.xsections.invalidate();
     r.drawings.invalidate_preview();
@@ -1146,9 +1175,11 @@ pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     // The imports are in File › Import (decided 2026-11-15: "so that it
     // stays coherent with the rest").
     ui.label(
-        egui::RichText::new("Import: File › Import › Orthophotos or maps…, DXF drawing…")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Import: File › Import › Orthophotos or maps…, DXF drawing…, Height model…",
+        )
+        .small()
+        .weak(),
     );
     if ui
         .add_enabled(
@@ -1260,6 +1291,7 @@ pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
             }
         }
     }
+    crate::height_model::menu_rows(ui, r);
     ui.separator();
     crate::help::guide_button(ui, "Backgrounds", MENU_HELP);
 }

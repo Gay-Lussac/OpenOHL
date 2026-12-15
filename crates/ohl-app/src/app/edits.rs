@@ -397,6 +397,7 @@ impl Ready {
                     | Layer::Points
                     | Layer::Drawings
                     | Layer::Orthophotos
+                    | Layer::HeightModel
                     | Layer::GrowIn
                     | Layer::FallIn
                     | Layer::Isoclearance

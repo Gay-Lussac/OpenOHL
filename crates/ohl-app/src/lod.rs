@@ -206,6 +206,44 @@ impl Default for PointBudget {
     }
 }
 
+/// The height model's budget in the 3D view ([`crate::height_view`]).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct HeightBudget {
+    /// Triangles drawn at most (twice this kept on the GPU).
+    pub triangles: u64,
+    /// A tile is refined while its error looks larger than this on the
+    /// screen, px.
+    pub max_error: f64,
+}
+
+/// The height model's triangles drawn at most by default: 3 million (48
+/// bytes each on the GPU: ~140 MB, twice that kept).
+pub const DEFAULT_HEIGHT_TRIANGLES: u64 = 3_000_000;
+/// The height model's error allowed on the screen by default, px.
+pub const DEFAULT_HEIGHT_ERROR: f64 = 2.0;
+
+impl Default for HeightBudget {
+    fn default() -> Self {
+        Self {
+            triangles: DEFAULT_HEIGHT_TRIANGLES,
+            max_error: DEFAULT_HEIGHT_ERROR,
+        }
+    }
+}
+
+impl HeightBudget {
+    /// Checks the values: 0.2 to 50 million triangles, 0.2 to 50 px.
+    pub fn check(&self) -> Result<(), String> {
+        if !(200_000..=50_000_000).contains(&self.triangles) {
+            return Err("height model budget: 0.2 to 50 million triangles".into());
+        }
+        if !(self.max_error.is_finite() && (0.2..=50.0).contains(&self.max_error)) {
+            return Err("height model error: 0.2 to 50 px".into());
+        }
+        Ok(())
+    }
+}
+
 /// The Level of detail page's section of the manual.
 pub const HELP: (&str, &str) = ("user-guide/desktop-app", "the-level-of-detail-page");
 
@@ -248,6 +286,8 @@ pub struct LodSettings {
     pub solids: f64,
     /// The point budget of a cloud streamed by node.
     pub points: PointBudget,
+    /// The height model's triangle budget and error allowed.
+    pub height: HeightBudget,
 }
 
 fn key(layer: Layer) -> &'static str {
@@ -273,6 +313,7 @@ impl Default for LodSettings {
                 .collect(),
             solids: DEFAULT_SOLIDS_DISTANCE,
             points: PointBudget::default(),
+            height: HeightBudget::default(),
         }
     }
 }
@@ -325,6 +366,9 @@ impl LodSettings {
         if let Ok(text) = serde_json::to_string(&self.points) {
             storage.set_string("lod-points", text);
         }
+        if let Ok(text) = serde_json::to_string(&self.height) {
+            storage.set_string("lod-height", text);
+        }
     }
 
     /// As saved; rows that do not read keep their defaults.
@@ -354,6 +398,13 @@ impl LodSettings {
             .filter(|p| p.check().is_ok())
         {
             s.points = p;
+        }
+        if let Some(h) = storage
+            .get_string("lod-height")
+            .and_then(|t| serde_json::from_str::<HeightBudget>(&t).ok())
+            .filter(|h| h.check().is_ok())
+        {
+            s.height = h;
         }
         s
     }
@@ -480,6 +531,8 @@ impl LodSettings {
         });
         ui.separator();
         changed |= self.points_ui(ui, streamed);
+        ui.separator();
+        changed |= self.height_ui(ui);
         if ui.button("Defaults").clicked() {
             *self = Self::default();
             changed = true;
@@ -563,6 +616,59 @@ impl LodSettings {
         p.budget = (millions * 1e6).round() as u64;
         if c && p.check().is_ok() && p != self.points {
             self.points = p;
+            return true;
+        }
+        false
+    }
+
+    /// The height model's budget: triangles drawn at most and the error
+    /// allowed on the screen.
+    fn height_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.label(egui::RichText::new("Height model budget").strong());
+        ui.label(
+            egui::RichText::new(
+                "The height model (a background) is drawn by tiles: the coarsest first, the \
+                 tile whose error looks largest on the screen refined first, while it looks \
+                 larger than the error allowed and the triangles stay within the budget. \
+                 Display only: no computed value reads it.",
+            )
+            .small()
+            .weak(),
+        );
+        let mut h = self.height;
+        let mut millions = h.triangles as f64 / 1e6;
+        let mut c = false;
+        egui::Grid::new("lod-height")
+            .spacing([10.0, 4.0])
+            .show(ui, |ui| {
+                ui.label("triangles drawn at most");
+                c |= ui
+                    .add(
+                        egui::DragValue::new(&mut millions)
+                            .range(0.2..=50.0)
+                            .speed(0.1)
+                            .max_decimals(1)
+                            .suffix(" million"),
+                    )
+                    .on_hover_text("48 bytes of GPU memory per triangle; twice this is kept")
+                    .changed();
+                ui.end_row();
+                ui.label("error on the screen");
+                c |= ui
+                    .add(
+                        egui::DragValue::new(&mut h.max_error)
+                            .range(0.2..=50.0)
+                            .speed(0.05)
+                            .max_decimals(2)
+                            .suffix(" px"),
+                    )
+                    .on_hover_text("Smaller: finer tiles (more triangles) for the same view")
+                    .changed();
+                ui.end_row();
+            });
+        h.triangles = (millions * 1e6).round() as u64;
+        if c && h.check().is_ok() && h != self.height {
+            self.height = h;
             return true;
         }
         false

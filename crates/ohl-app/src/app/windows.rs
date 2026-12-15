@@ -962,6 +962,19 @@ pub(super) fn tool_windows(
     if let Some(changed) = r.backgrounds.show(ctx, &r.model) {
         crate::backgrounds::reload(r, changed);
     }
+    if crate::height_model::window(ctx, &mut r.height, &r.model) {
+        crate::backgrounds::reload(
+            r,
+            Some(crate::backgrounds::Shown {
+                layer: crate::scene::Layer::HeightModel,
+                key: crate::height_model::PLAN_KEY.into(),
+            }),
+        );
+        r.model
+            .hidden_backgrounds
+            .remove(crate::height_model::VIEW3D_KEY);
+    }
+    crate::height_model::remove_window(ctx, r);
     crate::project_lines::window(ctx, r);
     crate::working_tree::window(ctx, r);
     crate::offline_copy::window(ctx, r);

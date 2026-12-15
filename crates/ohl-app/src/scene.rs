@@ -43,6 +43,9 @@ pub enum Layer {
     Orthophotos,
     /// DXF drawings (Project › Terrain › Backgrounds), in the plan and 3D views.
     Drawings,
+    /// The height model (File › Import › Height model…): shaded in the 3D
+    /// view, a relief under the plan view ([`crate::height_model`]).
+    HeightModel,
     /// Vegetation growing into the wires (Checks › Vegetation): a cyan dot
     /// joined to the wire.
     GrowIn,
@@ -82,7 +85,7 @@ pub enum Layer {
 
 impl Layer {
     /// All layers.
-    pub const ALL: [Layer; 25] = [
+    pub const ALL: [Layer; 26] = [
         Layer::Ground,
         Layer::Surfaces,
         Layer::Points,
@@ -98,6 +101,7 @@ impl Layer {
         Layer::Selection,
         Layer::Orthophotos,
         Layer::Drawings,
+        Layer::HeightModel,
         Layer::GrowIn,
         Layer::FallIn,
         Layer::Isoclearance,
@@ -127,6 +131,7 @@ impl Layer {
             Layer::Selection => "Selection",
             Layer::Orthophotos => "Orthophotos (plan)",
             Layer::Drawings => "Drawings (DXF)",
+            Layer::HeightModel => "Height model",
             Layer::GrowIn => "Vegetation: grow-in",
             Layer::FallIn => "Vegetation: danger trees",
             Layer::Isoclearance => "Isoclearance lines",
@@ -183,7 +188,10 @@ pub const LAYER_GROUPS: [(&str, &[Layer]); 4] = [
             Layer::SafetyVolume,
         ],
     ),
-    ("Backgrounds", &[Layer::Orthophotos, Layer::Drawings]),
+    (
+        "Backgrounds",
+        &[Layer::HeightModel, Layer::Orthophotos, Layer::Drawings],
+    ),
 ];
 
 /// The groups of the Layers list folded (by name), kept between runs.
@@ -1841,6 +1849,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
         | Layer::Context
         | Layer::Draft
         | Layer::Orthophotos
+        | Layer::HeightModel
         | Layer::GrowIn
         | Layer::FallIn
         | Layer::Isoclearance

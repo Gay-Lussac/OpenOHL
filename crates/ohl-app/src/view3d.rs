@@ -153,6 +153,8 @@ pub struct View3d {
     /// Changes of what is on the GPU (layers rebuilt, chunks built, the
     /// point cloud's settings): part of [`View3d::image_key`].
     generation: u64,
+    /// The height model, by levels of detail ([`crate::height_view`]).
+    pub height: crate::height_view::Terrain3d,
     /// What the image shown was drawn from: drawn again only when that
     /// changes (a frame for another panel, the mouse moved elsewhere,
     /// shows the same image).
@@ -437,6 +439,7 @@ impl View3d {
             .map(|c| c.set.stats.pending + c.near.stats.pending)
             .sum::<usize>()
             + self.points.as_ref().map_or(0, |p| p.octree.stats.pending)
+            + self.height.stats.pending
     }
 
     /// The LiDAR points drawn in the last frame, for picking:
@@ -1010,6 +1013,7 @@ impl View3d {
         let used = self.pick_and_use(ui, &response, &fr, selection, pointer, clicks);
         self.rebuild_layers(ui, rs, &fr, selection);
         let frustum = self.build_chunks(ui, rs, &fr);
+        self.stream_height(ui, rs, &fr, &frustum);
         self.stream_cloud(ui, rs, &fr, frustum);
         let painter = self.render_image(ui, rs, &fr);
         self.paint_over(painter, &fr, selection, spots, structure);
@@ -1875,6 +1879,46 @@ impl View3d {
         frustum
     }
 
+    /// The height model's tiles for this view.
+    fn stream_height(
+        &mut self,
+        ui: &egui::Ui,
+        rs: &egui_wgpu::RenderState,
+        fr: &Frame<'_>,
+        frustum: &Frustum,
+    ) {
+        let Frame {
+            model,
+            visible,
+            lod,
+            rect,
+            ..
+        } = *fr;
+        if !visible.contains(&Layer::HeightModel)
+            || model.backgrounds.height.is_none()
+            || model
+                .hidden_backgrounds
+                .contains(crate::height_model::VIEW3D_KEY)
+        {
+            return;
+        }
+        let _span = crate::perf::span("3d height model");
+        let camera = self.camera.as_ref().expect("fitted above");
+        let px_height = f64::from(rect.height() * ui.ctx().pixels_per_point()).max(1.0);
+        let pixels_per_radian = 0.5 * px_height / (0.5 * camera.fov_y).tan();
+        if self.height.frame(
+            ui.ctx(),
+            &rs.device,
+            &model.sources.file,
+            model.origin,
+            frustum,
+            pixels_per_radian,
+            &lod.height,
+        ) {
+            self.generation += 1;
+        }
+    }
+
     /// The point cloud's nodes for this view.
     fn stream_cloud(
         &mut self,
@@ -1923,6 +1967,7 @@ impl View3d {
         fr: &Frame<'_>,
     ) -> egui::Painter {
         let Frame {
+            model,
             visible,
             rect,
             clip,
@@ -1949,6 +1994,14 @@ impl View3d {
                     );
                 }
                 (Some(c), _) => layers.extend(c.drawn()),
+                (None, _) if *l == Layer::HeightModel => {
+                    if !model
+                        .hidden_backgrounds
+                        .contains(crate::height_model::VIEW3D_KEY)
+                    {
+                        layers.extend(self.height.scenes());
+                    }
+                }
                 (None, _) => layers.extend(self.gpu.get(l)),
             }
         }

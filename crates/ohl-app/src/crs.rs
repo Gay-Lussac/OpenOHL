@@ -922,6 +922,9 @@ pub fn reproject_file(
     let images = ohl_background::Store::open(path)
         .and_then(|s| s.reproject(to.name(), &moved))
         .map_err(|e| e.to_string())?;
+    // The height model lies on the old system's grid: left out (imported
+    // again in the new system), said below.
+    let height = ohl_background::height::HeightStore::open(path).and_then(|s| s.delete())?;
     ohl_session::Session::open(path)
         .and_then(|s| s.checkpoint())
         .map_err(|e| e.to_string())?;
@@ -940,6 +943,10 @@ pub fn reproject_file(
         )
     } else {
         String::new()
+    } + if height {
+        " The height model is not in the new project: import it again in the new system."
+    } else {
+        ""
     })
 }
 

@@ -497,6 +497,8 @@ pub struct Ready {
     pub crs: crate::crs::Windows,
     /// Project › Terrain › Backgrounds: its windows and the import running.
     pub backgrounds: crate::backgrounds::Windows,
+    /// The height model's windows (File › Import › Height model…).
+    pub height: crate::height_model::State,
     /// A project to open next (a reprojected copy).
     pub open_project: Option<std::path::PathBuf>,
     /// Project › Criteria › Design code.
@@ -704,6 +706,7 @@ impl Ready {
             defaults_window: None,
             crs: Default::default(),
             backgrounds: Default::default(),
+            height: Default::default(),
             open_project: None,
             design_code: Default::default(),
             rule_editor: Default::default(),
@@ -2496,6 +2499,7 @@ impl eframe::App for App {
         crate::memory_limit::save(storage);
         crate::calc_level::save(storage);
         self.lod.save(storage);
+        crate::height_model::save(storage);
         self.palette.save(storage);
         self.recent.save(storage);
         self.plugins.save(storage);

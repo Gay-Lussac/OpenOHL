@@ -1229,7 +1229,7 @@ fn took(d: std::time::Duration) -> String {
 /// A job's rows: what, its stage, a bar of the stage (its share where it
 /// is measured), the time so far and left, and Stop while nothing is
 /// kept yet.
-fn job_rows(ui: &mut egui::Ui, what: &str, started: Instant, progress: &Progress) {
+pub(crate) fn job_rows(ui: &mut egui::Ui, what: &str, started: Instant, progress: &Progress) {
     let seen = progress.seen();
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());

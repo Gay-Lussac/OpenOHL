@@ -64,6 +64,8 @@ mod galloping;
 mod ground_lines;
 mod guides;
 mod handles;
+mod height_model;
+mod height_view;
 mod help;
 mod ice_shedding;
 mod icons;
@@ -400,6 +402,7 @@ fn main() -> std::process::ExitCode {
             }
             if let Some(st) = cc.storage {
                 app.lod = lod::LodSettings::load(st);
+                height_model::load(st);
             }
             if let Some(q) = cc.storage.and_then(menu::QuickBar::load) {
                 app.quickbar = q;
