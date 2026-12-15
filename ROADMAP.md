@@ -15498,6 +15498,30 @@ project's own ground (TIN, LiDAR, surveyed points).
 > recommended)? Also in OHL-Design, or the server only first?
 > **Comment:**
 
+**First stage, OHL-Design (built 2026-12-15, in active development — not
+approved yet).** **Decision (2026-12-14):** "i would like to have the
+[national] height map as a background on the whole line to have a better
+understanding of the placement of the line"; "would it be possible to
+have some automatic LOD for the terrain ?"; "for the ground height map
+can we make it that we can use the same data in the plan view as in
+3d?"; "no [national-model] plugin for download ... but keep the height
+import". Built: **File › Import › Height model…** reads GeoTIFF height
+tiles and ESRI ASCII grids already downloaded (no download, no plugin)
+into one pyramid in the project (`height_model`, `height_tile`;
+heights at 1 cm, lossless), full detail within a distance of the line
+(2 km) and coarser beyond (16 m to 50 km by default), with an estimate
+before Run and progress with Stop (Stop keeps nothing); drawn in the 3D
+view by chunked levels of detail (screen-space error, a triangle budget
+on the Level of detail page, skirts, tiles read in the background) and
+as a shaded relief under the plan view from the same tiles; sun, tint
+and slope exaggeration are display settings of this computer. A
+background only: the checks keep reading the project's own ground.
+Changing the project's system leaves it out (said). Measured on a 2 m
+national model (8 279 tiles of 1 km): 13 s and 110 MB with the
+defaults, 34 s and 2.7 GB at full detail everywhere. User guide:
+[Height model](docs/user-guide/terrain-height-model.md). Not built: the
+orthophoto drape, the server's tiles, the download tool.
+
 ## Proposed stages (to discuss)
 
 5. **Towards 1.0** — validation report (O11), stable plugin SDK, plugin

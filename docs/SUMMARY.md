@@ -69,6 +69,7 @@
 - [Terrain and ground clearance](user-guide/terrain.md)
   - [Terrain surfaces (TIN)](user-guide/terrain-surfaces.md)
   - [Backgrounds](user-guide/backgrounds.md)
+  - [Height model](user-guide/terrain-height-model.md)
   - [LiDAR points in OHL-Design](user-guide/lidar-points.md)
   - [Coordinate systems](user-guide/coordinates.md)
 

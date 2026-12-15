@@ -841,6 +841,108 @@ the ground and nothing is checked against it. Its levels of detail
 simplify its lines for the view only (0.2 m from 300 m, 1.5 m from
 2 km, by default).
 
+### The height model
+
+*Built 2026-12-15, in active development — not approved yet.* A height
+model (GeoTIFF height tiles or ESRI ASCII grids, user guide:
+[Height model](../user-guide/terrain-height-model.md)) is kept as a
+**background only**: no clearance, profile, placement or other check
+reads it; they keep reading the project's own ground (the active
+surface, the LiDAR ground). It is shaded in the 3D view and drawn as a
+relief under the plan view, both from the same stored tiles
+(`ohl_background::height`).
+
+**The pyramid.** Level 0 is the files' own grid: one height per sample,
+at the sample's centre (a GeoTIFF's corner, half a sample in). Level
+\\( k \\) keeps every \\( 2^k \\)-th sample of level 0 each way, so its
+samples **are** level-0 samples (no averaging) and a coarser surface
+passes exactly through the finer one's samples where both have one. A
+tile holds 256 × 256 cells, i.e. 257 × 257 samples: its last row and
+column are the next tile's first, so a tile is meshed on its own. Full
+detail (from level 0) is kept within the distance asked of the line;
+beyond it, from the level asked (e.g. 16 m), up to the farther distance.
+Where files overlap, the file last in name order wins (e.g. the newer
+year, when the names carry it).
+
+**The heights kept.** Each height is rounded to **1 cm** (at most
+0.5 cm off the file's value; the files' own accuracy is decimetres).
+The rounded heights are predicted from their west, north and north-west
+neighbours \\( a, b, c \\) by the median edge predictor of LOCO-I
+(Weinberger, Seroussi and Sapiro 2000): \\( \hat z = \min(a, b) \\) if
+\\( c \ge \max(a, b) \\), \\( \max(a, b) \\) if \\( c \le \min(a, b) \\),
+else \\( a + b - c \\). The residuals (zig-zag coded, their four bytes in
+four planes) are compressed with zstd (RFC 8878); no-data samples are
+kept in a bit mask. This is lossless at 1 cm. **Simplification:** heights
+are kept at 1 cm, not at the file's float precision; for the view only,
+nothing measures on them.
+
+**The error of a tile.** For each tile the import keeps its
+**deviation** \\( \delta \\): the largest vertical distance between its
+samples and the surface the next coarser level draws there (that
+level's samples, each of its cells drawn as two triangles split along
+the diagonal from the north-east to the south-west corner, as the 3D
+view meshes it: a sample on a cell's edge is measured from the edge's
+middle, one at a cell's centre from the diagonal's middle). The error of a tile is how far
+the surface it draws may lie from the finest level kept under it:
+
+\\[ \varepsilon(T) = \max_{C \in \text{children}(T)} \big(\delta(C) + \varepsilon(C)\big), \qquad \varepsilon = 0 \text{ at the finest level kept} \\]
+
+(an upper bound: the deviations add up level by level).
+
+**Which tiles are drawn (3D).** Chunked levels of detail (Ulrich 2002):
+a tile's error seen from the eye at distance \\( d \\) (the nearest
+point of its box) covers
+
+\\[ \rho = \frac{\varepsilon}{d} \cdot \frac{h}{2 \tan(\varphi / 2)} \\]
+
+pixels, \\( h \\) the view's height in pixels and \\( \varphi \\) its
+vertical field of view (the projection of a vertex's error in
+Lindstrom et al. 1996). Each frame, starting from the coarsest tiles in
+view, the tile with the largest \\( \rho \\) is replaced by its children
+while \\( \rho \\) is above the error allowed (2 px by default) and the
+triangles drawn stay within the budget (3 million by default; both on
+the Level of detail page). Where only some of a tile's children are
+kept (the edge of the full detail), the tile is drawn with those
+quarters left out. Tiles of different levels side by side would leave
+cracks; each tile has a **skirt**, a band down from its edges as deep as
+its error plus one sample spacing, which closes them. Tiles are read
+and meshed in the background; until a tile is read its nearest coarser
+tile read is drawn, so a frame never waits. **Simplification:** the
+3D view draws the height model 1 m lower than its heights, so the
+project's own ground (within 1 m of it) is drawn over it without
+flicker; where the project's ground lies more than 1 m below the height
+model, the height model hides it — hide the height model there
+(Project › Terrain › Backgrounds).
+
+**The shading.** Each sample's slope and aspect come from Horn's 3 × 3
+gradients (Horn 1981):
+
+\\[ \frac{\partial z}{\partial x} = \frac{(z_{3} + 2z_{6} + z_{9}) - (z_{1} + 2z_{4} + z_{7})}{8\,s}, \qquad
+\frac{\partial z}{\partial y} = \frac{(z_{1} + 2z_{2} + z_{3}) - (z_{7} + 2z_{8} + z_{9})}{8\,s} \\]
+
+(\\( z_1 \dots z_9 \\) the neighbours row by row from the north-west,
+\\( s \\) the spacing), i.e. the mean, weighted 1, 2, 1, of the central
+differences of the three rows (columns). At a tile's edge and next to
+no data a row's difference is one-sided (\\( (z_6 - z_5)/s \\) when
+\\( z_4 \\) is missing) and a row without its middle sample is left out
+of the mean, so a plane is shaded alike up to the tile's edge and two
+tiles meet without a seam. The gradients are multiplied by the slope
+exaggeration of the display settings. The light falling on it, for a
+sun at zenith angle \\( \theta = 90° - \text{altitude} \\) and azimuth
+\\( \alpha \\) (clockwise from north), is the reflectance of a
+Lambertian surface in Horn's paper:
+
+\\[ L = \max\big(0,\ \cos\theta \cos\beta + \sin\theta \sin\beta \cos(\alpha' - A)\big) \\]
+
+with \\( \beta \\) the slope, \\( A \\) the aspect and \\( \alpha' \\)
+the sun's direction in the aspect's angle convention (the cosine of the
+angle between the surface's normal and the sun; a test checks it
+against that cosine on planes). The colour is \\( (0.3 + 0.7 L) \\)
+times a height tint (green, ochre, grey, white from the lowest to the
+highest height of the model) or a grey. The plan view draws the tiles
+of the level whose spacing is not finer than a screen pixel over the
+coarser ones.
+
 ## Lines on the ground beside the line
 
 **View › Lines on the ground beside the line** draws, on each side, the
@@ -1061,3 +1163,20 @@ project's reference library yet, so no section or page is cited here
 The coordinate transformations are checked against swisstopo's official
 transformation service REFRAME (benchmark cases `benchmarks/crs/`,
 [Accuracy](../user-guide/coordinates.md#accuracy)).
+
+Height model (above): B. K. P. Horn, "Hill shading and the reflectance
+map", *Proceedings of the IEEE* 69 (1), 1981, pp. 14–47 (slope and
+aspect from 3 × 3 gradients, the reflectance of a Lambertian surface);
+T. Ulrich, "Rendering massive terrains using chunked level of detail
+control", SIGGRAPH 2002 course notes "Super-size it! Scaling up to
+massive virtual worlds" (chunks, their geometric error, skirts);
+P. Lindstrom, D. Koller, W. Ribarsky, L. F. Hodges, N. Faust,
+G. A. Turner, "Real-time, continuous level of detail rendering of height
+fields", *SIGGRAPH '96 Proceedings*, 1996, pp. 109–118 (the screen-space
+error of a simplified height field); M. J. Weinberger, G. Seroussi,
+G. Sapiro, "The LOCO-I lossless image compression algorithm: principles
+and standardization into JPEG-LS", *IEEE Transactions on Image
+Processing* 9 (8), 2000, pp. 1309–1324 (the median edge predictor);
+Y. Collet, M. Kucherawy, "Zstandard compression and the
+'application/zstd' media type", RFC 8878, 2021. None is in the
+project's reference library yet; no page is cited.

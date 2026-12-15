@@ -8,6 +8,49 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-15 (built: a height model as a terrain background, O50 first stage)
+
+**Decision (2026-12-14):** "would it be possible to have some automatic
+LOD for the terrain ?"; "for the ground height map can we make it that
+we can use the same data in the plan view as in 3d?"; "no
+[national-model] plugin for download ... but keep the height import".
+
+- **File › Import › Height model…** (OHL-Design): GeoTIFF height tiles
+  and ESRI ASCII grids, already downloaded, kept as one pyramid of
+  height tiles in the project (`height_model`, `height_tile`); full
+  detail within 2 km of the line, from 16 m within 50 km by default; an
+  estimate before Run, progress and Stop (Stop keeps nothing: the tiles
+  are written to a table of their own, put in place in one step).
+- **Storage chosen:** heights rounded to 1 cm, predicted (median edge
+  predictor), residual byte planes, zstd: lossless at 1 cm. Measured
+  against 16-bit heights at 1 cm above each tile's lowest (zstd at the
+  same level) on the 1 549 tiles of a 2 m national model around a line
+  in the mountains: 55 kB a full-detail tile against 75 kB (65 against
+  80 kB one level up), and the 16-bit form cannot hold 92 % of the tiles
+  from 16 m up (they span more than 655 m). Decoding takes 0.5 ms a
+  tile against 0.1 ms, far less than meshing or shading it.
+- **Levels:** each level every second sample of the one below (no
+  averaging): coarser surfaces pass through the finer one's samples, and
+  each tile keeps its deviation from the next coarser level, from which
+  the 3D view's screen-space error is worked out.
+- **3D:** chunked levels of detail by screen-space error, a triangle
+  budget (3 million, 2 px), skirts, background readers; drawn 1 m low so
+  that the project's ground is drawn over it near the line.
+- **Plan:** a shaded relief per tile of the zoom's level from the same
+  tiles; sun, tint and slope exaggeration are display settings of this
+  computer, never in the project.
+- **A background only:** no check reads it. Changing the project's
+  system leaves it out of the new project (said); exports leave it out.
+- **Files:** LZW GeoTIFFs whose chunks lack their end code (1 010 of
+  the 8 279 tiles measured) are read chunk by chunk with a lenient
+  decoder; it read the 7 269 others exactly as the GeoTIFF library
+  does, and two of the 1 010 as GDAL does.
+- **Measured** (user guide): 13 s and 110 MB for full detail within
+  2 km and 16 m to 50 km, 34 s and 2.7 GB for full detail everywhere
+  (8 279 tiles of 1 km, 2 m); a 3D frame 2.0 ms instead of 1.7 ms; the
+  plan relief shaded in the background (a frame of 38 ms when it was
+  shaded in the frame, 2.5 ms since).
+
 ## 2026-12-14 (built: the swing band's gaps not on the safe side, O43)
 
 **Decision (2026-12-13):** "Approve" (the core changes page) — both
