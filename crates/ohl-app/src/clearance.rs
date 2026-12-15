@@ -1038,6 +1038,8 @@ pub fn run(input: &Input) -> Result<Report, String> {
     // The rule file's circuits, each one the line has (an unknown name
     // refused: its wires would be left out unsaid).
     input.check.circuits_known(&input.line)?;
+    // Its routes and alignments too (an unknown id chose no wire).
+    input.check.routes_known(&input.line)?;
     let mut report = run_one(input)?;
     // The window's own settings (C3's question 14): said.
     let on: Option<BTreeSet<String>> =

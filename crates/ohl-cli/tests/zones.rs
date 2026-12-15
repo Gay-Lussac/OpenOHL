@@ -270,6 +270,62 @@ fn zones_by_a_rule_file_with_its_check() {
         String::from_utf8_lossy(&chosen.stderr)
     );
     assert!(said.contains("solved 2 section(s)"), "{said}");
+    // The rule file's routes and alignments (2026-12-15): an id the line
+    // does not have is refused with the ids given and the line's ids (it
+    // would check fewer wires, unsaid), a name given as such, as
+    // `--route` refuses one; the line's ids check their sections;
+    // `--route` replaces the lists.
+    let by_routes = |keys: &str, extra: &[&str]| {
+        let file = s.dir.join("routes.ohlr");
+        std::fs::write(
+            &file,
+            RULES.replace("[check]\n", &format!("[check]\n{keys}")),
+        )
+        .unwrap();
+        let mut args = vec![
+            "zones".to_owned(),
+            text(&line),
+            "--rules".to_owned(),
+            text(&file),
+            "--weather".to_owned(),
+            text(&weather),
+            "--no-cloud".to_owned(),
+            "--terrain".to_owned(),
+            text(&survey),
+        ];
+        args.extend(extra.iter().map(|x| (*x).to_owned()));
+        ohl(&args)
+    };
+    let unknown = by_routes("routes = [\"main\", \"north\"]\n", &[]);
+    let said = String::from_utf8_lossy(&unknown.stderr);
+    assert_eq!(unknown.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(
+            "[check] routes: no route with the id \"north\" on the line (their wires would \
+             not be checked); the line's routes: \"main\", \"branch\""
+        ),
+        "{said}"
+    );
+    let unknown = by_routes("alignments = [\"Main route\"]\n", &[]);
+    let said = String::from_utf8_lossy(&unknown.stderr);
+    assert_eq!(unknown.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(
+            "[check] alignments: no alignment with the id \"Main route\" (the name of \
+             alignment \"main\") on the line"
+        ),
+        "{said}"
+    );
+    let known = by_routes("routes = [\"main\"]\n", &[]);
+    let said = String::from_utf8_lossy(&known.stdout);
+    assert!(said.contains("solved 3 section(s)"), "{said}");
+    let chosen = by_routes("routes = [\"north\"]\n", &["--route", "main"]);
+    let said = String::from_utf8_lossy(&chosen.stdout);
+    assert!(
+        said.contains("solved 3 section(s)"),
+        "{said}\n{}",
+        String::from_utf8_lossy(&chosen.stderr)
+    );
     let rows = std::fs::read_to_string(&csv).unwrap();
     let tree: Vec<&str> = rows
         .lines()

@@ -1706,6 +1706,100 @@ pub fn circuits_known(line: &ohl_line::Line, given: &[String]) -> Result<(), Str
     ))
 }
 
+/// At most this many ids are listed in a refusal of unknown ids
+/// ([`routes_known`], [`sections_known`]); the others are counted.
+const IDS_LISTED: usize = 20;
+
+/// `items` quoted and joined, the first [`IDS_LISTED`] only, then how
+/// many more; `"none"` when there are none.
+fn listed(items: &[String]) -> String {
+    if items.is_empty() {
+        return "none".to_owned();
+    }
+    let mut out = items
+        .iter()
+        .take(IDS_LISTED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if items.len() > IDS_LISTED {
+        out.push_str(&format!(" and {} more", items.len() - IDS_LISTED));
+    }
+    out
+}
+
+/// The refusal of the ids in `given` that are none of `own` (each an id
+/// and its name, `""`: none), for `[check]` key `key` of objects called
+/// `kind`; `None`: each one is known. A name given for an id is said as
+/// such, with its object's id.
+fn unknown_ids(key: &str, kind: &str, given: &[String], own: &[(&str, &str)]) -> Option<String> {
+    let unknown: Vec<String> = given
+        .iter()
+        .filter(|g| !own.iter().any(|(id, _)| id == g))
+        .map(
+            |g| match own.iter().find(|(_, name)| !name.is_empty() && name == g) {
+                Some((id, _)) => format!("\"{g}\" (the name of {kind} \"{id}\")"),
+                None => format!("\"{g}\""),
+            },
+        )
+        .collect();
+    if unknown.is_empty() {
+        return None;
+    }
+    let ids: Vec<String> = own.iter().map(|(id, _)| format!("\"{id}\"")).collect();
+    Some(format!(
+        "[check] {key}: no {kind} with the id {} on the line (their wires would not be \
+         checked); the line's {key}: {}",
+        listed(&unknown),
+        listed(&ids)
+    ))
+}
+
+/// Whether every route and alignment id given (a rule file's `[check]`
+/// lists, a window's routes ticked) is one of `line`: else an error with
+/// the ids unknown and the line's ids of that kind, the first
+/// 20 of each (decided 2026-12-15, as [`circuits_known`]: an
+/// unknown id chose no wire, so the check left out the wires it was
+/// meant to take, unsaid). A name given where an id is expected is
+/// refused as such, with its object's id.
+pub fn routes_known(
+    line: &ohl_line::Line,
+    routes: &[String],
+    alignments: &[String],
+) -> Result<(), String> {
+    let r: Vec<(&str, &str)> = line
+        .routes
+        .iter()
+        .map(|r| (r.id.as_str(), r.name.as_str()))
+        .collect();
+    let a: Vec<(&str, &str)> = line
+        .alignments
+        .iter()
+        .map(|a| (a.id.as_str(), a.name.as_str()))
+        .collect();
+    let said: Vec<String> = [
+        unknown_ids("routes", "route", routes, &r),
+        unknown_ids("alignments", "alignment", alignments, &a),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if said.is_empty() {
+        Ok(())
+    } else {
+        Err(said.join("; "))
+    }
+}
+
+/// Whether every section id given (a rule file's `[check] sections`, a
+/// window's sections ticked) is a section of `line`: else an error with
+/// the ids unknown and the line's section ids, the first 20
+/// of each (decided 2026-12-15, as [`routes_known`]).
+pub fn sections_known(line: &ohl_line::Line, sections: &[String]) -> Result<(), String> {
+    let s: Vec<(&str, &str)> = line.sections.iter().map(|s| (s.id.as_str(), "")).collect();
+    unknown_ids("sections", "section", sections, &s).map_or(Ok(()), Err)
+}
+
 /// What a desktop clearance window solves (`[check]` of a rule file).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CheckScope {
@@ -1794,6 +1888,14 @@ impl CheckScope {
     /// line's circuits.
     pub fn circuits_known(&self, line: &ohl_line::Line) -> Result<(), String> {
         circuits_known(line, &self.circuits)
+    }
+
+    /// Whether every route and alignment it names is one of `line` (see
+    /// [`routes_known`]): else the error, with the ids given that the
+    /// line lacks and the line's ids. (`sections` is read by the windows
+    /// that take it, through their scope: [`sections_known`].)
+    pub fn routes_known(&self, line: &ohl_line::Line) -> Result<(), String> {
+        routes_known(line, &self.routes, &self.alignments)
     }
 
     /// The sections and jumpers of `line` on the routes and alignments
@@ -2839,6 +2941,78 @@ mod tests {
                 && e.contains("\"Branch\", \"Example 1\", \"Spare\""),
             "{e}"
         );
+    }
+
+    /// The routes, alignments and sections of `[check]` (2026-12-15): an
+    /// id the line does not have is refused with the ids given and the
+    /// line's ids of that kind (a check would leave its wires out
+    /// unsaid); a name given for an id is said as such; the first 20 of
+    /// many are listed, the others counted; the line's ids and no list
+    /// pass.
+    #[test]
+    fn an_unknown_route_alignment_or_section_in_the_check_table_is_refused() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut line =
+            ohl_line::Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json"))
+                .unwrap();
+        let v = |x: &[&str]| x.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+        let scope = |r: &[&str], a: &[&str]| CheckScope {
+            routes: v(r),
+            alignments: v(a),
+            ..CheckScope::default()
+        };
+        for (r, a) in [
+            (&[][..], &[][..]),
+            (&["main"][..], &[][..]),
+            (&["main", "branch"][..], &["branch"][..]),
+        ] {
+            assert_eq!(scope(r, a).routes_known(&line), Ok(()), "{r:?} {a:?}");
+        }
+        assert_eq!(sections_known(&line, &[]), Ok(()));
+        assert_eq!(sections_known(&line, &v(&["S1", "S3"])), Ok(()));
+        // One unknown id of each kind.
+        assert_eq!(
+            scope(&["main", "north"], &[])
+                .routes_known(&line)
+                .unwrap_err(),
+            "[check] routes: no route with the id \"north\" on the line (their wires would \
+             not be checked); the line's routes: \"main\", \"branch\""
+        );
+        assert_eq!(
+            scope(&[], &["A 9"]).routes_known(&line).unwrap_err(),
+            "[check] alignments: no alignment with the id \"A 9\" on the line (their wires \
+             would not be checked); the line's alignments: \"main\", \"branch\""
+        );
+        assert_eq!(
+            sections_known(&line, &v(&["S1", "S7"])).unwrap_err(),
+            "[check] sections: no section with the id \"S7\" on the line (their wires would \
+             not be checked); the line's sections: \"S1\", \"S2\", \"S3\""
+        );
+        // Both lists at once: both said; a name named as such.
+        let e = scope(&["Main route"], &["x"])
+            .routes_known(&line)
+            .unwrap_err();
+        assert!(
+            e.contains("\"Main route\" (the name of route \"main\")")
+                && e.contains("[check] alignments: no alignment with the id \"x\""),
+            "{e}"
+        );
+        // Many: the first 20 of each list, the others counted.
+        let many: Vec<String> = (1..=25).map(|k| format!("X{k}")).collect();
+        let e = sections_known(&line, &many).unwrap_err();
+        assert!(
+            e.contains("\"X20\" and 5 more on the line") && !e.contains("\"X21\""),
+            "{e}"
+        );
+        let sections = line.sections[0].clone();
+        line.sections = (1..=22)
+            .map(|k| ohl_line::Section {
+                id: format!("S{k}"),
+                ..sections.clone()
+            })
+            .collect();
+        let e = sections_known(&line, &v(&["S99"])).unwrap_err();
+        assert!(e.ends_with("\"S19\", \"S20\" and 2 more"), "{e}");
     }
 
     /// `[wind] arc = true` is read and written back; a file without it

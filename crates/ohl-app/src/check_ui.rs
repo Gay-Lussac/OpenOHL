@@ -296,12 +296,21 @@ impl Scope {
 
     /// Why a check cannot run on it, if it cannot: a circuit the line
     /// does not have (as a rule file's `[check]` may name one: its wires
-    /// would be left out unsaid), nothing ticked.
+    /// would be left out unsaid), a route, alignment or section id it
+    /// does not have (2026-12-15, the same), nothing ticked.
     pub fn why_not(&self, line: &ohl_line::Line) -> Option<String> {
         if let Some(c) = &self.circuits
             && let Err(e) = ohl_clearance::rules::circuits_known(line, c)
         {
             return Some(format!("{e}: tick the circuits again (Scope)"));
+        }
+        if let Err(e) = ohl_clearance::rules::routes_known(line, &self.routes, &self.alignments) {
+            return Some(format!("{e}: tick the routes again (Scope)"));
+        }
+        if let Some(s) = &self.sections
+            && let Err(e) = ohl_clearance::rules::sections_known(line, s)
+        {
+            return Some(format!("{e}: tick the sections again (Scope)"));
         }
         (!line.sections.is_empty() && self.sections_of(line).is_empty())
             .then(|| "the scope takes no section: tick a circuit (Scope)".to_owned())
@@ -910,7 +919,17 @@ fn routes_menu(
         }
     });
     if changed {
-        let keys = chosen.unwrap_or_default();
+        // An id the line does not have (from a rule file's `[check]`,
+        // refused by Run) goes once the routes are ticked again.
+        let keys: Vec<String> = chosen
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|k| match k.split_once(':') {
+                Some(("r", r)) => line.routes.iter().any(|x| x.id == r),
+                Some(("a", a)) => line.alignments.iter().any(|x| x.id == a),
+                _ => false,
+            })
+            .collect();
         // Every one ticked is the whole line, as none.
         let all = keys.len() == items.len();
         scope.routes = if all {
@@ -976,6 +995,13 @@ fn sections_menu(
             SCOPE_LIST,
         );
     });
+    if changed {
+        // An id the line does not have (from a rule file's `[check]`,
+        // refused by Run) goes once the sections are ticked again.
+        if let Some(list) = &mut scope.sections {
+            list.retain(|k| line.sections.iter().any(|s| &s.id == k));
+        }
+    }
     changed
 }
 
@@ -2852,5 +2878,72 @@ mod tests {
                 && why.ends_with("tick the circuits again (Scope)"),
             "{why}"
         );
+    }
+
+    /// A rule file's `[check]` naming a route, alignment or section the
+    /// line does not have (2026-12-15): the windows reading it through
+    /// their scope refuse Run with the ids given and the line's ids; the
+    /// line's ids run; ticking the menu again drops the unknown id.
+    #[test]
+    fn a_scope_naming_an_unknown_route_or_section_does_not_run() {
+        let model = crate::tests::synthetic();
+        let line = &model.line;
+        let v = |x: &[&str]| x.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+        let check = |r: &[&str], a: &[&str], s: &[&str]| ohl_clearance::rules::CheckScope {
+            routes: v(r),
+            alignments: v(a),
+            sections: v(s),
+            ..Default::default()
+        };
+        assert_eq!(
+            Scope::of_check(&check(&["main"], &["branch"], &["S1"])).why_not(line),
+            None
+        );
+        for (c, said, then) in [
+            (
+                check(&["main", "north"], &[], &[]),
+                "no route with the id \"north\" on the line",
+                "tick the routes again (Scope)",
+            ),
+            (
+                check(&[], &["A 9"], &[]),
+                "no alignment with the id \"A 9\" on the line",
+                "tick the routes again (Scope)",
+            ),
+            (
+                check(&[], &[], &["S1", "S7"]),
+                "no section with the id \"S7\" on the line",
+                "tick the sections again (Scope)",
+            ),
+        ] {
+            let why = Scope::of_check(&c).why_not(line).expect("refused");
+            assert!(why.contains(said) && why.ends_with(then), "{why}");
+        }
+        // The menus: a tick drops the unknown id (Run then goes).
+        let mut h = Harness::new_ui_state(
+            |ui, s: &mut (ohl_line::Line, Scope)| {
+                let (line, scope) = s;
+                ScopePicker::new("t", line).wires(scope, true).ui(ui);
+            },
+            (
+                line.clone(),
+                Scope::of_check(&check(&["north"], &[], &["S1", "S7"])),
+            ),
+        );
+        h.run();
+        h.get_by_label("Routes: route north").click();
+        h.run_steps(2);
+        h.get_by_label("route Main route (main)").click();
+        h.run_steps(2);
+        assert_eq!(h.state().1.routes, ["main"]);
+        h.key_press(egui::Key::Escape);
+        h.run_steps(2);
+        h.get_by_label("Sections: 1 of 3").click();
+        h.run_steps(2);
+        h.get_by_label("S2 (Example 1)").click();
+        h.run_steps(2);
+        let (line, scope) = h.state();
+        assert_eq!(scope.sections, Some(v(&["S1", "S2"])));
+        assert_eq!(scope.why_not(line), None);
     }
 }

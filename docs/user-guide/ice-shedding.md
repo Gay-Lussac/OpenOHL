@@ -239,5 +239,6 @@ distance = "2 m"            # Distance, or { by_voltage = [[110, "1 m"], [245, "
 
 The `[check]` table keeps the window's scope (`circuits`, `routes`,
 `alignments`, `sections`) and **Use local conditions** (`local`); the
-window writes `checks = ["ice-shedding"]`. A circuit named there that the
-line does not have refuses Run, with the line's circuits (2026-12-15).
+window writes `checks = ["ice-shedding"]`. A circuit, route, alignment or
+section named there that the line does not have refuses Run, with the
+names or ids given and the line's (2026-12-15).

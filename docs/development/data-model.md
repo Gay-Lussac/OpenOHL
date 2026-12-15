@@ -2021,7 +2021,12 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   farther from the wires are ignored), and since 2026-10-27 `routes` and
   `alignments` (ids; both empty: the whole line; else only the sections
   and jumpers with a structure on one of them,
-  `CheckScope::wires_on` / `ohl_line::Line::wires_on`) — what the
+  `CheckScope::wires_on` / `ohl_line::Line::wires_on`; an id the line
+  does not have refused where the lists are read, the first 20 of the
+  ids given and of the line's said, then how many more, a route's or
+  alignment's name given for its id said as such,
+  `ohl_clearance::rules::routes_known` / `CheckScope::routes_known`,
+  2026-12-15) — what the
   desktop clearance windows and `ohl zones` solve and read (both through
   `ohl_clearance::zone::run_zone_check`), and since 2026-10-27 the
   circuits, routes and alignments the Clearances window checks with that
@@ -2029,7 +2034,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `--clearance-alignment` instead). Since 2026-10-28 `cases` (names,
   `*` `?`; empty: every case of the rules, `CheckScope::takes_case`):
   the weather cases the Clearances window runs, and `sections` (ids;
-  empty: every section) the sections the Wire tensions, String checks
+  empty: every section; an id the line does not have refused by the
+  windows' scope, `ohl_clearance::rules::sections_known` through
+  `ohl_app::check_ui::Scope::why_not`, 2026-12-15; `ohl zones` and the
+  zone check do not read it) the sections the Wire tensions, String checks
   and Internal clearances windows take with their circuits and routes,
   kept in their rule files' `[check]` with `local` (2026-11-03, Use local conditions; the old `structure_override`, `section_override` read and ignored), and the Internal clearances window's wind study `wind_study_min` (a pressure, > 0) and `wind_study_cases` (names, `*` `?`; empty: every case of the rules with wind) (2026-11-04, written only when given) (additive, optional:
   a file without it reads as before; `ohl line` and `ohl zones` ignore

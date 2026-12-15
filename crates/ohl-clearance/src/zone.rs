@@ -2604,7 +2604,11 @@ mod tests {
             ..CheckScope::default()
         })
         .unwrap_err();
-        assert!(nowhere.contains("routes and alignments"), "{nowhere}");
+        // An id the line does not have: refused as such (2026-12-15).
+        assert!(
+            nowhere.contains("no route with the id \"nowhere\" on the line"),
+            "{nowhere}"
+        );
     }
 
     /// Down to the ground in a vertical window (decided 2026-11-11): a

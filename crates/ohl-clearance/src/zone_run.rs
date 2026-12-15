@@ -344,7 +344,10 @@ pub fn run_zone_check(
         }
     }
     // The routes and alignments chosen only (decided 2026-10-27): their
-    // sections (and the jumpers between them) solved and checked.
+    // sections (and the jumpers between them) solved and checked; each
+    // one the line has (an unknown id refused: it chose no wire, so the
+    // wires meant were left out unsaid, 2026-12-15).
+    check.routes_known(line)?;
     if let Some((on, _)) = check.wires_on(line) {
         sections.retain(|id| on.contains(id));
         if sections.is_empty() {

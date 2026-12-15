@@ -532,7 +532,12 @@ Every check window says what it checks in *2 Scope* with the same picker
 window chooses them; the scope in one line under it and in the footer
 beside Run. All ticked is the whole line (circuits and sections added
 later too); nothing ticked greys Run with the reason ("Before Run: the
-scope takes no section: tick a circuit"). Built, in active development:
+scope takes no section: tick a circuit"). A circuit, route, alignment or
+section the scope names that the line does not have (from a rule file's
+`[check]`) refuses Run with the names or ids given and the line's own
+(the first 20, then how many more), until that menu is ticked again,
+which drops it (2026-12-15: its wires would otherwise be left out
+unsaid). Built, in active development:
 
 - **Wire tensions**, **String checks**, **Internal clearances**:
   circuits, routes and sections; only the spans (strings, conductors) of
@@ -605,7 +610,7 @@ The drawing beside shows the vertical zone (the width each side, a point and its
 
 #### Clearances: what is solved
 
-**Scope** (*2 Scope* in the Setup tab; *What is solved* until 2026-10-27). **Circuits**: the circuits checked, ticked by circuit name (all ticked: every circuit, also those added later; none ticked: Run greyed; a name in the rule file's `[check]` that the line does not have: Run refused with the names given and the line's circuits until the circuits are ticked again, 2026-12-15 — its wires would otherwise be left out unsaid). **Routes** (2026-10-27; built, in active development, not approved yet): the routes checked, and inside each its alignments — a route ticked takes all of it, an alignment may be ticked alone (none ticked: the whole line). Only the sections and jumpers with a structure on a route or alignment ticked are solved and checked (a section reaching into another route is taken whole: it is solved as one). The circuits and the routes are kept in the window's rule file (`[check]`: `circuits`, `routes`, `alignments`), as are the Wire clearances window's ([below](#clearances)); `ohl zones` reads them (`--circuits`, `--route`, `--alignment` override them). With **View › Work on route** set, only that route's part of the choice is checked. **Solved by** (in *4 Model* since 2026-10-31): each section's own calculation (the default), or every section by **finite elements** or by **ruling span** for this check (each keeps its wire condition).
+**Scope** (*2 Scope* in the Setup tab; *What is solved* until 2026-10-27). **Circuits**: the circuits checked, ticked by circuit name (all ticked: every circuit, also those added later; none ticked: Run greyed; a name in the rule file's `[check]` that the line does not have: Run refused with the names given and the line's circuits until the circuits are ticked again, 2026-12-15 — its wires would otherwise be left out unsaid; a route or alignment id the line does not have: the same, until the routes are ticked again). **Routes** (2026-10-27; built, in active development, not approved yet): the routes checked, and inside each its alignments — a route ticked takes all of it, an alignment may be ticked alone (none ticked: the whole line). Only the sections and jumpers with a structure on a route or alignment ticked are solved and checked (a section reaching into another route is taken whole: it is solved as one). The circuits and the routes are kept in the window's rule file (`[check]`: `circuits`, `routes`, `alignments`), as are the Wire clearances window's ([below](#clearances)); `ohl zones` reads them (`--circuits`, `--route`, `--alignment` override them). With **View › Work on route** set, only that route's part of the choice is checked. **Solved by** (in *4 Model* since 2026-10-31): each section's own calculation (the default), or every section by **finite elements** or by **ruling span** for this check (each keeps its wire condition).
 
 #### Clearances: model
 

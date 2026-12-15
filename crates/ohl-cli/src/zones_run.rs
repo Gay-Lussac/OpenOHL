@@ -560,6 +560,13 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
         )?;
         check.routes = args.routes.clone();
         check.alignments = args.alignments.clone();
+    } else {
+        // The rule file's routes and alignments: an unknown id refused
+        // too (its wires would be left out unsaid), before the points are
+        // read.
+        check
+            .routes_known(&line)
+            .map_err(|e| format!("{}: {e}", libs.describe(&args.rules)))?;
     }
     if let Some(m) = &args.method {
         check.method =

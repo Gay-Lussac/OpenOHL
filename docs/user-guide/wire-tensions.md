@@ -204,7 +204,7 @@ Read by the window from the whole file:
 
 | Table | Key | Default | Meaning |
 |---|---|---|---|
-| `[check]` | `circuits`, `routes`, `alignments` | every circuit, the whole line; a circuit the line does not have: Run refused, with the line's circuits (2026-12-15) | **Scope** |
+| `[check]` | `circuits`, `routes`, `alignments`, `sections` | every circuit, the whole line; a circuit, route, alignment or section the line does not have: Run refused, with the names or ids given and the line's (2026-12-15) | **Scope** |
 | `[check]` | `local` | false | **Use local conditions** |
 
 The window writes `checks = ["tension"]`. Clearance rules (`[[rule]]`),
