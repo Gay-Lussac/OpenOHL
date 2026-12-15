@@ -18,6 +18,9 @@ zstd = "0.14"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff"] }
 # GeoTIFF georeferencing tags.
 tiff = "0.11"
+# LZW, for height tiles whose chunks lack their end code (the tiff
+# crate's reader refuses them; see height::read_lzw_tiff).
+weezl = "0.1"
 
 [lints]
 workspace = true

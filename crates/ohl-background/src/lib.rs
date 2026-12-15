@@ -14,6 +14,9 @@
 //!   ([`convert_with`]); none is shipped (ECW decoding needs a licensed
 //!   SDK). [`Mosaic`] reads them colour by colour at any point (the
 //!   sheets' plan resamples them along the line).
+//! - **A height model** ([`height`]): GeoTIFF height tiles or ESRI ASCII
+//!   grids kept as a pyramid of height tiles, drawn shaded in the 3D and
+//!   plan views (a background only, never the project's ground).
 //! - **Drawings** from DXF files ([`dxf`]): lines, polylines, circles,
 //!   texts… by layer, in their colours, at their own heights.
 //!
@@ -22,6 +25,9 @@
 
 pub mod dxf;
 pub mod georef;
+pub mod height;
+#[cfg(test)]
+mod height_tests;
 pub mod mosaic;
 pub mod tiff_image;
 

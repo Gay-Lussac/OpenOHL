@@ -4217,6 +4217,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
 | `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
+| `ohl_background::height::HeightStore::open` | `height_model`, `height_tile` (2026-12-15); `height_tile_import` only while an import runs | none (tables only added) |
 
 The file is kept in SQLite's WAL journal mode: while a program has it
 open, `project.ohl-wal` and `project.ohl-shm` lie next to it and hold the
@@ -4448,6 +4449,14 @@ background_tile   (image INTEGER NOT NULL REFERENCES background_image(id) ON DEL
 background_layer  (layer TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'orthophoto')
 background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
                    items INTEGER NOT NULL, bounds TEXT NOT NULL, data BLOB NOT NULL, created TEXT)
+height_model      (id INTEGER PRIMARY KEY CHECK (id = 1), source TEXT NOT NULL,
+                   crs TEXT NOT NULL DEFAULT '', x0 REAL NOT NULL, y0 REAL NOT NULL,
+                   spacing REAL NOT NULL, cols INTEGER NOT NULL, rows INTEGER NOT NULL,
+                   levels INTEGER NOT NULL, near REAL NOT NULL, far_level INTEGER NOT NULL,
+                   far REAL NOT NULL, lo REAL NOT NULL, hi REAL NOT NULL, created TEXT)
+height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT NULL,
+                   dev REAL NOT NULL, lo REAL NOT NULL, hi REAL NOT NULL, data BLOB NOT NULL,
+                   PRIMARY KEY (level, tx, ty))
 ```
 
 | Table | What it holds | Written by | Read by |
@@ -4630,6 +4639,22 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   row is an orthophoto. The route and situation plans and the sheets' key
   map take the maps first (`Store::map_layers`; every layer when there is
   none).
+- `height_model` (one row, 2026-12-15): a height model kept as a
+  background (never the ground). `x0`, `y0` level 0's north-west
+  sample's centre, `spacing` its sample spacing (m), `cols` × `rows`
+  its samples, `levels` the pyramid's levels; full detail within
+  `near` m of the line, from level `far_level` within `far` m
+  (1e300: everywhere); `lo`, `hi` the lowest and highest heights.
+  `height_tile`: level `level`'s tile (`tx`, `ty`), 257 × 257
+  samples (256 cells; the last row and column the next tile's first),
+  level `k` every `2^k`-th sample of level 0; `dev` the largest
+  distance of its samples from the next coarser level's surface (m),
+  `lo`, `hi` its height range; `data`: format byte 1, a no-data
+  flag, the length of the body (u32 LE), the body (zstd of the four byte
+  planes of the zig-zag residuals of the heights in cm after the median
+  edge predictor), then (no-data flag set) the zstd of a bit mask of the
+  no-data samples. Written by an import to `height_tile_import`, put in
+  place in one transaction (a stopped import drops it).
 - `background_image`: `x0`, `y0` the image's top-left corner, `px`, `py`
   the pixel size, m; `levels` the pyramid's levels; `background_tile`:
   JPEG tiles of 256 pixels (blank tiles not kept). `background_drawing`:
