@@ -42,6 +42,8 @@ struct FileNet<'a> {
     /// Something outside what the export holds was asked for.
     beyond: bool,
     caches: Caches,
+    /// This call's own work folder (the structure types laid out for the
+    /// usage checks, the other lines' libraries), removed with its answer.
     work: std::path::PathBuf,
     /// Whether the shared towers' usage is checked here (the check on the
     /// file), else left to the caller (OHL-Design's window checks with its
@@ -333,8 +335,8 @@ impl Neighbourhood for FileNet<'_> {
             }
         }
         // On the user's own computer: its plugins as OHL-Design runs them.
-        let work = std::env::temp_dir().join(format!("ohl-offline-types-{}", std::process::id()));
-        Some(crate::packager::structure_checks(&kinds, &work, true).map(Arc::new))
+        // In this call's own work folder, removed with its answer.
+        Some(crate::packager::structure_checks(&kinds, &self.work, true).map(Arc::new))
     }
 }
 

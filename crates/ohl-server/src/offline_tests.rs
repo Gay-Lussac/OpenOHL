@@ -337,6 +337,20 @@ fn offline_working_sets_go_out_and_come_back() {
         assert_eq!(on_server.status, "every part checked", "{on_server:?}");
         same_report(&on_server, &offline);
     }
+    // Each check offline worked in its own folder, removed with its
+    // answer (the structure types of the usage checks included): none
+    // left in the temporary folder.
+    let pid = std::process::id();
+    let left: Vec<String> = std::fs::read_dir(std::env::temp_dir())
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| {
+            n.starts_with(&format!("ohl-offline-check-{pid}-"))
+                || n == &format!("ohl-offline-types-{pid}")
+        })
+        .collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
     // 3. Pat may see only her route: the other line's neighbours left out
     // and counted (never written); her checks offline are not all checked.
     let pat_path = dir.join("pat.ohl");
