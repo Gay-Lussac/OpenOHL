@@ -73,7 +73,9 @@ outline = [["0 m", "0 m", "2.9 m"], ["0.3 m", "0 m", "2.9 m"], ["0.3 m", "0 m", 
 
 fn joint_file() -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let dir = std::env::temp_dir().join(format!("ohl-structure-quantities-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-quantities-{}", std::process::id())),
+    );
     for (sub, from) in [
         ("Sections", "libraries/sections/example-sections.ohlsec"),
         ("Bolts", "libraries/bolts/example-bolts.ohlb"),

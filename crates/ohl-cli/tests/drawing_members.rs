@@ -10,10 +10,14 @@ use std::process::Command;
 
 mod common;
 use common::example;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn level_3_structures_are_drawn_with_their_members() {
-    let dir = std::env::temp_dir().join(format!("ohl-drawing-members-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-members-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .arg("drawing")
@@ -50,7 +54,9 @@ fn level_3_structures_are_drawn_with_their_members() {
 /// OHL_ELEVATIONS.
 #[test]
 fn a_pole_is_drawn_with_its_outline_and_elevations_on_request() {
-    let dir = std::env::temp_dir().join(format!("ohl-drawing-pole-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-pole-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .arg("drawing")
@@ -106,7 +112,9 @@ fn a_pole_is_drawn_with_its_outline_and_elevations_on_request() {
 /// ground, the hot and the windy case).
 #[test]
 fn isoclearance_lines_on_the_drawing() {
-    let dir = std::env::temp_dir().join(format!("ohl-drawing-iso-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-iso-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .arg("drawing")

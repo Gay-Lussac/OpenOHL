@@ -9,6 +9,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn examples(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -28,7 +30,9 @@ fn pages(path: &Path) -> usize {
 
 #[test]
 fn a_plan_set_is_written_with_its_one_pdf() {
-    let dir = std::env::temp_dir().join(format!("ohl-plan-set-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-plan-set-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let set = dir.join("submission.ohlset");

@@ -183,7 +183,9 @@ mod tests {
 
     #[test]
     fn a_mosaic_samples_its_images() {
-        let dir = std::env::temp_dir().join(format!("ohl-mosaic-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-mosaic-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("g.png");
         gradient().save(&png).unwrap();

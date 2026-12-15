@@ -171,7 +171,9 @@ fn lists_and_wires_equal_the_searched_on_the_example_line() {
 /// taps): every route, one route, two routes.
 #[test]
 fn lists_and_wires_equal_the_searched_on_a_country() {
-    let dir = std::env::temp_dir().join(format!("ohl-lookups-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-lookups-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("country.ohl");
     std::fs::remove_file(&file).ok();

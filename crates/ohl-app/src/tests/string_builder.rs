@@ -14,7 +14,9 @@ use egui_kittest::kittest::NodeT;
 /// example's files).
 pub(crate) fn project_with_assemblies(name: &str) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     for folder in ["Structures", "Insulators"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();

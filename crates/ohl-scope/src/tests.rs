@@ -52,7 +52,9 @@ fn country(pylons: usize, seed: u64, tag: &str) -> (ohl_synth::Country, Net) {
         ..Default::default()
     })
     .expect("a country");
-    let dir = std::env::temp_dir().join(format!("ohl-scope-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-scope-{tag}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     let written = ohl_synth::project::write_line_projects(&country, &dir, "ana").expect("lines");
     let mut models = Vec::new();
@@ -1047,7 +1049,9 @@ fn a_route_of_one_model_reads_the_other_routes_near() {
         ..Default::default()
     })
     .expect("a country");
-    let dir = std::env::temp_dir().join(format!("ohl-scope-one-model-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-scope-one-model-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a folder");
     let path = dir.join("country.ohl");

@@ -31,6 +31,8 @@ use std::path::{Path, PathBuf};
 use ohl_structure_link::{CaseResult, CaseToRun, analyse_cases, plugin_check};
 use ohl_structure_loads::{At, LoadRow, LoadTable, Source};
 use ohl_structures::{LibraryItem, StructureType};
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 const TEXT: &str = r#"id = "P"
 name = "plugin check"
@@ -85,7 +87,9 @@ section = "u"
 /// A folder for the structure, with the example plugin in `Plugins/`
 /// beside it when `installed` (none: the example is not built).
 fn folder(tag: &str, installed: bool) -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join(format!("ohl-plugin-check-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-plugin-check-{tag}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     if installed && !install(&dir) {
@@ -484,7 +488,9 @@ joint = "N2"
 fn the_lines_structure_check_runs_the_plugin_once_per_structure() {
     let _guard = one_at_a_time();
     let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-plugin-check-line-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-plugin-check-line-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     for f in std::fs::read_dir(ex.join("Structures")).unwrap() {

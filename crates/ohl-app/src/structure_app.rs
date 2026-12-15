@@ -1179,7 +1179,9 @@ mod tests {
     /// folder above it), else on the PATH; nowhere: none.
     #[test]
     fn found_next_to_the_program_or_on_the_path() {
-        let dir = std::env::temp_dir().join(format!("ohl-design-find-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-find-{}", std::process::id())),
+        );
         let (bin, deps, other) = (dir.join("bin"), dir.join("bin/deps"), dir.join("other"));
         for d in [&deps, &other] {
             std::fs::create_dir_all(d).unwrap();
@@ -1206,7 +1208,9 @@ mod tests {
     /// a change of the libraries; other files there are not.
     #[test]
     fn libraries_imported_there_are_a_change() {
-        let dir = std::env::temp_dir().join(format!("ohl-design-libs-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-libs-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let (structures, sections) = (dir.join("structures"), dir.join("sections"));
         std::fs::create_dir_all(&structures).unwrap();
@@ -1241,8 +1245,9 @@ mod tests {
         use crate::library::LibraryKind;
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let ex = root.join("examples/synthetic-line");
-        let dir =
-            std::env::temp_dir().join(format!("ohl-design-structure-app-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-structure-app-{}", std::process::id())),
+        );
         let structures = dir.join("Structures");
         std::fs::create_dir_all(&structures).unwrap();
         for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
@@ -1348,7 +1353,9 @@ mod tests {
         use crate::library::LibraryKind;
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let ex = root.join("examples/synthetic-line");
-        let dir = std::env::temp_dir().join(format!("ohl-design-edit-tool-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-edit-tool-{}", std::process::id())),
+        );
         let structures = dir.join("Structures");
         std::fs::create_dir_all(&structures).unwrap();
         for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
@@ -1411,7 +1418,9 @@ mod tests {
     fn edit_on_a_placed_structure_hands_over_its_line_values() {
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         let ex = root.join("examples/synthetic-line");
-        let dir = std::env::temp_dir().join(format!("ohl-design-placed-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-placed-{}", std::process::id())),
+        );
         let structures = dir.join("Structures");
         std::fs::create_dir_all(&structures).unwrap();
         for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
@@ -1584,7 +1593,9 @@ mod tests {
     #[test]
     fn a_program_that_fails_shows_its_error_output() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("ohl-design-fake-app-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-design-fake-app-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let program = dir.join("ohl-structure");
         std::fs::write(

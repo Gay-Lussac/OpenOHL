@@ -722,7 +722,9 @@ mod tests {
     /// name and one without its entry file left out.
     #[test]
     fn the_installed_plugins_are_found_with_their_hashes() {
-        let root = std::env::temp_dir().join(format!("ohl-cli-installed-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-cli-installed-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/examples/hello-wasm");
         let manifest = std::fs::read_to_string(from.join("ohl-plugin.toml")).unwrap();

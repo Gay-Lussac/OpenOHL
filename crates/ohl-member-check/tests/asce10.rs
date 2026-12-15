@@ -14,6 +14,8 @@
 use std::path::{Path, PathBuf};
 
 use ohl_structures_fe::{Loads, MemberUsage, Model};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -182,7 +184,9 @@ fn a_parameter_file_with_values_is_refused() {
     if !built() {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("ohl-asce10-params-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-asce10-params-{}", std::process::id())),
+    );
     let plugins = dir.join(ohl_member_check::BESIDE);
     std::fs::create_dir_all(&plugins).unwrap();
     std::fs::write(plugins.join("asce10.toml"), "# nothing to set\n").unwrap();

@@ -14,10 +14,14 @@ use ohl_weather::WeatherCases;
 
 mod common;
 use common::{example, root};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn danger_trees_with_swing_arc_ice_and_isoclearance_lines() {
-    let dir = std::env::temp_dir().join(format!("ohl-danger-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-danger-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let line = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();

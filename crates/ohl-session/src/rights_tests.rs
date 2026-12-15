@@ -678,7 +678,9 @@ fn a_refusal_after_the_command_leaves_nothing() {
         }
     }
     let line = crate::in_place_tests::rich();
-    let dir = std::env::temp_dir().join(format!("ohl-rights-unit-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-rights-unit-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     for ext in ["", "-wal", "-shm"] {

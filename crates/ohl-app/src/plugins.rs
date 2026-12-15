@@ -1735,7 +1735,9 @@ mod tests {
     /// off counts at once.
     #[test]
     fn the_plugins_in_use_are_looked_up_once() {
-        let root = std::env::temp_dir().join(format!("ohl-app-usable-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-usable-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let dir = root.join("hello-python");
         std::fs::create_dir_all(&dir).unwrap();
@@ -1820,7 +1822,9 @@ mod tests {
     /// missing) — each with its version and content hash.
     #[test]
     fn the_plugins_reported_are_those_in_use() {
-        let root = std::env::temp_dir().join(format!("ohl-app-haves-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-haves-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&root);
         let dir = root.join("hello-python");
         std::fs::create_dir_all(&dir).unwrap();
@@ -1864,7 +1868,9 @@ mod tests {
     /// without a user directory nothing is written.
     #[test]
     fn plugin_settings_are_shared() {
-        let user = std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id()));
+        let user = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&user);
         let path = ohl_plugins::PluginSettings::path(&user);
         ohl_plugins::PluginSettings {

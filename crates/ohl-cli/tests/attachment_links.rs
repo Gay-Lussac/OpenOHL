@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 mod common;
 use common::{ohl, ok};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line")
@@ -18,7 +20,9 @@ fn example() -> PathBuf {
 
 #[test]
 fn link_offer_and_unlink() {
-    let dir = std::env::temp_dir().join(format!("ohl-cli-links-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-links-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let line = example().join("synthetic-line-typed.ohl.json");
     let structures = example().join("Structures");

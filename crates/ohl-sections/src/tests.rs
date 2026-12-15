@@ -661,7 +661,9 @@ fn wind_mistakes_are_refused() {
 
 #[test]
 fn one_wind_table_per_library() {
-    let dir = std::env::temp_dir().join(format!("ohl-sections-wind-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sections-wind-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.ohlsec"), WIND).unwrap();
     std::fs::write(dir.join("b.ohlsec"), "[wind]\ndrag = { round_bar = 1.1 }\n").unwrap();

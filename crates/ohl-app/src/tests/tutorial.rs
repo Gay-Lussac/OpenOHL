@@ -406,7 +406,9 @@ fn the_tutorial_builds_a_first_line() {
         gpu || ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
         "no GPU"
     );
-    let dir = std::env::temp_dir().join(format!("ohl-tutorial-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-tutorial-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let user = crate::files::user();

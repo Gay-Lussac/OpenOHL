@@ -85,7 +85,9 @@ pub(crate) fn outline() -> String {
 
 /// The outline in a folder of its own with its section library beside it.
 fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(
@@ -287,10 +289,10 @@ fn escape_closes_the_create_window_and_changes_nothing() {
 /// cannot run and where to go instead; the action is greyed.
 #[test]
 fn nothing_to_create_is_said() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
         "ohl-structure-create-nothing-{}",
         std::process::id()
-    ));
+    )));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(

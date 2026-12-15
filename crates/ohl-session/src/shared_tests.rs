@@ -103,7 +103,9 @@ pub(crate) fn own_structure(s: &mut Session, route: &str) -> String {
 }
 
 fn open(name: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-shared-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-shared-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     for ext in ["", "-wal", "-shm"] {

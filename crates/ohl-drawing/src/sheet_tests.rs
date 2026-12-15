@@ -1342,7 +1342,9 @@ fn several_station_ranges_number_on() {
         crate::check_station_ranges(&[[900.0, 500.0], [0.0, 500.0]]),
         Ok(vec![[0.0, 500.0], [500.0, 900.0]])
     );
-    let dir = std::env::temp_dir().join(format!("ohl-ranges-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ranges-{}", std::process::id())),
+    );
     let overlapping = Options {
         stations: Some([0.0, 500.0]),
         more_stations: vec![[400.0, 900.0]],
@@ -1484,7 +1486,9 @@ fn title_notes_and_appendix_pages() {
         "{warnings:?}"
     );
     // Written: every page, numbered in the file names; one PDF.
-    let dir = std::env::temp_dir().join(format!("ohl-set-pages-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-set-pages-{}", std::process::id())),
+    );
     let e = crate::export::Export {
         formats: vec![crate::export::Format::Svg, crate::export::Format::Pdf],
         page: Some(page),

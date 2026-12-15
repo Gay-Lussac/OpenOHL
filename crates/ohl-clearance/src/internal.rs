@@ -2372,7 +2372,9 @@ mod tests {
     fn a_structure_with_its_legs_chosen() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let ex = root.join("examples/synthetic-line/Structures");
-        let dir = std::env::temp_dir().join(format!("ohl-clearance-legs-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-clearance-legs-{}", std::process::id())),
+        );
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         for e in std::fs::read_dir(&ex).unwrap() {

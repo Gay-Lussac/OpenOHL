@@ -20,6 +20,8 @@ use std::process::Command;
 use ohl_structure_link::joint_review::{review_list, set_reviewed};
 use ohl_structure_link::{BoltArea, LayoutSettings, RunAsk, lay_out};
 use ohl_structures::LibraryItem;
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// An invented body: four legs over `levels` (z, half width), face
 /// diagonals and horizontals, plan diagonals at the levels `plan`.
@@ -253,7 +255,9 @@ fn the_joints_left_are_listed_ticked_and_cleared_by_a_change_of_their_layout() {
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-joint-review-{tag}-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-joint-review-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&d).unwrap();
     d
 }

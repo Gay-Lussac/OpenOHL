@@ -23,7 +23,9 @@ const SET: &str = "[[leg_extension]]\nname = \"+0.1\"\ndz = \"0.1 m\"\n\n\
 /// 0.3 m high.
 fn legs_project(name: &str) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for e in std::fs::read_dir(ex.join("Structures")).unwrap() {

@@ -221,7 +221,9 @@ fn safety_volumes_are_built_drawn_saved_and_exported() {
     }
     h.run_steps(3);
     // Exported.
-    let dir = std::env::temp_dir().join(format!("ohl-sv-export-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sv-export-{}", std::process::id())),
+    );
     {
         let r = h.state_mut().ready().unwrap();
         let model = &r.model;

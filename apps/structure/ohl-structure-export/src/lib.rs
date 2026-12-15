@@ -50,6 +50,9 @@ pub use ohl_structure_link::{
 };
 use ohl_structure_loads::{LineValues, LoadCaseRecipe, LoadTable, StructureLoadCases};
 use ohl_structures::bolts::BoltLibrary;
+#[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 pub use step::{guid, hash128, uuid};
 

@@ -428,7 +428,9 @@ mod tests {
     /// nowhere: where it was looked for and how to build it.
     #[test]
     fn found_next_to_the_program_or_on_the_path() {
-        let root = std::env::temp_dir().join(format!("ohl-structure-tool-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-structure-tool-{}", std::process::id())),
+        );
         let (bin, deps, other) = (root.join("bin"), root.join("bin/deps"), root.join("other"));
         for d in [&deps, &other] {
             std::fs::create_dir_all(d).unwrap();

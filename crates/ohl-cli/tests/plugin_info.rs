@@ -8,6 +8,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The plugin's directory when its WebAssembly file is built, `None` to
 /// skip it.
@@ -100,7 +102,9 @@ fn code_rule_presets_are_listed_and_written() {
     let Some(dir) = built("tests/code-presets") else {
         return;
     };
-    let out_dir = std::env::temp_dir().join(format!("ohl-rule-presets-cli-{}", std::process::id()));
+    let out_dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-rule-presets-cli-{}", std::process::id())),
+    );
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .args(["code", "rule-presets", "--plugin"])
         .arg(&dir)

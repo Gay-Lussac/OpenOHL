@@ -18,6 +18,8 @@ use ohl_background::dxf::{DrawingLayer, Polyline};
 
 mod common;
 use common::{example, ohl, ok};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn os(s: impl AsRef<std::ffi::OsStr>) -> OsString {
     s.as_ref().to_owned()
@@ -67,7 +69,9 @@ fn survey() -> ohl_background::Drawing {
 
 #[test]
 fn the_projects_backgrounds_go_under_the_plan() {
-    let dir = std::env::temp_dir().join(format!("ohl-plan-backgrounds-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-plan-backgrounds-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let project = dir.join("backgrounds.ohl");

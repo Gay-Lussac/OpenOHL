@@ -577,7 +577,9 @@ mod tests {
             ..Options::default()
         };
         let d = main_route(&o);
-        let dir = std::env::temp_dir().join(format!("ohl-drawing-export-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-drawing-export-{}", std::process::id())),
+        );
         let e = Export {
             formats: Format::ALL.to_vec(),
             page: page_format("A3"),
@@ -657,7 +659,9 @@ mod tests {
             ..Options::default()
         };
         let route = main_route(&o);
-        let dir = std::env::temp_dir().join(format!("ohl-drawing-dxf-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-drawing-dxf-{}", std::process::id())),
+        );
         let e = Export {
             formats: vec![Format::Dxf],
             page: page_format("A3"),
@@ -718,7 +722,9 @@ mod tests {
             ..Options::default()
         };
         let d = main_route(&o);
-        let dir = std::env::temp_dir().join(format!("ohl-drawing-one-pdf-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-drawing-one-pdf-{}", std::process::id())),
+        );
         let a3 = page_format("A3").unwrap();
         let e = Export {
             formats: vec![Format::Svg],

@@ -2661,6 +2661,9 @@ mod security_tests;
 #[cfg(all(test, feature = "network"))]
 mod sign_in_tests;
 #[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 mod tests;
 #[cfg(all(test, feature = "network"))]
 mod working_set_tests;

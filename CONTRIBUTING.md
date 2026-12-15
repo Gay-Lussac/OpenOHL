@@ -46,6 +46,10 @@ engineering use yet. The most valuable contributions right now are:
   (`examples/`). Screenshots for the docs are made as the user `tester`
   (the status bar shows the login name; the screenshot helper refuses
   otherwise): `USER=tester OHL_RENDER_PNG=DIR cargo test …`.
+- **Tests leave nothing behind.** A folder or file a test makes in the
+  temporary folder is handed to `removed_at_end` (`tools/test_temp_dirs.rs`,
+  included as the crate's `temp_dirs` module): removed when the test ends,
+  passed or failed.
 - **Quality before speed.** Speed work may make what is *drawn* coarser,
   never a computed number. A change that makes something faster keeps its
   results the same, and a test says so.

@@ -184,7 +184,9 @@ mod tests {
 
     #[test]
     fn dated_names_never_overwrite() {
-        let dir = std::env::temp_dir().join(format!("ohl-kept-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-kept-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("192_0_2_20_4433-tester.ohl");
         // 2026-12-08 09:05:07 UTC.

@@ -321,6 +321,9 @@ pub use ohl_structures_fe::check::{
     NEAR_FULL, NOT_SAFE, UsageClass, classify, classify_usage, not_safe, usage_order,
 };
 use ohl_structures_fe::{Loads, Model, NodalLoad};
+#[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The values the line gives at placed structure `structure`: per point,
 /// its sets and phases (the phase labels of the sections hanging there)

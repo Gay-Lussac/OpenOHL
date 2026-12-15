@@ -26,7 +26,9 @@ pub(crate) fn synthetic_project_unsolved(
     edit: impl FnOnce(&mut ohl_line::Line),
 ) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -61,7 +63,9 @@ pub(crate) fn synthetic_project_on_ground(name: &str) -> model::Model {
 /// `edit`, on the synthetic survey when `ground`.
 fn project_of(name: &str, edit: impl FnOnce(&mut ohl_line::Line), ground: bool) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();

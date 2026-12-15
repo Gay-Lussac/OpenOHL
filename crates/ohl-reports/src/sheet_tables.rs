@@ -974,7 +974,9 @@ mod tests {
     #[test]
     fn made_from_a_project() {
         use ohl_session::Command;
-        let dir = std::env::temp_dir().join(format!("ohl-sheet-tables-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-sheet-tables-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.ohl");
         std::fs::remove_file(&path).ok();

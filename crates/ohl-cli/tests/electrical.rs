@@ -12,6 +12,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn run(extra: &[&str]) -> std::process::Output {
     let ex = root().join("examples/electrical");
@@ -27,7 +29,9 @@ fn run(extra: &[&str]) -> std::process::Output {
 
 #[test]
 fn parameters_of_the_example() {
-    let dir = std::env::temp_dir().join(format!("ohl-electrical-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-electrical-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let csv = dir.join("p.csv");
     let out = run(&["--csv", csv.to_str().unwrap(), "--cross-sections"]);
@@ -155,7 +159,9 @@ fn magnetic_field_with_a_current_per_wire() {
 /// no current refused.
 #[test]
 fn magnetic_field_of_the_example() {
-    let dir = std::env::temp_dir().join(format!("ohl-magnetic-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-magnetic-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let points = dir.join("points.csv");
     std::fs::write(&points, "name,x,y,height\nhouse,150,-30,4\n").unwrap();
@@ -224,7 +230,9 @@ fn magnetic_field_of_the_example() {
 /// `FROM:TO@F` converted to its alignment station, said.
 #[test]
 fn cut_labels_and_the_results_json() {
-    let dir = std::env::temp_dir().join(format!("ohl-field-json-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-field-json-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let (csv, json) = (dir.join("b.csv"), dir.join("b.json"));
     let out = magnetic(&[
@@ -318,7 +326,9 @@ fn field_presets_from_a_plugin() {
     let Some(plugin) = built_plugin("tests/field-presets") else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("ohl-field-presets-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-field-presets-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     // An invented survey: level ground at 400 m, two building points, one
     // of them beyond the reach.
@@ -454,7 +464,9 @@ fn field_presets_from_a_plugin() {
 /// alignment not in the line refused.
 #[test]
 fn both_fields_in_one_run() {
-    let dir = std::env::temp_dir().join(format!("ohl-fields-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-fields-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let json = dir.join("fields.json");
     let ex = root().join("examples/electrical");
@@ -570,7 +582,9 @@ fn both_fields_in_one_run() {
 /// refused.
 #[test]
 fn a_field_plan_drives_the_run() {
-    let dir = std::env::temp_dir().join(format!("ohl-field-plan-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-field-plan-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let weather = dir.join("cases.ohlwc");
     std::fs::write(

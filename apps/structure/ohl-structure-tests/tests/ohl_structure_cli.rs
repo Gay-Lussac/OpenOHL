@@ -12,6 +12,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The folder of the programs built with the tests (`target/<profile>`):
 /// the test runs in `target/<profile>/deps`.
@@ -57,7 +59,9 @@ fn example() -> PathBuf {
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-structure-cli-{tag}-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-cli-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&d).unwrap();
     d
 }

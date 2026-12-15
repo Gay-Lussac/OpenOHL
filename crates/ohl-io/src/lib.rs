@@ -519,4 +519,7 @@ impl Registry {
 #[cfg(test)]
 mod format_tests;
 #[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 mod tests;

@@ -1460,7 +1460,9 @@ fn the_break_clearance_is_a_setting() {
         assert!(check_break_clearance(bad).is_err(), "{bad}");
     }
     // The export refuses an invalid one (before writing anything).
-    let dir = std::env::temp_dir().join(format!("ohl-drawing-clearance-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-clearance-{}", std::process::id())),
+    );
     let bad = Options {
         break_clearance: -1.0,
         ..o.clone()
@@ -1858,7 +1860,9 @@ fn the_example_template_draws_every_option() {
     let faded = style::faded(Color::hex_or_black("#c00000"), 0.3);
     assert!(svg.contains(&faded.hex()));
     // A required field left empty: refused, named.
-    let dir = std::env::temp_dir().join(format!("ohl-drawing-template-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-drawing-template-{}", std::process::id())),
+    );
     let e = export::Export {
         formats: vec![export::Format::Dxf],
         page: Some(page.clone()),

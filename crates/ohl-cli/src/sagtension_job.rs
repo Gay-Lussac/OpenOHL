@@ -1219,7 +1219,9 @@ mod tests {
     /// Drake of the example (RTS 138.8 kN) is warned about in every case.
     #[test]
     fn a_tension_above_the_rts_is_warned() {
-        let dir = std::env::temp_dir().join(format!("ohl-st-rts-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-st-rts-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
         let job = dir.join("job.toml");
@@ -1276,7 +1278,7 @@ mod tests {
     fn job(name: &str, text: &str) -> PathBuf {
         let library = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../examples/sagtension/synthetic-library");
-        let path = std::env::temp_dir().join(name);
+        let path = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(name));
         std::fs::write(
             &path,
             text.replace(
@@ -1318,7 +1320,9 @@ mod tests {
                 "\"../../libraries/cables\"",
                 &format!("'{}'", library.display()),
             );
-        let path = std::env::temp_dir().join("ohl-cli-linear-condition.toml");
+        let path = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join("ohl-cli-linear-condition.toml"),
+        );
         std::fs::write(&path, linear).unwrap();
         let error = run(&path, UnitSystem::Metric).err().unwrap();
         assert!(
@@ -1340,7 +1344,8 @@ mod tests {
         let text = std::fs::read_to_string(example())
             .unwrap()
             .replace("[sagging]", "[sagging]\nblocks = \"equal_h\"");
-        let path = std::env::temp_dir().join("ohl-cli-equal-h-job.toml");
+        let path =
+            crate::temp_dirs::removed_at_end(std::env::temp_dir().join("ohl-cli-equal-h-job.toml"));
         let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
         std::fs::write(
             &path,
@@ -1369,7 +1374,8 @@ mod tests {
             .unwrap()
             // No line ending in the pattern: Windows checkouts may use CRLF.
             .replace("weather = \"everyday\"", "weather = \"nope\"");
-        let path = std::env::temp_dir().join("ohl-cli-bad-job.toml");
+        let path =
+            crate::temp_dirs::removed_at_end(std::env::temp_dir().join("ohl-cli-bad-job.toml"));
         // Absolute library path as a TOML literal string ('…'): Windows paths
         // contain backslashes, which are escape characters in "…" strings
         // (this broke the test on Windows CI).

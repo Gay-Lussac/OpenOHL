@@ -14,7 +14,9 @@ use ohl_background::dxf::{DrawingLayer, Polyline};
 
 #[test]
 fn the_export_draws_the_projects_backgrounds_under_the_plan() {
-    let dir = std::env::temp_dir().join(format!("ohl-app-plan-bg-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-plan-bg-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // A project file holding an invented survey line and orthophoto

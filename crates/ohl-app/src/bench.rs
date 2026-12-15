@@ -1853,7 +1853,9 @@ fn move_by_a_metre(m: &mut Model, id: &str) {
 fn edit_split_benchmark() {
     let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let weather = root.join("examples/synthetic-line/weather-cases.ohlwc");
-    let dir = std::env::temp_dir().join(format!("ohl-edit-split-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-edit-split-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let edits: usize = ohl_core::env::var("OHL_BENCH_EDITS")
         .ok()
@@ -2215,7 +2217,9 @@ fn station_copies_benchmark() {
     use crate::station_place::{Copies, Mode, StationWindow};
     let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let weather = root.join("examples/synthetic-line/weather-cases.ohlwc");
-    let dir = std::env::temp_dir().join(format!("ohl-station-copies-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-station-copies-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let user = ohl_core::env::var("OHL_BENCH_USER").unwrap_or_else(|_| "tester".into());
     let n: usize = ohl_core::env::var("OHL_BENCH_COPIES")
@@ -2325,7 +2329,9 @@ fn station_join_benchmark() {
     use crate::station_place::{Copies, Mode, StationWindow, Turn};
     let root = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let weather = root.join("examples/synthetic-line/weather-cases.ohlwc");
-    let dir = std::env::temp_dir().join(format!("ohl-station-join-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-station-join-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let user = ohl_core::env::var("OHL_BENCH_USER").unwrap_or_else(|_| "tester".into());
     let file = ohl_core::env::var_os("OHL_BENCH_FILE").map_or_else(

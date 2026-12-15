@@ -24,7 +24,9 @@ fn ex() -> PathBuf {
 /// given a set of leg extensions ("0", "+1.5"); `ohlfe`: type-02's model
 /// is the separate model file instead of its own members.
 fn types(tag: &str, ohlfe: bool) -> (PathBuf, StructureLibrary) {
-    let dir = std::env::temp_dir().join(format!("ohl-loads-legs-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-loads-legs-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     for f in std::fs::read_dir(ex().join("Structures")).unwrap() {
         let f = f.unwrap().path();

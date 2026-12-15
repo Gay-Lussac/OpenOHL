@@ -328,7 +328,9 @@ mod tests {
     /// without the sources (2026-12-09) — opens the book; neither: none.
     #[test]
     fn the_book_first_the_sources_only_without_it() {
-        let dir = std::env::temp_dir().join(format!("ohl-help-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-help-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let put = |rel: &str| {
             let p = dir.join(rel);

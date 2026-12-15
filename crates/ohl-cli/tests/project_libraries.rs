@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 
 mod common;
 use common::{example, ohl_in as ohl, root};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// A cable id only in the project's own library.
 const OWN_CABLE: &str = "invented-project-cable";
@@ -200,7 +202,9 @@ fn zones_reads_the_projects_libraries() {
 /// A project file that does not exist is not created.
 #[test]
 fn missing_project_is_not_created() {
-    let dir = std::env::temp_dir().join(format!("libtest-missing-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("libtest-missing-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let project = dir.join("none.ohl");
     let out = ohl(&dir, &["line", &project.display().to_string()]);

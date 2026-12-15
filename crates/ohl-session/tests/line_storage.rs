@@ -17,6 +17,8 @@ use std::time::Instant;
 
 use ohl_line::Line;
 use ohl_session::Session;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn env(name: &str, or: usize) -> usize {
     std::env::var(name)
@@ -129,7 +131,9 @@ fn mb(bytes: f64) -> String {
 fn starting_a_line_on_a_long_line() {
     let spans = env("SPANS", 1100);
     let library = env("LIBRARY", 5);
-    let dir = std::env::temp_dir().join(format!("ohl-line-storage-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-line-storage-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();

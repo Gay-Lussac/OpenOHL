@@ -873,4 +873,7 @@ pub mod project;
 #[cfg(test)]
 mod solve_tests;
 #[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 mod tests;

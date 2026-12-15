@@ -11,6 +11,8 @@ use std::path::PathBuf;
 
 mod common;
 use common::ohl_status as ohl;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// A column A–M–B (2 × 2 m, pinned at A, B held across) loaded by 100 kN
 /// down at B, braced at M by two horizontal redundant members.
@@ -96,7 +98,9 @@ force = ["0 kN", "0 kN", "-100 kN"]
 "#;
 
 fn write(name: &str, analysis: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-cli-optional-{}-{name}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-optional-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join("column.ohlfe");

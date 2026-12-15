@@ -999,8 +999,9 @@ mod tests {
     /// A folder of its own with a structure naming library sections and an
     /// insulator assembly.
     fn structure(tag: &str) -> (PathBuf, PathBuf) {
-        let dir =
-            std::env::temp_dir().join(format!("ohl-structure-libs-{tag}-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-structure-libs-{tag}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.ohls");

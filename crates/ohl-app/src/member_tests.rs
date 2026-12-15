@@ -75,7 +75,9 @@ fn typed_with(dir: &Path, sections: Option<&str>) -> Model {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-design-{name}-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-design-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&d);
     d
 }

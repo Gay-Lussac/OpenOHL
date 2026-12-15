@@ -1324,7 +1324,9 @@ mod tests {
         })
         .unwrap();
         lines.push(("country".into(), country.line, false, 3));
-        let dir = std::env::temp_dir().join(format!("ohl-tile-part-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-tile-part-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let grid = ohl_core::grid::Grid::default();
@@ -1422,7 +1424,9 @@ mod tests {
             ..Default::default()
         })
         .unwrap();
-        let dir = std::env::temp_dir().join(format!("ohl-ws-solve-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-ws-solve-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = ohl_session::Session::open(&dir.join("whole.ohl")).unwrap();

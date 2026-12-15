@@ -13,6 +13,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The lowest clearance of `rule` over span T1–T2 in the CSV `table`.
 fn lowest(table: &str, rule: &str) -> f64 {
@@ -27,7 +29,9 @@ fn lowest(table: &str, rule: &str) -> f64 {
 #[test]
 fn a_coded_crossing_wire_is_a_target_not_a_bump() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-survey-codes-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-survey-codes-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     // The example's survey with a crossing wire 8 m above the ground,
     // under span T1–T2 (between grid points).

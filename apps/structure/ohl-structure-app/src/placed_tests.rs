@@ -24,8 +24,9 @@ use crate::tests::menu;
 fn copy_of(tag: &str) -> PathBuf {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../examples/synthetic-line/Structures/type-02.ohls");
-    let dir =
-        std::env::temp_dir().join(format!("ohl-structure-placed-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-placed-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let to = dir.join("type-02.ohls");
     std::fs::copy(&from, &to).unwrap();
@@ -189,8 +190,9 @@ fn copy_named(name: &str, tag: &str) -> PathBuf {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../examples/synthetic-line/Structures")
         .join(name);
-    let dir =
-        std::env::temp_dir().join(format!("ohl-structure-placed-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-placed-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let to = dir.join(name);
     std::fs::copy(&from, &to).unwrap();

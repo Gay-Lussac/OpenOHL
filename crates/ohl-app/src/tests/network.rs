@@ -23,7 +23,9 @@ const FIELD_RUN_WAIT: std::time::Duration = std::time::Duration::from_secs(1800)
 #[test]
 fn a_replica_takes_the_servers_rows_in_place() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-network-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-network-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let line = ohl_line::Line::load(&ex.join("synthetic-line.ohl.json")).unwrap();

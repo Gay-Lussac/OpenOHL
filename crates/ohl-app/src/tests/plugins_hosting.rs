@@ -269,7 +269,9 @@ fn plugins_are_managed_and_give_their_formats() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
-    let user = std::env::temp_dir().join(format!("ohl-app-plugins-{}", std::process::id()));
+    let user = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-plugins-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&user);
     let examples = root().join("plugins/examples");
     let geojson_built = examples
@@ -488,7 +490,9 @@ fn two_applications_share_a_hosted_project() {
         },
     )
     .unwrap();
-    let dir = std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-shared-{}", std::process::id())),
+    );
     let open = |user: &str| {
         let mut app = App::empty(Sources::default(), None);
         app.joined_dir = dir.join(user);
@@ -1014,7 +1018,9 @@ fn a_project_is_created_from_another_programs_file() {
     if !built {
         return;
     }
-    let tmp = std::env::temp_dir().join(format!("ohl-app-import-project-{}", std::process::id()));
+    let tmp = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-import-project-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
     let ex = root().join("examples/synthetic-line");
@@ -1087,7 +1093,9 @@ fn a_cut_off_export_gets_its_wire_file_added() {
         );
         return;
     }
-    let tmp = std::env::temp_dir().join(format!("ohl-app-import-libs-{}", std::process::id()));
+    let tmp = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-import-libs-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
     let ex = root().join("examples/synthetic-line");

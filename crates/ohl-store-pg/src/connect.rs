@@ -608,7 +608,9 @@ mod tests {
 
     #[test]
     fn a_password_file_goes_into_the_string_only_when_it_has_none() {
-        let dir = std::env::temp_dir().join(format!("ohl-pw-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-pw-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("pw");
         std::fs::write(&f, "s'e cr&t\n").unwrap();

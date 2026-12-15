@@ -14,7 +14,9 @@ fn example() -> Line {
 }
 
 fn project(name: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -862,7 +864,9 @@ fn deleting_a_string_takes_its_sections_and_jumpers() {
 
 #[test]
 fn a_typed_structure_leaves_out_a_string_of_its_type() {
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-typed", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-typed", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -1424,7 +1428,9 @@ fn old_projects_get_routes_and_alignments_when_they_open() {
     drop(s);
     // A project of the current form with structures and no alignment
     // stays so (no route "main" made for it).
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-no-alignment", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-no-alignment", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -1835,7 +1841,9 @@ fn settings_changed_mark_every_section() {
 /// changes.
 #[test]
 fn a_newer_project_file_is_left_unchanged() {
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-newer", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-newer", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -2793,7 +2801,9 @@ fn blocks_and_a_riser_are_commands() {
 /// The tests every store must pass ([`store::suite`]) on project files.
 #[test]
 fn store_suite_on_project_files() {
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-suite", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-suite", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let open = |name: &str| -> Box<dyn Store> {

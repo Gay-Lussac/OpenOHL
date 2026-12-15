@@ -253,7 +253,9 @@ mod tests {
 
     #[test]
     fn surfaces_are_kept_renamed_and_removed() {
-        let dir = std::env::temp_dir().join(format!("ohl-surfaces-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-surfaces-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.ohl");

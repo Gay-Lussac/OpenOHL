@@ -951,7 +951,9 @@ fn geopackage_reads_back_with_sqlite() {
     let m = model();
     let bytes = export("gpkg", &m, &Options::new());
     assert_eq!(&bytes[..16], b"SQLite format 3\0");
-    let path = std::env::temp_dir().join(format!("ohl-io-test-{}.gpkg", std::process::id()));
+    let path = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-test-{}.gpkg", std::process::id())),
+    );
     std::fs::write(&path, &bytes).unwrap();
     let conn = rusqlite::Connection::open(&path).unwrap();
     let pragma = |p: &str| -> i64 {
@@ -1191,7 +1193,9 @@ fn spans_csv_has_every_case() {
 /// holding one gets it updated; one log entry each.
 #[test]
 fn neutral_files_go_into_a_project_as_one_command() {
-    let dir = std::env::temp_dir().join(format!("ohl-io-neutral-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-neutral-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let points = dir.join("points.geojson");

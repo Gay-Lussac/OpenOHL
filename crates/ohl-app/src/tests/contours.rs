@@ -57,7 +57,9 @@ fn contours_of_the_ground_are_made_kept_and_written() {
     let d2 = c.drawn.clone().unwrap();
     assert!(d2.lines.len() > d.lines.len());
     // Written: a DXF with every line.
-    let dir = std::env::temp_dir().join(format!("ohl-app-contours-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-contours-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let said = write(&d, &dir.join("c.dxf"), "").unwrap();
     assert!(

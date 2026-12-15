@@ -13,7 +13,9 @@ use crate::working_set::{Pick, WorkingSetSpec};
 use std::path::PathBuf;
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-offline-{}-{name}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-offline-{}-{name}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

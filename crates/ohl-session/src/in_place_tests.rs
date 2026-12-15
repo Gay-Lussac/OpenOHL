@@ -106,7 +106,9 @@ pub(crate) fn rich() -> Line {
 }
 
 fn open(name: &str, line: &Line) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-in-place-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-in-place-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     for ext in ["", "-wal", "-shm"] {

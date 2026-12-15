@@ -16,6 +16,8 @@ use ohl_loads::LoadCases;
 use ohl_structure_link::{placed_values_with, structure_case_loads, structure_cases};
 use ohl_structure_loads::PlacedValues;
 use ohl_structures::StructureLibrary;
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn ex() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line")
@@ -63,7 +65,9 @@ fn level_three_line_values_reach_ohl_structure_with_their_level() {
     }
 
     // Through the file: version 10, the levels kept.
-    let dir = std::env::temp_dir().join(format!("ohl-level3-values-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-level3-values-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let at = dir.join("type-02.T2.line-values.json");
     placed.clone().at_needed_version().save(&at).unwrap();

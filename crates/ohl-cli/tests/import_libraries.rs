@@ -13,6 +13,8 @@ use std::path::Path;
 
 mod common;
 use common::{ohl_in as ohl, root, text};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// A bundle holding the line only (no library files).
 fn bundle(line: &ohl_line::Line, file: &Path) {
@@ -37,7 +39,9 @@ fn a_cut_off_export_gets_its_wire_file_added() {
         eprintln!("skipping: project-bundle plugin not built");
         return;
     }
-    let dir = std::env::temp_dir().join(format!("ohl-import-libraries-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-import-libraries-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let full =

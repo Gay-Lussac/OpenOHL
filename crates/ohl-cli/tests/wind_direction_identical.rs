@@ -21,6 +21,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The example's weather cases (a copy: the test keeps its own inputs).
 const WEATHER: &str = r#"format = "ohl-weather-cases"
@@ -127,7 +129,9 @@ fn fnv(bytes: &[u8], mut h: u64) -> u64 {
 /// The digest of every CSV of `ohl line` on `line` with the cases above.
 fn digest(line: &str, tag: &str) -> u64 {
     let bin = std::env::var("OHL_REGRESSION_BIN").unwrap_or(env!("CARGO_BIN_EXE_ohl").into());
-    let dir = std::env::temp_dir().join(format!("ohl-wind-identical-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-wind-identical-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let (w, lc) = (dir.join("w.ohlwc"), dir.join("lc.ohllc"));
     std::fs::write(&w, WEATHER).unwrap();

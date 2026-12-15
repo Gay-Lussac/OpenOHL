@@ -15,6 +15,8 @@ use ohl_weather::{WeatherCase, WeatherCases};
 
 mod common;
 use common::{example, ohl, root};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// A rule file with a vertical rule to class 5 (and the ground), in the
 /// maximum temperature case only, solved by finite elements.
@@ -58,7 +60,9 @@ impl Drop for Setup {
 }
 
 fn setup(tag: &str) -> Setup {
-    let dir = std::env::temp_dir().join(format!("ohl-zones-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-zones-{tag}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let line = ohl_line::Line::load(&example("synthetic-line.ohl.json")).unwrap();
@@ -526,7 +530,9 @@ fn exit_codes() {
 /// reported.
 #[test]
 fn a_zone_rule_takes_its_own_calculation() {
-    let dir = std::env::temp_dir().join(format!("ohl-zones-calc-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-zones-calc-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let rules = dir.join("rules.ohlr");
     std::fs::write(

@@ -1815,7 +1815,28 @@ fn merge_into<T>(
 /// folder, removed when done), to rename with the project's commands.
 struct Scratch {
     session: Session,
-    path: std::path::PathBuf,
+    /// Dropped after the session is closed: the file and its journal
+    /// files removed (2026-12-15: removed while the session was still
+    /// open, the `-wal` and `-shm` files stayed behind, two per import).
+    _file: ScratchFile,
+}
+
+/// A project file in the temporary folder, removed with its journal
+/// files (`-wal`, `-shm`) when dropped.
+struct ScratchFile(std::path::PathBuf);
+
+impl ScratchFile {
+    fn clear(&self) {
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", self.0.display()));
+        }
+    }
+}
+
+impl Drop for ScratchFile {
+    fn drop(&mut self) {
+        self.clear();
+    }
 }
 
 impl Scratch {
@@ -1827,10 +1848,14 @@ impl Scratch {
             N.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             ohl_core::files::PROJECT_EXTENSION
         ));
-        let _ = std::fs::remove_file(&path);
-        let mut session = Session::open(&path).map_err(|e| e.to_string())?;
+        let file = ScratchFile(path);
+        file.clear();
+        let mut session = Session::open(&file.0).map_err(|e| e.to_string())?;
         session.import(line, USER).map_err(|e| e.to_string())?;
-        Ok(Self { session, path })
+        Ok(Self {
+            session,
+            _file: file,
+        })
     }
 
     fn line(&self) -> &Line {
@@ -1929,12 +1954,6 @@ impl Scratch {
         out.renamed
             .push(("circuit", from.to_owned(), to.to_owned()));
         Ok(())
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
     }
 }
 

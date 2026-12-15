@@ -593,7 +593,9 @@ mod tests {
     /// heights (refused), GeoTIFF keys of an older file.
     #[test]
     fn files_are_checked_against_the_project() {
-        let dir = std::env::temp_dir().join(format!("ohl-lidar-crs-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-lidar-crs-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let f = |n: &str| dir.join(n);

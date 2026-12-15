@@ -1259,11 +1259,11 @@ struct Project {
 
 impl Project {
     fn of(line: &Line, name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
+        let path = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
             "ohl-import-order-{}-{name}.{}",
             std::process::id(),
             ohl_core::files::PROJECT_EXTENSION
-        ));
+        )));
         Self::remove(&path);
         let mut s = Session::open(&path).unwrap();
         s.import(line, "ana").unwrap();

@@ -17,12 +17,16 @@ use ohl_server::client::{Incoming, Joined, join, replay};
 use ohl_server::server::{Options, Server};
 use ohl_server::{ClientMsg, Invitation, Op, ServerMsg};
 use ohl_session::{Command, Role, Session};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// How long a wait lasts at most before the test fails.
 const WAIT: Duration = Duration::from_secs(120);
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-server-it-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-server-it-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

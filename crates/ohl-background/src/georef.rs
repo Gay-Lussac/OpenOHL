@@ -209,7 +209,9 @@ mod tests {
 
     #[test]
     fn the_world_file_is_found_next_to_the_image() {
-        let dir = std::env::temp_dir().join(format!("ohl-bg-wf-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-bg-wf-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         for f in [
             "a.tif", "a.TFW", "b.ecw", "b.eww", "c.png", "c.wld", "d.jpg",

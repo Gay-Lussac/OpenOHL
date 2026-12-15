@@ -34,7 +34,9 @@ impl Rng {
 /// edited by "tester"; `typed`: with the example's structure types.
 fn project(file: &str, tag: &str, typed: bool) -> model::Model {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-in-place-{}-{tag}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-in-place-{}-{tag}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");

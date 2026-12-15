@@ -293,7 +293,9 @@ fn every_lidar_class_is_loaded() {
 #[test]
 fn files_are_created_opened_and_closed() {
     use crate::files::FileAction;
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-files", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-files", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("fresh.ohl");
     std::fs::remove_file(&path).ok();

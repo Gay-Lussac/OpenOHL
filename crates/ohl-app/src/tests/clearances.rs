@@ -763,7 +763,9 @@ fn the_radial_clearances_window_counts_and_stops_at_once() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     open_clearance_window(&mut harness, "Radial clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-zones-stop", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-stop", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = harness.state_mut().ready().unwrap();
@@ -892,7 +894,9 @@ fn the_vertical_clearances_window_runs_with_the_wind_stepped() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     open_clearance_window(&mut harness, "Vertical clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-zones-v", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-v", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = harness.state_mut().ready().unwrap();
@@ -1000,7 +1004,9 @@ fn a_vertical_rule_goes_down_to_the_ground_in_three_states() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     open_clearance_window(&mut harness, "Vertical clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-zones-down", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-down", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = harness.state_mut().ready().unwrap();
@@ -1121,7 +1127,9 @@ fn the_vertical_clearances_window_runs_the_swing_arc() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     open_clearance_window(&mut harness, "Vertical clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-zones-arc", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-arc", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     {
         let r = harness.state_mut().ready().unwrap();
@@ -1327,7 +1335,9 @@ fn the_radial_clearances_window_keeps_its_rules() {
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
     open_clearance_window(&mut harness, "Radial clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-zones-r", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-zones-r", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("rules.ohlr");
     {
@@ -1471,7 +1481,9 @@ fn vegetation_and_as_built_wires_from_a_point_cloud() {
     }
     let mid = hot.shapes[0].spans[0].mid_point;
     points.push(point([mid[0], mid[1], mid[2] - 3.0], 5));
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-scan", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-scan", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("scan.ohl");
     std::fs::remove_file(&file).ok();

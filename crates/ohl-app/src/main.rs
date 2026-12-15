@@ -227,6 +227,9 @@ mod safety_volume_tests;
 #[cfg(test)]
 mod string_drag_tests;
 #[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod ux_tests;

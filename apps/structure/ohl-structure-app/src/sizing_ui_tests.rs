@@ -153,7 +153,9 @@ force = ["0 kN", "0 kN", "-30 kN"]
 
 /// The truss in a folder of its own with its section library beside it.
 fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(dir.join("Sections/angles.ohlsec"), LIBRARY).unwrap();
@@ -245,8 +247,9 @@ fn escape_closes_the_sizing_window_and_changes_nothing() {
 /// The window's pictures before and after Apply (`OHL_RENDER_PNG`).
 #[test]
 fn the_bolts_are_proposed_and_applied() {
-    let dir =
-        std::env::temp_dir().join(format!("ohl-structure-sizing-bolts-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-sizing-bolts-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(dir.join("Sections/angles.ohlsec"), LIBRARY).unwrap();
@@ -336,10 +339,10 @@ fn the_bolts_are_proposed_and_applied() {
 /// line each. The window's picture (`OHL_RENDER_PNG`).
 #[test]
 fn the_bolts_are_proposed_per_size() {
-    let dir = std::env::temp_dir().join(format!(
+    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
         "ohl-structure-sizing-bolt-sizes-{}",
         std::process::id()
-    ));
+    )));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(dir.join("Sections/angles.ohlsec"), LIBRARY).unwrap();

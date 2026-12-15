@@ -3328,7 +3328,9 @@ mod kept_file_tests {
     /// comes to be; what it gives is what reading it gives.
     #[test]
     fn a_values_file_is_read_when_it_changed() {
-        let dir = std::env::temp_dir().join(format!("ohl-values-kept-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-values-kept-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.values"), dir.join("b.values"));
         let read = || FILES_READ.with(std::cell::Cell::get);

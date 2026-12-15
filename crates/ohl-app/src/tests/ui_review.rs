@@ -155,7 +155,9 @@ fn the_vertical_clearances_rules_are_one_table_and_the_result_a_banner() {
         .build_eframe(|_| App::with_model(model, None));
     h.run();
     open_clearance_window(&mut h, "Vertical clearances…");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-ui-review-v", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-ui-review-v", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     h.state_mut().ready().unwrap().vertical_clearances.file = Some(dir.join("rules.ohlr"));
     h.run();

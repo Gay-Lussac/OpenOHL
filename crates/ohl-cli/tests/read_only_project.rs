@@ -12,6 +12,8 @@ use std::path::Path;
 
 mod common;
 use common::{example, ohl_status as ohl};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn sidecars(path: &Path) -> Vec<&'static str> {
     ["-wal", "-shm", "-journal"]
@@ -26,7 +28,9 @@ fn sidecars(path: &Path) -> Vec<&'static str> {
 
 #[test]
 fn computing_commands_leave_the_project_file_unchanged() {
-    let d = std::env::temp_dir().join(format!("ohl-cli-read-only-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-read-only-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     let project = d.join("p.ohl");

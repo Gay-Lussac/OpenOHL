@@ -2273,5 +2273,8 @@ pub fn warnings(d: &RouteDrawing, o: &Options) -> Vec<String> {
 }
 
 #[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 #[path = "lib_tests.rs"]
 pub(crate) mod tests;

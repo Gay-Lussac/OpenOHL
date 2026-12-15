@@ -19,7 +19,9 @@ fn example() -> Line {
 
 /// A closed project file holding the example line, in a folder of its own.
 fn closed_project(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-session-ro-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-ro-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p ro#1.ohl");
@@ -134,7 +136,9 @@ fn a_file_open_elsewhere_is_read_beside_its_writer() {
 
 #[test]
 fn a_missing_file_is_not_made() {
-    let dir = std::env::temp_dir().join(format!("ohl-session-ro-{}-missing", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-ro-{}-missing", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("none.ohl");
     std::fs::remove_file(&path).ok();

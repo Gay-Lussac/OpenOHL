@@ -19,6 +19,8 @@ use ohl_structures::bolts::BoltLibrary;
 use ohl_structures_fe::design::Ends;
 use ohl_structures_fe::member_ends::{Source, end_conditions};
 use ohl_structures_fe::model::Model;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// ASCE 10-97's effective slenderness (curves 1–6), by hand for the
 /// expected values.
@@ -523,7 +525,9 @@ fn the_joint_details_are_taken_only_when_asked_for_at_level_4() {
 /// is read from its path (its joint details asked for, at level 4).
 #[test]
 fn the_bolts_beside_the_file() {
-    let dir = std::env::temp_dir().join(format!("ohl-bolts-beside-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-bolts-beside-{}", std::process::id())),
+    );
     std::fs::create_dir_all(dir.join("Bolts")).unwrap();
     std::fs::copy(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

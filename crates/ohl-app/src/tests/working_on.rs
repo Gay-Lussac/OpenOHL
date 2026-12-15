@@ -76,7 +76,9 @@ fn split_at_junction() -> model::Model {
         .unwrap();
     s3["points"].as_array_mut().unwrap().remove(0);
     line["jumpers"] = serde_json::json!([]);
-    let dir = std::env::temp_dir().join(format!("ohl-working-on-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-working-on-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("split.ohl.json");
     std::fs::write(&file, serde_json::to_string(&line).unwrap()).unwrap();

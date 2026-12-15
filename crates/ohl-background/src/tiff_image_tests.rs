@@ -18,7 +18,9 @@ use super::{WORKAROUND, variant_of, ycbcr_to_rgb};
 use crate::{Store, decode_image, decode_tile, georef_of};
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-tiff-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-tiff-{}-{name}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

@@ -140,7 +140,9 @@ fn structure_wind_is_checked_and_written() {
         Vec::new(),
     )
     .unwrap();
-    let dir = std::env::temp_dir().join(format!("ohl-io-wind-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-wind-{}", std::process::id())),
+    );
     assert_eq!(g.write_structure_wind(&dir).unwrap(), None);
     assert!(g.structure_wind_note().contains("no wind factors"));
     g.structure_wind = Some((text.to_owned(), w));
@@ -410,7 +412,9 @@ fn clearance_presets_are_checked() {
     .unwrap_err();
     assert!(e.contains("twice"), "{e}");
     // Written as files.
-    let dir = std::env::temp_dir().join(format!("ohl-presets-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-presets-{}", std::process::id())),
+    );
     let files = g
         .write_presets(&dir.join("rules"), &dir.join("weather"))
         .unwrap();
@@ -564,7 +568,9 @@ fn rule_presets_are_checked() {
     )
     .unwrap_err();
     assert!(e.contains("twice"), "{e}");
-    let dir = std::env::temp_dir().join(format!("ohl-rule-presets-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-rule-presets-{}", std::process::id())),
+    );
     let files = write_rule_presets("code", &ok, &dir, &dir).unwrap();
     assert!(files[0].0.ends_with("code-rules-ground.ohlr"));
     assert!(files[0].1.is_none());

@@ -24,6 +24,8 @@ use ohl_structure_link::sizing::{self, Settings, SizingInput};
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable};
 use ohl_structures::{LibraryItem, StructureType};
 use ohl_validation::{Calculation, Inputs, Outputs, Registry};
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The truss and its library of a case's inputs (`model`, `sections`).
 fn inputs(i: &Inputs) -> Result<(String, SectionLibrary), String> {
@@ -48,7 +50,9 @@ fn own_table(text: &str, lib: &SectionLibrary) -> (LoadTable, Vec<LoadCaseRecipe
 /// A folder where the bundled plugin is found (the tests run in the
 /// crate's folder, inside the source tree).
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-member-sizing-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-member-sizing-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&d).unwrap();
     d
 }
@@ -85,7 +89,9 @@ fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
 /// A folder as [`dir`] with the repository's example bolts (invented)
 /// beside the structure: the bolts a member without bolts is checked with.
 fn dir_with_bolts() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-outline-members-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-outline-members-{}", std::process::id())),
+    );
     std::fs::create_dir_all(d.join("Bolts")).unwrap();
     std::fs::write(
         d.join("Bolts/example-bolts.ohlb"),

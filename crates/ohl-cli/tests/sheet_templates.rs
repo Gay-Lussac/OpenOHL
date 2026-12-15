@@ -9,6 +9,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn examples(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -41,7 +43,9 @@ fn drawing(dir: &Path, extra: &[&str]) -> std::process::Output {
 
 #[test]
 fn the_example_template_draws_the_sheets() {
-    let dir = std::env::temp_dir().join(format!("ohl-sheet-template-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sheet-template-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     // Without its required field: refused, named, nothing written.
     let out = drawing(&dir, &[]);
@@ -88,7 +92,9 @@ fn the_example_template_draws_the_sheets() {
 
 #[test]
 fn sheet_templates_are_listed_and_written() {
-    let dir = std::env::temp_dir().join(format!("ohl-sheet-list-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sheet-list-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
         .arg("sheet-templates")
@@ -112,7 +118,9 @@ fn sheet_templates_are_listed_and_written() {
 /// arm, named in the legend; an unknown circuit refused.
 #[test]
 fn the_profile_side_lines_are_chosen() {
-    let dir = std::env::temp_dir().join(format!("ohl-profile-lines-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-profile-lines-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let svg = |extra: &[&str]| {
         let mut args = vec!["--field", "project_no=EX-9"];

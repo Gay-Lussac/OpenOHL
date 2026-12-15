@@ -867,7 +867,9 @@ fn exports_are_deterministic() {
 
 #[test]
 fn write_files() {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-export-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-export-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = shapes();
     add_quantities(&mut s, SHAPES, &example_library(), &example_bolts());

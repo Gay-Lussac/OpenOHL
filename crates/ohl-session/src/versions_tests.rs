@@ -16,7 +16,9 @@ fn example() -> Line {
 }
 
 fn project(name: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-versions-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-versions-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -827,7 +829,9 @@ fn a_failed_unit_leaves_nothing() {
 #[test]
 fn a_merge_is_checked_with_its_libraries() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-versions-{}-typed", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-versions-{}-typed", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();

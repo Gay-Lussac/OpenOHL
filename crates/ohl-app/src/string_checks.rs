@@ -940,7 +940,9 @@ mod tests {
         harness.run();
         harness.get_by_label("String checks…").click();
         harness.run();
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-strings", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-strings", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("t.string-rules.ohlr");
         {

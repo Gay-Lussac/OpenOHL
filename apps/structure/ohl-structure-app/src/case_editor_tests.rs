@@ -27,8 +27,9 @@ const RIGHT: &str = "storm — wind from the right";
 fn placed(tag: &str) -> (PathBuf, PathBuf) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../examples/synthetic-line/Structures/type-02.ohls");
-    let dir =
-        std::env::temp_dir().join(format!("ohl-structure-editor-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-editor-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("type-02.ohls");
     std::fs::copy(&from, &path).unwrap();

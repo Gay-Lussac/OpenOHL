@@ -27,7 +27,9 @@ pub(crate) fn typed_project_edited(
 ) -> model::Model {
     let edit_line = line;
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     for e in std::fs::read_dir(ex.join("Structures")).unwrap() {
@@ -687,7 +689,9 @@ fn the_sheet_preview_shows_the_exports_sheets_over_the_profile_and_plan() {
     let id = shown[0].0.clone();
     harness.get_by_label_contains(&format!("Sheet preview: {} sheet(s) A3", shown.len()));
     // The export writes the same sheets, with the same warnings.
-    let dir = std::env::temp_dir().join(format!("ohl-app-sheet-preview-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-sheet-preview-{}", std::process::id())),
+    );
     let (written, preview) = {
         let r = harness.state_mut().ready().unwrap();
         let routes = r.model.line.alignment_views();
@@ -892,7 +896,9 @@ fn drawings_take_a_sheet_template_its_fields_and_versions() {
     .unwrap();
     let offers = crate::sheet_ui::offers(&m, &Default::default());
     assert!(offers.iter().any(|o| o.key == "project:example-a1" && o.ok));
-    let dir = std::env::temp_dir().join(format!("ohl-app-sheet-template-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-sheet-template-{}", std::process::id())),
+    );
     let mut w = DrawingsWindow {
         route: Some(0),
         formats: vec![ohl_drawing::export::Format::Svg],
@@ -1698,7 +1704,9 @@ fn the_dxf_version_is_chosen_in_the_window() {
     use crate::drawings::{DrawingSettings, DrawingsWindow, Input};
     use ohl_drawing::dxf::DxfVersion;
     let m = synthetic_project("dxf-version");
-    let dir = std::env::temp_dir().join(format!("ohl-app-dxf-version-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-dxf-version-{}", std::process::id())),
+    );
     let mut w = DrawingsWindow {
         route: Some(0),
         formats: vec![ohl_drawing::export::Format::Dxf],

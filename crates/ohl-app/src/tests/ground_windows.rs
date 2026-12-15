@@ -511,7 +511,9 @@ fn dxf_imported(h: &mut Harness<'_, App>) {
         }
     }
     dxf.push_str("  0\nENDSEC\n  0\nEOF\n");
-    let dir = std::env::temp_dir().join(format!("ohl-dxf-shot-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-dxf-shot-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("survey points.dxf");
     std::fs::write(&file, dxf).unwrap();

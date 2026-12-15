@@ -19,7 +19,9 @@ use crate::tests::root;
 
 /// A folder of its own for test `name`.
 fn temp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-ux-{}-{name}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ux-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     d

@@ -48,6 +48,9 @@ use ohl_line::{Line, Point};
 use ohl_loads::LoadCase;
 use ohl_weather::WeatherCase;
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 pub use bound::SpanChord;
 pub use reach::{CheckKind, Reach, reach_of};

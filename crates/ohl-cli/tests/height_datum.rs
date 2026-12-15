@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 mod common;
 use common::{ohl, ok, root};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn example(name: &str) -> PathBuf {
     root().join("examples").join(name)
@@ -45,7 +47,9 @@ fn sheet(line: &Path, dir: &Path) -> String {
 
 #[test]
 fn the_height_datum_is_set_kept_written_and_on_the_sheets() {
-    let dir = std::env::temp_dir().join(format!("ohl-height-datum-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-height-datum-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let project = dir.join("datum.ohl");

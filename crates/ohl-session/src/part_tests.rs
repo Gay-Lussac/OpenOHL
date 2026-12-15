@@ -17,7 +17,9 @@ fn example() -> Line {
 /// commands go in place and the line kept is the line made again.
 #[test]
 fn a_part_is_worked_on_within_its_working_set() {
-    let dir = std::env::temp_dir().join(format!("ohl-part-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-part-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut whole = Session::open(&dir.join("whole.ohl")).unwrap();

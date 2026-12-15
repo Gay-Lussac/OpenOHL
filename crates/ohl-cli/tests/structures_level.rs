@@ -17,6 +17,8 @@ use std::process::{Command, Output};
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn ex() -> PathBuf {
     root().join("examples/synthetic-line")
@@ -76,7 +78,9 @@ fn ohl_tensions_takes_the_lines_level_and_the_run_s() {
     assert_eq!(a.len(), b.len(), "{text}");
 
     // The line's own setting, and the run's over it.
-    let dir = std::env::temp_dir().join(format!("ohl-structures-level-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structures-level-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let mut v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&line).unwrap()).unwrap();

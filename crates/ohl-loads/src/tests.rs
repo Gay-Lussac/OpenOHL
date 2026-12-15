@@ -1063,7 +1063,9 @@ fn jumper_support_strings_load_their_tops() {
 /// plain extension (`+1`) has no model of its own.
 #[test]
 fn structure_analysis_with_an_extension_body() {
-    let dir = std::env::temp_dir().join(format!("ohl-loads-ext-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-loads-ext-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     for f in std::fs::read_dir(ex().join("Structures")).unwrap() {
         let f = f.unwrap().path();

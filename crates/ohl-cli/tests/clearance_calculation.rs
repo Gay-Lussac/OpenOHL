@@ -11,11 +11,15 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn a_ground_rule_takes_its_own_calculation() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-clearance-calc-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-clearance-calc-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let rules = dir.join("rules.ohlr");
     std::fs::write(

@@ -19,6 +19,8 @@ use std::process::Command;
 
 use ohl_structure_link::{BoltArea, LayoutRecord, LayoutSettings, RunAsk, lay_out};
 use ohl_structures::{LibraryItem, StructureType};
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 const TOWER: &str = r#"format = "ohl-structure"
 version = 18
@@ -106,7 +108,9 @@ fn layout_tool() -> PathBuf {
 
 #[test]
 fn the_command_line_keeps_the_earlier_layout_and_takes_it_out_when_asked() {
-    let dir = std::env::temp_dir().join(format!("ohl-earlier-layout-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-earlier-layout-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     // The earlier layout: a run with the default settings.
     let lib = ohl_sections::SectionLibrary::load(&sections()).unwrap();

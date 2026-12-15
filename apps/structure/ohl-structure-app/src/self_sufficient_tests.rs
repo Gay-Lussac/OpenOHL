@@ -151,7 +151,9 @@ fn libraries_are_imported_listed_and_exported() {
 /// generates load cases taken as recipes.
 #[test]
 fn plugins_are_managed_with_shared_settings() {
-    let user = std::env::temp_dir().join(format!("ohl-structure-plugins-{}", std::process::id()));
+    let user = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-plugins-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&user);
     let en50341 = root().join("plugins/codes/en50341");
     let built = en50341

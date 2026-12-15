@@ -582,7 +582,9 @@ mod tests {
     /// the insulators, a file already there kept.
     #[test]
     fn the_examples_are_copied_beside_it() {
-        let dir = std::env::temp_dir().join(format!("ohl-new-examples-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-new-examples-{}", std::process::id())),
+        );
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(dir.join("Sections")).unwrap();
         let mine = dir.join("Sections/example-sections.ohlsec");
@@ -613,7 +615,9 @@ mod tests {
     /// a bad id is refused; a file there is not replaced.
     #[test]
     fn new_structures_read() {
-        let dir = std::env::temp_dir().join(format!("ohl-structure-new-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-structure-new-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let mut n = NewStructure::default();
         assert!(!n.templates.is_empty(), "the shipped templates");

@@ -18,7 +18,9 @@ use crate::{ClientMsg, Invitation, Op, ServerMsg};
 pub(crate) const WAIT: Duration = Duration::from_secs(120);
 
 pub(crate) fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-server-test-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-server-test-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

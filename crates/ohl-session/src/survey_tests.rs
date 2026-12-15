@@ -11,7 +11,9 @@ use crate::survey::{State, StoredSurvey, SurveyChange, SurveyRow};
 use crate::{Command, Kind, Role, Session};
 
 fn project(tag: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-survey-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-survey-{tag}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");

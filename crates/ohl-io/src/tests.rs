@@ -415,7 +415,9 @@ fn options_are_parsed_or_refused() {
 fn surfaces_are_stored_under_free_names() {
     use crate::surfaces::{WhenTaken, free_name, import_into};
     assert_eq!(free_name("g", &["g".into(), "g (2)".into()]), "g (3)");
-    let dir = std::env::temp_dir().join(format!("ohl-io-surfaces-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-surfaces-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let t = ohl_terrain::Terrain::from_mesh(
@@ -456,7 +458,9 @@ fn surfaces_are_stored_under_free_names() {
 #[test]
 fn surface_imports_warn_and_refuse_overlaps() {
     use crate::surfaces::{NOT_GIVEN, WhenTaken, import_into};
-    let dir = std::env::temp_dir().join(format!("ohl-io-overlaps-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-overlaps-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
@@ -523,7 +527,9 @@ fn surface_imports_warn_and_refuse_overlaps() {
 #[test]
 fn surface_imports_convert_coordinates() {
     use crate::surfaces::{WhenTaken, import_into};
-    let dir = std::env::temp_dir().join(format!("ohl-io-crs-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-crs-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
@@ -719,7 +725,9 @@ fn project_plugin_reads_a_bundle() {
 fn survey_points_are_kept_with_their_surface_and_filtered() {
     use crate::surfaces::{WhenTaken, import_into};
     use ohl_session::survey::State;
-    let dir = std::env::temp_dir().join(format!("ohl-io-survey-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-survey-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
@@ -863,7 +871,9 @@ impl crate::surfaces::SurfaceImporter for StoppedWhileReading {
 fn surface_import_progress_and_stop() {
     use crate::surfaces::{WhenTaken, import_into_watched, stage};
     use ohl_terrain::Progress;
-    let dir = std::env::temp_dir().join(format!("ohl-io-progress-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-progress-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();

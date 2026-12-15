@@ -11,6 +11,8 @@
 
 use std::path::Path;
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 const MODEL: &str = r#"[analysis]
 nonlinear = false
@@ -43,7 +45,9 @@ force = ["-20 kN", "0 kN", "0 kN"]
 "#;
 
 fn run(name: &str, extra: &[&str]) -> String {
-    let dir = std::env::temp_dir().join(format!("ohl-fe-cap-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-fe-cap-{name}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("bar.ohlfe");
@@ -104,7 +108,9 @@ fn each_capacity_method_is_used_and_said() {
 /// asked for on the command line replaces the file's.
 #[test]
 fn the_files_plugin_method_is_run() {
-    let dir = std::env::temp_dir().join(format!("ohl-fe-cap-file-plugin-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-fe-cap-file-plugin-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("bar.ohlfe");

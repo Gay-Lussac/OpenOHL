@@ -10,6 +10,8 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// A column C and a member T, every end with its connection, the joint
 /// details asked for, loaded at N3; `record` the joint layout's
@@ -77,7 +79,9 @@ id = "joint-layout"
 provisional = [{record}]
 "#
     );
-    let d = std::env::temp_dir().join(format!("ohl-cli-provisional-{}-{name}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-provisional-{}-{name}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join("p.ohls");

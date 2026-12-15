@@ -11,10 +11,14 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn safety_volumes_are_written_as_dxf_ifc_and_kmz() {
-    let dir = std::env::temp_dir().join(format!("ohl-safety-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-safety-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let ex = root().join("examples/synthetic-line");
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -114,7 +118,9 @@ fn safety_volumes_are_written_as_dxf_ifc_and_kmz() {
 /// unknown system refused.
 #[test]
 fn safety_volumes_by_system() {
-    let dir = std::env::temp_dir().join(format!("ohl-safety-system-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-safety-system-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let ex = root().join("examples/synthetic-line");
     let run = |system: &str| {

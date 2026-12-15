@@ -216,7 +216,9 @@ mod tests {
     /// stamps over the first counts its points as without.
     #[test]
     fn the_time_of_a_scan_per_area() {
-        let dir = std::env::temp_dir().join(format!("ohl-lidar-scan-time-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-lidar-scan-time-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // 2026-05-12 10:41:00 UTC as adjusted standard GPS time.

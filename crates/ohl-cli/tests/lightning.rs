@@ -11,6 +11,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// Runs the angle rule of the example (`extra` lines added to the rule);
 /// the rows and cross-sections as JSON.
@@ -78,7 +80,9 @@ fn heights(v: &serde_json::Value) -> (f64, f64) {
 /// shielding wires' case is read from the same file).
 #[test]
 fn the_shielding_wires_hang_in_their_own_case() {
-    let dir = std::env::temp_dir().join(format!("ohl-lightning-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-lightning-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let same = run(&dir, "same", "");
     let cool = run(&dir, "cool", "shield_cases = [\"everyday\"]\n");
@@ -128,7 +132,9 @@ fn the_shielding_wires_hang_in_their_own_case() {
 /// structure finds them. Every span has its two structure cuts, marked.
 #[test]
 fn a_short_exposure_at_a_structure_is_found() {
-    let dir = std::env::temp_dir().join(format!("ohl-lightning-at-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-lightning-at-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let v = run_rule(
         &dir,

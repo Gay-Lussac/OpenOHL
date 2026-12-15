@@ -13,6 +13,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn run(rules: &Path, csv: Option<&Path>) -> std::process::Output {
     let ex = root().join("examples/synthetic-line");
@@ -32,7 +34,9 @@ fn run(rules: &Path, csv: Option<&Path>) -> std::process::Output {
 #[test]
 fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-ice-shedding-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-ice-shedding-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let csv = dir.join("i.csv");
     let out = run(&ex.join("ice-shedding-rules.ohlr"), Some(&csv));

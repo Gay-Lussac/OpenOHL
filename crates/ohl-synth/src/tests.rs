@@ -92,7 +92,9 @@ fn lidar_tiles_are_deterministic_and_dense_as_asked() {
 
 #[test]
 fn written_project_opens_and_takes_an_edit() {
-    let dir = std::env::temp_dir().join(format!("ohl-synth-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let c = country(&Settings {
@@ -175,7 +177,9 @@ fn rows(path: &std::path::Path) -> Vec<String> {
 #[test]
 fn in_place_equals_the_whole_way_on_a_small_country() {
     use ohl_session::{Command, Kind, Session};
-    let dir = std::env::temp_dir().join(format!("ohl-synth-inplace-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-inplace-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (k, spans) in [(3u64, 2.0), (4, 5.0)] {
@@ -280,7 +284,9 @@ fn in_place_equals_the_whole_way_on_a_small_country() {
 fn shared_towers_keep_the_other_routes_connected() {
     use ohl_session::{Command, Kind, Session};
     use std::collections::{BTreeMap, BTreeSet};
-    let dir = std::env::temp_dir().join(format!("ohl-synth-shared-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-shared-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let c = country(&Settings {
@@ -528,7 +534,9 @@ fn extents_by_place_are_the_whole_scans_on_a_country() {
         ..Settings::default()
     })
     .unwrap();
-    let dir = std::env::temp_dir().join(format!("ohl-synth-places-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-places-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::open(&dir.join("c.ohl")).unwrap();
@@ -667,7 +675,9 @@ fn extent_scale_spreads_the_routes() {
 #[test]
 fn a_section_edit_goes_in_place_on_circuits_by_name() {
     use ohl_session::{Command, Kind, Session};
-    let dir = std::env::temp_dir().join(format!("ohl-synth-names-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-names-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let c = country(&Settings {
@@ -770,7 +780,9 @@ fn whole_way_then_a_move_benchmark() {
         ..Settings::default()
     })
     .unwrap();
-    let dir = std::env::temp_dir().join(format!("ohl-synth-q7-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-q7-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("c.ohl");

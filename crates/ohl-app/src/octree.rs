@@ -437,7 +437,9 @@ mod tests {
     /// drops the oldest.
     #[test]
     fn a_large_cloud_stays_within_the_budget() {
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-octree", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-octree", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("p.ohl");
         std::fs::remove_file(&db).ok();
@@ -537,7 +539,9 @@ mod tests {
     /// left whole (no -wal or -shm beside it).
     #[test]
     fn the_readers_let_go_of_the_file() {
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-octree-close", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-octree-close", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("p.ohl");
         for f in ["p.ohl", "p.ohl-wal", "p.ohl-shm"] {

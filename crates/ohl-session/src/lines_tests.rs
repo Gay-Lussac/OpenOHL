@@ -20,7 +20,9 @@ fn example() -> Line {
 
 /// A project: ana admin, ben and cara designers, vic viewer.
 fn project(name: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-lines-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-lines-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();

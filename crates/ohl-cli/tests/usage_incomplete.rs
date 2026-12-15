@@ -11,10 +11,14 @@ use std::process::Command;
 
 mod common;
 use common::example;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn usage_csv_marks_the_structures_of_a_section_not_solved() {
-    let dir = std::env::temp_dir().join(format!("ohl-usage-incomplete-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-usage-incomplete-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let mut line = ohl_line::Line::load(&example("synthetic-line-typed.ohl.json")).unwrap();

@@ -170,7 +170,9 @@ mod tests {
                 "{kind}/{name} is not marked as an example"
             );
         }
-        let dir = std::env::temp_dir().join(format!("ohl-starter-read-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-starter-read-{}", std::process::id())),
+        );
         std::fs::remove_dir_all(&dir).ok();
         for (kind, name, text) in &files {
             let d = dir.join(kind);

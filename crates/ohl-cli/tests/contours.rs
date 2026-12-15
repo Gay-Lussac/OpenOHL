@@ -9,10 +9,14 @@
 
 mod common;
 use common::{ohl, root};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn contours_are_written_as_dxf_and_shapefile() {
-    let dir = std::env::temp_dir().join(format!("ohl-contours-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-contours-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let project = dir.join("p.ohl");

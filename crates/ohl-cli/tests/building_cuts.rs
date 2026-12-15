@@ -19,6 +19,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The plugin's directory when built, `None` to skip.
 fn built_plugin() -> Option<PathBuf> {
@@ -91,7 +93,9 @@ fn building_cuts_end_to_end() {
     let Some(plugin) = built_plugin() else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("ohl-building-cuts-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-building-cuts-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // The invented point cloud.

@@ -10,10 +10,14 @@ use std::process::Command;
 
 mod common;
 use common::example;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn the_staking_table_from_the_command_line() {
-    let d = std::env::temp_dir().join(format!("ohl-cli-staking-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-staking-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     let (csv, feet) = (d.join("staking.csv"), d.join("feet.csv"));
@@ -63,7 +67,9 @@ fn the_staking_table_from_the_command_line() {
 /// them the output is the staking table alone.
 #[test]
 fn stakes_legs_and_sheets_from_the_command_line() {
-    let d = std::env::temp_dir().join(format!("ohl-cli-stakes-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-stakes-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     let (stakes, legs, choices, sheets) = (

@@ -40,6 +40,9 @@ use std::path::{Path, PathBuf};
 use las::{PointDataBuilder, Reader};
 use ohl_core::budget::Budget;
 use ohl_terrain::{Terrain, TerrainError};
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// ASPRS class of ground points.
 pub const GROUND: u8 = 2;
@@ -1042,8 +1045,9 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("ohl-lidar-test-{}-{name}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-lidar-test-{}-{name}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

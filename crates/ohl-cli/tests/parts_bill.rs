@@ -10,6 +10,8 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn ohl(args: &[&std::ffi::OsStr]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -27,7 +29,9 @@ fn ohl(args: &[&std::ffi::OsStr]) -> (bool, String) {
 #[test]
 fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-parts-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-parts-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let line = ex.join("synthetic-line-typed.ohl.json");
     let (csv, totals, json) = (
@@ -185,7 +189,9 @@ fn ohl_parts_from_the_library_next_to_the_line_and_in_a_project() {
 #[test]
 fn ohl_parts_against_a_line_file() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-parts-against-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-parts-against-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let text = std::fs::read_to_string(ex.join("synthetic-line-typed.ohl.json")).unwrap();
     let planned = dir.join("planned.ohl.json");

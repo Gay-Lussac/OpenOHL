@@ -303,8 +303,9 @@ fn the_examples_in_3d() {
     shot(&mut h, "solids-type-02.png");
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
     // Every profile.
-    let dir =
-        std::env::temp_dir().join(format!("ohl-structure-solids-every-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-solids-every-{}", std::process::id())),
+    );
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     std::fs::copy(

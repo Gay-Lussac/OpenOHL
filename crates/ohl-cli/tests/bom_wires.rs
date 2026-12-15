@@ -11,11 +11,15 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn ohl_bom_writes_the_wire_lengths_per_section() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-bom-wires-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-bom-wires-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let (csv, wires) = (dir.join("bom.csv"), dir.join("wires.csv"));
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -63,7 +67,9 @@ piece_length_m"
 #[test]
 fn ohl_bom_writes_the_order_lengths_and_the_drums() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-bom-drums-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-bom-drums-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let cost = std::fs::read_to_string(ex.join("unit-costs.ohlcost"))
         .unwrap()

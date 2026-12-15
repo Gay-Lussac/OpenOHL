@@ -11,11 +11,15 @@ use std::process::Command;
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn ohl_tensions_writes_every_span_and_says_which_fail() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-tensions-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-tensions-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let csv = dir.join("t.csv");
     let out = Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -78,7 +82,9 @@ fn fields(row: &str) -> Vec<String> {
 #[test]
 fn a_tension_rule_takes_its_own_calculation() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-tensions-calc-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-tensions-calc-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let rules = dir.join("rules.ohlr");
     std::fs::write(
@@ -131,7 +137,9 @@ fn a_tension_rule_takes_its_own_calculation() {
 #[test]
 fn ohl_tensions_sags_to_the_limits_and_writes_them_back() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-sag-to-limits-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sag-to-limits-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let line = dir.join("line.ohl.json");
     let before = std::fs::read_to_string(ex.join("synthetic-line.ohl.json")).unwrap();

@@ -21,7 +21,9 @@ const X0: f64 = 2_600_000.0;
 /// and an invented cloud "c": a 0.5 m grid of 120 × 2 m, ground (class 2)
 /// with every 5th point vegetation 6 m above (class 5).
 fn project(name: &str) -> (PathBuf, Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-session-{}-pts-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-session-{}-pts-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     for f in ["p.ohl", "p.ohl-wal", "p.ohl-shm"] {

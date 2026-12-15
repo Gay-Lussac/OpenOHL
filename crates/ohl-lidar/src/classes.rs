@@ -281,7 +281,9 @@ mod tests {
     /// with the standard classes (decided 2026-10-27).
     #[test]
     fn a_scheme_for_an_import_is_checked() {
-        let dir = std::env::temp_dir().join(format!("ohl-lidar-{}-import", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-lidar-{}-import", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let good = dir.join("good.ohlc");
         std::fs::write(

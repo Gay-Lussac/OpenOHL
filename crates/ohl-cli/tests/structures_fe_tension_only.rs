@@ -13,6 +13,8 @@
 //! saying none; another word refused.
 
 use std::process::Command;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 const MODEL: &str = r#"format = "ohl-structure-model"
 version = 2
@@ -80,7 +82,9 @@ fn run(model: &str, name: &str) -> (String, String) {
 /// `ohl structures fe` on `model` with the options `extra`; its output
 /// (`Err`: it failed, its error output) and its member CSV.
 fn output(model: &str, name: &str, extra: &[&str]) -> Result<(String, String), String> {
-    let dir = std::env::temp_dir().join(format!("ohl-fe-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-fe-{name}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("kinked.ohlfe");

@@ -11,7 +11,9 @@ use crate::surfaces::{Stored, WhenTaken, import_into};
 use crate::{Options, Registry};
 
 fn project(tag: &str, crs: Option<&str>) -> (PathBuf, ohl_session::Session) {
-    let dir = std::env::temp_dir().join(format!("ohl-io-survey-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-io-survey-{tag}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();

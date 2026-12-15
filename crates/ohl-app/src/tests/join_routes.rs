@@ -37,7 +37,9 @@ fn branch_file(name: &str) -> PathBuf {
     l.sections.retain(|s| s.id == "S3");
     l.jumpers.clear();
     l.circuits.retain(|c| c.name == "Branch");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("branch.ohl");
     std::fs::remove_file(&path).ok();

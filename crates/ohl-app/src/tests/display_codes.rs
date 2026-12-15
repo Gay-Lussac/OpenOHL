@@ -256,7 +256,9 @@ fn staking_table_window() {
     let r = harness.state_mut().ready().unwrap();
     let s = r.staking.result.as_ref().unwrap().as_ref().unwrap();
     let ids = ohl_construction::staking_report::sheet_range(&s.table, "T4", "T4").unwrap();
-    let dir = std::env::temp_dir().join(format!("ohl-app-sheets-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-sheets-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sheets.html");
     let said = crate::staking::sheets_to(s, &ids, &path);
@@ -454,7 +456,9 @@ fn bill_of_materials_and_spotting_windows() {
     }
     harness.get_by_label("Drums");
     harness.get_by_label(crate::bom::NO_DRUMS);
-    let dir = std::env::temp_dir().join(format!("ohl-app-bom-drums-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-bom-drums-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let costs = dir.join("costs.ohlcost");
     std::fs::write(
@@ -888,7 +892,9 @@ fn the_design_code_window_opens_from_the_criteria_menu() {
 #[test]
 fn drawings_export_in_the_background_job() {
     let m = synthetic();
-    let dir = std::env::temp_dir().join(format!("ohl-app-drawings-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-drawings-{}", std::process::id())),
+    );
     let w = crate::drawings::DrawingsWindow {
         route: Some(0),
         formats: vec![
@@ -925,7 +931,9 @@ fn drawings_export_in_the_background_job() {
 #[test]
 fn drawings_draw_every_case_from_its_own_solution() {
     let m = synthetic();
-    let logo = std::env::temp_dir().join(format!("ohl-app-logo-{}.svg", std::process::id()));
+    let logo = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-logo-{}.svg", std::process::id())),
+    );
     std::fs::write(
         &logo,
         "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='5'/>",

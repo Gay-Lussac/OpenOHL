@@ -48,6 +48,9 @@ pub mod rights;
 pub mod schema;
 mod store;
 pub mod stream;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod working_sets;

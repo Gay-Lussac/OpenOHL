@@ -253,7 +253,9 @@ mod tests {
     fn the_command_writes_the_chart_and_the_pull() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let ex = root.join("examples/synthetic-line");
-        let dir = std::env::temp_dir().join(format!("ohl-stringing-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-stringing-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let args = |extra: &[&str]| {
             let mut v = vec![

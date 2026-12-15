@@ -1026,7 +1026,9 @@ mod tests {
                 .next()
                 .is_some()
         );
-        let bad = std::env::temp_dir().join(format!("galloping-bad-{}.ohlg", std::process::id()));
+        let bad = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("galloping-bad-{}.ohlg", std::process::id())),
+        );
         std::fs::write(&bad, "name = \"no method\"\n").unwrap();
         h.state_mut().ready().unwrap().galloping.file = Some(bad.clone());
         h.run();

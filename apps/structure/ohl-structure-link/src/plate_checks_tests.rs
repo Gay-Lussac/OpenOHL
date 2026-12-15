@@ -78,7 +78,9 @@ fn a_changed_factor_changes_the_joint_check_and_member_details() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let sia = format!("{}\n[analysis]\ncapacity = \"sia263-2013\"\n", welded());
-    let dir = std::env::temp_dir().join(format!("ohl-sia263-params-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sia263-params-{}", std::process::id())),
+    );
     let plugins = dir.join(ohl_member_check::BESIDE);
     std::fs::create_dir_all(&plugins).unwrap();
     std::fs::write(
@@ -149,7 +151,9 @@ fn the_force_basis_is_the_plugins_own() {
         "bolts = { diameter = \"16 mm\", count = 2, ultimate = \"800 MPa\", grade = \"8.8\" }",
     );
     let sia = format!("{bolted}\n[analysis]\ncapacity = \"sia263-2013\"\n");
-    let dir = std::env::temp_dir().join(format!("ohl-sia263-basis-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-sia263-basis-{}", std::process::id())),
+    );
     let plugins = dir.join(ohl_member_check::BESIDE);
     std::fs::create_dir_all(&plugins).unwrap();
     std::fs::write(
@@ -449,7 +453,9 @@ pub(crate) fn with_plugin(source: &str, name: &str) -> Option<std::path::PathBuf
         eprintln!("skipping: plugins/{source} not built");
         return None;
     }
-    let dir = std::env::temp_dir().join(format!("ohl-joint-check-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-joint-check-{name}-{}", std::process::id())),
+    );
     let to = dir.join("Plugins").join(name);
     std::fs::create_dir_all(to.join(&wasm).parent().unwrap()).unwrap();
     std::fs::copy(from.join("ohl-plugin.toml"), to.join("ohl-plugin.toml")).unwrap();

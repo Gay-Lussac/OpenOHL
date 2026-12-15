@@ -1322,7 +1322,9 @@ fn palettes_export_and_import() {
     );
     assert!(Palette::parse("[[[").unwrap_err().contains("TOML"));
     // Through a file: refused, then replaced and added.
-    let dir = std::env::temp_dir().join(format!("ohl-colours-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-colours-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let bad = dir.join("bad.ohlcolors");
     std::fs::write(&bad, "format = \"x\"\n").unwrap();

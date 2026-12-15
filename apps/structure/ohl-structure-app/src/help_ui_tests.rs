@@ -618,7 +618,9 @@ fn the_load_and_result_panels_open_their_sections_and_are_rendered() {
 #[test]
 fn the_plugin_windows_open_their_sections_and_are_rendered() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let user = std::env::temp_dir().join(format!("ohl-help-plugins-{}", std::process::id()));
+    let user = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-help-plugins-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&user);
     let folder = user.join("plugin-folder");
     for (from, name) in [

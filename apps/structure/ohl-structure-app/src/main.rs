@@ -169,6 +169,9 @@ mod solids_tests;
 #[cfg(test)]
 mod stack_ui_tests;
 #[cfg(test)]
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
+#[cfg(test)]
 mod tension_compression_ui_tests;
 #[cfg(test)]
 mod tests;

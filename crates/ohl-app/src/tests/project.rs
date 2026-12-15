@@ -451,7 +451,9 @@ fn the_project_keeps_its_libraries() {
     let text = std::fs::read_to_string(&edited).unwrap();
     std::fs::write(&edited, format!("# edited\n{text}")).unwrap();
     assert!(first.store_libraries().unwrap() > cables.len());
-    let export = std::env::temp_dir().join(format!("ohl-app-export-{}", std::process::id()));
+    let export = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-export-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&export).ok();
     let n = first.export_libraries(&export).unwrap();
     assert!(n > cables.len());
@@ -492,7 +494,9 @@ fn the_project_keeps_its_libraries() {
 #[test]
 fn the_project_keeps_its_rules_costs_poles_and_models() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-more-libraries", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-more-libraries", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Structures")).unwrap();
     let beside = [
@@ -626,7 +630,9 @@ fn the_project_keeps_its_rules_costs_poles_and_models() {
 #[test]
 fn the_project_keeps_its_section_library() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-sections", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-sections", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     let name = "example-sections.ohlsec";
@@ -706,7 +712,9 @@ fn the_project_keeps_its_section_library() {
 #[test]
 fn the_project_keeps_its_bolt_libraries() {
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-bolts", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-bolts", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     let bolts = dir
         .join("Structures")

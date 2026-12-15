@@ -1037,7 +1037,9 @@ mod tests {
         harness.run();
         harness.get_by_label("Wire tensions…").click();
         harness.run();
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-tensions", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-tensions", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("t.tension-rules.ohlr");
         {

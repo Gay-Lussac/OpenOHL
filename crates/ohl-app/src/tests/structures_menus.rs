@@ -19,7 +19,9 @@ fn an_empty_project_gets_its_first_alignment_and_a_view() {
         "no GPU"
     );
     let ex = root().join("examples/synthetic-line");
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-empty", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-empty", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();
@@ -665,7 +667,9 @@ fn a_wire_point_renamed_keeps_its_string() {
 #[test]
 fn a_new_project_starts_empty_and_takes_weather_cases() {
     use crate::tables::TableKind;
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-fresh-libs", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-fresh-libs", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("fresh.ohl");
     std::fs::remove_file(&path).ok();

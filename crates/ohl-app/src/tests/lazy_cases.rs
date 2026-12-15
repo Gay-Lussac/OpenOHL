@@ -447,8 +447,9 @@ fn the_export_writes_every_weather_case_with_its_wires() {
         "{note}"
     );
     // Sent directly, the export refuses rather than write an empty case.
-    let file =
-        std::env::temp_dir().join(format!("ohl-export-every-case-{}.csv", std::process::id()));
+    let file = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-export-every-case-{}.csv", std::process::id())),
+    );
     let _ = std::fs::remove_file(&file);
     let mut plugins = crate::plugins::Plugins::default();
     plugins.want_formats();

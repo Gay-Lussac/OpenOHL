@@ -99,6 +99,9 @@ pub mod positions;
 pub mod rules;
 pub mod safety_volume;
 pub mod strings;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 pub mod tension;
 pub mod unequal_wind;
 pub mod vegetation;

@@ -11,10 +11,14 @@
 
 mod common;
 use common::{ohl_in as ohl, root, text};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn a_branch_file_is_joined_with_one_shared_tower() {
-    let dir = std::env::temp_dir().join(format!("ohl-project-join-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-project-join-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let full =

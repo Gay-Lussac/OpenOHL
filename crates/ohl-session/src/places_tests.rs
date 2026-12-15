@@ -16,7 +16,9 @@ fn open(name: &str) -> Session {
     // Cells of 4 m: the line's structures in cells of their own, its spans
     // across several.
     crate::places::TEST_CELL.with(|c| c.set(4.0));
-    let dir = std::env::temp_dir().join(format!("ohl-places-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-places-{}-{name}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::open(&dir.join("p.ohl")).unwrap();

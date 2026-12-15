@@ -871,8 +871,9 @@ mod tests {
 
     #[test]
     fn clearance_limit_of_the_example_line() {
-        let out =
-            std::env::temp_dir().join(format!("ohl-thermal-limit-{}.csv", std::process::id()));
+        let out = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-thermal-limit-{}.csv", std::process::id())),
+        );
         let mut t = targets(Some(out.clone()));
         t.ambient_case = vec!["winter night".into()];
         clearance_limit(&limit_args(t)).unwrap();
@@ -903,7 +904,9 @@ mod tests {
     /// without any current, refused.
     #[test]
     fn clearance_check_at_a_current() {
-        let dir = std::env::temp_dir().join(format!("ohl-thermal-check-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-thermal-check-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("check.csv");
         let check = |current: Option<f64>, file: Option<PathBuf>| {
@@ -955,8 +958,9 @@ mod tests {
     fn a_surface_a_line_file_cannot_hold_is_reported() {
         // A ground rule naming a terrain surface, the line read from a line
         // file (no project, so no surfaces): refused, not passed.
-        let rules =
-            std::env::temp_dir().join(format!("ohl-thermal-surface-{}.ohlr", std::process::id()));
+        let rules = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-thermal-surface-{}.ohlr", std::process::id())),
+        );
         std::fs::write(
             &rules,
             "format = \"ohl-clearance-rules\"\nversion = 1\nname = \"t\"\n\n\
@@ -979,7 +983,9 @@ mod tests {
     #[test]
     fn ampacity_temperature_and_transient() {
         let ex = root().join("examples/synthetic-line");
-        let out = std::env::temp_dir().join(format!("ohl-thermal-amp-{}.csv", std::process::id()));
+        let out = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-thermal-amp-{}.csv", std::process::id())),
+        );
         let args = |max_temp, current, from_current| AmpacityArgs {
             library: Some(root().join("libraries/cables")),
             cable: "acsr-drake-26-7".into(),

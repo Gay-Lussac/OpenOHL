@@ -481,7 +481,9 @@ mod tests {
 
     #[test]
     fn classified_points_are_written_and_read_back() {
-        let dir = std::env::temp_dir().join(format!("ohl-classify-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-classify-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("c.laz");
         let pts = vec![

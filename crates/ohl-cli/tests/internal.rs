@@ -16,10 +16,14 @@ use std::process::Command;
 
 mod common;
 use common::example;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn ohl_internal_checks_the_structures_with_a_body() {
-    let dir = std::env::temp_dir().join(format!("ohl-internal-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-internal-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let rules = dir.join("internal.ohlr");
     std::fs::write(
@@ -136,7 +140,9 @@ fn ohl_internal_checks_the_structures_with_a_body() {
 /// electrified shape, the line-side horn 1.15 m from the tower-side one.
 #[test]
 fn ohl_internal_reports_the_volumes_on_the_strings() {
-    let dir = std::env::temp_dir().join(format!("ohl-internal-shapes-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-internal-shapes-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let mut line: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(example("synthetic-line-typed.ohl.json")).unwrap(),

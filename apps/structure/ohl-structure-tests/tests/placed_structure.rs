@@ -19,6 +19,8 @@ use ohl_structure_loads::{
     line_values_path, overrides_path,
 };
 use ohl_structures::{LibraryItem, StructureLibrary, StructureType};
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn ex() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/synthetic-line")
@@ -77,7 +79,9 @@ fn the_line_values_file_gives_the_same_table() {
     assert_eq!(others, ["T4"]);
     assert_eq!(placed.others[0].values, line_values(&loads, &line, "T4"));
 
-    let dir = std::env::temp_dir().join(format!("ohl-placed-values-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-placed-values-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("type-02.ohls");
     let at = line_values_path(&file, "T2");

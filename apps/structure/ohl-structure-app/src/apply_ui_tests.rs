@@ -22,7 +22,9 @@ use crate::tests::harness;
 /// sections beside it.
 fn open(tag: &str) -> (Harness<'static, StructureApp>, std::path::PathBuf) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let dir = std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     let sections = root.join("libraries/sections/example-sections.ohlsec");
     std::fs::copy(&sections, dir.join("Sections/example-sections.ohlsec")).unwrap();

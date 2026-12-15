@@ -125,7 +125,9 @@ mod tests {
 
     #[test]
     fn every_edit_re_solves_only_what_it_touched() {
-        let dir = std::env::temp_dir().join(format!("ohl-live-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-live-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("p.ohl");
         std::fs::remove_file(&path).ok();

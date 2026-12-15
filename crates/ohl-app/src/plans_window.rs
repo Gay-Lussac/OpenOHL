@@ -906,7 +906,9 @@ mod tests {
     fn the_plans_are_written() {
         let model = crate::tests::synthetic();
         let w = crate::drawings::DrawingsWindow::default();
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-plans", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-plans", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         for kind in [PlanKind::Route, PlanKind::Situation, PlanKind::Phase] {
             let req = PlansWindow::of(kind).request();
@@ -982,7 +984,9 @@ mod tests {
     #[test]
     fn a_plan_takes_the_name_given() {
         let model = crate::tests::synthetic();
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-named", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-named", std::process::id())),
+        );
         let names = |name: &str, kind: PlanKind| -> Vec<String> {
             let _ = std::fs::remove_dir_all(&dir);
             let mut w = crate::drawings::DrawingsWindow {
@@ -1031,7 +1035,9 @@ mod tests {
             formats: vec![ohl_drawing::export::Format::Svg],
             ..Default::default()
         };
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-phase-groups", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-phase-groups", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let mut win = PlansWindow::of(PlanKind::Phase);
         win.groups = vec![PhaseGroup {
@@ -1169,7 +1175,9 @@ mod tests {
              [[drawing]]\nkind = \"phase\"\npage = \"A3\"\n",
         )
         .unwrap();
-        let dir = std::env::temp_dir().join(format!("ohl-app-{}-plan-set", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-{}-plan-set", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         let jobs = crate::drawings::plan_set_inputs(
             &model,

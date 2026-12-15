@@ -18,6 +18,8 @@
 
 mod common;
 use common::{ohl_in as ohl, root, text};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 #[test]
 fn a_branch_is_imported_into_its_main_line() {
@@ -33,7 +35,9 @@ fn a_branch_is_imported_into_its_main_line() {
         eprintln!("skipping: project-bundle plugin not built");
         return;
     }
-    let dir = std::env::temp_dir().join(format!("ohl-import-into-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-import-into-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let full =
@@ -252,7 +256,9 @@ fn a_variant_replaces_its_stretch() {
         eprintln!("skipping: project-bundle plugin not built");
         return;
     }
-    let dir = std::env::temp_dir().join(format!("ohl-import-variant-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-import-variant-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let x = |k: f64| 300.0 * (k - 1.0);

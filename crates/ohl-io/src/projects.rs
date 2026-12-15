@@ -803,7 +803,9 @@ mod tests {
     }
 
     fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("ohl-io-libs-{name}-{}", std::process::id()));
+        let d = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-io-libs-{name}-{}", std::process::id())),
+        );
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

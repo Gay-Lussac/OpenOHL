@@ -134,7 +134,9 @@ mod tests {
     /// HTML first); none declared: no button.
     #[test]
     fn the_button_opens_the_declared_page() {
-        let root = std::env::temp_dir().join(format!("ohl-app-plugin-help-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-plugin-help-{}", std::process::id())),
+        );
         let dir = root.join("p");
         std::fs::create_dir_all(dir.join("docs")).unwrap();
         std::fs::write(
@@ -180,8 +182,9 @@ mod tests {
     /// then the other pages; a click on *Home* opens the overview.
     #[test]
     fn the_manager_help_menu_starts_with_home() {
-        let root =
-            std::env::temp_dir().join(format!("ohl-app-plugin-help-menu-{}", std::process::id()));
+        let root = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-app-plugin-help-menu-{}", std::process::id())),
+        );
         let dir = root.join("p");
         std::fs::create_dir_all(dir.join("docs")).unwrap();
         std::fs::write(

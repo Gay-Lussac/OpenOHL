@@ -187,7 +187,9 @@ fn example_cloud(name: &str) -> model::Model {
 /// The double circuit of the electrical examples (copied to a folder of
 /// its own: a field plan may be written beside it).
 fn double_circuit(name: &str) -> model::Model {
-    let dir = std::env::temp_dir().join(format!("ohl-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-{name}-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let ex = root().join("examples/electrical");

@@ -53,6 +53,9 @@ mod structure_app_run;
 mod structure_fe;
 mod surface;
 mod synth_run;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 mod tensions_run;
 mod thermal_run;
 mod versions;

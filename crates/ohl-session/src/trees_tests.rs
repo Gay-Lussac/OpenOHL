@@ -38,7 +38,9 @@ fn note(id: &str, x: f64) -> Command {
 /// The example line with `notes` notes (so that the trie has levels), its
 /// first revision; `split`: split trees.
 fn project(name: &str, split: bool, notes: usize) -> Session {
-    let dir = std::env::temp_dir().join(format!("ohl-trees-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-trees-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohl");
     std::fs::remove_file(&path).ok();

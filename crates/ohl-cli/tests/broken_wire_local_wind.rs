@@ -12,9 +12,13 @@ use std::path::PathBuf;
 
 mod common;
 use common::{example, ohl_status as ohl};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("ohl-cli-{name}-{}", std::process::id()));
+    let d = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-{name}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&d).ok();
     std::fs::create_dir_all(&d).unwrap();
     d

@@ -267,8 +267,9 @@ mod tests {
         let mut app = StructureApp::new(None);
         app.open(&file);
         assert!(app.file.is_some(), "{:?}", app.open_error);
-        let dir =
-            std::env::temp_dir().join(format!("ohl-structure-export-app-{}", std::process::id()));
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-structure-export-app-{}", std::process::id())),
+        );
         std::fs::create_dir_all(&dir).unwrap();
         for f in Format::ALL {
             let out = match f.extension() {

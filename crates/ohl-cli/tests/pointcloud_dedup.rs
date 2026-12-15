@@ -14,6 +14,8 @@ use ohl_lidar::LidarPoint;
 
 mod common;
 use common::{example, ohl, ok};
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 const X0: f64 = 2_600_100.0;
 const Y0: f64 = 1_200_100.0;
@@ -34,7 +36,9 @@ fn point(x: f64, y: f64, z: f64, class: u8, intensity: u16) -> LidarPoint {
 /// apart) and, imported after, 2 exact copies (class 2), a class-5 copy
 /// of a class-2 point and a point 3 mm from another.
 fn project(name: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ohl-cli-dedup-{name}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-cli-dedup-{name}-{}", std::process::id())),
+    );
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("p.ohl");

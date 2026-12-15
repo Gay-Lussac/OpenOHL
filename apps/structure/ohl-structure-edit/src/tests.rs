@@ -167,7 +167,9 @@ fn insulators_are_made_from_the_library_saved_and_deleted() {
         "{v:?}"
     );
     // From the library: a strain assembly, level (ahead).
-    let lib_dir = std::env::temp_dir().join(format!("ohl-edit-ins-{}", std::process::id()));
+    let lib_dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-edit-ins-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&lib_dir).unwrap();
     std::fs::write(
         lib_dir.join("D.ohli"),
@@ -873,7 +875,9 @@ fn every_change_is_a_new_revision() {
 /// not saved.
 #[test]
 fn saved_and_saved_as() {
-    let dir = std::env::temp_dir().join(format!("ohl-edit-save-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-edit-save-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.ohls");
     std::fs::write(&path, PYLON).unwrap();

@@ -4135,3 +4135,6 @@ mod reference_each_tests;
 mod reference_tests;
 #[cfg(test)]
 mod span_tests;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;

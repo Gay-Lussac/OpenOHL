@@ -83,7 +83,9 @@ points = ["A1"]
 "#;
 
 fn written(name: &str, text: &str, tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-{tag}-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let to = dir.join(name);
     std::fs::write(&to, text).unwrap();

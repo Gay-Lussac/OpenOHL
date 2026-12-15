@@ -175,7 +175,9 @@ fn a_local_wind_below_one_is_said_in_the_checks() {
         .with_size(egui::vec2(1400.0, 1200.0))
         .build_eframe(|_| App::with_model(m, None));
     h.run();
-    let dir = std::env::temp_dir().join(format!("ohl-app-{}-low-wind", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-app-{}-low-wind", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     // Runs both checks; their notes.
     let run = |h: &mut Harness<'_, App>| -> [Vec<String>; 2] {

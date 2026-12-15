@@ -14,6 +14,8 @@ use std::process::{Command, Output};
 
 mod common;
 use common::root;
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 fn ex() -> PathBuf {
     root().join("examples/synthetic-line")
@@ -53,7 +55,9 @@ fn rows(text: &str) -> Vec<String> {
 
 #[test]
 fn solved_saved_used_ignored_and_stale() {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-reference-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-reference-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let saved = dir.join("with-reference.ohl.json");
     let solve = Command::new(env!("CARGO_BIN_EXE_ohl"))
@@ -124,7 +128,9 @@ fn solved_saved_used_ignored_and_stale() {
 /// state is current (its conditions formed from the line as solved).
 #[test]
 fn each_sections_own_case_solved_and_kept_in_a_project() {
-    let dir = std::env::temp_dir().join(format!("ohl-each-section-keep-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-each-section-keep-{}", std::process::id())),
+    );
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // The example line with its sections' own conditions.
@@ -229,7 +235,9 @@ fn each_sections_own_case_solved_and_kept_in_a_project() {
 /// rows).
 #[test]
 fn foot_movements_set_listed_and_used() {
-    let dir = std::env::temp_dir().join(format!("ohl-foot-movements-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-foot-movements-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let line = ex().join("synthetic-line-typed.ohl.json");
     let saved = dir.join("with-feet.ohl.json");

@@ -16,6 +16,8 @@ use ohl_structure_link::{RunInput, SectionAreas, StructureRun, analyse_structure
 use ohl_structure_loads::{LineValues, PlacedValues, StructureLoadCases, evaluate_with_areas};
 use ohl_structures::{LegChoice, LibraryItem, StructureType};
 use ohl_structures_fe::default_budget;
+#[path = "../../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 
 /// The type's head: a point at the top, a pull across, a set of leg
 /// extensions.
@@ -200,7 +202,9 @@ fn the_run_models_the_legs_chosen() {
 
 #[test]
 fn a_separate_model_file_says_the_legs_are_left_out() {
-    let dir = std::env::temp_dir().join(format!("ohl-structure-legs-{}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-structure-legs-{}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("portal.ohlfe"),

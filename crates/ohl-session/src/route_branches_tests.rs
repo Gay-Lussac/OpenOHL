@@ -10,7 +10,9 @@ use crate::versions::{Choices, MAIN};
 use std::path::PathBuf;
 
 fn dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("ohl-rbranch-{}-{name}", std::process::id()));
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-rbranch-{}-{name}", std::process::id())),
+    );
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

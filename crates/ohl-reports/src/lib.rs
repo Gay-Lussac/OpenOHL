@@ -39,6 +39,9 @@ pub mod heights;
 pub mod internal;
 pub mod sheet_tables;
 pub mod summary;
+#[cfg(test)]
+#[path = "../../../tools/test_temp_dirs.rs"]
+mod temp_dirs;
 pub mod wire_clearances;
 
 pub use ohl_construction::chart::Run;
