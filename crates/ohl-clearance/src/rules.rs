@@ -1668,7 +1668,8 @@ impl RawVegetation {
 /// check that leaves out the wires of a circuit it does not know is not
 /// on the safe side, so it is refused, as `--circuits` refuses an
 /// unknown one). The list names circuits by name: an id is refused too,
-/// with its circuit's name.
+/// with its circuit's name. The first 20 of each are listed, the others
+/// counted (as [`routes_known`]).
 pub fn circuits_known(line: &ohl_line::Line, given: &[String]) -> Result<(), String> {
     let mut names: Vec<&str> = line
         .circuits
@@ -1690,24 +1691,18 @@ pub fn circuits_known(line: &ohl_line::Line, given: &[String]) -> Result<(), Str
     if unknown.is_empty() {
         return Ok(());
     }
+    let names: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
     Err(format!(
         "[check] circuits: no circuit named {} on the line (their wires would not be \
          checked); the line's circuits: {}",
-        unknown.join(", "),
-        if names.is_empty() {
-            "none".to_owned()
-        } else {
-            names
-                .iter()
-                .map(|n| format!("\"{n}\""))
-                .collect::<Vec<_>>()
-                .join(", ")
-        }
+        listed(&unknown),
+        listed(&names)
     ))
 }
 
 /// At most this many ids are listed in a refusal of unknown ids
-/// ([`routes_known`], [`sections_known`]); the others are counted.
+/// ([`circuits_known`], [`routes_known`], [`sections_known`]); the
+/// others are counted.
 const IDS_LISTED: usize = 20;
 
 /// `items` quoted and joined, the first [`IDS_LISTED`] only, then how
@@ -2941,6 +2936,25 @@ mod tests {
                 && e.contains("\"Branch\", \"Example 1\", \"Spare\""),
             "{e}"
         );
+        // Many: the first 20 of each list, the others counted.
+        let many: Vec<String> = (1..=25).map(|k| format!("X{k:02}")).collect();
+        let e = circuits_known(&line, &many).unwrap_err();
+        assert!(
+            e.contains("\"X20\" and 5 more on the line") && !e.contains("\"X21\""),
+            "{e}"
+        );
+        line.circuits = (1..=22)
+            .map(|k| ohl_line::circuits::Circuit {
+                id: format!("C{k}"),
+                name: format!("N{k:02}"),
+                ..Default::default()
+            })
+            .collect();
+        for s in &mut line.sections {
+            s.circuit_name.clear();
+        }
+        let e = circuits_known(&line, &["Q".to_owned()]).unwrap_err();
+        assert!(e.ends_with("\"N19\", \"N20\" and 2 more"), "{e}");
     }
 
     /// The routes, alignments and sections of `[check]` (2026-12-15): an
