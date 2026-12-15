@@ -45,7 +45,7 @@ fn alignment_views_are_made_once_per_line_version() {
 /// [`crate::selection::string_pieces`] as it was made until 2026-11-10.
 fn string_pieces_before(model: &model::Model, case: usize) -> crate::selection::StringPieces {
     let mut out = crate::selection::StringPieces::new();
-    for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
+    for solved in model.cases.get(case).into_iter() {
         for shape in &solved.shapes {
             let Some(sec) = model.line.sections.iter().find(|s| s.id == shape.section) else {
                 continue;
@@ -127,15 +127,14 @@ fn shapes_shown_before(m: &model::Model, case: usize) -> Vec<&ohl_line::solve::S
             m.section_cases(&s.id, case)
                 .into_iter()
                 .filter_map(|k| m.solved(k))
-                .flat_map(|c| c.drawn())
                 .filter_map(|c| c.shapes.iter().find(|x| x.section == s.id))
                 .collect::<Vec<_>>()
         })
         .collect()
 }
 
-/// The shapes shown (each section in each of its display cases, both
-/// wind sides) are the same shapes in the same order as before: the
+/// The shapes shown (each section in each of its display cases, each
+/// as it is given) are the same shapes in the same order as before: the
 /// cases shown for the line, a section's own, a case with a section not
 /// solved, a case out of range.
 #[test]

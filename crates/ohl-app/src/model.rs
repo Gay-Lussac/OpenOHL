@@ -340,13 +340,6 @@ impl Solved {
                 || shown_side(&self.case) == ohl_weather::WindSide::Right)
     }
 
-    /// The solution drawn: this one, the case as it is given (one since
-    /// 2026-12-15, when the display's mirror went; the views go through
-    /// it as they went through both sides).
-    pub fn drawn(&self) -> impl Iterator<Item = &Solved> {
-        std::iter::once(self)
-    }
-
     /// Solves `line` in `case`.
     pub fn new(line: &Line, library: &ohl_cables::Library, case: WeatherCase) -> Self {
         let live = ohl_line::incremental::SolvedLine::solve(line, library, &case);
@@ -2491,14 +2484,14 @@ impl Model {
             .find(|j| j.jumper == id)
     }
 
-    /// Section `section` not solved in weather case `k` (the case's
-    /// only side, `side` 0), drawn where it was: its
+    /// Section `section` not solved in weather case `k`, drawn where it
+    /// was: its
     /// spans' points, where they come from, why it did not solve. The
     /// shape is its last solved one in this case ([`Solved::last_solved`]),
     /// else its shape in another weather case solved, else the straight
     /// chords between its wire points. None: solved (or not a section).
-    pub fn unsolved_drawn(&self, section: &str, k: usize, side: usize) -> Option<UnsolvedDrawn> {
-        let solved = self.solved(k)?.drawn().nth(side)?;
+    pub fn unsolved_drawn(&self, section: &str, k: usize) -> Option<UnsolvedDrawn> {
+        let solved = self.solved(k)?;
         let reason = solved
             .unsolved
             .iter()
@@ -2564,13 +2557,13 @@ impl Model {
 
     /// [`Model::shapes_shown`] without copying them (drawn every frame).
     pub fn shapes_shown_ref(&self, case: usize) -> Vec<&SectionShape> {
-        // The shapes of each case drawn (each of its wind sides) by
-        // section, found once: looking through a case's shapes for every
-        // section took the square of their number (2026-11-10). The
-        // first of a section's, as a search from the front finds it.
+        // The shapes of each case drawn by section, found once: looking
+        // through a case's shapes for every section took the square of
+        // their number (2026-11-10). The first of a section's, as a
+        // search from the front finds it.
         let mut by_case: std::collections::HashMap<
             usize,
-            Vec<std::collections::HashMap<&str, &SectionShape>>,
+            std::collections::HashMap<&str, &SectionShape>,
         > = std::collections::HashMap::new();
         let mut out = Vec::new();
         for s in &self.line.sections {
@@ -2578,18 +2571,14 @@ impl Model {
                 let Some(c) = self.solved(k) else {
                     continue;
                 };
-                let sides = by_case.entry(k).or_insert_with(|| {
-                    c.drawn()
-                        .map(|side| {
-                            let mut shapes = std::collections::HashMap::new();
-                            for x in &side.shapes {
-                                shapes.entry(x.section.as_str()).or_insert(x);
-                            }
-                            shapes
-                        })
-                        .collect()
+                let shapes = by_case.entry(k).or_insert_with(|| {
+                    let mut shapes = std::collections::HashMap::new();
+                    for x in &c.shapes {
+                        shapes.entry(x.section.as_str()).or_insert(x);
+                    }
+                    shapes
                 });
-                out.extend(sides.iter().filter_map(|m| m.get(s.id.as_str()).copied()));
+                out.extend(shapes.get(s.id.as_str()).copied());
             }
         }
         out
@@ -2602,13 +2591,8 @@ impl Model {
         let mut out = Vec::new();
         for s in &self.line.sections {
             for k in self.section_cases(&s.id, case) {
-                let Some(c) = self.solved(k) else {
-                    continue;
-                };
-                for side in 0..c.drawn().count() {
-                    if let Some(d) = self.unsolved_drawn(&s.id, k, side) {
-                        out.push((s.id.clone(), k, d));
-                    }
+                if let Some(d) = self.unsolved_drawn(&s.id, k) {
+                    out.push((s.id.clone(), k, d));
                 }
             }
         }

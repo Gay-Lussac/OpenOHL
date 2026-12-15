@@ -114,7 +114,6 @@ fn several_weather_cases_are_shown_for_the_whole_line() {
     // only, its strings swung one way; the left is a case of its own.
     assert!(strings_of(&r.model) > 0);
     let solved = &r.model.cases[wind];
-    assert_eq!(solved.drawn().count(), 1);
     assert_eq!(solved.case.wind_from, ohl_weather::WindSide::Right);
     let mirror = &crate::model::Solved::new(
         &r.model.line,
@@ -215,7 +214,6 @@ fn an_own_direction_is_never_turned_by_the_display() {
     assert_eq!(s.case.wind_direction, left.wind_direction);
     assert_eq!(s.shapes, from_left, "the old left, bit for bit");
     assert!(s.solved_as_shown());
-    assert_eq!(s.drawn().count(), 1, "as it is given only");
     assert_eq!(shown_side(&s.case), WindSide::Right, "as it is");
     assert_eq!(shown_name(&s.case), "storm — from the left (270°)");
     let mirror = &Solved::new(&m.line, &m.library, crate::model::mirror_case(&s.case));
@@ -318,7 +316,6 @@ fn each_case_is_drawn_once_as_given() {
     for k in [calm, right, left, ahead, gust, plain] {
         show(&mut m, vec![k]);
         let name = m.cases[k].case.name.clone();
-        assert_eq!(m.cases[k].drawn().count(), 1, "{name}");
         assert_eq!(m.shapes_shown(k).len(), n, "{name}");
         let one = Solved::new(&m.line, &m.library, m.cases[k].case.clone());
         assert_eq!(m.cases[k].shapes, one.shapes, "{name}: one solve");

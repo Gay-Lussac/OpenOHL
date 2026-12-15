@@ -564,7 +564,6 @@ pub fn structures(
             .section_cases(&sec.id, case)
             .into_iter()
             .filter_map(|k| model.solved(k))
-            .flat_map(|c| c.drawn())
             .collect();
         let mut shapes = Vec::new();
         for c in drawn {
@@ -598,12 +597,7 @@ pub fn structures(
     }
     // Strings holding jumpers' support clamps: to the solved clamps, in
     // the cases the jumpers are drawn in.
-    for c in model
-        .shown(case)
-        .into_iter()
-        .filter_map(|k| cases.get(k))
-        .flat_map(|c| c.drawn())
-    {
+    for c in model.shown(case).into_iter().filter_map(|k| cases.get(k)) {
         for s in c.jumpers.iter().flat_map(|j| &j.supports) {
             let Some(st) = line.structure(&s.structure) else {
                 continue;
@@ -841,12 +835,7 @@ fn wires_in(
     // for them; [`Model::solved`]).
     let own = (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
     // Each case drawn as it is given (2026-12-15).
-    for (k, side, solved) in cases
-        .iter()
-        .enumerate()
-        .chain(own)
-        .flat_map(|(k, c)| c.drawn().enumerate().map(move |(side, d)| (k, side, d)))
-    {
+    for (k, solved) in cases.iter().enumerate().chain(own) {
         let this_case = shown == model.shown(case).contains(&k);
         // Sections not solved in this case (the working line): dashed red
         // where they were last solved (else another case's shape, else
@@ -856,7 +845,7 @@ fn wires_in(
                 if shown != model.section_cases(id, case).contains(&k) {
                     continue;
                 }
-                let Some(drawn) = model.unsolved_drawn(id, k, side) else {
+                let Some(drawn) = model.unsolved_drawn(id, k) else {
                     continue;
                 };
                 let col = rgba(UNSOLVED_COLOR, alpha);
@@ -1082,8 +1071,8 @@ pub const UNSOLVED_DASHES: [f64; 2] = [3.0, 2.0];
 /// orange).
 const BALL_COLOR: [u8; 3] = [240, 110, 30];
 
-/// Every solved copy of section `section` drawn (its weather cases, both
-/// wind sides), with its case.
+/// Every solved copy of section `section` drawn (its weather cases), with
+/// its case.
 fn drawn_copies<'a>(
     model: &'a Model,
     section: &str,
@@ -1093,7 +1082,6 @@ fn drawn_copies<'a>(
         .section_cases(section, case)
         .into_iter()
         .filter_map(|k| model.solved(k).map(|c| (k, c)))
-        .flat_map(|(k, c)| c.drawn().map(move |d| (k, d)))
         .collect()
 }
 
@@ -1888,43 +1876,40 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                             .filter(|k| cases.contains(k))
                             .unwrap_or(cases[0]);
                         for k in cases {
-                            let Some(c) = model.solved(k) else {
+                            let Some(solved) = model.solved(k) else {
                                 continue;
                             };
-                            for (side, solved) in c.drawn().enumerate() {
-                                let Some(sp) = solved
-                                    .shapes
-                                    .iter()
-                                    .find(|x| x.section == *section)
-                                    .and_then(|x| x.spans.get(*span))
-                                else {
-                                    // Not solved in this case: its copy drawn
-                                    // dashed in its place, highlighted too.
-                                    if let Some(points) = model
-                                        .unsolved_drawn(section, k, side)
-                                        .and_then(|d| d.spans.get(*span).cloned())
-                                        .filter(|p| p.len() > 1)
-                                    {
-                                        let main = k == strong && side == 0;
-                                        s.polyline(&points, hi, if main { 5.0 } else { 2.5 });
-                                    }
-                                    continue;
-                                };
-                                let lines =
-                                    match solved.bundles.spans.get(&(section.clone(), *span)) {
-                                        Some(l) => l.clone(),
-                                        None => vec![sp.points.clone()],
-                                    };
-                                let main = k == strong && side == 0;
-                                let width = match (main, lines.len() > 1) {
-                                    (true, true) => 3.0,
-                                    (true, false) => 5.0,
-                                    (false, true) => 1.5,
-                                    (false, false) => 2.5,
-                                };
-                                for l in &lines {
-                                    s.polyline(l, hi, width);
+                            let Some(sp) = solved
+                                .shapes
+                                .iter()
+                                .find(|x| x.section == *section)
+                                .and_then(|x| x.spans.get(*span))
+                            else {
+                                // Not solved in this case: its copy drawn
+                                // dashed in its place, highlighted too.
+                                if let Some(points) = model
+                                    .unsolved_drawn(section, k)
+                                    .and_then(|d| d.spans.get(*span).cloned())
+                                    .filter(|p| p.len() > 1)
+                                {
+                                    let main = k == strong;
+                                    s.polyline(&points, hi, if main { 5.0 } else { 2.5 });
                                 }
+                                continue;
+                            };
+                            let lines = match solved.bundles.spans.get(&(section.clone(), *span)) {
+                                Some(l) => l.clone(),
+                                None => vec![sp.points.clone()],
+                            };
+                            let main = k == strong;
+                            let width = match (main, lines.len() > 1) {
+                                (true, true) => 3.0,
+                                (true, false) => 5.0,
+                                (false, true) => 1.5,
+                                (false, false) => 2.5,
+                            };
+                            for l in &lines {
+                                s.polyline(l, hi, width);
                             }
                         }
                     }
@@ -1935,16 +1920,14 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                             .filter(|k| cases.contains(k))
                             .unwrap_or(case);
                         for k in cases {
-                            let Some(c) = model.solved(k) else {
+                            let Some(solved) = model.solved(k) else {
                                 continue;
                             };
-                            for (side, solved) in c.drawn().enumerate() {
-                                if let Some(j) = solved.jumpers.iter().find(|x| &x.jumper == id) {
-                                    let (_, lines) = jumper_lines(line, j, &solved.bundles);
-                                    let width = if k == strong && side == 0 { 3.0 } else { 1.5 };
-                                    for l in &lines {
-                                        s.polyline(l, hi, width);
-                                    }
+                            if let Some(j) = solved.jumpers.iter().find(|x| &x.jumper == id) {
+                                let (_, lines) = jumper_lines(line, j, &solved.bundles);
+                                let width = if k == strong { 3.0 } else { 1.5 };
+                                for l in &lines {
+                                    s.polyline(l, hi, width);
                                 }
                             }
                         }
@@ -2105,21 +2088,17 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         // Every case drawn.
                         let strong = model.selection_case.unwrap_or(case);
                         for k in crate::selection::drawn_cases(model, case) {
-                            let Some(c) = model.solved(k) else {
+                            let Some(solved) = model.solved(k) else {
                                 continue;
                             };
-                            for solved in c.drawn() {
-                                if let Some(p) = solved
-                                    .jumpers
-                                    .iter()
-                                    .find(|j| &j.jumper == jumper)
-                                    .and_then(|j| {
-                                        j.point_positions.iter().find(|(l, _)| l == label)
-                                    })
-                                    .map(|(_, p)| *p)
-                                {
-                                    s.point(p, hi, if k == strong { 12.0 } else { 8.0 });
-                                }
+                            if let Some(p) = solved
+                                .jumpers
+                                .iter()
+                                .find(|j| &j.jumper == jumper)
+                                .and_then(|j| j.point_positions.iter().find(|(l, _)| l == label))
+                                .map(|(_, p)| *p)
+                            {
+                                s.point(p, hi, if k == strong { 12.0 } else { 8.0 });
                             }
                         }
                     }

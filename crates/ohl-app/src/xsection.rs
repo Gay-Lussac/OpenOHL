@@ -308,61 +308,57 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
         let color = crate::scene::rgb(&line.section_color(sec));
         let label = wire_label(sec);
         for k in model.section_cases(&sec.id, case) {
-            let Some(c) = model.solved(k) else {
+            let Some(solved) = model.solved(k) else {
                 continue;
             };
-            for solved in c.drawn() {
-                let Some(shape) = solved.shapes.iter().find(|x| x.section == sec.id) else {
-                    continue;
-                };
-                for (p, states) in sec.points.iter().zip(&shape.strings) {
-                    for x in states {
-                        strings
-                            .entry(p.structure.as_str())
-                            .or_default()
-                            .push([x.top, x.bottom]);
-                    }
-                }
-                for (span, s) in shape.spans.iter().enumerate() {
-                    let crossings = crossings(plane, &s.points, width);
-                    let curve = clip(plane, &s.points, depth, width);
-                    if crossings.is_empty() && curve.is_empty() {
-                        continue;
-                    }
-                    out.wires.push(WireCut {
-                        select: Selection::Span {
-                            section: sec.id.clone(),
-                            span,
-                        },
-                        label: label.clone(),
-                        color,
-                        crossings,
-                        curve,
-                    });
+            let Some(shape) = solved.shapes.iter().find(|x| x.section == sec.id) else {
+                continue;
+            };
+            for (p, states) in sec.points.iter().zip(&shape.strings) {
+                for x in states {
+                    strings
+                        .entry(p.structure.as_str())
+                        .or_default()
+                        .push([x.top, x.bottom]);
                 }
             }
-        }
-    }
-    for k in model.shown(case) {
-        let Some(c) = model.cases.get(k) else {
-            continue;
-        };
-        for solved in c.drawn() {
-            for j in &solved.jumpers {
-                let crossings = crossings(plane, &j.points, width);
-                let curve = clip(plane, &j.points, depth, width);
+            for (span, s) in shape.spans.iter().enumerate() {
+                let crossings = crossings(plane, &s.points, width);
+                let curve = clip(plane, &s.points, depth, width);
                 if crossings.is_empty() && curve.is_empty() {
                     continue;
                 }
-                let (color, _) = crate::scene::jumper_lines(line, j, &solved.bundles);
                 out.wires.push(WireCut {
-                    select: Selection::Jumper(j.jumper.clone()),
-                    label: format!("jumper {}", j.jumper),
+                    select: Selection::Span {
+                        section: sec.id.clone(),
+                        span,
+                    },
+                    label: label.clone(),
                     color,
                     crossings,
                     curve,
                 });
             }
+        }
+    }
+    for k in model.shown(case) {
+        let Some(solved) = model.cases.get(k) else {
+            continue;
+        };
+        for j in &solved.jumpers {
+            let crossings = crossings(plane, &j.points, width);
+            let curve = clip(plane, &j.points, depth, width);
+            if crossings.is_empty() && curve.is_empty() {
+                continue;
+            }
+            let (color, _) = crate::scene::jumper_lines(line, j, &solved.bundles);
+            out.wires.push(WireCut {
+                select: Selection::Jumper(j.jumper.clone()),
+                label: format!("jumper {}", j.jumper),
+                color,
+                crossings,
+                curve,
+            });
         }
     }
     let near = |p: [f64; 3], margin: f64| {

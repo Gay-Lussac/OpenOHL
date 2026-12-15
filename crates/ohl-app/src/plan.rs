@@ -886,7 +886,7 @@ impl PlanView {
         let line = &model.line;
         let cull = Cull::new(rect, c, scale, 20.0);
         let styles = self.styles.get(model, line, model.section_display.coloring);
-        for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
+        for solved in model.cases.get(case).into_iter() {
             for j in &solved.jumpers {
                 if !cull.sees(&j.points) {
                     continue;
@@ -1274,12 +1274,7 @@ fn paint_other_lines(painter: &egui::Painter, fr: &Frame<'_>) {
         let d = &other.differs;
         // As the working line: each section in its display cases,
         // jumpers in the cases shown.
-        for (k, solved) in other
-            .cases
-            .iter()
-            .enumerate()
-            .flat_map(|(k, c)| c.drawn().map(move |d| (k, d)))
-        {
+        for (k, solved) in other.cases.iter().enumerate() {
             for shape in &solved.shapes {
                 if !cases_of
                     .entry(shape.section.as_str())

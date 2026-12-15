@@ -123,9 +123,7 @@ fn a_case_from_270_alone_draws_only_270() {
     assert_eq!(shapes, alone(&m.line, &m, &m.cases[LEFT].case));
     let right = alone(&m.line, &m, &m.cases[RIGHT].case);
     assert_ne!(shapes, right, "not the 90° side");
-    assert_eq!(m.cases[LEFT].drawn().count(), 1);
     let o = &m.other_lines[0];
-    assert_eq!(o.cases[LEFT].drawn().count(), 1);
     assert_eq!(
         o.cases[LEFT].shapes,
         alone(&o.line, &m, &m.cases[LEFT].case)
@@ -152,7 +150,6 @@ fn the_90_and_270_copies_together_draw_each_once() {
     }
     let o = &m.other_lines[0];
     for k in [RIGHT, LEFT] {
-        assert_eq!(o.cases[k].drawn().count(), 1);
         assert_eq!(o.cases[k].shapes, alone(&o.line, &m, &m.cases[k].case));
     }
     m.other_lines_whole = true;
@@ -181,7 +178,6 @@ fn an_angled_case_draws_only_its_angle() {
     assert_eq!(shapes, alone(&m.line, &m, &m.cases[GUST].case));
     let mirror = crate::model::mirror_case(&m.cases[GUST].case);
     assert_ne!(shapes, alone(&m.line, &m, &mirror), "not its mirror");
-    assert_eq!(m.other_lines[0].cases[GUST].drawn().count(), 1);
     for k in [AHEAD, CALM] {
         show(&mut m, &[k]);
         assert_eq!(drawn(&m).len(), m.line.sections.len());
@@ -211,7 +207,6 @@ fn an_old_project_opens_with_its_lines_shown_unchanged() {
     show(&mut m, &[everyday]);
     let o = &m.other_lines[0];
     let c = &o.cases[everyday];
-    assert_eq!(c.drawn().count(), 1);
     let full = Solved::new(&o.line, &m.library, m.cases[everyday].case.clone());
     assert_eq!(c.shapes, full.shapes);
     show(&mut m, &[wind]);
@@ -223,7 +218,6 @@ fn an_old_project_opens_with_its_lines_shown_unchanged() {
     let o = &m.other_lines[0];
     let c = &o.cases[wind];
     assert_eq!(c.case.wind_from, ohl_weather::WindSide::Right);
-    assert_eq!(c.drawn().count(), 1);
     assert_eq!(c.shapes, alone(&o.line, &m, &c.case));
 }
 
@@ -239,7 +233,6 @@ fn the_checks_keep_both_sides() {
         .iter()
         .position(|c| c.case.name == "high wind")
         .unwrap();
-    assert_eq!(m.cases[k].drawn().count(), 1);
     let cases = vec![m.cases[k].case.clone()];
     let options = PositionOptions {
         swing_arc: true,

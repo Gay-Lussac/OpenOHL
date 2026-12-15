@@ -827,7 +827,7 @@ pub const PLAN_SUBMISSION_LEVEL: f64 = 0.5;
 ///    wires (earth wires count: an earth wire is a wire connected to the
 ///    earth, LeV Annex 1, 5);
 /// 3. each section's sag in a case: the largest vertical distance below
-///    the chord of its spans, both wind sides drawn;
+///    the chord of its spans, in the case as it is drawn;
 /// 4. a section that is a top wire of a span and the lowest of none is
 ///    drawn in the case of its least sag; every other (the lowest wires,
 ///    those between, a wire alone in its span) in the case of its largest
@@ -878,8 +878,10 @@ pub fn plan_submission(model: &Model) -> PlanSubmission {
     // Each section's sag in each case: its spans' largest.
     let sag = |sec: &str, k: usize| -> Option<f64> {
         model.cases[k]
-            .drawn()
-            .filter_map(|c| c.shapes.iter().find(|x| x.section == sec))
+            .shapes
+            .iter()
+            .find(|x| x.section == sec)
+            .into_iter()
             .flat_map(|x| x.spans.iter().map(|s| s.sag))
             .fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v))))
     };
@@ -1328,11 +1330,7 @@ impl Input {
                         if !names.contains(&c.case.name) {
                             names.push(c.case.name.clone());
                         }
-                        shapes.extend(
-                            c.drawn()
-                                .filter_map(|x| x.shapes.iter().find(|y| y.section == s.section))
-                                .cloned(),
-                        );
+                        shapes.extend(c.shapes.iter().find(|y| y.section == s.section).cloned());
                     }
                     _ => {
                         let n = &model.cases[case].case.name;
@@ -1348,8 +1346,9 @@ impl Input {
                 match jumper_case(&j.jumper) {
                     Some(k) if k != case => jumpers.extend(
                         solved_case(k)?
-                            .drawn()
-                            .filter_map(|x| x.jumpers.iter().find(|y| y.jumper == j.jumper))
+                            .jumpers
+                            .iter()
+                            .find(|y| y.jumper == j.jumper)
                             .cloned(),
                     ),
                     _ => jumpers.push(j.clone()),
@@ -1391,8 +1390,8 @@ impl Input {
             order.extend((0..model.cases.len()).filter(|&k| k != case));
         }
         // The case shown as the views show it (each section in its display
-        // cases); every other case from its own solution, both wind sides
-        // where both are shown.
+        // cases); every other case from its own solution, as it is given
+        // (one side; the other is a case of its own).
         let cases: Vec<_> = order
             .into_iter()
             .enumerate()
@@ -1406,10 +1405,7 @@ impl Input {
                 let (shapes, jumpers) = if i == 0 {
                     (model.shapes_shown(k), solved.jumpers.clone())
                 } else {
-                    (
-                        solved.drawn().flat_map(|c| c.shapes.clone()).collect(),
-                        solved.drawn().flat_map(|c| c.jumpers.clone()).collect(),
-                    )
+                    (solved.shapes.clone(), solved.jumpers.clone())
                 };
                 Some((solved.case.name.clone(), shapes, jumpers))
             })

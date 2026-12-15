@@ -1118,7 +1118,7 @@ fn string_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, structure: String, label
         ),
     ];
     // Its force where it is drawn.
-    for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
+    for solved in model.cases.get(case).into_iter() {
         let shapes = solved.shapes.iter().flat_map(|sh| {
             line.sections
                 .iter()
@@ -1717,7 +1717,7 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
     let shown = model
         .selection_case
         .unwrap_or_else(|| model.section_case(&section, case));
-    if let Some(d) = model.unsolved_drawn(&section, shown, 0) {
+    if let Some(d) = model.unsolved_drawn(&section, shown) {
         crate::menu::error_label(
             ui,
             format!(
@@ -1969,7 +1969,7 @@ const VALUE_WIDTH: f32 = 68.0;
 
 /// A table of `rows` rows (one per weather case) in a box of its own: the
 /// heading `headers` above, the rows scrolled, only those in view laid out
-/// (a line with a hundred cases and both wind sides has two hundred);
+/// (a line may have two hundred);
 /// columns of fixed width (the case's, then the values'), so the heading
 /// and the rows line up. `row` gives row `k`'s cells.
 fn case_table(

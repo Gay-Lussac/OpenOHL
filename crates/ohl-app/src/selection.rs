@@ -577,7 +577,7 @@ fn string_pieces_made(model: &Model, case: usize) -> StringPieces {
         sections.entry(s.id.as_str()).or_insert(s);
     }
     let mut out = StringPieces::new();
-    for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
+    for solved in model.cases.get(case).into_iter() {
         for shape in &solved.shapes {
             let Some(sec) = sections.get(shape.section.as_str()) else {
                 continue;
@@ -921,58 +921,55 @@ fn other_case_candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<(Cand
     let mut out = Vec::new();
     let strings = snaps.on(Snap::Attachment) || snaps.on(Snap::Structure) || snaps.on(Snap::Point);
     for k in drawn_cases(model, case) {
-        let Some(c) = model.solved(k) else {
+        let Some(solved) = model.solved(k) else {
             continue;
         };
-        for (side, solved) in c.drawn().enumerate() {
-            if snaps.on(Snap::Span) {
-                for shape in &solved.shapes {
-                    let cases = model.section_cases(&shape.section, case);
-                    // Drawn in this case; the first case's own side is
-                    // among the candidates already.
-                    if !cases.contains(&k) || (k == cases[0] && side == 0) {
-                        continue;
-                    }
-                    for (n, span) in shape.spans.iter().enumerate() {
-                        let sel = Selection::Span {
-                            section: shape.section.clone(),
-                            span: n,
-                        };
-                        for w in span.points.windows(2) {
-                            out.push(((sel.clone(), w[0], w[1]), k));
-                        }
-                    }
-                    out.extend(
-                        span_object_candidates(model, shape)
-                            .into_iter()
-                            .map(|c| (c, k)),
-                    );
+        if snaps.on(Snap::Span) {
+            for shape in &solved.shapes {
+                let cases = model.section_cases(&shape.section, case);
+                // Drawn in this case; the first case's is among the
+                // candidates already.
+                if !cases.contains(&k) || k == cases[0] {
+                    continue;
                 }
-                // Sections not solved in this case, drawn dashed in their
-                // place: every copy picks the span (its properties say why).
-                for (id, _) in &solved.unsolved {
-                    if !model.section_cases(id, case).contains(&k) {
-                        continue;
-                    }
-                    let Some(drawn) = model.unsolved_drawn(id, k, side) else {
-                        continue;
+                for (n, span) in shape.spans.iter().enumerate() {
+                    let sel = Selection::Span {
+                        section: shape.section.clone(),
+                        span: n,
                     };
-                    for (n, points) in drawn.spans.iter().enumerate() {
-                        let sel = Selection::Span {
-                            section: id.clone(),
-                            span: n,
-                        };
-                        for w in points.windows(2) {
-                            out.push(((sel.clone(), w[0], w[1]), k));
-                        }
+                    for w in span.points.windows(2) {
+                        out.push(((sel.clone(), w[0], w[1]), k));
+                    }
+                }
+                out.extend(
+                    span_object_candidates(model, shape)
+                        .into_iter()
+                        .map(|c| (c, k)),
+                );
+            }
+            // Sections not solved in this case, drawn dashed in their
+            // place: every copy picks the span (its properties say why).
+            for (id, _) in &solved.unsolved {
+                if !model.section_cases(id, case).contains(&k) {
+                    continue;
+                }
+                let Some(drawn) = model.unsolved_drawn(id, k) else {
+                    continue;
+                };
+                for (n, points) in drawn.spans.iter().enumerate() {
+                    let sel = Selection::Span {
+                        section: id.clone(),
+                        span: n,
+                    };
+                    for w in points.windows(2) {
+                        out.push(((sel.clone(), w[0], w[1]), k));
                     }
                 }
             }
-            if snaps.on(Snap::Jumper) && !(k == case && side == 0) && model.shown(case).contains(&k)
-            {
-                for j in &solved.jumpers {
-                    out.extend(jumper_candidates(j).into_iter().map(|c| (c, k)));
-                }
+        }
+        if snaps.on(Snap::Jumper) && k != case && model.shown(case).contains(&k) {
+            for j in &solved.jumpers {
+                out.extend(jumper_candidates(j).into_iter().map(|c| (c, k)));
             }
         }
         if k != case && (strings || snaps.on(Snap::Attachment)) {

@@ -514,7 +514,7 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
     assert!(c.shapes.iter().all(|s| s.section != "S1"));
     assert_eq!(c.unsolved.len(), 1, "{:?}", c.unsolved);
     assert_eq!(c.unsolved[0].0, "S1");
-    let d = m.unsolved_drawn("S1", 0, 0).unwrap();
+    let d = m.unsolved_drawn("S1", 0).unwrap();
     assert!(d.from.contains("last solved"), "{}", d.from);
     assert!(d.reason.contains("Creep-Stretch"), "{}", d.reason);
     assert_eq!(d.spans[0], before.spans[0].points);
@@ -525,7 +525,7 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
         .collect();
     assert!(red.len() > before.spans.len() * 2, "{}", red.len());
     // Solved ones are not.
-    assert!(m.unsolved_drawn("S2", 0, 0).is_none());
+    assert!(m.unsolved_drawn("S2", 0).is_none());
     // A click on the dashed copy (seen from above) picks its span.
     let pts = &d.spans[1];
     let mid = pts[pts.len() / 2];
@@ -541,7 +541,7 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
     );
     // Shown in two cases: each copy drawn and picked, with its case.
     m.shown_cases = vec![0, 1];
-    let d1 = m.unsolved_drawn("S1", 1, 0).unwrap();
+    let d1 = m.unsolved_drawn("S1", 1).unwrap();
     let mid1 = d1.spans[1][d1.spans[1].len() / 2];
     let (picked, k) = pick_in_model_case(&m, 0, &Snaps::default(), [mid1[0], mid1[1]], 0.05, |p| {
         Some([p[0], p[1]])
@@ -554,7 +554,7 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
     for k in 0..m.cases.len() {
         m.cases[k] = model::Solved::new(&m.line, &m.library, m.cases[k].case.clone());
     }
-    let d = m.unsolved_drawn("S1", 0, 0).unwrap();
+    let d = m.unsolved_drawn("S1", 0).unwrap();
     assert!(d.from.contains("chords"), "{}", d.from);
     assert!(d.spans.iter().all(|s| s.len() == 2));
 }
@@ -1303,8 +1303,10 @@ fn plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag() 
     assert_eq!(p.top, ["S2".to_owned()].into_iter().collect());
     let sag = |id: &str, k: usize| -> f64 {
         m.cases[k]
-            .drawn()
-            .filter_map(|c| c.shapes.iter().find(|s| s.section == id))
+            .shapes
+            .iter()
+            .find(|s| s.section == id)
+            .into_iter()
             .flat_map(|s| s.spans.iter().map(|x| x.sag))
             .fold(f64::NEG_INFINITY, f64::max)
     };
@@ -1346,8 +1348,10 @@ fn plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag() 
     for sec in &m.line.sections {
         let k = p.by_section[&sec.id];
         let want: Vec<_> = m.cases[k]
-            .drawn()
-            .filter_map(|c| c.shapes.iter().find(|s| s.section == sec.id))
+            .shapes
+            .iter()
+            .find(|s| s.section == sec.id)
+            .into_iter()
             .collect();
         let drawn: Vec<_> = shapes.iter().filter(|s| s.section == sec.id).collect();
         assert_eq!(drawn, want, "{}", sec.id);

@@ -682,25 +682,23 @@ fn placed(model: &Model, stored: &Line, new: &Structure) -> Result<Structure, St
 /// removes, to draw red in the 3D view.
 pub fn removed_lines(model: &Model, case: usize, impact: &Impact) -> Vec<Vec<[f64; 3]>> {
     let mut out = Vec::new();
-    let Some(c) = model.cases.get(case) else {
+    let Some(solved) = model.cases.get(case) else {
         return out;
     };
-    for solved in c.drawn() {
-        for sh in solved
-            .shapes
-            .iter()
-            .filter(|x| impact.sections.contains(&x.section))
-        {
-            out.extend(sh.spans.iter().map(|sp| sp.points.clone()));
-        }
-        for j in solved
-            .jumpers
-            .iter()
-            .filter(|x| impact.jumpers.contains(&x.jumper))
-        {
-            let (_, lines) = crate::scene::jumper_lines(&model.line, j, &solved.bundles);
-            out.extend(lines);
-        }
+    for sh in solved
+        .shapes
+        .iter()
+        .filter(|x| impact.sections.contains(&x.section))
+    {
+        out.extend(sh.spans.iter().map(|sp| sp.points.clone()));
+    }
+    for j in solved
+        .jumpers
+        .iter()
+        .filter(|x| impact.jumpers.contains(&x.jumper))
+    {
+        let (_, lines) = crate::scene::jumper_lines(&model.line, j, &solved.bundles);
+        out.extend(lines);
     }
     out
 }
