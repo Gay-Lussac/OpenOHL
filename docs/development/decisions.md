@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-15 (built: Edit LiDAR points only in the Tools menu)
+
+**Decision (2026-12-15):** "also the lidar tool is in the terrain lidar but it should be in the tools menu only as all other tools".
+
+- **Project › Terrain › Edit LiDAR points…** removed: the tool is taken
+  where every tool is — **Edit › Tools**, the hotbar, the inventory
+  (**E**). Project › Terrain keeps the entries that open a window
+  without taking a tool (Survey points…, Find duplicate LiDAR
+  points…).
+- No other menu entry took a tool (the entries that hold one are the
+  Tools menu, the quick bar, the hotbar and its keys, the inventory, the
+  links of *Next steps*, a window's own step such as *Pick points again*,
+  and an object's right-click menu, which uses a tool once on it).
+- No core change, no format change.
+  ([user guide](../user-guide/tools-terrain.md#edit-lidar-points))
+
 ## 2026-12-15 (built: a window that opens frees the mouse)
 
 **Decision (2026-12-15):** "Okay when we want to connect two tap clamps together with a jumper on 2 different circuits it opens a warning with a continue button but to press it I have to hit escape and it closes the tab too. Can you find it and fix it and probably there are other cases where this kind of window opens and can you make sure it exits the locked view as soon as the window opens so that we can go click on the button."
@@ -43,7 +59,8 @@ of Parts A, B and C).
 **Decision (2026-12-15):** "the lidar point tool in the hotbar directly switches the view to down when it's selected with the mouse which is not ideal and it opens the window too i would like to be able to select the area without the view moving by cliking and only when i click enter the window opens."
 
 - Taking the tool *Edit LiDAR points* — its hotbar slot by a click or
-  its key, the inventory, Project › Terrain — no longer turns the camera
+  its key, the inventory, Project › Terrain (that entry removed the same
+  day: [the tools only in the Tools menu](#2026-12-15-built-edit-lidar-points-only-in-the-tools-menu)) — no longer turns the camera
   straight down (decided 2026-12-13 from "we could do in 3d from above")
   and no longer opens the LiDAR editing window; the status line says
   what to do.

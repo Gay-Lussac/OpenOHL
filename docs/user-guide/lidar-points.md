@@ -254,8 +254,8 @@ guide ↗*) opens this section.
 To select points of the **whole cloud** (not only those drawn), hold the
 tool [Edit LiDAR points](tools-terrain.md#edit-lidar-points), in order:
 
-1. Take it (its hotbar slot, the inventory, or **Project › Terrain ›
-   Edit LiDAR points…**): nothing opens and the view does not move.
+1. Take it (its hotbar slot, the inventory, or **Edit › Tools › Edit
+   LiDAR points**): nothing opens and the view does not move.
 2. Click the corners of an area on the ground in the 3D view as it is;
    **Backspace** takes one back, the view moves between clicks. **Look
    down** in the hint under the hotbar turns the view straight down for

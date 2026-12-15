@@ -897,9 +897,10 @@ fn clicks_add_corners_and_enter_opens_the_window() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
-/// Taking the tool — by its method, its hotbar key, Project › Terrain ›
-/// Edit LiDAR points… — moves no camera and opens no window
-/// (2026-12-15: the view turned straight down and the window opened).
+/// Taking the tool — by its method, its hotbar key, Edit › Tools (the
+/// only menu with it: Project › Terrain no longer has it, 2026-12-15) —
+/// moves no camera and opens no window (2026-12-15: the view turned
+/// straight down and the window opened).
 /// Look down in the hotbar's hint, clicked, turns the view straight down;
 /// nothing else of the camera changes.
 #[test]
@@ -952,10 +953,23 @@ fn taking_the_tool_moves_no_camera_and_opens_nothing() {
     crate::tests::press(&mut h, key, egui::Modifiers::NONE);
     check(&mut h, "its key");
     leave(&mut h);
-    // The menu.
+    // The Tools menu; Project › Terrain has no entry taking it.
     crate::tests::line_menu(&mut h, "Terrain");
-    h.get_by_label("Edit LiDAR points…").click();
-    check(&mut h, "the menu");
+    assert!(
+        h.query_by_label("Edit LiDAR points…").is_none(),
+        "not in Project › Terrain"
+    );
+    h.get_by_label("Find duplicate LiDAR points…");
+    h.key_press(egui::Key::Escape);
+    run_settled(&mut h);
+    crate::tests::submenu(&mut h, "Edit", "Tools");
+    h.run();
+    // (The last: the hotbar's slot has the name too.)
+    h.query_all_by_label("Edit LiDAR points")
+        .last()
+        .expect("in Edit › Tools")
+        .click();
+    check(&mut h, "the Tools menu");
     // Look down: straight down, the rest of the camera kept.
     if gpu {
         h.get_by_label(crate::tools::LOOK_DOWN.0).click();

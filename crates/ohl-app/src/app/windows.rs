@@ -1216,22 +1216,8 @@ pub(super) fn terrain_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
         r.survey_points.get_or_insert_with(Default::default);
         ui.close();
     }
-    if ui
-        .button("Edit LiDAR points…")
-        .on_hover_text(
-            "Select points of the whole cloud (areas in plan, a height band, classes, \
-             intensity, returns) and change their class, withhold, crop or restore them: takes \
-             the tool Edit LiDAR points — click the corners of an area in the 3D view, Enter \
-             opens the window (the view does not move)",
-        )
-        .clicked()
-    {
-        // The tool only: nothing opens and the camera stays; its corners
-        // and Enter open the window ([`crate::lidar_window::frame`]).
-        r.hotbar.hold(crate::tools::Tool::LidarEdit);
-        r.status = Some((crate::lidar_window::TAKEN.into(), false));
-        ui.close();
-    }
+    // (The tool Edit LiDAR points is in the Tools menu only, as every
+    // tool: decided 2026-12-15.)
     if ui
         .button("Find duplicate LiDAR points…")
         .on_hover_text(

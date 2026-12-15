@@ -22,7 +22,9 @@ or restoring withheld points. How the selection decides each point:
 **How to use it.**
 
 1. Hold the tool (its hotbar slot, by a click or its key; the inventory,
-   **E**, Terrain; or **Project › Terrain › Edit LiDAR points…**).
+   **E**, Terrain; or **Edit › Tools › Edit LiDAR points**, the menu of
+   every tool — the Project › Terrain menu no longer takes it,
+   2026-12-15).
    **Nothing opens and the view does not move** (2026-12-15): the status
    line says what to do.
 2. Click the corners of the area in the 3D view, in order: each click is
