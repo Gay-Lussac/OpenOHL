@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-15 (built: a window that opens frees the mouse)
+
+**Decision (2026-12-15):** "Okay when we want to connect two tap clamps together with a jumper on 2 different circuits it opens a warning with a continue button but to press it I have to hit escape and it closes the tab too. Can you find it and fix it and probably there are other cases where this kind of window opens and can you make sure it exits the locked view as soon as the window opens so that we can go click on the button."
+
+- Found: a jumper between two tap clamps is added by the tool's second
+  click without a window first, so the warning *Different conductor
+  paths* (Continue / Cancel) opened with the mouse still captured; only
+  the windows on one list freed it. The one Escape that freed the mouse
+  also cancelled the warning.
+- **A window that opens frees the mouse**, in the frame it opens, whichever
+  window it is: at the end of each frame, after every window is drawn,
+  the 3D view looks for a window layer (egui's middle order, or a window
+  docked as a panel) drawn now and not in the frame before
+  (`View3d::window_opened`). No window has to ask for it, so new windows
+  are covered without remembering to. Not counted: what is drawn over the
+  view without asking anything — the hotbar and the panel of *Follow and
+  snap* while that tool is held (scrolling the hotbar past it in first
+  person keeps the mouse); menus, tooltips and notices are other layers
+  (menus already freed the mouse as they open).
+- **Escape while captured only frees the mouse**: taken when the frame
+  begins, before a window, a tool's step or the tool held sees it; the
+  next Escape does what it does with the mouse free. This replaces the
+  order built on 2026-10-09 for a wire being strung or an alignment laid
+  out in first person (the first Escape gave the points up and kept the
+  mouse, the second freed it): now the first frees the mouse, the points
+  kept, and the second gives them up. The LiDAR editing tool is
+  unchanged (it never captures the mouse; its Escape levels stay).
+- No core change, no format change.
+  ([user guide](../user-guide/desktop-app.md#controls))
+
 ## 2026-12-15 (built: Edit LiDAR points taken without moving the view, O41)
 
 **Decision (2026-12-15):** "the lidar point tool in the hotbar directly switches the view to down when it's selected with the mouse which is not ideal and it opens the window too i would like to be able to select the area without the view moving by cliking and only when i click enter the window opens."

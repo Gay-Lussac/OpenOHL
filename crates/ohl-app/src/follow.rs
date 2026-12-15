@@ -42,6 +42,15 @@ const LINE_ROLES: [&str; 5] = [
 /// The default search radius around the object, m.
 pub const DEFAULT_RADIUS: f64 = 30.0;
 
+/// The tool's panel's title.
+pub const TITLE: &str = "Follow and snap";
+
+/// The id of the tool's panel as a window (egui's id of a window titled
+/// `TITLE` is not `Id::new(TITLE)`: it hashes the title's atoms).
+pub fn window_id() -> egui::Id {
+    egui::Id::new("follow-and-snap-panel")
+}
+
 /// The object followed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Subject {
@@ -686,11 +695,13 @@ impl Follow {
         let mut classes = self.classes(model);
         let mut radius = self.radius();
         let mut clear = false;
-        let window = egui::Window::new("Follow and snap").default_width(260.0);
+        let window = egui::Window::new(TITLE)
+            .id(window_id())
+            .default_width(260.0);
         let shown = crate::dockable::show(
             ctx,
             crate::dockable::Panel::Follow,
-            "Follow and snap",
+            TITLE,
             window,
             None,
             |ui| {

@@ -624,6 +624,33 @@ impl View3d {
         ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(!on));
     }
 
+    /// A window that needs the pointer opened in this frame, or `None`:
+    /// a layer of windows (egui's [`egui::Order::Middle`], or a window
+    /// docked as a panel, a sublayer of its tab) drawn in this frame and
+    /// not in the one before, other than those of `passive` (what is
+    /// drawn over the view without asking anything: the hotbar, a held
+    /// tool's own panel). Asked at the end of a frame, after every window
+    /// was drawn, so that a captured mouse is freed in the frame the
+    /// window opens, whichever window it is (warnings, confirmations,
+    /// error and report windows, a tool's or an object's window): no
+    /// window has to ask for it (2026-12-15). Menus, tooltips and notices
+    /// are other layers ([`egui::Order::Foreground`], `Tooltip`).
+    pub fn window_opened(ctx: &egui::Context, passive: &[egui::Id]) -> Option<egui::LayerId> {
+        ctx.memory(|m| {
+            let areas = m.areas();
+            let mut new: Vec<egui::LayerId> = areas
+                .visible_layer_ids()
+                .into_iter()
+                .filter(|l| !areas.visible_last_frame(l))
+                .filter(|l| l.order == egui::Order::Middle || areas.parent_layer(*l).is_some())
+                .filter(|l| !passive.contains(&l.id))
+                .collect();
+            // (The same one named whatever the set's order.)
+            new.sort_by_key(|l| l.id.value());
+            new.first().copied()
+        })
+    }
+
     /// The LiDAR points read again with new colours (the class scheme
     /// changed).
     pub fn recolor_points(&mut self) {
@@ -915,7 +942,9 @@ impl View3d {
         let local = |p: egui::Pos2| [f64::from(p.x - rect.min.x), f64::from(p.y - rect.min.y)];
         let centre = [0.5 * size[0], 0.5 * size[1]];
         // Mouse capture (first person): released by Escape, by losing the
-        // window's focus, or by a scheme without capture.
+        // window's focus, or by a scheme without capture. (OHL-Design
+        // takes that Escape when its frame begins, before any window
+        // sees it, and frees the mouse for a window that opens.)
         if self.captured {
             let release = ui.input(|i| i.key_pressed(egui::Key::Escape) || !i.focused)
                 || !self.controls.capture

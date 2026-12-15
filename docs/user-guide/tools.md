@@ -134,9 +134,15 @@ Most tools open a window. Every tool window has the same shape:
   nothing changes. While a tool's window is open, these keys are the
   window's: Escape on the Point coordinates window closes it, the points
   of the alignment laid out so far kept.
-- A window opened from the 3D view frees a captured mouse and opens next
-  to the click (in first person, at the crosshair). It can be dragged
-  anywhere.
+- A window opened from the 3D view opens next to the click (in first
+  person, at the crosshair). It can be dragged anywhere.
+- **A window that opens frees the mouse; Escape while captured only frees
+  it.** Any window that opens while the mouse is captured in first
+  person (a tool's window, a warning, a confirmation, an error) frees the
+  mouse in the frame it opens, so its buttons can be clicked at once.
+  Escape pressed while the mouse is captured only frees the mouse: the
+  window stays open, the tool's step and the tool stay; the next Escape
+  cancels as above.
 
 **Every change is one undo step.** Apply makes one change of the
 project, however many objects it touches; **Edit › Undo** (⌘Z, Ctrl+Z on

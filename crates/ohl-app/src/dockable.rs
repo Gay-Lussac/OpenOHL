@@ -299,6 +299,11 @@ fn title_bar_button(ui: &mut egui::Ui, panel: Panel, closable: bool) {
     dock_button(&mut child, panel, false);
 }
 
+/// The id of `panel`'s layer while it is docked (a sublayer of its tab's).
+pub fn docked_id(panel: Panel) -> egui::Id {
+    egui::Id::new(("docked-panel", panel))
+}
+
 /// Shows tool window `panel` titled `title`: as `window` (with `open`,
 /// its close button, when given), or docked as a tab of the main window.
 /// `add` draws its content either way.
@@ -347,7 +352,7 @@ pub fn show<R>(
     let Some(slot) = slot.filter(|s| s.frame + 1 >= ctx.cumulative_frame_nr()) else {
         return Shown::Hidden;
     };
-    let area_id = egui::Id::new(("docked-panel", panel));
+    let area_id = docked_id(panel);
     let area = egui::Area::new(area_id)
         .order(slot.layer.order)
         .fixed_pos(slot.rect.min)

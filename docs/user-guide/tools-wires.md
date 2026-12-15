@@ -34,8 +34,8 @@ wire points.
 
 **Keys.** **Enter** ends the points. **Backspace** takes the last point
 back. **Escape** gives the wire up — from the window too (its Cancel);
-String wire stays held, and in first person the mouse stays captured (a
-second Escape frees it).
+String wire stays held. In first person the first Escape only frees the
+mouse (the points kept) and the second gives the wire up.
 
 **The window** has the fields explained under [Edit on a
 section](tools-general.md#edit-on-a-section-a-span). A new section starts:

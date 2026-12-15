@@ -30,6 +30,7 @@ mod drawing_windows;
 mod edit_window;
 mod edit_window_cases;
 mod field_setup;
+mod free_mouse;
 mod ground_windows;
 mod height_model;
 mod help_shots;

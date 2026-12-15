@@ -41,7 +41,8 @@ not approved yet.
 5. **Keys** (said on the buttons' hover):
    - **Escape** cancels the window, whatever else would take it (an
      alignment laid out, the tool held, the Detail view): the window is
-     closed, nothing changes, what was being laid out stays. Only a
+     closed, nothing changes, what was being laid out stays. With the
+     mouse captured in first person, the first Escape only frees it. Only a
      drag under way (a box or lasso of LiDAR points) is given up first;
      the LiDAR editing window steps back one level at a time
      ([Edit LiDAR points](../user-guide/tools-terrain.md#edit-lidar-points)).
@@ -50,7 +51,10 @@ not approved yet.
    - While the window is open, the tool's own keys (Enter, Backspace,
      Escape of a tool laying points out) wait.
 6. **Where**: next to the click (in first person, at the crosshair);
-   dragged anywhere; a captured mouse freed.
+   dragged anywhere; a captured mouse freed in the frame the window
+   opens — by every window, without the window asking for it
+   (`View3d::window_opened`, read at the end of the frame); Escape while
+   the mouse is captured only frees it (2026-12-15).
 7. **One undo step**: the action is one change of the project or the
    structure, however many objects it touches; a refused change keeps the
    window open with the reason.

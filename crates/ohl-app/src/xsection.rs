@@ -1040,6 +1040,11 @@ impl CrossSections {
             .collect()
     }
 
+    /// A cut's view holds the mouse.
+    pub fn captured(&self) -> bool {
+        self.views.values().any(|v| v.view.captured)
+    }
+
     /// Frees the mouse held by a cut's view.
     pub fn free_mouse(&mut self, ctx: &egui::Context) {
         for v in self.views.values_mut() {

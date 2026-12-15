@@ -7,8 +7,10 @@
 
 use super::*;
 
-/// In the 3D view in first person: Escape while stringing cancels the
-/// wire and keeps the mouse; a second Escape frees it.
+/// In the 3D view in first person: Escape while stringing only frees the
+/// mouse (the points stay); a second Escape gives the wire up, String
+/// wire stays held (decided 2026-12-15; until then the first gave the
+/// wire up and the second freed the mouse).
 #[test]
 fn escape_twice_in_first_person() {
     use crate::tools::Tool;
@@ -46,21 +48,21 @@ fn escape_twice_in_first_person() {
     press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
     {
         let r = harness.state_mut().ready().unwrap();
-        assert!(r.chain.is_empty());
+        assert!(!r.view3d.captured, "the first Escape frees the mouse");
+        assert!(!r.chain.is_empty(), "and only that");
         assert_eq!(r.hotbar.tool(), Tool::StringWire);
-        assert!(r.view3d.captured, "the first Escape keeps the mouse");
     }
     press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
-    assert!(
-        !harness.state_mut().ready().unwrap().view3d.captured,
-        "the second frees it"
-    );
+    let r = harness.state_mut().ready().unwrap();
+    assert!(r.chain.is_empty(), "the second gives the wire up");
+    assert_eq!(r.hotbar.tool(), Tool::StringWire);
 }
 
-/// Escape cancels the wire being strung, at any point (points picked with
-/// the mouse captured, or the section window with a field being typed in):
-/// the points go, String wire stays held and the view keeps the mouse; a
-/// second Escape frees it. The same for a new alignment.
+/// Escape cancels the wire being strung, at any point (points picked, or
+/// the section window with a field being typed in): the points go, String
+/// wire stays held. With the mouse captured the first Escape only frees
+/// it (decided 2026-12-15), the second cancels. The same for a new
+/// alignment.
 #[test]
 fn escape_cancels_the_operation_not_the_tool() {
     use crate::editors::Form;
@@ -77,13 +79,19 @@ fn escape_cancels_the_operation_not_the_tool() {
         assert!(r.editor.is_none());
         assert_eq!(r.hotbar.tool(), tool);
     };
-    // Points picked, the mouse captured: one Escape cancels, the mouse stays.
+    // Points picked, the mouse captured: one Escape frees it, the next
+    // cancels.
     use_tool(&mut harness, Tool::StringWire, string_at("T2", 1), None);
     use_tool(&mut harness, Tool::StringWire, string_at("T3", 1), None);
     harness.state_mut().ready().unwrap().view3d.captured = true;
     escape(&mut harness);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(!r.view3d.captured);
+        assert_eq!(r.chain.len(), 2, "the points stay");
+    }
+    escape(&mut harness);
     cancelled(&mut harness, Tool::StringWire);
-    assert!(harness.state_mut().ready().unwrap().view3d.captured);
     // The section window, a field focused: closed, String wire held.
     use_tool(&mut harness, Tool::StringWire, string_at("T2", 1), None);
     use_tool(&mut harness, Tool::StringWire, string_at("T3", 1), None);
@@ -110,8 +118,13 @@ fn escape_cancels_the_operation_not_the_tool() {
     );
     harness.state_mut().ready().unwrap().view3d.captured = true;
     escape(&mut harness);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(!r.view3d.captured);
+        assert!(!r.new_alignment.is_empty(), "the point stays");
+    }
+    escape(&mut harness);
     cancelled(&mut harness, Tool::NewAlignment);
-    assert!(harness.state_mut().ready().unwrap().view3d.captured);
 }
 
 /// Several routes, a short spur listed first: the profile opens on the

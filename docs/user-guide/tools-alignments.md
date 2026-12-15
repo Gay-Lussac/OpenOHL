@@ -41,8 +41,8 @@ hotbar (slot 9), and a new project holds it after its first steps.
 
 **Keys.** **Enter** ends the points and asks for the route.
 **Backspace** takes the last point back. **Escape** gives every point up
-(the tool stays held; in first person, the mouse stays captured — a
-second Escape frees it).
+(the tool stays held; in first person the first Escape only frees the
+mouse, the points kept, and the second gives them up).
 
 ![The Point coordinates window: E, N and height of the point clicked, Add the point and Cancel](../images/tools/tool-new-alignment-point.png)
 

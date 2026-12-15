@@ -2544,6 +2544,11 @@ impl eframe::App for App {
         self.loading_frame();
         let file = self.sources.file.display().to_string();
         let ctx = ui.ctx().clone();
+        // Escape while a 3D view holds the mouse: only freed, before
+        // anything else sees the key.
+        if let State::Ready(r) = &mut self.state {
+            escape_frees_mouse(&ctx, r);
+        }
         self.close_requested(&ctx);
         crate::files::file_keys(&ctx, &mut self.file_action);
         self.bare_menu(ui);
@@ -2585,6 +2590,11 @@ impl eframe::App for App {
             }
         }
         self.app_windows(&ctx);
+        // Every window drawn: one that opened in this frame frees a
+        // captured mouse.
+        if let State::Ready(r) = &mut self.state {
+            free_mouse_for_new_window(&ctx, r);
+        }
     }
 }
 

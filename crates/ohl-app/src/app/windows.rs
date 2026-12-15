@@ -167,6 +167,57 @@ pub(super) fn popups(ctx: &egui::Context, r: &mut Ready) {
     r.popup_open = open;
 }
 
+/// A 3D view (the main one or a cut's panel) holds the mouse.
+fn mouse_held(r: &Ready) -> bool {
+    r.view3d.captured || r.xsections.captured()
+}
+
+/// Frees the mouse held by the 3D view and by the cuts' panels.
+fn free_mouse(ctx: &egui::Context, r: &mut Ready) {
+    if r.view3d.captured {
+        crate::view3d::View3d::set_captured(&mut r.view3d.captured, ctx, false);
+    }
+    r.xsections.free_mouse(ctx);
+}
+
+/// Escape while a 3D view holds the mouse only frees it: taken when the
+/// frame begins, before a window, a tool's step or the tool held sees it;
+/// a second Escape does what it does without the mouse held (decided
+/// 2026-12-15: a window opened in first person was closed by the Escape
+/// that freed the mouse to click it).
+pub(super) fn escape_frees_mouse(ctx: &egui::Context, r: &mut Ready) {
+    if mouse_held(r) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        log::info!("Escape: the mouse is freed, nothing else");
+        free_mouse(ctx, r);
+    }
+}
+
+/// What is drawn over the 3D view without asking anything, also while
+/// the mouse is held: the hotbar, the panel of Follow and snap (shown
+/// while the tool is held: scrolling the hotbar past it in first person
+/// keeps the mouse).
+pub(super) fn passive_layers() -> [egui::Id; 3] {
+    [
+        egui::Id::new(crate::tools::HOTBAR),
+        crate::follow::window_id(),
+        crate::dockable::docked_id(crate::dockable::Panel::Follow),
+    ]
+}
+
+/// At the end of the frame, every window drawn: a window that opened in
+/// it while a 3D view holds the mouse frees the mouse, so that its
+/// buttons can be clicked at once — whichever window it is
+/// ([`crate::view3d::View3d::window_opened`]; decided 2026-12-15).
+pub(super) fn free_mouse_for_new_window(ctx: &egui::Context, r: &mut Ready) {
+    if !mouse_held(r) {
+        return;
+    }
+    if let Some(layer) = crate::view3d::View3d::window_opened(ctx, &passive_layers()) {
+        log::info!("a window opened ({:?}): the mouse is freed", layer.id);
+        free_mouse(ctx, r);
+    }
+}
+
 /// The keys of the tool windows ([`tool_window`]).
 const TOOL_WINDOWS: [&str; 9] = [
     "xsection",

@@ -590,6 +590,9 @@ fn slot_frame(
     }
 }
 
+/// The id of the hotbar's area.
+pub const HOTBAR: &str = "hotbar";
+
 /// What the hotbar's hint asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HintAsked {
@@ -618,7 +621,7 @@ pub fn hotbar_ui(
     in_3d: bool,
 ) -> Option<HintAsked> {
     let mut asked = None;
-    egui::Area::new(egui::Id::new("hotbar"))
+    egui::Area::new(egui::Id::new(HOTBAR))
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(at - egui::vec2(0.0, 8.0))
         // Above the views, under floating windows (library pages…).
