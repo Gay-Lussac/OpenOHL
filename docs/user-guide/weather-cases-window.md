@@ -126,7 +126,7 @@ cases with wind).
 | Project › Criteria › Weather cases | this table |
 | Project › Criteria › Merge duplicate weather cases… | cases with the same weather under other names merged into one, everything naming them following; cases the wind's direction alone keeps apart (e.g. a wind from 90° and from 270°, or a case without a direction and one with its own) are not offered — listed under the groups with their directions |
 | Project › Criteria › Weather case groups… | named groups of cases, picked as one in the checks' case lists ([Groups of cases](weather.md#groups-of-cases)) |
-| View › Display weather cases | the cases shown, each named with its wind (e.g. *high wind — from the right (90°)*); every case with wind drawn from both sides (2026-11-16): as it is (without a direction from the right, 90°; with its own direction as given) and its mirror about the line (across: the other side; at an angle θ: 360° − θ) — once when the mirror is the same wind (0°, 180°) or another case shown is the mirror |
+| View › Display weather cases | the cases shown, each named with its wind (e.g. *high wind — from the right (90°)*), each drawn only as it is given (2026-12-15): without a direction from the right (90°), with its own direction (90°, 270° or any angle) from that direction; to see both sides, show both cases (e.g. one from 90° and one from 270°) |
 
 ## On the safe side
 

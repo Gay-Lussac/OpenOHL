@@ -345,17 +345,20 @@ line).
 
 ## Clearances and the views
 
-**The views** (**Decision (2026-11-16):** "We should just display
-both sides at once"): every case with wind is drawn **as it is** — a
-case **without** a direction across from the right (90°), a case that
-**gives** its direction (across the line, 90° or 270°, or at an angle)
-as given — **and mirrored about the line**
-(\\( \theta \to 360° - \theta \\); across: the other side). Once only
-when the mirror is the same wind (along the line: 0°, 180°) or another
-case drawn with it is its mirror (e.g. the two copies of one source
-wind, from 90° and from 270°, shown together). There is no side to
-choose any more (until 2026-11-16: "as each case", "from the left",
-"both"). The case as it is is the one reported, checked first and loaded.
+**The views** (**Decision (2026-12-15):** "the wind has an angle value
+and only this case should be displayed. if i want both at once i would
+select both wind cases with opposit angles at the same time."): every
+case with wind is drawn **only as it is given** — a case **without** a
+direction across from the right (90°), a case that **gives** its
+direction (across the line, 90° or 270°, or at an angle) from that
+direction. Its mirror about the line
+(\\( \theta \to 360° - \theta \\); across: the other side) is drawn
+only as a case of its own, shown with it (e.g. the two copies of one
+source wind, from 90° and from 270°, each drawn once). From 2026-11-16
+to 2026-12-15 the views drew every case with its mirror too. There is no
+side to choose (until 2026-11-16: "as each case", "from the left",
+"both"). The case drawn is the one reported, checked first and loaded.
+The checks below keep both sides whatever is drawn.
 A case with its own direction keeps it (2026-11-15): never turned to a
 side; two cases differing only in their direction are two winds, never
 one.

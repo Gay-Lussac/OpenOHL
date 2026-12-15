@@ -1117,7 +1117,7 @@ fn string_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, structure: String, label
                 .map_or("none: tension only".into(), |c| format!("up to {c:.0} N")),
         ),
     ];
-    // Its force where it is drawn (each side of the wind).
+    // Its force where it is drawn.
     for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
         let shapes = solved.shapes.iter().flat_map(|sh| {
             line.sections
@@ -1632,17 +1632,11 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
     ui.separator();
     ui.label(egui::RichText::new("Weather cases").strong());
     unsolved_note(ui, model, point.solve_all);
-    // The case of the copy clicked (else the one shown); both wind
-    // sides shown: the mirror after each case.
+    // The case of the copy clicked (else the one shown).
     let shown = model
         .selection_case
         .unwrap_or_else(|| model.section_case(&section, case));
-    let rows: Vec<(usize, bool, &crate::model::Solved)> = model
-        .cases
-        .iter()
-        .enumerate()
-        .flat_map(|(k, c)| c.drawn().enumerate().map(move |(m, d)| (k, m > 0, d)))
-        .collect();
+    let rows: Vec<(usize, &crate::model::Solved)> = model.cases.iter().enumerate().collect();
     case_table(
         ui,
         "span-cases-scroll",
@@ -1655,16 +1649,11 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
         ],
         rows.len(),
         |_, i| {
-            let (k, mirrored, solved) = rows[i];
-            let text = if mirrored {
-                format!("{} (wind from the left)", solved.case.name)
-            } else {
-                solved.case.name.clone()
-            };
+            let (k, solved) = rows[i];
             let mut cells: Vec<Cell> = vec![(
                 case_name(
-                    &text,
-                    k == shown && !mirrored,
+                    &solved.case.name,
+                    k == shown,
                     model.selection_case.is_some(),
                 ),
                 None,

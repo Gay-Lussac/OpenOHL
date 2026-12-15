@@ -1475,27 +1475,20 @@ impl Input {
                     .filter_map(|(name, _, _)| {
                         let k = model.cases.iter().position(|c| &c.case.name == name)?;
                         let c = o.cases.get(k)?;
-                        // Both wind sides, as the main line and the views
-                        // draw them (Model::mirror_wanted; decided
-                        // 2026-11-16).
-                        let mirror = model.mirror_wanted(k);
+                        // As the main line and the views draw it: as it is
+                        // given (2026-12-15).
                         let sides = |s: &crate::model::Solved| {
-                            (
-                                name.clone(),
-                                s.drawn().flat_map(|c| c.shapes.clone()).collect(),
-                                s.drawn().flat_map(|c| c.jumpers.clone()).collect(),
-                            )
+                            (name.clone(), s.shapes.clone(), s.jumpers.clone())
                         };
-                        if c.solved_for(mirror) {
+                        if c.solved_as_shown() {
                             Some(sides(c))
                         } else {
-                            // Not solved in that case (or its mirror) yet
-                            // (shown in others): solved here.
-                            let s = crate::model::Solved::with_mirror(
+                            // Not solved in that case yet (shown in
+                            // others): solved here.
+                            let s = crate::model::Solved::as_shown(
                                 &o.line,
                                 &model.library,
                                 model.cases[k].case.clone(),
-                                mirror,
                             );
                             Some(sides(&s))
                         }
@@ -3459,11 +3452,11 @@ fn plan_submission_cached(ui: &egui::Ui, model: &Model) -> Option<Arc<PlanSubmis
     if model.cases.iter().any(|c| !c.ready) {
         return None;
     }
-    let key: Vec<(u64, u64)> = (0..model.cases.len())
+    let key: Vec<u64> = (0..model.cases.len())
         .map(|k| model.drawn_serials(k))
         .collect();
     let id = egui::Id::new("drawings-plan-submission");
-    type Kept = (Vec<(u64, u64)>, Arc<PlanSubmission>);
+    type Kept = (Vec<u64>, Arc<PlanSubmission>);
     if let Some((k, p)) = ui.ctx().data(|d| d.get_temp::<Kept>(id))
         && k == key
     {

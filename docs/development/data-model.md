@@ -3351,23 +3351,21 @@ direction at an angle with wind, `towards_at(ahead)`,
 and none, as before). **Desktop application** (`ohl_app::model`, since
 2026-11-16 without a wind side to choose — the display's `WindDisplay`
 and `ViewPrefs::wind` are gone, an old `wind` in this user's view prefs
-read and ignored): every case is held **as it is** (`as_shown`: without
-a direction from the right, with its own direction as given) and, with
-wind, drawn with its **mirror** (`mirror_case`; `Solved::mirror`, solved
-with it by `Solved::with_mirror`) unless the mirror is the same wind
-(`has_mirror`: along the line, 0°/180°) or another case drawn with it
-wherever it is drawn is that mirror (`Model::mirror_wanted`, `same_wind`:
-the same physics with the wind compared by where it blows) —
-`Solved::mirror_hidden` hides a mirror solved before, `Solved::drawn`
-draws the case and its mirror unless hidden, `Solved::sides` every side
-solved (the lines on the ground take both), `Model::mirrors_changed`
-asks the views to draw again. The project lines shown next to the line
-(`OtherLine::cases`) hold their mirrors the same way (2026-11-16):
-`Model::want_others` takes `mirror_wanted` of each case, solves the
-mirror from the line's own (`OtherSolve`: the case, its mirror or both,
-each from the line's solution with the differing sections solved again)
-and sets `mirror_hidden`. The checks of the case shown take the case
-as it is only (`Solved::as_shown`, `solved_for(false)`). `side_shown(case,
+read and ignored): every case is held, solved and drawn **as it is
+given** and only so (`as_shown`: without a direction from the right,
+with its own direction as given; `Solved::as_shown`, one solve;
+`Solved::drawn` that one solution; decided 2026-12-15). From 2026-11-16
+to 2026-12-15 a case with wind was drawn with its mirror too
+(`Solved::mirror`, `Solved::with_mirror`, `Model::mirror_wanted`,
+`same_wind`, `Solved::mirror_hidden`, `Model::mirrors_changed`: removed).
+`has_mirror` (a wind not along the line, 0°/180°) and `mirror_case` stay
+for the checks' envelopes: the lines on the ground solve each case's
+other side themselves (`ground_lines::other_sides_wanted`). The project
+lines shown next to the line (`OtherLine::cases`) hold each case the same
+way: `Model::want_others` solves it from the line's own solution with
+the differing sections solved again (`OtherSolve::main`). The checks of
+the case shown take the case as it is (`Solved::as_shown`,
+`solved_as_shown()`). `side_shown(case,
 side)` right as it is, left mirrored — across with its own direction only
 `wind_from` flips (the direction stays as in the file), at an angle the
 direction mirrors and `wind_from` marks it; `shown_side` reads which. The

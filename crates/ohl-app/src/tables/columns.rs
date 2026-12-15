@@ -1122,7 +1122,7 @@ pub(super) const WEATHER: &[Column] = &[
         Yes,
         "where the wind comes from, relative to the line: 0 ahead, 90 right, 180 behind, 270 left \
          (clockwise; or ahead, right, back, left). Empty, 90 or 270: across, every span the full \
-         pressure (drawn from both sides: as it is, without a direction from the right, and \
-         mirrored)",
+         pressure (drawn as given: without a direction from the right, 90°; the other side \
+         is a case of its own)",
     ),
 ];

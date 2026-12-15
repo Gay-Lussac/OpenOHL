@@ -380,7 +380,7 @@ in the plan as a dashed yellow line A–B while the window is open.
 | **Close** | Closes the window (Escape too). |
 
 The wires are those of the weather case shown (with the cases drawn
-with it, both wind sides where shown), every span and jumper crossing
+with it, each as it is given), every span and jumper crossing
 the cut between A and B, as in a [cross-section](cross-section.md). **A
 wire's height above the ground is the vertical distance at that place: a
 reading, not a clearance check** (the clearances are in Checks). The

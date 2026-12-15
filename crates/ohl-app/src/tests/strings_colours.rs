@@ -247,8 +247,7 @@ fn local_resolve_timing() {
         solved.update(&line, &library, &dirty);
         let t_update = t.elapsed();
         println!(
-            "spacing {spaced}: update {t_update:.1?} = shapes {t_shapes:.1?}, jumpers {t_jumpers:.1?}, bundles {t_bundles:.1?}, rest; mirror {}",
-            solved.mirror.is_some()
+            "spacing {spaced}: update {t_update:.1?} = shapes {t_shapes:.1?}, jumpers {t_jumpers:.1?}, bundles {t_bundles:.1?}, rest"
         );
     }
 }

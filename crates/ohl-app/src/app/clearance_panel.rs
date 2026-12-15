@@ -119,13 +119,16 @@ pub(super) fn check_page_windows(ctx: &egui::Context, r: &mut Ready) {
 }
 
 /// Whether a clearance check's wind position is a weather case as the
-/// views draw it: still air, or its full wind from either side — both
-/// sides are drawn since 2026-11-16 (the case as it is and its mirror, or
-/// another case drawn in its mirror's place, [`crate::model::Model::mirror_wanted`]).
+/// views draw it: still air, or its full wind as the case is given (the
+/// views draw each case as it is given, no mirror, since 2026-12-15:
+/// [`crate::model::as_shown`]; its other side is solved on the span).
 fn drawn_as_shown(state: &ohl_clearance::zone::WindState) -> bool {
     match state.side {
         None => state.full <= 0.0,
-        Some(_) => (state.pressure - state.full).abs() < 1e-9,
+        Some(_) => {
+            (state.pressure - state.full).abs() < 1e-9
+                && crate::model::shown_side(&state.case) == ohl_weather::WindSide::Right
+        }
     }
 }
 
@@ -185,9 +188,8 @@ impl Ready {
             format!("found in {}", p.says()),
             f.wire,
         );
-        // The case as drawn: still air, or its full wind from either side
-        // (both sides are drawn: the case as it is and its mirror, or the
-        // case drawn in its mirror's place).
+        // The case as drawn: still air, or its full wind as the case is
+        // given (its other side solved on the span).
         let drawn = f.arc.is_none() && drawn_as_shown(state);
         if !drawn && !jumper {
             rc.solve_wire(
@@ -260,8 +262,8 @@ impl Ready {
             format!("found in {}", f.case),
             f.at,
         );
-        // The case as drawn (both sides); else the span at the finding's
-        // wind on top.
+        // The case as drawn (as it is given); else the span at the
+        // finding's wind on top.
         let drawn = drawn_as_shown(state);
         if !drawn && let Selection::Span { section, span } = &f.wire {
             rc.solve_wire(

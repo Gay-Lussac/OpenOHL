@@ -976,7 +976,7 @@ impl ElectricFieldWindow {
         // A case the app has not solved yet (it solves a case when it is
         // shown): solved for the run, in the background (2026-10-31: the
         // run took no wire and gave 0 kV/m).
-        let unsolved = !solved.solved_for(false) || self.common.calculation.is_some();
+        let unsolved = !solved.solved_as_shown() || self.common.calculation.is_some();
         // The systems in cases or calculations of their own (2026-11-01).
         let plan = crate::field_systems::plan(
             model,

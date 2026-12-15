@@ -209,14 +209,6 @@ pub struct Solved {
     /// Solved (else not yet: solved when first shown or checked,
     /// [`Model::want`]).
     pub ready: bool,
-    /// The same case mirrored about the line ([`mirror_case`]), solved
-    /// when the case has another side ([`has_mirror`]) and no other case
-    /// drawn with it is that mirror ([`Model::mirror_wanted`]).
-    pub mirror: Option<Box<Solved>>,
-    /// Its mirror solved but not drawn: another case drawn with it is
-    /// that mirror (e.g. the two directed copies of one source wind,
-    /// from 90° and from 270°), drawn once ([`Solved::drawn`]).
-    pub mirror_hidden: bool,
     /// Counted up ([`next_serial`]) whenever it is made or solved again:
     /// another serial, another solution (the Tables page's rows,
     /// [`crate::tables::TablePage::cached_rows`]).
@@ -224,26 +216,28 @@ pub struct Solved {
 }
 
 /// The wind of the weather cases drawn (View › Display weather cases;
-/// decided 2026-11-16: "We should just display both sides at once"): every
-/// case with wind **as it is** — a case without a direction from the
+/// decided 2026-12-15: "the wind has an angle value and only this case
+/// should be displayed. if i want both at once i would select both wind
+/// cases with opposit angles at the same time."): every case with wind
+/// **as it is given** and only so — a case without a direction from the
 /// right (90°), a case with its own direction (`wind_direction` in its
-/// file, across the line or at an angle) as given — and its **mirror**
-/// about the line (θ → 360° − θ; across: the other side), drawn once
-/// when the mirror is the same wind (from ahead, 0°, or from behind,
-/// 180°: [`has_mirror`]) or another case drawn with it is that mirror
-/// ([`Model::mirror_wanted`]). The case as it is is the one reported,
-/// checked and picked first. Until 2026-11-16 a display choice chose
-/// "as each case", "from the left" or "both" (kept in this user's view;
-/// read and ignored since).
+/// file, across the line or at an angle) from that direction. Both sides
+/// are drawn by showing two cases with opposite directions, each once.
+/// From 2026-11-16 to 2026-12-15 each case was drawn with its mirror
+/// about the line too (solved twice); the checks keep taking both sides
+/// on their own ([`has_mirror`], [`mirror_case`]: the lines on the
+/// ground, the clearance positions). Until 2026-11-16 a display choice
+/// chose "as each case", "from the left" or "both" (kept in this user's
+/// view; read and ignored since).
 ///
-/// `case` as it is drawn first: [`side_shown`] from the right (a case
-/// without a direction from the right, 90°; one with its own direction as
+/// `case` as it is drawn: [`side_shown`] from the right (a case without
+/// a direction from the right, 90°; one with its own direction as
 /// given).
 pub fn as_shown(case: WeatherCase) -> WeatherCase {
     side_shown(case, ohl_weather::WindSide::Right)
 }
 
-/// Whether `case` has another side to draw: it has wind, and its mirror
+/// Whether `case` has another side (the checks' envelope): it has wind, and its mirror
 /// about the line is another wind (not from ahead, 0°, or from behind,
 /// 180°, which mirror to themselves).
 pub fn has_mirror(case: &WeatherCase) -> bool {
@@ -255,23 +249,6 @@ pub fn has_mirror(case: &WeatherCase) -> bool {
 /// other side; one at an angle θ from 360° − θ.
 pub fn mirror_case(case: &WeatherCase) -> WeatherCase {
     side_shown(case.clone(), shown_side(case).opposite())
-}
-
-/// Whether `a` and `b` blow the wires alike: the same physics
-/// ([`WeatherCase::same_physics`]) with the wind compared by where it
-/// blows — across the line by its side (with or without a direction of
-/// its own), at an angle by the angle. A case's mirror and the other
-/// directed copy of its source wind (from 90° and from 270°) are alike.
-pub fn same_wind(a: &WeatherCase, b: &WeatherCase) -> bool {
-    fn blowing(case: &WeatherCase) -> WeatherCase {
-        let mut c = case.clone();
-        match c.oblique() {
-            Some(_) => c.wind_from = ohl_weather::WindSide::Right,
-            None => c.wind_direction = None,
-        }
-        c
-    }
-    blowing(a).same_physics(&blowing(b))
 }
 
 /// The side `case` is shown from, in the terms of [`side_shown`]: right
@@ -350,48 +327,24 @@ pub fn shown_name(case: &WeatherCase) -> String {
 }
 
 impl Solved {
-    /// Solves `line` in `case` as it is drawn first ([`as_shown`]) and,
-    /// when `mirror` and the case has another side ([`has_mirror`]), in
-    /// its mirror too ([`mirror_case`]).
-    pub fn with_mirror(
-        line: &Line,
-        library: &ohl_cables::Library,
-        case: WeatherCase,
-        mirror: bool,
-    ) -> Self {
-        let case = as_shown(case);
-        let mirrored = (mirror && has_mirror(&case))
-            .then(|| Box::new(Self::new(line, library, mirror_case(&case))));
-        let mut s = Self::new(line, library, case);
-        s.mirror = mirrored;
-        s
-    }
-
-    /// Solves `line` in `case` as it is drawn first ([`as_shown`]), its
-    /// mirror not: what a check of the case shown takes.
+    /// Solves `line` in `case` as it is drawn ([`as_shown`]): what the
+    /// views draw and a check of the case shown takes.
     pub fn as_shown(line: &Line, library: &ohl_cables::Library, case: WeatherCase) -> Self {
         Self::new(line, library, as_shown(case))
     }
 
-    /// Whether it is solved for drawing: as it is drawn first, and its
-    /// mirror too when `mirror` is wanted ([`Model::mirror_wanted`]).
-    pub fn solved_for(&self, mirror: bool) -> bool {
+    /// Whether it is solved as it is drawn ([`as_shown`]).
+    pub fn solved_as_shown(&self) -> bool {
         self.ready
             && (self.case.wind_pressure.si() <= 0.0
                 || shown_side(&self.case) == ohl_weather::WindSide::Right)
-            && (!mirror || self.mirror.is_some())
     }
 
-    /// The solutions drawn: this one, and its mirror if any and not
-    /// hidden ([`Solved::mirror_hidden`]).
+    /// The solution drawn: this one, the case as it is given (one since
+    /// 2026-12-15, when the display's mirror went; the views go through
+    /// it as they went through both sides).
     pub fn drawn(&self) -> impl Iterator<Item = &Solved> {
-        std::iter::once(self).chain(self.mirror.as_deref().filter(|_| !self.mirror_hidden))
-    }
-
-    /// Every side solved: this one, and its mirror if any (hidden or
-    /// not) — what an envelope of both sides takes.
-    pub fn sides(&self) -> impl Iterator<Item = &Solved> {
-        std::iter::once(self).chain(self.mirror.as_deref())
+        std::iter::once(self)
     }
 
     /// Solves `line` in `case`.
@@ -410,8 +363,7 @@ impl Solved {
 
     /// A new solution of the same case replacing `old`: the sections not
     /// solved in this one that `old` had a shape for (solved, or kept from
-    /// before) keep that shape ([`Solved::last_solved`]); its mirror the
-    /// same from `old`'s mirror.
+    /// before) keep that shape ([`Solved::last_solved`]).
     pub fn inherit(&mut self, old: &Solved) {
         for (id, _) in &self.unsolved {
             if self.last_solved.contains_key(id) {
@@ -425,9 +377,6 @@ impl Solved {
             if let Some(shape) = shape {
                 self.last_solved.insert(id.clone(), shape.clone());
             }
-        }
-        if let (Some(m), Some(o)) = (self.mirror.as_deref_mut(), old.mirror.as_deref()) {
-            m.inherit(o);
         }
     }
 
@@ -443,8 +392,6 @@ impl Solved {
             last_solved: Default::default(),
             bundles: Default::default(),
             ready: false,
-            mirror: None,
-            mirror_hidden: false,
             serial: next_serial(),
         }
     }
@@ -465,8 +412,6 @@ impl Solved {
             bundles: Default::default(),
             live,
             ready: true,
-            mirror: None,
-            mirror_hidden: false,
             serial: 0,
         };
         s.refresh(line);
@@ -524,13 +469,10 @@ impl Solved {
             return 0;
         }
         // The line's lookups made once for the case, its solutions taken
-        // and its mirror (O42).
+        // (O42).
         ohl_line::lookups::indexed(line, Some(library), || {
             let u = self.live.update(line, library, dirty);
             self.refresh(line);
-            if let Some(m) = &mut self.mirror {
-                m.update(line, library, dirty);
-            }
             u.solved
         })
     }
@@ -569,9 +511,8 @@ pub struct OtherLine {
     /// Solved in each weather case of the model (same order): each case
     /// when first wanted, in the background, from the line worked on's
     /// solution with only the sections that differ solved again
-    /// ([`Model::want_others`]); pending until then. Its mirror as the
-    /// line worked on's: solved when drawn, hidden when no longer
-    /// ([`Model::mirror_wanted`]).
+    /// ([`Model::want_others`]); pending until then. Each case as it is
+    /// given, as the line worked on's.
     pub cases: Vec<Solved>,
     /// What differs from the line worked on (as it was when last
     /// compared, [`OtherLine::differs_for`]).
@@ -596,14 +537,11 @@ pub struct OtherLine {
 }
 
 /// What a background solve of a project line shown in one weather case
-/// hands back ([`Model::want_others`]): the case as it is drawn first,
-/// its mirror, or both.
+/// hands back ([`Model::want_others`]): the case as it is drawn.
 #[derive(Debug)]
 pub struct OtherSolve {
-    /// The case as it is drawn first; none: solved before.
-    pub main: Option<Solved>,
-    /// Its mirror ([`Solved::mirror`]); none: not drawn, or solved before.
-    pub mirror: Option<Solved>,
+    /// The case as it is drawn.
+    pub main: Solved,
 }
 
 /// A project line's own libraries, where its library files differ from
@@ -743,11 +681,6 @@ pub struct Model {
     /// Weather cases being solved in the background: index, the line's
     /// version they started from, the answer.
     pub solving: Vec<(usize, u64, std::sync::mpsc::Receiver<Solved>)>,
-    /// A case's mirror shown or hidden since the views took it
-    /// ([`Model::want`], the project lines shown: [`Model::want_others`];
-    /// the cases drawn changed with what is displayed): the views drawn
-    /// again.
-    pub mirrors_changed: bool,
     /// Counts the changes of `line` (a solve started before one is
     /// dropped).
     pub line_version: u64,
@@ -1798,13 +1731,10 @@ impl Model {
             })
     }
 
-    /// The solutions weather case `case` is drawn from, by their serials
-    /// (the case's and its mirror's drawn, 0 for none): another pair,
-    /// another drawing of the case.
-    pub fn drawn_serials(&self, case: usize) -> (u64, u64) {
-        self.cases.get(case).map_or((0, 0), |c| {
-            (c.serial, c.drawn().nth(1).map_or(0, |m| m.serial))
-        })
+    /// The solution weather case `case` is drawn from, by its serial (0
+    /// for none): another serial, another drawing of the case.
+    pub fn drawn_serials(&self, case: usize) -> u64 {
+        self.cases.get(case).map_or(0, |c| c.serial)
     }
 
     /// The routes worked on (View › Working on); none: every route.
@@ -2206,9 +2136,8 @@ impl Model {
         if self.previewing || k >= self.cases.len() {
             return;
         }
-        let mirror = self.show_mirror(k);
         let c = &self.cases[k];
-        if c.solved_for(mirror) || self.solving.iter().any(|(j, _, _)| *j == k) {
+        if c.solved_as_shown() || self.solving.iter().any(|(j, _, _)| *j == k) {
             return;
         }
         // A few at a time (each spreads over the cores): the next
@@ -2220,7 +2149,7 @@ impl Model {
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(Solved::with_mirror(&line, &library, case, mirror));
+            let _ = tx.send(Solved::as_shown(&line, &library, case));
             ctx.request_repaint();
         });
         self.solving.push((k, self.line_version, rx));
@@ -2299,52 +2228,38 @@ impl Model {
     /// a case the line worked on is not solved in yet waits for it. Their
     /// differences are compared again when the line worked on changed.
     ///
-    /// Both wind sides as the line worked on's (decided 2026-11-16): each
-    /// case's mirror by the same rule ([`Model::mirror_wanted`]: the same
-    /// cases are drawn), solved when it is drawn — from the line worked
-    /// on's mirror, waiting for it — and hidden when it is no longer
-    /// ([`Model::mirrors_changed`] when that changes).
+    /// Each case as it is given, as the line worked on's (2026-12-15;
+    /// both sides from 2026-11-16 until then).
     ///
     /// Expected cost: one section solve per differing section and case,
-    /// twice for a case whose mirror is drawn (a new line: none), on
-    /// background threads.
+    /// on background threads (a new line: none).
     pub fn want_others(&mut self, wanted: &[usize], ctx: &eframe::egui::Context) {
         // (Not against a line being dragged: when it is let go.)
         if self.previewing || self.other_lines.is_empty() {
             return;
         }
-        let mirrors: Vec<(usize, bool)> = wanted
+        let wanted: Vec<usize> = wanted
             .iter()
-            .filter(|&&k| k < self.cases.len())
-            .map(|&k| (k, self.mirror_wanted(k)))
+            .copied()
+            .filter(|&k| k < self.cases.len())
             .collect();
         for o in &mut self.other_lines {
             if o.differs_for != self.line_version {
                 o.differs = Differences::between_with(&self.line, &o.line, &o.cables_changed);
                 o.differs_for = self.line_version;
             }
-            for &(k, mirror) in &mirrors {
-                let (Some(mine), Some(theirs)) = (self.cases.get(k), o.cases.get_mut(k)) else {
+            for &k in &wanted {
+                let (Some(mine), Some(theirs)) = (self.cases.get(k), o.cases.get(k)) else {
                     continue;
                 };
-                if theirs.mirror.is_some() && theirs.mirror_hidden == mirror {
-                    self.mirrors_changed = true;
-                }
-                theirs.mirror_hidden = !mirror;
                 if o.solving.iter().any(|(j, _)| *j == k) {
                     continue;
                 }
-                // Each side from the line worked on's, when it has it.
-                let from = |s: &Solved| (s.live.clone(), s.case.clone());
-                let main = (!theirs.ready && mine.ready).then(|| from(mine));
-                let side = mine
-                    .mirror
-                    .as_deref()
-                    .filter(|_| mirror && theirs.mirror.is_none())
-                    .map(from);
-                if main.is_none() && side.is_none() {
+                // From the line worked on's, when it has it.
+                if theirs.ready || !mine.ready {
                     continue;
                 }
+                let main = (mine.live.clone(), mine.case.clone());
                 let library = o.library.clone().unwrap_or_else(|| self.library.clone());
                 let line = o.line.clone();
                 let dirty: Vec<String> = o.differs.sections.iter().cloned().collect();
@@ -2355,10 +2270,7 @@ impl Model {
                         live.update(&line, &library, &dirty);
                         Solved::from_live(&line, case, live)
                     };
-                    let _ = tx.send(OtherSolve {
-                        main: main.map(solve),
-                        mirror: side.map(solve),
-                    });
+                    let _ = tx.send(OtherSolve { main: solve(main) });
                     ctx.request_repaint();
                 });
                 o.solving.push((k, rx));
@@ -2366,8 +2278,8 @@ impl Model {
         }
     }
 
-    /// Takes the project lines' cases (and mirrors) solved in the
-    /// background; whether any arrived.
+    /// Takes the project lines' cases solved in the background; whether
+    /// any arrived.
     pub fn poll_others(&mut self) -> bool {
         let mut any = false;
         for o in &mut self.other_lines {
@@ -2375,16 +2287,7 @@ impl Model {
             for (k, rx) in std::mem::take(&mut o.solving) {
                 match rx.try_recv() {
                     Ok(s) if k < o.cases.len() => {
-                        let c = &mut o.cases[k];
-                        if let Some(mut main) = s.main {
-                            // Its mirror (none yet, or solved before) kept.
-                            main.mirror = c.mirror.take();
-                            main.mirror_hidden = c.mirror_hidden;
-                            *c = main;
-                        }
-                        if let Some(mirror) = s.mirror {
-                            c.mirror = Some(Box::new(mirror));
-                        }
+                        o.cases[k] = s.main;
                         o.serial = next_serial();
                         any = true;
                     }
@@ -2422,18 +2325,15 @@ impl Model {
     /// Solves weather case `k` now if it is not (a check or a script
     /// needs it).
     ///
-    /// The case as it is drawn first (what a check takes), and its mirror
-    /// when it is drawn ([`Model::mirror_wanted`]: a case not drawn, its
-    /// mirror not solved).
+    /// The case as it is drawn (what a check takes too).
     pub fn ensure_solved(&mut self, k: usize) {
         if k >= self.cases.len() {
             return;
         }
-        let mirror = self.show_mirror(k);
         if let Some(c) = self.cases.get(k)
-            && !c.solved_for(mirror)
+            && !c.solved_as_shown()
         {
-            let mut s = Solved::with_mirror(&self.line, &self.library, c.case.clone(), mirror);
+            let mut s = Solved::as_shown(&self.line, &self.library, c.case.clone());
             s.inherit(c);
             self.solving.retain(|(j, _, _)| *j != k);
             self.cases[k] = s;
@@ -2592,7 +2492,7 @@ impl Model {
     }
 
     /// Section `section` not solved in weather case `k` (the case's
-    /// primary side, or its mirror `side` 1), drawn where it was: its
+    /// only side, `side` 0), drawn where it was: its
     /// spans' points, where they come from, why it did not solve. The
     /// shape is its last solved one in this case ([`Solved::last_solved`]),
     /// else its shape in another weather case solved, else the straight
@@ -2657,57 +2557,7 @@ impl Model {
             .find(|s| s.section == section)
     }
 
-    /// Weather case `k`'s mirror shown or hidden as [`Model::mirror_wanted`]
-    /// says (a mirror solved and wanted again, or another case drawn in its
-    /// place: without a solve; [`Model::mirrors_changed`] when it
-    /// changes); whether it is wanted. `k` must be a case.
-    fn show_mirror(&mut self, k: usize) -> bool {
-        let mirror = self.mirror_wanted(k);
-        let c = &mut self.cases[k];
-        if c.mirror.is_some() && c.mirror_hidden == mirror {
-            self.mirrors_changed = true;
-        }
-        c.mirror_hidden = !mirror;
-        mirror
-    }
-
-    /// Whether weather case `k`'s mirror is drawn ([`Solved::drawn`]):
-    /// the case has another side ([`has_mirror`]), it is drawn (in the
-    /// cases shown for the line, a section's own display cases or as a
-    /// check result's case), and somewhere it is drawn no other case drawn
-    /// there is its mirror ([`same_wind`]; e.g. the two directed copies of
-    /// one source wind, from 90° and from 270°, both shown: each drawn
-    /// once, decided 2026-11-16).
-    pub fn mirror_wanted(&self, k: usize) -> bool {
-        // (The case "Each section's own case" has no mirror.)
-        let Some(c) = self.cases.get(k) else {
-            return false;
-        };
-        if !has_mirror(&c.case) {
-            return false;
-        }
-        let mirror = mirror_case(&c.case);
-        let twin = |j: usize| {
-            j != k
-                && self
-                    .cases
-                    .get(j)
-                    .is_some_and(|o| same_wind(&as_shown(o.case.clone()), &mirror))
-        };
-        let per_section = self.cases_shown == CasesShown::PerSection
-            || self.result_case.as_ref().is_some_and(|r| r.case.is_some());
-        if !per_section || self.line.sections.is_empty() {
-            let shown = self.shown(k);
-            return shown.contains(&k) && !shown.iter().any(|&j| twin(j));
-        }
-        self.line.sections.iter().any(|s| {
-            let cases = self.section_cases(&s.id, k);
-            cases.contains(&k) && !cases.iter().any(|&j| twin(j))
-        })
-    }
-
-    /// Every section in each weather case it is drawn in, in line order
-    /// (both wind sides when shown).
+    /// Every section in each weather case it is drawn in, in line order.
     pub fn shapes_shown(&self, case: usize) -> Vec<SectionShape> {
         self.shapes_shown_ref(case).into_iter().cloned().collect()
     }
@@ -2745,8 +2595,8 @@ impl Model {
         out
     }
 
-    /// Every section not solved in a weather case it is drawn in (both
-    /// wind sides), drawn in its place ([`Model::unsolved_drawn`]): the
+    /// Every section not solved in a weather case it is drawn in, drawn
+    /// in its place ([`Model::unsolved_drawn`]): the
     /// section, the case, the drawing.
     pub fn unsolved_shown(&self, case: usize) -> Vec<(String, usize, UnsolvedDrawn)> {
         let mut out = Vec::new();
@@ -3125,11 +2975,7 @@ impl Model {
                 let c = as_shown(c);
                 if k == 0 || was.contains(&c.name) {
                     let before = old.iter().find(|o| o.case.name == c.name);
-                    // Its mirror when it had one (drawn, or hidden for
-                    // another case drawn in its place: Model::want).
-                    let mirror = before.is_some_and(|o| o.mirror.is_some());
-                    let mut s = Solved::with_mirror(&line, &library, c, mirror);
-                    s.mirror_hidden = before.is_some_and(|o| o.mirror_hidden);
+                    let mut s = Solved::new(&line, &library, c);
                     // Sections that stop solving keep their last shape.
                     if let Some(o) = before {
                         s.inherit(o);
@@ -3605,9 +3451,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         }
         let t = Instant::now();
         let name = case.name.clone();
-        // Both wind sides drawn (its mirror hidden by the first frame when
-        // another case drawn is that mirror, Model::want).
-        let one = Solved::with_mirror(&line, &library, case, true);
+        // As it is drawn (as it is given, 2026-12-15).
+        let one = Solved::new(&line, &library, case);
         step(
             format!(
                 "case \"{name}\" solved in {:.0?}{}",
@@ -3954,7 +3799,6 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         viewer_session,
         remote: None,
         solving: Vec::new(),
-        mirrors_changed: false,
         line_version: 0,
         project_version: 0,
     };

@@ -306,10 +306,10 @@ pub fn other_side(case: &WeatherCase) -> WeatherCase {
     crate::model::mirror_case(case)
 }
 
-/// The windy weather cases chosen whose other wind side the model does
-/// not hold (not solved yet, or another case drawn in its place; along
-/// the line, from ahead or behind, there is none): (index, that side's
-/// case).
+/// The windy weather cases chosen whose other wind side the lines go
+/// round (the model holds each case as it is drawn, as it is given,
+/// 2026-12-15; along the line, from ahead or behind, there is none):
+/// (index, that side's case).
 pub fn other_sides_wanted(model: &Model, chosen: &[usize]) -> Vec<(usize, WeatherCase)> {
     sides_wanted(&model.cases, chosen)
 }
@@ -320,8 +320,7 @@ fn sides_wanted(cases: &[Solved], chosen: &[usize]) -> Vec<(usize, WeatherCase)>
         .iter()
         .filter_map(|&k| {
             let c = cases.get(k)?;
-            (c.ready && crate::model::has_mirror(&c.case) && c.mirror.is_none())
-                .then(|| (k, other_side(&c.case)))
+            (c.ready && crate::model::has_mirror(&c.case)).then(|| (k, other_side(&c.case)))
         })
         .collect()
 }
@@ -1103,7 +1102,7 @@ pub fn own_solution<'a>(
     }
     let own = &model.own.solved;
     if own.ready {
-        (own.sides().map(|s| (k, s)).collect(), Vec::new())
+        (vec![(k, own)], Vec::new())
     } else {
         (
             Vec::new(),
@@ -1117,8 +1116,8 @@ pub fn own_solution<'a>(
 
 /// The solutions of a line solved in `cases` (the model's, or a project
 /// line's: `name`) the lines of the cases `chosen` are measured from:
-/// each case solved (both its wind sides when it holds them) and the
-/// other wind sides in `others` (by case index), each with its case's
+/// each case solved as it is drawn and its other wind side in `others`
+/// (by case index), each with its case's
 /// index; with the cases not solved yet, in words.
 pub fn solutions<'a>(
     cases: &'a [Solved],
@@ -1145,9 +1144,9 @@ pub fn solutions<'a>(
             });
             continue;
         }
-        // Both sides, its mirror too when another case is drawn in its
-        // place (the lines go round every side).
-        out.extend(c.sides().map(|s| (k, s)));
+        // Both sides: the case as drawn and its mirror (the lines go round
+        // every side).
+        out.push((k, c));
         out.extend(
             others
                 .iter()

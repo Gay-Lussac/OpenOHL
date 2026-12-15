@@ -559,7 +559,7 @@ pub fn structures(
         std::collections::HashMap<&str, &ohl_line::solve::SectionShape>,
     > = Default::default();
     for sec in &line.sections {
-        // Both wind sides shown: the strings to each side's clamps.
+        // The strings to their clamps in each case drawn.
         let drawn: Vec<&crate::model::Solved> = model
             .section_cases(&sec.id, case)
             .into_iter()
@@ -840,7 +840,7 @@ fn wires_in(
     // weather cases (2026-12-08: in 3D they were left out, nothing drawn
     // for them; [`Model::solved`]).
     let own = (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
-    // Both wind sides shown: each case's mirror drawn with it.
+    // Each case drawn as it is given (2026-12-15).
     for (k, side, solved) in cases
         .iter()
         .enumerate()
@@ -1880,7 +1880,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         }
                     }
                     Selection::Span { section, span } => {
-                        // In every case it is drawn in (both wind sides), the
+                        // In every case it is drawn in, the
                         // copy clicked (else the first case's) the strongest.
                         let cases = model.section_cases(section, case);
                         let strong = model
@@ -2060,7 +2060,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         }
                     }
                     Selection::SpanPoint { section, label } => {
-                        // Every case its section is drawn in (both wind sides).
+                        // Every case its section is drawn in.
                         let strong = model.selection_case.unwrap_or(case);
                         for (k, solved) in drawn_copies(model, section, case) {
                             let Some(p) = solved
@@ -2076,8 +2076,8 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         }
                     }
                     Selection::Spread { section, index } => {
-                        // Its stretch in every case its section is drawn in
-                        // (both wind sides), the copy clicked the strongest.
+                        // Its stretch in every case its section is drawn in,
+                        // the copy clicked the strongest.
                         let strong = model.selection_case.unwrap_or(case);
                         let def = line
                             .sections
@@ -2102,7 +2102,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         }
                     }
                     Selection::JumperPoint { jumper, label } => {
-                        // Every case drawn (both wind sides).
+                        // Every case drawn.
                         let strong = model.selection_case.unwrap_or(case);
                         for k in crate::selection::drawn_cases(model, case) {
                             let Some(c) = model.solved(k) else {
@@ -2264,7 +2264,7 @@ pub fn draft(
 pub const GHOST_COLOR: [u8; 4] = [120, 210, 255, 255];
 
 /// Where wire point `w` of `st` is drawn: the ends of the strings to it as
-/// solved (`pieces`: the case shown and its mirror), else where it is
+/// solved (`pieces`: the case shown), else where it is
 /// given (a wire point without a string, or a case not solved yet).
 pub(crate) fn wire_drawn(
     st: &ohl_line::Structure,

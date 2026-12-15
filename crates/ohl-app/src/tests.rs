@@ -200,9 +200,8 @@ pub(crate) fn gpu() -> bool {
 }
 
 /// Every weather case solved (the application solves the others when
-/// they are shown; the tests look at all of them), a case with wind with
-/// its mirror too (both sides drawn when it is shown, 2026-11-16: no
-/// solve left to the background when a test shows it).
+/// they are shown; the tests look at all of them), each as it is drawn
+/// (as it is given, 2026-12-15).
 fn solved_all(mut m: model::Model) -> model::Model {
     solve_every_case(&mut m);
     m
@@ -211,13 +210,7 @@ fn solved_all(mut m: model::Model) -> model::Model {
 /// [`solved_all`] of `m`.
 fn solve_every_case(m: &mut model::Model) {
     for k in 0..m.cases.len() {
-        let c = &m.cases[k];
-        if model::has_mirror(&c.case) && !c.solved_for(true) {
-            let case = c.case.clone();
-            m.cases[k] = model::Solved::with_mirror(&m.line, &m.library, case, true);
-        } else {
-            m.ensure_solved(k);
-        }
+        m.ensure_solved(k);
     }
 }
 

@@ -294,7 +294,7 @@ fn wire_label(sec: &ohl_line::Section) -> String {
 }
 
 /// The wires and structures of `model` in weather case `case` (the cases
-/// drawn with it, both wind sides) within the slab.
+/// drawn with it) within the slab.
 ///
 /// Cost: one pass over the points of every span solved (a few hundred
 /// thousand on a long line: about a millisecond) and the structures

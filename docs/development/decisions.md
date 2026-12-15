@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-15 (built: a displayed weather case drawn as it is given)
+
+**Decision (2026-12-15):** "oh oky so the decision was more that the
+wind has an angle value and only this case should be displayed. if i
+want both at once i would select both wind cases with opposit angles at
+the same time." (asked after a case from 270° was drawn from both sides
+on a line: "can you check if it's an artefact of the old way of doing
+things or if it needs fixing").
+
+It replaces the display part of the decision of 2026-11-16 (*Both wind
+sides always drawn*, below); the checks keep both sides.
+
+- **Found:** not an artefact. Since 2026-11-16 every case with wind was
+  drawn as it is and mirrored about the line (`Model::mirror_wanted`), so
+  a case from 270° was drawn from 270° and from 90°.
+- **View › Display weather cases draws each chosen case only as it is
+  given**, no mirror: a case with its own direction (90°, 270° or any
+  angle) from that direction only; a case without a direction from the
+  right (90°), as the program takes it everywhere and as before
+  2026-11-16 by default. Two cases with opposite directions chosen
+  together: both drawn, each once. The project lines shown next to the
+  line, the drawings' other versions, the properties' list of a span's
+  weather cases (no *wind from the left* row any more) and picking follow.
+- **Cost:** a displayed case with wind takes one solve again, not two.
+  The mirror solve of the display is removed (`Solved::mirror`,
+  `Solved::with_mirror`, `Model::mirror_wanted`, `OtherSolve::mirror`).
+- **The checks are unchanged** (both sides kept, safe side): the danger
+  trees, grow-in, safety volumes, the unequal wind check and `ohl
+  analysis` take a wind at an angle with its mirror; the clearance
+  windows, `ohl zones` and the wire to wire swing take their own `[wind]
+  sides`. The lines on the ground stay an envelope of both sides: the
+  other side, no longer held by the display, is solved for them in the
+  background as it already was when another case was drawn in its
+  place. The checks of the case shown (fields, distance between
+  conductors, galloping, buildings) take the case as it is, as before.
+  Measured on the example project, high wind and rime ice + wind: the
+  safety volumes' meshes and the danger trees' positions identical
+  before and after.
+- A clearance finding clicked whose wind is the other side of the case
+  drawn is shown on its span at that wind (solved for it), as a finding
+  at a wind step already was.
+- The choice remembered in a user's view until 2026-11-16 (`right`,
+  `left`, `both`) is still read and ignored. No core change, no format
+  change.
+  ([user guide](../user-guide/weather-case-groups.md#display-weather-cases))
+
 ## 2026-12-15 (built: Edit LiDAR points only in the Tools menu)
 
 **Decision (2026-12-15):** "also the lidar tool is in the terrain lidar but it should be in the tools menu only as all other tools".

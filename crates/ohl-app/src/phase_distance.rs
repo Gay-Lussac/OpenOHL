@@ -1336,7 +1336,7 @@ impl PhaseDistanceWindow {
             .cases
             .iter()
             .filter_map(|k| model.cases.get(*k))
-            .map(|c| (c.clone(), own && c.solved_for(false)))
+            .map(|c| (c.clone(), own && c.solved_as_shown()))
             .collect();
         let mut settings = self.settings.clone();
         settings.circuits = self.circuits.clone();

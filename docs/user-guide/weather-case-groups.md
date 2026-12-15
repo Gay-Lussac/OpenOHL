@@ -119,18 +119,25 @@ case ticked.*
 | **Apply** (Enter) | | | | Draws the cases chosen and closes. | — |
 | **Cancel** (Escape) | | | | Closes; nothing changes. | — |
 
-**The wind is drawn from both sides.** Every case with wind is drawn
-**as it is** — a case without a direction of its own from the right
-(90°), one with its own direction as given — **and mirrored about the
-line**: an angle θ and 360° − θ, across 90° and 270°. Only once when the
-two are the same wind (from ahead, 0°; from behind, 180°) or another case
-shown is the mirror. Where the wind comes from is counted looking ahead
-along the line, clockwise: 0° from ahead, 90° from the right, 180° from
-behind, 270° from the left ([Wind on the line](../theory/wind.md#where-the-wind-comes-from)).
+**Each case is drawn as it is given.** A case with wind is drawn from
+its own direction only — a case without a direction of its own from the
+right (90°), one with its own direction (90°, 270° or any angle) as
+given (**Decision (2026-12-15):** "the wind has an angle value and only
+this case should be displayed. if i want both at once i would select
+both wind cases with opposit angles at the same time."). **To see both
+sides, tick both cases**: a wind and its mirror about the line (an angle
+θ and 360° − θ; across, 90° and 270°) written as two cases and ticked
+together are both drawn, each once. Where the wind comes from is counted
+looking ahead along the line, clockwise: 0° from ahead, 90° from the
+right, 180° from behind, 270° from the left ([Wind on the
+line](../theory/wind.md#where-the-wind-comes-from)). The checks keep both
+sides whatever is drawn (the danger trees, safety volumes and the
+unequal wind check take a wind at an angle with its mirror; the
+clearance windows their own *from* setting).
 
 ![Plan of a line with a wind from the right at 90° blowing the wire to the left, and its mirror from the left at 270° blowing it to the right; a wind at θ from ahead-right and its mirror at 360° − θ](../images/settings/display-mirror.svg)
 
-*A case with wind and its mirror about the line: both drawn.*
+*A wind and its mirror about the line: two cases; each is drawn when it is ticked, both when both are.*
 
 The window is a panel: it can be docked like the other panels
 (Properties, Measurements) and stays where you put it.

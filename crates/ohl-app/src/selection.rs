@@ -551,8 +551,8 @@ pub type Candidate = (Selection, [f64; 3], [f64; 3]);
 /// Strings as drawn: (top, bottom) pieces by (structure, label).
 pub type StringPieces = std::collections::HashMap<(String, String), Vec<([f64; 3], [f64; 3])>>;
 
-/// Where each string is drawn in weather case `case` (and its mirror, the
-/// wind from the other side): (top, bottom) by (structure, label) — a
+/// Where each string is drawn in weather case `case` (as it is given:
+/// the case shown): (top, bottom) by (structure, label) — a
 /// section's strings as solved, a jumper's helping strings to their
 /// clamps. Made once per line version and solution of the case and
 /// shared ([`KeptPieces`]; decided 2026-11-10: the labels, the picking and
@@ -610,9 +610,8 @@ thread_local! {
 }
 
 /// What a case's string pieces are made from: the line's version and the
-/// serials of the case's solution and its mirror
-/// ([`Model::drawn_serials`]).
-type PiecesKey = (u64, (u64, u64));
+/// serial of the case's solution ([`Model::drawn_serials`]).
+type PiecesKey = (u64, u64);
 
 /// The string pieces of the weather cases asked for, each with what it
 /// was made from ([`string_pieces`]); those of another version of the
@@ -782,7 +781,7 @@ fn span_object_candidates(model: &Model, shape: &ohl_line::solve::SectionShape) 
 /// What can be clicked, of the kinds switched on: structures (every line
 /// they are drawn with but their strings), spans and jumpers (every
 /// piece), strings (all along them, where they are drawn: as solved in
-/// the case shown and its mirror) and attachment points (string tops and
+/// the case shown) and attachment points (string tops and
 /// clamps, where drawn), alignment points. LiDAR points are picked
 /// separately ([`pick_shown`]).
 pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
@@ -1495,7 +1494,7 @@ pub struct PickKey {
     line: u64,
     case: usize,
     snaps: BTreeSet<Snap>,
-    drawn: Vec<(usize, (u64, u64))>,
+    drawn: Vec<(usize, u64)>,
     sections: Vec<usize>,
     bodies: usize,
     ground: usize,

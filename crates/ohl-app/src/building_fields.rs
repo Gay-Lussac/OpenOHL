@@ -246,7 +246,7 @@ impl BuildingFieldsWindow {
         };
         let line = model.line.clone();
         let library = model.library.clone();
-        let unsolved = !solved.solved_for(false);
+        let unsolved = !solved.solved_as_shown();
         let (mut shapes, mut jumpers) = (solved.shapes.clone(), solved.jumpers.clone());
         let weather = solved.case.clone();
         let cloud = model.cloud.clone();

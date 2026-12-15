@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: the project lines shown next to the line worked on draw both
-//! wind sides of each case, by the line worked on's rule (decided
-//! 2026-11-16).
+//! Tests: View › Display weather cases draws each case only as it is
+//! given (decided 2026-12-15; both sides from 2026-11-16 until then), on
+//! the line worked on and on the project lines shown next to it.
 
 use super::*;
-use crate::model::{Model, Solved, mirror_case};
+use crate::model::{Model, Solved};
 
 /// The synthetic project with a line "phase 1" made from main and one of
 /// its structures moved there (it differs in it and its sections), main
@@ -40,7 +40,7 @@ fn with_phase_line(name: &str) -> Model {
 /// The cases `shown` shown for the line, solved (the line worked on at
 /// once, the project lines shown in the background as the application
 /// does, each frame's `want_others` and `poll_others`) until each line
-/// shown holds every side drawn (exit clause: a minute).
+/// shown holds every case drawn (exit clause: a minute).
 fn show(m: &mut Model, shown: &[usize]) {
     m.shown_cases = shown.to_vec();
     for &k in shown {
@@ -51,12 +51,10 @@ fn show(m: &mut Model, shown: &[usize]) {
     loop {
         m.want_others(shown, &ctx);
         m.poll_others();
-        let done = m.other_lines.iter().all(|o| {
-            o.solving.is_empty()
-                && shown
-                    .iter()
-                    .all(|&k| o.cases[k].solved_for(m.mirror_wanted(k)))
-        });
+        let done = m
+            .other_lines
+            .iter()
+            .all(|o| o.solving.is_empty() && shown.iter().all(|&k| o.cases[k].solved_as_shown()));
         if done {
             break;
         }
@@ -96,89 +94,105 @@ const LEFT: usize = 2;
 const AHEAD: usize = 3;
 const GUST: usize = 4;
 
-/// A windy case of a project line shown: drawn as it is and mirrored, as
-/// the line worked on is — its mirror solved (only then) from the line
-/// worked on's, equal to a full solve of the mirror; whole lines drawn
-/// copy for copy as the line worked on.
+/// The sections drawn in the cases shown, as the views draw them
+/// ([`Model::shapes_shown`]).
+fn drawn(m: &Model) -> Vec<ohl_line::solve::SectionShape> {
+    m.shapes_shown(m.shown_cases[0])
+}
+
+/// Every section of `line` solved in `case` alone (one solve).
+fn alone(
+    line: &ohl_line::Line,
+    m: &Model,
+    case: &ohl_weather::WeatherCase,
+) -> Vec<ohl_line::solve::SectionShape> {
+    Solved::new(line, &m.library, case.clone()).shapes
+}
+
+/// A case from 270° shown alone draws only the 270° shapes (one solve,
+/// no mirror from 90°), on the line worked on and on the project line
+/// shown: what a solve of that case alone gives.
 #[test]
-fn a_project_line_shown_draws_both_wind_sides() {
-    let mut m = with_winds("other-both-sides");
-    show(&mut m, &[CALM]);
+fn a_case_from_270_alone_draws_only_270() {
+    let mut m = with_winds("display-270");
+    show(&mut m, &[LEFT]);
+    let n = m.line.sections.len();
+    let shapes = drawn(&m);
+    assert_eq!(shapes.len(), n, "each section once");
+    assert_eq!(m.cases[LEFT].case.wind_from, ohl_weather::WindSide::Left);
+    assert_eq!(shapes, alone(&m.line, &m, &m.cases[LEFT].case));
+    let right = alone(&m.line, &m, &m.cases[RIGHT].case);
+    assert_ne!(shapes, right, "not the 90° side");
+    assert_eq!(m.cases[LEFT].drawn().count(), 1);
     let o = &m.other_lines[0];
-    assert_eq!(o.cases[CALM].drawn().count(), 1, "still air: once");
-    assert!(o.cases[GUST].mirror.is_none(), "not drawn: not solved");
-    show(&mut m, &[GUST]);
-    let o = &m.other_lines[0];
-    let gust = &o.cases[GUST];
-    assert_eq!(gust.drawn().count(), 2);
-    assert_eq!(m.cases[GUST].drawn().count(), 2);
-    let mirror = gust.mirror.as_deref().unwrap();
+    assert_eq!(o.cases[LEFT].drawn().count(), 1);
     assert_eq!(
-        mirror.case.wind_direction,
-        Some(ohl_weather::WindDirection::Angle(330.0))
+        o.cases[LEFT].shapes,
+        alone(&o.line, &m, &m.cases[LEFT].case)
     );
-    let full = Solved::new(&o.line, &m.library, mirror_case(&m.cases[GUST].case));
-    assert_eq!(mirror.shapes, full.shapes);
-    assert_eq!(mirror.jumpers, full.jumpers);
-    assert_ne!(mirror.shapes, gust.shapes, "the other side");
-    // Whole lines asked for: every copy the line worked on draws, it
-    // draws too.
+    // The other cases, not shown: not solved.
+    assert!(!o.cases[RIGHT].ready && !m.cases[RIGHT].ready);
+}
+
+/// The 90° and 270° copies of one wind shown together: both drawn, each
+/// once; whole project lines drawn copy for copy as the line worked on.
+#[test]
+fn the_90_and_270_copies_together_draw_each_once() {
+    let mut m = with_winds("display-pair");
+    show(&mut m, &[RIGHT, LEFT]);
+    let n = m.line.sections.len();
+    let shapes = drawn(&m);
+    assert_eq!(shapes.len(), 2 * n);
+    let right = alone(&m.line, &m, &m.cases[RIGHT].case);
+    let left = alone(&m.line, &m, &m.cases[LEFT].case);
+    assert_ne!(right, left);
+    for s in right.iter().chain(&left) {
+        let copies = shapes.iter().filter(|x| *x == s).count();
+        assert_eq!(copies, 1, "{}", s.section);
+    }
+    let o = &m.other_lines[0];
+    for k in [RIGHT, LEFT] {
+        assert_eq!(o.cases[k].drawn().count(), 1);
+        assert_eq!(o.cases[k].shapes, alone(&o.line, &m, &m.cases[k].case));
+    }
     m.other_lines_whole = true;
     let count = |m: &Model, l: crate::scene::Layer| {
-        crate::scene::layer(m, l, GUST, &Selection::None).counts().0
+        crate::scene::layer(m, l, RIGHT, &Selection::None)
+            .counts()
+            .0
     };
     let working =
         count(&m, crate::scene::Layer::Structures) + count(&m, crate::scene::Layer::Wires);
     assert_eq!(count(&m, crate::scene::Layer::OtherLines), working);
 }
 
-/// A wind along the line (from ahead, 0°) mirrors to itself: the project
-/// line shown draws it once, no mirror solved.
+/// A case at an angle (30°) draws only that wind, not its mirror (330°);
+/// a wind along the line (0°) and still air once.
 #[test]
-fn a_project_line_shown_draws_a_wind_along_the_line_once() {
-    let mut m = with_winds("other-along");
-    show(&mut m, &[AHEAD]);
-    let c = &m.other_lines[0].cases[AHEAD];
-    assert!(c.ready);
-    assert!(c.mirror.is_none());
-    assert_eq!(c.drawn().count(), 1);
-}
-
-/// The two directed copies of one source wind (90°, 270°) shown together:
-/// each drawn once on the project line shown, their mirrors not solved;
-/// one shown alone, its mirror solved and drawn; both shown again, that
-/// mirror hidden (kept, not drawn) and the views asked to draw again.
-#[test]
-fn a_project_line_shown_draws_a_mirror_pair_once() {
-    let mut m = with_winds("other-pair");
-    show(&mut m, &[RIGHT, LEFT]);
-    let o = &m.other_lines[0];
-    for k in [RIGHT, LEFT] {
-        assert!(o.cases[k].ready);
-        assert!(o.cases[k].mirror.is_none(), "{}", o.cases[k].case.name);
-        assert_eq!(o.cases[k].drawn().count(), 1);
-    }
-    show(&mut m, &[RIGHT]);
-    assert_eq!(m.other_lines[0].cases[RIGHT].drawn().count(), 2);
-    // The 90° case's mirror: the 270° case, bit for bit.
-    let o = &m.other_lines[0];
+fn an_angled_case_draws_only_its_angle() {
+    let mut m = with_winds("display-angle");
+    show(&mut m, &[GUST]);
     assert_eq!(
-        o.cases[RIGHT].mirror.as_deref().unwrap().shapes,
-        o.cases[LEFT].shapes
+        m.cases[GUST].case.wind_direction,
+        Some(ohl_weather::WindDirection::Angle(30.0))
     );
-    m.mirrors_changed = false;
-    show(&mut m, &[RIGHT, LEFT]);
-    let c = &m.other_lines[0].cases[RIGHT];
-    assert_eq!(c.drawn().count(), 1);
-    assert_eq!(c.sides().count(), 2, "kept, hidden");
-    assert!(m.mirrors_changed, "the views drawn again");
+    let shapes = drawn(&m);
+    assert_eq!(shapes.len(), m.line.sections.len());
+    assert_eq!(shapes, alone(&m.line, &m, &m.cases[GUST].case));
+    let mirror = crate::model::mirror_case(&m.cases[GUST].case);
+    assert_ne!(shapes, alone(&m.line, &m, &mirror), "not its mirror");
+    assert_eq!(m.other_lines[0].cases[GUST].drawn().count(), 1);
+    for k in [AHEAD, CALM] {
+        show(&mut m, &[k]);
+        assert_eq!(drawn(&m).len(), m.line.sections.len());
+    }
 }
 
 /// A project saved before (its weather cases without directions, the old
 /// wind choice still in this user's view) opens with the lines it showed,
-/// nothing solved of them until shown; still air drawn once as before,
-/// a case with wind from the right as before and now its mirror from the
-/// left too, each equal to a full solve.
+/// nothing solved of them until shown; a case without a direction drawn
+/// from the right (90°) only, as before 2026-11-16 by default, equal to a
+/// full solve.
 #[test]
 fn an_old_project_opens_with_its_lines_shown_unchanged() {
     let m = with_phase_line("other-old");
@@ -197,20 +211,43 @@ fn an_old_project_opens_with_its_lines_shown_unchanged() {
     show(&mut m, &[everyday]);
     let o = &m.other_lines[0];
     let c = &o.cases[everyday];
-    assert!(c.mirror.is_none());
     assert_eq!(c.drawn().count(), 1);
     let full = Solved::new(&o.line, &m.library, m.cases[everyday].case.clone());
     assert_eq!(c.shapes, full.shapes);
     show(&mut m, &[wind]);
+    assert_eq!(m.cases[wind].case.wind_from, ohl_weather::WindSide::Right);
+    assert_eq!(m.cases[wind].case.wind_direction, None);
+    let shapes = drawn(&m);
+    assert_eq!(shapes.len(), m.line.sections.len(), "from the right only");
+    assert_eq!(shapes, alone(&m.line, &m, &m.cases[wind].case));
     let o = &m.other_lines[0];
     let c = &o.cases[wind];
     assert_eq!(c.case.wind_from, ohl_weather::WindSide::Right);
-    assert_eq!(c.case.wind_direction, None);
-    let mirror = c.mirror.as_deref().unwrap();
-    assert_eq!(mirror.case.wind_from, ohl_weather::WindSide::Left);
-    assert_eq!(c.drawn().count(), 2);
-    for side in c.sides() {
-        let full = Solved::new(&o.line, &m.library, side.case.clone());
-        assert_eq!(side.shapes, full.shapes, "{:?}", side.case.wind_from);
+    assert_eq!(c.drawn().count(), 1);
+    assert_eq!(c.shapes, alone(&o.line, &m, &c.case));
+}
+
+/// The checks keep both sides whatever is drawn (2026-12-15): the case
+/// the danger trees and safety volumes take from the model, drawn from
+/// the right only, gives blowouts to both sides.
+#[test]
+fn the_checks_keep_both_sides() {
+    use ohl_clearance::positions::{PositionKind, PositionOptions, solve_positions};
+    let m = synthetic();
+    let k = m
+        .cases
+        .iter()
+        .position(|c| c.case.name == "high wind")
+        .unwrap();
+    assert_eq!(m.cases[k].drawn().count(), 1);
+    let cases = vec![m.cases[k].case.clone()];
+    let options = PositionOptions {
+        swing_arc: true,
+        ..PositionOptions::default()
+    };
+    let budget = ohl_core::budget::Budget::new();
+    let p = solve_positions(&m.line, &m.library, &cases, options, &budget).unwrap();
+    for kind in [PositionKind::Left, PositionKind::Right, PositionKind::Arc] {
+        assert!(p.positions.iter().any(|x| x.kind == kind), "{kind:?}");
     }
 }

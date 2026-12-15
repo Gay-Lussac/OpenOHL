@@ -8,14 +8,11 @@
 
 use super::*;
 
-/// The example line with both wind sides solved and the labels ticked.
+/// The example line with every case solved (cases with wind among them)
+/// and the labels ticked.
 fn both_sides() -> model::Model {
-    let mut m = synthetic();
-    for k in 0..m.cases.len() {
-        let case = m.cases[k].case.clone();
-        m.cases[k] = model::Solved::with_mirror(&m.line, &m.library, case, true);
-    }
-    assert!(m.cases.iter().any(|c| c.mirror.is_some()));
+    let m = synthetic();
+    assert!(m.cases.iter().any(|c| model::has_mirror(&c.case)));
     m
 }
 
@@ -96,9 +93,13 @@ fn string_pieces_are_made_once_per_case_and_solution() {
     assert!(crate::selection::string_pieces(&m, n).is_empty());
     let before = made();
     // A case solved again: its pieces again, the others' kept.
-    let windy = m.cases.iter().position(|c| c.mirror.is_some()).unwrap();
+    let windy = m
+        .cases
+        .iter()
+        .position(|c| model::has_mirror(&c.case))
+        .unwrap();
     let case = m.cases[windy].case.clone();
-    m.cases[windy] = model::Solved::with_mirror(&m.line, &m.library, case, true);
+    m.cases[windy] = model::Solved::as_shown(&m.line, &m.library, case);
     for k in 0..n {
         assert_eq!(
             *crate::selection::string_pieces(&m, k),
@@ -106,13 +107,6 @@ fn string_pieces_are_made_once_per_case_and_solution() {
         );
     }
     assert_eq!(made(), before + 1);
-    // Its other wind side hidden (another case drawn in its place): one
-    // side's pieces, made again.
-    let both = crate::selection::string_pieces(&m, windy);
-    m.cases[windy].mirror_hidden = true;
-    let one = crate::selection::string_pieces(&m, windy);
-    assert_eq!(*one, string_pieces_before(&m, windy));
-    assert_ne!(*one, *both);
     // The line changed: every case again.
     let before = made();
     m.line_version += 1;
@@ -160,15 +154,23 @@ fn shapes_shown_are_those_found_before() {
         }
         now.len()
     };
-    let windy = m.cases.iter().position(|c| c.mirror.is_some()).unwrap();
-    let still = m.cases.iter().position(|c| c.mirror.is_none()).unwrap();
+    let windy = m
+        .cases
+        .iter()
+        .position(|c| model::has_mirror(&c.case))
+        .unwrap();
+    let still = m
+        .cases
+        .iter()
+        .position(|c| !model::has_mirror(&c.case))
+        .unwrap();
     // (No case shown for the line: the one given.)
     m.shown_cases = Vec::new();
     let one = same(&m, still, "one case");
     assert!(one > 1);
-    assert_eq!(same(&m, windy, "both wind sides"), 2 * one);
+    assert_eq!(same(&m, windy, "a case with wind, as given"), one);
     m.shown_cases = vec![still, windy, 99];
-    assert_eq!(same(&m, 0, "two cases shown"), 3 * one);
+    assert_eq!(same(&m, 0, "two cases shown"), 2 * one);
     // A section's own display cases.
     let id = m.cases[still].shapes[1].section.clone();
     m.cases_shown = model::CasesShown::PerSection;
@@ -177,15 +179,15 @@ fn shapes_shown_are_those_found_before() {
     // "Each section's own case" (decided 2026-12-06) — until that is first
     // solved, in the cases shown for the line (2026-12-09); solved here
     // without shapes, none of its shapes.)
-    assert_eq!(same(&m, 0, "a section's own case, not solved yet"), 3 * one);
+    assert_eq!(same(&m, 0, "a section's own case, not solved yet"), 2 * one);
     m.own.solved.ready = true;
-    assert_eq!(same(&m, 0, "a section's own case"), 3 * one - 3);
+    assert_eq!(same(&m, 0, "a section's own case"), 2 * one - 2);
     // A section not solved in a case, the shapes in another order than
     // the sections: left out there, as before.
     m.cases[still].shapes.retain(|s| s.section != id);
     m.cases[still].shapes.reverse();
     m.display_at(&id.clone(), &[still, windy]);
-    assert_eq!(same(&m, 0, "a section not solved"), 3 * one - 1);
+    assert_eq!(same(&m, 0, "a section not solved"), 2 * one - 1);
     m.shown_cases = vec![still];
     m.display_at(&id, &[]);
     assert_eq!(same(&m, 0, "back to one case"), one - 1);

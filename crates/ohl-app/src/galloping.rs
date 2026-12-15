@@ -236,7 +236,7 @@ impl GallopingWindow {
         let library = model.library.clone();
         // A case not solved yet (solved when needed, decided 2026-11-29):
         // solved in the run first, as the model would solve it.
-        let unsolved = !solved.solved_for(false);
+        let unsolved = !solved.solved_as_shown();
         let shapes = solved.shapes.clone();
         let weather = solved.case.clone();
         let case = solved.case.name.clone();

@@ -17,10 +17,10 @@ pub struct DisplayWindow {
 
 /// The "Display weather cases" window: the same cases for every section
 /// (ticked here; the Sections table is not changed) or each section's own
-/// display cases from the Sections table. The wind is drawn from both
-/// sides (decided 2026-11-16: no side to choose; [`crate::model::as_shown`],
-/// [`crate::model::mirror_case`]). Apply (Enter) shows them; display only
-/// — this user's choice.
+/// display cases from the Sections table. Each case is drawn as it is
+/// given, no mirror (decided 2026-12-15; [`crate::model::as_shown`]): both
+/// sides by showing both cases. Apply (Enter) shows them; display only —
+/// this user's choice.
 /// The page and section the Angles around structures window's **user
 /// guide ↗** opens.
 pub const ANGLES_HELP: (&str, &str) = (
@@ -179,11 +179,10 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
         ui.separator();
         ui.label(
             egui::RichText::new(
-                "Wind: every case with wind is drawn from both sides — as it is (without a \
-                 direction from the right, 90°; with its own direction as given) and mirrored \
-                 about the line (an angle θ and 360° − θ; across, 90° and 270°). Once when the \
-                 two are the same wind (from ahead, 0°; from behind, 180°) or another case shown \
-                 is the mirror.",
+                "Wind: each case is drawn only as it is given — without a direction from the \
+                 right (90°), with its own direction (90°, 270° or any angle) from that \
+                 direction. To see both sides, tick both cases (e.g. one from 90° and one from \
+                 270°): each is drawn once. The checks take both sides whatever is drawn.",
             )
             .small()
             .weak(),

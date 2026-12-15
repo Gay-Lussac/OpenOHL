@@ -42,7 +42,7 @@ wind_pressure = "200 Pa"
 | `wind_direction` | no | Version 2 (2026-11-15). Where the wind comes **from**, relative to the line at each place, clockwise: `0` from ahead, `90` from the right, `180` from behind, `270` from the left (any angle in degrees, or `"ahead"`, `"right"`, `"back"`, `"left"`, `"ahead_right"` 45, `"back_right"` 135, `"back_left"` 225, `"ahead_left"` 315; `"across"` = not given). Not given, `right`/90 or `left`/270: the **across rule**, every span the full pressure square to itself — the same results as a case without it from that side, bit for bit (right/90 is the old "from the right", left/270 the old "from the left"). Another angle: **one wind**, each span the part normal to it ([Wind on the line](../theory/wind.md)). **Given, the direction is the case's own** (2026-11-15), 90 and 270 too: the desktop application never turns it to the side View › Display weather cases shows (only a case without a direction follows the display), and two cases differing only in it are two winds (never merged as duplicates). A file with a direction is written as version 2. |
 | `air_density_factor` | no | Q, Pa/(m/s)²: the wind pressure of a wind velocity V is Q·V² (default 0.613, ½ρ of air at 15 °C at sea level). Only relates pressure and velocity (the Weather cases table shows and takes both); the loads use `wind_pressure`. |
 | `ambient_temperature` | no | Air temperature, e.g. `"35 °C"`, for ratings; the wires use `temperature`. |
-| `wind_from` | no | Files of earlier versions only: the side is no longer part of the case (desktop app: every case with wind is drawn from both sides, as it is — from the right, 90° — and mirrored, 270° from the left; the checks choose their sides; the command line still reads it, right by default, and `ohl line --wind-from` sets it for a single case). A project's weather case file loses it when the project is opened; a file read directly is not changed (its value is not used by the app). |
+| `wind_from` | no | Files of earlier versions only: the side is no longer part of the case (desktop app: every case with wind is drawn as it is given — without a direction from the right, 90° — since 2026-12-15, the other side being a case of its own; the checks choose their sides; the command line still reads it, right by default, and `ohl line --wind-from` sets it for a single case). A project's weather case file loses it when the project is opened; a file read directly is not changed (its value is not used by the app). |
 
 **One source case as two directed cases.** A case the wind may hit from
 either side is written as two cases with a `wind_direction` each — e.g.
@@ -53,9 +53,9 @@ program's wind case does this). The direction given is the case's own
 (decided 2026-11-15): in the desktop application the left case is solved,
 checked and handed to the structure loads from the left; a check asking
 for one side never turns it (only a case **without** a direction is
-turned to the side a check asks for). Both are drawn from both sides
-(2026-11-16); shown together, each is drawn once, being the other's
-mirror. Project › Criteria › Merge duplicate weather cases never offers the
+turned to the side a check asks for). Each is drawn as it is given
+(2026-12-15): from 90° and from 270°; shown together, both sides are
+drawn, each once. Project › Criteria › Merge duplicate weather cases never offers the
 two (it lists them as not offered, with their directions).
 
 | Case | In the desktop application |

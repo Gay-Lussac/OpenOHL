@@ -144,14 +144,14 @@ def bimetallic_models():
 
 
 # =====================================================================================
-# Display weather cases: a wind and its mirror
+# Display weather cases: a wind and its mirror, two cases (2026-12-15)
 # =====================================================================================
 def display_mirror():
-    f = Fig("display-mirror", 760, 330, "A case with wind and its mirror about the line",
+    f = Fig("display-mirror", 760, 330, "A wind and its mirror about the line: two cases",
             "Plan of a line going up the page: a wind from the right at 90° blows the wire to "
             "the left, its mirror from the left at 270° blows it to the right; a wind at θ "
             "from ahead-right and its mirror at 360° − θ.")
-    f.text(20, 26, "Both drawn: the case as it is and mirrored about the line", "t")
+    f.text(20, 26, "Each case drawn as it is given; both drawn when both are ticked", "t")
     for cx, ang, mir, name, mname in ((250, 90, 270, "90°, from the right", "270°, mirror"),
                                       (590, 40, 320, "θ = 40°", "360° − θ = 320°")):
         y0, y1 = 290, 60
@@ -168,7 +168,7 @@ def display_mirror():
             # The wire blown away from the wind, across the line.
             side = -1 if math.sin(r) > 0 else 1
             f.path(f"M{cx},{y1 + 30} Q{cx + side * 46},175 {cx},{y0 - 50}", cls)
-    f.text(20, 318, "Once only when the two are the same wind (0°, 180°) or the mirror is shown already.", "lab")
+    f.text(20, 318, "The other side is a case of its own: tick it too to see both sides.", "lab")
     return f
 
 

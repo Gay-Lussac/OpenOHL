@@ -1273,7 +1273,7 @@ fn paint_other_lines(painter: &egui::Painter, fr: &Frame<'_>) {
         let whole = model.other_lines_whole;
         let d = &other.differs;
         // As the working line: each section in its display cases,
-        // jumpers in the cases shown, both wind sides.
+        // jumpers in the cases shown.
         for (k, solved) in other
             .cases
             .iter()

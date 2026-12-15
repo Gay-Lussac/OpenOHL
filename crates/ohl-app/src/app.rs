@@ -2271,9 +2271,6 @@ impl Ready {
         // The cases an edit left to solve, once the edits have settled.
         self.model.catch_up(ctx);
         let done = self.model.poll_solving();
-        if std::mem::take(&mut self.model.mirrors_changed) {
-            self.refresh_views();
-        }
         if !done.is_empty() {
             self.status = Some((format!("solved: {}", done.join(", ")), false));
             self.clearances.stale = true;

@@ -97,7 +97,7 @@ impl LineParametersWindow {
         let library = model.library.clone();
         // A case not solved yet (solved when needed, decided 2026-11-29):
         // solved here first, as the model would solve it.
-        let unsolved = !solved.solved_for(false);
+        let unsolved = !solved.solved_as_shown();
         let mut shapes = solved.shapes.clone();
         let case = solved.case.clone();
         self.job.start_at(ctx, model.revision(), move || {
