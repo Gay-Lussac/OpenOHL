@@ -790,6 +790,19 @@ fn escape_steps_back_one_level_at_a_time() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
+/// `Harness::run` once the 3D view's streamed points have arrived: under
+/// load the readers may still be busy after the few frames `run` allows,
+/// and their pending nodes keep the view repainting.
+fn run_settled(h: &mut Harness<'_, App>) {
+    let t = Instant::now();
+    while h.state_mut().ready().unwrap().view3d.pending() > 0 {
+        assert!(t.elapsed() < Duration::from_secs(60), "the points arrive");
+        std::thread::sleep(Duration::from_millis(20));
+        h.run_steps(1);
+    }
+    h.run();
+}
+
 /// The first-person scheme with the tool held: a click is a corner where
 /// the pointer is — the mouse is not captured (it was: its first click
 /// made no corner, the next went to the crosshair, and Escape left the
@@ -807,7 +820,7 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
     }
     let (file, _) = project_with_cloud("lidar-capture", 30);
     let mut h = harness(load(&file), true);
-    h.run();
+    run_settled(&mut h);
     {
         let r = h.state_mut().ready().unwrap();
         r.view3d.controls = crate::controls::Controls::presets()
@@ -818,7 +831,7 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
         r.view3d.captured = true;
         r.hotbar.hold(Tool::LidarEdit);
     }
-    h.run();
+    run_settled(&mut h);
     assert!(!h.state_mut().ready().unwrap().view3d.captured, "freed");
     let rect = h.state_mut().ready().unwrap().view3d.rect.unwrap();
     let button = |h: &mut Harness<'_, App>, b, pos, pressed| {
@@ -831,10 +844,10 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
     };
     let click = |h: &mut Harness<'_, App>, pos: egui::Pos2| {
         h.input_mut().events.push(egui::Event::PointerMoved(pos));
-        h.run();
+        run_settled(h);
         button(h, egui::PointerButton::Primary, pos, true);
         button(h, egui::PointerButton::Primary, pos, false);
-        h.run();
+        run_settled(h);
     };
     let drag = |h: &mut Harness<'_, App>, b, from: egui::Pos2| {
         h.input_mut().events.push(egui::Event::PointerMoved(from));
@@ -848,7 +861,7 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
             h.step();
         }
         button(h, b, from + egui::vec2(60.0, 0.0), false);
-        h.run();
+        run_settled(h);
     };
     let p = rect.right_bottom() - egui::vec2(200.0, 200.0);
     click(&mut h, p);
@@ -879,7 +892,7 @@ fn the_lidar_tool_never_captures_the_mouse_and_the_view_moves() {
         modifiers: egui::Modifiers::NONE,
         phase: egui::TouchPhase::Move,
     });
-    h.run();
+    run_settled(&mut h);
     assert!(cam(&mut h).distance < panned.distance, "zoomed in");
     // A left drag turns the view (the scheme's look), not captured.
     let before = cam(&mut h);
