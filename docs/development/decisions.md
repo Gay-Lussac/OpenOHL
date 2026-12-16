@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: the sign-in's token library updated to jsonwebtoken 12)
+
+**Decision (2026-12-16):** "Yes go ahead" (to updating the library that
+checks the ID tokens of the sign-in with the organisation's account).
+
+- **Why:** `jsonwebtoken` 11 brought `rsa` 0.9, which has a security
+  advisory (the time a private key's operation takes can tell something of
+  the key). The server holds no RSA private key and only checks signatures with
+  the provider's public keys, so it was not exposed; `jsonwebtoken` 12
+  brings `rsa` 0.10.
+- **The server takes and refuses the same tokens as before**, with one
+  exception: a token whose header names an extension that must be
+  understood (`crit`) is now refused, as the standard asks (RFC 7515,
+  4.1.11). The library's other changes (no empty shared secret as a key;
+  an issuer, audience or subject of the wrong kind refused also where it is
+  not required) do not reach the server, which takes no shared secret and
+  requires all three. Its defaults are the same.
+- **Tested one by one**, before and after the update: each algorithm
+  taken (RS256/384/512, PS256/384/512, ES256, ES384, EdDSA) verifies and
+  refuses a changed claim; another algorithm than the key's, `none`, HS*
+  and a shared secret among the provider's keys; issuer, audience, expiry,
+  not before, issued at and subject, each wrong, missing and of the wrong
+  kind.
+- The crates it needs are all in Rust (nothing more for a C compiler)
+  under MIT, Apache 2.0 or BSD licences, as before.
+([Security review](server-security-review.md#oidc-sign-in-as-reviewed))
+
 ## 2026-12-16 (built: a network's checks say the wire types left out)
 
 - The report of a check on a working set computed by a network's server

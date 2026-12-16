@@ -399,6 +399,7 @@ pub fn usable_keys(set: &JwkSet) -> HashSet<String> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::collections::HashMap;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::sync::Arc;
@@ -624,5 +625,220 @@ pub(crate) mod tests {
         assert!(Oidc::new(OidcConfig::new("http://id.example.org", "a")).is_err());
         assert!(Oidc::new(OidcConfig::new("https://id.example.org", "")).is_err());
         assert!(format!("{oidc:?}").contains("ohl-server"));
+    }
+
+    /// A checker of tokens of `https://id.example.org` for `ohl-server`
+    /// with the keys `keys`, however old.
+    fn checker(name: &str, keys: &[serde_json::Value]) -> (Oidc, PathBuf) {
+        let file = std::env::temp_dir().join(format!("ohl-{name}-{}.json", crate::random_code(8)));
+        std::fs::write(&file, serde_json::json!({"keys": keys}).to_string()).unwrap();
+        let mut c = OidcConfig::new("https://id.example.org", "ohl-server");
+        c.jwks_file = Some(file.clone());
+        c.max_age = Duration::from_secs(200 * 365 * 86_400);
+        (Oidc::new(c).unwrap(), file)
+    }
+
+    /// Signed with each algorithm taken, a token is taken; with any of
+    /// them, one claim changed after signing is refused for its signature,
+    /// and so is the token under another key. RSA: made once with OpenSSL
+    /// (`rsa_tokens.json`: the public key, a signature per algorithm).
+    #[test]
+    fn every_algorithm_taken_verifies() {
+        let rsa: HashMap<String, String> =
+            serde_json::from_str(include_str!("oidc/rsa_tokens.json")).unwrap();
+        let claims = r#"{"iss":"https://id.example.org","sub":"00u1","aud":"ohl-server","iat":1790000000,"exp":4102444800}"#;
+        let mut keys = vec![serde_json::json!({
+            "kty": "RSA", "use": "sig", "kid": "rsa-1", "n": rsa["n"], "e": "AQAB",
+        })];
+        let mut tokens = Vec::new();
+        for alg in ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512"] {
+            let header = format!(r#"{{"alg":"{alg}","typ":"JWT","kid":"rsa-1"}}"#);
+            tokens.push((
+                alg,
+                format!(
+                    "{}.{}.{}",
+                    b64url(header.as_bytes()),
+                    b64url(claims.as_bytes()),
+                    rsa[alg]
+                ),
+            ));
+        }
+        for (name, alg, kind) in [
+            ("ES256", Algorithm::ES256, &rcgen::PKCS_ECDSA_P256_SHA256),
+            ("ES384", Algorithm::ES384, &rcgen::PKCS_ECDSA_P384_SHA384),
+            ("EdDSA", Algorithm::EdDSA, &rcgen::PKCS_ED25519),
+        ] {
+            let pair = rcgen::KeyPair::generate_for(kind).unwrap();
+            let (raw, der) = (pair.public_key_raw(), pair.serialize_der());
+            let (jwk, key) = if alg == Algorithm::EdDSA {
+                let x = b64url(raw);
+                (
+                    serde_json::json!({"kty": "OKP", "crv": "Ed25519", "kid": name, "x": x}),
+                    jsonwebtoken::EncodingKey::from_ed_der(&der),
+                )
+            } else {
+                let half = raw.len() / 2 + 1;
+                let crv = if alg == Algorithm::ES256 {
+                    "P-256"
+                } else {
+                    "P-384"
+                };
+                let (x, y) = (b64url(&raw[1..half]), b64url(&raw[half..]));
+                (
+                    serde_json::json!({"kty": "EC", "crv": crv, "kid": name, "x": x, "y": y}),
+                    jsonwebtoken::EncodingKey::from_ec_der(&der),
+                )
+            };
+            keys.push(jwk);
+            let mut header = jsonwebtoken::Header::new(alg);
+            header.kid = Some(name.into());
+            let claims: serde_json::Value = serde_json::from_str(claims).unwrap();
+            tokens.push((name, jsonwebtoken::encode(&header, &claims, &key).unwrap()));
+        }
+        let (oidc, file) = checker("algorithms", &keys);
+        for (alg, token) in &tokens {
+            let who = oidc.verify(token);
+            assert_eq!(
+                who.as_ref().map(|i| i.subject.as_str()),
+                Ok("00u1"),
+                "{alg}: {who:?}"
+            );
+            let mut parts: Vec<&str> = token.split('.').collect();
+            let other = b64url(claims.replace("00u1", "00u2").as_bytes());
+            parts[1] = &other;
+            let why = oidc.verify(&parts.join(".")).unwrap_err();
+            assert!(why.contains("signature does not hold"), "{alg}: {why}");
+        }
+        // The key's own algorithm, where it says one, is the token's only.
+        keys[0]["alg"] = "PS256".into();
+        let (strict, strict_file) = checker("strict", &keys);
+        for (alg, token) in &tokens[..6] {
+            let who = strict.verify(token);
+            if *alg == "PS256" {
+                assert!(who.is_ok(), "{who:?}");
+            } else {
+                assert!(who.unwrap_err().contains("another algorithm"), "{alg}");
+            }
+        }
+        for f in [file, strict_file] {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// Each check of a token alone: signed by the provider's key, one
+    /// thing wrong.
+    #[test]
+    fn every_check_refuses_alone() {
+        let pair = rcgen::KeyPair::generate().unwrap();
+        let raw = pair.public_key_raw();
+        let (x, y) = (b64url(&raw[1..33]), b64url(&raw[33..]));
+        let ec = serde_json::json!({"kty": "EC", "crv": "P-256", "kid": "k", "x": x, "y": y});
+        // A shared secret among the keys, an empty one too.
+        let secret = |kid: &str, k: &str| serde_json::json!({"kty": "oct", "kid": kid, "alg": "HS256", "k": k});
+        let keys = [ec, secret("secret", "c2VjcmV0"), secret("empty", "")];
+        let (oidc, file) = checker("claims", &keys);
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let key = jsonwebtoken::EncodingKey::from_ec_der(&pair.serialize_der());
+        // Signed as its bytes are, whatever the header and the claims say.
+        let sign = |header: serde_json::Value, claims: &serde_json::Value| {
+            let message = format!(
+                "{}.{}",
+                b64url(header.to_string().as_bytes()),
+                b64url(claims.to_string().as_bytes())
+            );
+            let signature =
+                jsonwebtoken::crypto::sign(message.as_bytes(), &key, Algorithm::ES256).unwrap();
+            format!("{message}.{signature}")
+        };
+        let header = || serde_json::json!({"alg": "ES256", "typ": "JWT", "kid": "k"});
+        let good = serde_json::json!({
+            "iss": "https://id.example.org", "sub": "u", "aud": "ohl-server",
+            "iat": now, "nbf": now, "exp": now + 300,
+        });
+        assert!(oidc.verify(&sign(header(), &good)).is_ok());
+        let with = |claim: &str, value: serde_json::Value| {
+            let mut c = good.clone();
+            c[claim] = value;
+            oidc.verify(&sign(header(), &c))
+        };
+        let several = serde_json::json!(["another-app", "ohl-server"]);
+        assert!(with("aud", several).is_ok(), "one of several audiences");
+        // The times with their minute of leeway.
+        assert!(with("exp", (now - 30).into()).is_ok());
+        assert!(with("nbf", (now + 30).into()).is_ok());
+        for (claim, value, why) in [
+            ("exp", (now - 90).into(), "expired"),
+            ("nbf", (now + 90).into(), "not valid yet"),
+            ("iat", (now + 90).into(), "in the future"),
+            ("iss", "https://id.example.org/".into(), "another issuer"),
+            ("aud", "ohl-server2".into(), "another application"),
+            ("aud", serde_json::json!(["a", "b"]), "another application"),
+            ("aud", serde_json::json!([]), "another application"),
+            ("sub", "".into(), "no subject"),
+        ] {
+            let refused = with(claim, value).unwrap_err();
+            assert!(refused.contains(why), "{claim}: {refused}");
+        }
+        // Not there, or not of its kind: refused.
+        for claim in ["iss", "sub", "aud", "iat", "exp"] {
+            let mut c = good.clone();
+            c.as_object_mut().unwrap().remove(claim);
+            let refused = oidc.verify(&sign(header(), &c)).unwrap_err();
+            // (A token without a subject does not read as claims at all.)
+            let why = if claim == "sub" {
+                "refused"
+            } else {
+                "a claim is missing"
+            };
+            assert!(refused.contains(why), "{claim}: {refused}");
+            for odd in [
+                serde_json::Value::Null,
+                serde_json::json!({"a": 1}),
+                serde_json::json!([["https://id.example.org", "ohl-server"]]),
+                true.into(),
+            ] {
+                let who = with(claim, odd.clone());
+                assert!(who.is_err(), "{claim} {odd}: {who:?}");
+            }
+        }
+        assert!(with("iss", 1.into()).is_err());
+        assert!(with("exp", "soon".into()).is_err());
+        // The header: no other algorithm than the key's, none, a shared
+        // secret, an extension that must be understood.
+        let of = |h: serde_json::Value| oidc.verify(&sign(h, &good)).unwrap_err();
+        for alg in ["ES384", "RS256", "PS256", "EdDSA"] {
+            of(serde_json::json!({"alg": alg, "kid": "k"}));
+        }
+        for alg in ["none", "None", "NONE", "", "HS256", "HS384", "HS512"] {
+            for kid in ["k", "secret", "empty"] {
+                let why = of(serde_json::json!({"alg": alg, "kid": kid}));
+                assert!(
+                    why.contains("not a token") || why.contains("HS*"),
+                    "{alg}: {why}"
+                );
+            }
+        }
+        for kid in ["secret", "empty"] {
+            let why = of(serde_json::json!({"alg": "ES256", "kid": kid}));
+            assert!(why.contains("shared secret"), "{why}");
+        }
+        of(serde_json::json!({"kid": "k"}));
+        of(serde_json::json!({"alg": "ES256", "kid": "k", "crit": ["exp2"], "exp2": 1}));
+        // No signature, another's, a part too many.
+        let token = sign(header(), &good);
+        let (message, _) = token.rsplit_once('.').unwrap();
+        for bad in [
+            message.to_owned(),
+            format!("{message}."),
+            format!("{message}.{}", b64url(&[0; 64])),
+            format!("{token}.x"),
+            format!("{token}="),
+        ] {
+            assert!(oidc.verify(&bad).is_err(), "{bad}");
+        }
+        let _ = std::fs::remove_file(file);
     }
 }

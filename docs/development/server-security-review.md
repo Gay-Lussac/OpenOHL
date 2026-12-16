@@ -70,7 +70,10 @@ and `ureq` (HTTPS): the signature with the provider's keys (asymmetric
 algorithms only: RS*, PS*, ES256, ES384, EdDSA — never HS* or `none`; a
 key that is a shared secret refused; the key's algorithm, if it says one,
 the token's), the issuer exactly, the audience (the client id), `exp`,
-`nbf`, `iat` (not in the future, not older than an hour), a subject. The
+`nbf`, `iat` (not in the future, not older than an hour), a subject; a
+token whose header names an extension that must be understood (`crit`) is
+refused (since 2026-12-16). Each of these has a test of its own, and so
+has each algorithm taken. The
 keys from the provider's discovery document (its `issuer` must be the one
 configured), over HTTPS only, the provider's CA or the Mozilla roots, no
 redirect, 1 MB and 10 s at most; kept an hour, fetched again for an
