@@ -20,6 +20,21 @@ sag asked. Jumpers whose sag can be reached keep their length to the
 last digit.
 ([When a jumper fails](../theory/jumpers.md#when-a-jumper-fails))
 
+## 2026-12-16 (built: a synthetic country stored as it is read)
+
+The first line imported again into a project just made by `ohl synth`
+wrote some 1 537 objects that nobody had changed (seen 2026-12-14). Why:
+the generator gives each strain tower's wire points where they were
+drawn, and no circuit of its own; a line that is read has the wire points
+where their strings hold them and the circuits its sections name. The
+project kept the objects as given, so each of these differed from the
+line read from it, and was written once. A line that comes from a file
+was never concerned. `ohl synth` now stores the line as it reads back: in
+its projects (the country's and each route's) a line imported again with
+one tower changed writes that tower alone (test). The generated line, its
+hashes and every result are unchanged; projects made before are written
+once more, as before. Nothing of the core is changed.
+
 ## 2026-12-16 (built: a reader that stops early ends a command quietly)
 
 `ohl project log FILE | head -2` ended with *failed printing to stdout:

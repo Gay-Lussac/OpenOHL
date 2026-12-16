@@ -122,6 +122,49 @@ fn written_project_opens_and_takes_an_edit() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A generated country written as a project, and each of its routes as one
+/// of its own: the line read back and given again with one tower named
+/// anew writes that tower alone (the objects are stored as they are read;
+/// before, every strain tower and circuit was written again the first
+/// time).
+#[test]
+fn the_first_line_imported_again_writes_only_what_changed() {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-synth-again-{}", std::process::id())),
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let c = country(&Settings {
+        pylons: 120,
+        ..Settings::default()
+    })
+    .unwrap();
+    let whole = dir.join("c.ohl");
+    project::write_project(&c, &whole, "synth").unwrap();
+    let routes = project::write_line_projects(&c, &dir.join("lines"), "synth").unwrap();
+    assert!(!routes.is_empty());
+    for path in std::iter::once(whole).chain(routes.into_iter().map(|r| r.1)) {
+        let mut s = ohl_session::Session::open(&path).unwrap();
+        let mut line = s.export();
+        line.structures[1].description = "another".into();
+        let id = line.structures[1].id.clone();
+        let done = s
+            .apply(
+                "synth",
+                ohl_session::Command::ReplaceLine {
+                    line: Box::new(line),
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            done.objects,
+            [(ohl_session::Kind::Structure, id)],
+            "{}",
+            path.display()
+        );
+    }
+}
+
 /// Sections of five spans asked: about five on average, the default's
 /// output unchanged (its hashes above).
 #[test]

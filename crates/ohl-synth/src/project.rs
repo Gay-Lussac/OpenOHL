@@ -19,6 +19,16 @@ fn secs(t: Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1000.0).round() / 1000.0
 }
 
+/// `line` as it reads back from its line file: a wire point where its
+/// strings hold it, the circuits its sections name as objects of their
+/// own. The project keeps these (2026-12-16) — given as generated, each
+/// such object differed from the line read from the project, and the
+/// first whole line imported again wrote them all.
+fn as_read(line: &ohl_line::Line) -> Result<ohl_line::Line, String> {
+    let text = serde_json::to_string(line).map_err(|e| e.to_string())?;
+    ohl_line::Line::from_json(&text).map_err(|e| e.to_string())
+}
+
 /// Writes `country` into a new project file at `path` (refused when it
 /// exists) as one import by `user`, as `ohl project import` does; returns
 /// the seconds it took.
@@ -29,7 +39,7 @@ pub fn write_project(country: &Country, path: &Path, user: &str) -> Result<f64, 
     let t = Instant::now();
     let mut session = Session::open(path).map_err(|e| e.to_string())?;
     session
-        .import(&country.line, user)
+        .import(&as_read(&country.line)?, user)
         .map_err(|e| format!("import: {e}"))?;
     session.checkpoint().map_err(|e| e.to_string())?;
     Ok(secs(t))
@@ -53,7 +63,7 @@ pub fn write_line_projects(
         let t = Instant::now();
         let mut session = Session::open(&path).map_err(|e| e.to_string())?;
         session
-            .import(&line, user)
+            .import(&as_read(&line)?, user)
             .map_err(|e| format!("{code}: import: {e}"))?;
         session.checkpoint().map_err(|e| e.to_string())?;
         out.push((code, path, secs(t)));
