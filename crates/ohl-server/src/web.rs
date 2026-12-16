@@ -740,6 +740,9 @@ async fn joined_session<S: AsyncRead + AsyncWrite + Unpin>(
 /// text.
 struct Scenes {
     last: tokio::sync::Mutex<Option<(u64, Utf8Bytes)>>,
+    /// The wire types the last scene's library left out, in words: logged
+    /// when they change, not with every scene.
+    left_out: Arc<std::sync::Mutex<Vec<String>>>,
     /// Where project library files are written to be read.
     work: PathBuf,
 }
@@ -748,6 +751,7 @@ impl Scenes {
     fn new() -> Self {
         Self {
             last: tokio::sync::Mutex::new(None),
+            left_out: Arc::default(),
             work: std::env::temp_dir().join(format!("ohl-web-{}", crate::random_code(8))),
         }
     }
@@ -767,8 +771,16 @@ impl Scenes {
         };
         let revision = source.revision;
         let work = self.work.clone();
+        let left_out = self.left_out.clone();
         let text = tokio::task::spawn_blocking(move || {
-            serde_json::to_string(&ServerMsg::Scene(Box::new(scene(source, &work))))
+            let (scene, now) = scene(source, &work);
+            let mut before = left_out.lock().unwrap_or_else(|e| e.into_inner());
+            for n in now.iter().filter(|n| !before.contains(n)) {
+                log(n);
+            }
+            *before = now;
+            drop(before);
+            serde_json::to_string(&ServerMsg::Scene(Box::new(scene)))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -841,9 +853,21 @@ pub(crate) const STRUCTURES_AS_DRAWN: &str = "structures as drawn: the line's re
     of the structures and their measured foot movements are not used in this view (OHL-Design \
     and the command line take them)";
 
+/// What a wire library left out when it was read, as the server's notes
+/// and its log say it: one text per wire type, in the words every program
+/// uses ([`ohl_cables::Skipped`]).
+pub(crate) fn wires_left_out(cables: &ohl_cables::Library) -> Vec<String> {
+    cables
+        .skipped()
+        .iter()
+        .map(|s| format!("wire library: {s}"))
+        .collect()
+}
+
 /// Makes a scene: the line resolved with the project's libraries (else
-/// the shipped ones) and solved in [`SCENE_CASE`]. What fails is noted.
-pub(crate) fn scene(source: SceneSource, work: &Path) -> Scene {
+/// the shipped ones) and solved in [`SCENE_CASE`]. What fails is noted,
+/// the wire types left out of the wire library given again for the log.
+pub(crate) fn scene(source: SceneSource, work: &Path) -> (Scene, Vec<String>) {
     use ohl_core::files::shipped_library;
     let mut notes = Vec::new();
     let project = |kind: &str| source.libraries.get(kind);
@@ -862,6 +886,8 @@ pub(crate) fn scene(source: SceneSource, work: &Path) -> Scene {
             Err(e) => notes.push(format!("wire library: {e}")),
         },
     }
+    let left_out = wires_left_out(&cables);
+    notes.extend(left_out.iter().cloned());
     // Typed structures get their attachments from the structure types.
     let mut line = source.line;
     if line.structures.iter().any(|s| s.structure_type.is_some()) {
@@ -917,14 +943,15 @@ pub(crate) fn scene(source: SceneSource, work: &Path) -> Scene {
             },
         })
         .collect();
-    Scene {
+    let scene = Scene {
         seq: source.seq,
         revision: source.revision,
         line,
         case: SCENE_CASE.into(),
         wires,
         notes,
-    }
+    };
+    (scene, left_out)
 }
 
 #[cfg(test)]

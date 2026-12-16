@@ -1575,9 +1575,7 @@ impl NetHost {
                     }
                 }
                 p.labels.retain(|l| names.contains(&l.text));
-                let ids: HashSet<&str> = hidden.iter().map(|(_, _, id)| id.as_str()).collect();
-                p.notes
-                    .retain(|n| !ohl_session::rights::words(n).any(|w| ids.contains(w)));
+                crate::packager::seen_notes(&mut p, hidden);
                 serde_json::to_string(&ServerMsg::Tile(p)).unwrap_or_default()
             }
             // Unreadable (never: the server wrote it): a notice, nothing of

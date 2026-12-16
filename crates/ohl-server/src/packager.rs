@@ -44,7 +44,7 @@
 // checks) only what the scoped checks read is used.
 #![cfg_attr(not(feature = "network"), allow(dead_code, unused_imports))]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::{Debug, Write as _};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
@@ -54,6 +54,7 @@ use std::time::Instant;
 
 use ohl_core::grid::Bounds;
 use ohl_line::{Line, Structure};
+use ohl_session::Kind;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
 #[cfg(feature = "network")]
@@ -219,6 +220,10 @@ pub(crate) struct Libs {
     )>,
     cache: ohl_line::library::ResolveCache,
     pub(crate) notes: Vec<String>,
+    /// The wire types its wire library left out, in words (among the notes
+    /// too), and whether the server's log says them already.
+    left_out: Vec<String>,
+    logged: std::sync::atomic::AtomicBool,
 }
 
 /// A model's line resolved at a revision, with its lookups.
@@ -423,6 +428,26 @@ pub(crate) fn empty(tile: TileKey, rev: Position, bounds: &Bounds, case: &str) -
     .text
 }
 
+/// The notes of package `p` (its hidden objects taken out already) that
+/// name something of `hidden`, taken out: an object, or a line with
+/// nothing left of it in the package (what its libraries left out).
+pub(crate) fn seen_notes(p: &mut TilePackage, hidden: &[(Arc<str>, Kind, String)]) {
+    let ids: HashSet<&str> = hidden.iter().map(|(_, _, id)| id.as_str()).collect();
+    let drawn: HashSet<&str> = (p.structures.iter().map(|x| x.model.as_str()))
+        .chain(p.wires.iter().map(|x| x.model.as_str()))
+        .chain(p.routes.iter().map(|x| x.model.as_str()))
+        .collect();
+    let unseen: HashSet<String> = hidden
+        .iter()
+        .filter(|(m, _, _)| !drawn.contains(&**m))
+        .map(|(m, _, _)| format!("{m}: "))
+        .collect();
+    p.notes.retain(|n| {
+        !ohl_session::rights::words(n).any(|w| ids.contains(w))
+            && !unseen.iter().any(|m| n.starts_with(m.as_str()))
+    });
+}
+
 /// Makes a tile's package.
 pub(crate) fn build(job: &BuildJob, caches: &Caches, work: &std::path::Path) -> Built {
     let started = Instant::now();
@@ -441,6 +466,12 @@ pub(crate) fn build(job: &BuildJob, caches: &Caches, work: &std::path::Path) -> 
     for part in &job.parts {
         let libs = libs_of(part, caches, work);
         let r = resolved_of(part, &libs);
+        // Once per reading of the model's libraries.
+        if !libs.logged.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            for n in &libs.left_out {
+                crate::server::log(&format!("line {}: {n}", part.model));
+            }
+        }
         for n in libs.notes.iter().chain(&r.notes) {
             let n = format!("{}: {n}", part.model);
             if !pkg.notes.contains(&n) {
@@ -743,6 +774,8 @@ fn libs_for(
             }
         }
     }
+    let left_out = crate::web::wires_left_out(&cables);
+    notes.extend(left_out.iter().cloned());
     let types = if typed {
         let read = (|| -> Result<_, String> {
             let dir = |kind: &str| -> Result<PathBuf, String> {
@@ -771,6 +804,8 @@ fn libs_for(
         types,
         cache: ohl_line::library::ResolveCache::default(),
         notes,
+        left_out,
+        logged: std::sync::atomic::AtomicBool::new(false),
     });
     caches
         .libs
@@ -1223,6 +1258,59 @@ mod tests {
         let e = structure_checks(&plugin, &work, false).unwrap_err();
         assert!(e.contains("runs no plugins") && !e.contains('/'), "{e}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A model's library with a wire type that does not read: a package
+    /// notes it under the line's code, in the words of every program; a
+    /// client that sees nothing of that line does not read of it.
+    #[test]
+    fn a_package_says_the_wire_types_left_out_to_who_sees_the_line() {
+        let text = crate::tests::wires_with_a_second("stone/m");
+        let libs = model_libs(
+            "L002",
+            false,
+            1,
+            Arc::new(LibFiles {
+                files: [("cables".to_owned(), vec![("wires.ohlw".to_owned(), text)])].into(),
+            }),
+            &Caches::new(1, 4),
+            std::path::Path::new("unused"),
+        );
+        assert_eq!(libs.notes.len(), 1, "{:?}", libs.notes);
+        let said = "wire library: wire type faulty left out: does not read: ";
+        assert!(libs.notes[0].starts_with(said), "{:?}", libs.notes);
+        assert_eq!(libs.left_out, libs.notes);
+        assert!(libs.cables.get("acsr-drake-26-7").is_some());
+
+        let bounds = Bounds::new([0.0, 0.0], [1.0, 1.0]);
+        let structure = |model: &str, id: &str| ContextStructure {
+            model: model.into(),
+            id: id.into(),
+            position: [0.0; 3],
+            orientation_deg: 0.0,
+            type_name: None,
+            height: 1.0,
+            stick: Vec::new(),
+        };
+        let note = format!("L002: {}", libs.notes[0]);
+        let package = |structures: Vec<ContextStructure>| TilePackage {
+            tile: TileKey(2, 0, 0),
+            rev: Position::default(),
+            bounds: bounds4(&bounds),
+            case: String::new(),
+            structures,
+            wires: Vec::new(),
+            routes: Vec::new(),
+            labels: Vec::new(),
+            notes: vec![note.clone(), "L001: of another line".into()],
+        };
+        let hidden = [(Arc::from("L002"), Kind::Structure, "P2".into())];
+        let mut p = package(vec![structure("L001", "P1")]);
+        seen_notes(&mut p, &hidden);
+        assert_eq!(p.notes, ["L001: of another line"]);
+        let mut p = package(vec![structure("L001", "P1"), structure("L002", "P3")]);
+        seen_notes(&mut p, &hidden);
+        assert_eq!(p.notes.len(), 2);
     }
 
     /// Every section solved on its sub-line gives the shape it gets on its

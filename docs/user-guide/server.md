@@ -350,6 +350,10 @@ shows:
   nearest the middle of the view first, never over each other, up to a number per detail
   level. The panel says what was drawn and how long it took. Without WebGPU, a line of
   2000 structures draws in about 10 ms at Medium; spans are sent with at most 24 points each.
+- **Notes:** what could not be done (a structure type missing, say), and each
+  [wire type the wire library left out](wire-library.md#validation-when-loading) with its
+  reason: the sections on it have no wire in the views. The same wire types are in the
+  server's log, once when they change.
 - **People:** who is connected, what they selected, **Look** to look where they look; others
   are diamonds in the views.
 - **Operations:** every edit as it arrives (on which project line), with its log entry.

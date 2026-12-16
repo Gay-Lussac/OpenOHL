@@ -866,3 +866,48 @@ fn provider_origins_for_the_page() {
         assert_eq!(o(bad), None, "{bad}");
     }
 }
+
+/// A wire file with a wire type that does not read beside one that does:
+/// the scene says the first is left out, in the words of every program,
+/// solves the section on the second, and only the section on the first has
+/// no wire.
+#[test]
+fn a_scene_says_the_wire_types_left_out() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut line =
+        ohl_line::Line::load(&repo.join("examples/synthetic-line/synthetic-line.ohl.json"))
+            .unwrap();
+    line.sections[1].cable = "faulty".into();
+    let wires = crate::tests::wires_with_a_second;
+    let source = |text: &str| crate::server::SceneSource {
+        revision: 1,
+        seq: 1,
+        line: line.clone(),
+        libraries: [(
+            "cables".to_owned(),
+            vec![("wires.ohlw".to_owned(), text.to_owned())],
+        )]
+        .into(),
+    };
+    let dir = temp("web-left-out");
+    let text = wires("stone/m");
+    let (s, left_out) = super::scene(source(&text), &dir);
+    assert_eq!(left_out.len(), 1, "{left_out:?}");
+    assert!(
+        left_out[0].starts_with("wire library: wire type faulty left out: does not read: "),
+        "{left_out:?}"
+    );
+    assert_eq!(s.notes, left_out);
+    assert!(s.wires[0].error.is_none() && !s.wires[0].spans.is_empty());
+    assert!(
+        s.wires[1].error.as_ref().unwrap().contains("faulty"),
+        "{:?}",
+        s.wires[1].error
+    );
+    // The same file mended: nothing said, the rest of the answer as it was.
+    let (mended, none) = super::scene(source(&wires("lbm/ft")), &dir);
+    assert!(none.is_empty() && mended.notes.is_empty());
+    assert_eq!(mended.wires[0], s.wires[0]);
+    assert!(mended.wires[1].error.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -41,6 +41,19 @@ pub(crate) fn project(dir: &Path) -> PathBuf {
     path
 }
 
+/// The shipped wire file with a copy of its wire type as `faulty`, its
+/// mass per length in `unit`.
+pub(crate) fn wires_with_a_second(unit: &str) -> String {
+    let shipped = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables/acsr-examples.ohlw"),
+    )
+    .unwrap();
+    let copy = shipped[shipped.find("[[cable]]").unwrap()..]
+        .replace("acsr-drake-26-7", "faulty")
+        .replace("lbm/ft", unit);
+    format!("{shipped}\n{copy}")
+}
+
 pub(crate) fn local(code: &str) -> Options {
     Options {
         bind: "127.0.0.1:0".parse().unwrap(),

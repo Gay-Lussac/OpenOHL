@@ -49,6 +49,13 @@ of a wire library kept with their id, file and reason).
   command prints or writes for another program to read is unchanged.
   `ohl project diff --impact` says those of the wires it solves with: the
   project's own, else the library given.
+- **A server says them too**: among the notes of a web client's scene and
+  of a network's tiles (there with the line's code), in the same wording,
+  and in the server's log — once when they change, not with every scene
+  or tile. The scenes and tiles are otherwise unchanged. A tile's note on
+  a line of which a user sees nothing there is taken out with the line's
+  objects (before, such a note was kept unless it named a hidden object).
+  ([Web client](../user-guide/server.md#web-client))
 
 ## 2026-12-15 (built: a displayed weather case drawn as it is given)
 
