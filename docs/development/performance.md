@@ -4384,6 +4384,7 @@ compare. Processor time, then time waited, of the whole command:
 | Before | 550 s, 86 s | 614 s, 89 s | 552 s, 82 s |
 | The band of the matrix alone | 323 s, 50 s | 369 s, 55 s | 345 s, 51 s |
 | and the cut's last solve taken for the case | 285 s, 45 s | 364 s, 54 s | 328 s, 48 s |
+| and each end section solved once | 227 s, 35 s | 346 s, 59 s | 307 s, 56 s |
 
 The results of every section and jumper, written with every digit, are
 the same file byte for byte before and after each step in all three
@@ -4392,3 +4393,8 @@ cases.
 The cut's last solve serves only in the still air the jumpers are cut in:
 in wind and ice the case asks for other solves (the differences there are
 the machine's other work).
+
+With the sections kept, not one section is solved only for the cuts in
+the still air (the line's own solves serve them all), and some 8 800 in
+wind or ice, where before every jumper had those at its ends solved.
+The process's largest memory stays the same (about 675 MB).

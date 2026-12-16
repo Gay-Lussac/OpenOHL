@@ -210,11 +210,13 @@ Hand checks (`riser-001`, invented data: 15 N/m, \\( EA \\) = 30 MN, 30 m vertic
 
 A `sag` is the jumper's largest vertical distance below its end-to-end chord, in still air at its temperature (its **design case**). The cut length is found in that design case:
 
-1. The sections at the jumper's ends are solved in the design case, which gives the clamps' positions there.
+1. The sections at the jumper's ends are solved in the design case, which gives the clamps' positions there (each section once for all the jumpers at its ends, see below).
 2. **Hinged jumper:** the length is found by bisection on the sag–length relation of the catenary element (~50 element solves).
 3. **Clamped jumper:** that hinged length is the starting bracket. The Illinois method then finds the rod length that gives the sag (5–15 rod solves).
 
 **The last solve serves the case.** The search ends with a rod solve at the length it found. Where the weather case is the jumper's own still air (its temperature, no wind, no ice), that is the very solve the case asks first, so it is taken (since 2026-12-16) instead of done again. It is taken only when every number the solve reads is the same bit for bit (the clamps and their directions, the stiffnesses, the length, the load), never when they are merely close, so the result is the same as without it. It is not kept beyond the jumper's solve.
+
+**Each end section solved once.** The jumpers at a tower end on the same sections, so each of those sections was solved again for each of its jumpers. Since 2026-12-16 what a cut reads of them (the clamps and the wires' points next to their ends) is kept, under a key of everything the section's solve reads: the section, its structures' points (moved by the reference state in use), its wire, the jumpers' loads, the temperature and the settings. The line's own solve in that still air hands its sections on in the same way, so there the cuts solve next to none themselves. A section is taken only under an equal key, so the cut is the one its sections solved alone give (tested bit for bit). What is kept takes about 4 MB for 9 700 sections and never more than 64 MB (`solve::STILL_BYTES`); beyond that the least recently used are dropped and solved again when needed.
 
 **Kept until something changes.** The cut is kept, in memory, for every weather case. It is cut again only when one of these changes:
 

@@ -3612,8 +3612,9 @@ fn with_design_key<R>(
 /// there), then kept until something it depends on changes.
 ///
 /// Expected cost: the key's fingerprint and a lookup when kept; else the
-/// end sections' solves and ~5–15 rod solves (a few ms). Kept within a
-/// limit that follows the line ([`cuts`], item 14's question 30).
+/// end sections' solves, where not kept either ([`design_shapes`]), and
+/// ~5–15 rod solves (a few ms). Kept within a limit that follows the line
+/// ([`cuts`], item 14's question 30).
 fn cut_once(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3630,7 +3631,10 @@ fn cut_once(
     Ok(cut)
 }
 
-/// The sections at a jumper's ends solved in its design case.
+/// The sections at a jumper's ends solved in its design case, as its cut
+/// reads them (their clamps, their wires next to their ends): each taken
+/// from its solve for the jumper before, or the line's own in that case
+/// ([`crate::solve::solved_still`]).
 fn design_shapes(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3640,7 +3644,7 @@ fn design_shapes(
     let ends: Vec<&SectionPoint> = jumper.points().collect();
     line.sections_at_points(&ends)
         .into_iter()
-        .map(|s| crate::solve::solve_one(line, s, library, &case))
+        .map(|s| crate::solve::solved_still(line, s, library, &case))
         .collect()
 }
 

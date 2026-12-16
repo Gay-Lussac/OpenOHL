@@ -753,8 +753,16 @@ impl SolvedLine {
             .map(|(section, _)| (section, against.of(section)))
             .collect();
         let case = &self.case;
+        // (Each serves the cuts of the jumpers at its ends too, in the
+        // still air they are cut in.)
+        let budget = default_fe_budget();
+        let noted = crate::solve::NotedStill::of(line, case, &budget);
         let solved = in_parallel(&todo, |&(section, side)| {
-            solve_one(line, library, case, section, &coupling, side)
+            let shape = solve_one(line, library, case, section, &coupling, side)?;
+            if let Some(noted) = &noted {
+                noted.keep(library, section, &weights, side, &shape);
+            }
+            Ok(shape)
         });
         update.kept = line.sections.len() - todo.len();
         for (&(section, _), result) in todo.iter().zip(solved) {

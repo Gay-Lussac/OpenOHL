@@ -146,9 +146,14 @@ pub(super) fn solve_sections_cased(
         .enumerate()
         .map(|(k, s)| (k, s, against_in(line, s, &views)))
         .collect();
+    // In still air at the temperature its jumpers are cut at, each
+    // section solved alone serves their cuts too ([`still`]).
+    let noted = (cases.own.is_none() && *base == Coupling::default())
+        .then(|| still::Noted::of(line, cases.base, budget))
+        .flatten();
     let mut results = crate::jumper::in_parallel(&all, |&(k, section, against)| {
         let cable = cable_of(library, section)?;
-        solve_section_coupled_side(
+        let shape = solve_section_coupled_side(
             line,
             section,
             cable,
@@ -156,7 +161,11 @@ pub(super) fn solve_sections_cased(
             budget,
             &coupling,
             against,
-        )
+        )?;
+        if let Some(noted) = &noted {
+            noted.keep(library, section, jumpers, against, &shape);
+        }
+        Ok(shape)
     });
     for group in coupled_groups(line) {
         solve_coupled_based(

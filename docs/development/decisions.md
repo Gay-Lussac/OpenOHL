@@ -29,6 +29,14 @@ messages of the jumpers that fail included, are the same bit for bit
   number it reads is the same to the last bit, not within a tolerance,
   which would have made results depend on what was solved before. In
   wind, ice or at another temperature nothing is taken.
+- **Each end section solved once**
+  ([theory](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag)):
+  what the cuts read of the sections at their ends is kept under a key of
+  everything the section's solve reads, at most 64 MB (some 4 MB for
+  9 700 sections), the least recently used dropped. The line's own solve
+  in the jumpers' still air fills it too, so that nearly no section is
+  solved only for the cuts there. Not kept: the whole shapes of the
+  sections, which the cuts do not read.
 
 ## 2026-12-16 (built: a sag that a stiff jumper's loop jumps over, said)
 

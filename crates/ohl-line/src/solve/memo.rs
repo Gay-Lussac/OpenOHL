@@ -517,6 +517,7 @@ pub fn forget_solves() {
     if let Ok(mut m) = LIVE.lock() {
         *m = None;
     }
+    super::still::forget();
     crate::jumper::forget_lengths();
 }
 
