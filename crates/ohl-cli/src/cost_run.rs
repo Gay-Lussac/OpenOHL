@@ -192,7 +192,7 @@ fn cables(library: Option<&PathBuf>) -> Result<ohl_cables::Library, String> {
     let path = library
         .cloned()
         .unwrap_or_else(|| shipped_library("cables"));
-    ohl_cables::Library::load(&path).map_err(|e| e.to_string())
+    crate::wires::load(&path)
 }
 
 /// `ohl bom`.

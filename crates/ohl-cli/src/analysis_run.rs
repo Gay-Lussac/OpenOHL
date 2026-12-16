@@ -442,7 +442,7 @@ pub(crate) fn load_with_structures(m: &ModelArgs) -> Result<Loaded, String> {
         }
         _ => ohl_sections::SectionLibrary::default(),
     };
-    let library = ohl_cables::Library::load(&libs.cables).map_err(|e| e.to_string())?;
+    let library = crate::wires::load(&libs.cables)?;
     // A reference state of the structures (or their foot movements):
     // checked once the weather cases are read ([`cases`]).
     if line.reference.is_some() || line.has_foot_movements() {

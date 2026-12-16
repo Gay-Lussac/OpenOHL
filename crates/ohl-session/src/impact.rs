@@ -82,7 +82,9 @@ pub struct Impact {
     pub stopped: Option<String>,
 }
 
-fn library(state: &State, fallback: Option<&ohl_cables::Library>) -> ohl_cables::Library {
+/// The wire library the sections of `state` are solved with: its own, else
+/// `fallback` ([`ImpactOptions::fallback_cables`]).
+pub fn wire_library(state: &State, fallback: Option<&ohl_cables::Library>) -> ohl_cables::Library {
     let files = state.library_files("cables");
     if files.is_empty() {
         return fallback.cloned().unwrap_or_default();
@@ -169,8 +171,8 @@ pub fn engineering_impact(
     };
     touched.dedup();
     let (liba, libb) = (
-        library(before, opts.fallback_cables),
-        library(after, opts.fallback_cables),
+        wire_library(before, opts.fallback_cables),
+        wire_library(after, opts.fallback_cables),
     );
     let budget = Budget::new()
         .max_iterations(opts.max_sections as u64)

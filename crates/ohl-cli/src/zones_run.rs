@@ -439,7 +439,7 @@ pub fn run_full(args: &ZonesArgs) -> Result<Checked, String> {
     let started = Instant::now();
     let (library, insulators, structures) = (&libs.cables, &libs.insulators, &libs.structures);
     let (mut line, _) = crate::project::load_resolved(&args.file, structures, insulators)?;
-    let library = ohl_cables::Library::load(library).map_err(|e| e.to_string())?;
+    let library = crate::wires::load(library)?;
     let session = session_of(&args.file)?;
 
     // The rules, their measure, zone, wind and check.

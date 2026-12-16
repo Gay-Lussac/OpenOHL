@@ -31,6 +31,12 @@ of a wire library kept with their id, file and reason).
   find no wire: they find the first, kept. A file that is not a wire
   library is still refused as a whole.
   ([Validation when loading](../user-guide/wire-library.md#validation-when-loading))
+- **Every `ohl` command that reads a wire library says the wire types
+  left out** (before, only `ohl line` and `ohl sagtension`): `warning:
+  wire library: …`, each once in a run, on the standard error — what a
+  command prints or writes for another program to read is unchanged.
+  `ohl project diff --impact` says those of the wires it solves with: the
+  project's own, else the library given.
 
 ## 2026-12-15 (built: a displayed weather case drawn as it is given)
 

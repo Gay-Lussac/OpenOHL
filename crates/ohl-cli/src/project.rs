@@ -429,7 +429,10 @@ pub fn import_into(
         }
     }
     match loads {
-        Ok(()) => println!("the wire library loads: {} cables", wires.len()),
+        Ok(()) => {
+            println!("the wire library loads: {} cables", wires.len());
+            crate::wires::say_left_out(&wires);
+        }
         Err(e) => println!("the wire library does not load: {e}"),
     }
     Ok(())
@@ -804,7 +807,7 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 return Ok(());
             }
             let library = library.unwrap_or_else(|| ohl_core::files::shipped_library("cables"));
-            let library = ohl_cables::Library::load(&library).map_err(|e| e.to_string())?;
+            let library = crate::wires::load(&library)?;
             let case = ohl_weather::WeatherCase::still(
                 "state",
                 ohl_core::units::Temperature::from_celsius(temperature),

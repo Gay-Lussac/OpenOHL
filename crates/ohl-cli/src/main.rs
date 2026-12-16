@@ -59,6 +59,7 @@ mod temp_dirs;
 mod tensions_run;
 mod thermal_run;
 mod versions;
+mod wires;
 mod zones_run;
 
 #[derive(Parser)]

@@ -226,7 +226,7 @@ fn ampacity(a: &AmpacityArgs) -> Result<(), String> {
         .library
         .clone()
         .unwrap_or_else(|| shipped_library("cables"));
-    let library = ohl_cables::Library::load(&library_path).map_err(|e| e.to_string())?;
+    let library = crate::wires::load(&library_path)?;
     let cable = library
         .get(&a.cable)
         .ok_or_else(|| format!("wire type {} is not in {}", a.cable, library_path.display()))?;
@@ -378,12 +378,11 @@ fn prepare(a: &TargetArgs, still: f64) -> Result<Inputs, String> {
             ohl_structures::InsulatorLibrary::load_dir(&insulators).map_err(|e| e.to_string())?;
         line = line.resolve(&types, &ins).map_err(|e| e.to_string())?;
     }
-    let library = ohl_cables::Library::load(
+    let library = crate::wires::load(
         &a.library
             .clone()
             .unwrap_or_else(|| shipped_library("cables")),
-    )
-    .map_err(|e| e.to_string())?;
+    )?;
     let base = match &a.weather {
         Some(path) => {
             let set = ohl_weather::WeatherCases::load(path)?;

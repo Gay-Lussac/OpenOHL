@@ -162,7 +162,7 @@ pub fn check(a: &InternalArgs) -> Result<Checked, String> {
             &sections,
         );
     }
-    let library = ohl_cables::Library::load(&libs.cables).map_err(|e| e.to_string())?;
+    let library = crate::wires::load(&libs.cables)?;
     let chosen = cases(&a.cases, &mut line)?;
     // The structures and their strings as drawn: the body is not
     // deflected in the check (a reference state set aside, said).

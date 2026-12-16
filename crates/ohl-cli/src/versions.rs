@@ -1943,6 +1943,9 @@ fn impact_text(
         .library
         .unwrap_or_else(|| ohl_core::files::shipped_library("cables"));
     let library = ohl_cables::Library::load(&library).map_err(|e| e.to_string())?;
+    for state in [a, b] {
+        crate::wires::say_left_out(&ohl_session::impact::wire_library(state, Some(&library)));
+    }
     let surface = args
         .surface
         .or_else(|| s.setting("app.check_surface").ok().flatten());
