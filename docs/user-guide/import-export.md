@@ -225,7 +225,7 @@ before *clip in*, which needs the wire types.
 - an id given twice (two structures of the same name): the later ones kept as `<id>-2`, `-3`… (what refers to the id keeps the first);
 - an object that does not read on its own (a structure, a section, a jumper…): left out, by id;
 - a line that reads but does not check: two sections joined by a jumper but given different electrical systems **of the same voltage** — the later takes the first's system and phase (every wire and jumper kept); otherwise the object whose removal gets past the check is left out, a jumper first;
-- a wire file the wire library would refuse: the cables that load are kept, each once (a cable given twice: the first); a cable that does not load is left out, and the sections on it find no wire.
+- a wire file the wire library would refuse: the cables that load are kept, each once (a cable given twice: the first); a cable that does not load is left out (*wire type X left out: reason*), and the sections on it find no wire.
 
 A reader that meets a file cut off or broken part-way reads up to the fault and says where (the plugin's own notes).
 
@@ -417,8 +417,12 @@ project's** (the default in Add mode; the imported sections use it),
 project's cable in its file, under its id) or **keep both** (the imported
 one under a new id, `cable-2`, added likewise; the imported sections and
 jumpers name it). A project without a wire file gets the
-import's as it is. A cable the wire library would refuse is left out
-with a note, so the library keeps loading. Structure type files are
+import's as it is. A cable that does not load (an unknown unit, a value
+missing) stays in the file, to be mended there, and is said in the notes
+in the words every program uses, with what is on it: *wire type X left
+out: reason; the sections on it find no wire: S1, S4*; the others of its
+file come in as usual. It never replaces a cable of the project that
+loads: the project's is kept, said too. Structure type files are
 compared by type id; a type file whose name is taken by another type is
 added under a name of its own. Before **Import** the window says which
 structures' types would be in no type file of the project afterwards.

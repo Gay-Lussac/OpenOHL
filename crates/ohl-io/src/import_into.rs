@@ -546,6 +546,11 @@ pub fn plan(
     let cables = cables(existing_libs, imported, &choose, &mut out, &mut handled);
     rename_cables(&mut value, &cables);
     line = serde_json::from_value(value).map_err(|e| format!("the import's line: {e}"))?;
+    // The wire types the import's line is on, under their ids in the
+    // project.
+    let on: BTreeSet<String> = (line.sections.iter().map(|s| s.cable.clone()))
+        .chain(line.jumpers.iter().map(|j| j.cable.clone()))
+        .collect();
     // The imported tower's own wire points renumbered too, so the
     // import's line checks until it is merged.
     for t in &out.shared {
@@ -896,7 +901,7 @@ pub fn plan(
             }
         }
     }
-    check_libraries(existing_libs, &mut out);
+    check_libraries(existing_libs, &on, &mut out);
     // The import gets everything in, the rules are checked afterwards
     // (decided 2026-10-27): a merged line that does not check is mended as
     // safe mode mends a plugin's (e.g. a variant labelling the phases of a
@@ -1274,19 +1279,81 @@ pub fn libraries_after(
     out
 }
 
+/// The most sections or jumpers named in a note; the others counted.
+const NAMED: usize = 20;
+
+/// The sections and jumpers of `line` on wire type `id`, as a note goes on
+/// with them (empty: none).
+fn on_wire(line: &Line, id: &str) -> String {
+    let named = |ids: Vec<&str>| {
+        let mut t = ids[..ids.len().min(NAMED)].join(", ");
+        if ids.len() > NAMED {
+            t.push_str(&format!(" and {} more", ids.len() - NAMED));
+        }
+        t
+    };
+    let sections: Vec<&str> = (line.sections.iter().filter(|s| s.cable == id))
+        .map(|s| s.id.as_str())
+        .collect();
+    let jumpers: Vec<&str> = (line.jumpers.iter().filter(|j| j.cable == id))
+        .map(|j| j.id.as_str())
+        .collect();
+    let mut out = String::new();
+    if !sections.is_empty() {
+        out.push_str("; the sections on it find no wire: ");
+        out.push_str(&named(sections));
+    }
+    if !jumpers.is_empty() {
+        out.push_str("; the jumpers on it find no wire: ");
+        out.push_str(&named(jumpers));
+    }
+    out
+}
+
 /// Notes when the wire library or the structure types would not load
 /// after the import (an id twice), a structure's type is in no type file
-/// ([`ImportPlan::missing_types`]), or the merged line does not resolve.
-fn check_libraries(existing_libs: &[(String, String, String)], out: &mut ImportPlan) {
+/// ([`ImportPlan::missing_types`]), or the merged line does not resolve;
+/// and for each wire type the wire library then leaves out that it did
+/// not before, or that the import's line is on (`on`): the reason, and
+/// the sections and jumpers of the merged line on it. The wire type stays
+/// in its file, to be mended there.
+fn check_libraries(
+    existing_libs: &[(String, String, String)],
+    on: &BTreeSet<String>,
+    out: &mut ImportPlan,
+) {
     let after = libraries_after(existing_libs, out);
-    let mut wires = ohl_cables::Library::default();
-    for (_, name, text) in after.iter().filter(|(k, ..)| k == "cables") {
-        if let Err(e) = wires.add_toml(std::path::Path::new(name), text) {
-            out.notes.push(format!(
-                "the wire library does not load after the import: {e}"
-            ));
-            break;
+    let wires_of = |libs: &[(String, String, String)]| {
+        let mut wires = ohl_cables::Library::default();
+        for (_, name, text) in libs.iter().filter(|(k, ..)| k == "cables") {
+            if let Err(e) = wires.add_toml(std::path::Path::new(name), text) {
+                return (wires, Some(e));
+            }
         }
+        (wires, None)
+    };
+    let (wires, refused) = wires_of(&after);
+    if let Some(e) = refused {
+        out.notes.push(format!(
+            "the wire library does not load after the import: {e}"
+        ));
+    }
+    let before: BTreeSet<(Option<String>, String)> = (wires_of(existing_libs).0.skipped().iter())
+        .map(|s| (s.id.clone(), s.reason.clone()))
+        .collect();
+    for s in wires.skipped() {
+        let id = s.id.as_deref();
+        if before.contains(&(s.id.clone(), s.reason.clone()))
+            && id.is_none_or(|id| !on.contains(id))
+        {
+            continue;
+        }
+        // One whose id is given twice: the first is kept, and found.
+        let without = match id {
+            Some(id) if wires.get(id).is_none() => on_wire(&out.line, id),
+            _ => String::new(),
+        };
+        out.notes.push(format!("{s}{without}"));
     }
     // Every structure's type in a type file of the project after the
     // import (decided 2026-10-27), each type id in one file.
@@ -1485,6 +1552,14 @@ fn structure_types(
     given
 }
 
+/// Why the wire library leaves out the one cable `text` of file `name`
+/// (none: it loads).
+fn left_out(name: &str, text: &str) -> Option<ohl_cables::Skipped> {
+    let mut l = ohl_cables::Library::default();
+    l.add_toml(std::path::Path::new(name), text).ok()?;
+    l.skipped().first().cloned()
+}
+
 /// The import's wire files compared with the project's cable by cable
 /// (decided 2026-10-27: one of each cable in the project): a cable the
 /// project has with the same data left out; a new one added into the
@@ -1547,7 +1622,16 @@ fn cables(
                 }
                 Some((file, e)) => {
                     let key = format!("cable:{}", b.id);
-                    let resolution = choose(&key);
+                    let mut resolution = choose(&key);
+                    // One that does not load never replaces one that does.
+                    if resolution == Resolution::TakeImported
+                        && let Some(why) = left_out(name, &b.text)
+                        && left_out(file, &e.text).is_none()
+                    {
+                        out.notes
+                            .push(format!("{why}; the project's of that id ({file}) kept"));
+                        resolution = Resolution::KeepExisting;
+                    }
                     out.duplicates.push(Duplicate {
                         key,
                         kind: "cable",
@@ -1588,15 +1672,17 @@ fn cables(
                 }
                 None => b.text,
             };
-            // A cable the wire library would refuse left out: the
-            // project's library keeps loading.
+            // A wire file the library would refuse whole (a newer version):
+            // its cables left out, the project's library keeps loading. A
+            // cable that alone does not read stays in the file, left out
+            // when the library loads, and is said ([`check_libraries`]).
             if let Err(e) = ohl_cables::Library::default()
                 .add_toml(std::path::Path::new(name), &format!("{head}{text}"))
             {
                 out.notes.push(format!(
-                    "cable {} ({name}) left out: it does not load ({e}); the imported \
-                     sections on it find no wire",
-                    b.id
+                    "wire type {} left out: {e}{}",
+                    b.id,
+                    on_wire(&imported.line, &b.id)
                 ));
                 continue;
             }

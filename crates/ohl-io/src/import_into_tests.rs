@@ -327,6 +327,80 @@ fn wires(cables: &[(&str, &str)]) -> String {
     out
 }
 
+/// A wire file with a wire type that does not read among others: the
+/// others come in, the faulty one is said in the words of every program
+/// with the sections on it, and stays in the project's file to be mended;
+/// a second import says it again only while its line is on it.
+#[test]
+fn a_faulty_cable_is_said_with_its_sections() {
+    let mut line = example();
+    line.sections[0].cable = "a".into();
+    line.sections[1].cable = "b".into();
+    let ours = [(
+        "cables".to_owned(),
+        "cables.ohlw".to_owned(),
+        wires(&[("x", "")]),
+    )];
+    let faulty = wires(&[("a", ""), ("b", "broken"), ("c", "")]);
+    let (head, blocks) = entries::cable_blocks(&faulty).unwrap();
+    let unit = blocks[1].text.replace("lbm/ft", "stone/ft");
+    assert_ne!(unit, blocks[1].text);
+    let faulty = format!("{head}{}{unit}{}", blocks[0].text, blocks[2].text);
+    let mut theirs = imported(line.clone());
+    theirs.libraries = vec![("cables".into(), "cables.ohlw".into(), faulty)];
+    // Into a project with a wire file, and into one without.
+    for libs in [&ours[..], &[]] {
+        let p = plan(&line, libs, &theirs, &ImportOptions::default()).unwrap();
+        let said: Vec<&String> = p.notes.iter().filter(|n| n.contains("left out")).collect();
+        assert_eq!(said.len(), 1, "{:?}", p.notes);
+        assert!(
+            said[0].starts_with("wire type b left out: does not read: ")
+                && said[0].contains("stone/ft")
+                && said[0].ends_with(&format!(
+                    "; the sections on it find no wire: {}",
+                    line.sections[1].id
+                )),
+            "{said:?}"
+        );
+        let after = libraries_after(libs, &p);
+        let mut lib = ohl_cables::Library::default();
+        for (_, n, t) in &after {
+            lib.add_toml(std::path::Path::new(n), t).unwrap();
+        }
+        assert!(lib.get("a").is_some() && lib.get("b").is_none() && lib.get("c").is_some());
+        assert!(after[0].2.contains("stone/ft"), "kept to be mended");
+        // Over a project's wire type of that id that loads: the project's
+        // kept, though the import replaces, and its sections find it.
+        let good = vec![(
+            "cables".to_owned(),
+            "cables.ohlw".to_owned(),
+            wires(&[("a", ""), ("b", "")]),
+        )];
+        let p = plan(&line, &good, &theirs, &ImportOptions::default()).unwrap();
+        let said: Vec<&String> = p.notes.iter().filter(|n| n.contains("left out")).collect();
+        assert!(
+            said.len() == 1 && said[0].ends_with("; the project's of that id (cables.ohlw) kept"),
+            "{said:?}"
+        );
+        let d = p.duplicates.iter().find(|d| d.key == "cable:b").unwrap();
+        assert_eq!(d.resolution, Resolution::KeepExisting);
+        assert!(!libraries_after(&good, &p)[0].2.contains("stone/ft"));
+        // Again, the project's wire type faulty now: said with the line on
+        // it, not with one on another.
+        let p = plan(&line, &after, &theirs, &ImportOptions::default()).unwrap();
+        assert!(p.notes.iter().any(|n| n.contains("wire type b left out")));
+        let mut other = imported(line.clone());
+        other.line.sections[1].cable = "a".into();
+        other.libraries = Vec::new();
+        let p = plan(&line, &after, &other, &ImportOptions::default()).unwrap();
+        assert!(
+            !p.notes.iter().any(|n| n.contains("left out")),
+            "{:?}",
+            p.notes
+        );
+    }
+}
+
 /// Cables by id: one the project has alike left out, a new one added
 /// into the project's wire file (one of each cable, no second file),
 /// one of the project's ids with other data a duplicate — kept as the

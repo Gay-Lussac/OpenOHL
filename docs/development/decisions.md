@@ -56,6 +56,14 @@ of a wire library kept with their id, file and reason).
   a line of which a user sees nothing there is taken out with the line's
   objects (before, such a note was kept unless it named a hidden object).
   ([Web client](../user-guide/server.md#web-client))
+- **An import into a project says them with the sections and jumpers on
+  them**, in the same wording. Since 2026-10-27 the wire library loads
+  the wire types it can, so such a one came in unsaid: the note of before
+  (*cable X left out: it does not load*) was never given. It stays in the
+  project's file, to be mended there; it no longer replaces a wire type
+  of the project that loads (the project's kept, said). Said again by a
+  later import only when that import's line is on it.
+  ([Import into an existing project](../user-guide/import-export.md#into-an-existing-project))
 
 ## 2026-12-15 (built: a displayed weather case drawn as it is given)
 
