@@ -72,10 +72,11 @@ pub fn cuts_ui(ui: &mut egui::Ui) {
     });
     ui.label(
         egui::RichText::new(format!(
-            "Now {} kept, about {:.1} MB (up to {} for the largest line solved, {} jumpers); \
+            "Now {} kept ({} of them from earlier runs), about {:.1} MB (up to {} for the largest line solved, {} jumpers); \
              {} at most take about {:.0} MB (default {}). Changes the time only, never the \
              results.",
             kept.entries,
+            kept.known,
             kept.bytes as f64 / 1e6,
             kept.limit,
             kept.jumpers,
@@ -96,7 +97,9 @@ const CUTS_HELP: &str = "A jumper given by its sag is cut once (its length found
     per cut), and on a model with more jumpers than kept the cuts dropped are made again in \
     the next weather case (measured: about 2.5–3 ms per jumper; a 2 000-pylon synthetic \
     country's second case 4.4 s with its cuts kept, 21 s with every cut made again). Never a \
-    different result: a cut made again is the same length. Kept for every project.";
+    different result: a cut made again is the same length. Kept for every project. The \
+    lengths are also kept on this computer between runs (jumper-cuts.bin in OpenOHL's cache \
+    folder, 6 MB at most; it may be deleted).";
 
 /// The most that may be set, GB: [`SHARE`] of this computer's memory
 /// (64 GB when it could not be found out).

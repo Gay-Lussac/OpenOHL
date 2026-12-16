@@ -380,6 +380,11 @@ impl StableHash {
         self.bytes(&[0x1f]);
     }
 
+    /// The hash as two words, the high one first.
+    pub fn words(&self) -> [u64; 2] {
+        [(self.0 >> 64) as u64, self.0 as u64]
+    }
+
     /// The hash, 32 hexadecimal digits.
     pub fn hex(&self) -> String {
         format!("{:032x}", self.0)

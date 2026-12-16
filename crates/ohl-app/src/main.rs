@@ -365,6 +365,8 @@ fn main() -> std::process::ExitCode {
             .with_icon(icons::window_icon()),
         ..Default::default()
     };
+    // The jumpers' cut lengths of earlier runs (written by `App::save`).
+    ohl_io::cut_file::begin(None);
     let result = eframe::run_native(
         STORAGE_ID,
         options,

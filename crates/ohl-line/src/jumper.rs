@@ -54,8 +54,8 @@ mod riser;
 use crate::solve::{SectionShape, p, v, wire_load_in_line_wind};
 use crate::{Jumper, Line, LineError, Point, SectionPoint};
 pub use cuts::{
-    CUT_BYTES_PER_ENTRY, CUTS_AT_LEAST, CUTS_MOST, CUTS_PER_JUMPER, CutsKept, cuts_kept,
-    cuts_memory, cuts_most, set_cuts_most,
+    CUT_BYTES_PER_ENTRY, CUT_METHOD, CUTS_AT_LEAST, CUTS_MOST, CUTS_PER_JUMPER, CutKey, CutsKept,
+    CutsTaken, cuts_kept, cuts_memory, cuts_most, know_cuts, set_cuts_most, take_cuts,
 };
 
 /// Lengths of a still-air jumper for its sag between two points, kept by
@@ -3546,14 +3546,14 @@ fn loads_reaching(
 /// of nought.) Equal keys, equal cuts: what was solved before (in the same
 /// process, another line, another test) does not change a cut. Kept as the
 /// 128-bit fingerprint of that text (item 14's question 30, 2026-12-11:
-/// the text itself takes tens of kilobytes per cut), as the solves' memos
-/// keep theirs.
-fn design_key(
-    line: &Line,
-    library: &ohl_cables::Library,
-    jumper: &Jumper,
-) -> crate::solve::MemoKey {
-    with_design_key(line, library, jumper, crate::solve::memo_key_of_large)
+/// the text itself takes tens of kilobytes per cut), the same in every run
+/// (2026-12-16: lengths are kept between runs, [`know_cuts`]).
+fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> CutKey {
+    with_design_key(line, library, jumper, |read| {
+        let mut hash = crate::reference::StableHash::default();
+        hash.debug(read);
+        hash.words()
+    })
 }
 
 /// The bytes of a jumper's cut key's text ([`design_key`]): a measure of
@@ -3626,7 +3626,7 @@ fn cut_once(
     cable: &Cable,
 ) -> Result<Cut, LineError> {
     let key = design_key(line, library, jumper);
-    if let Some(l) = cuts::recall(&key) {
+    if let Some(l) = cuts::recall(&key, line.jumpers.len()) {
         return Ok(l.into());
     }
     let design = design_shapes(line, library, jumper)?;
@@ -4502,6 +4502,87 @@ mod tests {
         let [first, second, fresh] = cut_after_change(&line, &other);
         assert!(first != fresh, "{first} {fresh}");
         assert_eq!(second, fresh, "{:e} m off", second - fresh);
+    }
+
+    /// The cut lengths of fixed examples with the method of
+    /// [`CUT_METHOD`], to the last bit: lengths are kept between runs, so
+    /// where one of them changes, **raise [`CUT_METHOD`]**, then put the new
+    /// lengths here. (The last digits of a sine differ between kinds of
+    /// computers: elsewhere than where they were found they are compared to
+    /// 10⁻⁹.)
+    #[test]
+    fn the_cut_lengths_of_this_method() {
+        use crate::condition::Calculation;
+        let mut lib = library();
+        let template = include_str!("../../../libraries/cables/TEMPLATE.ohlw.example");
+        lib.add_toml(std::path::Path::new("template.ohlw"), template)
+            .unwrap();
+        let mut line = crate::tests::example();
+        line.condition_cases.creep = Some(still(-5.0));
+        type Change = fn(&mut Line);
+        let examples: [(&str, Change); 9] = [
+            ("as it is", |_| ()),
+            ("a little sag", |l| l.jumpers[0].sag = Some(0.4)),
+            ("a large sag", |l| l.jumpers[0].sag = Some(4.0)),
+            ("hot", |l| l.jumpers[0].temperature = 80.0),
+            ("hinged", |l| l.jumpers[0].bending_stiffness = Some(0.0)),
+            ("steep clamps", |l| {
+                l.jumpers[0].angle_from_deg = Some(80.0);
+                l.jumpers[0].angle_to_deg = Some(5.0);
+            }),
+            ("wires with curves, after creep", |l| {
+                for s in &mut l.sections {
+                    s.cable = "acsr-example-26-7".into();
+                    s.calculation = Calculation::CREEP_FE;
+                }
+            }),
+            ("by the ruling span", |l| {
+                for s in &mut l.sections {
+                    s.calculation = Calculation::INITIAL_RS;
+                }
+            }),
+            ("structures moved", |l| {
+                l.reference = Some(crate::solve::leaning(l, "T3", [0.05, -0.02, 0.01]));
+            }),
+        ];
+        let lengths: Vec<(&str, f64)> = examples
+            .iter()
+            .map(|(what, change)| {
+                let mut l = line.clone();
+                change(&mut l);
+                let cable = lib.get(&l.jumpers[0].cable).unwrap();
+                let design = design_shapes(&l, &lib, &l.jumpers[0]).unwrap();
+                let cut = cut_length(&l, &l.jumpers[0], &design, cable).unwrap();
+                (*what, cut.length)
+            })
+            .collect();
+        let expected: (u32, [f64; 9]) = (
+            1,
+            [
+                10.818_953_989_866_976,
+                10.347_909_767_067_733,
+                13.482_739_199_329_39,
+                11.115_659_857_654_212,
+                10.819_656_568_952_02,
+                11.076_838_024_481_603,
+                10.881_103_454_381_762,
+                10.795_858_622_238_91,
+                10.818_133_473_635_907,
+            ],
+        );
+        let here = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+        let same = lengths.iter().zip(expected.1).all(|((_, a), b)| {
+            if here {
+                a.to_bits() == b.to_bits()
+            } else {
+                (a - b).abs() < 1e-9
+            }
+        });
+        assert!(
+            same,
+            "the cut lengths changed: raise CUT_METHOD, then put them here: {lengths:?}"
+        );
+        assert_eq!(CUT_METHOD, expected.0, "the lengths are of another method");
     }
 
     /// What the key leaves out on purpose: the side of the line its sections

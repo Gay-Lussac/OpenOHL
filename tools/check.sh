@@ -39,6 +39,10 @@ set -e
 # says its file and line. CARGO_PROFILE_DEV_DEBUG set before keeps its
 # value.
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-false}"
+# The commands the tests and checks run neither read nor write the jumper
+# cut lengths kept in the user's cache folder (the tests of that file name
+# their own).
+export OHL_JUMPER_CUTS_FILE=off
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 TREE=$(cd "${1:-$HERE}" && pwd)
 C=${CARGO:-cargo}

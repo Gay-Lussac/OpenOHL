@@ -4398,3 +4398,29 @@ With the sections kept, not one section is solved only for the cuts in
 the still air (the line's own solves serve them all), and some 8 800 in
 wind or ice, where before every jumper had those at its ends solved.
 The process's largest memory stays the same (about 675 MB).
+
+## The jumpers' cut lengths kept between runs (2026-12-16)
+
+The same network and command as
+[above](#the-jumpers-solved-faster-2026-12-16), with the cut lengths kept
+on disk ([how](../user-guide/calculation-options.md#the-jumpers-cut-lengths-kept-between-runs),
+[decision log](decisions.md#2026-12-16-built-the-jumpers-cut-lengths-kept-between-runs)),
+one run after the other with other work on the machine (load average
+53–100 on 10 cores):
+
+| Run of `ohl line` | Processor time | Time waited | of it the jumpers |
+|---|---|---|---|
+| Still air, 10 °C, no file yet (8 036 lengths found and kept) | 180 s | 48 s | 35 s |
+| Still air again, the lengths taken | 59 s | 11 s | 3.3 s |
+| Wind 600 Pa, the lengths taken | 100 s | 22 s | 6.3 s |
+| Ice 20 mm at −5 °C, the lengths taken | 70 s | 22 s | 4.3 s |
+| Still air, a byte of the file changed (worked out again, the file written new) | 177 s | 53 s | 39 s |
+
+OHL-Design opens the project (its first case, 15 °C, solved) in 41 s
+(234 s of processor time) the first time and in 11 s (59 s) the next
+times; reading the file is part of it, writing it takes 2 ms.
+
+Without the file wind takes 346 s of processor time and ice 307 s (the
+table above). The results, written with every digit, are the same file
+byte for byte in every run. The file takes 193 kB (24 bytes a length);
+full, with 250 000 lengths, 6 MB.

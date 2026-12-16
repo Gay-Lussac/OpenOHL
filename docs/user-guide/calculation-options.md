@@ -157,6 +157,34 @@ The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
 | **Memory one calculation may take** | GB | 2 | 0.5 to ¾ of this computer's memory | The electric field on the tiled floor: a floor needing more is refused before the run starts (coarser tiles, a smaller width or reach, or the plane under each point). Larger: finer tiles allowed, but the computer slows down or stops once the memory runs out. **Kept for every project on this computer**, taken at once (not on OK, not undone). Beside it: this computer's memory and the most offered. [Electric field](electric-field.md) |
 | **Jumper cut lengths kept at most** | cut lengths | 1 000 000 | 1 000 to 100 000 000 | A jumper given by its sag is cut once (its length found in still air) and the length kept until something it depends on changes. About twice the jumpers of the largest line solved are kept (at least 20 000), never more than this number; when full, the least recently used are dropped. **Only the time changes, never a result**: a cut dropped is made again, the same length. Lower: less memory; on a model with more jumpers than kept, the cuts dropped are made again in the next weather case — about 2.5–3 ms per jumper (the cores side by side) (measured: the second weather case of the 2 000-pylon synthetic country 4.4 s with its cuts kept, 20.7–20.9 s with every cut made again). Higher: only for models of more than 500 000 jumpers. The memory: 42–50 bytes per cut kept (the default at most about 70 MB; the 12 000-pylon country's 43 041 jumpers 2.2 MB). Beside it, in grey: the cuts kept now, their memory, the limit for the largest line solved and the memory at the most set. **Kept for every project on this computer**, taken at once. On the command line: `--jumper-cuts-kept N` before or after the command. [Jumpers](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag) |
 
+### The jumpers' cut lengths kept between runs
+
+Finding the length of a jumper given by its sag takes most of the time of
+opening a large line. Since 2026-12-16 the lengths found are kept on this
+computer, so the next opening takes them instead (a network of 8 036 such
+jumpers opens in OHL-Design in 11 s instead of 41 s, the second time).
+Nothing has to be set.
+
+- **Where:** one file, `jumper-cuts.bin`, for every project, in the
+  system's cache folder: `~/Library/Caches/OpenOHL` on macOS,
+  `%LOCALAPPDATA%\OpenOHL\cache` on Windows, `~/.cache/openohl` (or
+  OpenOHL's folder in `$XDG_CACHE_HOME`) on Linux. Nothing is written into
+  a project or beside it: a project on a read-only or network disk opens
+  as any other.
+- **Shared:** a length is found by everything it depends on, not by its
+  project. A copy of a project or another version of it finds them too,
+  and OHL-Design and `ohl` share them.
+- **Never another result:** what a length depends on changed, another
+  version of OpenOHL, a damaged file: the jumper is cut again. Deleting
+  the file costs only that time.
+- **Size:** 24 bytes per length, at most 250 000 lengths (6 MB); beyond,
+  the ones not used for longest go.
+- **When:** OHL-Design writes it when it saves its settings (every 30 s
+  when something is new, and at its end), `ohl` at the end of a command.
+- **Another file, or none:** `--jumper-cuts-file FILE` on the command
+  line, before or after the command, or the environment variable
+  `OHL_JUMPER_CUTS_FILE` for both; `off` in place of a file keeps none.
+
 ## The buttons
 
 | Button | What it does |

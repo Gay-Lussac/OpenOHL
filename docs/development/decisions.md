@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: the jumpers' cut lengths kept between runs)
+
+**Decision (2026-12-16):** "Yes go ahead" (to keeping the lengths the
+jumpers are cut to on disk, so that a line opened again does not cut them
+again). A large network with 8 036 jumpers given by their sag: the second
+`ohl line` takes 11 s instead of 48 s (59 s of processor time instead of
+180 s), the second opening in OHL-Design 11 s instead of 41 s
+([measured](performance.md#the-jumpers-cut-lengths-kept-between-runs-2026-12-16)).
+
+- **Where:** one file per user and computer in the system's cache folder,
+  not beside each project as first proposed. A length is found by a
+  fingerprint of everything it depends on, so one file serves every
+  project, its copies and its versions; a project on a read-only or
+  network disk opens as before; nothing is left beside a project or sent
+  along with it; the size is bounded once for all, and the system's own
+  cleaning knows the folder.
+- **Never a wrong length:** the fingerprint is the same in every run
+  (`StableHash`, not the standard library's hasher); the file names the
+  program's version, the version of the method
+  (`ohl_line::jumper::CUT_METHOD`, with a test that fails when a fixed
+  example's length changes without it being raised), the kind of
+  computer and the last digits of its sines, logarithms and the like (an
+  update of the system may change them), and ends with a checksum.
+  Anything else is not read, quietly.
+  Results with the file, without it, with a damaged one and with one cut
+  off are the same to the last bit (tested).
+- **Two programs at once:** written whole beside itself and renamed into
+  place; the last one's file stays.
+- **Bounded:** 24 bytes a length, at most 250 000 (6 MB), the ones used
+  last kept.
+- **Used by** `ohl` and OHL-Design; `--jumper-cuts-file FILE` (`off`:
+  none) and `OHL_JUMPER_CUTS_FILE`. A server started with `ohl serve`
+  takes the lengths it finds and writes its own only when it ends by
+  itself. The core (`ohl-line`) reads and writes no file: it is handed
+  lengths and gives them out (`know_cuts`, `take_cuts`).
+([Calculation options](../user-guide/calculation-options.md#the-jumpers-cut-lengths-kept-between-runs))
+
 ## 2026-12-16 (built: a jumper's kept cut follows three more inputs)
 
 **Decision (2026-12-16):** "Yes go ahead" (to keeping the jumpers' cut

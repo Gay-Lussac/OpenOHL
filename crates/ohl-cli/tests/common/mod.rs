@@ -22,9 +22,11 @@ pub fn example(name: &str) -> PathBuf {
     root().join("examples/synthetic-line").join(name)
 }
 
-/// `ohl` run with these arguments.
+/// `ohl` run with these arguments (no jumper cut lengths kept on disk,
+/// unless `--jumper-cuts-file` names a file).
 pub fn ohl<S: AsRef<OsStr>>(args: &[S]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .env("OHL_JUMPER_CUTS_FILE", "off")
         .args(args)
         .output()
         .unwrap()
@@ -33,6 +35,7 @@ pub fn ohl<S: AsRef<OsStr>>(args: &[S]) -> Output {
 /// `ohl` run in `dir` with these arguments.
 pub fn ohl_in(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .env("OHL_JUMPER_CUTS_FILE", "off")
         .current_dir(dir)
         .args(args)
         .output()

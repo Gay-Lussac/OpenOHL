@@ -17,6 +17,7 @@
 pub mod checks;
 pub mod codes;
 pub mod contours;
+pub mod cut_file;
 pub mod field_cuts;
 pub mod field_input;
 pub mod formats;

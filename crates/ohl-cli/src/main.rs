@@ -79,6 +79,13 @@ struct Cli {
     /// results.
     #[arg(long, global = true, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     jumper_cuts_kept: Option<u64>,
+    /// The file the jumpers' cut lengths are kept in between runs, so that
+    /// a line solved again does not cut its jumpers to their sags again
+    /// (default: `jumper-cuts.bin` in OpenOHL's folder in the system's
+    /// cache folder, or the one `OHL_JUMPER_CUTS_FILE` names); "off": none.
+    /// Changes the time only, never the results; the file may be deleted.
+    #[arg(long, global = true, value_name = "FILE")]
+    jumper_cuts_file: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -1387,7 +1394,9 @@ pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, Stri
 }
 
 fn main() -> ExitCode {
-    output::run(command)
+    let code = output::run(command);
+    ohl_io::cut_file::save();
+    code
 }
 
 /// The command asked for; its exit code.
@@ -1397,6 +1406,7 @@ fn command() -> ExitCode {
         cli.jumper_cuts_kept
             .map(|n| usize::try_from(n).unwrap_or(usize::MAX)),
     );
+    ohl_io::cut_file::begin(cli.jumper_cuts_file.as_deref());
     // The plugins' extra time or memory allowed in the applications' plugin
     // manager holds here too.
     if let Err(e) = ohl_plugins::load_shared_consents() {

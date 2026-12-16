@@ -2496,6 +2496,7 @@ impl eframe::App for App {
         }
         self.quickbar.save(storage);
         crate::memory_limit::save(storage);
+        ohl_io::cut_file::save();
         crate::calc_level::save(storage);
         self.lod.save(storage);
         crate::height_model::save(storage);
