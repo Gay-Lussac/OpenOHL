@@ -95,7 +95,9 @@ the box belongs to one line; the libraries are shared and referred to by
 - **Library files** (TOML): values carry their unit as text
   (`"12.5 m"`, `"1.4 kN"`, `"400 mm²"`, `"20 °C"`), converted to SI on
   reading (`ohl_core::units`; a plain `f64` field reads so through
-  `units::si::de`); a plain number is SI. A bare number is otherwise a
+  `units::si::de`); a plain number is SI. A mass per length is read in
+  `kg/m`, `kg/km` (2026-12-16) or `lbm/ft`; a unit added so raises no file
+  version: an older program refuses the value as an unknown unit. A bare number is otherwise a
   factor or a count. Exceptions, where the key or the file says the unit:
   angles in degrees (`tilt`, `_deg`: a plain number is degrees, text may
   give `"0.17 rad"`, `units::si::de_degrees`), `_kv` keys, prices (in the

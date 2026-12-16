@@ -18,7 +18,7 @@ name = "Example 795 kcmil 26/7 ACSR"        # REQUIRED display name
 kind = "acsr"                               # REQUIRED: acsr acss aac aaac acar accc opgw adss steel other
 source = "Manufacturer X data sheet, rev. 2024-03"   # where the data comes from (required for shipped libraries)
 diameter = "28.14 mm"                       # REQUIRED overall diameter
-mass_per_length = "1.628 kg/m"              # REQUIRED mass (NOT weight): kg/m or lbm/ft
+mass_per_length = "1.628 kg/m"              # REQUIRED mass (NOT weight): kg/m, kg/km or lbm/ft
 rated_tensile_strength = "138.8 kN"         # REQUIRED RTS / RBS / UTS
 # max_length = "3000 m"                     # optional (version 4): the longest piece delivered in one length (one drum), for the bill of materials' drum proposal
 

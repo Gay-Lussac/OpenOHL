@@ -544,6 +544,7 @@ quantity!(
     MassPerLength, kind = "mass per length", si = "kg/m", display = ("kg/m", "lbm/ft"),
     units = [
         from_kilograms_per_meter, kilograms_per_meter, 1.0, "kilograms per metre", ["kg/m"];
+        from_kilograms_per_kilometer, kilograms_per_kilometer, 1e-3, "kilograms per kilometre", ["kg/km"];
         from_pounds_per_foot, pounds_per_foot, POUND_MASS / FOOT, "pounds (mass) per foot", ["lbm/ft"];
     ]
 );
@@ -990,6 +991,35 @@ mod tests {
             1.488_163_943_569_553_8,
             1e-14,
         );
+    }
+
+    /// Data sheets give a wire's mass in kg/km: read and given back, the
+    /// stored value the one of the same mass in kg/m (to the rounding of
+    /// the factor); what is shown and written keeps its unit.
+    #[test]
+    fn mass_per_kilometer() {
+        let per_km: MassPerLength = "1628 kg/km".parse().unwrap();
+        let per_m: MassPerLength = "1.628 kg/m".parse().unwrap();
+        assert_close(per_km.si(), per_m.si(), 1e-15);
+        assert_eq!(MassPerLength::from_kilograms_per_kilometer(1628.0), per_km);
+        for m in [52.3, 587.0, 1094.4, 1628.0, 2376.5] {
+            let q = MassPerLength::from_kilograms_per_kilometer(m);
+            assert_close(q.kilograms_per_meter(), m / 1000.0, 1e-15);
+            assert_close(q.kilograms_per_kilometer(), m, 1e-15);
+            assert_close(q.value_in("kg/km").unwrap(), m, 1e-15);
+        }
+        assert_close(
+            convert("mass per length", "1 lbm/ft", "kg/km").unwrap(),
+            1_488.163_943_569_553_8,
+            1e-14,
+        );
+        assert_eq!(MassPerLength::SI_UNIT, "kg/m");
+        assert_eq!(MassPerLength::display_unit(UnitSystem::Metric), "kg/m");
+        assert_eq!(
+            MassPerLength::display_unit(UnitSystem::UsCustomary),
+            "lbm/ft"
+        );
+        assert_eq!(format!("{per_km:.3}"), "1.628 kg/m");
     }
 
     #[test]

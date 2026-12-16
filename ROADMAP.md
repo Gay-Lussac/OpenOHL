@@ -2786,7 +2786,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 ### Phase 1 — Calculation core (headless)
 *Goal: trustworthy single-section sag-tension engine.*
 
-- [x] `ohl-cables`: conductor/wire library — area, diameter, weight, RTS, modulus, thermal coefficients, bimetallic (core/outer) properties
+- [x] `ohl-cables`: conductor/wire library — area, diameter, weight, RTS, modulus, thermal coefficients, bimetallic (core/outer) properties *(2026-12-16, built, in active development, not approved yet: a mass also in kg/km — [decision log](docs/development/decisions.md#2026-12-16-built-a-wires-mass-in-kgkm-the-wire-types-left-out-said-everywhere))*
 - [x] Stress-strain models: linear elastic, polynomial (initial / final / creep curves, per CIGRE/Aluminum Association practice), bimetallic split, aluminium compression limit
 - [x] Creep models: creep-curve method (10-year curve); the linear wire models take creep as a given equivalent temperature shift (`linear_creep_temperature`, and `linear_creep_tension` scaled by the creep case's tension; see [Sag-tension](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/sagtension.md)) — *still open (corrected 2026-11-07): a time-based creep law, and working out the equivalent temperature instead of typing it (GitHub issue #12, "Creep: a time-based law")*
 - [x] `ohl-sagtension`: exact catenary, parabola approximation, inclined spans, sag/tension/length/slack

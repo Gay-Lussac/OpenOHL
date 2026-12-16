@@ -34,10 +34,10 @@
       ]
     },
     "mass_per_length": {
-      "description": "Text with a mass-per-length unit (kg/m, lbm/ft) or a number in kg/m. Note: lb/ft is a force per length and is NOT accepted here.",
+      "description": "Text with a mass-per-length unit (kg/m, kg/km, lbm/ft) or a number in kg/m. Note: lb/ft is a force per length and is NOT accepted here.",
       "oneOf": [
         { "type": "number" },
-        { "type": "string", "pattern": "^\\s*[-+]?[0-9]*\\.?[0-9]+([eE][-+]?[0-9]+)?\\s*(kg/m|lbm/ft)\\s*$" }
+        { "type": "string", "pattern": "^\\s*[-+]?[0-9]*\\.?[0-9]+([eE][-+]?[0-9]+)?\\s*(kg/m|kg/km|lbm/ft)\\s*$" }
       ]
     },
     "stress": {

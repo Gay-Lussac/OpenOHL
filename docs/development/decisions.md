@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: a wire's mass in kg/km, the wire types left out said everywhere)
+
+**Decision (2026-12-16):** "Agreed with all 3 go ahead" (to the changes
+proposed to the core: a wire's mass in kg/km, and the wire types left out
+of a wire library kept with their id, file and reason).
+
+- **A mass per length is also read in `kg/km`** (`MassPerLength`, factor
+  0.001), as most metric data sheets give it; before, a wire type given so
+  was left out (unknown unit). What is stored (SI), shown and written
+  stays kg/m (lbm/ft in US units); no result changes. The wire library
+  format keeps its version 4: an older OpenOHL leaves a wire type in
+  kg/km out, with the unknown unit as its reason.
+  ([Wire library](../user-guide/wire-library.md#cable))
+
 ## 2026-12-15 (built: a displayed weather case drawn as it is given)
 
 **Decision (2026-12-15):** "oh oky so the decision was more that the

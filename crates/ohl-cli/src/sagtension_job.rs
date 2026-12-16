@@ -1269,6 +1269,58 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A wire type's mass given in kg/km, as most data sheets do, and in
+    /// kg/m: the same solve — the same report, and the stringing chart's
+    /// tensions and sags the same to the rounding of the factor.
+    #[test]
+    fn a_mass_in_kg_per_km_solves_as_in_kg_per_m() {
+        let dir = crate::temp_dirs::removed_at_end(
+            std::env::temp_dir().join(format!("ohl-st-kgkm-{}", std::process::id())),
+        );
+        let shipped = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables/acsr-examples.ohlw"),
+        )
+        .unwrap();
+        let given = "mass_per_length = \"1.094 lbm/ft\"";
+        assert!(shipped.contains(given));
+        let job = std::fs::read_to_string(example()).unwrap();
+        let solved = |name: &str, mass: &str| {
+            let folder = dir.join(name);
+            std::fs::create_dir_all(folder.join("wires")).unwrap();
+            std::fs::write(
+                folder.join("wires/wires.ohlw"),
+                shipped.replace(given, &format!("mass_per_length = \"{mass}\"")),
+            )
+            .unwrap();
+            let path = folder.join("job.toml");
+            std::fs::write(
+                &path,
+                job.replace("\"../../libraries/cables\"", "\"wires\""),
+            )
+            .unwrap();
+            run(&path, UnitSystem::Metric).unwrap()
+        };
+        let per_m = solved("m", "1.628 kg/m");
+        let per_km = solved("km", "1628 kg/km");
+        // All but the first line, the job file's path.
+        let body = |o: &JobOutput| o.report.split_once('\n').unwrap().1.to_owned();
+        assert_eq!(body(&per_km), body(&per_m));
+        let numbers = |csv: Option<String>| -> Vec<f64> {
+            let csv = csv.unwrap();
+            csv.lines()
+                .skip(1)
+                .flat_map(|l| l.split(','))
+                .map(|x| x.parse().unwrap())
+                .collect()
+        };
+        let (km, m) = (numbers(per_km.chart_csv), numbers(per_m.chart_csv));
+        assert_eq!(km.len(), m.len());
+        assert!(m.len() > 9);
+        for (a, b) in km.iter().zip(&m) {
+            assert!((a - b).abs() <= 1e-9 * b.abs(), "{a} {b}");
+        }
+    }
+
     /// A wire type the library leaves out (it does not read) is said in
     /// the report of a job on another wire type, and asked for by a job,
     /// it is refused with the reason it was left out, not as "not found".
