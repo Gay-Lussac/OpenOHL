@@ -3525,20 +3525,29 @@ fn loads_reaching(
     out
 }
 
-/// Everything a jumper's cut depends on: the jumper; the sections at its
-/// ends, the structures they and the jumper hang on (without their stick
-/// drawing, for views only) and the cables (they are solved in its design
-/// case); the loads the jumpers hanging on those sections put on them in
-/// that case ([`loads_reaching`]: the other jumpers' too, C3's question
-/// 21, 2026-12-11 — before, a cut kept after another jumper on the same
-/// sections changed was taken again, up to 1.8·10⁻⁵ m off a fresh one);
-/// the line's defaults (the jumpers' stiffness factor and exit angle, the
-/// insulators' stiffness), solver settings, creep-stretch and bimetallic
-/// settings and creep cases. Equal keys, equal cuts: what was solved
-/// before (in the same process, another line, another test) does not
-/// change a cut. Kept as the 128-bit fingerprint of that text (item 14's
-/// question 30, 2026-12-11: the text itself took tens of kilobytes per
-/// cut), as the solves' memos keep theirs.
+/// Everything a jumper's cut depends on:
+///
+/// - the jumper, its wire, and the structures it ends on or hangs from
+///   (without their stick drawing, for views only);
+/// - the sections at its ends as their solve in its design case reads them
+///   ([`crate::solve::StillReads`]): with the other sections' clamps in
+///   their assemblies, their places by station as the fractions they are,
+///   their holders as a reference state in use moves them — these three
+///   since 2026-12-16; before, a cut kept was taken again after only one of
+///   them changed, up to millimetres off —, and their wires;
+/// - the loads the jumpers hanging on those sections put on them in that
+///   case ([`loads_reaching`]: the other jumpers' too, C3's question 21,
+///   2026-12-11);
+/// - the line's options ([`crate::solve::StillOptions`]: the defaults with
+///   the jumpers' stiffness factor and exit angle, the calculation options,
+///   the creep-stretch and bimetallic settings and cases).
+///
+/// (Left out: which side of the line a section runs on, which turns a wind
+/// of nought.) Equal keys, equal cuts: what was solved before (in the same
+/// process, another line, another test) does not change a cut. Kept as the
+/// 128-bit fingerprint of that text (item 14's question 30, 2026-12-11:
+/// the text itself takes tens of kilobytes per cut), as the solves' memos
+/// keep theirs.
 fn design_key(
     line: &Line,
     library: &ohl_cables::Library,
@@ -3570,16 +3579,11 @@ fn with_design_key<R>(
 ) -> R {
     let ends: Vec<&SectionPoint> = jumper.points().collect();
     let sections: Vec<&crate::Section> = line.sections_at_points(&ends);
-    let mut ids: std::collections::BTreeSet<&str> = sections
-        .iter()
-        .flat_map(|s| s.points.iter().map(|p| p.structure.as_str()))
-        .collect();
-    ids.extend(jumper.points().map(|p| p.structure.as_str()));
     let supports = jumper.supports();
-    for c in &supports {
-        ids.insert(c.structure_id(jumper));
-    }
-    let ids: Vec<&str> = ids.into_iter().collect();
+    let mut ids: Vec<&str> = ends.iter().map(|p| p.structure.as_str()).collect();
+    ids.extend(supports.iter().map(|c| c.structure_id(jumper)));
+    ids.sort_unstable();
+    ids.dedup();
     let structures: Vec<crate::Structure> = line
         .structures_of_ids(&ids)
         .into_iter()
@@ -3593,17 +3597,17 @@ fn with_design_key<R>(
         .map(|c| library.get(c))
         .collect();
     let loads = loads_reaching(line, library, &sections, &design_case(jumper));
+    let read: Vec<Option<crate::solve::StillReads<'_>>> = sections
+        .iter()
+        .map(|s| crate::solve::StillReads::of(line, s))
+        .collect();
     f(&(
         jumper,
-        sections,
         structures,
+        read,
         cables,
         loads,
-        &line.defaults,
-        &line.solver,
-        &line.creep_stretch,
-        &line.bimetallic,
-        &line.condition_cases,
+        crate::solve::StillOptions::of(line, &default_fe_budget()),
     ))
 }
 
@@ -4395,6 +4399,124 @@ mod tests {
         let (kept2, fresh2) = kept_and_fresh(&line);
         assert_eq!(kept2, fresh2);
         assert!(kept2 != kept);
+    }
+
+    /// The cut of jumper 0 as kept (made on `before`, then asked for `after`)
+    /// and as made from nothing for `after`: its end sections solved alone.
+    fn cut_after_change(before: &Line, after: &Line) -> [f64; 3] {
+        let lib = library();
+        let cable = lib.get(&before.jumpers[0].cable).unwrap();
+        let kept = |line: &Line| {
+            cut_once(line, &lib, &line.jumpers[0], cable)
+                .unwrap()
+                .length
+        };
+        let jumper = &after.jumpers[0];
+        let ends: Vec<&SectionPoint> = jumper.points().collect();
+        let alone: Vec<SectionShape> = after
+            .sections_at_points(&ends)
+            .into_iter()
+            .map(|s| crate::solve::solve_one(after, s, &lib, &design_case(jumper)).unwrap())
+            .collect();
+        let first = kept(before);
+        let second = kept(after);
+        // (The sections kept for the cuts are asked too.)
+        let shapes = design_shapes(after, &lib, jumper).unwrap();
+        let by_kept_sections = cut_length(after, jumper, &shapes, cable).unwrap().length;
+        let fresh = cut_length(after, jumper, &alone, cable).unwrap().length;
+        assert_eq!(by_kept_sections, fresh, "the sections kept");
+        [first, second, fresh]
+    }
+
+    /// A jumper's cut is made again when the structures its sections hang on
+    /// are moved by a reference state (2026-12-16: before, the key left the
+    /// state out and the cut kept without it was taken).
+    #[test]
+    fn a_jumper_cut_follows_the_reference_state() {
+        let line = crate::tests::example();
+        let mut other = line.clone();
+        other.reference = Some(crate::solve::leaning(&line, "T2", [0.1, 0.0, 0.0]));
+        let [first, second, fresh] = cut_after_change(&line, &other);
+        assert!(first != fresh, "{first} {fresh}");
+        assert_eq!(second, fresh, "{:e} m off", second - fresh);
+    }
+
+    /// ... when a section is put on (or taken off) a string set of an assembly
+    /// its sections hang in too: that clamp is then held, not free.
+    #[test]
+    fn a_jumper_cut_follows_the_sections_sharing_an_assembly() {
+        let mut line = crate::tests::example();
+        // A weight below the first section's clamp at T2, a set of its own.
+        let t2 = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+        let clamp = t2.wires[0].clone();
+        assert_eq!(clamp.set, Some(1));
+        t2.wires.push(crate::WirePoint {
+            label: "BELOW".into(),
+            position: [
+                clamp.position[0] + 0.5,
+                clamp.position[1],
+                clamp.position[2] - 1.0,
+            ],
+            set: Some(99),
+            weight: 2_000.0,
+            ..clamp.clone()
+        });
+        t2.strings.push(crate::InsulatorString {
+            label: "HANGS".into(),
+            top: clamp.label.clone(),
+            wire: "BELOW".into(),
+            ..Default::default()
+        });
+        let mut other = line.clone();
+        let mut section = other.sections[2].clone();
+        section.id = "S9".into();
+        section.points = vec![
+            SectionPoint {
+                structure: "T2".into(),
+                set: 99,
+            },
+            SectionPoint {
+                structure: "T6".into(),
+                set: 1,
+            },
+        ];
+        other.sections.push(section);
+        let [first, second, fresh] = cut_after_change(&line, &other);
+        assert!(first != fresh, "{first} {fresh}");
+        assert_eq!(second, fresh, "{:e} m off", second - fresh);
+    }
+
+    /// ... when the line's stations change under an object placed by station
+    /// in a span of its sections: it hangs elsewhere in the span.
+    #[test]
+    fn a_jumper_cut_follows_the_stations() {
+        let mut line = crate::tests::example();
+        let (a, b) = line.span_stations("T2", "T3").unwrap();
+        line.sections[0].span_points[0].at = crate::SpanPlace::Station(0.5 * (a + b));
+        let mut other = line.clone();
+        // The alignment begins 60 m earlier.
+        let first = &mut other.alignment_points[0];
+        assert_eq!(first.id, "P1");
+        first.position[0] -= 60.0;
+        assert!(other.span_stations("T2", "T3").unwrap().0 > a + 50.0);
+        let [first, second, fresh] = cut_after_change(&line, &other);
+        assert!(first != fresh, "{first} {fresh}");
+        assert_eq!(second, fresh, "{:e} m off", second - fresh);
+    }
+
+    /// What the key leaves out on purpose: the side of the line its sections
+    /// run on changes no cut, to the last bit.
+    #[test]
+    fn a_jumper_cut_does_not_depend_on_the_lines_side() {
+        let line = crate::tests::example();
+        let mut other = line.clone();
+        for a in &mut other.alignments {
+            a.points.reverse();
+        }
+        let sides = crate::solve::sections_against_the_line(&other);
+        assert_ne!(sides, crate::solve::sections_against_the_line(&line));
+        let [first, second, fresh] = cut_after_change(&line, &other);
+        assert_eq!([first, second], [fresh; 2]);
     }
 
     /// C3's question 21 (recommendation 2, decided 2026-12-11): a jumper's

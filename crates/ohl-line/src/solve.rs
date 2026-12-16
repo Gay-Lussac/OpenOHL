@@ -64,7 +64,11 @@ pub(crate) use memo::{Key as MemoKey, key_of_large as memo_key_of_large};
 pub use memo::{forget_solves, solve_line_memo, solve_line_memo_default};
 pub use ruling_span::*;
 pub use still::STILL_BYTES;
-pub(crate) use still::{Noted as NotedStill, solved as solved_still};
+#[cfg(test)]
+pub(crate) use still::leaning;
+pub(crate) use still::{
+    Noted as NotedStill, Options as StillOptions, Reads as StillReads, solved as solved_still,
+};
 pub use support::{PointMoves, SupportPoint, SupportStiffness};
 
 /// Point loads closer than this to a span's end (along the wire), m, are

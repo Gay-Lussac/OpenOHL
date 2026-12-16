@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: a jumper's kept cut follows three more inputs)
+
+**Decision (2026-12-16):** "Yes go ahead" (to keeping the jumpers' cut
+lengths beside the project, for which what they are kept under must hold
+everything they depend on). Three inputs were missing from it: a length
+cut before was taken again in the same run of a program after only one
+of them changed. Each is shown by a test that failed before, on the
+example line's jumper (10.82 m):
+
+| Changed alone | The old length taken was off by |
+|---|---|
+| a reference state in use moves one structure of its section by 0.10 m | 0.16 mm |
+| another section ends on a string assembly its section hangs in | 1.07 mm |
+| the line's stations, an object of its section placed by station (60 m along) | 1.46 mm |
+
+- **Which results change:** those of jumpers given by their sag (or a
+  riser by its tension) after such a change in the same run: in
+  OHL-Design until it was started again, and in a command that solves a
+  line with and without a reference state. A line solved once from its
+  file never took an old length; the example lines, the validation cases
+  and a large network give the same results bit for bit as before.
+- The sections at a jumper's ends are now described in one place for
+  their own kept solves and for the jumpers' cuts (`solve::still`), so
+  the two cannot differ. Checked as well and not concerned: the side of
+  the line a section runs on (it turns a wind of nought; tested).
+([Cutting a jumper given by its sag](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag))
+
 ## 2026-12-16 (built: the jumpers solved faster, every result the same)
 
 **Decision (2026-12-16):** "Yes go ahead" (to a faster solve of the

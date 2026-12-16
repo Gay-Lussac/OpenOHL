@@ -37,7 +37,7 @@ use ohl_wirefe::default_fe_budget;
 
 use super::memo::{Key, key};
 use super::{
-    Coupling, JumperLoadMap, LoadAt, SectionShape, SpanShape, against_the_line, cable_of,
+    Coupling, Holder, JumperLoadMap, LoadAt, SectionShape, SpanShape, against_the_line, cable_of,
     holders_of, solve_section_coupled_side, support,
 };
 use crate::condition::Method;
@@ -216,14 +216,71 @@ fn loads_on(section: &Section, all: &JumperLoadMap) -> JumperLoadMap {
     own
 }
 
+/// What a section's solve alone in still air ([`solve_section_coupled_side`])
+/// reads of the line, besides the temperature, its wire, the jumpers' loads
+/// on it and the line's options ([`Options`]): the section (its places by
+/// station as the fractions they are), its holders (with the other sections'
+/// clamps in its assemblies) and, with a reference state in use, those moved
+/// by it. The one description of it, for the solves kept here and for the
+/// jumpers' cuts ([`crate::jumper`]'s `design_key`).
+#[derive(Debug)]
+#[expect(dead_code, reason = "read as `Debug` text, the key")]
+pub(crate) struct Reads<'a> {
+    section: std::borrow::Cow<'a, Section>,
+    holders: Vec<Holder>,
+    moved: Option<Vec<Holder>>,
+}
+
+impl<'a> Reads<'a> {
+    /// None where its holders cannot be told (its solve says why).
+    pub(crate) fn of(line: &Line, section: &'a Section) -> Option<Self> {
+        let section = line.section_with_fractions(section);
+        let holders = holders_of(line, &section).ok()?;
+        let moved = line.reference_in_use().map(|_| {
+            let mut moved = holders.clone();
+            support::move_points(&mut moved, &section, line, &Coupling::default());
+            moved
+        });
+        Some(Self {
+            section,
+            holders,
+            moved,
+        })
+    }
+}
+
+/// The line's options a section's solve in still air reads, the weather
+/// cases its permanent state comes from among them, and the iteration
+/// limit.
+#[derive(Debug)]
+#[expect(dead_code, reason = "read as `Debug` text, the key")]
+pub(crate) struct Options<'a> {
+    defaults: &'a crate::Defaults,
+    solver: &'a crate::SolverOptions,
+    bimetallic: &'a ohl_cables::BimetallicModel,
+    creep_stretch: &'a crate::condition::CreepStretch,
+    condition_cases: &'a crate::condition::ConditionCases,
+    iterations: Option<u64>,
+}
+
+impl<'a> Options<'a> {
+    pub(crate) fn of(line: &'a Line, budget: &Budget) -> Self {
+        Self {
+            defaults: &line.defaults,
+            solver: &line.solver,
+            bimetallic: &line.bimetallic,
+            creep_stretch: &line.creep_stretch,
+            condition_cases: &line.condition_cases,
+            iterations: budget.iteration_limit(),
+        }
+    }
+}
+
 /// The key of `section` solved alone in still air at the temperature of
-/// `case`: a fingerprint of everything [`solve_section_coupled_side`]
-/// reads there — the section (its places by station as the fractions they
-/// are), its holders and, with a reference state in use, those moved by
-/// it, its cable, the jumpers' loads on it (`loads`, [`loads_on`]),
-/// whether it runs against the line, the line's options and the weather
-/// cases its permanent state comes from, the iteration limit. None where
-/// its holders cannot be told (its solve says why).
+/// `case`: a fingerprint of everything its solve reads there — what it
+/// reads of the line ([`Reads`], [`Options`]), its cable, the jumpers'
+/// loads on it (`loads`, [`loads_on`]), whether it runs against the line.
+/// None where its holders cannot be told (its solve says why).
 fn key_of(
     line: &Line,
     section: &Section,
@@ -233,27 +290,13 @@ fn key_of(
     against: bool,
     budget: &Budget,
 ) -> Option<Key> {
-    let section = &*line.section_with_fractions(section);
-    let holders = holders_of(line, section).ok()?;
-    let moved = line.reference_in_use().map(|_| {
-        let mut moved = holders.clone();
-        support::move_points(&mut moved, section, line, &Coupling::default());
-        moved
-    });
     Some(key(&[
-        section,
-        &holders,
-        &moved,
+        &Reads::of(line, section)?,
         cable,
         &case.temperature,
         loads,
         &against,
-        &line.defaults,
-        &line.solver,
-        &line.bimetallic,
-        &line.creep_stretch,
-        &line.condition_cases,
-        &budget.iteration_limit(),
+        &Options::of(line, budget),
     ]))
 }
 
@@ -395,13 +438,49 @@ impl<'a> Noted<'a> {
     }
 }
 
+/// A state of the structures moved by the wires, in use: the points of
+/// structure `id` moved by `by`.
+#[cfg(test)]
+pub(crate) fn leaning(
+    line: &Line,
+    id: &str,
+    by: crate::Point,
+) -> crate::reference::StructureReference {
+    use crate::reference::{ReferenceFingerprint, ReferencePoint, ReferenceState, ReferenceStatus};
+    let s = line.structure(id).unwrap();
+    let labels = s.points.iter().map(|p| &p.label);
+    let wires = s.wires.iter().map(|w| &w.label);
+    crate::reference::StructureReference {
+        state: Some(ReferenceState {
+            case: "c".into(),
+            sections: Default::default(),
+            structure_cases: Default::default(),
+            level: 3,
+            fingerprint: ReferenceFingerprint::default(),
+            points: labels
+                .chain(wires)
+                .map(|label| ReferencePoint {
+                    structure: id.to_owned(),
+                    label: label.clone(),
+                    displacement: by,
+                    force: [0.0; 3],
+                    strung: [0.0; 3],
+                })
+                .collect(),
+            rigid: Vec::new(),
+            notes: Vec::new(),
+            passes: 1,
+            seconds: 0.0,
+        }),
+        status: ReferenceStatus::Current,
+        ..crate::reference::StructureReference::new("c")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::condition::Calculation;
-    use crate::reference::{
-        ReferenceFingerprint, ReferencePoint, ReferenceState, ReferenceStatus, StructureReference,
-    };
     use std::path::Path;
 
     fn library() -> ohl_cables::Library {
@@ -457,39 +536,6 @@ mod tests {
                     ),
                 }
             }
-        }
-    }
-
-    /// A state of the structures moved by the wires, in use: the points of
-    /// structure `id` 0.1 m ahead.
-    fn leaning(line: &Line, id: &str) -> StructureReference {
-        let s = line.structure(id).unwrap();
-        let labels = s.points.iter().map(|p| &p.label);
-        let wires = s.wires.iter().map(|w| &w.label);
-        StructureReference {
-            state: Some(ReferenceState {
-                case: "c".into(),
-                sections: Default::default(),
-                structure_cases: Default::default(),
-                level: 3,
-                fingerprint: ReferenceFingerprint::default(),
-                points: labels
-                    .chain(wires)
-                    .map(|label| ReferencePoint {
-                        structure: id.to_owned(),
-                        label: label.clone(),
-                        displacement: [0.1, 0.0, 0.0],
-                        force: [0.0; 3],
-                        strung: [0.0; 3],
-                    })
-                    .collect(),
-                rigid: Vec::new(),
-                notes: Vec::new(),
-                passes: 1,
-                seconds: 0.0,
-            }),
-            status: ReferenceStatus::Current,
-            ..StructureReference::new("c")
         }
     }
 
@@ -569,7 +615,7 @@ mod tests {
             ("the bundle", |l, s, _| l.sections[s].bundle += 1),
             ("a reference state", |l, _, t| {
                 let id = l.structures[t].id.clone();
-                l.reference = Some(leaning(l, &id));
+                l.reference = Some(leaning(l, &id, [0.1, 0.0, 0.0]));
             }),
         ];
         for (what, change) in changes {
