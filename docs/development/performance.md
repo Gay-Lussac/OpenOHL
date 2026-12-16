@@ -4366,3 +4366,24 @@ footprints from the headers, the stored points in them) is part of the
 times above; the exact duplicates among the files' points read the
 overlapping files once more (about the import's own reading time).
 Nothing was coarsened.
+
+## The jumpers solved faster (2026-12-16)
+
+The jumpers' rod solves, after
+[O17's question 28](#o17s-questions-28-and-29-the-jumpers-rod-solve-and-the-circuits-lookups-2026-12-11),
+step by step
+([decision log](decisions.md#2026-12-16-built-the-jumpers-solved-faster-every-result-the-same)):
+a large network of 9 713 sections and 9 312 jumpers, 8 035 of them given
+by their sag at 10 °C, solved by `ohl line` from nothing (each cut),
+`bench-fast` builds one after the other with other work on the machine
+(load average 10–66 on 10 cores), so the processor time is the one to
+compare. Processor time, then time waited, of the whole command:
+
+| Build | Still air, 10 °C | Wind 600 Pa, 10 °C | Ice 20 mm, −5 °C |
+|---|---|---|---|
+| Before | 550 s, 86 s | 614 s, 89 s | 552 s, 82 s |
+| The band of the matrix alone | 323 s, 50 s | 369 s, 55 s | 345 s, 51 s |
+
+The results of every section and jumper, written with every digit, are
+the same file byte for byte before and after each step in all three
+cases.

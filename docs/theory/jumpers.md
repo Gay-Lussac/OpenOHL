@@ -304,11 +304,17 @@ Newton's method converges to *any* equilibrium, and two things followed:
   columns and those of the taut strings beside it. Since 2026-12-11
   (O17's question 28) it is factored by an LU decomposition doing
   exactly the operations of the dense one (nalgebra's, with its partial
-  pivoting) but those multiplying by a zero (`rod::lu_solve`): every
+  pivoting) but those multiplying by a zero (`rod::lu`): every
   entry gets the same updates in the same order, so every step is the
   same bit for bit (but for the sign of a zero), at some 20 n²
   operations instead of (2n)³/3; where a number not finite comes up,
-  the dense decomposition is taken.
+  the dense decomposition is taken. Since 2026-12-16 the entries that
+  are zeros because of where they stand are not looked at either: which
+  ones those are follows from the rod (a piece beside pieces that are not
+  its neighbours, but for those up to the last one a string holds, which
+  stand beside one another). The same numbers again, the signs of the zeros too: tested
+  against the decomposition before, on random matrices (swapped rows,
+  singular ones) and at every Newton step of whole lines.
 - **Which stable shape.** From the hinged catenary at each pressure the
   shape found depended on that start, not on the jumper: on the real
   line it changed from one loop to the other between 116 and 148 Pa.

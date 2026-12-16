@@ -35,6 +35,8 @@
 use nalgebra::{DMatrix, DVector, Vector3};
 use ohl_core::budget::Budget;
 
+pub(crate) mod lu;
+
 type V = Vector3<f64>;
 
 /// Why the fallback of [`Rod::solve`] did not find the shape.
@@ -480,6 +482,22 @@ impl Rod {
             }
         }
         j
+    }
+
+    /// Where [`Rod::jacobian`] with the strings `active` taut can have
+    /// entries other than zero: a string (taut, or as a spring) turns
+    /// every piece up to the one it holds together.
+    fn band(&self, active: &[(usize, usize)]) -> lu::Band {
+        let springs = self.strings();
+        let held = active
+            .iter()
+            .chain(springs.iter().filter(|_| self.springs != 0.0))
+            .map(|c| 2 * (self.holds[c.0].piece + 1))
+            .max();
+        lu::Band {
+            pieces: 2 * self.n(),
+            full: held.unwrap_or(0),
+        }
     }
 
     /// The end force λ and string multipliers μ that best balance the
@@ -1194,6 +1212,7 @@ impl Rod {
         };
         let lengths: Vec<f64> = active.iter().map(|&c| self.string(c).length).collect();
         let mut rho: f64 = 0.0;
+        let band = self.band(active);
         let trace = ohl_core::env::var_os("OHL_ROD_TRACE").is_some();
         let mut run = budget.start();
         let (mut lambda, mut mu) = self.multipliers(&d, active);
@@ -1210,15 +1229,23 @@ impl Rod {
                     "rod did not converge: {stop}; residual {merit:.2e}× the tolerance"
                 ));
             }
-            let mut jac = self.jacobian(&d, lambda, &mu, active);
-            let diag = (0..2 * n).map(|k| jac[(k, k)].abs()).fold(0.0, f64::max);
-            for k in 0..2 * n {
-                jac[(k, k)] += damping * diag.max(1e-12) + shift;
-            }
-            // (Factored as the band it is, [`lu_solve`]: nalgebra's
-            // decomposition bit for bit.)
-            let Some(step) = lu_solve(&jac, &(-&r)).filter(|s| s.iter().all(|v| v.is_finite()))
-            else {
+            let system = || {
+                let mut jac = self.jacobian(&d, lambda, &mu, active);
+                let diag = (0..2 * n).map(|k| jac[(k, k)].abs()).fold(0.0, f64::max);
+                for k in 0..2 * n {
+                    jac[(k, k)] += damping * diag.max(1e-12) + shift;
+                }
+                jac
+            };
+            // (Factored as the band it is, [`lu`]: nalgebra's decomposition
+            // bit for bit, which is taken itself where a number is not
+            // finite.)
+            let right = -&r;
+            let solved = lu::solve(system(), &right, band)
+                .unwrap_or_else(|lu::NotFinite| system().lu().solve(&right));
+            #[cfg(test)]
+            lu::tests::check(system, &right, &solved);
+            let Some(step) = solved.filter(|s| s.iter().all(|v| v.is_finite())) else {
                 if rough && merit.is_finite() {
                     break;
                 }
@@ -1297,108 +1324,6 @@ impl Rod {
     }
 }
 
-/// Solves `m x = b` by LU decomposition with partial pivoting, doing
-/// exactly the operations of nalgebra's `m.lu().solve(b)` but those that
-/// multiply by a zero (O17's question 28, decided 2026-12-11): the Newton
-/// steps' matrix is a band (each piece bends against its neighbours) with
-/// the far end's and the taut strings' rows and columns beside it, mostly
-/// zeros. Each entry gets the same updates in the same order, the
-/// products skipped being zeros, so every number of the result is the
-/// same bit for bit — but for the sign of a zero (−0 + 0 is +0). None as
-/// nalgebra's: a pivot of zero (a singular matrix). Where a number not
-/// finite comes in or up (where a skipped product of nought and infinity
-/// would not be nought), nalgebra's own solve is taken.
-///
-/// Expected cost: for each column, its rows and its pivot row's columns
-/// looked through and the products of their non-zero entries (a band of
-/// 2n + 3 + k unknowns: some 20 n² operations, against (2n)³ / 3 for the
-/// dense decomposition: 0.1 ms → ~10 µs at 40 pieces).
-fn lu_solve(m: &DMatrix<f64>, b: &DVector<f64>) -> Option<DVector<f64>> {
-    let dense = || m.clone().lu().solve(b);
-    let size = m.nrows();
-    if m.ncols() != size || b.len() != size {
-        return dense();
-    }
-    if !m.iter().chain(b.iter()).all(|x| x.is_finite()) {
-        return dense();
-    }
-    let mut a = m.clone();
-    let mut swaps: Vec<(usize, usize)> = Vec::new();
-    let mut rows: Vec<usize> = Vec::with_capacity(size);
-    let mut cols: Vec<usize> = Vec::with_capacity(size);
-    for i in 0..size {
-        // The pivot: the first entry of largest magnitude from row i down
-        // (nalgebra's `icamax`).
-        let mut piv = i;
-        let mut most = a[(i, i)].abs();
-        for r in i + 1..size {
-            let x = a[(r, i)].abs();
-            if x > most {
-                most = x;
-                piv = r;
-            }
-        }
-        let diag = a[(piv, i)];
-        if diag == 0.0 {
-            // No pivot in this column: left as it is (nalgebra's `continue`).
-            continue;
-        }
-        if piv != i {
-            swaps.push((i, piv));
-            a.swap_rows(i, piv);
-        }
-        let inv = 1.0 / diag;
-        rows.clear();
-        for r in i + 1..size {
-            if a[(r, i)] != 0.0 {
-                a[(r, i)] *= inv;
-                rows.push(r);
-            }
-        }
-        cols.clear();
-        for c in i + 1..size {
-            if a[(i, c)] != 0.0 {
-                cols.push(c);
-            }
-        }
-        for &c in &cols {
-            let u = a[(i, c)];
-            for &r in &rows {
-                let l = a[(r, i)];
-                a[(r, c)] += -u * l;
-            }
-        }
-    }
-    if !a.iter().all(|x| x.is_finite()) {
-        return dense();
-    }
-    // The right-hand side permuted, then the two triangles (as nalgebra's
-    // `solve_lower_triangular_with_diag_mut` and
-    // `solve_upper_triangular_mut`, every product made).
-    let mut x = b.clone();
-    for &(i, p) in &swaps {
-        x.swap_rows(i, p);
-    }
-    for i in 0..size.saturating_sub(1) {
-        let coeff = x[i] / 1.0;
-        for r in i + 1..size {
-            x[r] += -coeff * a[(r, i)];
-        }
-    }
-    for i in (0..size).rev() {
-        let diag = a[(i, i)];
-        if diag == 0.0 {
-            return None;
-        }
-        let coeff = x[i] / diag;
-        x[i] = coeff;
-        for r in 0..i {
-            x[r] += -coeff * a[(r, i)];
-        }
-    }
-    Some(x)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1407,66 +1332,15 @@ mod tests {
         Budget::new().max_iterations(200)
     }
 
-    /// The same numbers bit for bit, but for the sign of a zero.
-    fn same_bits(x: &DVector<f64>, y: &DVector<f64>) -> bool {
-        x.len() == y.len()
-            && x.iter()
-                .zip(y.iter())
-                .all(|(a, b)| a.to_bits() == b.to_bits() || (*a == 0.0 && *b == 0.0))
-    }
-
-    /// [`lu_solve`] gives nalgebra's `lu().solve()` bit for bit: on
-    /// random bands with dense border rows and columns (the Newton steps'
-    /// shape, the pivots at times in the border), on random dense
-    /// matrices, with a column of zeros (singular: none both ways), with a
-    /// border of zeros on the diagonal (as the far end's rows), and on the
-    /// Jacobians of the rods of these tests along their solves.
+    /// The Newton steps' linear solve ([`lu::solve`]) on the rods' own
+    /// Jacobians, along their solves: the one looking at every entry bit
+    /// for bit, nalgebra's but for the sign of a zero — free, held by taut
+    /// strings, by strings as springs.
     #[test]
-    fn the_band_lu_solves_as_the_dense_one() {
-        let mut seed: u64 = 0x2812_2026;
-        let mut rand = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
-        };
-        for case in 0..400 {
-            let n = 4 + case % 37;
-            let border = 3 + case % 4;
-            let size = n + border;
-            let width = 1 + case % 3;
-            let mut m = DMatrix::zeros(size, size);
-            for r in 0..size {
-                for c in 0..size {
-                    let band = r < n && c < n && r.abs_diff(c) <= width;
-                    let edge = (r >= n) != (c >= n);
-                    let dense = case % 5 == 4;
-                    if band || edge || dense {
-                        m[(r, c)] = rand() * if r == c { 10.0 } else { 1.0 };
-                    }
-                    // Border entries now and then the largest: their rows
-                    // become pivots.
-                    if edge && case % 3 == 1 {
-                        m[(r, c)] *= 100.0;
-                    }
-                }
-            }
-            if case % 11 == 7 {
-                for r in 0..size {
-                    m[(r, n / 2)] = 0.0;
-                }
-            }
-            let b = DVector::from_fn(size, |_, _| rand());
-            let ours = lu_solve(&m, &b);
-            let theirs = m.clone().lu().solve(&b);
-            match (&ours, &theirs) {
-                (Some(x), Some(y)) => assert!(same_bits(x, y), "case {case}"),
-                (None, None) => {}
-                _ => panic!("case {case}: {ours:?} {theirs:?}"),
-            }
-        }
-        // The rods' own Jacobians: the loop jumper (two holds of V
-        // strings, taut) from its start and solved, the gate jumper.
+    fn the_rods_jacobians_solve_as_in_full() {
+        use lu::tests::{full, same, same_but_zeros};
+        // The loop jumper (two holds of V strings, taut) from its start and
+        // solved, the gate jumper.
         let start = loop_start();
         // A rod, the directions at which its Jacobian is taken, its taut strings.
         type Taken = (Rod, Vec<V>, Vec<(usize, usize)>);
@@ -1481,7 +1355,15 @@ mod tests {
         let s = gate
             .solve_through_springs(&sagging_start(&gate), &budget())
             .unwrap();
-        rods.push((gate, s.directions.clone(), s.active.clone()));
+        rods.push((gate.clone(), s.directions.clone(), s.active.clone()));
+        // Their strings as springs, engaged.
+        let springs = |rod: &Rod| Rod {
+            springs: 800.0,
+            ..rod.clone()
+        };
+        rods.push((springs(&gate), sagging_start(&gate), Vec::new()));
+        rods.push((springs(&gate), s.directions.clone(), Vec::new()));
+        rods.push((springs(&loop_jumper(140.0)), start.clone(), Vec::new()));
         for (k, (rod, d, active)) in rods.iter().enumerate() {
             let d: Vec<V> = d.iter().map(|x| x.normalize()).collect();
             let (l, m) = rod.multipliers(&d, active);
@@ -1491,9 +1373,14 @@ mod tests {
                 j[(i, i)] += 1e-6 * diag;
             }
             let r = rod.residual(&d, l, &m, active);
-            let ours = lu_solve(&j, &(-&r)).unwrap();
-            let theirs = j.clone().lu().solve(&(-&r)).unwrap();
-            assert!(same_bits(&ours, &theirs), "rod {k}");
+            let right = -&r;
+            let ours = lu::solve(j.clone(), &right, rod.band(active)).expect("finite");
+            assert!(ours.is_some(), "rod {k}");
+            assert!(same(&ours, &full(&j, &right)), "rod {k}");
+            assert!(
+                same_but_zeros(&ours, &j.lu().solve(&right)),
+                "rod {k}, nalgebra's"
+            );
         }
     }
 

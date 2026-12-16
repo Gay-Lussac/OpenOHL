@@ -4054,6 +4054,49 @@ mod tests {
         );
     }
 
+    /// Weather for the solves compared: still air at the jumpers' own
+    /// temperature, warmer, two winds, ice.
+    fn weather() -> Vec<WeatherCase> {
+        let windy = |pa: f64| WeatherCase {
+            wind_pressure: Stress::from_pascals(pa),
+            ..still(15.0)
+        };
+        let iced = WeatherCase {
+            ice_thickness: ohl_core::units::Length::from_si(0.02),
+            ..still(-5.0)
+        };
+        vec![still(15.0), still(60.0), windy(120.0), windy(900.0), iced]
+    }
+
+    /// Every Newton step of whole lines' jumpers solves its linear system
+    /// looking at the band alone as it did looking at every entry, bit for
+    /// bit: a jumper cut to its sag, one on a tap in a span, jumpers held by
+    /// one string, by two, by a V at two clamps, in every weather.
+    #[test]
+    fn the_newton_steps_of_whole_lines_solve_as_in_full() {
+        let lib = library();
+        let lines = [
+            crate::tests::example(),
+            tapped().0,
+            with_clamps(&[("H", 0.5, false)]).0,
+            with_clamps(&[("H1", 0.35, false), ("H2", 0.7, false)]).0,
+            with_clamps(&[("H1", 0.3, true), ("H2", 0.7, true)]).0,
+        ];
+        for (k, line) in lines.iter().enumerate() {
+            for case in weather() {
+                let shapes: Vec<_> = solve_line(line, &lib, &case)
+                    .into_iter()
+                    .map(Result::unwrap)
+                    .collect();
+                let (solved, steps) = crate::rod::lu::tests::compared(|| {
+                    with_threads(1, || solve_jumpers(line, &lib, &case, &shapes))
+                });
+                assert!(solved.iter().any(Result::is_ok), "line {k}: {solved:?}");
+                assert!(steps > 0, "line {k}: no Newton step");
+            }
+        }
+    }
+
     /// The cut a solve keeps (or makes) for jumper 0, and one made afresh.
     fn kept_and_fresh(line: &Line) -> (f64, f64) {
         let lib = library();

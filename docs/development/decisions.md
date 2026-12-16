@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: the jumpers solved faster, every result the same)
+
+**Decision (2026-12-16):** "Yes go ahead" (to a faster solve of the
+jumpers in the core). Opening a large line takes most of its time
+cutting its jumpers to their sags. What was left out is work done
+twice or on zeros; the method, its tolerances and every result, the
+messages of the jumpers that fail included, are the same bit for bit
+([measured](performance.md#the-jumpers-solved-faster-2026-12-16)).
+
+- **The band of the matrix alone.** The linear solve of a Newton step of
+  the rod ([theory](../theory/jumpers.md#stable-shapes-and-the-shape-it-keeps-as-the-wind-rises))
+  still looked at every entry of the matrix to find the zeros; it now
+  knows from the rod where they are (`rod::lu`). Tested against the
+  solve before, bit for bit, the signs of the zeros too.
+
 ## 2026-12-16 (built: a sag that a stiff jumper's loop jumps over, said)
 
 **Decision (2026-12-16):** "ok" to a fix of the search for the length of
