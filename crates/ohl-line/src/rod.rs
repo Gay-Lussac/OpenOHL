@@ -54,6 +54,18 @@ enum Fallback {
 /// line).
 const STALL_TOLERANCE: f64 = 1e3;
 
+/// After a full Newton step the damping is multiplied by this: Newton's own
+/// steps, converging quadratically, within two or three of them. (Before
+/// 2026-12-16 by 0.1 only, while every shortened step multiplied it by 10:
+/// it stayed near 0.01 and the solve crept.)
+const DAMPING_AFTER_FULL: f64 = 0.01;
+
+/// A step shortened to no less than this share leaves the damping as it is:
+/// far from the solution nearly every step is (a piece turns at most 0.3 rad
+/// in one), without the Hessian being at fault. A shorter one, which the
+/// energy refused, multiplies it by 10.
+const DAMPING_HELD: f64 = 0.25;
+
 /// [`Rod::surely_stable`]'s penalty on leaving the constraints: the
 /// constraints' Gram matrix scaled to this many times the Hessian's norm
 /// (nought along the directions they allow, so any value keeps the check
@@ -1289,7 +1301,9 @@ impl Rod {
                 if accepted {
                     let tmerit = scaled(&tr);
                     damping = if factor == 1.0 {
-                        (damping * 0.1).max(1e-12)
+                        (damping * DAMPING_AFTER_FULL).max(1e-12)
+                    } else if factor >= DAMPING_HELD {
+                        damping
                     } else {
                         damping * 10.0
                     };

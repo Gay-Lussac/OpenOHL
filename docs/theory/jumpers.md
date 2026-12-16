@@ -71,7 +71,7 @@ The model is an **inextensible elastic rod**:
 - **Pieces.** \\( n \\) straight pieces of equal length \\( \ell \approx 0.12 \\) m, with \\( 16 \le n \le 40 \\). The unknowns are the pieces' unit directions \\( d_0 \dots d_{n-1} \\). Node \\( m \\) is at \\( A + \ell \sum_{i<m} d_i \\).
 - **Energy.** The load's potential, plus a bending term \\( c\\,(1 - d_i \cdot d_{i+1}) \\) at every inner node and \\( 2c\\,(1 - d \cdot e) \\) at a clamped end (\\( e \\): the direction the clamp holds), with \\( c = EI/\ell \\).
 - **Constraints.** The far end is at \\( B \\): \\( \ell \sum d_i = B - A \\). A taut support string keeps its node at the string's length from its top.
-- **Solution.** Newton's method on the stationarity of the Lagrangian. Each direction is rotated within its normal plane, so the pieces keep their exact length and short stiff pieces never stretch artificially. Levenberg–Marquardt damping and a backtracking line search keep the steps safe.
+- **Solution.** Newton's method on the stationarity of the Lagrangian. Each direction is rotated within its normal plane, so the pieces keep their exact length and short stiff pieces never stretch artificially. Levenberg–Marquardt damping and a backtracking line search keep the steps safe ([how the damping follows the steps](#the-damping-of-the-steps)).
   - **Start:** the hinged catenary under the same load.
   - **If that doesn't converge:** \\( EI \\) is brought in in steps (0, 5 %, 20 %, 50 %, 100 %), each step starting from the last.
   - **With a support string:** the string is first left out, then shortened to its length in steps.
@@ -79,6 +79,21 @@ The model is an **inextensible elastic rod**:
 - **Tolerance.** Moments to \\( 10^{-9} \\) of the load and bending scale; closure gap to \\( 10^{-10} \\) of the length. The solve runs in coordinates relative to \\( A \\): in project coordinates (~10⁶ m) rounding would swamp these tolerances.
 - **Exit clauses.** 150 iterations and 60 s per solve (400 through springs). The error says in words what is wrong where it can (a jumper too short for its strings), else states the residual as a multiple of the tolerance.
 - **Stretch.** The wire's stretch is left out, because it is ~10⁻⁶ at a jumper's tension. **Simplification:** an inextensible rod; the jumper is longer by its stretch in reality (micrometres to millimetres: more sag, either way for clearances). Exact: an extensible rod.
+
+### The damping of the steps
+
+Far from the solution the rod's Hessian may not be positive, and a plain Newton step could lead uphill. A damping, a share of the Hessian's largest diagonal entry, is added to its diagonal. It starts at \\( 10^{-6} \\) and follows the steps (since 2026-12-16):
+
+| After a step | The damping |
+|---|---|
+| taken whole | × 0.01 (before: × 0.1) |
+| shortened to no less than a quarter | unchanged (before: × 10) |
+| shortened to less | × 10 |
+| that nothing made go down | × 100 |
+
+A piece turns by at most 0.3 rad in one step, so far from the solution nearly every step is shortened, although nothing is wrong with the Hessian. The rule before raised the damping each time, and lowered it too slowly afterwards: it stayed near 0.01, where Newton's method loses its quadratic convergence and creeps. The shapes are the same, since the damping is no part of the equations solved; only the way there is shorter (a half to a third of the processor time, [measured](../development/performance.md#the-jumpers-damping-2026-12-16)).
+
+**The constants are not tuned to one model.** On a test model with 9 312 jumpers, the factor after a whole step was varied from 0.1 to 0.0001, the share from 0.1 to 0.5 and the factor after a shorter step from 3 to 100. Every jumper kept its shape within 10⁻⁶ m and its tension within 10⁻³ N, but for four that can rest in two shapes: which of the two a solve reaches may depend on its way there. One more, refused as not converged, was solved in two of the rows.
 
 ## Support clamps: a rod with rigid pieces
 
@@ -504,7 +519,7 @@ stays 0 by default and its NOT ON THE SAFE SIDE note stays.
 - **Strings that do not settle.** Strings going taut and slack in turn 8 times. Not met in testing.
 - **No convergence.** Not by the steps, nor the steps in \\( EI \\), nor through springs: the message says so and names each one's residual. This is rare since the solve runs in coordinates relative to the first end.
 - **Sag cannot be reached.** The sag asked for is less than the taut jumper's, or would need more than 20× the chord length.
-- **A sag the stiff loop jumps over.** A short, stiff jumper has more than one resting shape. As its wire is made longer, its loop can jump from one to the other at some length, and no length gives a sag between the two. Example: a 587-AL3 wire (\\( EI \\) 551 N·m²) with 2.29 m between its clamps, the far one held steeply upwards, jumps from 2.06 m to 2.44 m of sag at 6.08 m of wire. A sag of 2.2 m is then refused, with the length and both sags said: *give a sag outside these two, or a length*. (Before 2026-12-16 the message only said that no length was found in 40 iterations, and where the search closed in on the jump early enough it took a length there without saying that its sag was not the one asked; not met on a fused test model with 5 454 jumpers given by their sag.)
+- **A sag the stiff loop jumps over.** A short, stiff jumper has more than one resting shape. As its wire is made longer, its loop can jump from one to the other at some length, and no length gives a sag between the two. Example: a 587-AL3 wire (\\( EI \\) 551 N·m²) with 2.29 m between its clamps, the far one held steeply upwards, jumps from 2.10 m to 2.52 m of sag at 6.58 m of wire. A sag of 2.2 m is then refused, with the length and both sags said: *give a sag outside these two, or a length*. (Before 2026-12-16 the message only said that no length was found in 40 iterations, and where the search closed in on the jump early enough it took a length there without saying that its sag was not the one asked; not met on a fused test model with 5 454 jumpers given by their sag.)
 
 ## Expected ranges
 
@@ -526,7 +541,7 @@ Computation (release build; times for one core — jumpers are independent, so a
 |---|---|---|
 | Catenary element solve | ~1 µs | 100 iterations (10 s only against a loop) |
 | Rod Newton iteration (\\( 2n+3 \\) unknowns, \\( n \approx 24 \\)) | ~50 µs | — |
-| Rod solve (5–30 iterations) | 0.25–1.5 ms; ~0.75 ms on average | 150 iterations, 60 s |
+| Rod solve (5–30 iterations; ~10 on average since 2026-12-16) | 0.25–1.5 ms; ~0.75 ms on average before 2026-12-11, less since | 150 iterations, 60 s |
 | Rod solve with a support string | a few times the above | string steps no smaller than 1/64 of the way |
 | Rod solve with support clamps (one or two strings) | 2–5 ms for a 10.8 m jumper (sections included) | the same per solve; 8 rounds of strings going taut or slack |
 | Through springs (only where the above fail) | 7–10 rough Newton solves more: 20–150 ms for a 17 m jumper | 400 iterations, 60 s per solve |

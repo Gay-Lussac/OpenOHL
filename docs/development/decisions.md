@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: the jumpers' solves finished, and faster)
+
+**Decision (2026-12-16):** "You can go ahead on the faster jumper" (to the
+damping of the jumpers' Newton steps, and to mending what the comparison
+before it found).
+
+- **The damping** is lowered faster after a whole step and no longer raised
+  after one only a little shortened: a half to a third of the processor
+  time ([measured](performance.md#the-jumpers-damping-2026-12-16)), the
+  same shapes, with every constant of the range tried. The exception are
+  jumpers with two shapes at rest: which one a solve reaches may change
+  with the way to it (one of 9 312 does in still air).
+- `CUT_METHOD` 2: the cut lengths kept on disk are worked out again. The
+  fixed examples moved by 7 nm at most.
+([Theory](../theory/jumpers.md#the-damping-of-the-steps))
+
 ## 2026-12-16 (built: the sign-in's token library updated to jsonwebtoken 12)
 
 **Decision (2026-12-16):** "Yes go ahead" (to updating the library that

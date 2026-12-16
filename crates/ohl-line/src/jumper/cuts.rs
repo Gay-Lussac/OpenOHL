@@ -40,7 +40,11 @@ pub type CutKey = [u64; 2];
 /// sections' at their ends, the wires' data worked out for them. (Another
 /// input in the key needs nothing: its keys are others.) A test with fixed
 /// lengths fails when it was forgotten (`the_cut_lengths_of_this_method`).
-pub const CUT_METHOD: u32 = 1;
+///
+/// - 1: 2026-12-16.
+/// - 2: 2026-12-16, the rod's solve finished where it was left half-way, its
+///   damping, the lengths at a change of the number of pieces.
+pub const CUT_METHOD: u32 = 2;
 
 /// The cut lengths kept at least (whatever the line's size), unless the
 /// upper limit set is lower: the limit before 2026-12-11.

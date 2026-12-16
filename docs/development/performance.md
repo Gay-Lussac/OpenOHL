@@ -4424,3 +4424,46 @@ Without the file wind takes 346 s of processor time and ice 307 s (the
 table above). The results, written with every digit, are the same file
 byte for byte in every run. The file takes 193 kB (24 bytes a length);
 full, with 250 000 lengths, 6 MB.
+
+## The jumpers' damping (2026-12-16)
+
+How the damping of the rod's Newton steps follows them
+([theory](../theory/jumpers.md#the-damping-of-the-steps),
+[decision log](decisions.md#2026-12-16-built-the-jumpers-solves-finished-and-faster)):
+the same network and command as
+[above](#the-jumpers-solved-faster-2026-12-16), each jumper cut from its sag
+(no kept cut lengths), and a larger one with 26 056 jumpers. `bench-fast`
+builds, one run after the other with much other work on the machine (load
+average 20–70 on 10 cores): the processor time of the whole command is the
+one to compare.
+
+| Network | Case | Before | After |
+|---|---|---|---|
+| 9 312 jumpers | still air, 10 °C | 177 s | 56 s |
+| | wind 600 Pa, 10 °C | 280 s | 138 s |
+| | ice 20 mm, −5 °C | 243 s | 119 s |
+| 26 056 jumpers | still air, 10 °C | 524 s | 169 s |
+| | wind 600 Pa, 10 °C | 815 s | 398 s |
+
+The constants, varied one at a time (9 312 jumpers, still air: some 57 000
+rod solves):
+
+| After a whole step | Share that leaves it | After a shorter step | Newton steps |
+|---|---|---|---|
+| **× 0.01** | **0.25** | **× 10** | **599 000** |
+| × 0.1 | 0.25 | × 10 | 637 000 |
+| × 0.03 | 0.25 | × 10 | 604 000 |
+| × 0.003 | 0.25 | × 10 | 617 000 |
+| × 0.001 | 0.25 | × 10 | 620 000 |
+| × 0.0001 | 0.25 | × 10 | 630 000 |
+| × 0.01 | 0.5 | × 10 | 638 000 |
+| × 0.01 | 0.1 | × 10 | 910 000 |
+| × 0.01 | 0 | × 10 | 3 085 000 |
+| × 0.01 | 0.25 | × 3 | 736 000 |
+| × 0.01 | 0.25 | × 100 | 628 000 |
+
+The jumpers' shapes and tensions are the same in every row, within 10⁻⁶ m
+and 10⁻³ N, but for six jumpers: four that can rest in two shapes (one or
+two of them change theirs from row to row), one refused as not converged
+that × 0.0001 and the share 0 solve, and one that the share 0 alone does
+not solve.
