@@ -95,12 +95,38 @@ fn ask(
     }
 }
 
+/// Gives line `code` the shipped wire library as its own, with one wire
+/// type more that does not read (`faulty`).
+pub(crate) fn with_a_faulty_wire_type(url: &str, code: &str) {
+    let net = Network::connect(url).unwrap();
+    let mut s = ohl_session::Session::open_on(Box::new(net.store(code).unwrap()), code).unwrap();
+    let shipped = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+    for file in std::fs::read_dir(shipped).unwrap() {
+        let path = file.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let text = match name {
+            "acsr-examples.ohlw" => crate::tests::wires_with_a_second("stone/m"),
+            _ if name.ends_with(".ohlw") => std::fs::read_to_string(&path).unwrap(),
+            _ => continue,
+        };
+        s.put_library_file("admin", "cables", name, &text).unwrap();
+    }
+}
+
+/// The wire types left out a report's notes say.
+fn left_out(r: &ScopedReport) -> Vec<&str> {
+    let notes = r.notes.iter().map(String::as_str);
+    notes.filter(|n| n.contains("left out: ")).collect()
+}
+
 #[test]
 fn scoped_checks_on_the_server() {
     let Some(t) = test_network("scoped", 300) else {
         return;
     };
     let (code, route, other, twin, at) = shared(&t.url, &t.codes);
+    with_a_faulty_wire_type(&t.url, &code);
+    with_a_faulty_wire_type(&t.url, &other);
     add_user(
         &Network::connect(&t.url).unwrap(),
         "pat",
@@ -134,6 +160,13 @@ fn scoped_checks_on_the_server() {
     assert_eq!(full.status, "every part checked", "{full:?}");
     assert!(full.pulled.lines.contains(&other), "{:?}", full.pulled);
     assert_eq!(full.pulled.hidden, 0);
+    // The wire types left out, of the own line and the other, each once.
+    let said =
+        |line: &str| format!("{line}: wire library: wire type faulty left out: does not read: ");
+    let notes = left_out(&full);
+    assert_eq!(notes.len(), 2, "{:?}", full.notes);
+    assert!(notes[0].starts_with(&said(&code)), "{notes:?}");
+    assert!(notes[1].starts_with(&said(&other)), "{notes:?}");
     assert!(full.violations > 0, "{full:?}");
     assert!(full.reach.starts_with("wires within"), "{}", full.reach);
     assert!(
@@ -159,6 +192,15 @@ fn scoped_checks_on_the_server() {
     assert_eq!(mine.violations, full.violations);
     assert!(mine.pulled.hidden > 0, "{:?}", mine.pulled);
     assert!(!mine.pulled.lines.contains(&other));
+    // Of a line pat sees nothing of, not even that there is such a note.
+    let notes = left_out(&mine);
+    assert_eq!(notes.len(), 1, "{:?}", mine.notes);
+    assert!(notes[0].starts_with(&said(&code)), "{notes:?}");
+    assert!(
+        !mine.notes.iter().any(|n| n.contains("a note about")),
+        "{:?}",
+        mine.notes
+    );
     let hidden: Vec<_> = mine.findings.iter().filter(|f| f.hidden).collect();
     assert!(!hidden.is_empty());
     for f in &hidden {

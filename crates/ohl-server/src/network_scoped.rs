@@ -785,4 +785,11 @@ impl crate::scoped_report::Viewer for HostViewer<'_> {
     fn names_hidden(&self, text: &str) -> bool {
         self.host.names_hidden(self.rights, text)
     }
+
+    fn wires_left_out(&self, model: &str) -> Vec<String> {
+        self.host
+            .scoped_library(model)
+            .map(|l| crate::web::wires_left_out(l))
+            .unwrap_or_default()
+    }
 }

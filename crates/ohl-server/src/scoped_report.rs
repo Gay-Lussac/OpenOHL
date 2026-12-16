@@ -56,6 +56,10 @@ pub(crate) trait Viewer {
     fn routes(&mut self, n: &Neighbour) -> Option<BTreeSet<String>>;
     /// Whether `text` names something it may not see.
     fn names_hidden(&self, text: &str) -> bool;
+    /// The wire types the wire library of line `model` left out when the
+    /// check read it ([`crate::web::wires_left_out`]); none where it was
+    /// not read.
+    fn wires_left_out(&self, model: &str) -> Vec<String>;
 }
 
 /// Runs `check` on working set `ws` (its structures may be narrowed: the
@@ -402,6 +406,17 @@ pub(crate) fn report(
         })
         .collect();
     notes.dedup();
+    // The wire types left out of the lines' wire libraries, under the
+    // line's code as a tile's package says them
+    // ([`crate::packager::seen_notes`]): of the own line and the
+    // neighbours' lines the reader sees something of in the result; of
+    // another line nothing, not even that there is a note.
+    let others = report.lines.iter().filter(|m| **m != ws.model);
+    for model in std::iter::once(&ws.model).chain(others) {
+        let said = v.wires_left_out(model).into_iter();
+        let said = said.map(|w| format!("{model}: {w}"));
+        notes.extend(said.filter(|n| !v.names_hidden(n)));
+    }
     let mut not_all = not_all;
     not_all.dedup();
     ScopedReport {

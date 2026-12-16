@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: a network's checks say the wire types left out)
+
+- The report of a check on a working set computed by a network's server
+  (and of the same check on an offline working set's file) now names in
+  its notes the wire types left out of the wire libraries it read, as the
+  tiles do since [today](#2026-12-16-built-a-wires-mass-in-kgkm-the-wire-types-left-out-said-everywhere):
+  *L002: wire library: wire type X left out: reason*. Said of the user's
+  own line and of the neighbours' lines the user sees something of in the
+  result; of another line nothing, not even that there is a note.
+  ([Server mode](../user-guide/server.md#checks-with-their-neighbours-phase-10-in-active-development))
+
 ## 2026-12-16 (built: the jumpers' cut lengths kept between runs)
 
 **Decision (2026-12-16):** "Yes go ahead" (to keeping the lengths the

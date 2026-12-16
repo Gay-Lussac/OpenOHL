@@ -618,7 +618,10 @@ neighbour you may not see is computed on the server too, so the numbers
 are complete; it is never named or placed — "a hidden object of another
 line is within 3.4 m", "check result limited by an object you may not
 see" — only counted. A neighbour that could not be read or solved makes
-the result **NOT ALL CHECKED**, never a pass. The bench `ohl network
+the result **NOT ALL CHECKED**, never a pass. Its notes name the wire types
+left out of the wire libraries of your line and of the neighbours' lines
+you see something of in the result, each under its line's code, as on the
+tiles (2026-12-16). The bench `ohl network
 bench-scoped --user admin` measures the three checks
 ([performance](../development/performance.md#synthetic-country-phase-10-scoped-computations-2026-11-20)).
 

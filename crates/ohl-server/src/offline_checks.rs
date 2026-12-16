@@ -345,6 +345,8 @@ impl Neighbourhood for FileNet<'_> {
 struct FileViewer<'a> {
     session: &'a mut Session,
     own: String,
+    /// The wire types left out, per line whose wire library was read.
+    wires_left_out: BTreeMap<String, Vec<String>>,
 }
 
 impl Viewer for FileViewer<'_> {
@@ -366,6 +368,10 @@ impl Viewer for FileViewer<'_> {
 
     fn names_hidden(&self, _: &str) -> bool {
         false
+    }
+
+    fn wires_left_out(&self, model: &str) -> Vec<String> {
+        self.wires_left_out.get(model).cloned().unwrap_or_default()
     }
 }
 
@@ -544,13 +550,17 @@ fn on_file<T>(
 pub fn check_offline(path: &Path, check: &ScopedCheck) -> Result<ScopedReport, String> {
     let started = Instant::now();
     let name = check.name().to_owned();
-    let (raw, mut session, ws, gaps) = on_file(path, true, |net, ws| {
-        crate::scoped_report::run(net, ws, check, |n, m, s| n.has_twin(m, s))
+    let ((raw, wires_left_out), mut session, ws, gaps) = on_file(path, true, |net, ws| {
+        let raw = crate::scoped_report::run(net, ws, check, |n, m, s| n.has_twin(m, s))?;
+        let libs = net.libs.iter();
+        let left_out = libs.map(|(m, (l, _))| (m.clone(), crate::web::wires_left_out(l)));
+        Ok((raw, left_out.collect()))
     })?;
     let mut report = crate::scoped_report::report(
         &mut FileViewer {
             session: &mut session,
             own: ws.model.clone(),
+            wires_left_out,
         },
         &ws,
         &name,
