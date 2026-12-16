@@ -214,6 +214,8 @@ A `sag` is the jumper's largest vertical distance below its end-to-end chord, in
 2. **Hinged jumper:** the length is found by bisection on the sag–length relation of the catenary element (~50 element solves).
 3. **Clamped jumper:** that hinged length is the starting bracket. The Illinois method then finds the rod length that gives the sag (5–15 rod solves).
 
+**The last solve serves the case.** The search ends with a rod solve at the length it found. Where the weather case is the jumper's own still air (its temperature, no wind, no ice), that is the very solve the case asks first, so it is taken (since 2026-12-16) instead of done again. It is taken only when every number the solve reads is the same bit for bit (the clamps and their directions, the stiffnesses, the length, the load), never when they are merely close, so the result is the same as without it. It is not kept beyond the jumper's solve.
+
 **Kept until something changes.** The cut is kept, in memory, for every weather case. It is cut again only when one of these changes:
 
 - the jumper itself (its sag, temperature, wire, ends, angles, \\( EI \\), support);

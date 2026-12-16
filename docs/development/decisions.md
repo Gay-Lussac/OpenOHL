@@ -22,6 +22,13 @@ messages of the jumpers that fail included, are the same bit for bit
   still looked at every entry of the matrix to find the zeros; it now
   knows from the rod where they are (`rod::lu`). Tested against the
   solve before, bit for bit, the signs of the zeros too.
+- **The cut's last solve taken for the case**
+  ([theory](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag)): in
+  the still air a jumper is cut in, the first rod solve of the case is
+  the one that ended the search for its length. It is taken where every
+  number it reads is the same to the last bit, not within a tolerance,
+  which would have made results depend on what was solved before. In
+  wind, ice or at another temperature nothing is taken.
 
 ## 2026-12-16 (built: a sag that a stiff jumper's loop jumps over, said)
 

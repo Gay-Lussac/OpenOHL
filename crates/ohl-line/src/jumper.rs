@@ -1164,6 +1164,33 @@ impl Stiff {
         ((length / 0.12).ceil() as usize).clamp(16, 40)
     }
 
+    /// [`Stiff::solve`], or the shape of `known` when that is this very
+    /// solve: every number it reads the same bit for bit, so the shape is
+    /// the one solving again would give.
+    #[allow(clippy::too_many_arguments)]
+    fn solve_unless(
+        &self,
+        known: Option<&FreeRod>,
+        a: Vector3<f64>,
+        b: Vector3<f64>,
+        length: f64,
+        load: Vector3<f64>,
+        held: &Held,
+        ea: f64,
+        objects: &[(f64, Vector3<f64>)],
+        from: Option<&RodShape>,
+    ) -> Result<RodShape, String> {
+        if let Some(known) = known
+            && matches!(held, Held::Free)
+            && objects.is_empty()
+            && from.is_none()
+            && known.given == FreeRodGiven::of(self, a, b, length, load, ea)
+        {
+            return Ok(known.shape.clone());
+        }
+        self.solve(a, b, length, load, held, ea, objects, from)
+    }
+
     /// Solves the rod of `length` under `load` between `a` and `b` (held
     /// as `held` says), starting from the hinged catenary; if that does
     /// not converge, the bending stiffness is brought in in steps; if that
@@ -1310,6 +1337,70 @@ impl Stiff {
                     )
                 }
             })
+    }
+}
+
+/// A free stiff jumper (held nowhere between its ends, nothing on it) as
+/// solved from its hanging catenary, with everything that solve read: a
+/// jumper's last solve when it is cut to its sag, which is often the one
+/// its weather case asks first (its still air at the same temperature) —
+/// then taken as it is.
+#[derive(Debug)]
+struct FreeRod {
+    given: FreeRodGiven,
+    shape: RodShape,
+}
+
+/// What [`Stiff::solve`] reads of a free jumper, bit for bit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FreeRodGiven {
+    start: Option<[u64; 3]>,
+    end: Option<[u64; 3]>,
+    ei: u64,
+    a: [u64; 3],
+    b: [u64; 3],
+    length: u64,
+    load: [u64; 3],
+    ea: u64,
+}
+
+impl FreeRodGiven {
+    fn of(
+        stiff: &Stiff,
+        a: Vector3<f64>,
+        b: Vector3<f64>,
+        length: f64,
+        load: Vector3<f64>,
+        ea: f64,
+    ) -> Self {
+        let bits = |x: Vector3<f64>| [x.x.to_bits(), x.y.to_bits(), x.z.to_bits()];
+        // (Every field named: one more is one more to compare.)
+        let Stiff { start, end, ei } = stiff;
+        Self {
+            start: start.map(bits),
+            end: end.map(bits),
+            ei: ei.to_bits(),
+            a: bits(a),
+            b: bits(b),
+            length: length.to_bits(),
+            load: bits(load),
+            ea: ea.to_bits(),
+        }
+    }
+}
+
+/// A jumper's cut: its unstressed length at its temperature, and the solve
+/// that found it where it was one of a free stiff jumper (none: a hinged
+/// jumper, a riser, a length kept from before).
+#[derive(Debug)]
+struct Cut {
+    length: f64,
+    rod: Option<FreeRod>,
+}
+
+impl From<f64> for Cut {
+    fn from(length: f64) -> Self {
+        Self { length, rod: None }
     }
 }
 
@@ -1693,7 +1784,8 @@ pub(crate) fn mirror_about_chord(
 const SAG_JUMP: f64 = 1e-3;
 
 /// Unstressed length giving a stiff jumper `sag` in still air, by the
-/// Illinois method from the hinged jumper's length.
+/// Illinois method from the hinged jumper's length; with the solve at that
+/// length, the search's last.
 ///
 /// A short stiff wire has more than one resting shape: at some length its
 /// loop jumps from one to the other, and no length gives a sag between
@@ -1709,9 +1801,9 @@ fn stiff_length_for_sag(
     b: Vector3<f64>,
     sag: f64,
     hinged: f64,
-) -> Result<f64, String> {
+) -> Result<Cut, String> {
     let chord = (b - a).norm();
-    let f = |l0: f64| -> Result<f64, String> {
+    let solved = |l0: f64| -> Result<(f64, RodShape), String> {
         let shape = stiff.solve(
             a,
             b,
@@ -1722,7 +1814,15 @@ fn stiff_length_for_sag(
             &[],
             None,
         )?;
-        Ok(sag_below_chord(&shape.points, a, b) - sag)
+        Ok((sag_below_chord(&shape.points, a, b) - sag, shape))
+    };
+    let f = |l0: f64| solved(l0).map(|(off, _)| off);
+    let found = |length: f64, shape: RodShape| Cut {
+        length,
+        rod: Some(FreeRod {
+            given: FreeRodGiven::of(stiff, a, b, length, still.load, still.axial_stiffness),
+            shape,
+        }),
     };
     let (mut lo, mut hi) = (chord * (1.0 + TAUT), hinged);
     let (mut flo, mut fhi) = (f(lo)?, f(hi)?);
@@ -1745,15 +1845,15 @@ fn stiff_length_for_sag(
     let mut side = 0;
     for _ in 0..40 {
         let mid = (lo * fhi - hi * flo) / (fhi - flo);
-        let fm = f(mid)?;
+        let (fm, shape) = solved(mid)?;
         if fm.abs() < 1e-8 {
-            return Ok(mid);
+            return Ok(found(mid, shape));
         }
         if hi - lo < 1e-12 * chord {
             if fm.abs() > SAG_JUMP {
                 break;
             }
-            return Ok(mid);
+            return Ok(found(mid, shape));
         }
         if fm < 0.0 {
             (lo, flo) = (mid, fm);
@@ -2023,7 +2123,7 @@ fn cut_length(
     jumper: &Jumper,
     shapes: &[SectionShape],
     cable: &Cable,
-) -> Result<f64, LineError> {
+) -> Result<Cut, LineError> {
     let invalid = |m: String| LineError::Invalid(format!("jumper {}: {m}", jumper.id));
     let cable = &cut_cable(cable, jumper);
     let at = |end: &crate::JumperEnd| {
@@ -2041,6 +2141,7 @@ fn cut_length(
             at(&jumper.from)?,
             at(&jumper.to)?,
         )
+        .map(Cut::from)
         .map_err(invalid);
     }
     let sag = jumper
@@ -2057,7 +2158,7 @@ fn cut_length(
     let hinged = length_for_sag(still, a, b, sag, &budget).map_err(invalid)?;
     match stiffness(line, jumper, shapes, cable, still.load) {
         Some(stiff) => stiff_length_for_sag(&stiff, still, a, b, sag, hinged).map_err(invalid),
-        None => Ok(hinged),
+        None => Ok(hinged.into()),
     }
 }
 
@@ -2115,6 +2216,21 @@ pub fn solve_jumper_in(
     cable: &Cable,
     case: &WeatherCase,
     context: &TapContext,
+) -> Result<JumperShape, LineError> {
+    solve_jumper_cut(line, jumper, shapes, cable, case, context, None)
+}
+
+/// [`solve_jumper_in`] with the free jumper `known`, solved when it was
+/// cut: taken where the case asks that very solve
+/// ([`Stiff::solve_unless`]).
+fn solve_jumper_cut(
+    line: &Line,
+    jumper: &Jumper,
+    shapes: &[SectionShape],
+    cable: &Cable,
+    case: &WeatherCase,
+    context: &TapContext,
+    mut known: Option<FreeRod>,
 ) -> Result<JumperShape, LineError> {
     let invalid = |m: String| LineError::Invalid(format!("jumper {}: {m}", jumper.id));
     // The local wind at its structures (roadmap O15): the largest of the
@@ -2302,7 +2418,11 @@ pub fn solve_jumper_in(
         (Some(length), _) => length,
         // Given by its sag: cut in this case (the design case; other cases
         // get the length cut there, see [`solve_jumpers`]).
-        (None, Some(_)) => cut_length(line, jumper, shapes, cable)?,
+        (None, Some(_)) => {
+            let cut = cut_length(line, jumper, shapes, cable)?;
+            known = cut.rod;
+            cut.length
+        }
         (None, None) => return Err(invalid("needs a length or a sag".into())),
     };
     // Lengthened or shortened like the line's cables: a bimetallic cable
@@ -2439,14 +2559,15 @@ pub fn solve_jumper_in(
             .falling_from
             .map(|t| t * factor)
             .filter(|t| *t > full + 1e-9);
+        let known = known.as_ref();
         let at = |pressure: f64, from: Option<&RodShape>| {
             if pressure == full {
                 // The case itself, as it is.
-                return stiff.solve(a, b, l0, load, &held, ea, &objects, from);
+                return stiff.solve_unless(known, a, b, l0, load, &held, ea, &objects, from);
             }
             let r = rod_at(pressure)?;
             r.stiff
-                .solve(a, b, l0, r.load, &r.held, ea, &r.objects, from)
+                .solve_unless(known, a, b, l0, r.load, &r.held, ea, &r.objects, from)
         };
         let start = context.start.as_ref().map(|q| {
             let points: Vec<Vector3<f64>> = q.iter().map(|x| v(*x)).collect();
@@ -2488,7 +2609,7 @@ pub fn solve_jumper_in(
             }
             None => {
                 let shape = stiff
-                    .solve(a, b, l0, load, &held, ea, &objects, None)
+                    .solve_unless(known, a, b, l0, load, &held, ea, &objects, None)
                     .map_err(invalid)?;
                 (shape, None, Falling::NotSolved, Vec::new())
             }
@@ -3216,9 +3337,10 @@ pub fn solve_one_jumper_in(
         ))
     })?;
     let solved = if jumper.length.is_none() && (jumper.sag.is_some() || jumper.tension.is_some()) {
+        let Cut { length, rod } = cut_once(line, library, jumper, cable)?;
         let mut cut = jumper.clone();
-        cut.length = Some(cut_once(line, library, jumper, cable)?);
-        solve_jumper_in(line, &cut, shapes, cable, case, context)
+        cut.length = Some(length);
+        solve_jumper_cut(line, &cut, shapes, cable, case, context, rod)
     } else {
         solve_jumper_in(line, jumper, shapes, cable, case, context)
     };
@@ -3230,6 +3352,35 @@ pub fn solve_one_jumper_in(
         }
         s
     })
+}
+
+/// [`solve_one_jumper`] with nothing kept: the cut made afresh from its end
+/// sections solved alone, the case solved without the cut's last solve.
+/// The same result bit for bit, as slowly as before 2026-12-16: what the
+/// tests compare the solves with.
+#[doc(hidden)]
+pub fn solve_one_jumper_afresh(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    shapes: &[SectionShape],
+    jumper: &Jumper,
+) -> Result<JumperShape, LineError> {
+    let Some(cable) = library.get(&jumper.cable) else {
+        return solve_one_jumper(line, library, case, shapes, jumper);
+    };
+    let mut cut = jumper.clone();
+    if jumper.length.is_none() && (jumper.sag.is_some() || jumper.tension.is_some()) {
+        let design = design_case(jumper);
+        let ends: Vec<&SectionPoint> = jumper.points().collect();
+        let sections: Vec<SectionShape> = line
+            .sections_at_points(&ends)
+            .into_iter()
+            .map(|s| crate::solve::solve_one(line, s, library, &design))
+            .collect::<Result<_, _>>()?;
+        cut.length = Some(cut_length(line, jumper, &sections, cable)?.length);
+    }
+    solve_jumper_in(line, &cut, shapes, cable, case, &TapContext::default())
 }
 
 /// Forgets the jumpers' cut lengths and still-air sag lengths kept
@@ -3468,15 +3619,15 @@ fn cut_once(
     library: &ohl_cables::Library,
     jumper: &Jumper,
     cable: &Cable,
-) -> Result<f64, LineError> {
+) -> Result<Cut, LineError> {
     let key = design_key(line, library, jumper);
     if let Some(l) = cuts::recall(&key) {
-        return Ok(l);
+        return Ok(l.into());
     }
     let design = design_shapes(line, library, jumper)?;
-    let l = cut_length(line, jumper, &design, cable)?;
-    cuts::keep(key, l, line.jumpers.len());
-    Ok(l)
+    let cut = cut_length(line, jumper, &design, cable)?;
+    cuts::keep(key, cut.length, line.jumpers.len());
+    Ok(cut)
 }
 
 /// The sections at a jumper's ends solved in its design case.
@@ -3533,7 +3684,7 @@ mod tests {
             "both sags said: {said}"
         );
         for sag in [1.9, 2.5] {
-            let l = length(sag).expect("outside the jump");
+            let l = length(sag).expect("outside the jump").length;
             let shape = stiff
                 .solve(
                     a,
@@ -4097,6 +4248,94 @@ mod tests {
         }
     }
 
+    /// The last solve of a jumper's cut is the one its still air at the same
+    /// temperature asks: taken, the result is the one of solving it again,
+    /// bit for bit; a solve that differs in any number is never taken.
+    #[test]
+    fn the_cuts_last_solve_is_taken_for_the_very_same_solve_alone() {
+        let lib = library();
+        let line = crate::tests::example();
+        let jumper = &line.jumpers[0];
+        let cable = lib.get(&jumper.cable).unwrap();
+        let design = design_shapes(&line, &lib, jumper).unwrap();
+        let cut = || cut_length(&line, jumper, &design, cable).unwrap();
+        let mut given = jumper.clone();
+        given.length = Some(cut().length);
+        let in_case = |case: &WeatherCase, known: Option<FreeRod>| {
+            let shapes: Vec<_> = solve_line(&line, &lib, case)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect();
+            solve_jumper_cut(
+                &line,
+                &given,
+                &shapes,
+                cable,
+                case,
+                &TapContext::default(),
+                known,
+            )
+            .unwrap()
+        };
+        for (k, case) in weather().iter().enumerate() {
+            let known = cut().rod.expect("a stiff free jumper");
+            assert_eq!(
+                format!("{:?}", in_case(case, Some(known))),
+                format!("{:?}", in_case(case, None)),
+                "{}",
+                case.summary()
+            );
+            // Which cases take it: a mark on it comes through.
+            let mut marked = cut().rod.unwrap();
+            marked.shape.max_tension = 12_345.0;
+            let taken = in_case(case, Some(marked)).max_tension == 12_345.0;
+            assert_eq!(taken, k == 0, "{}", case.summary());
+        }
+        // Every number of the solve is compared, to its last bit.
+        let FreeRod { given, .. } = cut().rod.unwrap();
+        let (a, b) = (Vector3::new(1.0, 2.0, 3.0), Vector3::new(5.0, 2.5, 3.5));
+        let of = |x: [f64; 18]| {
+            let at = |k: usize| Vector3::new(x[k], x[k + 1], x[k + 2]);
+            let stiff = Stiff {
+                start: Some(at(0)),
+                end: Some(at(3)),
+                ei: x[6],
+            };
+            FreeRodGiven::of(&stiff, a + at(7), b + at(10), x[13], at(14), x[17])
+        };
+        let mut x = [0.0; 18];
+        for (k, v) in x.iter_mut().enumerate() {
+            *v = 1.0 + k as f64;
+        }
+        assert_eq!(of(x), of(x));
+        assert_ne!(of(x), given);
+        for k in 0..x.len() {
+            let mut y = x;
+            // (The ends are sums here: a change that survives them.)
+            y[k] += if (7..13).contains(&k) {
+                1e-9
+            } else {
+                y[k] * f64::EPSILON
+            };
+            assert_ne!(of(x), of(y), "number {k}");
+        }
+        let hinged = |start: bool| {
+            FreeRodGiven::of(
+                &Stiff {
+                    start: start.then_some(a),
+                    end: Some(b),
+                    ei: 1.0,
+                },
+                a,
+                b,
+                5.0,
+                a,
+                1.0,
+            )
+        };
+        assert_ne!(hinged(true), hinged(false));
+    }
+
     /// The cut a solve keeps (or makes) for jumper 0, and one made afresh.
     fn kept_and_fresh(line: &Line) -> (f64, f64) {
         let lib = library();
@@ -4104,7 +4343,8 @@ mod tests {
         let cable = lib.get(&jumper.cable).unwrap();
         let kept = cut_once(line, &lib, jumper, cable).unwrap();
         let design = design_shapes(line, &lib, jumper).unwrap();
-        (kept, cut_length(line, jumper, &design, cable).unwrap())
+        let fresh = cut_length(line, jumper, &design, cable).unwrap();
+        (kept.length, fresh.length)
     }
 
     /// A jumper given by its sag is cut once, kept for every weather case,
