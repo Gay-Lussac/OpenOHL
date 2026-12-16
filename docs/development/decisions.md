@@ -33,6 +33,12 @@ before it found).
   same shapes, with every constant of the range tried. The exception are
   jumpers with two shapes at rest: which one a solve reaches may change
   with the way to it (one of 9 312 does in still air).
+- **A sag at a change of the number of pieces** (every 0.12 m of wire the
+  rod has one more, its sag then jumps by one or two millimetres): the
+  nearer length is taken, at most 2 mm of sag off, and the jumper's note
+  says so (before: refused as a loop that jumps over the sag, or taken
+  without a word). `JumperShape::notes`, printed by `ohl line`, shown in
+  the jumper's properties.
 - `CUT_METHOD` 2: the cut lengths kept on disk are worked out again. The
   fixed examples moved by 7 nm at most.
 ([Theory](../theory/jumpers.md#the-damping-of-the-steps))

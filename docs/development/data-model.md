@@ -744,6 +744,9 @@ It refers to the wire point, not to a section; it takes its defaults from
 whichever section passes through `from`.
 
 A solved jumper (`jumper::JumperShape`, not stored) carries
+`notes` (2026-12-16: what to know of how it was solved, in words — its
+length taken at a change of its number of pieces, within 2 mm of the sag
+asked),
 `end_forces` (on its two clamps, N, the whole bundle's) and, since
 2026-11-14, `end_moments` (N·m, line axes): the moment its bending
 stiffness puts on a clamp holding it in a direction (`rod::RodShape::

@@ -3776,6 +3776,9 @@ fn solve_jumpers_report(
                             })
                             .collect::<String>()
                     );
+                    for note in &shape.notes {
+                        println!("  {:<16}   {note}", "");
+                    }
                     jumpers.push(shape);
                 }
                 Err(error) => {

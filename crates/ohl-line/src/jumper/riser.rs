@@ -415,6 +415,7 @@ pub(super) fn shape(
         falling: super::Falling::NotSolved,
         jumps: Vec::new(),
         other_still: None,
+        notes: Vec::new(),
     })
 }
 

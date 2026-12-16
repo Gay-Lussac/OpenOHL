@@ -612,6 +612,10 @@ pub struct JumperShape {
     /// own since 2026-12-14 ([`JumperShape::other_still_shape`]; until then
     /// only said, [`JumperShape::other_still_apart`]).
     pub other_still: Option<Vec<Point>>,
+    /// What to know of how it was solved, in words (2026-12-16): its length
+    /// taken at a change of its number of pieces, its sag then a little off
+    /// the one asked. Empty: nothing.
+    pub notes: Vec<String>,
 }
 
 impl JumperShape {
@@ -1151,6 +1155,53 @@ fn clamp_pieces(length: f64, clamps: &[ClampHold]) -> Result<(Vec<f64>, Vec<usiz
     Ok((pieces, at))
 }
 
+/// The longest piece a stiff jumper is solved with, m (one of 40 pieces may
+/// be longer).
+const PIECE: f64 = 0.12;
+
+/// The most the sag may be off the one asked where the number of pieces
+/// changes ([`stiff_length_for_sag`]), m.
+const PIECE_CHANGE_SAG: f64 = 2e-3;
+
+/// The longest length of `n` pieces and the next number, the shortest of
+/// `n + 1` (of 16 to 39).
+fn piece_change(n: usize) -> (f64, f64) {
+    let mut l = n as f64 * PIECE;
+    while Stiff::pieces(l) > n {
+        l = l.next_down();
+    }
+    while Stiff::pieces(l.next_up()) <= n {
+        l = l.next_up();
+    }
+    (l, l.next_up())
+}
+
+/// Whether `length` is one of the two at a change of the number of pieces,
+/// to the last bit: what a cut takes only where no length gives the sag
+/// asked (and nobody types).
+fn at_piece_change(length: f64) -> bool {
+    let n = Stiff::pieces(length);
+    let at = |n: usize| {
+        (16..40).contains(&n) && {
+            let (below, above) = piece_change(n);
+            length == below || length == above
+        }
+    };
+    at(n) || at(n - 1)
+}
+
+/// What is said of a jumper cut to `length` for `sag` where no length gives
+/// that sag itself ([`at_piece_change`]).
+fn piece_change_note(sag: f64, length: f64) -> Option<String> {
+    at_piece_change(length).then(|| {
+        format!(
+            "cut to {length:.3} m, within {:.0} mm of the sag of {sag} m: no length gives that \
+             sag itself, the number of straight pieces it is solved with changes there",
+            PIECE_CHANGE_SAG * 1e3
+        )
+    })
+}
+
 /// How a stiff jumper is solved: its ends' clamp directions, EI, pieces.
 struct Stiff {
     start: Option<Vector3<f64>>,
@@ -1159,9 +1210,9 @@ struct Stiff {
 }
 
 impl Stiff {
-    /// Pieces for a jumper of `length`: ~0.12 m, 16 to 40.
+    /// Pieces for a jumper of `length`: ~0.12 m ([`PIECE`]), 16 to 40.
     fn pieces(length: f64) -> usize {
-        ((length / 0.12).ceil() as usize).clamp(16, 40)
+        ((length / PIECE).ceil() as usize).clamp(16, 40)
     }
 
     /// [`Stiff::solve`], or the shape of `known` when that is this very
@@ -1792,8 +1843,18 @@ const SAG_JUMP: f64 = 1e-3;
 /// their two. The search then closes in on that length, which is said with
 /// both sags ([`SAG_JUMP`]) rather than one of them taken for the sag asked.
 ///
+/// The sag also jumps, by a millimetre or two, where the number of pieces
+/// changes (every 0.12 m of wire): nothing of the jumper's, only the model's.
+/// A sag asked inside that gap has no length either; the one of the two
+/// lengths at the change whose sag is nearer is taken (2026-12-16; before, it
+/// was refused as a loop that jumps, or taken without a word, as the search
+/// happened to go), at most [`PIECE_CHANGE_SAG`] off, and said in the
+/// jumper's notes ([`at_piece_change`]). The two lengths do not depend on the
+/// search.
+///
 /// Expected cost: ~5–15 rod solves (~1 ms each in release); exit clauses:
-/// 40 iterations (two solves more to tell a jump), a 20× chord upper bound.
+/// 40 iterations (two solves more to tell a jump, two at a change of the
+/// number of pieces), a 20× chord upper bound.
 fn stiff_length_for_sag(
     stiff: &Stiff,
     still: CableProperties,
@@ -1844,6 +1905,29 @@ fn stiff_length_for_sag(
     }
     let mut side = 0;
     for _ in 0..40 {
+        // Close to the length sought with a change of the number of pieces
+        // between: on which side of it, or in its gap.
+        let n = Stiff::pieces(lo);
+        if hi - lo < SAG_JUMP && Stiff::pieces(hi) > n {
+            let (below, above) = piece_change(n);
+            let ((fb, b_shape), (fa, a_shape)) = (solved(below)?, solved(above)?);
+            if fb >= 0.0 {
+                (hi, fhi) = (below, fb);
+            } else if fa <= 0.0 {
+                (lo, flo) = (above, fa);
+            } else if fa.min(-fb) <= PIECE_CHANGE_SAG {
+                return Ok(if fa < -fb {
+                    found(above, a_shape)
+                } else {
+                    found(below, b_shape)
+                });
+            } else {
+                // The loop itself jumps there.
+                (lo, hi) = (below, above);
+                break;
+            }
+            side = 0;
+        }
         let mid = (lo * fhi - hi * flo) / (fhi - flo);
         let (fm, shape) = solved(mid)?;
         if fm.abs() < 1e-8 {
@@ -2327,6 +2411,7 @@ fn solve_jumper_cut(
             falling: Falling::NotSolved,
             jumps: Vec::new(),
             other_still: None,
+            notes: Vec::new(),
         });
     }
     // With an end on a turned pivoting post (2026-11-15) the wind keeps the
@@ -2625,6 +2710,11 @@ fn solve_jumper_cut(
                 (apart > OTHER_STILL_APART).then(|| other.points.iter().map(|q| p(*q)).collect())
             })
             .flatten();
+        let notes = jumper
+            .sag
+            .and_then(|sag| piece_change_note(sag, reference))
+            .into_iter()
+            .collect();
         let low = *shape
             .points
             .iter()
@@ -2650,6 +2740,7 @@ fn solve_jumper_cut(
             falling,
             jumps: jumps.into_iter().map(of_case).collect(),
             other_still,
+            notes,
         });
     }
     let (points, max_tension, supports, end_forces, off) = match &support {
@@ -2810,6 +2901,7 @@ fn solve_jumper_cut(
         falling: Falling::NotSolved,
         jumps: Vec::new(),
         other_still: None,
+        notes: Vec::new(),
     })
 }
 
@@ -3707,6 +3799,66 @@ mod tests {
                 .expect("solves");
             let got = sag_below_chord(&shape.points, a, b);
             assert!((got - sag).abs() < 1e-6, "sag {got} for {sag}");
+        }
+    }
+
+    /// A sag in the gap where the number of pieces changes (every 0.12 m of
+    /// wire; a made-up stiff jumper): the nearer of the two lengths there,
+    /// within 2 mm, and said; a sag just outside the gap has its own length,
+    /// and nothing is said.
+    #[test]
+    fn a_sag_at_a_change_of_pieces_takes_the_nearer_length() {
+        let (a, b) = (Vector3::zeros(), Vector3::new(2.8, 0.3, 0.2));
+        let stiff = Stiff {
+            start: Some(Vector3::new(0.8, 0.1, -0.6).normalize()),
+            end: Some(Vector3::new(0.8, 0.1, 0.6).normalize()),
+            ei: 550.0,
+        };
+        let still = CableProperties {
+            unstressed_length: 1.0,
+            axial_stiffness: 3.3e7,
+            load: Vector3::new(0.0, 0.0, -16.0),
+        };
+        let sag_of = |l: f64| {
+            let s = stiff
+                .solve(
+                    a,
+                    b,
+                    l,
+                    still.load,
+                    &Held::Free,
+                    still.axial_stiffness,
+                    &[],
+                    None,
+                )
+                .unwrap();
+            sag_below_chord(&s.points, a, b)
+        };
+        let cut = |sag: f64| {
+            let hinged =
+                length_for_sag(still, a, b, sag, &Budget::new().max_iterations(200)).unwrap();
+            stiff_length_for_sag(&stiff, still, a, b, sag, hinged)
+                .unwrap()
+                .length
+        };
+        for n in [28, 38] {
+            let (below, above) = piece_change(n);
+            assert_eq!((Stiff::pieces(below), Stiff::pieces(above)), (n, n + 1));
+            assert!(at_piece_change(below) && at_piece_change(above));
+            let (low, high) = (sag_of(below), sag_of(above));
+            assert!(high - low > 1e-5 && high - low < 4e-3, "{low} {high}");
+            for (share, taken) in [(0.2, below), (0.8, above)] {
+                let sag = low + share * (high - low);
+                let l = cut(sag);
+                assert_eq!(l.to_bits(), taken.to_bits(), "{l} for {taken}");
+                let said = piece_change_note(sag, l).expect("said");
+                assert!(said.contains("no length gives that sag itself"), "{said}");
+            }
+            for sag in [low - 1e-4, high + 1e-4] {
+                let l = cut(sag);
+                assert!((sag_of(l) - sag).abs() < 1e-7);
+                assert!(piece_change_note(sag, l).is_none());
+            }
         }
     }
 

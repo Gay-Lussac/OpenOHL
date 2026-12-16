@@ -1480,6 +1480,16 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
             cells
         },
     );
+    // How it was solved in the case shown, where there is something to say.
+    for note in model
+        .cases
+        .get(case)
+        .and_then(|c| c.jumpers.iter().find(|x| x.jumper == id))
+        .iter()
+        .flat_map(|js| &js.notes)
+    {
+        ui.label(egui::RichText::new(note).small().weak());
+    }
     // Its supports in the case shown: each clamp's strings.
     if let Some(js) = model
         .cases
