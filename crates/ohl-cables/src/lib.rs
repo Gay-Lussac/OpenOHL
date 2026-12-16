@@ -903,12 +903,49 @@ struct LibraryFile {
     version: Option<u32>,
 }
 
+/// A cable left out while a wire library was read ([`Library::skipped`]).
+/// Shown as `wire type X left out: <reason>`, the file before it when the
+/// library was read from several.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Skipped {
+    /// The cable's id as its file gives it; none when it gives none, or
+    /// not as text.
+    pub id: Option<String>,
+    /// The file it is in.
+    pub file: PathBuf,
+    /// Why it was left out: `does not read: …`, the check it fails, or
+    /// its id given twice.
+    pub reason: String,
+    /// Whether the file is said: the library was read from several.
+    several_files: bool,
+}
+
+impl fmt::Display for Skipped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.several_files {
+            write!(f, "{}: ", self.file.display())?;
+        }
+        match &self.id {
+            Some(id) => write!(f, "wire type {id} left out: {}", self.reason),
+            None => write!(f, "a wire type without an id left out: {}", self.reason),
+        }
+    }
+}
+
+/// The cables left out, one text after another.
+fn join(skipped: &[Skipped], between: &str) -> String {
+    let lines: Vec<String> = skipped.iter().map(Skipped::to_string).collect();
+    lines.join(between)
+}
+
 /// A set of cables loaded from library files, indexed by id.
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     cables: BTreeMap<String, Cable>,
     /// The cables left out ([`Library::skipped`]).
-    skipped: Vec<String>,
+    skipped: Vec<Skipped>,
+    /// How many files were added.
+    files: usize,
 }
 
 impl Library {
@@ -942,37 +979,41 @@ impl Library {
             Some(toml::Value::Array(a)) => a,
             Some(_) => return Err(library_error("cable: a list of [[cable]] tables".into())),
         };
-        let name = path.display();
+        self.files += 1;
         for item in items {
             let id = item
                 .get("id")
                 .and_then(toml::Value::as_str)
-                .unwrap_or("(no id)")
-                .to_owned();
-            let cable: Cable = match item.try_into() {
-                Ok(c) => c,
-                Err(e) => {
-                    let e: toml::de::Error = e;
-                    self.skipped.push(format!(
-                        "{name}: wire type {id} does not read: {}",
-                        e.message()
-                    ));
-                    continue;
-                }
-            };
-            if let Err(e) = cable.validate() {
-                self.skipped.push(format!("{name}: {e}"));
-                continue;
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned);
+            if let Err(reason) = self.add(item) {
+                self.skipped.push(Skipped {
+                    id,
+                    file: path.to_owned(),
+                    reason,
+                    several_files: false,
+                });
             }
-            if self.cables.contains_key(&cable.id) {
-                self.skipped.push(format!(
-                    "{name}: wire type {} given twice: the first kept",
-                    cable.id
-                ));
-                continue;
-            }
-            self.cables.insert(cable.id.clone(), cable);
         }
+        for s in &mut self.skipped {
+            s.several_files = self.files > 1;
+        }
+        Ok(())
+    }
+
+    /// Adds one `[[cable]]`; why not when it is left out.
+    fn add(&mut self, item: toml::Value) -> Result<(), String> {
+        let cable: Cable = item
+            .try_into()
+            .map_err(|e: toml::de::Error| format!("does not read: {}", e.message()))?;
+        cable.validate().map_err(|e| match e {
+            CableError::Invalid { message, .. } => message,
+            e => e.to_string(),
+        })?;
+        if self.cables.contains_key(&cable.id) {
+            return Err("its id is given twice, the first kept".to_owned());
+        }
+        self.cables.insert(cable.id.clone(), cable);
         Ok(())
     }
 
@@ -987,14 +1028,14 @@ impl Library {
         } else {
             Err(CableError::Library {
                 path: path.to_owned(),
-                message: l.skipped.join("; "),
+                message: join(&l.skipped, "; "),
             })
         }
     }
 
     /// The cables left out while loading, each with its reason (empty:
     /// none): not read, not checked, or an id given twice.
-    pub fn skipped(&self) -> &[String] {
+    pub fn skipped(&self) -> &[Skipped] {
         &self.skipped
     }
 
@@ -1061,7 +1102,7 @@ mod tests {
         let mut l = Library::default();
         match l.add_toml(Path::new("t.ohlw"), text) {
             Err(e) => Some(e.to_string()),
-            Ok(()) => (!l.skipped().is_empty()).then(|| l.skipped().join("; ")),
+            Ok(()) => (!l.skipped().is_empty()).then(|| join(l.skipped(), "; ")),
         }
     }
 
@@ -1423,13 +1464,68 @@ mod tests {
         // The second left out and said; the first kept.
         library.add_toml(Path::new("b.toml"), one).unwrap();
         assert!(
-            library.skipped()[0].contains("given twice"),
+            library.skipped()[0].reason.contains("given twice"),
             "{:?}",
             library.skipped()
+        );
+        assert_eq!(
+            library.skipped()[0].to_string(),
+            "b.toml: wire type x left out: its id is given twice, the first kept"
         );
         assert!(library.get("x").is_some());
         let unknown = one.replace("kind = \"aac\"", "kind = \"aac\"\nunknown = 1");
         assert!(refused(&unknown).unwrap().contains("does not read"));
+    }
+
+    /// Each cable left out with its id, file and reason: an id that is the
+    /// start of another is its own, one without an id says so; the file is
+    /// said when the library was read from several.
+    #[test]
+    fn cables_left_out_keep_id_file_and_reason() {
+        let one = "[[cable]]\nid = \"587-al3\"\nname = \"a\"\n\
+                   [[cable]]\nid = \"587\"\nname = \"b\"\ndiameter = \"28 kg\"\n\
+                   [[cable]]\nname = \"c\"\n[[cable]]\nid = 587\nname = \"d\"\n";
+        let mut library = Library::default();
+        library.add_toml(Path::new("one.ohlw"), one).unwrap();
+        let ids: Vec<Option<&str>> = library.skipped().iter().map(|s| s.id.as_deref()).collect();
+        assert_eq!(ids, [Some("587-al3"), Some("587"), None, None]);
+        let of = |id: &str| {
+            library
+                .skipped()
+                .iter()
+                .find(|s| s.id.as_deref() == Some(id))
+        };
+        assert!(of("587").unwrap().reason.contains("unknown unit \"kg\""));
+        assert!(of("587-al3").unwrap().reason.contains("missing field"));
+        assert!(of("587-al").is_none());
+        let said = of("587").unwrap().to_string();
+        assert!(
+            said.starts_with("wire type 587 left out: does not read: "),
+            "{said}"
+        );
+        let said = library.skipped()[2].to_string();
+        assert!(
+            said.starts_with("a wire type without an id left out: does not read: "),
+            "{said}"
+        );
+        // A second file, though nothing of it is left out: which file now
+        // matters.
+        library
+            .add_toml(Path::new("two.ohlw"), "format = \"ohl-wire\"\n")
+            .unwrap();
+        let s = &library.skipped()[1];
+        assert_eq!(s.file, Path::new("one.ohlw"));
+        assert!(
+            s.to_string()
+                .starts_with("one.ohlw: wire type 587 left out: "),
+            "{s}"
+        );
+        // A check, strict, names each once.
+        let e = Library::check_toml(Path::new("one.ohlw"), one)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(e.matches("one.ohlw").count(), 1, "{e}");
+        assert!(e.contains("; wire type 587 left out: "), "{e}");
     }
 
     #[test]

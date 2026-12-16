@@ -1487,7 +1487,8 @@ fn a_wire_type_left_out_is_said_on_the_model_page() {
         model
             .log
             .iter()
-            .any(|l| l.contains("left out") && l.contains("wire type faulty-1 does not read")),
+            .any(|l| l.contains("wire type faulty-1 left out: does not read")
+                && l.contains("the sections on it find no wire")),
         "{:?}",
         model.log
     );
@@ -1500,7 +1501,7 @@ fn a_wire_type_left_out_is_said_on_the_model_page() {
             .is_some()
     );
     assert!(
-        h.query_by_label_contains("wire type faulty-1 does not read")
+        h.query_by_label_contains("faulty.ohlw: wire type faulty-1 left out: does not read")
             .is_some()
     );
     std::fs::remove_dir_all(&dir).ok();

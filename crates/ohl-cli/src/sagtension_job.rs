@@ -808,17 +808,6 @@ fn fe_report(
     Ok(())
 }
 
-/// Why wire type `id` was left out of `library` when it was read (it
-/// did not read or did not check): the loader's entry naming it, or none.
-fn skip_reason<'a>(library: &'a Library, id: &str) -> Option<&'a str> {
-    let named = [format!("wire type {id} "), format!("wire type {id}:")];
-    library
-        .skipped()
-        .iter()
-        .find(|s| named.iter().any(|n| s.contains(n.as_str())))
-        .map(String::as_str)
-}
-
 /// Runs a job file.
 pub fn run(path: &Path, units: UnitSystem) -> Result<JobOutput, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -828,19 +817,20 @@ pub fn run(path: &Path, units: UnitSystem) -> Result<JobOutput, String> {
         None => ohl_core::files::shipped_library("cables"),
     };
     let library = Library::load(&library_dir).map_err(|e| e.to_string())?;
-    let cable = library
-        .get(&job.cable)
-        .ok_or_else(|| match skip_reason(&library, &job.cable) {
-            Some(why) => format!(
-                "wire type \"{}\" was left out when the wire library was read: {why}",
-                job.cable
-            ),
+    let cable = library.get(&job.cable).ok_or_else(|| {
+        let left_out = library
+            .skipped()
+            .iter()
+            .find(|s| s.id.as_ref() == Some(&job.cable));
+        match left_out {
+            Some(s) => format!("the job's wire type cannot be used: {s}"),
             None => format!(
                 "wire type \"{}\" not found in {}",
                 job.cable,
                 library_dir.display()
             ),
-        })?;
+        }
+    })?;
     let elastic = ElasticCable {
         axial_stiffness: cable.axial_stiffness(),
         thermal_expansion: cable.thermal_expansion(),
@@ -891,7 +881,7 @@ pub fn run(path: &Path, units: UnitSystem) -> Result<JobOutput, String> {
     // The library's other wire types that did not read or check: each
     // said, with its reason (this job's own is refused above).
     for s in library.skipped() {
-        let _ = writeln!(out, "  Warning: wire library: left out: {s}");
+        let _ = writeln!(out, "  Warning: wire library: {s}");
     }
     // A gap-type conductor's knee point is its section's stringing state:
     // the tables of this job (the composite's linear ones, criteria on
@@ -1359,18 +1349,23 @@ mod tests {
         let report = job("acsr-drake-26-7").unwrap().report;
         let said = report
             .lines()
-            .find(|l| l.contains("Warning: wire library: left out:"))
+            .find(|l| l.contains("Warning: wire library:"))
             .unwrap_or_else(|| panic!("{report}"));
-        assert!(said.contains("wire type faulty-1 does not read"), "{said}");
+        assert!(
+            said.contains("faulty.ohlw: wire type faulty-1 left out: does not read"),
+            "{said}"
+        );
         let refused = job("faulty-1").err().unwrap();
         assert!(
-            refused.contains("wire type \"faulty-1\" was left out when the wire library was read")
-                && refused.contains("does not read"),
+            refused.contains("wire type faulty-1 left out: does not read"),
             "{refused}"
         );
         // A wire type that is not there at all: still "not found".
         let missing = job("no-such-wire").err().unwrap();
         assert!(missing.contains("not found"), "{missing}");
+        // Nor is one whose id only starts as the id left out does.
+        let start = job("faulty").err().unwrap();
+        assert!(start.contains("not found"), "{start}");
     }
 
     #[test]

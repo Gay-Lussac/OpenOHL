@@ -2492,8 +2492,8 @@ fn curves_ui(ui: &mut egui::Ui, text: &str, id: &str, temperature: &mut Option<f
             lib.get(id).cloned().ok_or_else(|| {
                 lib.skipped()
                     .iter()
-                    .find(|s| s.contains(id))
-                    .cloned()
+                    .find(|s| s.id.as_deref() == Some(id))
+                    .map(ToString::to_string)
                     .unwrap_or_else(|| format!("wire type {id} does not read"))
             })
         });
@@ -3850,5 +3850,21 @@ mod tests {
             Some(ohl_cables::BimetallicBehavior::Compression)
         );
         assert!(c.max_virtual_compression.is_some());
+    }
+
+    /// A wire type that cannot be drawn says its own reason, not that of
+    /// one whose id starts as its own does.
+    #[test]
+    fn a_wire_not_drawn_says_its_own_reason() {
+        let text = "[[cable]]\nid = \"587-al3\"\nname = \"a\"\n\
+                    [[cable]]\nid = \"587\"\nname = \"b\"\ndiameter = \"28 kg\"\n";
+        let h = egui_kittest::Harness::new_ui(|ui| curves_ui(ui, text, "587", &mut None));
+        use egui_kittest::kittest::Queryable;
+        assert!(
+            h.query_by_label_contains(
+                "not drawn: wire type 587 left out: does not read: unknown unit"
+            )
+            .is_some()
+        );
     }
 }

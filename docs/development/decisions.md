@@ -21,6 +21,16 @@ of a wire library kept with their id, file and reason).
   format keeps its version 4: an older OpenOHL leaves a wire type in
   kg/km out, with the unknown unit as its reason.
   ([Wire library](../user-guide/wire-library.md#cable))
+- **A wire type left out of a wire library is kept as its id (where one
+  could be read), its file and its reason** (`ohl_cables::Skipped`,
+  before one text), with one wording everywhere: *wire type X left out:
+  reason*, the file before it when the library was read from several.
+  `ohl sagtension` and the library page's graph look a wire type up by its
+  exact id: `587` no longer takes the reason of `587-al3`. Of a wire type
+  whose id is given twice it is no longer said that the sections on it
+  find no wire: they find the first, kept. A file that is not a wire
+  library is still refused as a whole.
+  ([Validation when loading](../user-guide/wire-library.md#validation-when-loading))
 
 ## 2026-12-15 (built: a displayed weather case drawn as it is given)
 

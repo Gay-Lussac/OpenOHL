@@ -670,14 +670,20 @@ pub fn curve_turn_warning(library: &crate::Library) -> Option<String> {
 }
 
 /// Everything worth saying about a loaded wire library, one line each:
-/// the cables left out ([`crate::Library::skipped`]), the curves held
+/// the cables left out ([`crate::Library::skipped`]; the sections on one
+/// find no wire, unless another of its id was kept), the curves held
 /// flat ([`curve_turn_warning`]), the curves not starting at zero
 /// ([`curve_offset_warning`]).
 pub fn library_warnings(library: &crate::Library) -> Vec<String> {
     let mut out: Vec<String> = library
         .skipped()
         .iter()
-        .map(|s| format!("left out (the sections on it find no wire): {s}"))
+        .map(|s| match &s.id {
+            Some(id) if library.get(id).is_none() => {
+                format!("{s} (the sections on it find no wire)")
+            }
+            _ => s.to_string(),
+        })
         .collect();
     out.extend(curve_turn_warning(library));
     out.extend(curve_offset_warning(library));
@@ -1278,9 +1284,33 @@ mod tests {
         library.add_toml(Path::new("t.toml"), &text).unwrap();
         assert!(library.get("synthetic").is_none());
         assert!(
-            library.skipped()[0].contains("stops rising"),
+            library.skipped()[0].reason.contains("stops rising"),
             "{:?}",
             library.skipped()
+        );
+    }
+
+    /// A wire type left out: its sections find no wire, said; one whose id
+    /// was given twice: they find the one kept.
+    #[test]
+    fn a_wire_type_left_out_leaves_its_sections_without_wire() {
+        let mut library = Library::default();
+        library
+            .add_toml(Path::new("t.ohlw"), "[[cable]]\nid = \"faulty\"\n")
+            .unwrap();
+        let w = library_warnings(&library);
+        assert_eq!(w.len(), 1, "{w:?}");
+        assert!(
+            w[0].starts_with("wire type faulty left out: does not read: ")
+                && w[0].ends_with("(the sections on it find no wire)"),
+            "{w:?}"
+        );
+        let twice = format!("{SYNTHETIC}\n{SYNTHETIC}");
+        let mut library = Library::default();
+        library.add_toml(Path::new("t.ohlw"), &twice).unwrap();
+        assert_eq!(
+            library_warnings(&library)[0],
+            "wire type synthetic left out: its id is given twice, the first kept"
         );
     }
 

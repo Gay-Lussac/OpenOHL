@@ -1388,7 +1388,7 @@ pub(super) fn model_panel(
 /// not read or do not check, or their id is taken), each with its reason,
 /// beside the failures and warnings of the cases: the sections on them
 /// find no wire. A long list scrolls.
-fn left_out_ui(ui: &mut egui::Ui, skipped: &[String]) {
+fn left_out_ui(ui: &mut egui::Ui, skipped: &[ohl_cables::Skipped]) {
     if skipped.is_empty() {
         return;
     }
@@ -1408,7 +1408,7 @@ fn left_out_ui(ui: &mut egui::Ui, skipped: &[String]) {
             .max_height(200.0)
             .show(ui, |ui| {
                 for s in skipped {
-                    ui.label(egui::RichText::new(s).small().weak());
+                    ui.label(egui::RichText::new(s.to_string()).small().weak());
                 }
             });
     });

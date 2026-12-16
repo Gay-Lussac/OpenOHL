@@ -725,7 +725,10 @@ mod tests {
         assert_eq!(libs[0].2, text, "kept as given");
         let said = notes.join("\n");
         assert!(
-            said.contains(&format!("wire type {} given twice", first.id)),
+            said.contains(&format!(
+                "wire type {} left out: its id is given twice",
+                first.id
+            )),
             "{said}"
         );
         assert!(said.contains("broken"), "{said}");

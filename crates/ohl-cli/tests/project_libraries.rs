@@ -250,8 +250,12 @@ fn line_says_the_wire_types_left_out() {
     assert!(out.status.success(), "{stdout}\n{stderr}");
     let said = stderr
         .lines()
-        .find(|l| l.starts_with("warning: wire library: left out"))
+        .find(|l| l.starts_with("warning: wire library:"))
         .unwrap_or_else(|| panic!("{stderr}"));
-    assert!(said.contains("wire type faulty-1 does not read"), "{said}");
+    assert!(
+        said.contains("faulty.ohlw: wire type faulty-1 left out: does not read")
+            && said.ends_with("(the sections on it find no wire)"),
+        "{said}"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
