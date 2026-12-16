@@ -14,6 +14,19 @@ of Parts A, B and C).
 damping of the jumpers' Newton steps, and to mending what the comparison
 before it found).
 
+- **A fault mended, not on the safe side before:** a stiff jumper without
+  helping strings that only the last way of solving reached (through
+  springs) was returned half solved, with no force at one clamp and its
+  weight alone at the other: a tension far too low, 28 N instead of
+  6 200 N at worst, its shape up to 25 mm off. 20 of 9 312 jumpers of a
+  test model and 55 of 26 056 of a larger one; none on two existing lines.
+  Results made before show it as a jumper whose tension is just its
+  weight: solve the line again. Where the finished solve does not converge
+  the jumper is now refused with the reason (1 jumper of the test model).
+- **A last check** of every shape before it is returned, with the very
+  forces returned: not at rest within the tolerance is an error. The
+  looser tolerance some ways of solving took (10³ times) is gone: no
+  jumper met needs it.
 - **The damping** is lowered faster after a whole step and no longer raised
   after one only a little shortened: a half to a third of the processor
   time ([measured](performance.md#the-jumpers-damping-2026-12-16)), the

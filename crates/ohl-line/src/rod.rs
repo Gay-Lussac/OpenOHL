@@ -47,13 +47,6 @@ enum Fallback {
     Failed(String),
 }
 
-/// A Newton solve that no step improves any more, or that runs out of
-/// steps, is taken as converged within this many times the tolerance
-/// (10⁻⁶ of the loads' moments: micrometres): next to a string just taut,
-/// carrying next to nothing, it creeps at 100–150× (the first existing
-/// line).
-const STALL_TOLERANCE: f64 = 1e3;
-
 /// After a full Newton step the damping is multiplied by this: Newton's own
 /// steps, converging quadratically, within two or three of them. (Before
 /// 2026-12-16 by 0.1 only, while every shortened step multiplied it by 10:
@@ -610,7 +603,7 @@ impl Rod {
     /// way, 8 rounds of strings going taut or slack; an error names the
     /// residual.
     pub(crate) fn solve(&self, start: &[V], budget: &Budget) -> Result<RodShape, String> {
-        self.in_local(|local| local.solve_steps(start, budget, false, 1.0))
+        self.in_local(|local| local.solve_steps(start, budget, false))
     }
 
     /// The fallback where [`Rod::solve`] fails ([`Rod::through_springs`]):
@@ -690,18 +683,18 @@ impl Rod {
                 ..self.clone()
             };
             Ok(soft
-                .newton_within(d, &[], budget, SPRING_TOLERANCE, f64::INFINITY)
+                .newton_within(d, &[], budget, SPRING_TOLERANCE, true)
                 .map_err(failed)?
                 .0)
         };
         let mut d = self
-            .newton_within(start, &[], budget, SPRING_TOLERANCE, f64::INFINITY)
+            .newton_within(start, &[], budget, SPRING_TOLERANCE, true)
             .map_err(failed)?
             .0;
         for k in [1e-2, 1e-1, 1.0, 1e1, 1e2, 1e3] {
             d = springs(&d, k)?;
         }
-        let e = match self.solve_steps(&d, budget, true, STALL_TOLERANCE) {
+        let e = match self.solve_steps(&d, budget, true) {
             Ok(shape) => return Ok(shape),
             Err(e) => e,
         };
@@ -759,16 +752,10 @@ impl Rod {
 
     /// The strings pulled to their lengths in steps ([`Rod::solve`]), from
     /// the shape without them; `warm`: from `start` as it is (the strings
-    /// beyond their lengths there taut at once). Each Newton solve ends
-    /// within the tolerance, or within `accept` times it where no step
-    /// improves it or the budget's steps run out.
-    fn solve_steps(
-        &self,
-        start: &[V],
-        budget: &Budget,
-        warm: bool,
-        accept: f64,
-    ) -> Result<RodShape, String> {
+    /// beyond their lengths there taut at once; none of them: solved from
+    /// there without them). Each Newton solve ends within the tolerance, or
+    /// it is an error.
+    fn solve_steps(&self, start: &[V], budget: &Budget, warm: bool) -> Result<RodShape, String> {
         let n = self.n();
         if start.len() != n || n < 2 {
             return Err(format!(
@@ -800,13 +787,23 @@ impl Rod {
                 Vec::new(),
             )
         } else {
-            self.newton_within(start, &[], budget, 1.0, accept)?
+            self.newton_within(start, &[], budget, 1.0, false)?
         };
-        let (d, lambda, mu, active) = self.settle(d, lambda, mu, Vec::new(), budget, accept)?;
+        let (d, lambda, mu, active) = self.settle(d, lambda, mu, Vec::new(), budget)?;
+        // No string was beyond its length, or the rod has none: settling had
+        // nothing to solve, and `start` is only roughly a shape (until
+        // 2026-12-16 it was returned as it was, with no force at its second
+        // end).
+        let (d, lambda, mu, active) = if warm && active.is_empty() {
+            let (d, lambda, mu) = self.newton_within(&d, &[], budget, 1.0, false)?;
+            self.settle(d, lambda, mu, Vec::new(), budget)?
+        } else {
+            (d, lambda, mu, active)
+        };
         // Never an unstable equilibrium (2026-11-16): Newton also stops on
         // saddles of the energy, shapes no wire keeps.
-        let (d, lambda, mu, active) = self.stable(d, lambda, mu, active, budget, accept)?;
-        Ok(self.shape_of(d, lambda, &mu, active))
+        let (d, lambda, mu, active) = self.stable(d, lambda, mu, active, budget)?;
+        self.shape_of(d, lambda, &mu, active)
     }
 
     /// Solves from a solved shape `from` of a rod alike (the same pieces
@@ -834,20 +831,72 @@ impl Rod {
                 .copied()
                 .filter(|c| all.contains(c))
                 .collect();
-            // Taken as converged where no step improves it, within
-            // [`STALL_TOLERANCE`] (next to a string just taut it creeps).
-            let accept = STALL_TOLERANCE;
             let (d, lambda, mu) =
-                local.newton_by(&from.directions, &active, budget, 1.0, accept, true, 0.0)?;
-            let (d, lambda, mu, active) = local.settle(d, lambda, mu, active, budget, accept)?;
-            let (d, lambda, mu, active) = local.stable(d, lambda, mu, active, budget, accept)?;
-            Ok(local.shape_of(d, lambda, &mu, active))
+                local.newton_by(&from.directions, &active, budget, 1.0, false, true, 0.0)?;
+            let (d, lambda, mu, active) = local.settle(d, lambda, mu, active, budget)?;
+            let (d, lambda, mu, active) = local.stable(d, lambda, mu, active, budget)?;
+            local.shape_of(d, lambda, &mu, active)
         })
     }
 
+    /// What a solved rod may be out of balance: the moments on its pieces,
+    /// N·m, and its constraints (the gap at its far end, m; a string's
+    /// length, m²).
+    fn tolerances(&self) -> (f64, f64) {
+        let l = self.mean_piece();
+        let force_scale =
+            self.q.norm() * self.length() + self.holds.iter().map(|h| h.load.norm()).sum::<f64>();
+        (
+            1e-9 * (force_scale * l + self.ei / l).max(1e-9),
+            1e-10 * self.length(),
+        )
+    }
+
     /// The solved rod of directions `d`, multipliers `lambda` and `mu`,
-    /// taut strings `active`.
-    fn shape_of(&self, d: Vec<V>, lambda: V, mu: &[f64], active: Vec<(usize, usize)>) -> RodShape {
+    /// taut strings `active` — checked once more before it leaves the
+    /// solver, whatever way it was found (2026-12-16): the moments on every
+    /// piece, under the loads and with the very forces at the ends and in
+    /// the strings that are returned, balance within the tolerance
+    /// of the solve, and it reaches its far end and its taut strings'
+    /// lengths. An error otherwise: never a shape that is not at rest. (That
+    /// the end forces add up to the loads says nothing: the force at A is
+    /// worked out from that sum.)
+    ///
+    /// Expected cost: one residual (~2 µs).
+    fn shape_of(
+        &self,
+        d: Vec<V>,
+        lambda: V,
+        mu: &[f64],
+        active: Vec<(usize, usize)>,
+    ) -> Result<RodShape, String> {
+        let (moment_tol, gap_tol) = self.tolerances();
+        let off = self
+            .residual(&d, lambda, mu, &active)
+            .iter()
+            .enumerate()
+            .map(|(k, v)| {
+                v.abs()
+                    / if k < 2 * self.n() {
+                        moment_tol
+                    } else {
+                        gap_tol
+                    }
+            })
+            .fold(0.0, |worst, x| {
+                if x.is_nan() {
+                    f64::INFINITY
+                } else {
+                    x.max(worst)
+                }
+            });
+        // (The strings' lengths of the last step are theirs but for the
+        // rounding.)
+        if off > 1.01 {
+            return Err(format!(
+                "rod: the shape found is not at rest ({off:.2e}× the tolerance)"
+            ));
+        }
         let nodes = self.nodes(&d);
         let holds = self
             .holds
@@ -866,7 +915,7 @@ impl Rod {
                     .collect(),
             })
             .collect();
-        RodShape {
+        Ok(RodShape {
             points: nodes,
             max_tension: self.max_tension(&d, lambda, mu, &active),
             end_forces: self.end_forces(&d, lambda, mu, &active),
@@ -874,7 +923,7 @@ impl Rod {
             holds,
             directions: d,
             active,
-        }
+        })
     }
 
     /// The strings settled from the solved shape `d` (`active` taut):
@@ -889,7 +938,6 @@ impl Rod {
         mut mu: Vec<f64>,
         mut active: Vec<(usize, usize)>,
         budget: &Budget,
-        accept: f64,
     ) -> Result<(Vec<V>, V, Vec<f64>, Vec<(usize, usize)>), String> {
         let all = self.strings();
         let force_scale =
@@ -929,7 +977,7 @@ impl Rod {
             next.extend(newly.iter().map(|(c, _)| *c));
             next.sort_unstable();
             if newly.is_empty() {
-                let (dd, l, m) = self.newton_within(&d, &next, budget, 1.0, accept)?;
+                let (dd, l, m) = self.newton_within(&d, &next, budget, 1.0, false)?;
                 (d, lambda, mu) = (dd, l, m);
             } else {
                 let (mut done, mut step) = (0.0_f64, 0.25_f64);
@@ -941,7 +989,7 @@ impl Rod {
                         let s = &mut rod.holds[c.0].strings[c.1];
                         s.length = far + (s.length - far) * target;
                     }
-                    match rod.newton_within(&d, &next, budget, 1.0, accept) {
+                    match rod.newton_within(&d, &next, budget, 1.0, false) {
                         Ok(r) => {
                             (d, lambda, m) = r;
                             done = target;
@@ -990,7 +1038,6 @@ impl Rod {
         mut mu: Vec<f64>,
         mut active: Vec<(usize, usize)>,
         budget: &Budget,
-        accept: f64,
     ) -> Result<(Vec<V>, V, Vec<f64>, Vec<(usize, usize)>), String> {
         let n = self.n();
         let stiffness_scale = (self.q.norm() * self.length() * self.mean_piece()
@@ -1016,29 +1063,16 @@ impl Rod {
                 let turned = rotated(&d, &along, sign * 0.1 / largest);
                 // Down the energy from there (Newton alone goes back to the
                 // saddle), then Newton to the minimum.
-                let Ok((down, _, _)) = self.newton_by(
-                    &turned,
-                    &active,
-                    budget,
-                    1.0,
-                    f64::INFINITY,
-                    false,
-                    -2.0 * lowest,
-                ) else {
+                let Ok((down, _, _)) =
+                    self.newton_by(&turned, &active, budget, 1.0, true, false, -2.0 * lowest)
+                else {
                     continue;
                 };
-                let Ok((dd, l, m)) = self.newton_by(
-                    &down,
-                    &active,
-                    budget,
-                    1.0,
-                    accept.max(STALL_TOLERANCE),
-                    true,
-                    0.0,
-                ) else {
+                let Ok((dd, l, m)) = self.newton_by(&down, &active, budget, 1.0, false, true, 0.0)
+                else {
                     continue;
                 };
-                let Ok(found) = self.settle(dd, l, m, active.clone(), budget, accept) else {
+                let Ok(found) = self.settle(dd, l, m, active.clone(), budget) else {
                     continue;
                 };
                 let (lo, _) = self.least_curvature(&found.0, found.1, &found.2, &found.3);
@@ -1156,17 +1190,21 @@ impl Rod {
 
     /// Newton from `start`, the strings in `active` taut, the others left
     /// out, to `within` times the tolerance; where no step
-    /// improves it any more or the budget's steps run out, taken as it is
-    /// within `accept` times (infinite: a rough start, wherever it stops).
+    /// improves it any more or the budget's steps run out, an error, or, as
+    /// a `rough` start for another solve, taken wherever it stopped.
+    /// (Before 2026-12-16 a shape within 10³ times the
+    /// tolerance was taken too by the way through springs and on a rising
+    /// wind's path: not one needs it any more, and a nearly floppy loop
+    /// would be millimetres off.)
     fn newton_within(
         &self,
         start: &[V],
         active: &[(usize, usize)],
         budget: &Budget,
         within: f64,
-        accept: f64,
+        rough: bool,
     ) -> Result<(Vec<V>, V, Vec<f64>), String> {
-        self.newton_by(start, active, budget, within, accept, false, 0.0)
+        self.newton_by(start, active, budget, within, rough, false, 0.0)
     }
 
     /// [`Rod::newton_within`]; `near`: from a start near the equilibrium
@@ -1187,17 +1225,13 @@ impl Rod {
         active: &[(usize, usize)],
         budget: &Budget,
         within: f64,
-        accept: f64,
+        rough: bool,
         near: bool,
         shift: f64,
     ) -> Result<(Vec<V>, V, Vec<f64>), String> {
         let n = self.n();
         let mut d: Vec<V> = start.iter().map(|x| x.normalize()).collect();
-        let l = self.mean_piece();
-        let force_scale =
-            self.q.norm() * self.length() + self.holds.iter().map(|h| h.load.norm()).sum::<f64>();
-        let moment_tol = 1e-9 * (force_scale * l + self.ei / l).max(1e-9);
-        let gap_tol = 1e-10 * self.length();
+        let (moment_tol, gap_tol) = self.tolerances();
         let scaled = |r: &DVector<f64>| -> f64 {
             let mut worst: f64 = 0.0;
             for (k, v) in r.iter().enumerate() {
@@ -1231,10 +1265,9 @@ impl Rod {
         let mut r = self.residual(&d, lambda, &mu, active);
         let mut merit = scaled(&r);
         let mut damping = 1e-6;
-        let rough = accept.is_infinite();
         'newton: while merit > within || merit.is_nan() {
             if let Err(stop) = run.step() {
-                if merit <= accept && merit.is_finite() {
+                if rough && merit.is_finite() {
                     break;
                 }
                 return Err(format!(
@@ -1322,8 +1355,8 @@ impl Rod {
                     // shorter, steeper step) next time.
                     damping *= 100.0;
                     if damping > 1e8 {
-                        // Stalled near the tolerance.
-                        if merit <= accept && merit.is_finite() {
+                        // Stalled.
+                        if rough && merit.is_finite() {
                             break 'newton;
                         }
                         return Err(format!(
@@ -1696,9 +1729,9 @@ mod tests {
             vec![string(V::new(1.5, 0.0, 1.0), 1.5)],
         );
         let (d, l, m) = stiff
-            .newton_within(&start, &[], &budget(), 1.0, 1.0)
+            .newton_within(&start, &[], &budget(), 1.0, false)
             .unwrap();
-        let (d, l, m, a) = stiff.settle(d, l, m, Vec::new(), &budget(), 1.0).unwrap();
+        let (d, l, m, a) = stiff.settle(d, l, m, Vec::new(), &budget()).unwrap();
         let plumb = stiff.nodes(&d)[19];
         assert!(plumb.y.abs() < 1e-9, "{plumb:?}");
         assert!(stiff.least_curvature(&d, l, &m, &a).0 < -1.0);
@@ -2009,8 +2042,10 @@ mod tests {
         for p in [100.0, 130.0, 140.0, 150.0] {
             let rod = loop_jumper(p);
             // Newton and the strings alone: a saddle.
-            let (d, l, m) = rod.newton_within(&start, &[], &budget(), 1.0, 1.0).unwrap();
-            let (d, l, m, a) = rod.settle(d, l, m, Vec::new(), &budget(), 1.0).unwrap();
+            let (d, l, m) = rod
+                .newton_within(&start, &[], &budget(), 1.0, false)
+                .unwrap();
+            let (d, l, m, a) = rod.settle(d, l, m, Vec::new(), &budget()).unwrap();
             let (lowest, _) = rod.least_curvature(&d, l, &m, &a);
             assert!(lowest < -300.0, "{p}: {lowest}");
             assert!(rod.max_tension(&d, l, &m, &a) > 1400.0, "{p}");
@@ -2050,8 +2085,10 @@ mod tests {
         };
         for p in [100.0, 130.0, 140.0, 150.0] {
             let rod = loop_jumper(p);
-            let (d, l, m) = rod.newton_within(&start, &[], &budget(), 1.0, 1.0).unwrap();
-            let (d, l, m, a) = rod.settle(d, l, m, Vec::new(), &budget(), 1.0).unwrap();
+            let (d, l, m) = rod
+                .newton_within(&start, &[], &budget(), 1.0, false)
+                .unwrap();
+            let (d, l, m, a) = rod.settle(d, l, m, Vec::new(), &budget()).unwrap();
             assert!(!check(&rod, &d, l, &m, &a), "a saddle at {p} Pa");
         }
         for p in [0.0, 50.0, 100.0, 200.0, 300.0] {
@@ -2284,6 +2321,100 @@ mod tests {
                 mm > 0.8 * cut * 1e3 && mm < 1.2 * cut * 1e3,
                 "{mm} mm for {cut} m: {e}"
             );
+        }
+    }
+
+    /// A stiff loop: 4 m of wire between level clamps 2.6 m apart, both held
+    /// 40° upwards.
+    fn arched_loop() -> Rod {
+        Rod {
+            start: Some(V::new(0.766, 0.0, 0.643).normalize()),
+            end: Some(V::new(0.766, 0.0, -0.643).normalize()),
+            ..Rod::uniform(
+                V::zeros(),
+                V::new(2.6, 0.0, 0.0),
+                4.0,
+                34,
+                V::new(0.0, 0.0, -16.0),
+                550.0,
+            )
+        }
+    }
+
+    /// What holds a rod's piece at its first end, worked out from the shape
+    /// returned alone: the moment left over about its first clamp, of the
+    /// loads, the force and the moment at the far end, and the clamp's.
+    fn moment_left(rod: &Rod, s: &RodShape) -> f64 {
+        let mut m = s.end_moments[0] + s.end_moments[1];
+        for (w, l) in s.points.windows(2).zip(&rod.pieces) {
+            m += ((w[0] + w[1]) * 0.5 - rod.a).cross(&(rod.q * *l));
+        }
+        // (The end forces and moments are the rod's on its clamps.)
+        (m - (rod.b - rod.a).cross(&s.end_forces[1])).norm()
+    }
+
+    /// A rod without strings solved by the last way, through springs it does
+    /// not have, is as much at rest as by the first: until 2026-12-16 the
+    /// rough start was returned, the whole weight on one clamp and no force
+    /// on the other.
+    #[test]
+    fn a_rod_without_strings_is_solved_to_the_end_through_springs() {
+        for rod in [arched_loop(), {
+            let (mut held, _) = clamped_rod(50.0, V::new(0.0, 4.0, -15.0), Vec::new());
+            held.start = Some(V::new(0.8, 0.0, -0.6));
+            held
+        }] {
+            let start = sagging_start(&rod);
+            let s = rod.solve_through_springs(&start, &budget()).unwrap();
+            let d = rod.solve(&start, &budget()).unwrap();
+            for (x, y) in s.points.iter().zip(&d.points) {
+                assert!((x - y).norm() < 1e-6, "{x} {y}");
+            }
+            assert!((s.max_tension - d.max_tension).abs() < 1e-3);
+            assert!(s.end_forces[1].norm() > 10.0, "{}", s.end_forces[1]);
+            if rod.holds.is_empty() {
+                let left = moment_left(&rod, &s);
+                assert!(left < 1e-3, "{left} N·m left over");
+            }
+        }
+    }
+
+    /// Strings all slack, on the way through springs: solved to the end as
+    /// well.
+    #[test]
+    fn a_rod_with_slack_strings_is_solved_to_the_end_through_springs() {
+        let (rod, start) = clamped_rod(
+            50.0,
+            V::new(0.0, 0.0, -15.0),
+            vec![string(V::new(1.5, 0.0, 1.0), 5.0)],
+        );
+        let s = rod.solve_through_springs(&start, &budget()).unwrap();
+        assert!(s.active.is_empty(), "slack");
+        let d = rod.solve(&start, &budget()).unwrap();
+        assert!((s.max_tension - d.max_tension).abs() < 1e-3);
+        assert!((s.end_forces[1] - d.end_forces[1]).norm() < 1e-3);
+    }
+
+    /// Nothing leaves the solver that is not at rest: the solved shape
+    /// passes the last check; turned a little, with another force at its
+    /// end, or with none, it does not.
+    #[test]
+    fn a_shape_not_at_rest_is_refused() {
+        let rod = arched_loop();
+        let s = rod.solve(&sagging_start(&rod), &budget()).unwrap();
+        let force = -s.end_forces[1];
+        let check = |d: &[V], f: V| rod.shape_of(d.to_vec(), f, &[], Vec::new());
+        assert!(check(&s.directions, force).is_ok());
+        let mut turned = s.directions.clone();
+        turned[7] = (turned[7] + V::new(0.0, 1e-5, 0.0)).normalize();
+        for said in [
+            check(&turned, force),
+            check(&s.directions, force * 1.001),
+            check(&s.directions, V::zeros()),
+            check(&s.directions, V::new(f64::NAN, 0.0, 0.0)),
+        ] {
+            let e = said.expect_err("not at rest");
+            assert!(e.contains("not at rest"), "{e}");
         }
     }
 }
