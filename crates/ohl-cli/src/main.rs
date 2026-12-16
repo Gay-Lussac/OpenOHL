@@ -38,6 +38,7 @@ mod network_library_run;
 mod network_offline_run;
 mod network_rights_run;
 mod network_run;
+mod output;
 mod parts_run;
 mod pointcloud_dedup;
 mod project;
@@ -1386,6 +1387,11 @@ pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, Stri
 }
 
 fn main() -> ExitCode {
+    output::run(command)
+}
+
+/// The command asked for; its exit code.
+fn command() -> ExitCode {
     let cli = Cli::parse();
     ohl_line::jumper::set_cuts_most(
         cli.jumper_cuts_kept

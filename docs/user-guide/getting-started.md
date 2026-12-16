@@ -121,6 +121,8 @@ cargo run -p ohl-cli -- plugin info plugins/examples/hello-wasm   # the example 
 
 `ohl validate` exits with a non-zero code if any case fails or exceeds its time limit, and `--report report.md` writes a Markdown report.
 
+What a command prints can be read by another program. One that stops reading early (`ohl project log FILE | head -2`) ends the command there, with nothing said and the exit code 141, as the shell gives for other programs: what the command would still have done is not done. Output that cannot be written for another reason (a full disk) is an error: said, exit code 2.
+
 | Command | What it does | See |
 |---|---|---|
 | `ohl info` | the program's version and build | — |

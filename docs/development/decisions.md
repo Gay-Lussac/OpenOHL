@@ -20,6 +20,19 @@ sag asked. Jumpers whose sag can be reached keep their length to the
 last digit.
 ([When a jumper fails](../theory/jumpers.md#when-a-jumper-fails))
 
+## 2026-12-16 (built: a reader that stops early ends a command quietly)
+
+`ohl project log FILE | head -2` ended with *failed printing to stdout:
+Broken pipe* and a panic. Now, for every `ohl` command in one place
+(`ohl-cli`, `output`): the reader gone, the command ends without a word,
+exit code 141 (what a shell gives for a program ended by the signal for
+it), not 0 — it did not finish, and a violation may not have been said.
+It ends as it did before, working folders removed and an open transaction
+taken back; the signal's own default, which ends a program at once, was
+not taken for that reason. Any other failure to write (a full disk) stays
+an error, now said in one line, exit code 2 (before: a panic, 101).
+([Command-line tool](../user-guide/getting-started.md#command-line-tool))
+
 ## 2026-12-16 (built: a wire's mass in kg/km, the wire types left out said everywhere)
 
 **Decision (2026-12-16):** "Agreed with all 3 go ahead" (to the changes
