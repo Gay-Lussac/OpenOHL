@@ -490,6 +490,7 @@ stays 0 by default and its NOT ON THE SAFE SIDE note stays.
 - **Strings that do not settle.** Strings going taut and slack in turn 8 times. Not met in testing.
 - **No convergence.** Not by the steps, nor the steps in \\( EI \\), nor through springs: the message says so and names each one's residual. This is rare since the solve runs in coordinates relative to the first end.
 - **Sag cannot be reached.** The sag asked for is less than the taut jumper's, or would need more than 20× the chord length.
+- **A sag the stiff loop jumps over.** A short, stiff jumper has more than one resting shape. As its wire is made longer, its loop can jump from one to the other at some length, and no length gives a sag between the two. Example: a 587-AL3 wire (\\( EI \\) 551 N·m²) with 2.29 m between its clamps, the far one held steeply upwards, jumps from 2.06 m to 2.44 m of sag at 6.08 m of wire. A sag of 2.2 m is then refused, with the length and both sags said: *give a sag outside these two, or a length*. (Before 2026-12-16 the message only said that no length was found in 40 iterations, and where the search closed in on the jump early enough it took a length there without saying that its sag was not the one asked; not met on a fused test model with 5 454 jumpers given by their sag.)
 
 ## Expected ranges
 

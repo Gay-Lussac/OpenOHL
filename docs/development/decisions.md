@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: a sag that a stiff jumper's loop jumps over, said)
+
+**Decision (2026-12-16):** "ok" to a fix of the search for the length of
+short, stiff jumpers, the others' results unchanged. What was found: no
+length exists for such a sag, because the stiff loop jumps from one
+resting shape to another at some length. This is now said with the
+length and the sags on both sides of the jump, in place of *no length
+found in 40 iterations*; a length at a jump is no longer taken for the
+sag asked. Jumpers whose sag can be reached keep their length to the
+last digit.
+([When a jumper fails](../theory/jumpers.md#when-a-jumper-fails))
+
 ## 2026-12-16 (built: a wire's mass in kg/km, the wire types left out said everywhere)
 
 **Decision (2026-12-16):** "Agreed with all 3 go ahead" (to the changes

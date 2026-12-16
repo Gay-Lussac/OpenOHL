@@ -1688,11 +1688,20 @@ pub(crate) fn mirror_about_chord(
     Some(m)
 }
 
+/// Two lengths closer than this whose sags are further apart than this: the
+/// loop jumps from one resting shape to another between them, m.
+const SAG_JUMP: f64 = 1e-3;
+
 /// Unstressed length giving a stiff jumper `sag` in still air, by the
 /// Illinois method from the hinged jumper's length.
 ///
+/// A short stiff wire has more than one resting shape: at some length its
+/// loop jumps from one to the other, and no length gives a sag between
+/// their two. The search then closes in on that length, which is said with
+/// both sags ([`SAG_JUMP`]) rather than one of them taken for the sag asked.
+///
 /// Expected cost: ~5–15 rod solves (~1 ms each in release); exit clauses:
-/// 40 iterations, a 20× chord upper bound.
+/// 40 iterations (two solves more to tell a jump), a 20× chord upper bound.
 fn stiff_length_for_sag(
     stiff: &Stiff,
     still: CableProperties,
@@ -1737,7 +1746,13 @@ fn stiff_length_for_sag(
     for _ in 0..40 {
         let mid = (lo * fhi - hi * flo) / (fhi - flo);
         let fm = f(mid)?;
-        if fm.abs() < 1e-8 || hi - lo < 1e-12 * chord {
+        if fm.abs() < 1e-8 {
+            return Ok(mid);
+        }
+        if hi - lo < 1e-12 * chord {
+            if fm.abs() > SAG_JUMP {
+                break;
+            }
             return Ok(mid);
         }
         if fm < 0.0 {
@@ -1753,6 +1768,14 @@ fn stiff_length_for_sag(
             }
             side = 1;
         }
+    }
+    // (`flo` and `fhi` are the method's weights by now, not the sags.)
+    let (below, above) = (f(lo)? + sag, f(hi)? + sag);
+    if hi - lo < SAG_JUMP && above - below > SAG_JUMP {
+        return Err(format!(
+            "no length gives a sag of {sag} m: at {lo:.2} m of wire the stiff loop jumps from a \
+             sag of {below:.2} m to {above:.2} m; give a sag outside these two, or a length"
+        ));
     }
     Err(format!("sag {sag} m: no length found in 40 iterations"))
 }
@@ -3480,6 +3503,53 @@ fn design_case(jumper: &Jumper) -> WeatherCase {
 
 #[cfg(test)]
 mod tests {
+
+    /// A short stiff jumper whose loop has two resting shapes (587-AL3,
+    /// 2.29 m between its clamps, the far one held steeply upwards): a sag
+    /// between the two has no length, said with both sags; a sag on either
+    /// side of the jump has one, and the rod of that length has it.
+    #[test]
+    fn a_sag_the_stiff_loop_jumps_over_is_said_with_both_sags() {
+        let a = Vector3::zeros();
+        let b = Vector3::new(-0.458_397_639_9, 2.082_273_391_5, -0.844_049_007_5);
+        let stiff = Stiff {
+            start: Some(Vector3::new(-0.172_393_632, 0.908_244_010, -0.381_278_447).normalize()),
+            end: Some(Vector3::new(-0.317_677_496, 0.329_132_191, 0.889_242_942).normalize()),
+            ei: 550.956_061_2,
+        };
+        let still = CableProperties {
+            unstressed_length: 1.0,
+            axial_stiffness: 586.9e-6 * 57e9,
+            load: Vector3::new(0.0, 0.0, -1.622 * ohl_core::units::STANDARD_GRAVITY),
+        };
+        let length = |sag: f64| {
+            let hinged = length_for_sag(still, a, b, sag, &Budget::new().max_iterations(200))
+                .expect("a hinged length");
+            stiff_length_for_sag(&stiff, still, a, b, sag, hinged)
+        };
+        let said = length(2.2).expect_err("between the two shapes");
+        assert!(
+            said.contains("from a sag of 2.06 m to 2.44 m"),
+            "both sags said: {said}"
+        );
+        for sag in [1.9, 2.5] {
+            let l = length(sag).expect("outside the jump");
+            let shape = stiff
+                .solve(
+                    a,
+                    b,
+                    l,
+                    still.load,
+                    &Held::Free,
+                    still.axial_stiffness,
+                    &[],
+                    None,
+                )
+                .expect("solves");
+            let got = sag_below_chord(&shape.points, a, b);
+            assert!((got - sag).abs() < 1e-6, "sag {got} for {sag}");
+        }
+    }
 
     /// The rising wind (`rise`) on a made-up jumper whose shape (a
     /// point at x) jumps by 3 m at 123.4 Pa: below it, a shape near the
