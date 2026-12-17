@@ -71,10 +71,14 @@ impl Ready {
     pub fn perform(&mut self, action: crate::edit::Action) -> bool {
         use crate::edit::Action;
         // The strings an edit puts without a library label are taken into
-        // the library in the same command (one undo takes both back).
+        // the library in the same command (one undo takes both back). Not
+        // for an edit refused for its route (before 2026-12-17: the entry
+        // was written, and the next undo took it back instead).
         let action = match action {
             Action::Command { what, mut command } if !self.cataloguing => {
-                self.label_strings_in(&mut command);
+                if !self.model.off_the_routes(&command) {
+                    self.label_strings_in(&mut command);
+                }
                 Action::Command { what, command }
             }
             other => other,
@@ -246,10 +250,14 @@ impl Ready {
     pub(super) fn perform_one(&mut self, action: crate::edit::Action) -> bool {
         use crate::edit::{Action, EditError};
         let retry = action.confirmed();
+        let moved = match &action {
+            Action::Move { id, .. } => Some(id.clone()),
+            _ => None,
+        };
         let result = match action {
             Action::PreviewMove { id, position } => {
                 self.model.preview_move(self.case, &id, position);
-                self.refresh_views();
+                self.line_changed(true);
                 return true;
             }
             Action::CancelPreview { id } => {
@@ -339,10 +347,12 @@ impl Ready {
                 let lost: Vec<String> = if line.routes.is_empty() {
                     Vec::new()
                 } else {
-                    line.structure_routes()
-                        .into_iter()
+                    self.model
+                        .routes_of()
+                        .structures
+                        .iter()
                         .filter(|(_, r)| r.is_empty())
-                        .map(|(id, _)| id)
+                        .map(|(id, _)| id.clone())
                         .collect()
                 };
                 let report = match lost.len() {
@@ -366,6 +376,11 @@ impl Ready {
             Err(e) => {
                 log::warn!("{e}");
                 self.status = Some((e.to_string(), true));
+                // A move refused: back from where it was shown meanwhile
+                // (2026-12-17: the structure stayed drawn there).
+                if let Some(id) = moved {
+                    self.model.cancel_preview(self.case, &id);
+                }
                 false
             }
         };
@@ -385,6 +400,12 @@ impl Ready {
     /// profile again. The drawings are marked when one is hidden or shown
     /// ([`crate::backgrounds::menu`]); an import opens the project again.
     pub(crate) fn refresh_views(&mut self) {
+        self.line_changed(false);
+    }
+
+    /// [`Ready::refresh_views`]; by a step of a drag (`dragged`), a
+    /// profile that takes long waits until the drag rests.
+    fn line_changed(&mut self, dragged: bool) {
         // Not what an edit of the line leaves as it is: the terrain, the
         // points, the backgrounds, and the check results (marked when
         // they go out of date, `revision`); the cut panels' slabs hold the
@@ -407,7 +428,11 @@ impl Ready {
                     | Layer::Context
             )
         }));
-        self.profile.invalidate();
+        if dragged {
+            self.profile.dragged();
+        } else {
+            self.profile.invalidate();
+        }
         self.drawings.invalidate_preview();
     }
 

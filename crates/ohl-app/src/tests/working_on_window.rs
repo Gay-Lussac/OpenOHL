@@ -587,6 +587,173 @@ fn a_branch_over_routes_asks_for_a_covered_route_too() {
     assert_eq!(r.model.working_set(), Some(routes(&["main"])), "main's");
 }
 
+/// The edits a route not ticked must refuse, one for each way to change
+/// what is on it: a field of the properties or a table (the object put),
+/// a move by the window, the mouse or a pasted position, a point of its
+/// alignment moved or added, its wire's tension, its tower or wire
+/// deleted or renamed, several objects at once of which one is on a ticked
+/// route.
+fn on_the_other_route(m: &Model) -> Vec<(&'static str, Command)> {
+    let line = m.stored_line().unwrap();
+    let put = |s: &ohl_line::Structure| Command::Put {
+        kind: Kind::Structure,
+        id: s.id.clone(),
+        value: serde_json::to_value(s).unwrap(),
+        ord: None,
+    };
+    let mut raised = line.structure("T6").unwrap().clone();
+    raised.position[2] += 0.5;
+    let section = line.section_by_id("S3").unwrap();
+    let mut wire = section.clone();
+    wire.circuit_name = "renamed".into();
+    let at = line.alignment_points.iter().find(|p| p.id == "P5").unwrap();
+    vec![
+        ("a tower's field", put(&raised)),
+        ("a tower moved", move_command(m, "T6", 1.0)),
+        (
+            "a wire's field",
+            Command::Put {
+                kind: Kind::Section,
+                id: "S3".into(),
+                value: serde_json::to_value(&wire).unwrap(),
+                ord: None,
+            },
+        ),
+        (
+            "a wire's tension",
+            Command::SetStringing {
+                section: "S3".into(),
+                stringing: line.section_by_id("S1").unwrap().stringing.clone(),
+            },
+        ),
+        (
+            "an alignment point moved",
+            Command::MoveAlignmentPoint {
+                route: "branch".into(),
+                index: 2,
+                position: [at.position[0] + 5.0, at.position[1], at.position[2]],
+            },
+        ),
+        (
+            "a tower deleted",
+            Command::Delete {
+                kind: Kind::Structure,
+                id: "T6".into(),
+                confirm: true,
+            },
+        ),
+        (
+            "a wire deleted",
+            Command::Delete {
+                kind: Kind::Section,
+                id: "S3".into(),
+                confirm: true,
+            },
+        ),
+        (
+            "a tower renamed",
+            Command::Rename {
+                kind: Kind::Structure,
+                id: "T6".into(),
+                new_id: "T60".into(),
+            },
+        ),
+        (
+            "several, one of them its own",
+            Command::Batch {
+                commands: vec![move_command(m, "T1", 1.0), put(&raised)],
+            },
+        ),
+    ]
+}
+
+/// A route not ticked stays as it is whatever way an edit starts, with
+/// the working set of a branch of every route and with the ticks of a
+/// branch over some routes: every command, the undo and the redo of an
+/// edit made while it was ticked, and a tower being moved shown back where
+/// it stands when the move is refused (before 2026-12-17: on a branch over
+/// routes an undo changed the route, and the tower stayed drawn where it
+/// was dragged).
+#[test]
+fn a_route_not_ticked_is_not_changed_by_any_way_round() {
+    for over_routes in [false, true] {
+        let mut h = harness(
+            synthetic_project(&format!("working-on-ways-round-{over_routes}")),
+            egui::vec2(1400.0, 900.0),
+        );
+        let r = h.state_mut().ready().unwrap();
+        if over_routes {
+            op(
+                r,
+                "committed",
+                Op::Commit {
+                    message: "start".into(),
+                },
+            );
+            op(
+                r,
+                "both",
+                Op::CreateRouteBranch {
+                    name: "both".into(),
+                    routes: vec!["main".into(), "branch".into()],
+                    from: MAIN.into(),
+                    description: String::new(),
+                },
+            );
+            r.switch_line("both");
+        }
+        r.model.tick_routes(&routes(&["main", "branch"])).unwrap();
+        // Made while it is ticked, then undone: both to be gone back on.
+        assert!(moved(r, "T6", 1.0), "{:?}", r.status);
+        r.model.tick_routes(&routes(&["main"])).unwrap();
+        let kept = |r: &crate::app::Ready| r.model.session().unwrap().export();
+        let before = kept(r);
+        for (what, command) in on_the_other_route(&r.model) {
+            let made = r.perform(crate::edit::Action::Command {
+                what: what.into(),
+                command,
+            });
+            assert!(!made, "{what} ({over_routes}): {:?}", r.status);
+            assert_eq!(kept(r), before, "{what} ({over_routes})");
+            r.model.route_asked = None;
+        }
+        assert!(
+            !r.perform(crate::edit::Action::Undo),
+            "{over_routes}: {:?}",
+            r.status
+        );
+        assert_eq!(kept(r), before, "the undo ({over_routes})");
+        // Ticked again: undone; not ticked: not redone.
+        r.model.tick_routes(&routes(&["main", "branch"])).unwrap();
+        assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
+        r.model.tick_routes(&routes(&["main"])).unwrap();
+        let before = kept(r);
+        assert!(
+            !r.perform(crate::edit::Action::Redo),
+            "{over_routes}: {:?}",
+            r.status
+        );
+        assert_eq!(kept(r), before, "the redo ({over_routes})");
+        // Moved by the mouse or the Move window: shown there meanwhile,
+        // back when it is refused.
+        let at = r.model.line.structure("T6").unwrap().position;
+        let there = [at[0] + 3.0, at[1], at[2]];
+        r.perform(crate::edit::Action::PreviewMove {
+            id: "T6".into(),
+            position: there,
+        });
+        assert!(!r.perform(crate::edit::Action::Move {
+            id: "T6".into(),
+            position: there,
+        }));
+        assert_eq!(r.model.line.structure("T6").unwrap().position, at);
+        assert_eq!(kept(r), before, "a move refused ({over_routes})");
+        // What is ticked is edited as before.
+        assert!(moved(r, "T1", 1.0), "{:?}", r.status);
+        assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
+    }
+}
+
 /// What is ticked is not what a check or a sheet covers: each solves the
 /// whole line first (the tick here is the window's, edited too).
 #[test]

@@ -644,18 +644,11 @@ pub fn drawn_links(model: &Model) -> Vec<(String, String, [f64; 3], [f64; 3])> {
     out
 }
 
-/// The unlinked attachment points of the line: (structure, label, where).
-pub fn unlinked_points(line: &ohl_line::Line) -> Vec<(String, String, [f64; 3])> {
-    line.structures
+/// Structure `s`'s attachment points unlinked.
+pub fn unlinked_of(s: &Structure) -> impl Iterator<Item = &StructurePoint> {
+    s.points
         .iter()
-        .filter(|s| s.structure_type.is_some())
-        .flat_map(|s| {
-            s.points
-                .iter()
-                .filter(|p| p.unlinked)
-                .map(|p| (s.id.clone(), p.label.clone(), p.position))
-        })
-        .collect()
+        .filter(|p| p.unlinked && s.structure_type.is_some())
 }
 
 /// The facts of attachment point `p` of structure `s` for Properties: its

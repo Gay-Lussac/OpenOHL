@@ -118,6 +118,7 @@ mod placed_editor;
 mod placed_strings;
 mod placement;
 mod plan;
+mod plan_net;
 mod plans_window;
 mod plugin_help;
 mod plugins;
@@ -206,6 +207,8 @@ mod area_tests;
 mod bench;
 #[cfg(test)]
 mod check_footer_tests;
+#[cfg(test)]
+mod country_bench;
 #[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]

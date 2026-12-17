@@ -399,12 +399,21 @@ pub fn jumper_lines(
                 .map(|s| line.section_color(s))
         })
         .map_or([200, 200, 200], |c| rgb(&c));
-    let lines = match (bundles.jumpers.get(&j.jumper), def) {
+    (col, jumper_wires(line, j, def, bundles))
+}
+
+/// The subconductors of solved jumper `j` (the line's `def`).
+fn jumper_wires(
+    line: &ohl_line::Line,
+    j: &ohl_line::jumper::JumperShape,
+    def: Option<&ohl_line::Jumper>,
+    bundles: &ohl_line::bundles::BundleLines,
+) -> Vec<Vec<[f64; 3]>> {
+    match (bundles.jumpers.get(&j.jumper), def) {
         (Some(l), _) => l.clone(),
         (None, Some(d)) => line.jumper_bundle(d).polylines(&j.points),
         (None, None) => vec![j.points.clone()],
-    };
-    (col, lines)
+    }
 }
 
 /// `#rrggbb` → sRGB bytes (grey if not a colour).
@@ -514,111 +523,451 @@ impl Prim {
     }
 }
 
-/// Structures of `line` (solved in `cases`), their strings drawn to the
-/// solved clamps in every weather case their section is shown in (strings
-/// swing with the wind, move with temperature); strings without a section
-/// hang as given. `tint`: one colour for everything (a project line).
-///
-/// Levels of detail: 0 everything; 1 mast and arms (a lattice: a mast line
-/// up to its top attachment) and strings; 2 the mast line. The solids of
-/// members with a library profile and of poles at levels 2 and 3 are
-/// `near`: drawn within the solids distance only.
-pub fn structures(
-    out: &mut Vec<Prim>,
-    model: &Model,
-    line: &ohl_line::Line,
-    cases: &[crate::model::Solved],
-    case: usize,
-    tint: Option<[u8; 3]>,
-) {
-    // The strings as solved (top, bottom, beyond their compression), by
-    // structure and string.
-    type Drawn = Vec<([f64; 3], [f64; 3], bool)>;
-    let mut solved: std::collections::HashMap<(&str, String), Drawn> =
-        std::collections::HashMap::new();
-    // The volumes on the strings (a display option): placed on each
-    // string as solved, by structure.
-    let fits: Vec<ohl_clearance::internal::StringFit> = if model.section_display.string_volumes
-        && tint.is_none()
-    {
-        let empty = ohl_structures::InsulatorLibrary::default();
-        ohl_clearance::internal::string_fits(line, model.types.as_ref().map_or(&empty, |(_, i)| i))
-    } else {
-        Vec::new()
-    };
-    let fit_of: ohl_clearance::internal::FitIndex = fits
-        .iter()
-        .map(|f| ((f.structure.as_str(), f.label.as_str()), f))
-        .collect();
-    let mut volumes: std::collections::HashMap<&str, Vec<ohl_clearance::volumes::Placed>> =
-        std::collections::HashMap::new();
-    // Each case's shapes by section, made when first wanted (the first
-    // shape of a section, as a search finds it).
-    let mut by_case: std::collections::HashMap<
-        *const crate::model::Solved,
-        std::collections::HashMap<&str, &ohl_line::solve::SectionShape>,
-    > = Default::default();
-    for sec in &line.sections {
-        // The strings to their clamps in each case drawn.
-        let drawn: Vec<&crate::model::Solved> = model
-            .section_cases(&sec.id, case)
-            .into_iter()
-            .filter_map(|k| model.solved(k))
-            .collect();
-        let mut shapes = Vec::new();
-        for c in drawn {
-            let index = by_case.entry(std::ptr::from_ref(c)).or_insert_with(|| {
-                let mut m = std::collections::HashMap::with_capacity(c.shapes.len());
-                for s in &c.shapes {
-                    m.entry(s.section.as_str()).or_insert(s);
-                }
-                m
-            });
-            if let Some(s) = index.get(sec.id.as_str()) {
-                shapes.push(*s);
+/// What of an object is made of it: everything it is ever drawn with, what
+/// one level of detail draws, or its solids within the solids distance
+/// ([`Prim::near`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    /// Everything.
+    All,
+    /// A level of detail.
+    Level(usize),
+    /// The solids.
+    Near,
+}
+
+impl Detail {
+    /// Whether it holds what levels `lo` to `hi` draw.
+    fn at(self, lo: usize, hi: usize) -> bool {
+        match self {
+            Detail::All => true,
+            Detail::Level(l) => (lo..=hi).contains(&l),
+            Detail::Near => false,
+        }
+    }
+
+    /// Whether it holds the solids.
+    fn near(self) -> bool {
+        !matches!(self, Detail::Level(_))
+    }
+}
+
+/// Grows `b` by `p`.
+pub(crate) fn grow(b: &mut Option<ohl_render::Bounds>, p: [f64; 3]) {
+    match b {
+        Some(b) => {
+            for (k, v) in p.into_iter().enumerate() {
+                b.min[k] = b.min[k].min(v);
+                b.max[k] = b.max[k].max(v);
             }
         }
-        for shape in shapes {
-            for (k, (p, strings)) in sec.points.iter().zip(&shape.strings).enumerate() {
-                for x in strings {
-                    solved
-                        .entry((p.structure.as_str(), x.label.clone()))
-                        .or_default()
-                        .push((x.top, x.bottom, x.over));
-                    if let Some(fit) = fit_of.get(&(p.structure.as_str(), x.label.as_str())) {
-                        volumes
-                            .entry(p.structure.as_str())
-                            .or_default()
-                            .extend(ohl_clearance::internal::placed_shapes(fit, x, shape, k));
+        None => *b = Some(ohl_render::Bounds { min: p, max: p }),
+    }
+}
+
+/// A string as solved, by where its solution is: the wire point `at` of
+/// solved shape `of` of weather case `case`, or (`support`) the support
+/// clamp `at` of solved jumper `of`.
+#[derive(Debug, Clone, Copy)]
+struct StringsAt {
+    case: usize,
+    of: u32,
+    at: u32,
+    support: bool,
+}
+
+/// A structure drawn: by its place in the line, its strings' places in
+/// [`Structures::strings`], whether it has solids, and where it is.
+#[derive(Debug, Clone)]
+pub struct StructureItem {
+    index: u32,
+    strings: std::ops::Range<u32>,
+    /// It has solids ([`Prim::near`]).
+    pub near: bool,
+    /// Where it stands in plan (its chunk).
+    pub anchor: [f64; 2],
+    /// What it is drawn with lies within.
+    pub bounds: ohl_render::Bounds,
+}
+
+/// The structures of a line drawn, **by reference** (2026-12-17): what is
+/// looked up and worked out for all of them once; the lines and solids of
+/// one are made when its chunk is built ([`StructureMaker::make`]).
+#[derive(Debug, Default)]
+pub struct Structures {
+    /// The structures drawn, in line order.
+    pub items: Vec<StructureItem>,
+    strings: Vec<StringsAt>,
+    /// The volumes on the strings (a display option), by structure.
+    volumes: std::collections::HashMap<u32, Vec<Prim>>,
+}
+
+impl Structures {
+    /// Those of `line` (solved in `cases`).
+    ///
+    /// Expected cost: one pass over the sections, the jumpers and the
+    /// structures; nothing drawn is made but the volumes on the strings.
+    pub fn new(
+        model: &Model,
+        line: &ohl_line::Line,
+        cases: &[crate::model::Solved],
+        case: usize,
+        tint: Option<[u8; 3]>,
+    ) -> Self {
+        let scope = model.scope_kept();
+        let place: std::collections::HashMap<&str, u32> = line
+            .structures
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(k, s)| (s.id.as_str(), k as u32))
+            .collect();
+        // The volumes on the strings (a display option): placed on each
+        // string as solved, by structure.
+        let fits: Vec<ohl_clearance::internal::StringFit> =
+            if model.section_display.string_volumes && tint.is_none() {
+                let empty = ohl_structures::InsulatorLibrary::default();
+                ohl_clearance::internal::string_fits(
+                    line,
+                    model.types.as_ref().map_or(&empty, |(_, i)| i),
+                )
+            } else {
+                Vec::new()
+            };
+        let fit_of: ohl_clearance::internal::FitIndex = fits
+            .iter()
+            .map(|f| ((f.structure.as_str(), f.label.as_str()), f))
+            .collect();
+        let mut placed: std::collections::HashMap<u32, Vec<ohl_clearance::volumes::Placed>> =
+            std::collections::HashMap::new();
+        // Each case's shapes by section, made when first wanted (the first
+        // shape of a section, as a search finds it).
+        let mut by_case: std::collections::HashMap<
+            usize,
+            std::collections::HashMap<&str, (u32, &ohl_line::solve::SectionShape)>,
+        > = Default::default();
+        // The strings as solved, by structure.
+        let mut found: Vec<(u32, StringsAt)> = Vec::new();
+        for sec in &line.sections {
+            // The strings to their clamps in each case drawn.
+            for k in model.section_cases(&sec.id, case) {
+                let Some(c) = model.solved(k) else {
+                    continue;
+                };
+                let index = by_case.entry(k).or_insert_with(|| {
+                    let mut m = std::collections::HashMap::with_capacity(c.shapes.len());
+                    for (n, s) in c.shapes.iter().enumerate() {
+                        m.entry(s.section.as_str()).or_insert((n as u32, s));
+                    }
+                    m
+                });
+                let Some((n, shape)) = index.get(sec.id.as_str()) else {
+                    continue;
+                };
+                for (at, (p, strings)) in sec.points.iter().zip(&shape.strings).enumerate() {
+                    let Some(&s) = place.get(p.structure.as_str()) else {
+                        continue;
+                    };
+                    if strings.is_empty() {
+                        continue;
+                    }
+                    found.push((
+                        s,
+                        StringsAt {
+                            case: k,
+                            of: *n,
+                            at: at as u32,
+                            support: false,
+                        },
+                    ));
+                    if fits.is_empty() {
+                        continue;
+                    }
+                    for x in strings {
+                        if let Some(fit) = fit_of.get(&(p.structure.as_str(), x.label.as_str())) {
+                            placed
+                                .entry(s)
+                                .or_default()
+                                .extend(ohl_clearance::internal::placed_shapes(fit, x, shape, at));
+                        }
                     }
                 }
             }
         }
-    }
-    // Strings holding jumpers' support clamps: to the solved clamps, in
-    // the cases the jumpers are drawn in.
-    for c in model.shown(case).into_iter().filter_map(|k| cases.get(k)) {
-        for s in c.jumpers.iter().flat_map(|j| &j.supports) {
-            let Some(st) = line.structure(&s.structure) else {
+        // Strings holding jumpers' support clamps: to the solved clamps, in
+        // the cases the jumpers are drawn in.
+        for (k, c) in model
+            .shown(case)
+            .into_iter()
+            .filter_map(|k| Some((k, cases.get(k)?)))
+        {
+            for (n, j) in c.jumpers.iter().enumerate() {
+                for (at, s) in j.supports.iter().enumerate() {
+                    if let Some(&st) = place.get(s.structure.as_str()) {
+                        found.push((
+                            st,
+                            StringsAt {
+                                case: k,
+                                of: n as u32,
+                                at: at as u32,
+                                support: true,
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        found.sort_by_key(|f| f.0);
+        let mut out = Structures {
+            items: Vec::with_capacity(line.structures.len()),
+            strings: found.iter().map(|f| f.1).collect(),
+            volumes: Default::default(),
+        };
+        let maker = StructureMaker {
+            model,
+            line,
+            cases,
+            tint,
+            scope: scope.clone(),
+            of: &out,
+        };
+        // How far a type's body reaches: once each.
+        let mut reach: std::collections::HashMap<
+            *const ohl_structures_fe::drawn::DrawnBody,
+            Reach,
+        > = Default::default();
+        let mut items = Vec::with_capacity(line.structures.len());
+        let mut first = 0;
+        for (k, st) in line.structures.iter().enumerate() {
+            let k = k as u32;
+            let mut next = first;
+            while found.get(next).is_some_and(|f| f.0 == k) {
+                next += 1;
+            }
+            let strings = first as u32..next as u32;
+            first = next;
+            // Off the route worked on, and those hidden.
+            if model.hide_other_routes
+                && scope
+                    .as_ref()
+                    .is_some_and(|s| !s.structures.contains(&st.id))
+            {
                 continue;
-            };
-            for x in &s.strings {
-                solved
-                    .entry((st.id.as_str(), x.label.clone()))
-                    .or_default()
-                    .push((x.top, s.clamp, false));
+            }
+            let body = drawn_body(&model.bodies, st);
+            let mut bounds = None;
+            maker.reach(st, body, &strings, &mut bounds, &mut reach);
+            items.push(StructureItem {
+                index: k,
+                strings,
+                near: body.is_some_and(|b| b.triangles() > 0) || placed.contains_key(&k),
+                anchor: [st.position[0], st.position[1]],
+                bounds: bounds.expect("its position"),
+            });
+        }
+        let volumes = placed
+            .into_iter()
+            .map(|(k, placed)| {
+                let faded = maker.faded(&line.structures[k as usize]);
+                (
+                    k,
+                    volumes_drawn(&line.structures[k as usize], &placed, faded),
+                )
+            })
+            .collect();
+        out.items = items;
+        out.volumes = volumes;
+        out
+    }
+}
+
+/// How far a body reaches from its type's origin: in plan whichever way it
+/// is turned, and its lowest and highest point.
+#[derive(Debug, Clone, Copy)]
+struct Reach {
+    radius: f64,
+    z: [f64; 2],
+}
+
+/// The volumes `placed` on the strings of `st`: filled, within the solids
+/// distance, by their electrical state.
+fn volumes_drawn(
+    st: &ohl_line::Structure,
+    placed: &[ohl_clearance::volumes::Placed],
+    faded: bool,
+) -> Vec<Prim> {
+    use ohl_structures::ElectricalState;
+    let mut out = Vec::new();
+    for (state, color) in [
+        (ElectricalState::Grounded, [150, 150, 155, 255]),
+        (ElectricalState::Electrified, [240, 150, 60, 255]),
+        (ElectricalState::Insulated, [225, 220, 180, 255]),
+    ] {
+        let points: Vec<[f64; 3]> = placed
+            .iter()
+            .filter(|p| p.state == state)
+            .flat_map(|p| p.convex.mesh(12))
+            .flatten()
+            .collect();
+        if points.is_empty() {
+            continue;
+        }
+        let color = if faded { FADED } else { color };
+        let mut s = Prim::new(st.position, points, color, 0.0).at(0, 0);
+        s.filled = true;
+        s.near = true;
+        out.push(s);
+    }
+    out
+}
+
+/// Makes what structures are drawn with ([`Structures`]).
+pub struct StructureMaker<'a> {
+    model: &'a Model,
+    line: &'a ohl_line::Line,
+    cases: &'a [crate::model::Solved],
+    /// One colour for everything (a project line).
+    tint: Option<[u8; 3]>,
+    scope: Option<std::sync::Arc<crate::model::Scope>>,
+    of: &'a Structures,
+}
+
+impl<'a> StructureMaker<'a> {
+    /// For the structures `of` of `line`.
+    pub fn new(
+        model: &'a Model,
+        line: &'a ohl_line::Line,
+        cases: &'a [crate::model::Solved],
+        tint: Option<[u8; 3]>,
+        of: &'a Structures,
+    ) -> Self {
+        Self {
+            model,
+            line,
+            cases,
+            tint,
+            scope: model.scope_kept(),
+            of,
+        }
+    }
+
+    /// Off the route worked on: faded.
+    fn faded(&self, st: &ohl_line::Structure) -> bool {
+        self.scope
+            .as_ref()
+            .is_some_and(|s| !s.structures.contains(&st.id))
+    }
+
+    /// The strings at `at` as solved: label, top, bottom, beyond their
+    /// compression.
+    fn solved(
+        &self,
+        at: &std::ops::Range<u32>,
+        mut f: impl FnMut(&'a str, [f64; 3], [f64; 3], bool),
+    ) {
+        let all = &self.of.strings;
+        let (a, b) = (at.start as usize, at.end as usize);
+        for x in all.get(a..b).unwrap_or_default() {
+            if x.support {
+                let support = self
+                    .cases
+                    .get(x.case)
+                    .and_then(|c| c.jumpers.get(x.of as usize))
+                    .and_then(|j| j.supports.get(x.at as usize));
+                if let Some(s) = support {
+                    for l in &s.strings {
+                        f(&l.label, l.top, s.clamp, false);
+                    }
+                }
+            } else {
+                let strings = self
+                    .model
+                    .solved(x.case)
+                    .and_then(|c| c.shapes.get(x.of as usize))
+                    .and_then(|s| s.strings.get(x.at as usize));
+                for l in strings.into_iter().flatten() {
+                    f(&l.label, l.top, l.bottom, l.over);
+                }
             }
         }
     }
-    let scope = model.scope();
-    for st in &line.structures {
-        // Off the route worked on: faded.
-        let faded = scope
-            .as_ref()
-            .is_some_and(|s| !s.structures.contains(&st.id));
-        if faded && model.hide_other_routes {
-            continue;
+
+    /// Grows `bounds` by what `st` is drawn with.
+    fn reach(
+        &self,
+        st: &ohl_line::Structure,
+        body: Option<&ohl_structures_fe::drawn::DrawnBody>,
+        strings: &std::ops::Range<u32>,
+        bounds: &mut Option<ohl_render::Bounds>,
+        known: &mut std::collections::HashMap<*const ohl_structures_fe::drawn::DrawnBody, Reach>,
+    ) {
+        grow(bounds, st.position);
+        for p in &st.points {
+            grow(bounds, p.position);
         }
+        for p in st.members.iter().flatten() {
+            grow(bounds, *p);
+        }
+        for x in &st.strings {
+            if let (Some(top), Some(wire)) = (st.node(&x.top), st.wire(&x.wire)) {
+                grow(bounds, top.position());
+                grow(bounds, wire.position);
+            }
+        }
+        self.solved(strings, |_, top, bottom, _| {
+            grow(bounds, top);
+            grow(bounds, bottom);
+        });
+        let Some(body) = body else {
+            return;
+        };
+        let r = *known.entry(std::ptr::from_ref(body)).or_insert_with(|| {
+            let mut b = None;
+            for p in body
+                .placed_lines([0.0; 3], 0.0)
+                .into_iter()
+                .chain(body.placed_pole_rings([0.0; 3], 0.0))
+                .flatten()
+                .chain(body.placed_triangles([0.0; 3], 0.0))
+            {
+                grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
+            }
+            b.map_or(
+                Reach {
+                    radius: 0.0,
+                    z: [0.0; 2],
+                },
+                |b| Reach {
+                    radius: b.max[0],
+                    z: [b.min[2], b.max[2]],
+                },
+            )
+        });
+        let at = type_origin(st);
+        for s in [-1.0, 1.0] {
+            grow(
+                bounds,
+                [
+                    at[0] + s * r.radius,
+                    at[1] + s * r.radius,
+                    at[2] + r.z[usize::from(s > 0.0)],
+                ],
+            );
+        }
+    }
+
+    /// What structure `item` is drawn with.
+    ///
+    /// Levels of detail: 0 everything; 1 mast and arms (a lattice: a mast
+    /// line up to its top attachment) and strings; 2 the mast line. The
+    /// solids of members with a library profile and of poles at levels 2
+    /// and 3 are `near`: drawn within the solids distance only.
+    pub fn make(&self, out: &mut Vec<Prim>, item: &StructureItem, detail: Detail) {
+        let Some(st) = self.line.structures.get(item.index as usize) else {
+            return;
+        };
+        let (model, tint) = (self.model, self.tint);
+        let faded = self.faded(st);
         let pick = |c: [u8; 4]| if faded { FADED } else { c };
         // Coloured by usage (Checks › Structure loads › Usage): the steel.
         let by_usage = tint
@@ -636,7 +985,9 @@ pub fn structures(
         // their solids within the solids distance (`near`), over the lines
         // they are drawn with from afar. The type's geometry is shared,
         // only moved here.
-        if let Some(b) = body.filter(|b| b.triangles() > 0) {
+        if detail.near()
+            && let Some(b) = body.filter(|b| b.triangles() > 0)
+        {
             let mut s = Prim::new(
                 at,
                 b.placed_triangles(type_origin(st), st.orientation_deg),
@@ -648,29 +999,27 @@ pub fn structures(
             s.near = true;
             out.push(s);
         }
-        for (part, pts) in structure_lines(&model.bodies, st) {
-            let prim = match part {
-                // Stick drawings: the mast at every level, arms down to 1.
-                Part::Mast => Prim::new(at, pts, steel, 2.5).at(0, 2),
-                Part::Member if lattice => Prim::new(at, pts, steel, 1.5).at(0, 0),
-                Part::Member => Prim::new(at, pts, steel, 1.5).at(0, 1),
-                Part::Insulator => continue,
-            };
-            out.push(prim);
+        // (A lattice's members at level 0 only: not made for the others.)
+        if detail.at(0, if lattice { 0 } else { 2 }) {
+            for (part, pts) in structure_lines(&model.bodies, st) {
+                let prim = match part {
+                    // Stick drawings: the mast at every level, arms down
+                    // to 1.
+                    Part::Mast => Prim::new(at, pts, steel, 2.5).at(0, 2),
+                    Part::Member if lattice => Prim::new(at, pts, steel, 1.5).at(0, 0),
+                    Part::Member => Prim::new(at, pts, steel, 1.5).at(0, 1),
+                    Part::Insulator => continue,
+                };
+                out.push(prim);
+            }
         }
-        if lattice {
+        if lattice && detail.at(1, 2) {
             // Levels 1 and 2 of a lattice: a mast line to its top.
-            let top = st
-                .points
-                .iter()
-                .map(|p| p.position[2])
-                .chain(st.members.iter().flatten().map(|p| p[2]))
-                .fold(at[2], f64::max);
-            out.push(Prim::new(at, vec![at, [at[0], at[1], top]], steel, 2.5).at(1, 2));
+            out.push(Prim::new(at, self.mast(st), steel, 2.5).at(1, 2));
         }
         // Unlinked attachment points (their joint gone from the type, or
         // unlinked): red, their loads left out of the structure check.
-        if st.structure_type.is_some() && tint.is_none() {
+        if detail.at(0, 1) && st.structure_type.is_some() && tint.is_none() {
             for p in st.points.iter().filter(|p| p.unlinked) {
                 let mut dot =
                     Prim::new(at, vec![p.position], crate::link_tool::UNLINKED, 13.0).at(0, 1);
@@ -678,50 +1027,65 @@ pub fn structures(
                 out.push(dot);
             }
         }
-        // The volumes on the strings: filled, within the solids distance,
-        // by their electrical state.
-        if let Some(placed) = volumes.get(st.id.as_str()) {
-            use ohl_structures::ElectricalState;
-            for (state, color) in [
-                (ElectricalState::Grounded, [150, 150, 155, 255]),
-                (ElectricalState::Electrified, [240, 150, 60, 255]),
-                (ElectricalState::Insulated, [225, 220, 180, 255]),
-            ] {
-                let points: Vec<[f64; 3]> = placed
-                    .iter()
-                    .filter(|p| p.state == state)
-                    .flat_map(|p| p.convex.mesh(12))
-                    .flatten()
-                    .collect();
-                if points.is_empty() {
-                    continue;
-                }
-                let mut s = Prim::new(at, points, pick(color), 0.0).at(0, 0);
-                s.filled = true;
-                s.near = true;
-                out.push(s);
-            }
+        if detail.near()
+            && let Some(v) = self.of.volumes.get(&item.index)
+        {
+            out.extend(v.iter().cloned());
+        }
+        if !detail.at(0, 1) {
+            return;
         }
         // The strings, as solved in the cases shown (else as given);
         // flagged ones (beyond the compression they may take) in red.
         let red = pick(tint.map_or([235, 60, 50, 255], |c| rgba(c, 230)));
+        let mut solved = Vec::new();
+        self.solved(&item.strings, |label, top, bottom, over| {
+            solved.push((label, top, bottom, over));
+        });
         for x in &st.strings {
-            match solved.get(&(st.id.as_str(), x.label.clone())) {
-                Some(drawn) => {
-                    for (top, bottom, over) in drawn {
-                        let col = if *over { red } else { blue };
-                        out.push(Prim::new(at, vec![*top, *bottom], col, 2.0).at(0, 1));
-                    }
-                }
-                None => {
-                    if let (Some(top), Some(wire)) = (st.node(&x.top), st.wire(&x.wire)) {
-                        out.push(
-                            Prim::new(at, vec![top.position(), wire.position], blue, 2.0).at(0, 1),
-                        );
-                    }
-                }
+            let before = out.len();
+            for (_, top, bottom, over) in solved.iter().filter(|s| s.0 == x.label) {
+                let col = if *over { red } else { blue };
+                out.push(Prim::new(at, vec![*top, *bottom], col, 2.0).at(0, 1));
+            }
+            if out.len() == before
+                && let (Some(top), Some(wire)) = (st.node(&x.top), st.wire(&x.wire))
+            {
+                out.push(Prim::new(at, vec![top.position(), wire.position], blue, 2.0).at(0, 1));
             }
         }
+    }
+
+    /// A lattice's mast line: up to its highest point.
+    fn mast(&self, st: &ohl_line::Structure) -> Vec<[f64; 3]> {
+        let at = st.position;
+        let top = st
+            .points
+            .iter()
+            .map(|p| p.position[2])
+            .chain(st.members.iter().flatten().map(|p| p[2]))
+            .fold(at[2], f64::max);
+        vec![at, [at[0], at[1], top]]
+    }
+}
+
+/// Structures of `line` (solved in `cases`), their strings drawn to the
+/// solved clamps in every weather case their section is shown in (strings
+/// swing with the wind, move with temperature); strings without a section
+/// hang as given. `tint`: one colour for everything (a project line).
+/// Their levels of detail: [`StructureMaker::make`].
+pub fn structures(
+    out: &mut Vec<Prim>,
+    model: &Model,
+    line: &ohl_line::Line,
+    cases: &[crate::model::Solved],
+    case: usize,
+    tint: Option<[u8; 3]>,
+) {
+    let all = Structures::new(model, line, cases, case, tint);
+    let maker = StructureMaker::new(model, line, cases, tint, &all);
+    for item in &all.items {
+        maker.make(out, item, Detail::All);
     }
 }
 
@@ -733,6 +1097,64 @@ fn middle(points: &[[f64; 3]]) -> [f64; 3] {
         0.5 * (a[1] + b[1]),
         0.5 * (a[2] + b[2]),
     ]
+}
+
+/// A wire or a thing on one, drawn: by where its solution is.
+#[derive(Debug, Clone)]
+pub enum WireItem {
+    /// Span `span` of solved shape `shape` of weather case `case`
+    /// (`arrow`: with its direction's arrow).
+    Span {
+        /// Weather case ([`crate::own_case::OWN_CASE`]: each section's own).
+        case: usize,
+        /// Its place among the case's shapes.
+        shape: u32,
+        /// Span.
+        span: u32,
+        /// With its direction, where the directions are shown.
+        arrow: bool,
+    },
+    /// Solved jumper `jumper` of weather case `case`, the line's jumper
+    /// `def`, and what is on it.
+    Jumper {
+        /// Weather case.
+        case: usize,
+        /// Its place among the case's jumpers.
+        jumper: u32,
+        /// Its place in the line.
+        def: Option<u32>,
+    },
+    /// Span `span` of section `section` of those not calculated
+    /// ([`Model::not_calculated_shown`]).
+    Faded {
+        /// Its place among them.
+        section: u32,
+        /// Span.
+        span: u32,
+    },
+    /// Yoke `yoke` of weather case `case`.
+    Yoke {
+        /// Weather case.
+        case: usize,
+        /// Its place among the case's yokes.
+        yoke: u32,
+    },
+    /// Made already (what is on the spans, the sections not solved).
+    Made(Prim),
+}
+
+/// Makes what wires are drawn with ([`WireItem`]).
+pub struct WireMaker<'a> {
+    model: &'a Model,
+    line: &'a ohl_line::Line,
+    cases: &'a [crate::model::Solved],
+    /// One colour for everything (a project line).
+    tint: Option<[u8; 3]>,
+    alpha: u8,
+    styles: std::sync::Arc<crate::wire_style::Styles>,
+    arrows: bool,
+    scope: Option<std::sync::Arc<crate::model::Scope>>,
+    faded: std::sync::Arc<Vec<std::sync::Arc<crate::worked_part::NotCalculated>>>,
 }
 
 /// Wires of `line` solved in `cases`: each section in the cases it is
@@ -753,317 +1175,586 @@ pub fn wires(
     shown: bool,
     tint: Option<[u8; 3]>,
 ) {
-    // With the line's lookups open (O17 phase W's question 27, decided
-    // 2026-12-10): a section or jumper found by its id, a jumper's section
-    // and bundle, looked up rather than searched through the whole line
-    // for every wire drawn — the same objects, so the same wires.
-    ohl_line::lookups::indexed(line, None, || {
-        wires_in(out, model, line, cases, case, shown, tint);
-    });
+    let maker = WireMaker::new(model, line, cases, case, shown, tint);
+    for item in maker.items(case, shown) {
+        maker.make(out, &item, Detail::All);
+    }
 }
 
-/// [`wires`] within the line's lookups.
-fn wires_in(
-    out: &mut Vec<Prim>,
-    model: &Model,
-    line: &ohl_line::Line,
-    cases: &[crate::model::Solved],
-    case: usize,
-    shown: bool,
-    tint: Option<[u8; 3]>,
-) {
-    let alpha = match (shown, tint) {
-        (false, _) => 90,
-        (true, Some(_)) => 230,
-        (true, None) => 255,
-    };
-    // Colours and line codes (Project › Sections › Display options), the
-    // directions as arrows in the case shown.
-    let display = &model.section_display;
-    let styles = model.wire_styles(line, display.coloring);
-    let arrows = tint.is_none() && display.direction[crate::annotations::View::ThreeD as usize];
-    let wire = |out: &mut Vec<Prim>,
-                points: &[[f64; 3]],
-                lines: Vec<Vec<[f64; 3]>>,
-                color: [u8; 4],
-                code: &[f64],
-                w: [f32; 2]| {
-        if points.len() < 2 {
+impl<'a> WireMaker<'a> {
+    /// See [`wires`].
+    pub fn new(
+        model: &'a Model,
+        line: &'a ohl_line::Line,
+        cases: &'a [crate::model::Solved],
+        case: usize,
+        shown: bool,
+        tint: Option<[u8; 3]>,
+    ) -> Self {
+        // Colours and line codes (Project › Sections › Display options), the
+        // directions as arrows in the case shown.
+        let display = &model.section_display;
+        Self {
+            model,
+            line,
+            cases,
+            tint,
+            alpha: match (shown, tint) {
+                (false, _) => 90,
+                (true, Some(_)) => 230,
+                (true, None) => 255,
+            },
+            styles: model.wire_styles(line, display.coloring),
+            arrows: tint.is_none() && display.direction[crate::annotations::View::ThreeD as usize],
+            scope: model.scope_kept(),
+            // The sections not calculated because their routes are not
+            // worked on: faded, thin, from their stringing data (display
+            // only).
+            faded: if shown && tint.is_none() && !model.hide_other_routes {
+                model.not_calculated_shown(case)
+            } else {
+                Default::default()
+            },
+        }
+    }
+
+    /// Weather case `k` as solved.
+    fn solved(&self, k: usize) -> Option<&'a crate::model::Solved> {
+        if k == crate::own_case::OWN_CASE {
+            Some(&self.model.own.solved)
+        } else {
+            self.cases.get(k)
+        }
+    }
+
+    /// What is drawn, in the order it is drawn in.
+    pub fn items(&self, case: usize, shown: bool) -> Vec<WireItem> {
+        // With the line's lookups open (O17 phase W's question 27, decided
+        // 2026-12-10): a section or jumper found by its id, a jumper's
+        // section and bundle, looked up rather than searched through the
+        // whole line for every wire drawn — the same objects, so the same
+        // wires.
+        ohl_line::lookups::indexed(self.line, None, || self.items_in(case, shown))
+    }
+
+    /// [`WireMaker::items`] within the line's lookups.
+    fn items_in(&self, case: usize, shown: bool) -> Vec<WireItem> {
+        let (model, line, tint) = (self.model, self.line, self.tint);
+        let mut out = Vec::new();
+        for (n, drawn) in self.faded.iter().enumerate() {
+            for (k, points) in drawn.spans.iter().enumerate() {
+                if points.len() > 1 {
+                    out.push(WireItem::Faded {
+                        section: n as u32,
+                        span: k as u32,
+                    });
+                }
+            }
+        }
+        // The case "Each section's own case (Sections table)" of the working
+        // line: its sections drawn from its one solve, which is not among the
+        // weather cases (2026-12-08: in 3D they were left out, nothing drawn
+        // for them; [`Model::solved`]).
+        let own =
+            (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
+        let defs: std::collections::HashMap<&str, u32> = line
+            .jumpers
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(k, j)| (j.id.as_str(), k as u32))
+            .collect();
+        let hidden = self.scope.as_ref().filter(|_| model.hide_other_routes);
+        let cases_shown = model.shown(case);
+        // Each case drawn as it is given (2026-12-15).
+        for (k, solved) in self.cases.iter().enumerate().chain(own) {
+            let this_case = shown == cases_shown.contains(&k);
+            // Sections not solved in this case (the working line): dashed red
+            // where they were last solved (else another case's shape, else
+            // their chords).
+            if tint.is_none() {
+                for (id, _) in &solved.unsolved {
+                    if shown == model.section_cases(id, case).contains(&k) {
+                        let mut made = Vec::new();
+                        self.unsolved(&mut made, id, k);
+                        out.extend(made.into_iter().map(WireItem::Made));
+                    }
+                }
+            }
+            for (n, shape) in solved.shapes.iter().enumerate() {
+                if shown != model.section_cases(&shape.section, case).contains(&k) {
+                    continue;
+                }
+                // Only the sections of `line` (a project line shown: what
+                // differs from the line worked on).
+                if tint.is_some() && line.section_by_id(&shape.section).is_none() {
+                    continue;
+                }
+                if hidden.is_some_and(|s| !s.sections.contains(&shape.section)) {
+                    continue;
+                }
+                for span in 0..shape.spans.len() {
+                    out.push(WireItem::Span {
+                        case: k,
+                        shape: n as u32,
+                        span: span as u32,
+                        arrow: this_case,
+                    });
+                }
+                let mut made = Vec::new();
+                self.on_section(&mut made, shape);
+                out.extend(made.into_iter().map(WireItem::Made));
+            }
+            if this_case {
+                for (n, j) in solved.jumpers.iter().enumerate() {
+                    let def = defs.get(j.jumper.as_str()).copied();
+                    if tint.is_some() && def.is_none() {
+                        continue;
+                    }
+                    if hidden.is_some_and(|s| !s.jumpers.contains(&j.jumper)) {
+                        continue;
+                    }
+                    out.push(WireItem::Jumper {
+                        case: k,
+                        jumper: n as u32,
+                        def,
+                    });
+                }
+            }
+            // Yokes at the clamps (a bar, a triangle, a polygon), with their
+            // section, in its cases.
+            for (n, sec) in solved.bundles.yoke_sections.iter().enumerate() {
+                if shown == model.section_cases(sec, case).contains(&k)
+                    && (tint.is_none() || line.section_by_id(sec).is_some())
+                {
+                    out.push(WireItem::Yoke {
+                        case: k,
+                        yoke: n as u32,
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// The colour of a wire off the route worked on: faded.
+    fn fade(&self, faded: bool, c: [u8; 3]) -> [u8; 4] {
+        if faded { FADED } else { rgba(c, self.alpha) }
+    }
+
+    /// The colour of span `shape`'s section.
+    fn section_color(&self, section: &str, color: [u8; 3]) -> [u8; 4] {
+        let faded = self
+            .scope
+            .as_ref()
+            .is_some_and(|s| !s.sections.contains(section));
+        self.fade(faded, self.tint.unwrap_or(color))
+    }
+
+    /// Where `item` is in plan (its chunk) and what it is drawn with lies
+    /// within; none: it is not drawn.
+    pub fn place(&self, item: &WireItem) -> Option<([f64; 2], ohl_render::Bounds)> {
+        let mut b = None;
+        let at = match item {
+            WireItem::Made(p) => {
+                p.points.iter().for_each(|q| grow(&mut b, *q));
+                p.anchor
+            }
+            WireItem::Yoke { case, yoke } => {
+                let y = self.solved(*case)?.bundles.yokes.get(*yoke as usize)?;
+                y.iter().for_each(|q| grow(&mut b, *q));
+                let a = y.first()?;
+                [a[0], a[1]]
+            }
+            _ => {
+                let points = self.points(item).filter(|p| p.len() > 1)?;
+                points.iter().for_each(|q| grow(&mut b, *q));
+                if let WireItem::Jumper { case, jumper, .. } = item {
+                    let j = self.solved(*case)?.jumpers.get(*jumper as usize)?;
+                    j.point_positions.iter().for_each(|p| grow(&mut b, p.1));
+                    j.supports.iter().for_each(|s| grow(&mut b, s.clamp));
+                }
+                // (Subconductors, bodies and clamps reach beyond the
+                // wire.)
+                if let Some(b) = &mut b {
+                    for k in 0..3 {
+                        b.min[k] -= 0.5;
+                        b.max[k] += 0.5;
+                    }
+                }
+                let m = middle(points);
+                [m[0], m[1]]
+            }
+        };
+        Some((at, b?))
+    }
+
+    /// The points of a wire (its bundle's centre).
+    fn points(&self, item: &WireItem) -> Option<&[[f64; 3]]> {
+        match item {
+            WireItem::Span {
+                case, shape, span, ..
+            } => Some(
+                &self
+                    .solved(*case)?
+                    .shapes
+                    .get(*shape as usize)?
+                    .spans
+                    .get(*span as usize)?
+                    .points,
+            ),
+            WireItem::Jumper { case, jumper, .. } => {
+                Some(&self.solved(*case)?.jumpers.get(*jumper as usize)?.points)
+            }
+            WireItem::Faded { section, span } => Some(
+                self.faded
+                    .get(*section as usize)?
+                    .spans
+                    .get(*span as usize)?,
+            ),
+            WireItem::Yoke { .. } | WireItem::Made(_) => None,
+        }
+    }
+
+    /// `item` as the overview draws it (level 3): a span as one straight
+    /// line in its colour, what is seen of it from tens of kilometres; a
+    /// jumper, a yoke and what is on the wires not at all.
+    pub fn overview(&self, item: &WireItem) -> Option<([[f64; 3]; 2], [u8; 4], f32)> {
+        let ends = |p: &[[f64; 3]]| Some([*p.first()?, *p.last().filter(|_| p.len() > 1)?]);
+        match item {
+            WireItem::Span { case, shape, .. } => {
+                let section = &self.solved(*case)?.shapes.get(*shape as usize)?.section;
+                let color = self.section_color(section, self.styles.section(section).color);
+                Some((ends(self.points(item)?)?, color, 2.0))
+            }
+            WireItem::Faded { .. } => Some((ends(self.points(item)?)?, FADED, 1.0)),
+            WireItem::Made(p) if p.levels.1 >= 2 && !p.filled && !p.dot => {
+                Some((ends(&p.points)?, p.color, p.width))
+            }
+            _ => None,
+        }
+    }
+
+    /// What `item` is drawn with.
+    pub fn make(&self, out: &mut Vec<Prim>, item: &WireItem, detail: Detail) {
+        self.made(out, item, detail);
+    }
+
+    /// [`WireMaker::make`]; none: its solution is not there.
+    fn made(&self, out: &mut Vec<Prim>, item: &WireItem, detail: Detail) -> Option<()> {
+        match item {
+            WireItem::Made(p) => {
+                if p.near && detail.near() || !p.near && detail.at(p.levels.0, p.levels.1) {
+                    out.push(p.clone());
+                }
+            }
+            WireItem::Faded { .. } => {
+                if detail.at(0, 2) {
+                    let points = self.points(item)?;
+                    let mut p = Prim::new(middle(points), points.to_vec(), FADED, 1.0).at(0, 2);
+                    p.thinned = true;
+                    out.push(p);
+                }
+            }
+            WireItem::Yoke { case, yoke } => {
+                if detail.at(0, 0) {
+                    let y = self.solved(*case)?.bundles.yokes.get(*yoke as usize)?;
+                    let steel = self.tint.unwrap_or([205, 205, 210]);
+                    let mut ring = y.clone();
+                    if y.len() > 2 {
+                        ring.push(y[0]);
+                    }
+                    out.push(Prim::new(y[0], ring, rgba(steel, self.alpha), 2.0).at(0, 0));
+                }
+            }
+            WireItem::Span {
+                case,
+                shape,
+                span,
+                arrow,
+            } => {
+                let solved = self.solved(*case)?;
+                let shape = solved.shapes.get(*shape as usize)?;
+                let points = &shape.spans.get(*span as usize)?.points;
+                let style = self.styles.section(&shape.section);
+                let color = self.section_color(&shape.section, style.color);
+                wire(
+                    out,
+                    points,
+                    || {
+                        // Bundles: each subconductor (one section, solved
+                        // and selected as one), ending on the yokes.
+                        match solved
+                            .bundles
+                            .spans
+                            .get(&(shape.section.clone(), *span as usize))
+                        {
+                            Some(l) => l.clone(),
+                            None => vec![points.clone()],
+                        }
+                    },
+                    color,
+                    &style.pattern,
+                    [1.5, 2.0],
+                    detail,
+                );
+                if self.arrows
+                    && *arrow
+                    && let Some(f) = self
+                        .styles
+                        .directions(self.line)
+                        .sections
+                        .get(&shape.section)
+                {
+                    chevron(out, points, *f, 6.0, color, detail);
+                }
+            }
+            WireItem::Jumper { case, jumper, def } => {
+                let solved = self.solved(*case)?;
+                let j = solved.jumpers.get(*jumper as usize)?;
+                let def = def.and_then(|k| self.line.jumpers.get(k as usize));
+                self.jumper(out, j, def, solved, detail);
+            }
+        }
+        Some(())
+    }
+
+    /// Jumper `j` (the line's `def`) and what is on it.
+    fn jumper(
+        &self,
+        out: &mut Vec<Prim>,
+        j: &ohl_line::jumper::JumperShape,
+        def: Option<&ohl_line::Jumper>,
+        solved: &crate::model::Solved,
+        detail: Detail,
+    ) {
+        let (tint, alpha) = (self.tint, self.alpha);
+        let style = self.styles.jumper(&j.jumper);
+        let faded = self
+            .scope
+            .as_ref()
+            .is_some_and(|s| !s.jumpers.contains(&j.jumper));
+        let color = self.fade(faded, tint.unwrap_or(style.color));
+        let lines = || jumper_wires(self.line, j, def, &solved.bundles);
+        wire(
+            out,
+            &j.points,
+            lines,
+            color,
+            &style.pattern,
+            [1.2, 1.5],
+            detail,
+        );
+        if self.arrows
+            && let Some(f) = self.styles.directions(self.line).jumpers.get(&j.jumper)
+        {
+            chevron(out, &j.points, *f, 1.5, color, detail);
+        }
+        if !detail.at(0, 1) {
             return;
         }
-        let at = middle(points);
+        // Its support clamps: a short bar along it.
+        let steel = tint.unwrap_or([205, 205, 210]);
+        // Its points and their objects (on a bundle, each subconductor's
+        // place there).
+        let subs_of = if j.point_positions.is_empty() {
+            Vec::new()
+        } else {
+            lines()
+        };
+        for (label, at) in &j.point_positions {
+            let object = def
+                .and_then(|d| d.points.iter().find(|p| &p.label == label))
+                .and_then(|p| p.object.as_ref());
+            let subs = if subs_of.len() >= 2 {
+                subs_of
+                    .iter()
+                    .map(|l| nearest_on_polyline(l, *at))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            draw_point(
+                out,
+                *at,
+                chord_direction(&j.points),
+                object,
+                &subs,
+                [
+                    tint.unwrap_or(SPAN_POINT_COLOR),
+                    steel,
+                    tint.unwrap_or(BALL_COLOR),
+                ],
+                alpha,
+            );
+        }
+        for (s, c) in j
+            .supports
+            .iter()
+            .zip(def.into_iter().flat_map(|d| d.supports()))
+        {
+            let h = c.clamp_length / 2.0;
+            let (m, d) = (s.clamp, s.direction);
+            let ends = vec![
+                [0, 1, 2].map(|k| m[k] - d[k] * h),
+                [0, 1, 2].map(|k| m[k] + d[k] * h),
+            ];
+            // Some decimetres long: close only (level 0).
+            out.push(Prim::new(m, ends, rgba(steel, alpha), 4.0).at(0, 0));
+        }
+    }
+
+    /// Section `id`, not solved in case `k`: dashed red where it was.
+    fn unsolved(&self, out: &mut Vec<Prim>, id: &str, k: usize) {
+        let Some(drawn) = self.model.unsolved_drawn(id, k) else {
+            return;
+        };
+        let col = rgba(UNSOLVED_COLOR, self.alpha);
+        for points in drawn.spans.iter().filter(|p| p.len() > 1) {
+            let at = middle(points);
+            // Its dashes longer farther ([`crate::lod::DASH_SCALE`]).
+            for level in 0..=2 {
+                let unit = DASH_UNIT * crate::lod::DASH_SCALE[level];
+                for d in crate::wire_style::dashes(points, &UNSOLVED_DASHES, unit) {
+                    let mut dash = Prim::new(at, d, col, 2.0).at(level, level);
+                    dash.thinned = level > 0;
+                    out.push(dash);
+                }
+            }
+        }
+    }
+
+    /// What is on the wires of section `shape`: its spread objects, span
+    /// points, bodies and spacers.
+    fn on_section(&self, out: &mut Vec<Prim>, shape: &ohl_line::solve::SectionShape) {
+        let (line, tint, alpha) = (self.line, self.tint, self.alpha);
+        // Marker balls and other bodies with a size, on the wire
+        // (the bundle's centre) where they hang.
+        // (Places by station as fractions, by distance from the
+        // span's plan length.)
+        let ball = tint.unwrap_or(BALL_COLOR);
+        let def = line
+            .section_by_id(&shape.section)
+            .map(|sec| line.section_with_fractions(sec));
+        let place = |span: usize, at: ohl_line::SpanPlace| {
+            let points = &shape.spans.get(span)?.points;
+            at_fraction(points, at.fraction_of(plan_length(points)))
+        };
+        // Spread objects: the stretch of wire they lie on.
+        let spread = tint.unwrap_or(BALL_COLOR);
+        for (_, stretch) in def.iter().flat_map(|sec| spreads_drawn(sec, shape)) {
+            out.push(Prim::new(stretch[0], stretch, rgba(spread, alpha), 5.0).at(0, 1));
+        }
+        // Span points (as solved, else where they are given): their
+        // bodies to size (a ball as big as the body), clamps in
+        // steel, bare points as dots.
+        let dot = tint.unwrap_or(SPAN_POINT_COLOR);
+        let steel = tint.unwrap_or([205, 205, 210]);
+        for p in def.iter().flat_map(|sec| &sec.span_points) {
+            let at = shape
+                .span_points
+                .iter()
+                .find(|(l, _)| *l == p.label)
+                .map(|(_, q)| *q)
+                .or_else(|| place(p.span, p.at));
+            let Some(at) = at else {
+                continue;
+            };
+            let points = shape.spans.get(p.span).map(|sp| sp.points.as_slice());
+            let along = points.map_or([1.0, 0.0], chord_direction);
+            // Its subconductors there (a clamp across a bundle joins
+            // them).
+            let subs = match (def.as_ref(), points) {
+                (Some(sec), Some(points)) => subconductors_at(sec, points, at),
+                _ => Vec::new(),
+            };
+            draw_point(
+                out,
+                at,
+                along,
+                p.object.as_ref(),
+                &subs,
+                [dot, steel, ball],
+                alpha,
+            );
+        }
+        // The spacers it holds, red beyond their compression limit.
+        for x in &shape.spacers {
+            let col = match tint {
+                Some(c) => c,
+                None if x.over => [230, 40, 40],
+                None => SPACER_COLOR,
+            };
+            out.push(Prim::new(x.ends[0], x.ends.to_vec(), rgba(col, alpha), 4.0).at(0, 1));
+        }
+    }
+}
+
+/// A wire along `points`, its subconductors `lines` (made when they are
+/// drawn), in `color` and the line code `code`; widths `w` of a
+/// subconductor and of a single wire.
+fn wire(
+    out: &mut Vec<Prim>,
+    points: &[[f64; 3]],
+    lines: impl Fn() -> Vec<Vec<[f64; 3]>>,
+    color: [u8; 4],
+    code: &[f64],
+    w: [f32; 2],
+    detail: Detail,
+) {
+    if points.len() < 2 {
+        return;
+    }
+    let at = middle(points);
+    if detail.at(0, 0) {
+        let lines = lines();
         let bundle = lines.len() > 1;
         for l in lines {
             for d in crate::wire_style::dashes(&l, code, DASH_UNIT) {
                 out.push(Prim::new(at, d, color, if bundle { w[0] } else { w[1] }).at(0, 0));
             }
         }
-        // Farther, one line per bundle, its line code's dashes longer
-        // ([`crate::lod::DASH_SCALE`]: dashes of a metre and a half are
-        // not seen kilometres away, thousands of them per span are drawn).
-        if code.is_empty() {
+    }
+    // Farther, one line per bundle, its line code's dashes longer
+    // ([`crate::lod::DASH_SCALE`]: dashes of a metre and a half are not
+    // seen kilometres away, thousands of them per span are drawn).
+    if code.is_empty() {
+        if detail.at(1, 2) {
             let mut centre = Prim::new(at, points.to_vec(), color, w[1]).at(1, 2);
             centre.thinned = true;
             out.push(centre);
-        } else {
-            for level in 1..=2 {
-                let unit = DASH_UNIT * crate::lod::DASH_SCALE[level];
-                for d in crate::wire_style::dashes(points, code, unit) {
-                    let mut centre = Prim::new(at, d, color, w[1]).at(level, level);
-                    centre.thinned = true;
-                    out.push(centre);
-                }
-            }
         }
-    };
-    let arrow =
-        |out: &mut Vec<Prim>, points: &[[f64; 3]], forward: bool, size: f64, color: [u8; 4]| {
-            if let Some(legs) =
-                crate::wire_style::chevron(points, forward, size, crate::wire_style::across)
-            {
-                for l in legs {
-                    out.push(Prim::new(l[1], l.to_vec(), color, 2.0).at(0, 1));
-                }
-            }
-        };
-    // Off the route worked on: faded.
-    let scope = model.scope();
-    let fade = |faded: bool, c: [u8; 4]| if faded { FADED } else { c };
-    // The case "Each section's own case (Sections table)" of the working
-    // line: its sections drawn from its one solve, which is not among the
-    // weather cases (2026-12-08: in 3D they were left out, nothing drawn
-    // for them; [`Model::solved`]).
-    let own = (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
-    // The sections not calculated because their routes are not worked on:
-    // faded, thin, from their stringing data (display only).
-    if shown && tint.is_none() && !model.hide_other_routes {
-        for drawn in model.not_calculated_shown(case).iter() {
-            for points in drawn.spans.iter().filter(|p| p.len() > 1) {
-                let mut p = Prim::new(middle(points), points.clone(), FADED, 1.0).at(0, 2);
-                p.thinned = true;
-                out.push(p);
-            }
+        return;
+    }
+    for level in 1..=2 {
+        if !detail.at(level, level) {
+            continue;
+        }
+        let unit = DASH_UNIT * crate::lod::DASH_SCALE[level];
+        for d in crate::wire_style::dashes(points, code, unit) {
+            let mut centre = Prim::new(at, d, color, w[1]).at(level, level);
+            centre.thinned = true;
+            out.push(centre);
         }
     }
-    // Each case drawn as it is given (2026-12-15).
-    for (k, solved) in cases.iter().enumerate().chain(own) {
-        let this_case = shown == model.shown(case).contains(&k);
-        // Sections not solved in this case (the working line): dashed red
-        // where they were last solved (else another case's shape, else
-        // their chords).
-        if tint.is_none() {
-            for (id, _) in &solved.unsolved {
-                if shown != model.section_cases(id, case).contains(&k) {
-                    continue;
-                }
-                let Some(drawn) = model.unsolved_drawn(id, k) else {
-                    continue;
-                };
-                let col = rgba(UNSOLVED_COLOR, alpha);
-                for points in drawn.spans.iter().filter(|p| p.len() > 1) {
-                    let at = middle(points);
-                    // Its dashes longer farther ([`crate::lod::DASH_SCALE`]).
-                    for level in 0..=2 {
-                        let unit = DASH_UNIT * crate::lod::DASH_SCALE[level];
-                        for d in crate::wire_style::dashes(points, &UNSOLVED_DASHES, unit) {
-                            let mut dash = Prim::new(at, d, col, 2.0).at(level, level);
-                            dash.thinned = level > 0;
-                            out.push(dash);
-                        }
-                    }
-                }
-            }
-        }
-        for shape in &solved.shapes {
-            if shown != model.section_cases(&shape.section, case).contains(&k) {
-                continue;
-            }
-            // Only the sections of `line` (a project line shown: what
-            // differs from the line worked on).
-            if tint.is_some() && line.section_by_id(&shape.section).is_none() {
-                continue;
-            }
-            let style = styles.section(&shape.section);
-            let col = tint.unwrap_or(style.color);
-            let faded = scope
-                .as_ref()
-                .is_some_and(|s| !s.sections.contains(&shape.section));
-            if faded && model.hide_other_routes {
-                continue;
-            }
-            let forward = styles.directions.sections.get(&shape.section).copied();
-            for (n, span) in shape.spans.iter().enumerate() {
-                // Bundles: each subconductor (one section, solved and
-                // selected as one), ending on the yokes.
-                let lines = match solved.bundles.spans.get(&(shape.section.clone(), n)) {
-                    Some(l) => l.clone(),
-                    None => vec![span.points.clone()],
-                };
-                wire(
-                    out,
-                    &span.points,
-                    lines,
-                    fade(faded, rgba(col, alpha)),
-                    &style.pattern,
-                    [1.5, 2.0],
-                );
-                if arrows
-                    && this_case
-                    && let Some(f) = forward
-                {
-                    arrow(out, &span.points, f, 6.0, fade(faded, rgba(col, alpha)));
-                }
-            }
-            // Marker balls and other bodies with a size, on the wire
-            // (the bundle's centre) where they hang.
-            // (Places by station as fractions, by distance from the
-            // span's plan length.)
-            let ball = tint.unwrap_or(BALL_COLOR);
-            let def = line
-                .section_by_id(&shape.section)
-                .map(|sec| line.section_with_fractions(sec));
-            let place = |span: usize, at: ohl_line::SpanPlace| {
-                let points = &shape.spans.get(span)?.points;
-                at_fraction(points, at.fraction_of(plan_length(points)))
-            };
-            // Spread objects: the stretch of wire they lie on.
-            let spread = tint.unwrap_or(BALL_COLOR);
-            for (_, stretch) in def.iter().flat_map(|sec| spreads_drawn(sec, shape)) {
-                out.push(Prim::new(stretch[0], stretch, rgba(spread, alpha), 5.0).at(0, 1));
-            }
-            // Span points (as solved, else where they are given): their
-            // bodies to size (a ball as big as the body), clamps in
-            // steel, bare points as dots.
-            let dot = tint.unwrap_or(SPAN_POINT_COLOR);
-            let steel = tint.unwrap_or([205, 205, 210]);
-            for p in def.iter().flat_map(|sec| &sec.span_points) {
-                let at = shape
-                    .span_points
-                    .iter()
-                    .find(|(l, _)| *l == p.label)
-                    .map(|(_, q)| *q)
-                    .or_else(|| place(p.span, p.at));
-                let Some(at) = at else {
-                    continue;
-                };
-                let points = shape.spans.get(p.span).map(|sp| sp.points.as_slice());
-                let along = points.map_or([1.0, 0.0], chord_direction);
-                // Its subconductors there (a clamp across a bundle joins
-                // them).
-                let subs = match (def.as_ref(), points) {
-                    (Some(sec), Some(points)) => subconductors_at(sec, points, at),
-                    _ => Vec::new(),
-                };
-                draw_point(
-                    out,
-                    at,
-                    along,
-                    p.object.as_ref(),
-                    &subs,
-                    [dot, steel, ball],
-                    alpha,
-                );
-            }
-            // The spacers it holds, red beyond their compression limit.
-            for x in &shape.spacers {
-                let col = match tint {
-                    Some(c) => c,
-                    None if x.over => [230, 40, 40],
-                    None => SPACER_COLOR,
-                };
-                out.push(Prim::new(x.ends[0], x.ends.to_vec(), rgba(col, alpha), 4.0).at(0, 1));
-            }
-        }
-        for j in solved
-            .jumpers
-            .iter()
-            .filter(|_| this_case)
-            .filter(|j| tint.is_none() || line.jumper_by_id(&j.jumper).is_some())
-        {
-            let (_, lines) = jumper_lines(line, j, &solved.bundles);
-            let style = styles.jumper(&j.jumper);
-            let col = tint.unwrap_or(style.color);
-            let faded = scope
-                .as_ref()
-                .is_some_and(|s| !s.jumpers.contains(&j.jumper));
-            if faded && model.hide_other_routes {
-                continue;
-            }
-            wire(
-                out,
-                &j.points,
-                lines,
-                fade(faded, rgba(col, alpha)),
-                &style.pattern,
-                [1.2, 1.5],
-            );
-            if arrows && let Some(f) = styles.directions.jumpers.get(&j.jumper) {
-                arrow(out, &j.points, *f, 1.5, fade(faded, rgba(col, alpha)));
-            }
-            // Its support clamps: a short bar along it.
-            let steel = tint.unwrap_or([205, 205, 210]);
-            let def = line.jumper_by_id(&j.jumper);
-            // Its points and their objects (on a bundle, each
-            // subconductor's place there).
-            let subs_of = jumper_lines(line, j, &solved.bundles).1;
-            for (label, at) in &j.point_positions {
-                let object = def
-                    .and_then(|d| d.points.iter().find(|p| &p.label == label))
-                    .and_then(|p| p.object.as_ref());
-                let subs = if subs_of.len() >= 2 {
-                    subs_of
-                        .iter()
-                        .map(|l| nearest_on_polyline(l, *at))
-                        .collect()
-                } else {
-                    Vec::new()
-                };
-                draw_point(
-                    out,
-                    *at,
-                    chord_direction(&j.points),
-                    object,
-                    &subs,
-                    [
-                        tint.unwrap_or(SPAN_POINT_COLOR),
-                        steel,
-                        tint.unwrap_or(BALL_COLOR),
-                    ],
-                    alpha,
-                );
-            }
-            for (s, c) in j
-                .supports
-                .iter()
-                .zip(def.into_iter().flat_map(|d| d.supports()))
-            {
-                let h = c.clamp_length / 2.0;
-                let (m, d) = (s.clamp, s.direction);
-                let ends = vec![
-                    [0, 1, 2].map(|k| m[k] - d[k] * h),
-                    [0, 1, 2].map(|k| m[k] + d[k] * h),
-                ];
-                // Some decimetres long: close only (level 0).
-                out.push(Prim::new(m, ends, rgba(steel, alpha), 4.0).at(0, 0));
-            }
-        }
-        // Yokes at the clamps (a bar, a triangle, a polygon), with their
-        // section, in its cases.
-        let steel = tint.unwrap_or([205, 205, 210]);
-        for y in solved
-            .bundles
-            .yokes
-            .iter()
-            .zip(&solved.bundles.yoke_sections)
-            .filter(|(_, sec)| shown == model.section_cases(sec, case).contains(&k))
-            .filter(|(_, sec)| tint.is_none() || line.section_by_id(sec).is_some())
-            .map(|(y, _)| y)
-        {
-            let mut ring = y.clone();
-            if y.len() > 2 {
-                ring.push(y[0]);
-            }
-            out.push(Prim::new(y[0], ring, rgba(steel, alpha), 2.0).at(0, 0));
+}
+
+/// The arrow of a wire's direction at its middle.
+fn chevron(
+    out: &mut Vec<Prim>,
+    points: &[[f64; 3]],
+    forward: bool,
+    size: f64,
+    color: [u8; 4],
+    detail: Detail,
+) {
+    if !detail.at(0, 1) {
+        return;
+    }
+    if let Some(legs) = crate::wire_style::chevron(points, forward, size, crate::wire_style::across)
+    {
+        for l in legs {
+            out.push(Prim::new(l[1], l.to_vec(), color, 2.0).at(0, 1));
         }
     }
 }
@@ -1800,10 +2491,16 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
             }
         }
         Layer::Alignment => {
-            for r in line.alignment_views() {
-                // Draped on the ground, sampled every 5 m.
+            for r in model.alignment_views().iter() {
+                // Draped on the ground, sampled every 5 m (a straight line
+                // where there is none).
                 let c = r.centreline(line);
                 let mut pts: Vec<[f64; 3]> = Vec::new();
+                if model.ground.is_none() {
+                    pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
+                    s.polyline(&pts, [90, 200, 220, 200], 1.5);
+                    continue;
+                }
                 for w in c.windows(2) {
                     let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
                     let n = ((len / 5.0).ceil() as usize).max(1);

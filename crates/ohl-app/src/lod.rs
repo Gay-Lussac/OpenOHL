@@ -28,6 +28,13 @@ pub const DASH_SCALE: [f64; 3] = [1.0, 4.0, 16.0];
 /// drawn at level 0 only).
 pub const BODY_DOT_PX: f32 = 4.0;
 
+/// The network's layers (structures, wires, other cases, project lines)
+/// are drawn as an overview, level 3, from here on, m: a span as one
+/// straight line in its section's colour and a structure as its mast line,
+/// nothing else. A pixel of a 1000 px high view is ~17 m there: the sag of
+/// a span and the spacing of a circuit's wires are under one or two.
+pub const OVERVIEW_FROM: f64 = 20_000.0;
+
 /// The layers drawn in chunks with levels of detail.
 pub const CHUNKED: [Layer; 8] = [
     Layer::Ground,
@@ -106,6 +113,19 @@ impl DetailKind {
     }
 }
 
+/// The network's layers are drawn up to here by default, m: a country
+/// seen whole.
+pub const NETWORK_SEEN: f64 = 2_000_000.0;
+
+/// Whether `layer` is one of the network's: drawn in tiles as large as
+/// their level is coarse, with an overview ([`OVERVIEW_FROM`]).
+pub fn of_the_network(layer: Layer) -> bool {
+    matches!(
+        layer,
+        Layer::Structures | Layer::Wires | Layer::OtherCases | Layer::OtherLines
+    )
+}
+
 /// One row of the table.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LodRow {
@@ -126,20 +146,29 @@ impl LodRow {
         }
     }
 
-    /// The defaults of a layer: whole lines of tens of kilometres stay in
-    /// view, the detail falls with the distance.
+    /// The rule of a layer of the network: the overview from
+    /// [`OVERVIEW_FROM`], never before level 2.
+    pub fn net_rule(&self) -> ohl_render::pyramid::Rule {
+        ohl_render::pyramid::Rule {
+            render_distance: self.render_distance,
+            from: [self.from[0], self.from[1], self.from[1].max(OVERVIEW_FROM)],
+        }
+    }
+
+    /// The defaults of a layer: a whole country's network stays in view,
+    /// the detail falls with the distance.
     pub fn default_for(layer: Layer) -> Self {
         let (render_distance, from, detail) = match layer {
             Layer::Ground | Layer::Surfaces => (30_000.0, [1_500.0, 5_000.0], [8.0, 32.0]),
             Layer::Points => (3_000.0, [500.0, 1_500.0], [25.0, 5.0]),
-            Layer::Structures => (50_000.0, [2_000.0, 8_000.0], [0.0, 0.0]),
+            Layer::Structures => (NETWORK_SEEN, [2_000.0, 8_000.0], [0.0, 0.0]),
             // About a pixel's error where each level begins (a pixel of a
             // 1000 px high view is ~0.8 m a kilometre away): a drawing's
             // small details (boundary marks, text drawn as lines) are
             // most of its vertices and under a pixel from a few hundred
             // metres (docs/development/performance.md, "DXF drawings").
             Layer::Drawings => (10_000.0, [300.0, 2_000.0], [0.2, 1.5]),
-            _ => (50_000.0, [1_500.0, 6_000.0], [16.0, 5.0]),
+            _ => (NETWORK_SEEN, [1_500.0, 6_000.0], [16.0, 5.0]),
         };
         Self {
             render_distance,
@@ -157,6 +186,18 @@ impl LodRow {
                 render_distance: 10_000.0,
                 from: [1_000.0, 4_000.0],
                 detail: [0.5, 2.0],
+            }],
+            // Before 2026-12-17: not drawn beyond 50 km (a country's
+            // network fitted in the view was empty).
+            Layer::Structures => &[LodRow {
+                render_distance: 50_000.0,
+                from: [2_000.0, 8_000.0],
+                detail: [0.0, 0.0],
+            }],
+            Layer::Wires | Layer::OtherCases | Layer::OtherLines => &[LodRow {
+                render_distance: 50_000.0,
+                from: [1_500.0, 6_000.0],
+                detail: [16.0, 5.0],
             }],
             _ => &[],
         };
@@ -424,7 +465,10 @@ impl LodSettings {
             egui::RichText::new(
                 "Display only: calculations, checks and picking always use the full model. \
                  The 3D view is drawn in 256 m chunks; each chunk at the level its distance \
-                 from the eye gives, nothing beyond the render distance.",
+                 from the eye gives, nothing beyond the render distance. Structures and wires \
+                 from 20 km (or level 2, where that begins farther): an overview, each span \
+                 one straight line in its colour, each structure its shaft line, line codes \
+                 and what is on the wires left out.",
             )
             .small()
             .weak(),
@@ -440,7 +484,7 @@ impl LodSettings {
                     "level 2 from m",
                     "level 1 keeps",
                     "level 2 keeps",
-                    "drawn (levels 0 / 1 / 2)",
+                    "drawn (levels 0 / 1 / 2 / overview)",
                 ] {
                     ui.label(egui::RichText::new(h).strong());
                 }
@@ -489,10 +533,15 @@ impl LodSettings {
                             s.points as f64 / 1e6
                         )),
                         (_, _, Some(s)) => ui.label(format!(
-                            "{} / {} / {} of {} chunks{}",
+                            "{} / {} / {}{} of {} chunks{}",
                             s.drawn[0],
                             s.drawn[1],
                             s.drawn[2],
+                            if of_the_network(layer) {
+                                format!(" / {}", s.drawn[3])
+                            } else {
+                                String::new()
+                            },
                             s.chunks,
                             if s.pending > 0 {
                                 format!(", {} loading", s.pending)

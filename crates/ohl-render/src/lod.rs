@@ -144,8 +144,9 @@ pub struct Wanted<K> {
 pub struct PlanStats {
     /// Chunks of the layer.
     pub chunks: usize,
-    /// Chunks drawn at each level.
-    pub drawn: [usize; LODS],
+    /// Chunks drawn at each level (3, the overview, only in a
+    /// [`crate::pyramid::Pyramid`]).
+    pub drawn: [usize; crate::pyramid::DETAILS],
     /// Chunks in view whose level is not built yet.
     pub pending: usize,
 }
@@ -393,10 +394,10 @@ mod tests {
         set.insert(&0, 2, scene());
         let wanted = set.plan(&f, &rule);
         assert_eq!(wanted[0].level, 1);
-        assert_eq!(set.stats.drawn, [0, 0, 1]);
+        assert_eq!(set.stats.drawn, [0, 0, 1, 0]);
         set.insert(&0, 1, scene());
         assert!(set.plan(&f, &rule).is_empty());
-        assert_eq!(set.stats.drawn, [0, 1, 0]);
+        assert_eq!(set.stats.drawn, [0, 1, 0, 0]);
         assert_eq!(set.built(), 2);
         // The camera 5 km away: beyond 1.5 × 2 km, streamed out.
         let mut far = camera();

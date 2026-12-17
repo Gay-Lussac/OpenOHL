@@ -176,10 +176,8 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     let routes: &[String] = routes_of.structures.get(&id).map_or(&[], Vec::as_slice);
     // Attachment points whose joint is gone (or unlinked): drawn red,
     // their loads left out of the structure check (said) until linked.
-    let lost: Vec<String> = crate::link_tool::unlinked_points(line)
-        .into_iter()
-        .filter(|(st, _, _)| *st == id)
-        .map(|(_, l, _)| l)
+    let lost: Vec<String> = crate::link_tool::unlinked_of(s)
+        .map(|p| p.label.clone())
         .collect();
     if !lost.is_empty() {
         ui.colored_label(
@@ -388,32 +386,26 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     });
     ui.separator();
     ui.label(egui::RichText::new("Spans at this structure").strong());
-    for sec in &line.sections {
-        for (k, w) in sec.points.windows(2).enumerate() {
-            if w[0].structure == id || w[1].structure == id {
-                let text = format!(
-                    "{} span {} ({} {}): {} ➡ {}",
-                    sec.id,
-                    k + 1,
-                    sec.circuit_name,
-                    sec.phase_label,
-                    w[0].structure,
-                    w[1].structure
-                );
-                if ui.link(text).clicked() {
-                    cx.next = Some(Selection::Span {
-                        section: sec.id.clone(),
-                        span: k,
-                    });
-                }
-            }
+    let at = model.panel_facts().wires_at(line, &id);
+    for &(i, k) in &at.spans {
+        let sec = &line.sections[i];
+        let text = format!(
+            "{} span {} ({} {}): {} ➡ {}",
+            sec.id,
+            k + 1,
+            sec.circuit_name,
+            sec.phase_label,
+            sec.points[k].structure,
+            sec.points[k + 1].structure
+        );
+        if ui.link(text).clicked() {
+            cx.next = Some(Selection::Span {
+                section: sec.id.clone(),
+                span: k,
+            });
         }
     }
-    let jumpers: Vec<&ohl_line::Jumper> = line
-        .jumpers
-        .iter()
-        .filter(|jp| jp.points().any(|p| p.structure == id))
-        .collect();
+    let jumpers: Vec<&ohl_line::Jumper> = at.jumpers.iter().map(|&k| &line.jumpers[k]).collect();
     if !jumpers.is_empty() {
         ui.separator();
         ui.label(egui::RichText::new("Jumpers at this structure").strong());
@@ -1576,8 +1568,9 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
             }
         }
     });
-    let phases = line.section_phases().unwrap_or_default();
-    let system = phases
+    let facts = model.panel_facts();
+    let system = facts
+        .phases(line)
         .get(&section)
         .copied()
         .flatten()
@@ -1603,7 +1596,8 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
             // C3's question 24: as its route's library set reads it.
             (
                 "wire type",
-                line.section_wire(&sec.id)
+                facts
+                    .section_wire(line, &sec.id)
                     .unwrap_or_else(|| sec.cable.clone()),
             ),
             (
@@ -1639,8 +1633,8 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
     );
     // Its wire's bimetallic model (roadmap O22 item 1), as its route's
     // library set reads the wire.
-    let wire = line
-        .section_wire(&sec.id)
+    let wire = facts
+        .section_wire(line, &sec.id)
         .unwrap_or_else(|| sec.cable.clone());
     if crate::wire_models::model_of(model, &wire).is_some() {
         ui.horizontal(|ui| {

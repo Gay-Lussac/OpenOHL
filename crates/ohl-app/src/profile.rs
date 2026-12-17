@@ -90,6 +90,12 @@ pub struct ProfileView {
     marks_along: MarksAlong,
     /// Counted up when the drawing (its centreline) is made again.
     drawing_serial: u64,
+    /// How long making the drawing took the last time.
+    took: std::time::Duration,
+    /// The line has changed since the drawing while something is dragged:
+    /// made again once the drag rests for [`RESTED`], counted from the
+    /// first frame shown after its last step (none yet).
+    outdated: Option<Option<std::time::Instant>>,
     /// A box or lasso being drawn to select LiDAR points
     /// ([`crate::area`]).
     pub area: Option<crate::area::AreaDrag>,
@@ -185,6 +191,13 @@ type WiresKey = (ViewKey, Vec<Selection>, Option<u64>, bool);
 /// What the drawing was made for: the route (none: all), the weather
 /// case, the line width (the corridor's half width).
 type Key = (Show, usize, u64);
+
+/// A drawing made in this time is made at every step of a drag.
+const QUICK: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// A drag rests after this time without a step: a profile that takes
+/// longer is made again then.
+const RESTED: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// What the profile shows.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -605,8 +618,21 @@ impl ProfileView {
         self.range = Some(range);
     }
 
+    /// The line changed by a step of a drag: the drawing is made again at
+    /// once where that is quick; else once the drag rests, so that the
+    /// other views follow the pointer (2026-12-17: over a second a step on
+    /// a country network).
+    pub fn dragged(&mut self) {
+        if self.drawing.is_some() && self.took > QUICK {
+            self.outdated = Some(None);
+        } else {
+            self.invalidate();
+        }
+    }
+
     /// Forgets the drawing (after the model or case changed).
     pub fn invalidate(&mut self) {
+        self.outdated = None;
         self.drawing = None;
         self.extent = None;
         self.back = None;
@@ -792,7 +818,16 @@ impl ProfileView {
         depth: f64,
     ) -> Option<()> {
         let key = (show.clone(), case, depth.to_bits());
+        if let Some(at) = &mut self.outdated {
+            let at = at.get_or_insert_with(std::time::Instant::now);
+            match RESTED.checked_sub(at.elapsed()) {
+                Some(left) if !left.is_zero() => ui.ctx().request_repaint_after(left),
+                _ => self.invalidate(),
+            }
+        }
         if self.drawing.as_ref().is_none_or(|(k, _)| *k != key) {
+            self.outdated = None;
+            let started = std::time::Instant::now();
             let solved = model.cases.get(case);
             let shapes = model.shapes_shown_ref(case);
             let options = ohl_drawing::Options {
@@ -869,6 +904,7 @@ impl ProfileView {
             self.not_calculated = not_calculated_along(model, case, &built.drawing);
             self.drawing = Some((key, built));
             self.drawing_serial += 1;
+            self.took = started.elapsed();
             self.extent = None;
             self.back = None;
             self.wires = None;
@@ -1493,14 +1529,15 @@ impl ProfileView {
                 let selected = traced
                     .as_ref()
                     .is_some_and(|s| crate::selection::is_selected(selection, model, s));
+                let directions = arrows.then(|| styles.directions(&model.line));
                 let (style, forward) = match &traced {
                     Some(Selection::Span { section, .. }) => (
                         Some(styles.section(section)),
-                        styles.directions.sections.get(section).copied(),
+                        directions.and_then(|d| d.sections.get(section).copied()),
                     ),
                     Some(Selection::Jumper(id)) => (
                         Some(styles.jumper(id)),
-                        styles.directions.jumpers.get(id).copied(),
+                        directions.and_then(|d| d.jumpers.get(id).copied()),
                     ),
                     _ => (None, None),
                 };

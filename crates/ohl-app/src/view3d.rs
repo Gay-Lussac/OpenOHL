@@ -15,7 +15,8 @@ use eframe::egui;
 use eframe::egui_wgpu;
 use ohl_core::grid::Tile;
 use ohl_pointcloud::octree::NodeCache;
-use ohl_render::lod::{ChunkSet, Frustum};
+use ohl_render::lod::{ChunkSet, Frustum, PlanStats, Wanted};
+use ohl_render::pyramid::Pyramid;
 use ohl_render::{Camera, Clip, GpuScene, Renderer};
 
 use crate::controls::{Controls, Drag};
@@ -150,6 +151,9 @@ pub struct View3d {
     /// Images drawn so far (tests: none while nothing changes).
     #[cfg(test)]
     pub images_drawn: usize,
+    /// The network's layers changed while they were not shown: made again
+    /// when they are.
+    unseen: HashSet<Layer>,
     /// Changes of what is on the GPU (layers rebuilt, chunks built, the
     /// point cloud's settings): part of [`View3d::image_key`].
     generation: u64,
@@ -263,6 +267,7 @@ impl Dirty {
     }
 
     /// Whether nothing is marked.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.set.is_empty()
     }
@@ -297,9 +302,96 @@ pub fn clipped_projector(
 }
 
 /// A layer drawn in chunks.
+/// A layer's chunks at their levels: of one size, or the network's tiles
+/// as large as their level is coarse.
+enum Tiles {
+    Chunks(ChunkSet<Tile>),
+    Net(Pyramid<Tile>),
+}
+
+impl Tiles {
+    /// Empty ones for `index`.
+    fn of(index: &crate::chunks::ChunkIndex) -> Self {
+        let mut tiles = match index.cells() {
+            Some(_) => Tiles::Net(Pyramid::default()),
+            None => Tiles::Chunks(ChunkSet::default()),
+        };
+        tiles.reset(index);
+        tiles
+    }
+
+    /// The tiles of `index`: of the network's, those drawn now stay until
+    /// they are built again.
+    fn reset(&mut self, index: &crate::chunks::ChunkIndex) {
+        match self {
+            Tiles::Chunks(c) => c.reset(index.keys()),
+            Tiles::Net(p) => p.reset(index.cells().unwrap_or_default()),
+        }
+    }
+
+    fn plan(&mut self, frustum: &Frustum, row: &crate::lod::LodRow) -> Vec<Wanted<Tile>> {
+        match self {
+            Tiles::Chunks(c) => c.plan(frustum, &row.rule()),
+            Tiles::Net(p) => p.plan(frustum, &row.net_rule()),
+        }
+    }
+
+    fn insert(&mut self, key: &Tile, level: usize, scene: GpuScene) {
+        match self {
+            Tiles::Chunks(c) => c.insert(key, level, scene),
+            Tiles::Net(p) => p.insert(key, scene),
+        }
+    }
+
+    fn stats(&self) -> PlanStats {
+        match self {
+            Tiles::Chunks(c) => c.stats,
+            Tiles::Net(p) => p.stats,
+        }
+    }
+
+    /// Nothing drawn (the layer is off).
+    fn unseen(&mut self) {
+        match self {
+            Tiles::Chunks(c) => c.stats = PlanStats::default(),
+            Tiles::Net(p) => p.stats = PlanStats::default(),
+        }
+    }
+
+    fn drawn(&self) -> Box<dyn Iterator<Item = &GpuScene> + '_> {
+        match self {
+            Tiles::Chunks(c) => Box::new(c.drawn()),
+            Tiles::Net(p) => Box::new(p.drawn()),
+        }
+    }
+
+    fn shown(&self) -> Box<dyn Iterator<Item = (&Tile, usize)> + '_> {
+        match self {
+            Tiles::Chunks(c) => Box::new(c.shown()),
+            Tiles::Net(p) => Box::new(p.shown()),
+        }
+    }
+
+    /// Segments, points and triangles on the GPU (benchmark).
+    #[cfg(test)]
+    fn held(&self) -> [u64; 3] {
+        match self {
+            Tiles::Chunks(c) => c.held(),
+            Tiles::Net(p) => p.scenes().fold([0; 3], |n, g| {
+                let c = g.counts();
+                [
+                    n[0] + u64::from(c.0),
+                    n[1] + u64::from(c.1),
+                    n[2] + u64::from(c.2),
+                ]
+            }),
+        }
+    }
+}
+
 struct Chunked {
     index: Arc<crate::chunks::ChunkIndex>,
-    set: ChunkSet<Tile>,
+    set: Tiles,
     /// Its member and pole solids, by chunk, drawn within the solids
     /// distance ([`crate::lod::LodSettings::solids`]): level 0 only.
     near: ChunkSet<Tile>,
@@ -416,6 +508,20 @@ impl View3d {
         n
     }
 
+    /// The draw calls of the last frame's image, every layer shown
+    /// (benchmark).
+    #[cfg(test)]
+    pub fn draw_calls(&self, visible: &HashSet<Layer>) -> usize {
+        Layer::ALL
+            .iter()
+            .filter(|l| visible.contains(l))
+            .map(|l| match self.chunks.get(l) {
+                Some(c) => c.drawn().map(GpuScene::buffers).sum(),
+                None => self.gpu.get(l).map_or(0, GpuScene::buffers),
+            })
+            .sum()
+    }
+
     /// Segments, points and triangles the chunked layers hold on the GPU,
     /// every level built (benchmark).
     #[cfg(test)]
@@ -436,7 +542,7 @@ impl View3d {
     pub fn pending(&self) -> usize {
         self.chunks
             .values()
-            .map(|c| c.set.stats.pending + c.near.stats.pending)
+            .map(|c| c.set.stats().pending + c.near.stats.pending)
             .sum::<usize>()
             + self.points.as_ref().map_or(0, |p| p.octree.stats.pending)
             + self.height.stats.pending
@@ -539,7 +645,7 @@ impl View3d {
 
     /// What a chunked layer drew in the last frame.
     pub fn lod_stats(&self, layer: Layer) -> Option<ohl_render::lod::PlanStats> {
-        self.chunks.get(&layer).map(|c| c.set.stats)
+        self.chunks.get(&layer).map(|c| c.set.stats())
     }
 
     /// What the point cloud streamed by node did in the last frame.
@@ -1528,12 +1634,15 @@ impl View3d {
             log::info!("3D view: {total} LiDAR points in the area, found in {took:.1?}");
             self.area_picked = Some((points, total, took));
         }
+        // What is wholly behind the camera is not looked at by a pick.
+        let eye = *camera;
+        let sees = move |lo: [f64; 3], hi: [f64; 3]| eye.sees_of(size, lo, hi);
         // What a click of the tool button at `at` (view pixels) finds, and
         // the point it snapped to (view pixels).
         let use_point = |at: [f64; 2]| {
             let project = clipped_projector(camera, size, clip);
             let (target, _, snapped) =
-                selection::pick_shown_at(model, case, snaps, at, radius, &project, &lidar);
+                selection::pick_seen_at(model, case, snaps, at, radius, &project, &sees, &lidar);
             // In a cut's panel: only ground within its slab.
             let ground = camera
                 .ray(at, size)
@@ -1621,8 +1730,8 @@ impl View3d {
                     let snapped = hover_found.unwrap_or_else(|| {
                         let started = std::time::Instant::now();
                         let project = clipped_projector(camera, size, clip);
-                        let s = selection::pick_shown_at(
-                            model, case, snaps, at, radius, &project, &lidar,
+                        let s = selection::pick_seen_at(
+                            model, case, snaps, at, radius, &project, &sees, &lidar,
                         )
                         .2;
                         log::trace!("3D view: snap marker in {:.1?}", started.elapsed());
@@ -1637,8 +1746,8 @@ impl View3d {
             let cam = *camera;
             let project = clipped_projector(&cam, size, clip);
             let started = std::time::Instant::now();
-            let (picked, picked_case) =
-                selection::pick_shown(model, case, snaps, at, radius, &project, &lidar);
+            let (picked, picked_case, _) =
+                selection::pick_seen_at(model, case, snaps, at, radius, &project, &sees, &lidar);
             // Nothing there but a cut's outline: its panel comes forward.
             if picked == Selection::None {
                 self.picked_cut = Self::outline_at(&self.cut_outlines, at, radius, &project);
@@ -1724,10 +1833,22 @@ impl View3d {
         // Upload changed layers, render, show.
         let device = &rs.device;
         let rebuild = crate::perf::span("3d layers rebuilt");
-        if !self.dirty.is_empty() {
+        let mut dirty: HashSet<Layer> = self.dirty.drain().collect();
+        self.unseen.retain(|l| {
+            let shown = fr.visible.contains(l);
+            if shown {
+                dirty.insert(*l);
+            }
+            !shown
+        });
+        for layer in dirty {
+            // A layer of the network not shown: when it is.
+            if crate::lod::of_the_network(layer) && !fr.visible.contains(&layer) {
+                self.chunks.remove(&layer);
+                self.unseen.insert(layer);
+                continue;
+            }
             self.generation += 1;
-        }
-        for layer in self.dirty.drain() {
             if layer == Layer::Points
                 && let Some(spec) = &model.cloud
             {
@@ -1760,19 +1881,27 @@ impl View3d {
             if crate::lod::CHUNKED.contains(&layer) {
                 // Indexed now, built by chunk as the view needs them.
                 let index = Self::index(&self.indexes, model, layer, case);
-                let mut set = ChunkSet::default();
-                set.reset(index.keys());
                 let mut near = ChunkSet::default();
                 near.reset(index.near_keys());
-                self.chunks.insert(
-                    layer,
-                    Chunked {
-                        index,
-                        set,
-                        near,
-                        row: lod.row(layer),
-                    },
-                );
+                match self.chunks.get_mut(&layer) {
+                    // What is drawn stays until it is built again.
+                    Some(c) => {
+                        c.set.reset(&index);
+                        c.near = near;
+                        c.index = index;
+                    }
+                    None => {
+                        self.chunks.insert(
+                            layer,
+                            Chunked {
+                                set: Tiles::of(&index),
+                                index,
+                                near,
+                                row: lod.row(layer),
+                            },
+                        );
+                    }
+                }
                 continue;
             }
             let s = match layer {
@@ -1843,17 +1972,25 @@ impl View3d {
                 continue;
             };
             if !visible.contains(&layer) {
-                c.set.stats = Default::default();
+                c.set.unseen();
                 c.near.stats = Default::default();
                 continue;
+            }
+            if !c.index.current(model) {
+                // The solutions it refers to were made again without a
+                // word: made again too.
+                c.index = Arc::new(crate::chunks::ChunkIndex::new(model, layer, fr.case));
+                c.set.reset(&c.index);
+                c.near.reset(c.index.near_keys());
+                self.generation += 1;
             }
             let row = lod.row(layer);
             if row.detail != c.row.detail {
                 // Other details: the levels built go.
-                c.set.reset(c.index.keys());
+                c.set.reset(&c.index);
             }
             c.row = row;
-            for w in c.set.plan(&frustum, &row.rule()) {
+            for w in c.set.plan(&frustum, &row) {
                 wanted.push((layer, false, w));
             }
             // The solids by their own distance.
@@ -1896,8 +2033,8 @@ impl View3d {
         // What was built is drawn now; the rest in the next frames.
         for layer in &built {
             if let Some(c) = self.chunks.get_mut(layer) {
-                let rule = c.row.rule();
-                c.set.plan(&frustum, &rule);
+                let row = c.row;
+                c.set.plan(&frustum, &row);
                 c.near.plan(&frustum, &lod.solids_rule(*layer));
             }
         }

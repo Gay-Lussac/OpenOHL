@@ -1,0 +1,309 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Tests: the views on a country's network (2026-12-17). A pick among the
+//! runs near the pointer is the pick among all of them; the coarse
+//! drawings show the wires and structures the fine ones do, in plan and in
+//! 3D; a frame of a network seen whole draws little.
+
+use std::collections::BTreeSet;
+
+use super::*;
+use crate::scene::Layer;
+use crate::selection::{self, LidarShown, Snap, Snaps};
+
+/// A generated country of `pylons`, its first case solved.
+fn country(name: &str, pylons: usize) -> model::Model {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-{name}-{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("country.ohl");
+    std::fs::remove_file(&file).ok();
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons,
+        ..Default::default()
+    })
+    .expect("a country");
+    ohl_synth::project::write_project(&country, &file, "synth").expect("written");
+    let mut m = model::load(
+        model::Sources {
+            file,
+            library: Some(root().join("libraries/cables")),
+            point_budget: 0,
+            corridor: 60.0,
+            ..Default::default()
+        },
+        &|_| {},
+    )
+    .expect("the country");
+    m.shown_cases = vec![0];
+    m.ensure_solved(0);
+    m
+}
+
+/// The box of the line's structures.
+fn around(m: &model::Model) -> ohl_render::Bounds {
+    let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for s in &m.line.structures {
+        for i in 0..3 {
+            min[i] = min[i].min(s.position[i]);
+            max[i] = max[i].max(s.position[i] + 40.0);
+        }
+    }
+    ohl_render::Bounds { min, max }
+}
+
+/// The pick of a click and of the snap marker, among the places near the
+/// pointer: the same selection, case and point as looking at every run —
+/// the whole network, a valley of it and one pylon, the camera among the
+/// pylons so that half of them lie behind it, all routes and one route.
+#[test]
+fn a_pick_near_the_pointer_is_the_pick_among_all() {
+    let mut m = country("country-picks", 300);
+    let size = [1200.0, 800.0];
+    let all = around(&m);
+    let snaps = Snaps(
+        Snap::ALL
+            .into_iter()
+            .filter(|s| *s != Snap::LidarPoint)
+            .collect(),
+    );
+    let at = m.line.structures[m.line.structures.len() / 2].position;
+    let near = |r: f64| ohl_render::Bounds {
+        min: [at[0] - r, at[1] - r, at[2]],
+        max: [at[0] + r, at[1] + r, at[2] + 40.0],
+    };
+    let first = m.line.routes[0].id.clone();
+    let mut found = BTreeSet::new();
+    for routes in [vec![], vec![first]] {
+        m.set_work_routes(routes.into_iter().collect());
+        for bounds in [all, near(5_000.0), near(400.0), near(40.0)] {
+            let mut cam = ohl_render::Camera::fit(&bounds);
+            for turn in 0..3 {
+                cam.orbit(0.7 * f64::from(turn), 0.2 * f64::from(turn));
+                let project = cam.projector(size);
+                let sees = |lo, hi| cam.sees_of(size, lo, hi);
+                // All over the view, and beside structures and wires.
+                let all_over = (0..60).map(|k| {
+                    [
+                        size[0] * (0.05 + 0.9 * f64::from(k % 10) / 9.0),
+                        size[1] * (0.1 + 0.8 * f64::from(k / 10) / 5.0),
+                    ]
+                });
+                let points = m.line.structures.iter().step_by(5);
+                let beside = points.flat_map(|s| {
+                    let up = |h| [s.position[0], s.position[1], s.position[2] + h];
+                    [up(0.0), up(15.0)]
+                        .into_iter()
+                        .chain(s.points.first().map(|p| p.position))
+                });
+                let beside = beside
+                    .filter_map(|p| project(p).map(|(q, _)| [q[0] + 3.0, q[1] - 2.0]))
+                    .filter(|q| (0..2).all(|i| q[i] > 0.0 && q[i] < size[i]));
+                for at in all_over.chain(beside) {
+                    let pick = || {
+                        selection::pick_seen_at(
+                            &m,
+                            0,
+                            &snaps,
+                            at,
+                            14.0,
+                            &project,
+                            &sees,
+                            &LidarShown::Nothing,
+                        )
+                    };
+                    let a = pick();
+                    let b = crate::kept::with_searches(|| {
+                        selection::pick_shown_at(
+                            &m,
+                            0,
+                            &snaps,
+                            at,
+                            14.0,
+                            &project,
+                            &LidarShown::Nothing,
+                        )
+                    });
+                    assert_eq!(format!("{a:?}"), format!("{b:?}"), "{bounds:?} {at:?}");
+                    if a.0 != selection::Selection::None {
+                        found.insert(format!("{:?}", a.0));
+                    }
+                }
+            }
+        }
+    }
+    assert!(found.len() > 100, "{} things picked", found.len());
+}
+
+/// The plan from afar draws the wires it draws near, each in its colour
+/// and between its ends within half a pixel, fewer of them the farther;
+/// the 3D overview draws every span of the layer once, as each finer level
+/// does, and a mast line for every structure.
+#[test]
+fn coarse_and_fine_drawings_show_the_same_routes() {
+    let mut m = country("country-levels", 300);
+    let first = m.line.routes[0].id.clone();
+    let b = around(&m);
+    for routes in [vec![], vec![first]] {
+        m.set_work_routes(routes.into_iter().collect());
+        let styles = m.wire_styles(&m.line, m.section_display.coloring);
+        let mut net = crate::plan_net::PlanNet::default();
+        net.update(&m, 0, &styles, Some(1));
+        let spans: usize = m
+            .line
+            .sections
+            .iter()
+            .map(|s| s.points.len().saturating_sub(1))
+            .sum();
+        let mut last = usize::MAX;
+        for scale in [0.07, 0.02, 0.005, 0.001] {
+            let (wires, stretches) = net.from_afar_is_the_same(crate::plan_net::Window {
+                lo: [b.min[0] - 1e3, b.min[1] - 1e3],
+                hi: [b.max[0] + 1e3, b.max[1] + 1e3],
+                scale,
+            });
+            assert_eq!(wires, spans, "every span at {scale} px/m");
+            assert!(stretches <= last && stretches > 0, "{stretches} at {scale}");
+            last = stretches;
+        }
+        assert!(last < spans / 2, "{last} of {spans} at 1 px/km");
+
+        // In 3D: every tile of 256 m is in one tile of each level.
+        for layer in [Layer::Wires, Layer::Structures] {
+            let index = crate::chunks::ChunkIndex::new(&m, layer, 0);
+            let cells = index.cells().expect("a layer of the network");
+            let fine: BTreeSet<_> = cells
+                .iter()
+                .filter(|c| c.level == 0)
+                .map(|c| c.key)
+                .collect();
+            let mut held = fine.clone();
+            for level in 1..4 {
+                let under: Vec<_> = cells
+                    .iter()
+                    .filter(|c| c.level == level)
+                    .flat_map(|c| c.children.clone())
+                    .collect();
+                let set: BTreeSet<_> = under.iter().copied().collect();
+                assert_eq!(set.len(), under.len(), "{layer:?} {level}: a tile twice");
+                assert_eq!(set, held, "{layer:?} {level}: a tile left out");
+                held = cells
+                    .iter()
+                    .filter(|c| c.level == level)
+                    .map(|c| c.key)
+                    .collect();
+            }
+            let row = crate::lod::LodRow::default_for(layer);
+            let drawn: usize = held
+                .iter()
+                .map(|t| index.build(&m, layer, t, 3, &row).counts().0)
+                .sum();
+            if layer == Layer::Wires {
+                assert_eq!(drawn, spans, "the overview: every span once");
+            } else {
+                assert!(drawn >= m.line.structures.len(), "{drawn} structures");
+            }
+        }
+    }
+}
+
+/// A structure dragged on a route worked on: what is taken from the step
+/// before (the routes' objects, the alignments, the part solved, the
+/// sections drawn from their stringing data) is what the line as it is
+/// shown gives, and so are the wires solved; let go, the line is as it
+/// was.
+#[test]
+fn a_drag_shows_what_the_line_moved_gives() {
+    let mut m = country("country-drag", 300);
+    let route = m.line.routes[1].id.clone();
+    m.work_routes = [route.clone()].into();
+    let on = m.scope_kept().expect("a route worked on");
+    let id = {
+        let mut on: Vec<&String> = on.structures.iter().collect();
+        on.sort();
+        on[on.len() / 2].clone()
+    };
+    let part = m.worked_part();
+    let lib = m.library.clone();
+    let dirty: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
+    m.cases[0].update_on(&m.line, &lib, &dirty, part);
+    m.not_calculated();
+    m.alignment_views();
+    let at = m.line.structure(&id).unwrap().position;
+    for k in 1..4 {
+        m.preview_move(0, &id, [at[0] + f64::from(k), at[1] - 0.5, at[2]]);
+        let anew = model::RoutesOf::of(&m.line);
+        let kept = m.routes_of();
+        assert_eq!(kept.structures, anew.structures);
+        assert_eq!(kept.sections, anew.sections);
+        assert_eq!(kept.jumpers, anew.jumpers);
+        let index = ohl_line::index::LineIndex::of(&m.line);
+        let part = crate::worked_part::WorkedPart::of(
+            &m.line,
+            &index,
+            &anew.scope(&[route.clone()].into()),
+        )
+        .expect("a part");
+        assert!(*m.worked_part().expect("a part") == part, "step {k}");
+        assert_eq!(
+            *m.not_calculated(),
+            crate::worked_part::not_calculated(&m.line, &index, &m.library, &part.sections)
+        );
+        assert_eq!(
+            format!("{:?}", m.alignment_views()),
+            format!("{:?}", m.line.alignment_views())
+        );
+        // Solved as by the line where the structure stands now.
+        let mut whole = model::Solved::as_shown(&m.line, &m.library, m.cases[0].case.clone());
+        whole.shapes.retain(|s| part.sections.contains(&s.section));
+        let spans = |s: &[ohl_line::solve::SectionShape]| format!("{s:?}");
+        assert_eq!(spans(&m.cases[0].shapes), spans(&whole.shapes), "step {k}");
+    }
+    m.cancel_preview(0, &id);
+    assert_eq!(m.line.structure(&id).unwrap().position, at);
+    assert!(!m.previewing);
+}
+
+/// What Properties says of the object selected is what a search of the
+/// line finds.
+#[test]
+fn the_properties_facts_are_the_lines() {
+    let m = country("country-facts", 120);
+    let (line, facts) = (&m.line, m.panel_facts());
+    let routes = m.routes_of();
+    assert_eq!(routes.structures, line.structure_routes());
+    assert_eq!(
+        (routes.sections.clone(), routes.jumpers.clone()),
+        line.wire_routes()
+    );
+    assert_eq!(*facts.phases(line), line.section_phases().unwrap());
+    for s in &line.structures {
+        let at = facts.wires_at(line, &s.id);
+        let spans: Vec<(usize, usize)> = line
+            .sections
+            .iter()
+            .enumerate()
+            .flat_map(|(i, x)| {
+                x.points
+                    .windows(2)
+                    .enumerate()
+                    .filter(|(_, w)| w[0].structure == s.id || w[1].structure == s.id)
+                    .map(move |(k, _)| (i, k))
+            })
+            .collect();
+        let jumpers: Vec<usize> = line
+            .jumpers
+            .iter()
+            .enumerate()
+            .filter(|(_, j)| j.points().any(|p| p.structure == s.id))
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!((at.spans, at.jumpers), (spans, jumpers), "{}", s.id);
+    }
+    for s in &line.sections {
+        assert_eq!(facts.section_wire(line, &s.id), line.section_wire(&s.id));
+    }
+}

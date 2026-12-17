@@ -15,11 +15,15 @@
 //! - **Drawings** (DXF): level 0 every vertex and point; levels 1 and 2
 //!   the lines simplified to the row's tolerance (Douglas–Peucker), lines
 //!   and points smaller left out. Lines are cut where they cross tiles.
-//! - **Structures, wires, other cases, project lines**: the layers'
-//!   primitives ([`crate::scene::Prim`]) by anchor, each drawn at the
-//!   levels it belongs to; wires thinned at levels 1 and 2. The solids of
-//!   members and poles (`near`) are built apart, drawn within the solids
-//!   distance whatever the level.
+//! - **Structures, wires, other cases, project lines** (the network): the
+//!   layers' structures and wires **by reference** ([`Net`]), by anchor;
+//!   what they are drawn with at a level ([`crate::scene::Prim`]) is made
+//!   when a tile of it is built. Wires are thinned at levels 1 and 2 and
+//!   straight at level 3, the overview. Each level has tiles as large as
+//!   it is coarse ([`NET_TILES`], [`ohl_render::pyramid`]), so a whole
+//!   country is a few dozen tiles from afar. The solids of members and
+//!   poles (`near`) are built apart, drawn within the solids distance
+//!   whatever the level.
 //!
 //! An index is made when its layer changes (an edit, another weather
 //! case); chunks are built from it when the view needs them.
@@ -28,17 +32,23 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ohl_core::grid::{Grid, Tile};
+use ohl_render::pyramid::{Cell, DETAILS};
 use ohl_render::{Bounds, Scene};
 
 use crate::lod::{DetailKind, LodRow};
 use crate::model::Model;
-use crate::scene::{self, Layer, Prim};
+use crate::scene::{self, Detail, Layer, StructureMaker, Structures, WireItem, WireMaker, grow};
 
 /// What a chunk holds.
 #[derive(Debug)]
 enum Content {
-    /// Primitives.
-    Prims(Vec<Prim>),
+    /// Structures and wires: their places in the index's [`Net`];
+    /// whether one has solids.
+    Net {
+        structures: Vec<u32>,
+        wires: Vec<u32>,
+        near: bool,
+    },
     /// TIN triangles (indices into the index's mesh).
     Triangles(Vec<u32>),
     /// Triangles of other surfaces: (surface, triangle indices).
@@ -72,6 +82,44 @@ pub fn points_stride(level: usize, row: &LodRow) -> usize {
     }
 }
 
+/// The grid's level of the tiles of each level of detail of the network's
+/// layers: 256 m, 1 km, 8 km and, for the overview, 65 km.
+pub const NET_TILES: [i8; DETAILS] = [0, 2, 5, 8];
+
+/// What a layer of the network draws, by reference into the model: the
+/// index of a country's network is made in milliseconds and holds no
+/// geometry; what a tile draws is made when the tile is built.
+#[derive(Debug)]
+struct Net {
+    structures: Structures,
+    wires: Vec<WireItem>,
+    /// The weather case and whether the cases shown are drawn.
+    case: usize,
+    shown: bool,
+    /// What the references are into: the line's version, the solves'
+    /// serials, the routes worked on. Others: nothing is made from them
+    /// ([`ChunkIndex::current`]).
+    of: Solutions,
+    /// The tiles of the coarser levels, and those in each.
+    tiles: HashMap<Tile, (Bounds, Vec<Tile>)>,
+}
+
+/// What an index's references are into ([`Net::of`]).
+type Solutions = (u64, std::collections::BTreeSet<String>, Vec<(u64, usize)>);
+
+fn solutions(model: &Model) -> Solutions {
+    (
+        model.line_version,
+        model.work_routes.clone(),
+        model
+            .cases
+            .iter()
+            .chain([&model.own.solved])
+            .map(|c| (c.serial, c.shapes.len()))
+            .collect(),
+    )
+}
+
 /// A layer split into the tiles of the grid.
 #[derive(Debug)]
 pub struct ChunkIndex {
@@ -79,17 +127,15 @@ pub struct ChunkIndex {
     chunks: HashMap<Tile, (Bounds, Content)>,
     /// The TIN, for terrain chunks.
     mesh: Option<Arc<Mesh>>,
+    /// The network's layers: what is drawn.
+    net: Option<Net>,
 }
 
-fn grow(b: &mut Option<Bounds>, p: [f64; 3]) {
-    match b {
-        Some(b) => {
-            for (k, v) in p.into_iter().enumerate() {
-                b.min[k] = b.min[k].min(v);
-                b.max[k] = b.max[k].max(v);
-            }
-        }
-        None => *b = Some(Bounds { min: p, max: p }),
+/// Both boxes' bounds.
+fn union(a: &Bounds, b: &Bounds) -> Bounds {
+    Bounds {
+        min: [0, 1, 2].map(|k| a.min[k].min(b.min[k])),
+        max: [0, 1, 2].map(|k| a.max[k].max(b.max[k])),
     }
 }
 
@@ -281,20 +327,7 @@ impl ChunkIndex {
                     .map(|(k, (l, p))| (k, Content::Lines(l, p)))
                     .collect()
             }
-            _ => {
-                let mut by: HashMap<Tile, Vec<Prim>> = HashMap::new();
-                for p in scene::prims(model, layer, case) {
-                    let key = grid.tile_at(0, p.anchor);
-                    let bb = bounds.entry(key).or_default();
-                    for q in &p.points {
-                        grow(bb, *q);
-                    }
-                    by.entry(key).or_default().push(p);
-                }
-                by.into_iter()
-                    .map(|(k, v)| (k, Content::Prims(v)))
-                    .collect()
-            }
+            _ => return Self::net(model, layer, case, grid),
         };
         Self {
             grid,
@@ -303,6 +336,213 @@ impl ChunkIndex {
                 .filter_map(|(k, c)| Some((k, (bounds.remove(&k).flatten()?, c))))
                 .collect(),
             mesh,
+            net: None,
+        }
+    }
+
+    /// The index of a layer of the network.
+    ///
+    /// Expected cost: one pass over the sections, the structures and the
+    /// spans' points (their bounds).
+    fn net(model: &Model, layer: Layer, case: usize, grid: Grid) -> Self {
+        let shown = layer != Layer::OtherCases;
+        let mut structures = Structures::default();
+        let mut wires: Vec<WireItem> = Vec::new();
+        let mut by: HashMap<Tile, (Bounds, [Vec<u32>; 2], bool)> = HashMap::new();
+        let mut put = |at: [f64; 2], b: Bounds, kind: usize, k: usize, near: bool| {
+            let t = by
+                .entry(grid.tile_at(0, at))
+                .or_insert_with(|| (b, Default::default(), false));
+            t.0 = union(&t.0, &b);
+            t.1[kind].push(k as u32);
+            t.2 |= near;
+        };
+        match layer {
+            Layer::Structures => {
+                structures = Structures::new(model, &model.line, &model.cases, case, None);
+            }
+            // The other project lines: their lines are cut to what differs
+            // for the drawing only, so what they draw is made now.
+            Layer::OtherLines => {
+                wires = scene::prims(model, layer, case)
+                    .into_iter()
+                    .map(WireItem::Made)
+                    .collect();
+            }
+            _ => {}
+        }
+        let maker = WireMaker::new(model, &model.line, &model.cases, case, shown, None);
+        if matches!(layer, Layer::Wires | Layer::OtherCases) {
+            wires = maker.items(case, shown);
+        }
+        for (k, s) in structures.items.iter().enumerate() {
+            put(s.anchor, s.bounds, 0, k, s.near);
+        }
+        for (k, w) in wires.iter().enumerate() {
+            if let Some((at, b)) = maker.place(w) {
+                put(at, b, 1, k, matches!(w, WireItem::Made(p) if p.near));
+            }
+        }
+        drop(maker);
+        // The tiles of the coarser levels.
+        let mut tiles: HashMap<Tile, (Bounds, Vec<Tile>)> = HashMap::new();
+        let mut under: Vec<(Tile, Bounds)> = by.iter().map(|(t, c)| (*t, c.0)).collect();
+        under.sort_by_key(|t| t.0);
+        for up in NET_TILES.windows(2) {
+            let mut over: Vec<Tile> = Vec::new();
+            for (t, b) in &under {
+                let key = (up[0]..up[1]).fold(*t, |t, _| t.parent());
+                let e = tiles.entry(key).or_insert_with(|| {
+                    over.push(key);
+                    (*b, Vec::new())
+                });
+                e.0 = union(&e.0, b);
+                e.1.push(*t);
+            }
+            under = over.into_iter().map(|t| (t, tiles[&t].0)).collect();
+        }
+        Self {
+            grid,
+            chunks: by
+                .into_iter()
+                .map(|(t, (b, [structures, wires], near))| {
+                    (
+                        t,
+                        (
+                            b,
+                            Content::Net {
+                                structures,
+                                wires,
+                                near,
+                            },
+                        ),
+                    )
+                })
+                .collect(),
+            mesh: None,
+            net: Some(Net {
+                structures,
+                wires,
+                case,
+                shown,
+                of: solutions(model),
+                tiles,
+            }),
+        }
+    }
+
+    /// The tiles of a layer of the network with those in them
+    /// ([`ohl_render::pyramid`]); none: a layer in chunks of one size.
+    pub fn cells(&self) -> Option<Vec<Cell<Tile>>> {
+        let net = self.net.as_ref()?;
+        let level = |t: &Tile| NET_TILES.iter().position(|l| *l == t.level).unwrap_or(0);
+        Some(
+            self.chunks
+                .iter()
+                .map(|(t, (b, _))| Cell {
+                    key: *t,
+                    level: 0,
+                    bounds: *b,
+                    children: Vec::new(),
+                })
+                .chain(net.tiles.iter().map(|(t, (b, under))| Cell {
+                    key: *t,
+                    level: level(t),
+                    bounds: *b,
+                    children: under.clone(),
+                }))
+                .collect(),
+        )
+    }
+
+    /// Whether what it refers to is still what the model holds: else
+    /// nothing is built from it, it is made again.
+    pub fn current(&self, model: &Model) -> bool {
+        let Some(net) = &self.net else {
+            return true;
+        };
+        let (line, routes, solves) = &net.of;
+        *line == model.line_version
+            && *routes == model.work_routes
+            && solves.len() == model.cases.len() + 1
+            && solves
+                .iter()
+                .zip(model.cases.iter().chain([&model.own.solved]))
+                .all(|(s, c)| *s == (c.serial, c.shapes.len()))
+    }
+
+    /// The tiles of 256 m in tile `t`.
+    fn under(&self, t: &Tile, out: &mut Vec<Tile>) {
+        match self.net.as_ref().and_then(|n| n.tiles.get(t)) {
+            Some((_, under)) => under.iter().for_each(|u| self.under(u, out)),
+            None => out.push(*t),
+        }
+    }
+
+    /// Draws the structures and wires of tile `tile` (of any size) as
+    /// `detail` says: at level 3 the overview, else made at their level.
+    fn draw_net(
+        &self,
+        s: &mut Scene,
+        model: &Model,
+        layer: Layer,
+        tile: &Tile,
+        detail: Detail,
+        per_span: usize,
+    ) {
+        let Some(net) = &self.net else {
+            return;
+        };
+        if !self.current(model) {
+            return;
+        }
+        let mut tiles = Vec::new();
+        self.under(tile, &mut tiles);
+        let (line, cases) = (&model.line, &model.cases);
+        let structures = StructureMaker::new(model, line, cases, None, &net.structures);
+        let wires = WireMaker::new(model, line, cases, net.case, net.shown, None);
+        debug_assert!(layer != Layer::Structures || net.wires.is_empty());
+        let overview = detail == Detail::Level(DETAILS - 1);
+        let (made_at, level) = match detail {
+            Detail::Level(l) => {
+                let l = l.min(DETAILS - 2);
+                (Detail::Level(l), l)
+            }
+            d => (d, 0),
+        };
+        let mut prims = Vec::new();
+        for t in &tiles {
+            let Some((
+                _,
+                Content::Net {
+                    structures: st,
+                    wires: w,
+                    ..
+                },
+            )) = self.chunks.get(t)
+            else {
+                continue;
+            };
+            for k in st {
+                if let Some(item) = net.structures.items.get(*k as usize) {
+                    structures.make(&mut prims, item, made_at);
+                }
+            }
+            for k in w {
+                let Some(item) = net.wires.get(*k as usize) else {
+                    continue;
+                };
+                if overview {
+                    if let Some((ends, color, width)) = wires.overview(item) {
+                        s.polyline(&ends, color, width);
+                    }
+                } else {
+                    wires.make(&mut prims, item, made_at);
+                }
+            }
+            let near = detail == Detail::Near;
+            scene::draw_prims(s, prims.iter().filter(|p| p.near == near), level, per_span);
+            prims.clear();
         }
     }
 
@@ -311,6 +551,7 @@ impl ChunkIndex {
             grid,
             chunks: HashMap::new(),
             mesh: None,
+            net: None,
         }
     }
 
@@ -339,7 +580,7 @@ impl ChunkIndex {
     /// with a library profile, poles at levels 2 and 3), and their bounds.
     pub fn near_keys(&self) -> impl Iterator<Item = (Tile, Bounds)> + '_ {
         self.chunks.iter().filter_map(|(k, (b, c))| {
-            matches!(c, Content::Prims(p) if p.iter().any(|p| p.near)).then_some((*k, *b))
+            matches!(c, Content::Net { near: true, .. }).then_some((*k, *b))
         })
     }
 
@@ -347,9 +588,14 @@ impl ChunkIndex {
     /// ([`Prim::near`]), at their own level 0; empty for other layers.
     pub fn build_near(&self, model: &Model, tile: &Tile) -> Scene {
         let mut s = Scene::new(model.origin);
-        if let Some((_, Content::Prims(prims))) = self.chunks.get(tile) {
-            scene::draw_prims(&mut s, prims.iter().filter(|p| p.near), 0, usize::MAX);
-        }
+        self.draw_net(
+            &mut s,
+            model,
+            Layer::Structures,
+            tile,
+            Detail::Near,
+            usize::MAX,
+        );
         s
     }
 
@@ -363,20 +609,22 @@ impl ChunkIndex {
         row: &LodRow,
     ) -> Scene {
         let mut s = Scene::new(model.origin);
+        let detail = |level: usize| row.detail[level.clamp(1, 2) - 1];
+        if self.net.is_some() {
+            let per_span = if level == 0 {
+                usize::MAX
+            } else {
+                detail(level).round() as usize
+            };
+            // (Solids go by the solids distance: [`Self::build_near`].)
+            self.draw_net(&mut s, model, layer, tile, Detail::Level(level), per_span);
+            return s;
+        }
         let Some((_, content)) = self.chunks.get(tile) else {
             return s;
         };
-        let detail = |level: usize| row.detail[level.clamp(1, 2) - 1];
         match content {
-            Content::Prims(prims) => {
-                let per_span = if level == 0 {
-                    usize::MAX
-                } else {
-                    detail(level).round() as usize
-                };
-                // Solids go by the solids distance ([`Self::build_near`]).
-                scene::draw_prims(&mut s, prims.iter().filter(|p| !p.near), level, per_span);
-            }
+            Content::Net { .. } => {}
             Content::Lines(lines, points) => {
                 for (pts, c) in lines {
                     if level == 0 {

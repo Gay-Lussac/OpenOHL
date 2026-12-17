@@ -74,6 +74,18 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
         v
     }
 
+    /// The value kept for `from` kept for `to` from now on, as `change`
+    /// makes it; kept for another key, or nothing: left as it is. For a
+    /// change of the inputs whose effect on the value is known.
+    pub fn carry(&self, from: &K, to: K, change: impl FnOnce(V) -> V) {
+        let mut kept = self.lock();
+        if kept.as_ref().is_some_and(|(k, _)| k == from)
+            && let Some((_, v)) = kept.take()
+        {
+            *kept = Some((to, change(v)));
+        }
+    }
+
     /// Nothing kept any more: made again when next asked.
     pub fn forget(&self) {
         *self.lock() = None;
@@ -110,5 +122,17 @@ mod tests {
         kept.forget();
         assert_eq!(*ask((1, 1)), vec![1, 1]);
         assert_eq!(made, 4);
+    }
+
+    /// Carried to another key as changed; nothing done for another one.
+    #[test]
+    fn a_kept_value_is_carried_to_another_key() {
+        let kept: Kept<u64, u64> = Kept::default();
+        kept.carry(&1, 2, |v| v + 1);
+        assert_eq!(kept.get(1, || 10), 10);
+        kept.carry(&3, 4, |v| v + 1);
+        assert_eq!(kept.get(1, || 20), 10);
+        kept.carry(&1, 2, |v| v + 1);
+        assert_eq!(kept.get(2, || 20), 11);
     }
 }

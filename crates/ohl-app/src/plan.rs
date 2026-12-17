@@ -72,6 +72,8 @@ pub struct PlanView {
     backgrounds: crate::backgrounds::PlanCache,
     /// The wires' colours, line codes and directions.
     styles: crate::wire_style::StyleCache,
+    /// The wires and structures by where they are.
+    pub net: crate::plan_net::PlanNet,
     /// The sheet preview's sheets drawn in the last frame.
     pub sheets_drawn: usize,
     /// A measuring tool is held: what is under the cursor is found every
@@ -554,21 +556,13 @@ impl PlanView {
         self.paint_backgrounds(ui, &painter, &fr);
         let wires = crate::perf::span("plan wires");
         paint_alignments(&painter, &fr, selection);
-        // Off the routes worked on: faded (hidden: transparent, not drawn).
-        let scope = model.scope();
-        let faded = if model.hide_other_routes {
-            egui::Color32::TRANSPARENT
-        } else {
-            egui::Color32::from_rgba_unmultiplied(130, 134, 140, 70)
-        };
-        self.paint_sections(&painter, &fr, selection, &response, &scope, faded);
-        self.paint_jumpers(&painter, &fr, selection, &scope, faded);
+        self.paint_wires(&painter, &fr, selection, &response);
         paint_other_lines(&painter, &fr);
         drop(wires);
         let name_color = egui::Color32::from_gray(200);
         let (chosen, names) = paint_labels(&painter, &fr, selection, name_color);
         let _structures = crate::perf::span("plan structures and rest");
-        paint_structures(&painter, &fr, &chosen, &scope, faded);
+        paint_structures(&painter, &fr, &chosen, &self.net.off);
         for (at, galley) in names {
             painter.galley(at, galley, name_color);
         }
@@ -747,16 +741,15 @@ impl PlanView {
         }
     }
 
-    /// The sections' spans in their display cases, and those not solved
-    /// (dashed, a tooltip saying why).
-    fn paint_sections(
+    /// The sections' spans in their display cases (those off the routes
+    /// worked on faded), the jumpers of the case shown, and the sections
+    /// not solved (dashed, a tooltip saying why).
+    fn paint_wires(
         &mut self,
         painter: &egui::Painter,
         fr: &Frame<'_>,
         selection: &Selection,
         response: &egui::Response,
-        scope: &Option<crate::model::Scope>,
-        faded: egui::Color32,
     ) {
         let Frame {
             model,
@@ -767,81 +760,44 @@ impl PlanView {
             ..
         } = *fr;
         let to_screen = fr.to_screen();
-        let line = &model.line;
         let cull = Cull::new(rect, c, scale, 20.0);
-        // Each section in each of its display cases, coloured and
-        // coded as Project › Sections › Display options say.
-        // (Only what is in view; a far view's points crowded into a
-        // pixel drawn once.)
-        let shapes = model.shapes_shown_ref(case);
-        let display = &model.section_display;
-        let arrows = display.direction[crate::annotations::View::Plan as usize];
-        let styles = self.styles.get(model, line, display.coloring);
-        for shape in shapes {
-            let style = styles.section(&shape.section);
-            let forward = styles.directions.sections.get(&shape.section).copied();
-            for (k, span) in shape.spans.iter().enumerate() {
-                if !cull.sees(&span.points) {
-                    continue;
-                }
-                let selected = selection::all_selected(selection, model).any(|x| {
-                    matches!(x, Selection::Span { section, span: n }
-                        if *section == shape.section && *n == k)
-                });
-                let pts = on_screen(&span.points, to_screen);
-                let off = scope
-                    .as_ref()
-                    .is_some_and(|s| !s.sections.contains(&shape.section));
-                if off && !selected && faded == egui::Color32::TRANSPARENT {
-                    continue;
-                }
-                let (w, col) = if selected {
-                    (4.0, egui::Color32::WHITE)
-                } else if off {
-                    (1.0, faded)
-                } else {
-                    (1.5, color(style.color))
-                };
-                let arrow = forward.filter(|_| arrows);
-                styled_wire(
-                    painter,
-                    &pts,
-                    &style.pattern,
-                    arrow,
-                    egui::Stroke::new(w, col),
-                );
-            }
-        }
+        let chosen: Vec<Selection> = selection::all_selected(selection, model).cloned().collect();
+        // Coloured and coded as Project › Sections › Display options say.
+        let styles = self
+            .styles
+            .get(model, &model.line, model.section_display.coloring);
+        self.net.update(model, case, &styles, self.styles.key());
+        // (Only what is in view; from afar the wires on each other once.)
+        let window = crate::plan_net::Window {
+            lo: cull.lo,
+            hi: cull.hi,
+            scale,
+        };
+        self.net.paint(painter, model, &chosen, window, to_screen);
         // Sections not solved in a case they are drawn in: dashed red
         // where they were (last solved shape, another case's, or the
         // chords); a click picks the span, its properties say why.
         let [r, g, b] = crate::scene::UNSOLVED_COLOR;
         let hover = response.hover_pos();
         let mut why: Option<String> = None;
-        for (section, k_case, drawn) in model.unsolved_shown(case) {
+        for (section, k_case, drawn) in &self.net.unsolved {
             for (k, points) in drawn.spans.iter().enumerate() {
                 if !cull.sees(points) {
                     continue;
                 }
-                let selected = selection::all_selected(selection, model).any(|x| {
+                let selected = chosen.iter().any(|x| {
                     matches!(x, Selection::Span { section: s, span: n }
-                        if *s == section && *n == k)
+                        if s == section && *n == k)
                 });
                 let pts = on_screen(points, to_screen);
                 // Hovered: a tooltip says why it is not solved.
                 if let Some(h) = hover
                     && why.is_none()
-                    && pts.windows(2).any(|w| {
-                        ohl_core::geometry::distance_to_segment(
-                            [f64::from(h.x), f64::from(h.y)],
-                            [f64::from(w[0].x), f64::from(w[0].y)],
-                            [f64::from(w[1].x), f64::from(w[1].y)],
-                        ) <= 6.0
-                    })
+                    && crate::plan_net::near(&pts, h, 6.0)
                 {
                     why = Some(format!(
                         "{section} not solved in {}: {} — drawn dashed: {}",
-                        model.case_name(k_case),
+                        model.case_name(*k_case),
                         drawn.reason,
                         drawn.from
                     ));
@@ -860,107 +816,23 @@ impl PlanView {
                 );
             }
         }
-        // Those not calculated because their routes are not worked on:
-        // faded, from their stringing data (display only); a tooltip and
-        // their properties say so.
-        let hidden = faded == egui::Color32::TRANSPARENT;
-        for drawn in model.not_calculated_shown(case).iter() {
-            for (k, points) in drawn.spans.iter().enumerate() {
-                if !cull.sees(points) {
-                    continue;
-                }
-                let selected = selection::all_selected(selection, model).any(|x| {
-                    matches!(x, Selection::Span { section: s, span: n }
-                        if *s == drawn.section && *n == k)
-                });
-                if hidden && !selected {
-                    continue;
-                }
-                let pts = on_screen(points, to_screen);
-                if let Some(h) = hover
-                    && why.is_none()
-                    && pts.windows(2).any(|w| {
-                        ohl_core::geometry::distance_to_segment(
-                            [f64::from(h.x), f64::from(h.y)],
-                            [f64::from(w[0].x), f64::from(w[0].y)],
-                            [f64::from(w[1].x), f64::from(w[1].y)],
-                        ) <= 6.0
-                    })
-                {
-                    why = Some(drawn.words());
-                }
-                let stroke = if selected {
-                    egui::Stroke::new(4.0, egui::Color32::WHITE)
-                } else {
-                    egui::Stroke::new(1.0, faded)
-                };
-                styled_wire(painter, &pts, &[], None, stroke);
-            }
+        // Those not calculated because their routes are not worked on
+        // (drawn faded, from their stringing data, display only): a
+        // tooltip and their properties say so.
+        if let Some(h) = hover
+            && why.is_none()
+        {
+            let at = [
+                c[0] + f64::from(h.x - fr.mid.x) / scale,
+                c[1] - f64::from(h.y - fr.mid.y) / scale,
+            ];
+            why = self
+                .net
+                .faded_at(model, h, at, scale, 6.0, to_screen)
+                .map(|d| d.words());
         }
         if let Some(text) = why {
             response.clone().on_hover_text_at_pointer(text);
-        }
-    }
-
-    /// The jumpers of the cases drawn.
-    fn paint_jumpers(
-        &mut self,
-        painter: &egui::Painter,
-        fr: &Frame<'_>,
-        selection: &Selection,
-        scope: &Option<crate::model::Scope>,
-        faded: egui::Color32,
-    ) {
-        let Frame {
-            model,
-            case,
-            rect,
-            c,
-            scale,
-            ..
-        } = *fr;
-        let to_screen = fr.to_screen();
-        let line = &model.line;
-        let cull = Cull::new(rect, c, scale, 20.0);
-        let styles = self.styles.get(model, line, model.section_display.coloring);
-        for solved in model.cases.get(case).into_iter() {
-            for j in &solved.jumpers {
-                if !cull.sees(&j.points) {
-                    continue;
-                }
-                let selected = selection::all_selected(selection, model)
-                    .any(|x| matches!(x, Selection::Jumper(id) if *id == j.jumper));
-                let style = styles.jumper(&j.jumper);
-                let arrow = styles
-                    .directions
-                    .jumpers
-                    .get(&j.jumper)
-                    .copied()
-                    .filter(|_| {
-                        model.section_display.direction[crate::annotations::View::Plan as usize]
-                    });
-                let pts = on_screen(&j.points, to_screen);
-                let off = scope
-                    .as_ref()
-                    .is_some_and(|s| !s.jumpers.contains(&j.jumper));
-                if off && !selected && faded == egui::Color32::TRANSPARENT {
-                    continue;
-                }
-                let (w, col) = if selected {
-                    (4.0, egui::Color32::WHITE)
-                } else if off {
-                    (1.0, faded)
-                } else {
-                    (1.0, color(style.color))
-                };
-                styled_wire(
-                    painter,
-                    &pts,
-                    &style.pattern,
-                    arrow,
-                    egui::Stroke::new(w, col),
-                );
-            }
         }
     }
 
@@ -1271,12 +1143,22 @@ fn paint_alignments(painter: &egui::Painter, fr: &Frame<'_>, selection: &Selecti
             egui::Stroke::new(1.0, egui::Color32::from_rgb(90, 200, 220)),
         ));
     }
-    // Every alignment point (those on no alignment too).
+    // Every alignment point in view (those on no alignment too).
+    let chosen: Vec<&String> = selection::all_selected(selection, model)
+        .filter_map(|x| match x {
+            Selection::AlignmentPoint { id } => Some(id),
+            _ => None,
+        })
+        .collect();
+    let room = fr.rect.expand(10.0);
     for a in &line.alignment_points {
-        let selected = selection::all_selected(selection, model)
-            .any(|x| matches!(x, Selection::AlignmentPoint { id } if *id == a.id));
+        let at = to_screen(a.position);
+        if !room.contains(at) {
+            continue;
+        }
+        let selected = chosen.contains(&&a.id);
         painter.circle_filled(
-            to_screen(a.position),
+            at,
             if selected { 5.0 } else { 3.0 },
             if selected {
                 egui::Color32::WHITE
@@ -1388,7 +1270,10 @@ fn paint_labels(
         .collect();
     let is_selected = |s: &ohl_line::Structure| chosen.contains(&s.id);
     // The other routes hidden (Versions › Working on…): their names too.
-    let hidden = model.hide_other_routes.then(|| model.scope()).flatten();
+    let hidden = model
+        .hide_other_routes
+        .then(|| model.scope_kept())
+        .flatten();
     let shown = |s: &ohl_line::Structure| {
         is_selected(s) || hidden.as_ref().is_none_or(|x| x.structures.contains(&s.id))
     };
@@ -1398,7 +1283,11 @@ fn paint_labels(
             .filter(|s| !is_selected(s) && shown(s)),
     ) {
         let p = to_screen(s.position);
-        if !rect.expand(20.0).contains(p) {
+        // (Its corner where a name is written already: it would be left
+        // out, not laid out for it.)
+        if !rect.expand(20.0).contains(p)
+            || !is_selected(s) && !placer.free(p + egui::vec2(6.0, -6.0))
+        {
             continue;
         }
         let text = if with_description && !s.description.trim().is_empty() {
@@ -1444,27 +1333,19 @@ fn paint_labels(
 
 /// The structures: a dot each (white when selected, faded off the route
 /// worked on, coloured by usage).
-fn paint_structures(
-    painter: &egui::Painter,
-    fr: &Frame<'_>,
-    chosen: &[String],
-    scope: &Option<crate::model::Scope>,
-    faded: egui::Color32,
-) {
+fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], off: &[bool]) {
     let Frame { model, rect, .. } = *fr;
     let to_screen = fr.to_screen();
-    let line = &model.line;
-    let is_selected = |s: &ohl_line::Structure| chosen.contains(&s.id);
-    for s in &line.structures {
+    let room = rect.expand(20.0);
+    let faded = crate::plan_net::faded();
+    for (n, s) in model.line.structures.iter().enumerate() {
         let p = to_screen(s.position);
-        if !rect.expand(20.0).contains(p) {
+        if !room.contains(p) {
             continue;
         }
-        let selected = is_selected(s);
-        let off = scope
-            .as_ref()
-            .is_some_and(|x| !x.structures.contains(&s.id));
-        if off && !selected && faded == egui::Color32::TRANSPARENT {
+        let selected = chosen.contains(&s.id);
+        let off = off.get(n).copied().unwrap_or(false);
+        if off && !selected && model.hide_other_routes {
             continue;
         }
         painter.circle_filled(

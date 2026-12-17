@@ -1784,6 +1784,23 @@ impl Session {
         }
     }
 
+    /// [`Session::check_on_routes`] of what reversing log entry `seq` would
+    /// change (an undo, a redo).
+    pub fn check_reversal_on_routes(
+        &mut self,
+        user: &str,
+        seq: i64,
+        routes: &BTreeSet<String>,
+    ) -> Result<(), SessionError> {
+        let Some(entry) = self.conn.entry(seq)? else {
+            return Ok(());
+        };
+        match serde_json::from_str(&entry.5) {
+            Ok(inverse) => self.check_on_routes(user, &inverse, routes),
+            Err(_) => Ok(()),
+        }
+    }
+
     /// The routes to add to the working set `routes` for the rules of
     /// shared towers to let `user` make `command`: as few as do, of those
     /// the objects it changes are on or used by. Empty: they let it pass

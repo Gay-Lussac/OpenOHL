@@ -646,10 +646,18 @@ pub fn anchor(
 
 /// Writes notes on a view, leaving out those that would overlap one
 /// already written (parallel wires: the first one's note).
+///
+/// The places taken are found by squares of the screen (2026-12-17: a far
+/// view of a network has thousands of names, each compared with every one
+/// written).
 #[derive(Default)]
 pub struct Placer {
     taken: Vec<egui::Rect>,
+    squares: std::collections::HashMap<[i32; 2], Vec<u32>>,
 }
+
+/// The side of the squares of the screen of a [`Placer`], px.
+const SQUARE_PX: f32 = 64.0;
 
 impl Placer {
     /// Writes a note at screen point `p` (on the wire), in the section's
@@ -683,16 +691,48 @@ impl Placer {
     /// Takes the place `rect` when nothing written overlaps it; whether
     /// it did.
     pub fn reserve(&mut self, rect: egui::Rect) -> bool {
-        let grown = rect.expand(1.0);
-        if self.taken.iter().any(|r| r.intersects(grown)) {
+        if self.meets(rect.expand(1.0)) {
             return false;
         }
-        self.taken.push(rect);
+        self.force(rect);
         true
+    }
+
+    /// Whether nothing written covers `at`: a rectangle holding it can
+    /// then be free ([`Placer::reserve`]), otherwise it is not.
+    pub fn free(&self, at: egui::Pos2) -> bool {
+        !self.meets(egui::Rect::from_min_max(at, at))
+    }
+
+    /// Whether `rect` meets a place taken.
+    fn meets(&self, rect: egui::Rect) -> bool {
+        Self::squares_of(rect).any(|s| {
+            self.squares
+                .get(&s)
+                .into_iter()
+                .flatten()
+                .any(|&k| self.taken[k as usize].intersects(rect))
+        })
+    }
+
+    /// The squares `rect` touches (at most 4096: a place off the screen
+    /// or not a number meets nothing there).
+    fn squares_of(rect: egui::Rect) -> impl Iterator<Item = [i32; 2]> {
+        let at = |v: f32| (v / SQUARE_PX).floor().clamp(-1e6, 1e6) as i32;
+        let (a, b) = (
+            [at(rect.min.x), at(rect.min.y)],
+            [at(rect.max.x), at(rect.max.y)],
+        );
+        let b = [b[0].min(a[0] + 64), b[1].min(a[1] + 64)];
+        (a[0]..=b[0]).flat_map(move |x| (a[1]..=b[1]).map(move |y| [x, y]))
     }
 
     /// Takes the place `rect` whatever is there (the selection's name).
     pub fn force(&mut self, rect: egui::Rect) {
+        let k = self.taken.len() as u32;
         self.taken.push(rect);
+        for s in Self::squares_of(rect) {
+            self.squares.entry(s).or_default().push(k);
+        }
     }
 }

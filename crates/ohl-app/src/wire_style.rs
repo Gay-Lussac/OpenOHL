@@ -58,8 +58,8 @@ pub struct Style {
 pub struct Styles {
     sections: HashMap<String, Style>,
     jumpers: HashMap<String, Style>,
-    /// Directions in their circuits.
-    pub directions: ohl_line::electrical::Directions,
+    /// Directions in their circuits, once asked ([`Styles::directions`]).
+    directions: std::sync::OnceLock<ohl_line::electrical::Directions>,
 }
 
 impl Styles {
@@ -114,8 +114,17 @@ impl Styles {
         Self {
             sections,
             jumpers,
-            directions: ohl_line::electrical::directions(line),
+            directions: Default::default(),
         }
+    }
+
+    /// The directions of `line`'s (the line these are of) sections and
+    /// jumpers in their circuits: worked out when first asked, that is
+    /// with the arrows shown (2026-12-17: before, after every edit, most
+    /// of the colours' time on a country network).
+    pub fn directions(&self, line: &Line) -> &ohl_line::electrical::Directions {
+        self.directions
+            .get_or_init(|| ohl_line::electrical::directions(line))
     }
 
     /// A section's style.

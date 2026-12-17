@@ -710,17 +710,17 @@ pub struct OnAlignment {
 impl Centrelines {
     /// The alignments of `model`'s line.
     pub fn of(model: &Model) -> Self {
+        // (Those kept for the line's version: 2026-12-17.)
         let lines = model
-            .line
             .alignment_views()
-            .into_iter()
+            .iter()
             .map(|v| {
                 let name = if v.name.is_empty() {
                     v.id.clone()
                 } else {
                     v.name.clone()
                 };
-                (name, v.centreline(&model.line), v.stationing)
+                (name, v.centreline(&model.line), v.stationing.clone())
             })
             .filter(|(_, c, _)| c.len() >= 2)
             .collect();

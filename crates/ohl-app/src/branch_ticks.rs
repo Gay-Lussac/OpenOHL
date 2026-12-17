@@ -338,17 +338,55 @@ impl Model {
         &mut self,
         command: &ohl_session::Command,
     ) -> Option<ohl_session::SessionError> {
+        let ticked = self.ticked_of_covered()?;
+        let e = self.editing.as_mut().ok()?;
+        let user = e.user.clone();
+        e.session.check_on_routes(&user, command, &ticked).err()
+    }
+
+    /// Whether `command` will be refused for what it changes on a route not
+    /// ticked (on a branch over routes), or not in the working set kept in
+    /// the project: asked before anything is written for it.
+    pub(crate) fn off_the_routes(&mut self, command: &ohl_session::Command) -> bool {
+        if self.unticked_refusal(command).is_some() {
+            return true;
+        }
+        if self.remote.is_some() {
+            return false;
+        }
+        let (Some(set), Ok(e)) = (self.working_set(), self.editing.as_mut()) else {
+            return false;
+        };
+        let user = e.user.clone();
+        e.session.check_on_routes(&user, command, &set).is_err()
+    }
+
+    /// [`Model::unticked_refusal`] of the next undo (`redo`: redo): what
+    /// it would change back.
+    pub(crate) fn unticked_reversal(&mut self, redo: bool) -> Option<ohl_session::SessionError> {
+        let ticked = self.ticked_of_covered()?;
+        let line = self.project_line();
+        let e = self.editing.as_mut().ok()?;
+        let user = e.user.clone();
+        let seq = if redo {
+            e.session.redo_entry(&user, &line)
+        } else {
+            e.session.undo_entry(&user, &line)
+        };
+        e.session
+            .check_reversal_on_routes(&user, seq.ok()??, &ticked)
+            .err()
+    }
+
+    /// On a branch over routes of which some are not ticked: those ticked
+    /// (the edits are held to them); none: nothing to hold them to here.
+    fn ticked_of_covered(&self) -> Option<BTreeSet<String>> {
         if !self.ticks_edit || self.work_routes.is_empty() || self.remote.is_some() {
             return None;
         }
         let covered = self.covered(&self.project_line())?;
         let ticked: BTreeSet<String> = covered.intersection(&self.work_routes).cloned().collect();
-        if ticked.len() == covered.len() {
-            return None;
-        }
-        let e = self.editing.as_mut().ok()?;
-        let user = e.user.clone();
-        e.session.check_on_routes(&user, command, &ticked).err()
+        (ticked.len() < covered.len()).then_some(ticked)
     }
 
     /// A refusal of the project in the window's words: it speaks of the

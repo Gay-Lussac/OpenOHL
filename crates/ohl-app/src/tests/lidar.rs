@@ -251,7 +251,7 @@ fn the_3d_view_draws_chunks_by_the_lod_table() {
     row.from = [0.0, 0.0];
     harness.state_mut().lod.set(Layer::Wires, row).unwrap();
     harness.step();
-    assert_eq!(stats(&mut harness, Layer::Wires).drawn, [0, 0, 0]);
+    assert_eq!(stats(&mut harness, Layer::Wires).drawn, [0, 0, 0, 0]);
     // Everything at level 2 (from 0 m), with other details: rebuilt.
     row.render_distance = 1e6;
     row.detail = [8.0, 3.0];

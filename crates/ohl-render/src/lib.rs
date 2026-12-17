@@ -20,6 +20,7 @@
 
 mod backends;
 pub mod lod;
+pub mod pyramid;
 
 pub use backends::backends;
 
@@ -547,6 +548,21 @@ impl Camera {
         (n > 1e-12).then(|| (a, d.map(|v| v / n)))
     }
 
+    /// Whether anything in the box between `lo` and `hi` lies before the
+    /// camera, where [`Camera::projector`] gives it a place: false when
+    /// all its corners are behind (so is what it holds: what lies behind
+    /// a plane is).
+    pub fn sees_of(&self, size: [f64; 2], lo: [f64; 3], hi: [f64; 3]) -> bool {
+        let m = self.view_proj_f64(self.target, size[0] / size[1].max(1.0));
+        let t = self.target;
+        (0..8).any(|k| {
+            let p = [0, 1, 2].map(|i| if k >> i & 1 == 0 { lo[i] } else { hi[i] } - t[i]);
+            let w = m[(3, 0)] * p[0] + m[(3, 1)] * p[1] + m[(3, 2)] * p[2] + m[(3, 3)];
+            // (Not a number: looked at.)
+            w > 1e-9 || w.is_nan()
+        })
+    }
+
     /// [`Camera::project`] for many points: the matrix is made once. The
     /// depth is the distance from the eye along the view (orthographic:
     /// from the eye's plane through [`Camera::eye`]; points behind it
@@ -594,6 +610,20 @@ impl GpuScene {
             n(&self.points),
             (n(&self.triangles) + n(&self.glass)) / 3,
         )
+    }
+
+    /// Bytes on the GPU.
+    pub fn bytes(&self) -> u64 {
+        [&self.lines, &self.points, &self.triangles, &self.glass]
+            .into_iter()
+            .flatten()
+            .map(|(b, _)| b.size())
+            .sum()
+    }
+
+    /// Buffers on the GPU: the draw calls it takes.
+    pub fn buffers(&self) -> usize {
+        self.lines.len() + self.points.len() + self.triangles.len() + self.glass.len()
     }
 
     /// Uploads a scene, each part split into buffers the device accepts

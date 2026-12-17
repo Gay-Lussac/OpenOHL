@@ -1699,11 +1699,38 @@ pub struct RoutesOf {
 impl RoutesOf {
     /// Those of `line`.
     pub fn of(line: &Line) -> Self {
-        let (sections, jumpers) = line.wire_routes();
+        // (The structures' found once: [`ohl_line::Line::wire_routes`]
+        // finds them again, half the time on a country network.)
+        let structures = line.structure_routes();
+        let union = |ids: &mut dyn Iterator<Item = &str>| {
+            let mut r: Vec<String> = ids
+                .flat_map(|id| structures.get(id).into_iter().flatten().cloned())
+                .collect();
+            r.sort();
+            r.dedup();
+            r
+        };
+        let sections = line
+            .sections
+            .iter()
+            .map(|s| {
+                let on = union(&mut s.points.iter().map(|p| p.structure.as_str()));
+                (s.id.clone(), on)
+            })
+            .collect();
+        let jumpers = line
+            .jumpers
+            .iter()
+            .map(|j| {
+                let mut at = line.end_structures(&j.from);
+                at.extend(line.end_structures(&j.to));
+                (j.id.clone(), union(&mut at.iter().map(String::as_str)))
+            })
+            .collect();
         Self {
-            structures: line.structure_routes(),
             sections,
             jumpers,
+            structures,
         }
     }
 
@@ -1741,6 +1768,9 @@ pub struct ModelKept {
     /// Where the strings are drawn, by weather case
     /// ([`crate::selection::string_pieces`]).
     pub string_pieces: crate::selection::KeptPieces,
+    /// The weather cases the sections are drawn in
+    /// ([`Model::sections_drawn`]).
+    sections_drawn: crate::kept::Kept<SectionsDrawnKey, std::sync::Arc<SectionsDrawn>>,
     /// What can be clicked in a case, by what it is made from
     /// ([`crate::selection::pick_set`]; decided 2026-11-14: made again at
     /// every pointer move for the snap marker).
@@ -1762,6 +1792,9 @@ pub struct ModelKept {
     /// the line's version and the number of cases
     /// ([`Model::display_cases`]).
     display_cases: crate::kept::Kept<(u64, usize), std::sync::Arc<DisplayCases>>,
+    /// What the routes worked on hold, by the line's version and the
+    /// routes ([`Model::scope_kept`]).
+    scope: crate::kept::Kept<(u64, std::collections::BTreeSet<String>), std::sync::Arc<Scope>>,
     /// The part of the line the display solves for the routes worked on,
     /// by the line's version and the routes ([`Model::worked_part`]).
     worked_part: crate::kept::Kept<
@@ -1791,6 +1824,123 @@ pub struct ModelKept {
         (u64, crate::wire_style::Coloring),
         std::sync::Arc<crate::wire_style::Styles>,
     >,
+    /// What Properties says of the object selected that takes the whole
+    /// line to find, by the line's version ([`Model::panel_facts`]).
+    panel_facts: crate::kept::Kept<u64, std::sync::Arc<PanelFacts>>,
+}
+
+impl ModelKept {
+    /// The wires' colours of line version `before`, whatever they are
+    /// coloured by, those of `now` too ([`Model::carry_through_preview`]).
+    fn carry_styles(&self, before: u64, now: u64) {
+        use crate::wire_style::Coloring;
+        for coloring in [Coloring::Circuits, Coloring::Systems] {
+            self.wire_styles
+                .carry(&(before, coloring), (now, coloring), |s| s);
+        }
+    }
+}
+
+/// What the Properties panel says of the object selected that takes the
+/// whole line to find: each worked out when first asked, kept while the
+/// line stays (2026-12-17: in every frame before, 15 ms with a structure
+/// selected and 49 ms with a span on a country network).
+#[derive(Debug, Default)]
+pub struct PanelFacts {
+    case_sets: std::sync::OnceLock<ohl_line::CaseSets>,
+    phases: std::sync::OnceLock<std::collections::BTreeMap<String, Option<(usize, usize)>>>,
+    wires_at: std::sync::OnceLock<std::collections::HashMap<String, WiresAt>>,
+    section_wires: std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
+}
+
+/// The spans and jumpers at a structure ([`PanelFacts::wires_at`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WiresAt {
+    /// (section, span), in the line's order.
+    pub spans: Vec<(usize, usize)>,
+    /// The jumpers, in the line's order.
+    pub jumpers: Vec<usize>,
+}
+
+impl PanelFacts {
+    /// The load cases each structure takes ([`Line::case_sets`]).
+    pub fn case_sets(&self, line: &Line) -> &ohl_line::CaseSets {
+        self.case_sets.get_or_init(|| line.case_sets())
+    }
+
+    /// Each section's system and phase ([`Line::section_phases`]; none
+    /// where they contradict each other).
+    pub fn phases(
+        &self,
+        line: &Line,
+    ) -> &std::collections::BTreeMap<String, Option<(usize, usize)>> {
+        self.phases
+            .get_or_init(|| line.section_phases().unwrap_or_default())
+    }
+
+    /// The spans ending at structure `id` and the jumpers with a point on
+    /// it.
+    pub fn wires_at(&self, line: &Line, id: &str) -> WiresAt {
+        self.wires_at
+            .get_or_init(|| {
+                let mut out = std::collections::HashMap::<String, WiresAt>::new();
+                for (k, s) in line.sections.iter().enumerate() {
+                    for (span, w) in s.points.windows(2).enumerate() {
+                        let (a, b) = (&w[0].structure, &w[1].structure);
+                        out.entry(a.clone()).or_default().spans.push((k, span));
+                        if a != b {
+                            out.entry(b.clone()).or_default().spans.push((k, span));
+                        }
+                    }
+                }
+                for (k, j) in line.jumpers.iter().enumerate() {
+                    for p in j.points() {
+                        let at = out.entry(p.structure.clone()).or_default();
+                        if at.jumpers.last() != Some(&k) {
+                            at.jumpers.push(k);
+                        }
+                    }
+                }
+                out
+            })
+            .get(id)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Section `id`'s wire as its route's library set reads it
+    /// ([`Line::section_wire`]).
+    pub fn section_wire(&self, line: &Line, id: &str) -> Option<String> {
+        let mut kept = self
+            .section_wires
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        kept.entry(id.to_owned())
+            .or_insert_with(|| line.section_wire(id))
+            .clone()
+    }
+}
+
+/// The weather cases the sections are drawn in ([`Model::sections_drawn`]).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SectionsDrawn {
+    /// Each section's first ([`Model::section_case`]), in line order.
+    pub first: Vec<usize>,
+    /// Every case a section is drawn in.
+    pub cases: std::collections::BTreeSet<usize>,
+}
+
+/// What [`SectionsDrawn`] is made from: all [`Model::section_cases`]
+/// reads.
+#[derive(Debug, PartialEq)]
+struct SectionsDrawnKey {
+    line: u64,
+    cases: usize,
+    case: usize,
+    per_section: bool,
+    shown: Vec<usize>,
+    stand_in: bool,
+    result: Option<(usize, Vec<String>)>,
 }
 
 /// What the sections drawn as not calculated are kept by
@@ -1864,6 +2014,14 @@ impl Model {
             *m = Some((self.line_version, r.clone()));
         }
         r
+    }
+
+    /// What Properties says of the object selected that takes the whole
+    /// line to find ([`PanelFacts`]), kept by the line's version.
+    pub fn panel_facts(&self) -> std::sync::Arc<PanelFacts> {
+        self.kept
+            .panel_facts
+            .get(self.line_version, std::sync::Arc::default)
     }
 
     /// The sections' display cases as indices of the weather cases (the
@@ -2088,6 +2246,55 @@ impl Model {
             })
     }
 
+    /// Structure `id` is shown at another place while it is dragged
+    /// ([`Model::preview_move`]; the line's version before it: `before`):
+    /// what the routes and alignments hold and the wires' colours stay
+    /// what they were, and the part solved for the routes worked on is the
+    /// one of before with the structure where it is now (2026-12-17: all
+    /// found again from the whole line at every step of a drag, seconds on
+    /// a country network). Let go, or given up, they are found again from
+    /// the line.
+    pub(crate) fn carry_through_preview(&mut self, before: u64, id: &str) {
+        let now = self.line_version;
+        if let Ok(mut m) = self.routes_cache.lock()
+            && let Some((v, _)) = m.as_mut()
+            && *v == before
+        {
+            *v = now;
+        }
+        let on = self.work_routes.clone();
+        let key = |v: u64| (v, on.clone());
+        self.kept.scope.carry(&key(before), key(now), |s| s);
+        self.kept.alignment_views.carry(&before, now, |v| v);
+        self.kept.carry_styles(before, now);
+        let line = &self.line;
+        self.kept.worked_part.carry(&key(before), key(now), |part| {
+            let mut part = part?;
+            let p = std::sync::Arc::make_mut(&mut part);
+            p.line.reference_stale("a structure being moved");
+            if let Some(s) = p.line.structures.iter_mut().find(|s| s.id == id)
+                && let Some(now) = line.structure(id)
+            {
+                *s = now.clone();
+            }
+            Some(part)
+        });
+        // (Drawn from its stringing data between where its structures
+        // stand: a section there not worked on is made again.)
+        let part = self.worked_part();
+        let libraries = self.revisions.libraries;
+        let drawn = |v: u64| (v, on.clone(), libraries);
+        if part.is_some_and(|part| {
+            self.line.sections.iter().all(|s| {
+                part.sections.contains(&s.id) || s.points.iter().all(|p| p.structure != id)
+            })
+        }) {
+            self.kept
+                .not_calculated
+                .carry(&drawn(before), drawn(now), |d| d);
+        }
+    }
+
     /// The line's reference index kept between edits, when it is in step.
     fn kept_index(&self) -> Option<&ohl_line::index::LineIndex> {
         self.in_step
@@ -2210,6 +2417,16 @@ impl Model {
     /// worked on (a junction tower in both).
     pub fn scope(&self) -> Option<Scope> {
         Some(self.routes_of().scope(self.working_on()?))
+    }
+
+    /// [`Model::scope`] kept while the line and the routes worked on are
+    /// the same: what the views ask at every frame and for every tile they
+    /// draw.
+    pub fn scope_kept(&self) -> Option<std::sync::Arc<Scope>> {
+        let on = self.working_on()?;
+        Some(self.kept.scope.get((self.line_version, on.clone()), || {
+            std::sync::Arc::new(self.routes_of().scope(on))
+        }))
     }
 
     /// The files of library `kind` (clearance rules, galloping, ambient
@@ -2934,6 +3151,33 @@ impl Model {
     /// first display case, else `case`.
     pub fn section_case(&self, section: &str, case: usize) -> usize {
         self.section_cases(section, case)[0]
+    }
+
+    /// The weather cases every section is drawn in with `case` shown,
+    /// kept while nothing [`Model::section_cases`] reads changes (the
+    /// pick asks at every move of the pointer).
+    pub fn sections_drawn(&self, case: usize) -> std::sync::Arc<SectionsDrawn> {
+        let key = SectionsDrawnKey {
+            line: self.line_version,
+            cases: self.cases.len(),
+            case,
+            per_section: self.cases_shown == CasesShown::PerSection,
+            shown: self.shown_cases.clone(),
+            stand_in: self.own_stand_in(),
+            result: self
+                .result_case
+                .as_ref()
+                .and_then(|r| Some((r.case?, r.sections.clone()))),
+        };
+        self.kept.sections_drawn.get(key, || {
+            let mut out = SectionsDrawn::default();
+            for s in &self.line.sections {
+                let cases = self.section_cases(&s.id, case);
+                out.first.push(cases.first().copied().unwrap_or(case));
+                out.cases.extend(cases);
+            }
+            std::sync::Arc::new(out)
+        })
     }
 
     /// The check plugins in use are those in `dirs`: their checks read

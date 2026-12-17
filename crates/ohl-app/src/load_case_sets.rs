@@ -332,7 +332,8 @@ pub fn structure_ui(ui: &mut egui::Ui, model: &Model, id: &str) -> Option<crate:
              in two); in no group, every case — or none when its groups tick none. Changed in \
              Project › Structures › Load cases per group….",
         );
-    let sets = line.case_sets();
+    let facts = model.panel_facts();
+    let sets = facts.case_sets(line);
     let groups = sets.groups_of(id);
     let text = match sets.of(id) {
         ohl_line::CaseSet::Every => "In no group: it takes every case of the library.".to_owned(),

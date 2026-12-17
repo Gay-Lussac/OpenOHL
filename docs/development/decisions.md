@@ -66,8 +66,10 @@ changes.
   windows counted the sections of their scope in every frame also while
   closed, 29 to 34 ms, half of every frame of every view. Closed, they now
   only take in what a run hands back; the other check windows did so
-  already. A test counts what is looked up in the line while every window is
-  closed: nothing.
+  already. The field windows listed every span of the network while they
+  took their kept inputs, closed, at each opening (over half of the first
+  picture's time): now only for a span kept. A test counts what is looked up
+  in the line while every window is closed: nothing.
 - **The profile of a whole network is made in one look at the line.** Each
   alignment's profile searched every section, span, jumper and structure of
   the line, one alignment after another: about 80 s without an answer from
@@ -79,6 +81,36 @@ changes.
 - **The wires' colours and the notes' stamp** were worked out in every frame
   from every section, jumper and object of the project; the colours are kept
   by the line's version, the notes found by their kind.
+- **The network in 3D in tiles as large as they are coarse.** Structures and
+  wires were cut into 256 m chunks at every distance, tens of thousands for a
+  country, each looked at in every frame. They are now 256 m, 1 km and 8 km
+  with the level, and 65 km for a new overview from 20 km on: each span one
+  straight line in its colour, each structure its shaft line. They are drawn
+  to 2 000 km (before: 50 km, so a whole country fitted in the view was
+  empty); settings saved with the former default read as the new one.
+- **The plan keeps what it draws.** The wires are listed once by squares of
+  2 km and only those in view are looked at (before: every wire in every
+  frame). Where a span is shorter than some 25 pixels, wires lying on each
+  other within a pixel are drawn once per colour; a test checks that each
+  wire drawn near is drawn from afar too, and nothing else is.
+- **A click and the snap marker** look only at the places near the pointer;
+  what they find is the same (tested against a search of everything).
+- **Dragging a structure** keeps what its move does not change: the routes,
+  the alignments, the wires' colours, the part of the line that is solved.
+  The profile, when it is slow to make, waits until the drag rests.
+- **A clearance run** on one route of a network looked for each jumper's
+  sections among all sections of the line; they are now looked up. The
+  distances are the same.
+- **Undo and redo keep to the routes worked on** as an edit does. On a branch
+  over routes an older edit of a route no longer ticked is not undone; the
+  message names the route (before: it was undone without a word). An edit
+  refused for its route writes nothing: before, the strings it named could
+  still be added to the library, and the next undo took that entry back in
+  place of the last edit.
+- **The count of changes not committed** compares the hashes of the project's
+  objects with those of the last revision, kept between counts. Before, the
+  whole project was written out and read back after every edit. Before the
+  first commit nothing is compared: every object is new.
 
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 

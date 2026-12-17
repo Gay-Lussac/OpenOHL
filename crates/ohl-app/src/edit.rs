@@ -603,6 +603,12 @@ impl Model {
             return self.remote_request("undo", ohl_server::Op::Undo);
         }
         let started = Instant::now();
+        // (As [`Model::apply`]: what a route not ticked holds stays.)
+        if let Some(e) = self.unticked_reversal(false) {
+            return Err(EditError::Refused(
+                self.in_ticks_words(&e.to_string(), true),
+            ));
+        }
         let (session, user) = self.session_as(true)?;
         let applied = session.undo(&user);
         let applied = applied.map_err(|e| self.viewer_refusal(e))?;
@@ -617,6 +623,12 @@ impl Model {
             return self.remote_request("redo", ohl_server::Op::Redo);
         }
         let started = Instant::now();
+        // (As [`Model::apply`]: what a route not ticked holds stays.)
+        if let Some(e) = self.unticked_reversal(true) {
+            return Err(EditError::Refused(
+                self.in_ticks_words(&e.to_string(), true),
+            ));
+        }
         let (session, user) = self.session_as(true)?;
         let applied = session.redo(&user);
         let applied = applied.map_err(|e| self.viewer_refusal(e))?;
@@ -641,6 +653,10 @@ impl Model {
         let Some(k) = self.line.structures.iter().position(|s| s.id == id) else {
             return;
         };
+        // (What the routes hold, as it was before the drag: made now when
+        // it is not kept yet.)
+        self.worked_part();
+        let before = self.line_version;
         self.line.structures[k] = self.line.structures[k].moved_to(position);
         // The reference state no longer matches the line until let go
         // (checked again then).
@@ -654,6 +670,7 @@ impl Model {
             s.version += 1;
         }
         self.line_version += 1;
+        self.carry_through_preview(before, id);
         self.previewing = true;
         let dirty = self.sections_through(id);
         let part = self.worked_part();

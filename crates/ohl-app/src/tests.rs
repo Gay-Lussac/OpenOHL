@@ -24,6 +24,7 @@ mod check_windows;
 mod checks_spacers;
 mod clearances;
 mod contours;
+mod country_view;
 mod default_cases;
 mod display_codes;
 mod drawing_windows;

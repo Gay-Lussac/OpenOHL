@@ -96,8 +96,8 @@ fn same_wires(m: &mut model::Model, cases: usize, at: &str) {
             );
         }
         assert_eq!(
-            format!("{:?}", kept.directions),
-            format!("{:?}", made.directions),
+            format!("{:?}", kept.directions(&m.line)),
+            format!("{:?}", made.directions(&m.line)),
             "{at}: {coloring:?}"
         );
     }

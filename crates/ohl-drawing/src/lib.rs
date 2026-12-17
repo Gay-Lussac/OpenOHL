@@ -43,11 +43,11 @@
 //! ([`curves::conductor_clearances`]).
 
 use ohl_line::jumper::JumperShape;
-use ohl_line::route::project;
 use ohl_line::solve::SectionShape;
 use ohl_line::{AlignmentView, Line, Point, Station};
 use ohl_terrain::Terrain;
 
+mod along;
 pub mod annotation;
 pub mod background;
 pub mod curves;
@@ -1045,6 +1045,7 @@ impl RouteDrawing {
                 hi[k] = hi[k].max(p[k] + half_width);
             }
         }
+        let on = along::Centre::of(centre);
         let mut out: Vec<([f64; 3], u8)> = points
             .into_iter()
             .filter(|(p, c)| {
@@ -1055,7 +1056,7 @@ impl RouteDrawing {
                     && p[1] <= hi[1]
             })
             .filter_map(|(p, c)| {
-                let (s, o) = project(centre, p);
+                let (s, o) = on.project(p);
                 let back = ohl_line::route::point_at(centre, s, o);
                 let beside = (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * half_width.max(1.0);
                 (o.abs() <= half_width && beside).then_some(([s, o, p[2]], c))
@@ -1106,12 +1107,12 @@ fn ground_profile(centre: &[Point], offset: f64, terrain: &Terrain) -> Profile {
 }
 
 /// Structure `s` of `line` along `centre`.
-fn mark_of(s: &ohl_line::Structure, centre: &[Point], away: bool) -> Mark {
+fn mark_of(s: &ohl_line::Structure, centre: &along::Centre, away: bool) -> Mark {
     let to_route = |p: &Point| {
-        let (st, o) = project(centre, *p);
+        let (st, o) = centre.project(*p);
         [st, o, p[2]]
     };
-    let (station, offset) = project(centre, s.position);
+    let (station, offset) = centre.project(s.position);
     let position = |label: &str| {
         s.point(label)
             .map(|p| p.position)
@@ -1172,7 +1173,7 @@ fn trace_of(
     label: String,
     color: String,
     points: &[Point],
-    centre: &[Point],
+    centre: &along::Centre,
 ) -> Trace {
     Trace {
         label,
@@ -1180,7 +1181,7 @@ fn trace_of(
         points: points
             .iter()
             .map(|p| {
-                let (s, o) = project(centre, *p);
+                let (s, o) = centre.project(*p);
                 [s, o, p[2]]
             })
             .collect(),
@@ -1294,7 +1295,7 @@ impl RouteDrawing {
         width: f64,
         case: (&str, Option<String>),
     ) -> (Vec<Mark>, Vec<Trace>) {
-        let centre = self.centreline.clone();
+        let centre = along::Centre::of(&self.centreline);
         let near = |s: f64, o: f64| o.abs() <= width && s >= -width && s <= self.length + width;
         let potentials = line.potentials().unwrap_or_default();
         let structures: Vec<Mark> = line
@@ -1648,7 +1649,7 @@ impl RouteDrawing {
     /// the ground in project coordinates); `top`: the highest line, for
     /// the colours), along the route.
     pub fn set_isoclearance(&mut self, lines: &[(f64, Vec<Point>)], top: f64) {
-        let centre = self.centreline.clone();
+        let centre = along::Centre::of(&self.centreline);
         self.isoclearance = lines
             .iter()
             .map(|(level, points)| {
@@ -1668,7 +1669,7 @@ impl RouteDrawing {
     /// project coordinates, as the structure is placed; none: a type at
     /// level 1, drawn with its symbol), along the route.
     pub fn set_members(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>>) {
-        let centre = self.centreline.clone();
+        let centre = along::Centre::of(&self.centreline);
         for m in &mut self.structures {
             let lines = of(&m.id).unwrap_or_default();
             (m.members, m.members_xy) = along(&centre, &lines);
@@ -1682,7 +1683,7 @@ impl RouteDrawing {
     /// of the symbol: the silhouette by height in the profile, the outline
     /// at the ground line and at the top in the plan.
     pub fn set_poles(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>>) {
-        let centre = self.centreline.clone();
+        let centre = along::Centre::of(&self.centreline);
         for m in &mut self.structures {
             let rings = of(&m.id).unwrap_or_default();
             (m.pole, m.pole_xy) = along(&centre, &rings);
@@ -1693,14 +1694,14 @@ impl RouteDrawing {
 /// Polylines in project coordinates along route `centre`: (station,
 /// offset, z), and (x, y).
 #[allow(clippy::type_complexity)]
-fn along(centre: &[Point], lines: &[Vec<Point>]) -> (Vec<Vec<[f64; 3]>>, Vec<Vec<[f64; 2]>>) {
+fn along(centre: &along::Centre, lines: &[Vec<Point>]) -> (Vec<Vec<[f64; 3]>>, Vec<Vec<[f64; 2]>>) {
     (
         lines
             .iter()
             .map(|l| {
                 l.iter()
                     .map(|p| {
-                        let (s, o) = project(centre, *p);
+                        let (s, o) = centre.project(*p);
                         [s, o, p[2]]
                     })
                     .collect()

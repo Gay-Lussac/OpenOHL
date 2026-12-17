@@ -14,7 +14,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ohl_line::jumper::JumperShape;
-use ohl_line::route::project;
 use ohl_line::solve::SectionShape;
 use ohl_line::{AlignmentView, Jumper, Line, Point, Section};
 use ohl_terrain::Terrain;
@@ -236,17 +235,20 @@ impl<'a> Whole<'a> {
     ) -> Result<RouteDrawing, String> {
         let line = self.line;
         let centre = route.centreline(line);
+        let on_centre = crate::along::Centre::of(&centre);
         let stations = route.stations(line).map_err(|e| e.to_string())?;
         let to_route = |p: &Point| {
-            let (s, o) = project(&centre, *p);
+            let (s, o) = on_centre.project(*p);
             [s, o, p[2]]
         };
         // Within the line width beside the centreline (not beyond its ends).
         let width = options.plan_half_width;
         let within = |p: &Point| {
-            let (s, o) = project(&centre, *p);
-            let back = ohl_line::route::point_at(&centre, s, o);
-            o.abs() <= width && (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * width.max(1.0)
+            let (s, o) = on_centre.project(*p);
+            o.abs() <= width && {
+                let back = ohl_line::route::point_at(&centre, s, o);
+                (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * width.max(1.0)
+            }
         };
         // Where something within the line width can be: around each piece of
         // the centreline (a little wider than `within` takes).
@@ -255,7 +257,7 @@ impl<'a> Whole<'a> {
             .structures
             .iter()
             .filter_map(|id| line.structure(id))
-            .map(|s| mark_of(s, &centre, route.is_away(&s.id)))
+            .map(|s| mark_of(s, &on_centre, route.is_away(&s.id)))
             .collect();
         // The line's other structures within the line width: drawn too.
         let own: HashSet<&str> = route.structures.iter().map(String::as_str).collect();
@@ -267,7 +269,7 @@ impl<'a> Whole<'a> {
                 .filter(|s| !own.contains(s.id.as_str()) && within(&s.position))
                 .map(|s| Mark {
                     beside: true,
-                    ..mark_of(s, &centre, true)
+                    ..mark_of(s, &on_centre, true)
                 }),
         );
         // Spans of the route: along its run on the alignment (consecutive,
@@ -303,7 +305,7 @@ impl<'a> Whole<'a> {
                     ),
                     line.section_color(section),
                     &span.points,
-                    &centre,
+                    &on_centre,
                 ));
             }
         }
@@ -328,7 +330,7 @@ impl<'a> Whole<'a> {
                     format!("jumper {}", j.jumper),
                     color,
                     &j.points,
-                    &centre,
+                    &on_centre,
                 ));
             }
         }
@@ -374,7 +376,7 @@ impl<'a> Whole<'a> {
             .iter()
             .map(|p| AlignmentMark {
                 id: p.id.clone(),
-                station: project(&centre, p.position).0,
+                station: on_centre.project(p.position).0,
                 structure: p.structure.clone(),
             })
             .collect();

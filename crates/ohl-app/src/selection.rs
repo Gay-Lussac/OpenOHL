@@ -751,11 +751,38 @@ fn jumper_candidates(j: &ohl_line::jumper::JumperShape) -> Vec<Candidate> {
     out
 }
 
+/// The line's sections by their ids (the first of an id, as a search from
+/// the front finds it).
+type SectionsById<'a> = std::collections::HashMap<&'a str, &'a ohl_line::Section>;
+
+fn sections_by_id(model: &Model) -> SectionsById<'_> {
+    let mut out = SectionsById::new();
+    for s in &model.line.sections {
+        out.entry(s.id.as_str()).or_insert(s);
+    }
+    out
+}
+
+/// Solved sections by their ids (the first of an id).
+fn shapes_by_id(
+    shapes: &[ohl_line::solve::SectionShape],
+) -> std::collections::HashMap<&str, &ohl_line::solve::SectionShape> {
+    let mut out = std::collections::HashMap::new();
+    for s in shapes {
+        out.entry(s.section.as_str()).or_insert(s);
+    }
+    out
+}
+
 /// The span points, spread objects (all along their stretch) and spacers
 /// of `shape` (as solved in one case).
-fn span_object_candidates(model: &Model, shape: &ohl_line::solve::SectionShape) -> Vec<Candidate> {
+fn span_object_candidates(
+    model: &Model,
+    sections: &SectionsById<'_>,
+    shape: &ohl_line::solve::SectionShape,
+) -> Vec<Candidate> {
     let mut out = Vec::new();
-    if let Some(sec) = model.line.sections.iter().find(|s| s.id == shape.section) {
+    if let Some(&sec) = sections.get(shape.section.as_str()) {
         let sec = model.line.section_with_fractions(sec);
         for (index, stretch) in crate::scene::spreads_drawn(&sec, shape) {
             let sel = Selection::Spread {
@@ -845,11 +872,25 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
     }
     if let Some(c) = model.cases.get(case) {
         if snaps.on(Snap::Span) {
-            for shape in model
+            // (Each section's shape found by its id, once for all of them:
+            // [`Model::shape`] of each is a search through every shape,
+            // seconds on a country network.)
+            let sections = sections_by_id(model);
+            let drawn = model.sections_drawn(case);
+            let shapes: std::collections::BTreeMap<usize, _> = drawn
+                .first
+                .iter()
+                .copied()
+                .collect::<BTreeSet<usize>>()
+                .into_iter()
+                .filter_map(|k| Some((k, shapes_by_id(&model.solved(k)?.shapes))))
+                .collect();
+            for &shape in model
                 .line
                 .sections
                 .iter()
-                .filter_map(|s| model.shape(&s.id, case))
+                .zip(&drawn.first)
+                .filter_map(|(s, k)| shapes.get(k)?.get(s.id.as_str()))
             {
                 for (k, span) in shape.spans.iter().enumerate() {
                     let sel = Selection::Span {
@@ -861,7 +902,7 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                     }
                 }
                 // Its span points and the spacers it holds.
-                out.extend(span_object_candidates(model, shape));
+                out.extend(span_object_candidates(model, &sections, shape));
             }
             // Those not calculated (not worked on), where they are drawn:
             // their properties say so.
@@ -938,6 +979,7 @@ pub fn drawn_cases(model: &Model, case: usize) -> std::collections::BTreeSet<usi
 fn other_case_candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<(Candidate, usize)> {
     let mut out = Vec::new();
     let strings = snaps.on(Snap::Attachment) || snaps.on(Snap::Structure) || snaps.on(Snap::Point);
+    let sections = sections_by_id(model);
     for k in drawn_cases(model, case) {
         let Some(solved) = model.solved(k) else {
             continue;
@@ -960,7 +1002,7 @@ fn other_case_candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<(Cand
                     }
                 }
                 out.extend(
-                    span_object_candidates(model, shape)
+                    span_object_candidates(model, &sections, shape)
                         .into_iter()
                         .map(|c| (c, k)),
                 );
@@ -1287,12 +1329,17 @@ pub fn pick_in_model(
 /// The structure whose pole (levels 2 and 3) covers `at` on the screen:
 /// between two of its outline's heights, inside the convex hull of both
 /// outlines as projected.
-pub fn pole_at(
+fn pole_among(
     model: &Model,
+    poles: &[(usize, [f64; 3], [f64; 3])],
     at: [f64; 2],
     project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
 ) -> Option<String> {
-    model.line.structures.iter().find_map(|s| {
+    poles.iter().find_map(|(n, lo, hi)| {
+        if box_far(*lo, *hi, at, 1e-3, project) {
+            return None;
+        }
+        let s = &model.line.structures[*n];
         let rings = crate::scene::placed_pole(&model.bodies, s);
         rings
             .windows(2)
@@ -1302,6 +1349,16 @@ pub fn pole_at(
             })
             .then(|| s.id.clone())
     })
+}
+
+/// [`pole_among`] every pole of the line (tests).
+#[cfg(test)]
+pub fn pole_at(
+    model: &Model,
+    at: [f64; 2],
+    project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
+) -> Option<String> {
+    pole_among(model, &poles(model), at, project)
 }
 
 /// Whether `at` lies inside the convex hull of `points` (monotone chain).
@@ -1366,6 +1423,7 @@ pub fn pick_in_model_case(
 /// outline, survey points, and the LiDAR points the view draws, `lidar`:
 /// those and no other ([`pick_lidar`]). `project3` gives the screen
 /// position and the depth (0 in plan and profile).
+#[cfg(test)]
 pub fn pick_shown(
     model: &Model,
     case: usize,
@@ -1393,16 +1451,43 @@ pub fn pick_shown_at(
     project3: &dyn Fn([f64; 3]) -> Option<([f64; 2], f64)>,
     lidar: &LidarShown<'_>,
 ) -> (Selection, Option<usize>, Option<[f64; 2]>) {
+    pick_seen_at(
+        model,
+        case,
+        snaps,
+        at,
+        radius,
+        project3,
+        &|_, _| true,
+        lidar,
+    )
+}
+
+/// [`pick_shown_at`] told what can be seen at all: `sees` says whether
+/// anything in the box between two corners can project (the 3D view: not
+/// what lies wholly behind the camera, half a network when one looks at a
+/// pylon of it). The same pick.
+#[allow(clippy::too_many_arguments)]
+pub fn pick_seen_at(
+    model: &Model,
+    case: usize,
+    snaps: &Snaps,
+    at: [f64; 2],
+    radius: f64,
+    project3: &dyn Fn([f64; 3]) -> Option<([f64; 2], f64)>,
+    sees: &dyn Fn([f64; 3], [f64; 3]) -> bool,
+    lidar: &LidarShown<'_>,
+) -> (Selection, Option<usize>, Option<[f64; 2]>) {
     let project = |p: [f64; 3]| project3(p).map(|q| q.0);
     // What can be clicked, kept while the line, the cases drawn and the
     // snaps stay the same (decided 2026-11-14: made again at every pointer
     // move, the snap marker made the 3D view of a long line lag).
     let set = pick_set(model, case, snaps);
     let mut best = set
-        .best(&set.here, at, radius, &project)
+        .best(false, at, radius, &project, sees)
         .map(|(score, r, on)| (score, r.sel.clone(), on));
     let mut picked_case = None;
-    if let Some((score, r, on)) = set.best(&set.others, at, radius, &project)
+    if let Some((score, r, on)) = set.best(true, at, radius, &project, sees)
         && best.as_ref().is_none_or(|b| score < b.0)
     {
         best = Some((score, r.sel.clone(), on));
@@ -1412,7 +1497,7 @@ pub fn pick_shown_at(
     // as a solid): its structure, when no line is near.
     if best.is_none()
         && snaps.on(Snap::Structure)
-        && let Some(id) = pole_at(model, at, &project)
+        && let Some(id) = pole_among(model, &set.poles, at, &project)
     {
         best = Some((-Snap::Structure.priority(), Selection::Structure(id), at));
     }
@@ -1499,6 +1584,97 @@ pub struct PickSet {
     here: Vec<PickRun>,
     /// The copies drawn in the other cases ([`other_case_candidates`]).
     others: Vec<PickRun>,
+    /// Where the runs of `here` and of `others` are: the pick looks at
+    /// the runs of the places near the pointer only.
+    places: [Vec<PickPlace>; 2],
+    /// The structures drawn as a pole (their place in the line) and the
+    /// box of its outlines.
+    poles: Vec<(usize, [f64; 3], [f64; 3])>,
+}
+
+/// The sides of the squares of the plan the runs of a [`PickSet`] are
+/// grouped in, m: the inner ones within the outer ones.
+const PLACES: [f64; 2] = [1_000.0, 16_000.0];
+
+/// The runs of an outer square of the plan ([`PLACES`]), by its inner
+/// squares, each with the box of what it holds (a run belongs to the
+/// square of its middle).
+#[derive(Debug)]
+struct PickPlace {
+    lo: [f64; 3],
+    hi: [f64; 3],
+    /// The inner squares: box, places of the runs in their list.
+    inner: Vec<([f64; 3], [f64; 3], Vec<u32>)>,
+}
+
+/// `runs` by where they are.
+fn places(runs: &[PickRun]) -> Vec<PickPlace> {
+    let mut by: std::collections::BTreeMap<[i64; 4], ([f64; 3], [f64; 3], Vec<u32>)> =
+        std::collections::BTreeMap::new();
+    for (n, r) in runs.iter().enumerate() {
+        let square = |side: f64, i: usize| (0.5 * (r.lo[i] + r.hi[i]) / side).floor() as i64;
+        let [inner, outer] = PLACES;
+        let at = [
+            square(outer, 0),
+            square(outer, 1),
+            square(inner, 0),
+            square(inner, 1),
+        ];
+        let e = by
+            .entry(at)
+            .or_insert(([f64::INFINITY; 3], [f64::NEG_INFINITY; 3], Vec::new()));
+        widen(&mut e.0, &mut e.1, r.lo, r.hi);
+        e.2.push(n as u32);
+    }
+    let mut out: Vec<([i64; 2], PickPlace)> = Vec::new();
+    for (at, (lo, hi, runs)) in by {
+        let outer = [at[0], at[1]];
+        if out.last().is_none_or(|o| o.0 != outer) {
+            out.push((
+                outer,
+                PickPlace {
+                    lo: [f64::INFINITY; 3],
+                    hi: [f64::NEG_INFINITY; 3],
+                    inner: Vec::new(),
+                },
+            ));
+        }
+        let place = &mut out.last_mut().expect("just added").1;
+        widen(&mut place.lo, &mut place.hi, lo, hi);
+        place.inner.push((lo, hi, runs));
+    }
+    out.into_iter().map(|o| o.1).collect()
+}
+
+/// Box `lo`–`hi` widened to hold box `a`–`b` (a corner that is not a
+/// number widens it without end: looked at always).
+fn widen(lo: &mut [f64; 3], hi: &mut [f64; 3], a: [f64; 3], b: [f64; 3]) {
+    for i in 0..3 {
+        if a[i].is_finite() && b[i].is_finite() {
+            lo[i] = lo[i].min(a[i]);
+            hi[i] = hi[i].max(b[i]);
+        } else {
+            (lo[i], hi[i]) = (f64::NEG_INFINITY, f64::INFINITY);
+        }
+    }
+}
+
+/// The structures drawn as a pole, with the box of its outlines.
+fn poles(model: &Model) -> Vec<(usize, [f64; 3], [f64; 3])> {
+    let mut out = Vec::new();
+    for (n, s) in model.line.structures.iter().enumerate() {
+        let rings = crate::scene::placed_pole(&model.bodies, s);
+        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+        let mut any = false;
+        for p in rings.iter().flatten() {
+            widen(&mut lo, &mut hi, *p, *p);
+            any = true;
+        }
+        if any {
+            out.push((n, lo, hi));
+        }
+    }
+    out
 }
 
 /// What [`PickSet`] is made from besides the line's objects: the line's
@@ -1510,7 +1686,7 @@ pub struct PickKey {
     case: usize,
     snaps: BTreeSet<Snap>,
     drawn: Vec<(usize, u64)>,
-    sections: Vec<usize>,
+    sections: std::sync::Arc<crate::model::SectionsDrawn>,
     bodies: usize,
     ground: usize,
     /// The routes worked on when the others are hidden (View › Working
@@ -1524,13 +1700,11 @@ pub struct PickKey {
 /// What can be clicked in `case` with `snaps`, made again only when
 /// what it is made from changed ([`PickKey`]).
 pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<PickSet> {
+    // (The sections' cases kept: asked at every move of the pointer or
+    // the camera, 2026-12-17.)
+    let sections = model.sections_drawn(case);
     let mut drawn: BTreeSet<usize> = model.shown(case).into_iter().collect();
-    let mut sections = Vec::with_capacity(model.line.sections.len());
-    for s in &model.line.sections {
-        let cases = model.section_cases(&s.id, case);
-        sections.push(cases.first().copied().unwrap_or(case));
-        drawn.extend(cases);
-    }
+    drawn.extend(&sections.cases);
     drawn.retain(|k| *k < model.cases.len());
     let key = PickKey {
         line: model.line_version,
@@ -1570,6 +1744,8 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
                 .into_iter()
                 .filter(|(c, _)| shown(c)),
         );
+        set.places = [places(&set.here), places(&set.others)];
+        set.poles = poles(model);
         std::sync::Arc::new(set)
     })
 }
@@ -1616,15 +1792,47 @@ impl PickSet {
     /// point it snapped to. A run whose box, all in front of the camera,
     /// projects farther than `radius` from `at` is left out: its segments
     /// project inside that box's outline.
-    fn best<'a>(
+    ///
+    /// The places the pointer is not near are left out whole, as a run
+    /// is, and those `sees` says nothing of can be seen of (behind the
+    /// camera); the runs left are looked at in their order, so what is
+    /// found is the same.
+    fn best(
         &self,
-        runs: &'a [PickRun],
+        others: bool,
         at: [f64; 2],
         radius: f64,
         project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
-    ) -> Option<(f64, &'a PickRun, [f64; 2])> {
+        sees: &dyn Fn([f64; 3], [f64; 3]) -> bool,
+    ) -> Option<(f64, &PickRun, [f64; 2])> {
+        let runs = if others { &self.others } else { &self.here };
+        // (A little wider than a run is looked at with: the same segment
+        // is never lost to rounding.)
+        let away = |lo: [f64; 3], hi: [f64; 3]| {
+            !sees(lo, hi) || box_far(lo, hi, at, radius + 1e-3, project)
+        };
+        // (Tests: every run looked at, as before the places.)
+        let mut near: Vec<u32> = if crate::kept::searched() {
+            (0..runs.len() as u32).collect()
+        } else {
+            Vec::new()
+        };
+        for place in &self.places[usize::from(others)] {
+            if crate::kept::searched() {
+                break;
+            }
+            if away(place.lo, place.hi) {
+                continue;
+            }
+            for (lo, hi, runs) in &place.inner {
+                if !away(*lo, *hi) {
+                    near.extend(runs);
+                }
+            }
+        }
+        near.sort_unstable();
         let mut best: Option<(f64, &PickRun, [f64; 2])> = None;
-        for r in runs {
+        for r in near.into_iter().map(|n| &runs[n as usize]) {
             if box_far(r.lo, r.hi, at, radius, project) {
                 continue;
             }
@@ -1682,8 +1890,9 @@ pub fn pick(
     project: impl Fn([f64; 3]) -> Option<[f64; 2]>,
 ) -> Selection {
     let mut set = PickSet::default();
-    let here = set.runs(candidates.iter().map(|c| (c.clone(), 0)));
-    set.best(&here, at, radius, &project)
+    set.here = set.runs(candidates.iter().map(|c| (c.clone(), 0)));
+    set.places = [places(&set.here), places(&[])];
+    set.best(false, at, radius, &project, &|_, _| true)
         .map_or(Selection::None, |(_, r, _)| r.sel.clone())
 }
 
