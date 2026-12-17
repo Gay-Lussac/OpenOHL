@@ -32,7 +32,10 @@ than the window without a word.
 - **In the wind** a jumper is checked blown from its shape of lowest energy
   alone, now said here too, NOT ON THE SAFE SIDE.
 - Jumpers with one shape get the same numbers, bit for bit.
-([Theory](../theory/jumpers.md#a-second-shape-in-still-air))
+- The theory page has a table of which check looks at both shapes. It named
+  the danger trees among them by mistake, in two places: that check, and the
+  isoclearance lines made with it, leave the jumpers out.
+([Theory](../theory/jumpers.md#who-looks-at-both-shapes))
 
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 

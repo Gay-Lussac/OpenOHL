@@ -388,8 +388,8 @@ against 4.1 s at 1300 Pa on a busy computer; not taken.
 ### As the wind falls again
 
 Since 2026-11-17 (the decision) the clearance runs (the swing
-bands and wind steps of the danger trees, safety volumes, `ohl analysis`
-and the clearance windows) also solve a stiff jumper **as the wind falls**
+bands and wind steps of the safety volumes, the clearance windows and
+`ohl zones`; the danger trees leave the jumpers out) also solve a stiff jumper **as the wind falls**
 from the case's own pressure back to each pressure solved below it — its
 band's levels, its wind steps, and still air (one solve from each side:
 the still air *after* the wind; `jumper::WindPath::falling_from`,
@@ -473,30 +473,53 @@ they lead to is taken:
 
 **NOT ON THE SAFE SIDE: a jumper that hangs in its other shape.**
 
-- *What is left out:* the lowest energy says which shape is the more stable one, not which one the jumper is in. It can be hung in the other shape, or a storm can push it there, and it stays. Only the clearances to the ground, the points, the other wires and (since 2026-12-17) the structure's own body look at the other shape, and only in still air. The loads on the structure and every wind position take the lowest shape alone.
+- *What is left out:* the lowest energy says which shape is the more stable one, not which one the jumper is in. It can be hung in the other shape, or a storm can push it there, and it stays. Only the checks of distances look at the other shape, and only in still air ([the table below](#who-looks-at-both-shapes)). The loads on the structure, the fields, the drawings and every wind position take the lowest shape alone.
 - *Why it can be unsafe:* the other shape lies up to some metres away, so it can be nearer to the structure or another wire, also when the wind blows it from there. Its pull on the clamps differs too.
 - *How to notice it:* the jumper's note says that it can rest in two shapes, how far they are apart and by how much their energies differ (`ohl line`, the jumper's properties). In results and on site: a shape that jumps between neighbouring temperatures, or that is another one after a wind.
 - *What makes it safe:* a hinged clamp, another clamp angle or a smaller sag, so that only one shape is left; or both positions checked by hand.
 
 **The clearance runs check both shapes in still air**
 (**Decision (2026-12-13):** "Approve" — both still-air shapes of a jumper
-checked as positions). They ask for the second shape
-(`WindPath::still_shapes`): the lowest of the others found, if it lies
-more than 0.05 m from the first (`OTHER_STILL_APART`,
-`JumperShape::other_still`). It is a position of its own
-(`JumperShape::other_still_shape`; the results name it: "still, the
-jumper's other shape" for the danger trees, safety volumes and `ohl
-analysis`, "no wind, the jumpers' other stable shape" in the clearance
-windows — the Wire clearances window too since 2026-12-14: that jumper
-checked there against every other wire in still air, the ground and the
-points — and `ohl zones`). Until 2026-12-14 only the first was checked and
-the other said **NOT ON THE SAFE SIDE**. The results still say each jumper
-with a second shape and how far apart. The check of the [internal
-clearances](internal-clearances.md#a-jumper-that-can-rest-in-two-shapes)
-measures both too (since 2026-12-17) and gives the smaller distance. Every
-solve of the line gives the second shape where it found one, as it costs
-nothing more; in the wind it gives how far it lies from the shape the wind
-rises from (`JumperShape::still_apart`).
+checked as positions). Every solve of the line gives the second shape where
+it found one, as it costs nothing more: the lowest of the others found, if
+it lies more than 0.05 m from the first (`OTHER_STILL_APART`,
+`JumperShape::other_still`). In the wind it gives how far it lies from the
+shape the wind rises from (`JumperShape::still_apart`). Until 2026-12-14
+only the first was checked and the other said **NOT ON THE SAFE SIDE**. The
+results say each jumper with a second shape and how far apart.
+
+Against the ground, the points and the structure the second shape is a
+position of its own (`JumperShape::other_still_shape`). Between wires it is
+a wire of its own beside the first (`ohl_clearance::wires_both_shapes`).
+With two such jumpers side by side either may rest in either shape, so all
+four pairs are measured and the lowest governs; a jumper's two shapes are
+never a pair, as it is in one of them at a time.
+
+#### Who looks at both shapes
+
+In still air, with or without ice:
+
+| Check or result | Both shapes? | How the results name the second |
+|---|---|---|
+| [Vertical and radial clearances](clearances.md), in the windows and by `ohl zones` | yes, since 2026-12-14 | "no wind, the jumpers' other stable shape" |
+| Wire clearances window: the ground, the points, this line's wires | yes, since 2026-12-14; two such jumpers in all four pairs since 2026-12-17 | "jumper J1, other shape", and the same case |
+| Wire clearances window: the jumpers of other routes and other lines | yes, since 2026-12-17 | the same |
+| `ohl line` with clearance rules, the wire clearance report | yes, since 2026-12-17 | `jumper:J1, other shape` |
+| The network's [clearance check on a working set](scoped-checks.md#clearances-between-wires) | yes, since 2026-12-17 | `jumper:J1, other shape` |
+| [Internal clearances](internal-clearances.md#a-jumper-that-can-rest-in-two-shapes) | yes, since 2026-12-17: the smaller distance | "jumper J1, other shape" |
+| [Safety volumes](safety-volumes.md) | yes, since 2026-12-14 | "still, the jumper's other shape" |
+| [Magnetic](magnetic-field.md) and [electric](electric-field.md) fields | no: the shape of lowest energy | — |
+| [Loads on the structures](structure-loads.md) | no: the shape of lowest energy | — |
+| The views, profile sheets, drawings, cuts and [measurements](measurements.md) | no: they draw the shape of lowest energy | — |
+| [Danger trees](lidar-analysis.md) and the isoclearance lines made with them, the right-of-way, [galloping](galloping.md), [ice shedding](ice-shedding.md), the [distance between conductors](distance-between-conductors.md), the thermal limit by clearances | they leave jumpers out, in either shape | — |
+
+**NOT ON THE SAFE SIDE — what takes the shape of lowest energy alone.** What
+is left out: the fields and the loads with the jumper in its other shape.
+Why it can be unsafe: a field is higher near a conductor that lies some
+metres nearer, and the jumper's pull on its clamps differs. What makes it
+safe: the same as above, so that one shape is left, or those places worked
+out by hand. In the wind every line of the table takes positions blown from
+the shape of lowest energy alone (next paragraph).
 
 **NOT ON THE SAFE SIDE — a jumper hanging in its other shape in the wind**
 (said in the results of a windy case whose still air after a wind from a
