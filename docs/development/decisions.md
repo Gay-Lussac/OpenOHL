@@ -8,6 +8,44 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-16 (built: only the routes worked on are calculated for the views)
+
+**Decision (2026-12-16):** "this would allow to avoid full recalculations
+for the display weather case changes or recomputations after change on a
+country wide model"; "for the country model make it so one route is picked
+as the default for working on at the first opening." The first of five steps
+([roadmap O51](../roadmap.md)).
+
+- **With routes ticked in View › Working on**, the opening, a change of
+  weather case, the solve after an edit and the background solves take those
+  routes only, on a part of the line that holds everything their results
+  depend on ([theory](../theory/scoped-checks.md#what-the-views-calculate-with-routes-ticked));
+  before, the lists and checks kept to them, but the whole line was solved.
+  The results are the whole line's, to the bit (tested).
+- **Nothing takes the rest for calculated.** "Solved" keeps its meaning —
+  the whole line — and a case solved on a part is not it, so everything that
+  asks for a solved case solves the whole line first, also code not looked
+  at for this change. The other routes are drawn from their stringing data,
+  in a type of their own that no calculation takes, and read *not
+  calculated: not worked on* in the tables, the properties, the
+  measurements, the profile and the cuts. The sheets now wait for the whole
+  line in the cases shown.
+- **Drawn from the stringing data, not from a kept solution:** the shape of
+  the last still-air solve on disk was the other way; it would be one more
+  file to keep in step with every edit, for a picture.
+- **Still every route:** each section's own case, the reference state and
+  the loads at levels 3 and 4 (the towers couple all sections); the lines on
+  the ground from the outermost conductor. Said where they are chosen.
+- **A large project** (2 000 sections or more;
+  [measured](performance.md#only-the-routes-worked-on-calculated-2026-12-16))
+  without a choice of this user on this computer opens on their working set,
+  else on its first route with wires, said in the status bar. Every route
+  ticked by hand is now kept as a choice (`every_route`; before, stored like
+  no choice). On such a project None ticked leaves the routes before until
+  the next tick.
+- **`ohl project working-set`** shows, sets and clears a user's working set.
+([Working on chosen routes](../user-guide/working-on.md))
+
 ## 2026-12-16 (built: the jumpers' solves finished, and faster)
 
 **Decision (2026-12-16):** "You can go ahead on the faster jumper" (to the

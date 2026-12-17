@@ -199,10 +199,11 @@ impl ElectricFieldWindow {
                 ui.end_row();
                 ui.label("");
                 let solver = format!(
-                    "As solved: {} pieces, the longest {:.1} m; a wire lies at most {:.1} mm off them.",
+                    "As solved: {} pieces, the longest {:.1} m; a wire lies at most {:.1} mm off them.{}",
                     st.count,
                     st.longest,
-                    st.off * 1e3
+                    st.off * 1e3,
+                    st.estimated()
                 );
                 // One short line (the counts and the time), the rest behind
                 // its (?) (decided 2026-11-12: no grey paragraphs).

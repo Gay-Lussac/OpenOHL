@@ -396,12 +396,26 @@ impl Model {
         let reference_switched = reference_changed && self.line.reference != reference_set_before;
         let t = Instant::now();
         let live = self.live_cases();
+        // The line as it is now: what is kept by its version (the routes'
+        // objects, the part of it solved) is made of it.
+        self.line_version += 1;
+        self.now_in_step(whole.is_none());
         let (mut solved, mut deferred) = (0, 0);
         if solving {
+            // On the routes worked on ([`Model::worked_part`]), but for a
+            // case something shown asks whole ([`Model::want_whole`]).
+            let part = self.worked_part();
+            let now = Instant::now();
             for (k, c) in self.cases.iter_mut().enumerate() {
                 if live.contains(&k) && !reference_switched {
-                    solved += c.update(&self.line, &self.library, &dirty);
-                } else if c.ready {
+                    let whole = c.ready
+                        && self
+                            .whole_wanted
+                            .get(&k)
+                            .is_some_and(|t| now.duration_since(*t) < KEEP_LIVE);
+                    let part = part.clone().filter(|_| !whole);
+                    solved += c.update_on(&self.line, &self.library, &dirty, part);
+                } else if c.answered() {
                     *c = crate::model::Solved::pending(c.case.clone());
                     deferred += 1;
                 }
@@ -419,10 +433,12 @@ impl Model {
                 // (decided 2026-11-29, [`Model::catch_up`]).
                 Some(Instant::now())
             };
+        } else if let Some(part) = self.worked_part() {
+            for c in &mut self.cases {
+                c.adopt(&part);
+            }
         }
         times.solve = t.elapsed();
-        self.line_version += 1;
-        self.now_in_step(whole.is_none());
         times.total = started.elapsed();
         let how = match &whole {
             None => String::new(),
@@ -612,8 +628,9 @@ impl Model {
         self.line_version += 1;
         self.previewing = true;
         let dirty = self.sections_through(id);
+        let part = self.worked_part();
         if let Some(c) = self.cases.get_mut(case) {
-            c.update(&self.line, &self.library, &dirty);
+            c.update_on(&self.line, &self.library, &dirty, part);
         }
     }
 
@@ -637,8 +654,9 @@ impl Model {
         };
         self.line_version += 1;
         self.now_in_step(whole.is_none());
+        let part = self.worked_part();
         if let Some(c) = self.cases.get_mut(case) {
-            c.update(&self.line, &self.library, &dirty);
+            c.update_on(&self.line, &self.library, &dirty, part);
         }
     }
 

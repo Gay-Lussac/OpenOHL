@@ -142,9 +142,26 @@ pub struct PieceStats {
     pub line: f64,
     /// Its spans.
     pub spans: usize,
+    /// Sections not calculated because their routes are not worked on:
+    /// in the pieces and their length by an estimate, in neither the
+    /// longest nor the most off.
+    pub not_worked: usize,
 }
 
 impl PieceStats {
+    /// What is said of the sections estimated; none: every one is solved.
+    pub(crate) fn estimated(&self) -> String {
+        if self.not_worked == 0 {
+            return String::new();
+        }
+        format!(
+            " {} section(s) {}: their pieces estimated from the others'; a run solves the \
+             whole line first.",
+            self.not_worked,
+            crate::worked_part::NOT_CALCULATED
+        )
+    }
+
     /// The mean span's length, m.
     pub fn span(&self) -> f64 {
         if self.spans == 0 {
@@ -203,6 +220,39 @@ pub(crate) fn piece_stats(
                     st.count += subs;
                     st.length += l * subs as f64;
                     st.longest = st.longest.max(l);
+                }
+            }
+        }
+        // Not worked on (View › Working on): the run solves them too, so
+        // its time counts them — their spans' chords, in as many pieces a
+        // span as the others'.
+        if solved.covers.is_some() {
+            let held: Vec<&ohl_line::solve::SectionShape> = solved.shapes.iter().collect();
+            let spans: usize = held.iter().map(|s| s.spans.len()).sum();
+            let pieces: usize = held
+                .iter()
+                .flat_map(|s| &s.spans)
+                .map(|s| s.points.len().saturating_sub(1))
+                .sum();
+            let each = pieces as f64 / spans.max(1) as f64;
+            let drawn = model.not_calculated();
+            for section in model
+                .line
+                .sections
+                .iter()
+                .filter(|s| !solved.holds(&s.id) && (s.system.is_some() || earth_wires))
+            {
+                let Some(d) = drawn.get(&section.id) else {
+                    continue;
+                };
+                let subs = section.bundle_offsets().len().max(1);
+                st.not_worked += 1;
+                for p in d.spans.iter().filter(|p| p.len() > 1) {
+                    let (a, b) = (p[0], p[p.len() - 1]);
+                    let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2))
+                        .sqrt();
+                    st.count += (each * subs as f64).ceil() as usize;
+                    st.length += l * subs as f64;
                 }
             }
         }
@@ -340,10 +390,11 @@ impl MagneticFieldWindow {
                 // One short line (the counts and the time), the rest behind
                 // its (?) (decided 2026-11-12: no grey paragraphs).
                 let solver = format!(
-                    "As solved: {} pieces, the longest {:.1} m; a wire lies at most {:.1} mm off them.",
+                    "As solved: {} pieces, the longest {:.1} m; a wire lies at most {:.1} mm off them.{}",
                     st.count,
                     st.longest,
-                    st.off * 1e3
+                    st.off * 1e3,
+                    st.estimated()
                 );
                 let (short, text) = match self.common.piece_length {
                     Some(l) if st.longest > 0.0 => {

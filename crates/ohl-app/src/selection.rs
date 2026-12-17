@@ -138,6 +138,9 @@ pub fn extent<'a>(
                     .chain(s.points.last())
                     .for_each(|p| add(*p));
                 add(s.mid_point);
+            } else if let Some(points) = model.not_calculated_span(section, *span, case) {
+                // (Not worked on: where it is drawn.)
+                points.into_iter().for_each(&mut add);
             }
         } else if let Some(p) = t.focus(model, case) {
             add(p);
@@ -432,11 +435,13 @@ impl Selection {
                 .iter()
                 .find(|(l, _)| l == label)
                 .map(|(_, p)| *p),
-            Selection::Span { section, span } => model
-                .shape(section, case)?
-                .spans
-                .get(*span)
-                .map(|s| s.mid_point),
+            Selection::Span { section, span } => match model.shape(section, case) {
+                Some(s) => s.spans.get(*span).map(|s| s.mid_point),
+                // Not worked on: the middle of it as drawn.
+                None => model
+                    .not_calculated_span(section, *span, case)
+                    .map(|p| p[p.len() / 2]),
+            },
             Selection::Attachment { structure, set } => model
                 .line
                 .wire_point(&ohl_line::SectionPoint::new(structure.clone(), *set))
@@ -857,6 +862,19 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                 }
                 // Its span points and the spacers it holds.
                 out.extend(span_object_candidates(model, shape));
+            }
+            // Those not calculated (not worked on), where they are drawn:
+            // their properties say so.
+            for drawn in model.not_calculated_shown(case).iter() {
+                for (k, points) in drawn.spans.iter().enumerate() {
+                    let sel = Selection::Span {
+                        section: drawn.section.clone(),
+                        span: k,
+                    };
+                    for w in points.windows(2) {
+                        out.push((sel.clone(), w[0], w[1]));
+                    }
+                }
             }
         }
         if snaps.on(Snap::Jumper) {
@@ -1498,6 +1516,9 @@ pub struct PickKey {
     /// The routes worked on when the others are hidden (View › Working
     /// on): what is not drawn is not clicked.
     hidden: Option<BTreeSet<String>>,
+    /// The routes worked on: the others' wires are drawn, and clicked, as
+    /// not calculated.
+    worked: BTreeSet<String>,
 }
 
 /// What can be clicked in `case` with `snaps`, made again only when
@@ -1529,6 +1550,7 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
             .hide_other_routes
             .then(|| model.work_routes.clone())
             .filter(|w| !w.is_empty()),
+        worked: model.work_routes.clone(),
     };
     model.kept.pick_set.get(key, || {
         #[cfg(test)]

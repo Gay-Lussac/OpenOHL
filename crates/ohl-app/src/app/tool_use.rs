@@ -361,7 +361,7 @@ impl Ready {
                 });
                 self.measuring.note_opened = true;
             }
-            _ => self.hint(tool),
+            _ => self.not_measured(tool, u),
         }
     }
 
@@ -388,6 +388,15 @@ impl Ready {
                     .err()
                     .map(|e| (e, true));
             }
+            None => self.not_measured(tool, u),
+        }
+    }
+
+    /// A click a measuring tool takes nothing from: the wire is not
+    /// calculated (its routes not worked on), else how the tool is used.
+    fn not_measured(&mut self, tool: crate::tools::Tool, u: &crate::selection::Use) {
+        match crate::measure::not_calculated(&self.model, self.case, &u.target) {
+            Some(why) => self.status = Some((why, true)),
             None => self.hint(tool),
         }
     }
@@ -782,11 +791,13 @@ impl Ready {
             (Tool::OnSpan, Selection::Jumper(id)) => {
                 self.editor =
                     crate::span_tool::SpanForm::on_jumper(model, self.case, id, on).map(Form::Span);
+                self.say_not_calculated(&target);
                 self.select(target);
             }
             (Tool::OnSpan, Selection::Span { section, span }) => {
                 self.editor = crate::span_tool::SpanForm::new(model, self.case, section, *span, on)
                     .map(Form::Span);
+                self.say_not_calculated(&target);
                 self.select(target);
             }
             // A spacer: from a span point to another.
@@ -1183,6 +1194,16 @@ impl Ready {
             label: label.to_owned(),
         };
         Ok(())
+    }
+
+    /// No window opened on `target` because it is not calculated (its
+    /// routes not worked on): why, in the status bar.
+    fn say_not_calculated(&mut self, target: &Selection) {
+        if self.editor.is_none()
+            && let Some(why) = crate::measure::not_calculated(&self.model, self.case, target)
+        {
+            self.status = Some((why, true));
+        }
     }
 
     /// "Tool: what to click" in the status bar.

@@ -763,6 +763,30 @@ fn working_on_rendered_for_review() {
     );
     page(&mut h, crate::app::Tab::Plan);
     shot(&mut h, "working-on-plan-after");
+    // A span of the branch selected: its properties say it is not
+    // calculated; the status bar as after the first opening of a large
+    // project.
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.select(Selection::Span {
+            section: "S3".into(),
+            span: 0,
+        });
+        r.model.routes_chosen_for_you =
+            Some("Working on route main of 2: View › Working on".into());
+        for k in 0..r.model.cases.len() {
+            r.model.cases[k] = crate::model::Solved::pending(r.model.cases[k].case.clone());
+        }
+        let shown = r.case;
+        r.model.ensure_drawn(shown);
+    }
+    page(&mut h, crate::app::Tab::Plan);
+    shot(&mut h, "working-on-not-calculated");
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.select(Selection::None);
+        r.model.routes_chosen_for_you = None;
+    }
     {
         let r = h.state_mut().ready().unwrap();
         r.model.hide_other_routes = true;

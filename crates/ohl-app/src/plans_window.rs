@@ -470,7 +470,9 @@ impl PlansWindow {
     /// open, the export waiting for them. The phase plan, a schematic,
     /// takes the case shown and needs none. A set's profile sheets with
     /// their side lines under the lowest arm also need the still-air case
-    /// ([`crate::drawings::still_wanted`], `case` the case shown).
+    /// ([`crate::drawings::still_wanted`], `case` the case shown). Besides,
+    /// every plan, the phase plan too, takes the wires of the cases shown
+    /// ([`crate::drawings::shown_cases`]), of the whole line.
     pub fn wanted(
         &self,
         model: &Model,

@@ -198,6 +198,8 @@ pub fn of_span(
                 [p(sp.horizontal_tension)?, p(sp.max_tension)?],
             ));
         }
+    } else if let Some(why) = crate::worked_part::why_no_value(model, section, case) {
+        notes.push(format!("the span is not marked: {why}"));
     }
     c.notes = notes;
     Ok(c)

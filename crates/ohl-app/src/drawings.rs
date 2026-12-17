@@ -1066,6 +1066,21 @@ fn still_case(model: &Model, case: usize) -> Option<usize> {
     ohl_drawing::side_lines::still_case(&wind, case)
 }
 
+/// The weather cases a sheet takes the wires of the case shown from
+/// (`case`, the others shown with it, the sections' own): solved for the
+/// **whole line** before anything is drawn, whatever the routes worked on
+/// (View › Working on).
+pub fn shown_cases(model: &Model, case: usize) -> std::collections::BTreeSet<usize> {
+    let mut v: std::collections::BTreeSet<usize> = model.shown(case).into_iter().collect();
+    v.insert(case);
+    if model.cases_shown == crate::model::CasesShown::PerSection {
+        v.extend(model.display_cases().values().flatten().copied());
+    }
+    v.extend(model.result_case.as_ref().and_then(|r| r.case));
+    v.retain(|k| *k < model.cases.len());
+    v
+}
+
 /// The weather case to solve for the profile sheets' side lines when
 /// `sheet` over template `t` asks for those under the lowest arm
 /// ([`still_case`]; none: not asked for, or every case has wind).
@@ -1306,6 +1321,11 @@ impl Input {
                 ))
             }
         };
+        // The cases the views' wires are taken from, the whole line: with
+        // routes ticked the views hold those routes' only.
+        for k in shown_cases(model, case) {
+            solved_case(k)?;
+        }
         let circuit_keys = circuit_keys(&model.line);
         let key_of = |id: &str| circuit_keys.get(id).cloned().unwrap_or_default();
         // A jumper's case: that of the section at its first wire end.
@@ -3961,10 +3981,12 @@ impl Drawings {
                 crate::sheet_ui::resolve_kept(model, &s.template, &self.settings().plugin_templates)
                 && let Ok(p) = SheetCases::of(model, &t, &s.circuit_cases, s.plan_submission)
             {
-                model.want(p.needed(), ctx);
+                // (The whole line, whatever the routes worked on.)
+                model.want_whole(p.needed(), ctx);
                 // The still-air case of the side lines under the lowest arm.
-                model.want(still_wanted(model, case, &s, &t), ctx);
+                model.want_whole(still_wanted(model, case, &s, &t), ctx);
             }
+            model.want_whole(shown_cases(model, case), ctx);
             // The other weather cases drawn too: every case, solved in the
             // background (not kept up at once by the edits meanwhile).
             if self.settings().all_cases {

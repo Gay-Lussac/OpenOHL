@@ -193,6 +193,31 @@ ohl project rollback example.ohl 1 --after --user tester   # back to just after 
 
 A rollback that would change nothing says `nothing to roll back`.
 
+### A working set from the command line
+
+*Built 2026-12-16, in active development, not approved yet.* A user's
+[working set](shared-towers.md#your-working-set) — the routes they edit,
+and those a [large project first opens
+on](working-on.md#which-routes-a-large-project-opens-on) for them — is
+shown, set and taken away with:
+
+```bash
+ohl project working-set example.ohl --user ben                  # shown (the file only read)
+ohl project working-set example.ohl --user ben --route branch   # these routes and no other (repeatable)
+ohl project working-set example.ohl --user ben --every          # every route: no working set
+```
+
+```text
+ben: working set of 1 of 2 route(s)
+  branch (Branch from the Y pylon T3)
+```
+
+With a working set, the other routes are **protected** from that user's
+edits ([what is refused](shared-towers.md#what-is-refused)) until they tick
+them in View › Editable routes. A route not in the line and a user with no
+role are refused, nothing written. It is no logged command: undo does not
+take it back.
+
 ## Point clouds
 
 Every point of every tile is imported, except points flagged *withheld*

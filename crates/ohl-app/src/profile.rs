@@ -26,6 +26,10 @@ pub struct ProfileView {
     /// What it shows (none yet: the route with most structures).
     pub(crate) show: Option<Show>,
     pub(crate) drawing: Option<(Key, Built)>,
+    /// The spans between its structures not calculated because their
+    /// routes are not worked on, as (distance along, height): drawn faded
+    /// and said, never among the drawing's wires.
+    pub(crate) not_calculated: Vec<Vec<[f64; 2]>>,
     /// Where a click under the pointer would pick (the snap marker): the
     /// click's own search, again only when the pointer or the view moved.
     pub snap_hover: ohl_ui::snap_marker::Hover,
@@ -853,6 +857,7 @@ impl ProfileView {
             built.lidar.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            self.not_calculated = not_calculated_along(model, case, &built.drawing);
             self.drawing = Some((key, built));
             self.drawing_serial += 1;
             self.extent = None;
@@ -1512,6 +1517,39 @@ impl ProfileView {
         if let Some((_, shapes)) = &self.wires {
             painter.extend(shapes.iter().cloned());
         }
+        // Not calculated (not worked on): faded, said at the top.
+        if !self.not_calculated.is_empty() {
+            let [r, g, b, a] = crate::scene::FADED;
+            let faded = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
+            if !model.hide_other_routes {
+                for p in &self.not_calculated {
+                    if p.iter().all(|p| p[0] < s0) || p.iter().all(|p| p[0] > s1) {
+                        continue;
+                    }
+                    painter.add(egui::Shape::line(
+                        p.iter().map(|p| to_screen(p[0], p[1])).collect(),
+                        egui::Stroke::new(1.0, faded),
+                    ));
+                }
+            }
+            painter.text(
+                rect.left_top() + egui::vec2(8.0, 20.0),
+                egui::Align2::LEFT_TOP,
+                format!(
+                    "{} span{} here {}: {}",
+                    self.not_calculated.len(),
+                    if self.not_calculated.len() == 1 {
+                        ""
+                    } else {
+                        "s"
+                    },
+                    crate::worked_part::NOT_CALCULATED,
+                    crate::worked_part::HOW_TO_CALCULATE
+                ),
+                egui::FontId::proportional(11.0),
+                egui::Color32::from_gray(190),
+            );
+        }
         // Section labels and sags (Project › Sections › Display options), on this
         // route's traces of the spans.
         paint_span_notes(painter, rect, model, case, &d.wires, to_screen);
@@ -1975,6 +2013,49 @@ fn sheet_preview<'a>(
         }
     }
     (sheets, curves)
+}
+
+/// The spans of the sections not calculated with weather case `case` shown
+/// ([`Model::not_calculated_shown`]) between two structures drawn in `d`,
+/// as (distance along, height).
+fn not_calculated_along(
+    model: &Model,
+    case: usize,
+    d: &ohl_drawing::RouteDrawing,
+) -> Vec<Vec<[f64; 2]>> {
+    let shown = model.not_calculated_shown(case);
+    if shown.is_empty() {
+        return Vec::new();
+    }
+    let here: std::collections::HashSet<&str> = d
+        .structures
+        .iter()
+        .filter(|m| !m.away)
+        .map(|m| m.id.as_str())
+        .collect();
+    let sections: std::collections::HashMap<&str, &ohl_line::Section> = model
+        .line
+        .sections
+        .iter()
+        .map(|s| (s.id.as_str(), s))
+        .collect();
+    let mut out = Vec::new();
+    for drawn in shown.iter() {
+        let Some(sec) = sections.get(drawn.section.as_str()) else {
+            continue;
+        };
+        for (ends, points) in sec.points.windows(2).zip(&drawn.spans) {
+            if points.len() > 1 && ends.iter().all(|p| here.contains(p.structure.as_str())) {
+                out.push(
+                    points
+                        .iter()
+                        .map(|p| [ohl_line::route::project(&d.centreline, *p).0, p[2]])
+                        .collect(),
+                );
+            }
+        }
+    }
+    out
 }
 
 /// The background and the height grid.

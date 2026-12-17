@@ -988,8 +988,10 @@ pub(super) fn tool_windows(
             w.error = Some(e);
         }
         if w.open {
-            let wanted = w.wanted(&r.model, r.case, r.drawings.settings());
-            r.model.want(wanted, ctx);
+            let mut wanted = w.wanted(&r.model, r.case, r.drawings.settings());
+            wanted.extend(crate::drawings::shown_cases(&r.model, r.case));
+            // (The whole line, whatever the routes worked on.)
+            r.model.want_whole(wanted, ctx);
         }
         w.ui(ctx, &r.model, r.case, r.drawings.settings());
     }

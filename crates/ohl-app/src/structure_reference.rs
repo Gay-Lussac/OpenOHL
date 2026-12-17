@@ -191,7 +191,7 @@ pub fn recheck(model: &mut Model) -> bool {
         return false;
     }
     for c in &mut model.cases {
-        if c.ready {
+        if c.answered() {
             *c = crate::model::Solved::pending(c.case.clone());
         }
     }
@@ -606,7 +606,7 @@ pub fn solving_note(model: &Model) -> Option<String> {
     let mut names: Vec<String> = model
         .solving
         .iter()
-        .filter_map(|(k, _, _)| model.cases.get(*k))
+        .filter_map(|run| model.cases.get(run.case))
         .map(|c| format!("\"{}\"", c.case.name))
         .collect();
     if let Some(t) = model.own.solving_for() {

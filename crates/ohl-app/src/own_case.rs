@@ -409,9 +409,15 @@ pub fn status(model: &Model) -> String {
     }
     if let Some(t) = own.solving_for() {
         return format!(
-            "being solved… {:.0} s ({})",
+            "being solved… {:.0} s ({}{})",
             t.as_secs_f64(),
-            meanwhile(model)
+            meanwhile(model),
+            // (The towers couple the sections: it has no part.)
+            if model.working_on().is_some() {
+                "; the whole line, also the routes not worked on"
+            } else {
+                ""
+            }
         );
     }
     if let Some(e) = &own.error {

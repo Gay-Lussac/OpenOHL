@@ -5826,11 +5826,22 @@ Since 2026-12-10 (O17 phase W, View › Working on,
 keep `work_routes` (the route ids worked on, a list; empty or absent:
 every route) and `hide_other_routes` (the other routes not drawn; absent:
 false); `work_route` (one route, View › Work on route since 2026-11-01)
-is read into `work_routes` and no longer written. The model holds them as
+is read into `work_routes` and no longer written. Since 2026-12-16
+`every_route` (true: every route chosen by hand; absent: not) tells that
+from no choice yet (`work_routes` empty), where a large project opens on
+the user's working set or its first route (`first_routes::opening`); a
+choice the program made is stored as none. The model holds them as
 `Model::work_routes` (a set: never every route of the line — ticking them
 all empties it) and `Model::hide_other_routes`; `Model::scope` is what
 they hold (a structure, section or jumper with one of its routes worked
-on). Nothing of it is in the project or sent to a server.
+on). Nothing of it is in the project or sent to a server. The weather
+cases drawn are solved on a **part of the line** (`worked_part::WorkedPart`,
+since 2026-12-16): the sections and jumpers of the scope closed under what
+couples them, in a line of its own with what solving them reads.
+`Solved::ready` stays "the whole line solved"; `Solved::covers` names the
+part a case is solved on otherwise, and its shapes, jumpers and failures
+hold that part's sections and jumpers only. A section not worked on is
+drawn from `worked_part::NotCalculated`, a type of its own.
 
 The structure application reads a structure's libraries beside its file
 (`Sections/`, `Insulators/`, poles `.ohlp`, models `.ohlfe`, recipes

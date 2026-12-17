@@ -280,6 +280,23 @@ pub enum ProjectCommand {
         /// Role.
         role: String,
     },
+    /// A user's working set: the routes they work on, kept in the project
+    /// (without --route and --every: shown). The other routes' objects are
+    /// then protected from that user's edits, and OHL-Design first opens a
+    /// large project with these routes calculated.
+    WorkingSet {
+        /// Project file.
+        project: PathBuf,
+        /// The user whose working set it is (with a role in the project).
+        #[arg(long)]
+        user: String,
+        /// A route of it (its id; repeatable): these routes and no other.
+        #[arg(long = "route")]
+        routes: Vec<String>,
+        /// Every route again: no working set.
+        #[arg(long, conflicts_with = "routes")]
+        every: bool,
+    },
     /// Version control and collaboration.
     #[command(flatten)]
     Versions(crate::versions::VersionCommand),
@@ -941,6 +958,12 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 }
             }
         }
+        ProjectCommand::WorkingSet {
+            project,
+            user,
+            routes,
+            every,
+        } => working_set(&project, &user, &routes, every)?,
         ProjectCommand::Versions(c) => crate::versions::run(c)?,
         ProjectCommand::User {
             project,
@@ -953,6 +976,45 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             for (n, r) in s.users().map_err(|e| e.to_string())? {
                 println!("{n}: {r:?}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `ohl project working-set`: `user`'s working set made `routes`, taken
+/// away (`every`), or left as it is (neither: the file is only read);
+/// then shown.
+fn working_set(path: &Path, user: &str, routes: &[String], every: bool) -> Result<(), String> {
+    let session = if routes.is_empty() && !every {
+        open_read_only(path)?
+    } else {
+        let mut s = open_existing(path)?;
+        let set = (!every).then(|| routes.iter().cloned().collect());
+        s.set_working_set(user, set).map_err(|e| e.to_string())?;
+        s.checkpoint().map_err(|e| e.to_string())?;
+        s
+    };
+    if session.role(user).map_err(|e| e.to_string())?.is_none() {
+        return Err(format!("{user} has no role in this project"));
+    }
+    let all = session.line().routes.len();
+    match session.working_set(user) {
+        None => println!("{user}: every route ({all}), no working set"),
+        Some(set) => {
+            println!("{user}: working set of {} of {all} route(s)", set.len());
+            for id in set {
+                let name = session
+                    .line()
+                    .routes
+                    .iter()
+                    .find(|r| r.id == *id)
+                    .map_or("", |r| r.name.as_str());
+                if name.is_empty() || name == id {
+                    println!("  {id}");
+                } else {
+                    println!("  {id} ({name})");
+                }
             }
         }
     }

@@ -84,6 +84,7 @@ mod ui_review;
 mod versions_menu;
 mod window;
 mod wire_models;
+mod worked_part;
 mod working_on;
 use clearances::*;
 use objects::*;

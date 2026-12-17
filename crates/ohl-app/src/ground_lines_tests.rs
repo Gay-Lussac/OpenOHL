@@ -1593,6 +1593,7 @@ fn a_displayed_project_line_adds_its_envelope_a_hidden_one_does_not() {
         cases,
         color: [200, 100, 200],
         serial: model::next_serial(),
+        part: None,
     });
     let mut settings = Settings {
         on: true,

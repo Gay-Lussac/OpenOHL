@@ -25,7 +25,10 @@ to working without one — the project then behaves exactly as before:
 nothing is refused or written that was not before.
 
 The working set is yours (another user of the project has their own) and
-is kept in the project file. A [part of a line](../development/data-model.md#a-part-of-a-line-ols_meta-key-part-2026-11-18)
+is kept in the project file. A large project you have not opened on this
+computer yet opens with these routes [calculated](working-on.md#which-routes-a-large-project-opens-on).
+It can also be given [from the command
+line](project.md#a-working-set-from-the-command-line). A [part of a line](../development/data-model.md#a-part-of-a-line-ols_meta-key-part-2026-11-18)
 written into a file of its own has its working set built in.
 
 ## What belongs to which route

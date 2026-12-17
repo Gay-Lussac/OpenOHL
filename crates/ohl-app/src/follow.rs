@@ -320,8 +320,9 @@ impl Cloud {
 type Key = (Subject, BTreeSet<u8>, u64, u64, usize);
 
 /// What a measurement under the cursor was found for: the point under
-/// the cursor, the points read and whether the case was solved.
-type Found = (Use, Key, bool);
+/// the cursor, the points read and the solution of the case (none: not
+/// solved).
+type Found = (Use, Key, Option<u64>);
 
 /// The tool's state.
 #[derive(Default)]
@@ -520,7 +521,12 @@ impl Follow {
             self.status = format!("{}: move the cursor along it", subject.name());
             return;
         };
-        let ready = model.cases.get(case).is_some_and(|c| c.ready);
+        // (Which solution: the routes worked on may change it.)
+        let ready = model
+            .cases
+            .get(case)
+            .filter(|c| c.answered())
+            .map(|c| c.serial);
         let Some((read, _)) = &self.cloud else {
             return;
         };

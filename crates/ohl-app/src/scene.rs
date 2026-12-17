@@ -457,7 +457,7 @@ pub fn role_color(scheme: &ohl_lidar::ClassScheme, code: u8) -> Option<[u8; 3]> 
 
 /// Off the routes worked on (View › Working on): grey and faint (or not
 /// drawn: View › Working on › Hide the other routes).
-const FADED: [u8; 4] = [130, 134, 140, 70];
+pub(crate) const FADED: [u8; 4] = [130, 134, 140, 70];
 
 fn rgba(c: [u8; 3], a: u8) -> [u8; 4] {
     [c[0], c[1], c[2], a]
@@ -834,6 +834,17 @@ fn wires_in(
     // weather cases (2026-12-08: in 3D they were left out, nothing drawn
     // for them; [`Model::solved`]).
     let own = (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
+    // The sections not calculated because their routes are not worked on:
+    // faded, thin, from their stringing data (display only).
+    if shown && tint.is_none() && !model.hide_other_routes {
+        for drawn in model.not_calculated_shown(case).iter() {
+            for points in drawn.spans.iter().filter(|p| p.len() > 1) {
+                let mut p = Prim::new(middle(points), points.clone(), FADED, 1.0).at(0, 2);
+                p.thinned = true;
+                out.push(p);
+            }
+        }
+    }
     // Each case drawn as it is given (2026-12-15).
     for (k, solved) in cases.iter().enumerate().chain(own) {
         let this_case = shown == model.shown(case).contains(&k);
@@ -1894,6 +1905,12 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                                 {
                                     let main = k == strong;
                                     s.polyline(&points, hi, if main { 5.0 } else { 2.5 });
+                                } else if k == strong
+                                    && let Some(points) =
+                                        model.not_calculated_span(section, *span, case)
+                                {
+                                    // Not worked on: where it is drawn.
+                                    s.polyline(&points, hi, 2.5);
                                 }
                                 continue;
                             };

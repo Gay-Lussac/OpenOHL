@@ -99,8 +99,48 @@ pub(super) fn defaults(kind: TableKind, model: &Model, case: usize, rows: &mut [
                     }
                 }
             }
+            // A strain string's weight estimated in a solve of its section,
+            // which is not worked on (a tower shared with a route worked
+            // on): said, never 0.
+            let mut unknown: std::collections::HashSet<(&str, &str)> = Default::default();
+            if let Some(part) = model.worked_part() {
+                let listed: std::collections::HashSet<&str> = rows
+                    .iter()
+                    .map(|r| r.key.split_once('\t').map_or(r.key.as_str(), |(s, _)| s))
+                    .collect();
+                for sec in line
+                    .sections
+                    .iter()
+                    .filter(|s| !part.sections.contains(&s.id) && model.not_worked(&s.id, case))
+                {
+                    for p in sec
+                        .points
+                        .iter()
+                        .filter(|p| listed.contains(p.structure.as_str()))
+                    {
+                        let Some(st) = line.structure(&p.structure) else {
+                            continue;
+                        };
+                        let Some(wire) = st.wire_at_set(p.set).map(|w| w.label.as_str()) else {
+                            continue;
+                        };
+                        unknown.extend(
+                            st.strings
+                                .iter()
+                                .filter(|x| x.wire == wire && x.weight == 0.0)
+                                .filter(|x| line.is_dead_end(st, &x.wire))
+                                .map(|x| (st.id.as_str(), x.label.as_str())),
+                        );
+                    }
+                }
+            }
             for row in rows.iter_mut() {
                 let (structure, label) = row.key.split_once('\t').unwrap_or((&row.key, ""));
+                if unknown.contains(&(structure, label)) {
+                    row.cells[6].clear();
+                    set(row, 6, crate::worked_part::NOT_CALCULATED.to_owned());
+                    continue;
+                }
                 if let Some(w) = weight.get(&(structure, label.to_owned())).copied() {
                     let w = f(w, 1);
                     row.cells[6].clear();

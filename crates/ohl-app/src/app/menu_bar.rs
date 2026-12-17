@@ -1274,6 +1274,20 @@ pub(super) fn model_panel(
             );
         }
         ui.separator();
+        // Only the routes worked on are calculated: the failures and
+        // warnings below are theirs.
+        if let Some(part) = r.model.worked_part() {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Calculated: the routes worked on ({} of {} sections); failures and warnings \
+                     are theirs",
+                    part.sections.len(),
+                    r.model.line.sections.len()
+                ))
+                .small()
+                .weak(),
+            );
+        }
         // Failures by weather case (the cases are chosen with Display
         // weather cases).
         // Each one a link: that weather case is shown and the views go to
@@ -1283,8 +1297,9 @@ pub(super) fn model_panel(
             .model
             .cases
             .iter()
-            .filter(|c| !c.ready)
-            .map(|c| c.case.name.as_str())
+            .enumerate()
+            .filter(|(k, _)| !r.model.drawn_up(*k))
+            .map(|(_, c)| c.case.name.as_str())
             .collect();
         if !pending.is_empty() {
             ui.label(
@@ -1527,7 +1542,13 @@ pub(crate) const WORKING_ON_HELP: &str = "The routes you work on (yours only, re
      covers; a check that needs what is near reads the other routes within its reach, read-only, \
      and says which; a tower shared with another route carries that route's wires too; the \
      fields take every wire within their distance. Everything else is drawn faded in the 3D \
-     view and the plan, or hidden. Every route ticked (All): the whole line, as before.";
+     view and the plan, or hidden. The views calculate these routes only, with everything their \
+     results depend on (the results are the whole line's, to the bit): the other routes' wires \
+     are drawn from their stringing data, \"not calculated: not worked on\", their jumpers not at \
+     all; a check, sheet, report or export that needs them calculates them first. The case \"Each \
+     section's own case\" and branches of other routes: the first still calculates the whole \
+     line, a branch shown beside this one only the routes ticked. Every route ticked (All): the \
+     whole line, as before; it is kept as your choice.";
 
 /// View › Working on (O17 phase W, 2026-12-10; one route since
 /// 2026-11-01): the routes worked on, ticked in a searchable list (none
@@ -1538,7 +1559,7 @@ pub(crate) fn working_on_menu(ui: &mut egui::Ui, r: &mut Ready) {
         ui.label(
             egui::RichText::new(
                 "The lists and calculations keep to the routes ticked; the rest is drawn \
-                 faded (yours only)",
+                 faded, not calculated (yours only)",
             )
             .small()
             .weak(),
@@ -1566,7 +1587,10 @@ pub(crate) fn working_on_menu(ui: &mut egui::Ui, r: &mut Ready) {
         .ctx()
         .data(|d| d.get_temp::<bool>(none_id))
         .unwrap_or(false);
+    let large = r.model.line.sections.len() >= crate::first_routes::LARGE;
     let mut chosen: Option<Vec<String>> = match r.model.working_on() {
+        // (None ticked on a large line: the routes before, until a tick.)
+        Some(_) if none_ticked && large => Some(Vec::new()),
         Some(s) => Some(s.iter().cloned().collect()),
         None if none_ticked => Some(Vec::new()),
         None => None,
@@ -1575,8 +1599,12 @@ pub(crate) fn working_on_menu(ui: &mut egui::Ui, r: &mut Ready) {
         let none = chosen.as_ref().is_some_and(Vec::is_empty);
         ui.ctx().data_mut(|d| d.insert_temp(none_id, none));
         let before = r.model.work_routes.clone();
-        r.model
-            .set_work_routes(chosen.unwrap_or_default().into_iter().collect());
+        // None ticked is a step to the next tick, not a choice of every
+        // route: on a large line it is not calculated whole for it.
+        if !(none && large) {
+            r.model
+                .set_work_routes(chosen.unwrap_or_default().into_iter().collect());
+        }
         if r.model.work_routes != before {
             if let Some(id) = r.model.work_routes.first() {
                 r.profile.show = Some(crate::profile::Show::Route(id.clone()));
@@ -1597,11 +1625,11 @@ pub(crate) fn working_on_menu(ui: &mut egui::Ui, r: &mut Ready) {
         r.model.hide_other_routes = hide;
         r.refresh_views();
     }
-    ui.label(
-        egui::RichText::new(crate::model::left_out_words(&r.model))
-            .small()
-            .weak(),
-    );
+    let mut words = crate::model::left_out_words(&r.model);
+    if large && ui.ctx().data(|d| d.get_temp::<bool>(none_id)) == Some(true) {
+        words = format!("None ticked: until you tick a route, as before. {words}");
+    }
+    ui.label(egui::RichText::new(words).small().weak());
 }
 
 /// View › Editable routes: the routes this user edits (a working set:

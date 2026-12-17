@@ -692,6 +692,16 @@ pub fn removed_lines(model: &Model, case: usize, impact: &Impact) -> Vec<Vec<[f6
     {
         out.extend(sh.spans.iter().map(|sp| sp.points.clone()));
     }
+    // Those not calculated (not worked on): where they are drawn.
+    let drawn = model.not_calculated();
+    for id in impact.sections.iter().filter(|s| !solved.holds(s)) {
+        out.extend(
+            drawn
+                .get(id)
+                .into_iter()
+                .flat_map(|d| d.spans.iter().cloned()),
+        );
+    }
     for j in solved
         .jumpers
         .iter()

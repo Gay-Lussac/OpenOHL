@@ -280,6 +280,26 @@ pub struct Contents {
     pub wires: Vec<WireCut>,
     /// The structures.
     pub structures: Vec<StructureCut>,
+    /// The sections crossing the plane that are not calculated because
+    /// their routes are not worked on: not among the wires, said beside
+    /// them ([`Contents::left_out`]).
+    pub not_calculated: Vec<String>,
+}
+
+impl Contents {
+    /// What is said of the wires crossing the cut that are not
+    /// calculated; none: every wire is in it.
+    pub fn left_out(&self) -> Option<String> {
+        let n = self.not_calculated.len();
+        (n > 0).then(|| {
+            format!(
+                "{n} wire{} crossing here {}: {}",
+                if n == 1 { "" } else { "s" },
+                crate::worked_part::NOT_CALCULATED,
+                crate::worked_part::HOW_TO_CALCULATE
+            )
+        })
+    }
 }
 
 /// A section's label in a cut: its circuit and phase.
@@ -339,6 +359,15 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
                     curve,
                 });
             }
+        }
+    }
+    for drawn in model.not_calculated_shown(case).iter() {
+        if drawn
+            .spans
+            .iter()
+            .any(|s| !crossings(plane, s, width).is_empty())
+        {
+            out.not_calculated.push(drawn.section.clone());
         }
     }
     for k in model.shown(case) {
@@ -1470,6 +1499,9 @@ fn panel_ui(
         10.5,
         170,
     );
+    if let Some(said) = view.contents.left_out() {
+        text(rect.left_top() + egui::vec2(8.0, 40.0), said, 10.5, 200);
+    }
     // Hover readouts: where the pointer's ray meets the plane.
     let pointer = ui
         .input(|i| i.pointer.latest_pos())

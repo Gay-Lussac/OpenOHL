@@ -453,6 +453,17 @@ pub fn resolve(model: &Model, case: usize, u: &Use) -> Option<Pick> {
     pick_of(model, case, &anchor_of(model, case, u)?)
 }
 
+/// Why nothing is measured or placed on the wire `target`: it is drawn, but
+/// not calculated (its routes not worked on); none: another reason.
+pub fn not_calculated(model: &Model, case: usize, target: &Selection) -> Option<String> {
+    match target {
+        Selection::Span { section: id, .. } | Selection::Jumper(id) => {
+            crate::worked_part::why_no_value(model, id, case).map(|why| format!("{id}: {why}"))
+        }
+        _ => None,
+    }
+}
+
 /// What a click is attached to: on a span or a jumper the point of its
 /// wire clicked (by its share of the wire's length); an object by id; a
 /// LiDAR point by its coordinates and class; else the point under the
@@ -1224,8 +1235,8 @@ pub struct Measuring {
     /// The annotations kept in the project, with what each gives now.
     pub kept: Vec<Kept>,
     /// What `kept` was computed from: the annotations' stamp, the line
-    /// version, the case, whether it was solved and others' shown.
-    kept_key: Option<(u64, u64, usize, bool, Others)>,
+    /// version, the case, its solution (none: not solved) and others' shown.
+    kept_key: Option<(u64, u64, usize, Option<u64>, Others)>,
     /// The kept ones as the views draw them, for others' shown as given
     /// (made with `kept`, not every frame).
     drawn: Option<(Others, KeptLines, KeptNotes)>,
@@ -1428,7 +1439,12 @@ impl Measuring {
             self.drawn = None;
             return;
         };
-        let ready = model.cases.get(case).is_some_and(|c| c.ready);
+        // (Which solution: the routes worked on may change it.)
+        let ready = model
+            .cases
+            .get(case)
+            .filter(|c| c.answered())
+            .map(|c| c.serial);
         let key = (
             session.annotations_stamp(),
             model.line_version,
@@ -1469,7 +1485,21 @@ impl Measuring {
                         (Ok(measure(model, &self.lines, kind, &p, &case_name)), None)
                     }
                     (None, Some(p)) => (Err(String::new()), p.first().map(|x| x.at)),
-                    _ => (Err(format!("not drawn in weather case {case_name}")), None),
+                    // (On a wire not worked on: why, and what helps.)
+                    _ => (
+                        Err(ann
+                            .anchors
+                            .iter()
+                            .find_map(|a| match a {
+                                Anchor::Wire { section: id, .. }
+                                | Anchor::Jumper { jumper: id, .. } => {
+                                    crate::worked_part::why_no_value(model, id, case)
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or_else(|| format!("not drawn in weather case {case_name}"))),
+                        None,
+                    ),
                 };
                 Kept { mine, ann, now, at }
             })

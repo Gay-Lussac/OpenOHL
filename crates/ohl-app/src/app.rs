@@ -935,6 +935,9 @@ impl App {
         if sources.view.is_none() {
             sources.view = self.view_prefs.get(&sources.file);
         }
+        // A large project opens on one route or the user's editable ones
+        // where nothing was chosen yet.
+        sources.first_routes = true;
         // The class scheme: given, else this project's choice (an empty
         // path: the point cloud's own), else the one for every project.
         if sources.class_scheme.is_none() {
@@ -2253,9 +2256,10 @@ impl Ready {
         });
         // A check result's case drawn on its spans.
         need.extend(self.model.result_case.as_ref().and_then(|r| r.case));
-        // Properties' Solve all: every case, until all are in.
+        // Properties' Solve all: every case, until all are in (for the
+        // routes worked on, as the views solve).
         if self.solve_all {
-            if self.model.cases.iter().all(|c| c.ready) {
+            if (0..self.model.cases.len()).all(|k| self.model.drawn_up(k)) {
                 self.solve_all = false;
             } else {
                 need.extend(0..self.model.cases.len());
@@ -3502,6 +3506,13 @@ impl App {
     }
 }
 
+/// The help of the status bar's "Working on route …".
+const ROUTES_CHOSEN_HELP: &str = "This project is large, and no choice of yours is kept on this \
+     computer: only these routes are calculated, the others are drawn faded, not calculated. \
+     Tick the routes you work on (or All) in View › Working on: your choice is kept on this \
+     computer. A check, sheet, report or export calculates what it covers first, whatever is \
+     ticked.";
+
 /// The status bar: who edits, the line's status, what is being solved, a
 /// measuring tool's readout, the last message.
 fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
@@ -3523,6 +3534,14 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     ready.versions.open_commit();
                 }
             }
+            // The routes worked on when the program chose them (a large
+            // project opened without a choice of this user): until the
+            // user chooses.
+            if let Some(said) = &ready.model.routes_chosen_for_you {
+                ui.separator();
+                ui.label(egui::RichText::new(said).small().strong())
+                    .on_hover_text(ROUTES_CHOSEN_HELP);
+            }
             // The weather cases being solved, and the case "Each
             // section's own case" with its running time (2026-12-09: it
             // was said only in its window, closed by Apply).
@@ -3534,7 +3553,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     .model
                     .solving
                     .iter()
-                    .filter_map(|(k, _, _)| ready.model.cases.get(*k))
+                    .filter_map(|run| ready.model.cases.get(run.case))
                     .map(|c| c.case.name.clone())
                     .chain(own)
                     .collect();

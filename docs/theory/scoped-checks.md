@@ -342,6 +342,58 @@ not a boundary of what a wire comes near: two routes of one line run side
 by side, cross, or meet at a junction tower. So the same rule as on the
 network holds: **never less than the same check on the whole line**.
 
+### What the views calculate with routes ticked
+
+*Decided and built 2026-12-16, in active development, not approved yet
+(`crates/ohl-app/src/worked_part.rs`).* The weather cases drawn are solved
+on a **part of the line**, and what is shown of it equals the whole line's
+solution **to the bit**. The part is made in two steps:
+
+1. **The sections answered for**: those of the routes ticked and every
+   section at an end of their jumpers, closed under what makes the solution
+   of one section depend on that of another:
+   - a string assembly two sections share;
+   - a spacer between them;
+   - a jumper whose own pull is put on its clamps: with the jumper pull
+     option (the line's or any route's), on a tap, or cut to a length (it
+     may be taut) — its sections together; and once such a jumper is
+     reached and any jumper may be taut, every section a pulling jumper
+     ends on, because the passes that settle the pulls stop together.
+2. **What solving them reads**: the structures, the other sections and
+   jumpers at them, the alignments near
+   (`ohl_line::part::solve_reads`, the rule of the
+   network's checks and of the [parameters per
+   route](../user-guide/route-parameters.md)). These sections are solved
+   along, but not all *they* read is there: their results may differ from
+   the whole line's, so they are **neither shown nor handed out**.
+
+Where that cannot be told (a section of the part that lies on no alignment
+of it, a jumper at a section answered for that the part does not hold), the
+whole line is solved. A jumper that pulls settles from the last pulls: when
+the part changes, such a part is solved from the start, as a line just
+opened is; an edit that leaves the part as it is brings it up to date from
+the last pulls, as on the whole line.
+
+**A partial solution cannot be taken for the line's.** A case solved on a
+part is not marked solved: whatever needs a weather case of the line finds
+it missing and solves the whole line first, as it did for a case not looked
+at yet. The sections not answered for are absent from it — not zero, not a
+last value. Their drawing is made from the stringing data: a parabola of
+catenary constant *H*/*w*, the constant given, or ℓ²/(8 · sag), between the
+wire points, at the stringing temperature and without the jumpers' loads;
+else a straight line. **It is a picture only** (it can be metres off the
+wire in a hot or icy case): no check, table, report, sheet, export or
+plugin is given it, and no distance is measured to it.
+
+Tested bit for bit against the whole line: the example line with its
+routes apart and at their junction, a jumper between two routes, a spacer
+between two routes, jumpers that pull and one cut short, parameters per
+route, structures moved by a reference state, each route of a synthetic
+country, edits of a route's own, another's and a shared tower, their undo,
+and changes of the routes ticked.
+
+### What the checks read
+
 - **Wire clearances.** The routes' sections and jumpers are checked. The
   other routes' sections are **read as targets** when a bound of one of
   their spans comes within the reach of a checked span's bound: every

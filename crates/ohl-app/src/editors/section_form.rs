@@ -223,10 +223,11 @@ impl SectionForm {
                 sagged: Some(s), ..
             } => (**s).clone(),
             Stringing::UnstressedLengths { temperature, .. } => {
+                // (Not solved in it — its route not worked on, the case not
+                // shown yet: solved now, not a value assumed.)
                 let h = model
-                    .cases
-                    .get(case)
-                    .and_then(|c| c.shapes.iter().find(|x| x.section == self.id))
+                    .section_solved(&self.id, case)
+                    .as_ref()
                     .and_then(|x| x.spans.first())
                     .map_or(20_000.0, |sp| sp.horizontal_tension);
                 Stringing::Tension {

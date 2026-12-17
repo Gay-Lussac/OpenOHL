@@ -53,6 +53,9 @@ pub struct Cut {
     pub surfaces: Vec<(String, [u8; 3], Runs)>,
     /// The wires crossing it, by distance.
     pub wires: Vec<Crossing>,
+    /// What is said of those crossing it that are not calculated (their
+    /// routes not worked on); none: every wire is shown.
+    pub left_out: Option<String>,
 }
 
 /// The runs of `t` under A–B as (distance, height).
@@ -106,6 +109,7 @@ pub fn cut(model: &Model, case: usize, a: [f64; 2], b: [f64; 2]) -> Cut {
         ahead: [-u[1], u[0]],
     };
     let contents = crate::xsection::contents(model, case, &plane, 0.5, length);
+    out.left_out = contents.left_out();
     for w in contents.wires {
         for c in w.crossings {
             if c[0] < 0.0 || c[0] > length {
@@ -247,6 +251,9 @@ impl ProfileWindow {
                     Some([a, b]) => {
                         let c = cut(model, case, a, b);
                         draw(ui, &c);
+                        if let Some(said) = &c.left_out {
+                            ui.label(egui::RichText::new(said).color(ui.visuals().warn_fg_color));
+                        }
                         table(ui, &c);
                     }
                 }

@@ -59,6 +59,7 @@ mod field_results;
 mod field_saved;
 mod field_systems;
 mod files;
+mod first_routes;
 mod follow;
 mod galloping;
 mod ground_lines;
@@ -184,6 +185,7 @@ mod wire_models;
 mod wire_style;
 mod wire_tensions;
 mod wirefit;
+mod worked_part;
 mod working_tree;
 mod xsection;
 
@@ -334,6 +336,7 @@ fn main() -> std::process::ExitCode {
         view: None,
         class_scheme: args.class_scheme,
         parts: None,
+        first_routes: false,
     };
     if let Some(path) = args.screenshot {
         if !open {

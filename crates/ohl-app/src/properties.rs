@@ -839,6 +839,8 @@ fn span_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, lab
         .and_then(|s| s.span_points.iter().find(|(l, _)| *l == label))
     {
         rows.push(("height (case shown)".to_owned(), format!("{:.2} m", q[2])));
+    } else if let Some(why) = crate::worked_part::why_no_value(model, &section, case) {
+        rows.push(("height (case shown)".to_owned(), why));
     }
     rows.extend(object_rows(p.object.as_ref()));
     let rows: Vec<(&str, String)> = rows.iter().map(|(a, b)| (a.as_str(), b.clone())).collect();
@@ -978,6 +980,8 @@ fn jumper_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, jumper: String, la
         .and_then(|s| s.point_positions.iter().find(|(l, _)| *l == label))
     {
         rows.push(("height (case shown)".to_owned(), format!("{:.2} m", q[2])));
+    } else if let Some(why) = crate::worked_part::why_no_value(model, &jumper, case) {
+        rows.push(("height (case shown)".to_owned(), why));
     }
     rows.extend(object_rows(p.object.as_ref()));
     let rows: Vec<(&str, String)> = rows.iter().map(|(a, b)| (a.as_str(), b.clone())).collect();
@@ -1144,6 +1148,21 @@ fn string_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, structure: String, label
                 }
             }
         }
+    }
+    // No force because the section it holds is not worked on: said.
+    if !rows.iter().any(|(a, _)| *a == "force")
+        && let Some(set) = set
+        && let Some(why) = line
+            .sections
+            .iter()
+            .filter(|s| {
+                s.points
+                    .iter()
+                    .any(|p| p.structure == structure && p.set == set)
+            })
+            .find_map(|s| crate::worked_part::why_no_value(model, &s.id, case))
+    {
+        rows.push(("force", why));
     }
     if let Some(set) = set {
         rows.push(("set", set.to_string()));
@@ -1422,7 +1441,7 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     );
     ui.separator();
     ui.label(egui::RichText::new("Weather cases").strong());
-    unsolved_note(ui, model, point.solve_all);
+    unsolved_note(ui, model, &id, point.solve_all);
     // The case of the copy clicked (else the one shown).
     let shown = model.selection_case.unwrap_or(case);
     case_table(
@@ -1475,7 +1494,7 @@ fn jumper_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                     });
                     cells.push(plain(format!("{:.2}", js.low_point[2])));
                 }
-                None => cells.push(unsolved_cell(solved)),
+                None => cells.push(unsolved_cell(model, &id, k)),
             }
             cells
         },
@@ -1641,7 +1660,7 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
     }
     ui.separator();
     ui.label(egui::RichText::new("Weather cases").strong());
-    unsolved_note(ui, model, point.solve_all);
+    unsolved_note(ui, model, &section, point.solve_all);
     // The case of the copy clicked (else the one shown).
     let shown = model
         .selection_case
@@ -1683,7 +1702,7 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
                     ]
                     .map(|v| (egui::RichText::new(v), None)),
                 ),
-                None => cells.push(unsolved_cell(solved)),
+                None => cells.push(unsolved_cell(model, &section, k)),
             }
             cells
         },
@@ -1700,6 +1719,8 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
                 span,
                 shown,
                 model.line_version,
+                // (Its solution: marked once it is there.)
+                model.drawn_serials(shown),
                 model.cases.get(shown).map(|c| c.case.name.clone()),
             ));
             let got = ui
@@ -1920,9 +1941,15 @@ pub fn cases_box(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 /// The cell of a weather case a section or jumper has no result in:
 /// "—" when the case is not solved yet (why: [`unsolved_note`], said once
-/// above the table), "failed" when it was solved and this failed.
-fn unsolved_cell(solved: &crate::model::Solved) -> Cell {
-    if solved.ready {
+/// above the table), "not calculated" when its routes are not worked on,
+/// "failed" when it was solved and this failed.
+fn unsolved_cell(model: &Model, id: &str, k: usize) -> Cell {
+    if model.not_worked(id, k) {
+        (
+            egui::RichText::new("not calc.").weak(),
+            Some("Not worked on: its route is not ticked in View › Working on"),
+        )
+    } else if model.cases.get(k).is_some_and(|c| c.holds(id)) {
         (
             egui::RichText::new("failed"),
             Some("Not solved in this weather case: the reason is below the table"),
@@ -1939,8 +1966,24 @@ fn unsolved_cell(solved: &crate::model::Solved) -> Cell {
 /// 2026-10-26): why some cases have no result — only the cases shown are
 /// solved while editing — and **Solve all** (`solve_all` set: every case
 /// solved in the background).
-fn unsolved_note(ui: &mut egui::Ui, model: &Model, solve_all: &mut bool) {
-    let pending = model.cases.iter().filter(|c| !c.ready).count();
+///
+/// With section or jumper `id` not worked on (View › Working on): that
+/// instead, and where to change it (Solve all solves the routes worked on).
+fn unsolved_note(ui: &mut egui::Ui, model: &Model, id: &str, solve_all: &mut bool) {
+    if (0..model.cases.len()).any(|k| model.not_worked(id, k)) {
+        ui.label(
+            egui::RichText::new(format!(
+                "{id} {}: {}",
+                crate::worked_part::NOT_CALCULATED,
+                crate::worked_part::HOW_TO_CALCULATE
+            ))
+            .color(ui.visuals().warn_fg_color),
+        );
+        return;
+    }
+    let pending = (0..model.cases.len())
+        .filter(|&k| !model.drawn_up(k))
+        .count();
     if pending == 0 {
         return;
     }

@@ -4467,3 +4467,46 @@ and 10⁻³ N, but for six jumpers: four that can rest in two shapes (one or
 two of them change theirs from row to row), one refused as not converged
 that × 0.0001 and the share 0 solve, and one that the share 0 alone does
 not solve.
+
+## Only the routes worked on calculated (2026-12-16)
+
+A large network of 10 210 structures, 27 155 sections and 26 056 jumpers on
+139 routes, opened in OHL-Design with its routes ticked in View › Working on
+([what the views calculate](../user-guide/working-on.md#what-the-views-calculate),
+[decision log](decisions.md#2026-12-16-built-only-the-routes-worked-on-are-calculated-for-the-views)),
+five weather cases, the first shown. Time waited, and processor time in
+brackets; `bench-fast` builds one after the other with other work on the
+machine (load average 22–43 on 10 cores), so the processor time is the one
+to compare:
+
+| | Before, whatever is ticked | 1 route | 5 routes |
+|---|---|---|---|
+| Sections calculated | 27 155 | 397 | 755 |
+| Opening, the first case solved, no jumper cut lengths kept yet | 24 s (161 s) | 3.3 s (6.3 s) | 3.2 s (8.5 s) |
+| Opened again, [the lengths kept](#the-jumpers-cut-lengths-kept-between-runs-2026-12-16) | 34 s (106 s) | 2.5 s (4.6 s) | 2.5 s (5.9 s) |
+| Another weather case shown | 15–20 s (104 s) | 0.5 s (2.4 s) | 0.5 s (3.8 s) |
+| A tower moved (one command) | 3.1–5.3 s (3.3 s) | 0.8 s (0.8 s) | 0.8 s (0.8 s) |
+| The same undone | 3.1 s (2.5 s) | 0.8 s (0.7 s) | 0.7 s (0.6 s) |
+| One step of dragging a tower | 2.7–4.1 s (2.2 s) | 0.2 s (0.2 s) | 0.2 s (0.2 s) |
+| One route more ticked | nothing to solve | 0.6 s (2.6 s) | 1.7 s (13 s) |
+
+- With every route worked on it takes what it took before: opening 161 s
+  (109 s again) of processor time, another case 104 s.
+- Opened the first time with no choice of routes, it opens on one route, as
+  in the column *1 route*.
+- Some 2 s of the opening with few routes is reading the project and its
+  libraries.
+- The time for one more route is that route's own: the sixth has some 610
+  sections, the second 28.
+- The other routes' drawing, 26 730 sections from their stringing data,
+  takes under 0.1 s.
+- The whole network's first case takes about 1 ms of time (6 ms of
+  processor time) per section, so a project of 2 000 sections some 2 to 3 s,
+  more on a slower computer, and every edit a part of it again: from there a
+  project without a choice opens on one route
+  ([which](../user-guide/working-on.md#which-routes-a-large-project-opens-on)).
+
+The results of the 755 sections of the five routes and of their 685
+jumpers under wind (600 Pa) are the whole line's, bit for bit, on this network too.
+
+Measured with `worked_part_timing` (`crates/ohl-app/src/tests/worked_part.rs`).

@@ -36,7 +36,7 @@ Guiding principles:
 - [Next, in order](#next-in-order-decided-2026-11-19): the order decided 2026-11-19 across both applications
 - [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
 - [Part B — OHL-Structure (the structures)](#part-b--ohl-structure-the-structures): open O4, O7, O8, O10, O12, O19–O21, O44, O45, O49; U1, U2, U4–U6 (done: O5, O6); structure analysis, structures in their own axes, structure–line interaction
-- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
+- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50, O51 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
 
 The phases below record what is built. Phases map to GitHub milestones;
 each bullet becomes one or more issues labelled by module (`module:*`).
@@ -15527,6 +15527,73 @@ national model (8 279 tiles of 1 km): 13 s and 110 MB with the
 defaults, 34 s and 2.7 GB at full detail everywhere. User guide:
 [Height model](docs/user-guide/terrain-height-model.md). Not built: the
 orthophoto drape, the server's tiles, the download tool.
+
+### O51. One place for "what I work on", and only that is calculated
+**Decision (2026-12-16):** "the 'working on' tab should allow to pick
+branches where we have the rights and under each branch tick the lines we
+want to be working on that are included in that branch ... this would allow
+to avoid full recalculations for the display weather case changes or
+recomputations after change on a country wide model. Also on the app the
+window to tick should be big enough but not going out of the screen and
+scrollable. In short human usable"; the three menus "put all into one under
+the version tab to avoid confusion"; to the plan: "Exactly yes with the
+plan"; "for the country model make it so one route is picked as the default
+for working on at the first opening."
+
+Five steps, one after the other:
+
+1. **Only what is worked on is calculated** — built 2026-12-16, in active
+   development (not approved yet). The weather cases drawn, a change of
+   case, the solve after an edit and the opening solve the routes ticked in
+   View › Working on with everything their results depend on; the results
+   are the whole line's to the bit. The other routes are drawn faded from
+   their stringing data, *not calculated: not worked on*, and no check,
+   table, report, sheet or export takes them for calculated. A large
+   project (2 000 sections or more) first opens on the user's working set,
+   else on its first route, said in the status bar; every route chosen by
+   hand is kept as such; `ohl project working-set` gives a user theirs.
+   [User guide](docs/user-guide/working-on.md),
+   [theory](docs/theory/scoped-checks.md#what-the-views-calculate-with-routes-ticked),
+   [times](docs/development/performance.md#only-the-routes-worked-on-calculated-2026-12-16).
+2. **One window, Versions › Working on…**, in place of View › Working on,
+   View › Editable routes, Versions › Branches… and the branch ticks of the
+   Versions menu, nothing they do lost. Left the branches: the one worked
+   on, which are shown beside, state, description, rename and delete, with
+   the reason where one is greyed out. Right the routes of the branch
+   chosen, with search, All / None / Invert on what is shown, voltage,
+   pylons and the out-of-date mark: a tick means calculated **and** editable
+   (the two sets of today made one, the rules of shared towers unchanged);
+   without the right to edit, a lock: to calculate only. Below, always in
+   sight: how many routes and pylons are calculated, Cancel, Apply — nothing
+   is calculated before Apply. The ticks are kept per branch and user. It
+   opens at about 70 % of the window, never larger than the screen, both
+   lists scrolling on their own; usable at 1280 × 720 and at 150 %. An edit
+   on a route not ticked offers "Work on this route too". A project of one
+   branch and one route needs no window and changes in nothing.
+3. **Choosing at opening:** above the size of step 1 the project opens with
+   nothing calculated and the window in front, the last choice ticked;
+   "open without calculating" possible.
+4. **Quick ways to pick:** on the map (box and click), from a faded wire's
+   menu, "add the neighbouring routes", selections saved under a name.
+5. **On a network's server:** the same window on a joined network, branches
+   and rights from the server, only the routes ticked and what they read
+   loaded. To be planned again after step 2.
+
+> **Open questions (step 1):**
+>
+> 1. *The size from which a project is large* (2 000 sections): above it
+>    the first opening takes one route. **Recommendation:** keep it, and
+>    take the same number for step 3.
+> 2. *The other routes' still-air shape kept on disk*, instead of the shape
+>    from the stringing data: closer to the wire in still air, one more
+>    file to keep in step. **Recommendation:** not needed; the drawing is a
+>    picture either way.
+> 3. *A working set protects as well as calculates:* a project handed over
+>    with one route set refuses edits of the others until they are ticked
+>    in View › Editable routes. **Recommendation:** leave it: step 2 makes
+>    both one tick.
+>
+> **Comment:**
 
 ## Proposed stages (to discuss)
 

@@ -860,6 +860,43 @@ impl PlanView {
                 );
             }
         }
+        // Those not calculated because their routes are not worked on:
+        // faded, from their stringing data (display only); a tooltip and
+        // their properties say so.
+        let hidden = faded == egui::Color32::TRANSPARENT;
+        for drawn in model.not_calculated_shown(case).iter() {
+            for (k, points) in drawn.spans.iter().enumerate() {
+                if !cull.sees(points) {
+                    continue;
+                }
+                let selected = selection::all_selected(selection, model).any(|x| {
+                    matches!(x, Selection::Span { section: s, span: n }
+                        if *s == drawn.section && *n == k)
+                });
+                if hidden && !selected {
+                    continue;
+                }
+                let pts = on_screen(points, to_screen);
+                if let Some(h) = hover
+                    && why.is_none()
+                    && pts.windows(2).any(|w| {
+                        ohl_core::geometry::distance_to_segment(
+                            [f64::from(h.x), f64::from(h.y)],
+                            [f64::from(w[0].x), f64::from(w[0].y)],
+                            [f64::from(w[1].x), f64::from(w[1].y)],
+                        ) <= 6.0
+                    })
+                {
+                    why = Some(drawn.words());
+                }
+                let stroke = if selected {
+                    egui::Stroke::new(4.0, egui::Color32::WHITE)
+                } else {
+                    egui::Stroke::new(1.0, faded)
+                };
+                styled_wire(painter, &pts, &[], None, stroke);
+            }
+        }
         if let Some(text) = why {
             response.clone().on_hover_text_at_pointer(text);
         }

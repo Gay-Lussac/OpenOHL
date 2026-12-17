@@ -149,6 +149,13 @@ impl Settings {
         *self == Self::default()
     }
 
+    /// Whether the lines drawn are measured from the wires (the outermost
+    /// conductor): then every section of the line is solved for them,
+    /// whatever the routes worked on ([`Model::worked_part`]).
+    pub fn reads_wires(&self) -> bool {
+        self.on && self.from == From::OutermostConductor
+    }
+
     /// A hash of what the geometry depends on (not the style; the cases
     /// displayed are hashed by index in [`key`]).
     fn geometry_key(&self, h: &mut impl Hasher) {
@@ -558,7 +565,7 @@ fn bring_up_to_date(
                     .sections
                     .into_iter()
                     .collect();
-            let mut live = s.live.clone();
+            let mut live = ohl_line::incremental::SolvedLine::clone(&s.live);
             live.update(line, library, &dirty);
             Solved::from_live(line, case, live)
         }

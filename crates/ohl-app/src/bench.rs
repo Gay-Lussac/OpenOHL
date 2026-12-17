@@ -134,8 +134,9 @@ fn from_env() -> Option<Model> {
     let mut need = m.shown(0);
     need.push(0);
     need.extend(m.display_cases().values().flatten().copied());
+    // (For the routes worked on, as the window draws them.)
     for k in need {
-        m.ensure_solved(k);
+        m.ensure_drawn(k);
     }
     eprintln!("bench: loaded and solved in {:.1?}", started.elapsed());
     Some(m)
@@ -978,7 +979,7 @@ fn edit_benchmark() {
         let whole = t.elapsed();
         // One case's re-solve alone, and the jumpers' part of it.
         let dirty = vec![section.id.clone()];
-        let first = m.cases.iter().position(|c| c.ready).unwrap();
+        let first = m.cases.iter().position(|c| c.answered()).unwrap();
         let t = Instant::now();
         m.cases[first].update(&m.line, &m.library, &dirty);
         let one = t.elapsed();
@@ -1042,7 +1043,7 @@ fn edit_benchmark() {
     // the line as it is now: the largest difference of a clamp and of a
     // jumper point, m.
     {
-        let first = m.cases.iter().position(|c| c.ready).unwrap();
+        let first = m.cases.iter().position(|c| c.answered()).unwrap();
         let c = &m.cases[first];
         let full = crate::model::Solved::new(&m.line, &m.library, c.case.clone());
         let mut clamp: f64 = 0.0;
@@ -1084,7 +1085,7 @@ fn edit_benchmark() {
     for loads in [ohl_line::JumperLoads::Estimate, ohl_line::JumperLoads::Pull] {
         let mut line = m.line.clone();
         line.solver.jumper_loads = loads;
-        let first = m.cases.iter().position(|c| c.ready).unwrap();
+        let first = m.cases.iter().position(|c| c.answered()).unwrap();
         let case = m.cases[first].case.clone();
         let t = Instant::now();
         let mut s = ohl_line::incremental::SolvedLine::solve(&line, &m.library, &case);
