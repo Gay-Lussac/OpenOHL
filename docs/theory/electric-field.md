@@ -915,6 +915,13 @@ below the parts added by size.
 
 ## What is left out
 
+- **A wire without a solution in the weather case** (its section or jumper
+  cannot be solved): **NOT ON THE SAFE SIDE**, first in the result, with the
+  sections, their distance in plan and the reason — left out are its charge
+  and what it changes in the others'; it can be unsafe near it, where the
+  real field is larger and the values can be far too low; what makes it safe
+  is a solution for it. Every other wire of the line is taken, on whatever
+  route: the run solves the whole line in its case first.
 - **Trees, buildings, fences and people.** Earthed objects shield the
   field: the field computed is **conservative** away from them and **NOT
   ON THE SAFE SIDE** at their tops — left out is the object, earthed,

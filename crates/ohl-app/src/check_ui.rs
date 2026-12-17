@@ -37,7 +37,7 @@ use eframe::egui;
 use crate::check_help as help;
 use crate::model::Model;
 use crate::object_list::{Kind, Rows};
-use crate::tick_list::{self, How, Item, Reach, Start};
+use crate::tick_list::{self, How, Item};
 
 pub use crate::rule_table::{PresetPick, RuleRow, RuleTable, Summary};
 
@@ -594,13 +594,25 @@ pub struct ScopePicker<'a> {
     /// What the window does with the other routes' rows, on hover.
     note: &'a str,
     on: Option<std::sync::Arc<RouteOn>>,
+    others: Others,
+}
+
+/// What a run does with the routes not worked on, as its window says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Others {
+    /// It takes what is ticked, also on them.
+    #[default]
+    Ticked,
+    /// It always takes the whole line.
+    Taken,
+    /// It leaves them out.
+    LeftOut,
 }
 
 /// The routes worked on as the scope menus offer them (decided
 /// 2026-11-01: "filter … the available circuits and systems … to the one
 /// being worked on"; several routes since 2026-12-10): the routes themselves
-/// and their sections. What is ticked outside them is kept, not run (the
-/// checks keep to the routes).
+/// and their sections.
 #[derive(Debug, Clone, Default)]
 pub struct RouteOn {
     /// The routes' ids.
@@ -642,12 +654,12 @@ impl<'a> ScopePicker<'a> {
             model: None,
             note: "",
             on: None,
+            others: Others::Ticked,
         }
     }
 
     /// Its lists with the routes `model` works on first, the rest under
-    /// *Other routes*; All, None, Invert and the counts are about every
-    /// one of them. `note`: what the check does with the others (on
+    /// *Other routes*. `note`: what the check does with the others (on
     /// hover; empty: it takes them as the rest).
     pub fn lists_of(mut self, model: &'a Model, note: &'a str) -> Self {
         self.model = Some(model);
@@ -655,11 +667,16 @@ impl<'a> ScopePicker<'a> {
         self
     }
 
-    /// [`Self::lists_of`] for a check that keeps to the routes worked on
-    /// ([`RouteOn`]): All, None, Invert and the counts are about those.
-    pub fn route_of(mut self, model: &'a Model) -> Self {
+    /// [`Self::lists_of`] with the routes worked on said under the menus,
+    /// and what a run does with the others.
+    pub fn route_of(mut self, model: &'a Model, others: Others) -> Self {
         self.on = RouteOn::of(model);
-        self.lists_of(model, NOT_RUN)
+        self.others = others;
+        let note = match others {
+            Others::LeftOut => NOT_RUN,
+            Others::Ticked | Others::Taken => RUN_TOO,
+        };
+        self.lists_of(model, note)
     }
 
     /// The circuits and the routes (and with `sections`, the sections).
@@ -687,13 +704,13 @@ impl<'a> ScopePicker<'a> {
             model,
             note,
             on,
+            others,
         } = self;
         let lists = Lists {
             id,
             line,
             model,
             note,
-            kept_to: on.is_some(),
         };
         let mut changed = false;
         let mut summary: Vec<String> = Vec::new();
@@ -724,15 +741,27 @@ impl<'a> ScopePicker<'a> {
         });
         if let Some(on) = &on {
             let routes: Vec<&str> = on.routes.iter().map(String::as_str).collect();
-            summary.push(format!(
-                "kept to {} {} (Versions › Working on…: {} of {} sections; what is ticked outside \
-                 {} is kept, not run)",
+            let routes = format!(
+                "{} {}",
                 if routes.len() == 1 { "route" } else { "routes" },
-                routes.join(", "),
+                routes.join(", ")
+            );
+            let of = format!(
+                "Versions › Working on…: {} of {} sections",
                 on.sections.len(),
-                line.sections.len(),
-                if routes.len() == 1 { "it" } else { "them" },
-            ));
+                line.sections.len()
+            );
+            summary.push(match others {
+                Others::Ticked => format!(
+                    "working on {routes} ({of}; what is ticked on the other routes is run too)"
+                ),
+                Others::Taken => format!(
+                    "working on {routes} ({of}; the whole line is computed, the other routes too)"
+                ),
+                Others::LeftOut => {
+                    format!("kept to {routes} ({of}; what is ticked outside is kept, not run)")
+                }
+            });
         }
         if !summary.is_empty() {
             ui.label(egui::RichText::new(summary.join(", ")).small().weak());
@@ -889,8 +918,6 @@ struct Lists<'a> {
     line: &'a ohl_line::Line,
     model: Option<&'a Model>,
     note: &'a str,
-    /// The check keeps to the routes worked on.
-    kept_to: bool,
 }
 
 impl Lists<'_> {
@@ -908,8 +935,7 @@ impl Lists<'_> {
         }
     }
 
-    /// How many of `rows` are ticked, of how many: of the routes worked on
-    /// when the check keeps to them.
+    /// How many of `rows` are ticked, of how many.
     fn count(
         &self,
         ctx: &egui::Context,
@@ -918,29 +944,83 @@ impl Lists<'_> {
         chosen: &Option<Vec<String>>,
     ) -> (usize, usize) {
         let (worked, others) = tick_list::counts(ctx, list, rows, chosen);
-        if self.kept_to {
-            (worked, rows.worked())
-        } else {
-            (worked + others, rows.len())
-        }
+        (worked + others, rows.len())
     }
 
-    /// How a list behaves, an untouched one starting from `start`.
-    fn how(&self, start: Start) -> How<'_> {
-        if self.kept_to {
-            How {
-                reach: Reach::Worked,
-                start,
-                note: self.note,
-                bare: false,
-            }
-        } else {
-            How {
-                note: self.note,
-                ..How::default()
-            }
+    /// How a list behaves.
+    fn how(&self) -> How<'_> {
+        How {
+            note: self.note,
+            ..How::default()
         }
     }
+}
+
+/// What a check that takes what is ticked does with the routes not worked
+/// on.
+pub const RUN_TOO: &str = "Not on the routes worked on (Versions › Working on…): what is ticked \
+     here is run too; beside Run stands how much.";
+
+/// How many `one`s (a section, a span) a run's ticks take on routes not
+/// worked on, and whether they are `run`; none: not one.
+pub fn others_words(model: &Model, others: usize, one: &str, run: bool) -> Option<String> {
+    (model.working_on().is_some() && others > 0).then(|| {
+        format!(
+            "{} ticked on routes not worked on: {}",
+            count(others, one),
+            if run { "run too" } else { "kept, not run" }
+        )
+    })
+}
+
+/// How many sections `scope` takes on routes `model` does not work on.
+pub fn others_in(model: &Model, scope: &Scope) -> usize {
+    let Some(on) = RouteOn::of(model) else {
+        return 0;
+    };
+    if scope.whole() {
+        return model.line.sections.len().saturating_sub(on.sections.len());
+    }
+    let taken = scope.taken(&model.line);
+    taken.filter(|s| !on.sections.contains(&s.id)).count()
+}
+
+/// How many sections `scope` takes on routes not worked on, beside Run of
+/// window `id`, `run` with the rest or not; none: not one.
+pub fn others_beside_run(
+    ctx: &egui::Context,
+    id: &str,
+    model: &Model,
+    scope: &Scope,
+    run: bool,
+) -> Option<String> {
+    model.working_on()?;
+    let id = egui::Id::new(("others-beside-run", id, run));
+    let words = crate::object_list::kept_for(ctx, id, model, scope, || {
+        others_words(model, others_in(model, scope), "section", run)
+    });
+    (*words).clone()
+}
+
+/// The scope beside Run, of window `id`: [`scope_words`] and how much of
+/// it is on routes not worked on, `run` with the rest or not.
+pub fn run_words(
+    ctx: &egui::Context,
+    id: &str,
+    model: &Model,
+    scope: &Scope,
+    sections: bool,
+    run: bool,
+) -> String {
+    let id = egui::Id::new(("run-words", id, sections, run));
+    crate::object_list::kept_for(ctx, id, model, scope, || {
+        let mut words = scope_words(&model.line, scope, sections);
+        if let Some(o) = others_words(model, others_in(model, scope), "section", run) {
+            words.push_str(&format!("; {o}"));
+        }
+        words
+    })
+    .to_string()
 }
 
 /// What a check kept to the routes worked on does with the others.
@@ -978,7 +1058,7 @@ fn circuits_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
             ui,
             list,
             &rows,
-            lists.how(Start::Every),
+            lists.how(),
             &mut scope.circuits,
             SCOPE_LIST,
         );
@@ -1022,14 +1102,7 @@ fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool 
             .small()
             .weak(),
         );
-        if tick_list::object_ticks(
-            ui,
-            list,
-            &rows,
-            lists.how(Start::Worked),
-            &mut chosen,
-            SCOPE_LIST,
-        ) {
+        if tick_list::object_ticks(ui, list, &rows, lists.how(), &mut chosen, SCOPE_LIST) {
             changed = true;
         }
     });
@@ -1037,11 +1110,9 @@ fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool 
         // An id the line does not have (from a rule file's `[check]`,
         // refused by Run) goes once the routes are ticked again.
         known_only(&mut chosen, &rows);
-        // Every one ticked is the whole line, as none (those of the routes
-        // worked on and no other: the same, the check keeps to them).
+        // Every one ticked is the whole line, as none.
         let (n, others) = tick_list::counts(ui.ctx(), list, &rows, &chosen);
-        let all = n == rows.worked()
-            && (others == rows.len() - rows.worked() || (lists.kept_to && others == 0));
+        let all = n + others == rows.len();
         let keys = if all {
             Vec::new()
         } else {
@@ -1083,7 +1154,7 @@ fn sections_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
             ui,
             list,
             &rows,
-            lists.how(Start::Worked),
+            lists.how(),
             &mut scope.sections,
             SCOPE_LIST,
         );

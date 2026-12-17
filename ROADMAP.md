@@ -15580,6 +15580,14 @@ Five steps, one after the other:
    "hidden" list under that can be opened where the rest of the routes are
    the search can still find them but i want the worked on routes to appear
    first"; [user guide](docs/user-guide/working-on.md#lists-you-choose-from).
+   Beside Run stands how many sections are ticked on routes not worked on.
+   **Planned, not built: the checks that run what is ticked** (galloping,
+   ice shedding, wire tensions, strings, internal clearances, vegetation,
+   as-built wires, thermal rating, distance between conductors, safety
+   volumes, the reports) **keep to the routes worked on** as the wire
+   clearances do: the objects of those routes checked, the wires of the others
+   within reach read as targets, the result naming the routes it covers — each
+   check's results on those routes the same to the bit as on the whole line.
 3. **Choosing at opening:** above the size of step 1 the project opens with
    nothing calculated and the window in front, the last choice ticked;
    "open without calculating" possible.

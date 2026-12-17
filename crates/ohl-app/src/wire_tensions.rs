@@ -405,7 +405,8 @@ impl WireTensionsWindow {
                 let why = self
                     .why_not_run()
                     .or_else(|| self.scope.why_not(&model.line));
-                let scope_words = check_ui::scope_words(&model.line, &self.scope, true);
+                let scope_words =
+                    check_ui::run_words(ctx, "wire-tensions", model, &self.scope, true, true);
                 let rule_cases = model
                     .cases
                     .iter()
@@ -468,7 +469,7 @@ impl WireTensionsWindow {
                             Some(SCOPE_HELP),
                         ));
                         if check_ui::ScopePicker::new("wire-tensions-scope", &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .ui(ui)
                         {

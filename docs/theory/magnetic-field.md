@@ -871,6 +871,13 @@ How the computation is made fast, with its measured times: [Performance](../deve
 
 ## What is left out
 
+- **A wire without a solution in the weather case** (its section or jumper
+  cannot be solved): **NOT ON THE SAFE SIDE**, first in the result, with the
+  sections, their distance in plan and the reason — left out is its current's
+  field; it can be unsafe near it, where the real field is larger and the
+  values can be far too low; what makes it safe is a solution for it. Every
+  other wire of the line is taken, on whatever route: the run solves the
+  whole line in its case first.
 - **The earth's currents** (eddy currents, the return of a net current):
   [estimated above](#the-grounds-return-currents--left-out), small.
 - **The steel's magnetic permeability** (structures, earth wire cores):

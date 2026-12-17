@@ -1846,7 +1846,7 @@ impl PhaseDistanceWindow {
         }
         // The whole line solved in each case ticked; the pairs of the
         // scope's sections measured.
-        let scope_words = check_ui::scope_words(&model.line, &self.scope, false);
+        let scope_words = check_ui::run_words(ui.ctx(), page, model, &self.scope, false, true);
         let plan = check_ui::scope_plan(&model.line, &self.scope, self.cases.len());
         help::footer(ui, page, |ui| {
             // Under unequal wind: its two steps counted, Stop beside them.
@@ -2483,7 +2483,7 @@ impl PhaseDistanceWindow {
             );
         });
         if check_ui::ScopePicker::new(self.kind.page(), &model.line)
-            .lists_of(model, "")
+            .lists_of(model, check_ui::RUN_TOO)
             .wires(&mut self.scope, false)
             .ui(ui)
         {

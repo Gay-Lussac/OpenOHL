@@ -42,8 +42,9 @@ not approved yet.
   text.
 - **The routes worked on first** (since 2026-12-17, `object_list`): the other
   routes' objects folded under *Other routes (n, k ticked)*, with *— not run*
-  where the check keeps to the routes worked on. The buttons and the count
-  then concern those worked on (`tick_list::Reach`).
+  where the run leaves them out (`check_ui::Others`). The buttons and the count
+  are about every row, and how much is ticked on routes not worked on stands
+  beside Run (`check_ui::run_words`, `others_beside_run`).
 - **Grouped as the line is**: an alignment's spans first, in station
   order, then the others. **Sensible defaults**: what a user usually wants
   is ticked (the alignment's spans), the rest is not; the choice is kept

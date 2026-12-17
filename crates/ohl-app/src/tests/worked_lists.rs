@@ -514,8 +514,7 @@ fn worked_lists_rendered_for_review() {
             |ui, chosen: &mut Option<Vec<String>>| {
                 let rows = model.object_rows(Kind::Circuits);
                 let how = How {
-                    reach: tick_list::Reach::Worked,
-                    note: crate::check_ui::NOT_RUN,
+                    note: crate::check_ui::RUN_TOO,
                     ..How::default()
                 };
                 tick_list::object_ticks(ui, "shot", &rows, how, chosen, 260.0);

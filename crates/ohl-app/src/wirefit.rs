@@ -483,7 +483,7 @@ impl WireFitWindow {
             .is_none()
             .then(|| check_ui::NO_CLOUD.to_owned())
             .or_else(|| self.scope.why_not(&model.line));
-        let scope_words = check_ui::scope_words(&model.line, &self.scope, true);
+        let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
         // About six section solves a span, each read against the cloud.
         let (sections, spans) = check_ui::scope_counts(&model.line, &self.scope);
         let plan = check_ui::Plan::new(
@@ -538,7 +538,7 @@ impl WireFitWindow {
                         ui.separator();
                         check_ui::section(ui, 2, "Scope", None);
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .ui(ui);
                         ui.separator();

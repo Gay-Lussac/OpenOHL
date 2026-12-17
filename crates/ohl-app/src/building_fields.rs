@@ -251,6 +251,8 @@ impl BuildingFieldsWindow {
         let library = model.library.clone();
         let unsolved = !solved.solved_as_shown();
         let (mut shapes, mut jumpers) = (solved.shapes.clone(), solved.jumpers.clone());
+        let mut failed = solved.failed.clone();
+        let routes = model.routes_of();
         let weather = solved.case.clone();
         let cloud = model.cloud.clone();
         let survey = model.sources.terrain.clone();
@@ -260,8 +262,19 @@ impl BuildingFieldsWindow {
                 let s = crate::model::Solved::as_shown(&line, &library, weather.clone());
                 shapes = s.shapes;
                 jumpers = s.jumpers;
+                failed = s.failed;
             }
-            find(
+            // A wire without a solution: said first.
+            let missing = crate::field_unsolved::note(&crate::field_unsolved::Taken {
+                line: &line,
+                shapes: &shapes,
+                jumpers: Some(&jumpers),
+                failed: &failed,
+                routes: &routes.sections,
+                places: &[],
+                case: &weather.name,
+            });
+            let mut found = find(
                 &plugin,
                 &parameters,
                 &st,
@@ -271,7 +284,9 @@ impl BuildingFieldsWindow {
                 &jumpers,
                 cloud.as_deref(),
                 survey.as_deref(),
-            )
+            )?;
+            found.notes.splice(0..0, missing);
+            Ok(found)
         });
     }
 
@@ -719,6 +734,7 @@ impl BuildingFieldsWindow {
             );
             return;
         };
+        crate::field_unsolved::first(ui, &found.notes);
         let buildings = buildings_of(&preset);
         check_ui::verdict(
             ui,
@@ -766,7 +782,14 @@ impl BuildingFieldsWindow {
                     });
             }
         });
-        check_ui::notes_fold(ui, WINDOW, &found.notes);
+        // (The missing wires' note stands above already.)
+        let said = usize::from(
+            found
+                .notes
+                .first()
+                .is_some_and(|n| crate::field_unsolved::is(n)),
+        );
+        check_ui::notes_fold(ui, WINDOW, &found.notes[said..]);
         use check_ui::{Cell, Col};
         // Built once per answer and preset shown, not every frame.
         let key = (self.job.generation, preset.name.clone());

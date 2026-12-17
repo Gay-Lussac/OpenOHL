@@ -786,9 +786,8 @@ pub(crate) fn profiles_ui(
                     let now = spans.get(*span).map_or(String::new(), span_name);
                     let how = crate::object_list::Choose {
                         current: Some(&now),
-                        note: "Not on the routes worked on: with the case solved for those \
-                               alone its wires are missing from the field; work on its route \
-                               too for it (Versions › Working on…).",
+                        note: "Not on the routes worked on: computed all the same, with every \
+                               wire of the line (the weather case is solved whole for the run).",
                         ..Default::default()
                     };
                     let (picked, _) = crate::object_list::combo(
@@ -1122,37 +1121,17 @@ pub(crate) fn plot(ui: &mut egui::Ui, p: &ProfilePlot<'_>, limit: Option<f64>) -
     r
 }
 
-/// Adds the notes of a run to `notes`: the sections the case does not hold,
-/// once rather than one line each (decided 2026-10-31); the systems' and the
-/// ground's notes first; a word when there is no terrain surface.
+/// Adds the notes of a run to `notes`: the systems' and the ground's notes
+/// first; a word when there is no terrain surface. The engines' own note of
+/// a section without a solution, one per cross-section, goes: the result
+/// says it once, first ([`crate::field_unsolved`]).
 pub(crate) fn add_run_notes(
     notes: &mut Vec<String>,
-    line: &ohl_line::Line,
-    shapes: &[ohl_line::solve::SectionShape],
     per_notes: Vec<String>,
     ground_note: Option<String>,
     has_ground: bool,
 ) {
-    let missing: Vec<&str> = line
-        .sections
-        .iter()
-        .map(|s| s.id.as_str())
-        .filter(|id| !shapes.iter().any(|s| s.section == *id))
-        .collect();
-    if !missing.is_empty() {
-        // The engine's own note per cross-section, said once here.
-        notes.retain(|n| !n.ends_with(": not solved, left out"));
-        let shown: Vec<&str> = missing.iter().take(5).copied().collect();
-        notes.insert(
-            0,
-            format!(
-                "{} section(s) not solved in this case, left out: {}{}",
-                missing.len(),
-                shown.join(", "),
-                if missing.len() > 5 { ", …" } else { "" }
-            ),
-        );
-    }
+    notes.retain(|n| !n.ends_with(": not solved, left out"));
     for n in per_notes.into_iter().rev().chain(ground_note) {
         notes.insert(0, n);
     }

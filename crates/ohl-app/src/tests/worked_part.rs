@@ -16,7 +16,7 @@ use crate::model::{Model, Solved};
 use crate::worked_part::NOT_CALCULATED;
 use std::collections::BTreeSet;
 
-fn routes(ids: &[&str]) -> BTreeSet<String> {
+pub(super) fn routes(ids: &[&str]) -> BTreeSet<String> {
     ids.iter().map(|s| (*s).to_owned()).collect()
 }
 
@@ -26,7 +26,7 @@ fn example() -> ohl_line::Line {
 
 /// The example with its branch's section from T6 on and no jumper: nothing
 /// of the branch solved with the main route.
-fn apart(line: &mut ohl_line::Line) {
+pub(super) fn apart(line: &mut ohl_line::Line) {
     line.sections
         .iter_mut()
         .find(|s| s.id == "S3")
@@ -39,7 +39,7 @@ fn apart(line: &mut ohl_line::Line) {
 /// The example with a second line of towers (route "twin") 14 m beside its
 /// main route, a spacer between its two wires and a jumper from one of
 /// them to the main route's wire of the same phase.
-fn beside(line: &mut ohl_line::Line) {
+pub(super) fn beside(line: &mut ohl_line::Line) {
     let moved = |p: [f64; 3]| [p[0], p[1] - 14.0, p[2]];
     for id in ["T1", "T2", "T3", "T4", "T5"] {
         let mut v = serde_json::to_value(line.structure(id).unwrap()).unwrap();
@@ -120,7 +120,7 @@ fn beside_only(line: &mut ohl_line::Line) {
 
 /// `line` opened (its first case solved whole on the way), then every case
 /// not solved again: what is drawn is solved by the tests.
-fn opened(name: &str, line: &ohl_line::Line) -> Model {
+pub(super) fn opened(name: &str, line: &ohl_line::Line) -> Model {
     let ex = root().join("examples/synthetic-line");
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-worked-part-{}-{name}", std::process::id())),
@@ -145,7 +145,7 @@ fn opened(name: &str, line: &ohl_line::Line) -> Model {
 }
 
 /// No case solved any more.
-fn forget(m: &mut Model) {
+pub(super) fn forget(m: &mut Model) {
     for c in &mut m.cases {
         *c = Solved::pending(c.case.clone());
     }

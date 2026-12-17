@@ -156,7 +156,7 @@ pub fn band_levels(v: &Value) -> ohl_clearance::positions::BandLevels {
 }
 
 /// The rows of the scope's list ([`scope_items`]), those with a section on
-/// a route worked on first (a run keeps to them; decided 2026-11-01).
+/// a route worked on first; what is ticked on the others is run too.
 pub fn scope_rows(ctx: &egui::Context, model: &Model, scope: Scope) -> std::sync::Arc<Rows> {
     let id = egui::Id::new(("safety-volume-rows", scope.as_str()));
     object_list::kept_for(ctx, id, model, &(), || {
@@ -1108,7 +1108,7 @@ impl SafetyVolumeWindow {
                         let names: Vec<String> =
                             model.cases.iter().map(|c| c.case.name.clone()).collect();
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .cases(check_ui::Cases::Many(&names, &mut self.cases))
                             .ui(ui);
                         self.settings_ui(ui, model, presets, &mut out, Part::Included);
@@ -1172,7 +1172,7 @@ impl SafetyVolumeWindow {
                     }),
                 }
                 // The volumes of what is ticked, in each case ticked.
-                let plan = {
+                let (plan, others) = {
                     let s = &self.settings;
                     let rows = scope_rows(ui.ctx(), model, s.scope);
                     let chosen = match s.scope {
@@ -1181,13 +1181,14 @@ impl SafetyVolumeWindow {
                         Scope::Spans => &s.spans,
                     };
                     let id = ("safety-volume-scope", s.scope.as_str());
-                    let (n, _) = crate::tick_list::counts(ui.ctx(), id, &rows, chosen);
+                    let (n, others) = crate::tick_list::counts(ui.ctx(), id, &rows, chosen);
+                    let n = n + others;
                     let one = match s.scope {
                         Scope::Systems => "system",
                         Scope::Circuits => "circuit",
                         Scope::Spans => "span",
                     };
-                    check_ui::Plan::new(
+                    let plan = check_ui::Plan::new(
                         format!(
                             "{} in {}, one volume per {}",
                             check_ui::count(n, one),
@@ -1195,7 +1196,8 @@ impl SafetyVolumeWindow {
                             s.grouping.as_str()
                         ),
                         n * self.cases.len(),
-                    )
+                    );
+                    (plan, check_ui::others_words(model, others, one, true))
                 };
                 help::footer(ui, WINDOW, |ui| {
                     let local = &mut self.local;
@@ -1204,7 +1206,7 @@ impl SafetyVolumeWindow {
                         &mut self.job,
                         why.clone(),
                         "Solve the cases ticked and build the volumes (in the background)",
-                        None,
+                        others,
                         Some(plan),
                         |ui| {
                             let _ = crate::local_solve::switch(
@@ -1561,8 +1563,7 @@ impl SafetyVolumeWindow {
                         Scope::Spans => &mut s.spans,
                     };
                     let how = crate::tick_list::How {
-                        reach: crate::tick_list::Reach::Worked,
-                        note: check_ui::NOT_RUN,
+                        note: check_ui::RUN_TOO,
                         ..Default::default()
                     };
                     let id = ("safety-volume-scope", s.scope.as_str());

@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: a field says first which wires are missing from it; ticks on other routes said beside Run)
+
+Built, in active development (not approved yet); ROADMAP O51, [user
+guide](../user-guide/working-on.md#the-calculations).
+
+- **The magnetic and the electric field take every wire of the line, whatever
+  routes are worked on.** The run solves the whole line in its weather case
+  first when the display solved the routes worked on only: the profiles of one
+  span and of the ticked spans, the cuts, the volumes, the given points and
+  the search for buildings. Found as it should be and now tested: the same
+  span with its own route, another route beside it, one further on and every
+  route worked on gives the same field to the last bit, for both fields. The
+  list of *one span* said the contrary of a span of another route ("its wires
+  are missing from the field"; never true) and now says what is so.
+- **A wire without a solution** in the case is said **NOT ON THE SAFE SIDE**
+  first in the result, above the outputs, in a saved run's summary and in the
+  search for buildings: the sections, the nearest first, their route, how far
+  they are in plan, why they have no solution, what is left out, why the field
+  can be far too low near them and what makes it safe; jumpers too, and under
+  each set of the routes' own parameters (before: a small grey note "n
+  section(s) not solved in this case, left out" among the others, without a
+  reason; nothing for a jumper and for the other sets).
+- **Sections and routes keep the other routes' ticks** at the first untick of
+  an untouched list, as circuits did (before: only those of the routes worked
+  on stayed ticked). **All, None, Invert** and the count of a check's scope are
+  about every row (before: about the routes worked on).
+- **Beside Run** stands how many sections are ticked on routes not worked on,
+  and whether they are run (before: nothing).
+- **What a scope menu said was not so**: "what is ticked outside it is kept,
+  not run" stood in every check window since 2026-11-01, while only Vertical
+  and Radial clearances, the wire clearances, the structure loads and the
+  fields' spans leave the other routes out. The other checks run what is
+  ticked, of whatever route, and now say so. They were not cut down to the
+  routes worked on here: the galloping ellipses, for one, measure only between
+  the wires in scope, so that the distance to a wire of a route beside would go
+  without a word.
+
 ## 2026-12-17 (built: lists show the routes worked on first, the others folded)
 
 **Decision (2026-12-17):** "also the go to tool and all tools that have a
@@ -26,12 +63,8 @@ guide](../user-guide/working-on.md#lists-you-choose-from).
   (before: each window its own list or drop-down, the whole line in one go,
   or the routes worked on alone).
 - **The fold lasts with the window** and is closed when it opens again.
-- **The ticks mean what they did.** A check's scope keeps to the routes
-  worked on: All, None, Invert and the count are about those; the rest, until
-  now hidden, is listed under *Other routes … — not run*, its ticks kept.
-  **Applies to** and the structures of Structure loads are about the whole
-  line, so their buttons are too, also for the rows folded away. Ticks inside
-  the closed fold are always counted in its row.
+- **The ticks** of the rest, until now hidden, are listed and counted in the
+  row of the closed fold (what they mean in a check's scope: the entry above).
 - **A rule's circuits** offer the whole line's, the others folded (before, in
   the lightning check, the circuits of other routes ticked in a rule were
   listed as "not in the model").

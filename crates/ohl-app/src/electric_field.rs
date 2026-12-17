@@ -975,6 +975,8 @@ impl ElectricFieldWindow {
         let library = model.library.clone();
         let mut shapes = solved.shapes.clone();
         let mut jumpers = solved.jumpers.clone();
+        let mut failed = solved.failed.clone();
+        let routes = model.routes_of();
         let case = solved.case.clone();
         // A case the app has not solved yet (it solves a case when it is
         // shown): solved for the run, in the background (2026-10-31: the
@@ -993,6 +995,7 @@ impl ElectricFieldWindow {
         // Each kind of output its own step, one after another (decided
         // 2026-11-01: "not all at once and clearly separated").
         let steps = steps_of(&settings);
+        let with_jumpers = settings.jumpers;
         // The surface gradients of the 2D cross-sections (2026-11-04):
         // the profiles' spans, their lowest points and both ends.
         let gradient_settings =
@@ -1045,9 +1048,11 @@ impl ElectricFieldWindow {
                 let s = crate::model::Solved::as_shown(&line, &library, case.clone());
                 shapes = s.shapes;
                 jumpers = s.jumpers;
+                failed = s.failed;
             }
             let (ground, ground_note) = ground_source.read()?;
-            let (shapes, per_notes) = crate::field_systems::compose(&line, &library, shapes, &plan);
+            let (shapes, per_notes) =
+                crate::field_systems::compose(&line, &library, shapes, &plan, &mut failed);
             let height = |x: f64, y: f64| ground.as_ref().and_then(|t| t.height(x, y));
             let g: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = ground
                 .as_ref()
@@ -1123,6 +1128,34 @@ impl ElectricFieldWindow {
                     .notes
                     .insert(0, format!("NOT COMPUTED (the other outputs kept): {e}"));
             }
+            // A section or jumper without a solution: said first, below.
+            let places = crate::field_unsolved::places(
+                &line,
+                field
+                    .profiles
+                    .iter()
+                    .map(|p| (p.from.as_str(), p.to.as_str()))
+                    .chain(field.cuts.iter().map(|c| (c.from.as_str(), c.to.as_str())))
+                    .chain(
+                        field
+                            .volumes
+                            .iter()
+                            .map(|v| (v.from.as_str(), v.to.as_str())),
+                    ),
+                field.points.iter().map(|p| [p.x, p.y]),
+            );
+            let mut missing: Vec<String> =
+                crate::field_unsolved::note(&crate::field_unsolved::Taken {
+                    line: &line,
+                    shapes: &shapes,
+                    jumpers: with_jumpers.then_some(&jumpers),
+                    failed: &failed,
+                    routes: &routes.sections,
+                    places: &places,
+                    case: &case.name,
+                })
+                .into_iter()
+                .collect();
             // C3's question 18: the envelope over the routes' sets.
             if let Some(v) = &variants {
                 use crate::field_envelope::Enveloped;
@@ -1134,8 +1167,9 @@ impl ElectricFieldWindow {
                     }
                     progress.set_stage(format!("the electric field under {name}"));
                     let s = crate::model::Solved::as_shown(li, &library, case.clone());
+                    let mut failed_i = s.failed;
                     let (shapes_i, _) =
-                        crate::field_systems::compose(li, &library, s.shapes, &plan);
+                        crate::field_systems::compose(li, &library, s.shapes, &plan, &mut failed_i);
                     let src_i = ohl_electrical::Sources {
                         line: li,
                         library: &library,
@@ -1170,7 +1204,20 @@ impl ElectricFieldWindow {
                     }
                     match (failed, under) {
                         (Some(e), _) => left_out.push(crate::field_envelope::left_out(name, &e)),
-                        (None, Some(f)) => taken.extend(field.take_larger(f, v, r, name)),
+                        (None, Some(f)) => {
+                            missing.extend(crate::field_unsolved::note(
+                                &crate::field_unsolved::Taken {
+                                    line: li,
+                                    shapes: &shapes_i,
+                                    jumpers: with_jumpers.then_some(&s.jumpers),
+                                    failed: &failed_i,
+                                    routes: &routes.sections,
+                                    places: &places,
+                                    case: &format!("{}\" under \"{name}", case.name),
+                                },
+                            ));
+                            taken.extend(field.take_larger(f, v, r, name));
+                        }
                         (None, None) => {}
                     }
                 }
@@ -1188,14 +1235,7 @@ impl ElectricFieldWindow {
             // images.
             let work = progress.total.load(Ordering::Relaxed) as f64
                 * charges.as_ref().map_or(0, |c| c.count()) as f64;
-            field_common::add_run_notes(
-                &mut field.notes,
-                &line,
-                &shapes,
-                per_notes,
-                ground_note,
-                g.is_some(),
-            );
+            field_common::add_run_notes(&mut field.notes, per_notes, ground_note, g.is_some());
             for n in neighbour_notes.into_iter().rev() {
                 field.notes.insert(0, n);
             }
@@ -1206,6 +1246,9 @@ impl ElectricFieldWindow {
                 for n in words.into_iter().rev() {
                     field.notes.insert(0, n);
                 }
+            }
+            for n in missing.into_iter().rev() {
+                field.notes.insert(0, n);
             }
             let meshes = crate::magnetic_field::views::take_meshes(&mut field.volumes);
             Ok(Answer {
@@ -1305,7 +1348,7 @@ impl ElectricFieldWindow {
             .map(|p| p.max_kv_m)
             .fold(0.0, f64::max);
         let summary = format!(
-            "\"{}\": {} profile(s), largest {largest:.3} kV/m{}; {} cut(s), {} volume(s){}",
+            "\"{}\": {} profile(s), largest {largest:.3} kV/m{}; {} cut(s), {} volume(s){}{}",
             a.case,
             a.field.profiles.len(),
             a.field
@@ -1318,6 +1361,7 @@ impl ElectricFieldWindow {
             } else {
                 ""
             },
+            crate::field_unsolved::summary(&a.field.notes),
         );
         crate::field_saved::report(
             model,
@@ -1447,7 +1491,7 @@ impl ElectricFieldWindow {
                             self.common.guide = Some(a);
                         }
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::LeftOut)
                             .cases(check_ui::Cases::One(&names, &mut self.common.case))
                             .ui(ui);
                         // How the wires are solved (decided 2026-11-01).
@@ -1718,6 +1762,8 @@ impl ElectricFieldWindow {
     ) {
         // The outputs listed first (decided 2026-10-31): a click shows one.
         if let Some(Ok(a)) = &self.common.job.result {
+            // Wires missing from the outputs: said before them.
+            crate::field_unsolved::first(ui, &a.field.notes);
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "electric-field", &rows, &mut self.common.hidden) {
                 Some(RowAction::Plot(k)) => {
@@ -1802,7 +1848,7 @@ impl ElectricFieldWindow {
                     );
                 });
         }
-        for n in &m.notes {
+        for n in m.notes.iter().filter(|n| !crate::field_unsolved::is(n)) {
             crate::field_common::note_label(ui, n);
         }
         ui.label(

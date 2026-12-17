@@ -1464,7 +1464,7 @@ impl VegetationWindow {
                         // 2026-10-27: "some of them we will model but we
                         // don't need them checked").
                         check_ui::ScopePicker::new(PANEL, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .cases(check_ui::Cases::Many(&names, &mut self.cases))
                             .ui(ui);
@@ -1533,7 +1533,8 @@ impl VegetationWindow {
                     }),
                 }
                 again |= help::footer(ui, PANEL, |ui| {
-                    let scope = check_ui::scope_words(&model.line, &self.scope, true);
+                    let scope =
+                        check_ui::run_words(ui.ctx(), PANEL, model, &self.scope, true, true);
                     let local = &mut self.local;
                     let plan = check_ui::scope_plan(&model.line, &self.scope, self.cases.len());
                     check_ui::job_footer(

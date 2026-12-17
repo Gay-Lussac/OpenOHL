@@ -918,7 +918,7 @@ impl ReportsWindow {
                             let mut k = self.wire_case(model).unwrap_or(0);
                             let wire_before = k;
                             let picker = check_ui::ScopePicker::new(WINDOW, &model.line)
-                                .route_of(model)
+                                .route_of(model, check_ui::Others::Ticked)
                                 .wires(&mut self.scope, true);
                             if self.kind == Kind::Summary && !names.is_empty() {
                                 picker
@@ -982,6 +982,8 @@ impl ReportsWindow {
                     let running = self.job.elapsed().map(|t| {
                         check_ui::Progress::of(t, self.done.load(Ordering::Relaxed), self.total)
                     });
+                    // (A report of a check's run takes that run's scope.)
+                    let covers = !self.kind.takes_a_check();
                     let info = match (&sections, self.kind) {
                         (_, k) if k.takes_a_check() => Some(self.plan_words(model, 0, checks)),
                         (Ok(ids), _) => Some(self.plan_words(model, ids.len(), checks)),
@@ -992,7 +994,17 @@ impl ReportsWindow {
                         why_not: why.clone(),
                         hover: "Make the report from the line as it is now (sections side by \
                                 side on half the computer's threads)",
-                        scope: None,
+                        scope: covers
+                            .then(|| {
+                                check_ui::others_beside_run(
+                                    ui.ctx(),
+                                    WINDOW,
+                                    model,
+                                    &self.scope,
+                                    true,
+                                )
+                            })
+                            .flatten(),
                         info,
                     };
                     match check_ui::run_footer(ui, f, |_| {}) {

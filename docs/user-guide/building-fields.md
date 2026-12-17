@@ -123,6 +123,10 @@ and their safe-side marks are the field windows':
 [theory › Magnetic field](../theory/magnetic-field.md#cuts-volumes-and-what-they-are-drawn-with),
 [theory › Electric field](../theory/electric-field.md#where-profiles-cuts-and-volumes).
 
+A wire without a solution in the weather case is said **NOT ON THE SAFE
+SIDE** above the buildings found, as in the field windows: the places were
+then looked for without it.
+
 ## Without the window
 
 The plugin's own report (tables, drawings, plan files) is written by

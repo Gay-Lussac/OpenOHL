@@ -1062,7 +1062,13 @@ pub(super) fn clearance_panel(ui: &mut egui::Ui, r: &mut Ready) {
                     why_not: why.clone(),
                     hover: "Check wire clearances: the rules of this file, in every weather case \
                             of its rules and its wind positions",
-                    scope: None,
+                    scope: crate::check_ui::others_beside_run(
+                        ui.ctx(),
+                        WINDOW,
+                        &r.model,
+                        &crate::check_ui::Scope::of_check(&c.check),
+                        false,
+                    ),
                     info: match &c.report {
                         Some(Ok(rep)) => Some(format!(
                             "{}, checked in {:.1?}",
@@ -1233,7 +1239,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
         .collect();
     let before = ticked.clone();
     if crate::check_ui::ScopePicker::new("clearances-scope", &r.model.line)
-        .route_of(&r.model)
+        .route_of(&r.model, crate::check_ui::Others::LeftOut)
         .wires(&mut scope, false)
         .cases(crate::check_ui::Cases::Many(&names, &mut ticked))
         .ui(ui)

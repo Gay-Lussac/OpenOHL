@@ -309,7 +309,7 @@ impl StringingChartWindow {
                             Some(SECTIONS_HELP),
                         ));
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .ui(ui);
                         ui.horizontal(|ui| {
@@ -386,7 +386,13 @@ impl StringingChartWindow {
                         why_not: why.clone(),
                         hover: "Make the chart of the sections taken, from the line as it is now \
                                 (sections side by side on half the computer's threads)",
-                        scope: None,
+                        scope: check_ui::others_beside_run(
+                            ui.ctx(),
+                            WINDOW,
+                            model,
+                            &self.scope,
+                            true,
+                        ),
                         info,
                     };
                     match check_ui::run_footer(ui, f, |_| {}) {

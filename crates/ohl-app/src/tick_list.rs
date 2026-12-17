@@ -16,9 +16,9 @@
 //!
 //! A list of the line's objects ([`object_ticks`]) has those of the
 //! routes worked on first and the rest folded under *Other routes (n, k
-//! ticked)* ([`crate::object_list`]; decided 2026-12-17). What the
-//! buttons, the count and an untouched list mean stays each list's own
-//! ([`Reach`], [`Start`]).
+//! ticked)* ([`crate::object_list`]; decided 2026-12-17). The buttons, the
+//! count and an untouched list are about every row, also those folded
+//! away: what is ticked is what is run.
 
 use std::collections::HashSet;
 
@@ -50,37 +50,9 @@ pub fn ticked(chosen: &Option<Vec<String>>, key: &str) -> bool {
     chosen.as_ref().is_none_or(|c| c.iter().any(|x| x == key))
 }
 
-/// Which rows All, None, Invert and the count "n of m ticked" are about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Reach {
-    /// Every row, also those folded under *Other routes*: the lists that
-    /// always showed the whole line.
-    #[default]
-    Every,
-    /// The rows of the routes worked on: the lists of what a check
-    /// covers, which keeps to them. Those under *Other routes* are ticked
-    /// one by one, or by a drag across them.
-    Worked,
-}
-
-/// What a list nothing was chosen in yet (every row ticked) starts from
-/// when a row of the routes worked on is unticked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Start {
-    /// Every row: those of the other routes stay ticked.
-    #[default]
-    Every,
-    /// The rows of the routes worked on only.
-    Worked,
-}
-
 /// How a list of objects behaves.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct How<'a> {
-    /// What the buttons and the count are about.
-    pub reach: Reach,
-    /// What an untouched list starts from.
-    pub start: Start,
     /// What the window does with a row of the other routes, on hover.
     pub note: &'a str,
     /// Without All, None, Invert and the count (a list where none ticked
@@ -89,13 +61,10 @@ pub struct How<'a> {
 }
 
 /// Gives the rows `give` (indices) the state said; the others keep
-/// theirs.
-fn set(rows: &Rows, start: Start, chosen: &mut Option<Vec<String>>, give: &[(usize, bool)]) {
-    let list = chosen.get_or_insert_with(|| {
-        let every = start == Start::Every || give.iter().any(|(k, _)| *k >= rows.worked());
-        let n = if every { rows.len() } else { rows.worked() };
-        rows.iter().take(n).map(|r| r.key.clone()).collect()
-    });
+/// theirs: a list nothing was chosen in yet has every row ticked, those
+/// of the other routes too.
+fn set(rows: &Rows, chosen: &mut Option<Vec<String>>, give: &[(usize, bool)]) {
+    let list = chosen.get_or_insert_with(|| rows.iter().map(|r| r.key.clone()).collect());
     let off: HashSet<&str> = give
         .iter()
         .filter(|g| !g.1)
@@ -119,18 +88,8 @@ fn set(rows: &Rows, start: Start, chosen: &mut Option<Vec<String>>, give: &[(usi
 /// What the buttons do to the rows `found` they are about: tick them all,
 /// none, or invert them; the rows not found keep their ticks. All with
 /// every such row found is `None` (every row, also rows added later).
-pub fn apply(
-    rows: &Rows,
-    how: How<'_>,
-    found: &[usize],
-    chosen: &mut Option<Vec<String>>,
-    action: Action,
-) {
-    let all = match how.reach {
-        Reach::Every => rows.len(),
-        Reach::Worked => rows.worked(),
-    };
-    if action == Action::All && found.len() == all {
+pub fn apply(rows: &Rows, found: &[usize], chosen: &mut Option<Vec<String>>, action: Action) {
+    if action == Action::All && found.len() == rows.len() {
         *chosen = None;
         return;
     }
@@ -153,7 +112,7 @@ pub fn apply(
         })
         .collect();
     drop(on);
-    set(rows, how.start, chosen, &give);
+    set(rows, chosen, &give);
 }
 
 /// A button of the list.
@@ -341,22 +300,13 @@ pub fn object_ticks(
     ui.data_mut(|d| d.insert_temp(key, q.clone()));
     let shown = object_list::shown_kept(ui.ctx(), id, rows, &q);
     let ticks = object_list::ticked_kept(ui.ctx(), id, rows, chosen);
-    let (found, n, total): (&[usize], usize, usize) = match how.reach {
-        Reach::Every => (&shown.found, ticks.worked + ticks.others, rows.len()),
-        Reach::Worked => (
-            &shown.found[..shown.found_worked],
-            ticks.worked,
-            rows.worked(),
-        ),
-    };
+    let (n, total) = (ticks.worked + ticks.others, rows.len());
     if !how.bare {
         ui.horizontal(|ui| {
-            let others = match (rows.has_others(), how.reach) {
-                (false, _) => "",
-                (true, Reach::Every) => "; those under Other routes too",
-                (true, Reach::Worked) => {
-                    "; of the routes worked on: under Other routes tick them in the list"
-                }
+            let others = if rows.has_others() {
+                "; those under Other routes too"
+            } else {
+                ""
             };
             for (action, name, tip) in [
                 (
@@ -376,13 +326,13 @@ pub fn object_ticks(
                     .on_hover_text(format!("{tip}{others}"))
                     .clicked()
                 {
-                    apply(rows, how, found, chosen, action);
+                    apply(rows, &shown.found, chosen, action);
                     changed = true;
                 }
             }
             let mut count = format!("{n} of {total} ticked");
-            if shown.searching && found.len() < total {
-                count.push_str(&format!(" ({} shown)", found.len()));
+            if shown.searching && shown.found.len() < total {
+                count.push_str(&format!(" ({} shown)", shown.found.len()));
             }
             ui.label(egui::RichText::new(count).small().weak());
         });
@@ -488,7 +438,7 @@ pub fn object_ticks(
                 _ => None,
             })
             .collect();
-        set(rows, how.start, chosen, &give);
+        set(rows, chosen, &give);
         changed = true;
     }
     if changed {
@@ -598,41 +548,29 @@ mod tests {
         Some(v.iter().map(|s| (*s).to_owned()).collect())
     }
 
-    /// A list that covers the whole line means what it did: All, None and
-    /// Invert are about every row, also those folded, and the count says
-    /// so; a check's that keeps to the routes worked on is about those,
-    /// and leaves the ticks of the others.
+    /// All, None and Invert are about every row, also those folded, and
+    /// the count says so; the first untick of an untouched list leaves
+    /// every other row ticked, those of the other routes too (decided
+    /// 2026-12-17; before, in a check's scope, only the routes worked on
+    /// stayed ticked).
     #[test]
-    fn the_buttons_mean_what_they_did() {
+    fn the_buttons_are_about_every_row() {
         let rows = two_routes();
-        let every = How::default();
         let all: Vec<usize> = (0..rows.len()).collect();
         let mut c = None;
-        apply(&rows, every, &all, &mut c, Action::None);
+        apply(&rows, &all, &mut c, Action::None);
         assert_eq!(c, keys(&[]));
-        apply(&rows, every, &all, &mut c, Action::Invert);
+        apply(&rows, &all, &mut c, Action::Invert);
         assert_eq!(c.as_ref().map(Vec::len), Some(5));
-        apply(&rows, every, &all, &mut c, Action::All);
+        apply(&rows, &all, &mut c, Action::All);
         assert_eq!(c, None, "every row, also rows added later");
-        let worked = How {
-            reach: Reach::Worked,
-            ..How::default()
-        };
+        // Some found by the search: the others keep their ticks.
         let mut c = keys(&["b1", "a3"]);
-        apply(&rows, worked, &all[..2], &mut c, Action::Invert);
-        assert_eq!(c, keys(&["a3", "b2"]), "the other route's tick stays");
-        apply(&rows, worked, &all[..2], &mut c, Action::None);
-        assert_eq!(c, keys(&["a3"]));
-        apply(&rows, worked, &all[..2], &mut c, Action::All);
-        assert_eq!(c, None, "as before: everything of the routes worked on");
-        // The first untick of an untouched list: the others stay ticked,
-        // or only those worked on are.
+        apply(&rows, &all[..2], &mut c, Action::Invert);
+        assert_eq!(c, keys(&["a3", "b2"]));
         let mut c = None;
-        set(&rows, Start::Every, &mut c, &[(0, false)]);
+        set(&rows, &mut c, &[(0, false)]);
         assert_eq!(c.as_ref().map(Vec::len), Some(4));
-        let mut c = None;
-        set(&rows, Start::Worked, &mut c, &[(0, false)]);
-        assert_eq!(c, keys(&["b2"]));
     }
 
     /// The fold of a tick list: closed, its row counts the ticks inside;

@@ -398,7 +398,7 @@ impl IceSheddingWindow {
             &mut open,
             |ui| {
                 let why = self.why_not_run(model);
-                let scope_words = check_ui::scope_words(&model.line, &self.scope, true);
+                let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
                 let findings = match &self.job.result {
                     Some(Ok(r)) => Some(r.report.failures().count()),
                     _ => None,
@@ -447,7 +447,7 @@ impl IceSheddingWindow {
                         ui.separator();
                         check_ui::section(ui, 2, "Scope", None);
                         if check_ui::ScopePicker::new("ice-shedding-scope", &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .ui(ui)
                         {

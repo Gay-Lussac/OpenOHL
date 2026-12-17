@@ -771,6 +771,8 @@ impl MagneticFieldWindow {
         let library = model.library.clone();
         let mut shapes = solved.shapes.clone();
         let mut jumpers = solved.jumpers.clone();
+        let mut failed = solved.failed.clone();
+        let routes = model.routes_of();
         let case = solved.case.clone();
         // A case the app has not solved yet (it solves a case when it is
         // shown): solved for the run, in the background (2026-10-31: the
@@ -791,6 +793,7 @@ impl MagneticFieldWindow {
         // and the volumes from the wires in 3D, the profiles and points by
         // their model.
         let steps = steps_of(&settings);
+        let with_jumpers = settings.jumpers;
         self.run_levels = settings.levels.clone();
         let progress = Arc::new(Progress::default());
         self.common.progress = Some(progress.clone());
@@ -839,9 +842,11 @@ impl MagneticFieldWindow {
                 let s = crate::model::Solved::as_shown(&line, &library, case.clone());
                 shapes = s.shapes;
                 jumpers = s.jumpers;
+                failed = s.failed;
             }
             let (ground, ground_note) = ground_source.read()?;
-            let (shapes, per_notes) = crate::field_systems::compose(&line, &library, shapes, &plan);
+            let (shapes, per_notes) =
+                crate::field_systems::compose(&line, &library, shapes, &plan, &mut failed);
             let height = |x: f64, y: f64| ground.as_ref().and_then(|t| t.height(x, y));
             let g: Option<&(dyn Fn(f64, f64) -> Option<f64> + Sync)> = ground
                 .as_ref()
@@ -910,6 +915,34 @@ impl MagneticFieldWindow {
                     .notes
                     .insert(0, format!("NOT COMPUTED (the other outputs kept): {e}"));
             }
+            // A section or jumper without a solution: said first, below.
+            let places = crate::field_unsolved::places(
+                &line,
+                field
+                    .profiles
+                    .iter()
+                    .map(|p| (p.from.as_str(), p.to.as_str()))
+                    .chain(field.cuts.iter().map(|c| (c.from.as_str(), c.to.as_str())))
+                    .chain(
+                        field
+                            .volumes
+                            .iter()
+                            .map(|v| (v.from.as_str(), v.to.as_str())),
+                    ),
+                field.points.iter().map(|p| [p.x, p.y]),
+            );
+            let mut missing: Vec<String> =
+                crate::field_unsolved::note(&crate::field_unsolved::Taken {
+                    line: &line,
+                    shapes: &shapes,
+                    jumpers: with_jumpers.then_some(&jumpers),
+                    failed: &failed,
+                    routes: &routes.sections,
+                    places: &places,
+                    case: &case.name,
+                })
+                .into_iter()
+                .collect();
             // C3's question 18: the envelope over the routes' sets.
             if let Some(v) = &variants {
                 use crate::field_envelope::Enveloped;
@@ -921,8 +954,9 @@ impl MagneticFieldWindow {
                     }
                     progress.set_stage(format!("the magnetic field under {name}"));
                     let s = crate::model::Solved::as_shown(li, &library, case.clone());
+                    let mut failed_i = s.failed;
                     let (shapes_i, _) =
-                        crate::field_systems::compose(li, &library, s.shapes, &plan);
+                        crate::field_systems::compose(li, &library, s.shapes, &plan, &mut failed_i);
                     let src_i = ohl_electrical::Sources {
                         line: li,
                         library: &library,
@@ -957,7 +991,20 @@ impl MagneticFieldWindow {
                     }
                     match (failed, under) {
                         (Some(e), _) => left_out.push(crate::field_envelope::left_out(name, &e)),
-                        (None, Some(f)) => taken.extend(field.take_larger(f, v, r, name)),
+                        (None, Some(f)) => {
+                            missing.extend(crate::field_unsolved::note(
+                                &crate::field_unsolved::Taken {
+                                    line: li,
+                                    shapes: &shapes_i,
+                                    jumpers: with_jumpers.then_some(&s.jumpers),
+                                    failed: &failed_i,
+                                    routes: &routes.sections,
+                                    places: &places,
+                                    case: &format!("{}\" under \"{name}", case.name),
+                                },
+                            ));
+                            taken.extend(field.take_larger(f, v, r, name));
+                        }
                         (None, None) => {}
                     }
                 }
@@ -973,14 +1020,7 @@ impl MagneticFieldWindow {
             }
             let work = progress.total.load(Ordering::Relaxed) as f64
                 * wires.as_ref().map_or(0, |w| w.count()) as f64;
-            field_common::add_run_notes(
-                &mut field.notes,
-                &line,
-                &shapes,
-                per_notes,
-                ground_note,
-                g.is_some(),
-            );
+            field_common::add_run_notes(&mut field.notes, per_notes, ground_note, g.is_some());
             for n in neighbour_notes.into_iter().rev() {
                 field.notes.insert(0, n);
             }
@@ -991,6 +1031,9 @@ impl MagneticFieldWindow {
                 for n in words.into_iter().rev() {
                     field.notes.insert(0, n);
                 }
+            }
+            for n in missing.into_iter().rev() {
+                field.notes.insert(0, n);
             }
             let meshes = views::take_meshes(&mut field.volumes);
             Ok(Answer {
@@ -1052,7 +1095,7 @@ impl MagneticFieldWindow {
             .fold(0.0, f64::max);
         let summary = format!(
             "\"{}\": {} profile(s), largest {largest:.2} µT{}; {} cut(s), {} volume(s){}, {} \
-             from above",
+             from above{}",
             a.case,
             a.field.profiles.len(),
             a.field
@@ -1066,6 +1109,7 @@ impl MagneticFieldWindow {
                 ""
             },
             a.field.grids.len(),
+            crate::field_unsolved::summary(&a.field.notes),
         );
         crate::field_saved::report(
             model,
@@ -1189,7 +1233,7 @@ impl MagneticFieldWindow {
                             self.common.guide = Some(a);
                         }
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::LeftOut)
                             .cases(check_ui::Cases::One(&names, &mut self.common.case))
                             .ui(ui);
                         // How the wires are solved (decided 2026-11-01).
@@ -1788,8 +1832,10 @@ impl MagneticFieldWindow {
         stale: &Option<String>,
         run: &mut bool,
     ) {
-        // The outputs listed first (decided 2026-10-31): a click shows one.
+        // The outputs listed first (decided 2026-10-31): a click shows one;
+        // wires missing from them before that.
         if let Some(Ok(a)) = &self.common.job.result {
+            crate::field_unsolved::first(ui, &a.field.notes);
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "magnetic-field", &rows, &mut self.common.hidden) {
                 Some(RowAction::Plot(k)) => {
@@ -1891,7 +1937,7 @@ impl MagneticFieldWindow {
                 .small(),
             );
         }
-        for n in &m.notes {
+        for n in m.notes.iter().filter(|n| !crate::field_unsolved::is(n)) {
             crate::field_common::note_label(ui, n);
         }
         self.views_results_ui(ui, m, &answer.meshes);

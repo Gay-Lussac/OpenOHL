@@ -1154,7 +1154,7 @@ fn scope_ui(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
     let running = w.running();
     ui.add_enabled_ui(!running, |ui| {
         check_ui::ScopePicker::new("thermal-window", &model.line)
-            .route_of(model)
+            .route_of(model, check_ui::Others::Ticked)
             .wires(&mut w.scope, true)
             .ui(ui);
     });
@@ -1647,7 +1647,7 @@ fn footer(
                 " (last in {:.2} ms)",
                 t.as_secs_f64() * 1e3
             )),
-            check_ui::scope_words(&model.line, &w.scope, true)
+            check_ui::run_words(ui.ctx(), "thermal", model, &w.scope, true, true,)
         ))
         .small()
         .weak(),
@@ -1726,7 +1726,14 @@ fn run_ui(
                  current gives and checked by the ground and point rules of the rule file"
             }
         },
-        scope: Some(check_ui::scope_words(&model.line, &w.scope, true)),
+        scope: Some(check_ui::run_words(
+            ui.ctx(),
+            "thermal",
+            model,
+            &w.scope,
+            true,
+            true,
+        )),
         info: Some(format!(
             "{what} of {}{estimate}{last}",
             check_ui::count(sections, "section"),

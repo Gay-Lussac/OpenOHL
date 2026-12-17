@@ -469,6 +469,17 @@ and [what is left out](../theory/electric-field.md#what-is-left-out);
 each **not on the safe side** says what is left out, why it can be
 unsafe and what makes it safe:
 
+- **A wire without a solution** (a section or a jumper that cannot be
+  solved in the weather case): **NOT ON THE SAFE SIDE**, said first in the
+  results, above the outputs, and in a saved run's summary (since
+  2026-12-17; before, a small grey note). It names the sections, the nearest
+  to the places computed first, each with its route, how far it is in plan
+  and why it has no solution. What is left out: these wires; why it can be
+  unsafe: near them the field is larger than the values shown, which can be
+  far too low; what makes it safe: a solution for them (correct what is said
+  of each, or take a weather case they are solved in), then run again.
+  Every wire that has a solution is in the field, whatever routes are
+  [worked on](working-on.md#the-calculations).
 - **Routes with parameters of their own**: the field is computed again
   under each set of the routes and the largest kept per span, cut and
   volume; where routes of different electrical settings both reach a span,

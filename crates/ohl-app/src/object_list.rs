@@ -22,7 +22,7 @@
 //! - The search looks in both: the routes worked on first, then the
 //!   others' under *Other routes*, shown open while there is a search
 //!   text, each with its route's name.
-//! - A check that keeps to the routes worked on says *not run* beside
+//! - A window that keeps to the routes worked on says *not run* beside
 //!   *Other routes*; what else a window does with them is on hover.
 //! - No route chosen, or every one ticked: the plain list, no fold.
 //!
@@ -648,8 +648,8 @@ const INDENT: f32 = 14.0;
 
 /// Draws a line that is no row — a route's heading, *Other routes*, one
 /// of them — in `rect`, and opens or closes the fold when clicked. `note`:
-/// what the window does with the others, on the fold's hover (a tick
-/// list's says *not run* beside it).
+/// what the window does with the others, on the fold's hover (*not run*
+/// beside it where it leaves them out).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn other_line(
     ui: &mut egui::Ui,
@@ -709,9 +709,9 @@ pub(crate) fn other_line(
                         .then(|| shown.found.len() - shown.found_worked),
                     ticked.map(|t| t.others),
                 );
-                // A check that keeps to the routes worked on: its ticks in
+                // A window that keeps to the routes worked on: its ticks in
                 // here are kept, not run.
-                if ticked.is_some() && !note.is_empty() {
+                if ticked.is_some() && note == crate::check_ui::NOT_RUN {
                     words.push_str(" — not run");
                 }
                 words

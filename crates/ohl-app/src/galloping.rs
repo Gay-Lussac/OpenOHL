@@ -351,7 +351,7 @@ impl GallopingWindow {
             _ => None,
         };
         let mut guide = None;
-        let scope_words = check_ui::scope_words(&model.line, &self.scope, true);
+        let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
         // The case is solved already: the time goes with the spans checked.
         let (sections, spans) = check_ui::scope_counts(&model.line, &self.scope);
         let plan = check_ui::Plan::new(
@@ -418,7 +418,7 @@ impl GallopingWindow {
                         let names: Vec<String> =
                             model.cases.iter().map(|c| c.case.name.clone()).collect();
                         check_ui::ScopePicker::new(WINDOW, &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .cases(check_ui::Cases::One(&names, &mut self.case))
                             .ui(ui);

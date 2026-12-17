@@ -134,12 +134,14 @@ pub fn plan(
 
 /// The sections of each system in `plan` taken from their own case and
 /// calculation (each solved once, in the background), the others from
-/// `shapes` (the window's); notes for what did not solve.
+/// `shapes` (the window's); notes for what did not solve, added to `failed`
+/// too (`id: why`).
 pub fn compose(
     line: &Line,
     library: &ohl_cables::Library,
     shapes: Vec<SectionShape>,
     plan: &[(String, WeatherCase, Calc)],
+    failed: &mut Vec<String>,
 ) -> (Vec<SectionShape>, Vec<String>) {
     if plan.is_empty() {
         return (shapes, Vec::new());
@@ -159,6 +161,7 @@ pub fn compose(
                 ohl_clearance::calculation::label(&case.name, *calc)
             ));
         }
+        failed.extend(s.failed);
         solved.push((key, s.shapes));
     }
     let of = |section: &str| -> Option<&(String, WeatherCase, Calc)> {

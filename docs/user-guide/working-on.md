@@ -126,10 +126,18 @@ alignments, routes — shows the objects of the routes worked on **first**
 
 The **check windows'** scope menus (circuits, routes and alignments,
 sections; the safety volumes' systems, circuits and spans; the fields'
-spans) run what is on the routes worked on; the line under
-them says so ("kept to route main (Versions › Working on…: 2 of 3 sections;
-what is ticked outside it is kept, not run)"). What you ticked outside
-them is kept and comes back with **All**.
+spans) list those of the routes worked on first. The line under them says
+what the run does with the rest: **run too** ("working on route main
+(Versions › Working on…: 2 of 3 sections; what is ticked on the other routes
+is run too)"), or **not run** ("kept to route main …"): the table
+[below](#the-calculations) says which window does what.
+
+**Beside Run** stands how much is ticked on the other routes: *5 sections
+ticked on routes not worked on: run too* (or *kept, not run*). A list you
+have not touched has every row ticked, those of the other routes too; the
+first row you untick leaves the others ticked (since 2026-12-17; before, the
+sections and routes of the other routes were then unticked without a word).
+To check one route alone: **Routes** › **None**, then tick it.
 
 ### Lists you choose from
 
@@ -145,7 +153,7 @@ find them but i want the worked on routes to appear first".
 | the first rows | the objects of the routes worked on, in the line's order; with several routes ticked, a small heading per route. A pylon shared with another route is here when one of its routes is worked on. |
 | **Other routes (11 900)** | the rest of the line, closed at first. A click opens it, then each route inside. It is closed again when you open the window the next time. |
 | **Other routes (11 900, 3 ticked)** | in a list of ticks: how many are ticked inside. |
-| **Other routes (11 900, 3 ticked) — not run** | the window keeps to the routes worked on: ticks in there are kept, not run, until you work on that route too. |
+| **Other routes (11 900, 3 ticked) — not run** | the window leaves the other routes out (the spans of the field windows, Vertical and Radial clearances): ticks in there are kept, not run, until you work on that route too. Without *not run*, what is ticked in there is run. |
 | while you type in the search | the hits on the routes worked on first, then those elsewhere under an open **Other routes**, each with its route's name. |
 
 With every route worked on (or none chosen) the lists are whole, without
@@ -157,10 +165,9 @@ data, not calculated); an edit of it asks to [work on that route
 too](#the-window). Where a window calculates nothing for it, the row says so
 when you point at it.
 
-**All**, **None**, **Invert** and *n of m ticked* mean what they did. In a
-check's scope they are about the routes worked on; in a list that is about the
-whole line (**Applies to** of a load case, the structures of Structure loads)
-about every row, also those under **Other routes**.
+**All**, **None**, **Invert** and *n of m ticked* are about every row, also
+those under **Other routes**; in the fields' table of spans, about the routes
+worked on.
 
 The lists: Go to structure, Cross-section, Place by station, the alignment
 point's pylon, the tables' cells with a pylon, alignment or route, the checks'
@@ -242,16 +249,19 @@ user a working set ([`ohl project working-set`](project.md#a-working-set-from-th
 
 ## The calculations
 
-Each calculation runs on the routes' objects only, and **each result
-names the routes it covers** (its first note or line).
+The first rows run on the routes' objects only, and **each result names the
+routes it covers** (its first note or line). The last one runs on what is
+ticked in the window, of whatever route, and says beside Run how much of it is
+on routes not worked on.
 
 | Calculation | On the routes worked on | Read from the other routes, read-only |
 |---|---|---|
 | **Wire clearances** (Checks › Wire clearances) | the routes' sections and jumpers are checked | the other routes' sections whose wires can come within the rules' reach between this line's wires (the largest *reach in plan* of the rules, for every voltage of the line, up to the highest point): solved in every position checked and taken as **targets** — a finding between two of them is not reported. The report's neighbours lines say how many sections of which routes were read, or that none was within reach. A checked jumper's sections are solved with it. |
 | **Vertical** and **Radial clearances**, **Vegetation** | the routes' sections | nothing: the ground and the points need no other wire (said) |
 | **Structure loads** | the routes' structures | at calculation level 2: **every section hanging on them, of every route** — a tower shared with a route not worked on carries that route's wires too — solved with what solving them reads (their other structures, the jumpers and spacers between them, the alignments near); at levels 3 and 4 the whole line (flexible structures couple every section through the towers they share), said in the results |
-| **Magnetic** and **Electric field** | the field at the routes' spans | every wire of the line within the distance modelled (*4 Model*): a circuit's field is over its whole length, whatever routes it runs on |
-| The other checks | the routes' objects (their scope menus) | as they read today: a check that needs no other wire reads none |
+| **Magnetic** and **Electric field** | the field at the routes' spans, in cuts, volumes and profiles; **one span** also of a route not worked on | every wire of the line within the distance modelled (*4 Model*): a circuit's field is over its whole length, whatever routes it runs on. The whole line is solved in the run's weather case first, so the same span gives the same field, to the bit, whatever is ticked here (tested). A wire that has no solution is said **NOT ON THE SAFE SIDE** [first in the result](magnetic-field.md#what-is-conservative-and-what-is-not). |
+| The other checks (Galloping ellipses, Ice shedding, Wire tensions, String checks, Internal clearances, Vegetation, As-built wires, Thermal rating, Distance between conductors, Safety volumes, the reports and the stringing charts) | what is ticked in their scope menus, **also on routes not worked on**: untouched, the whole line | — |
+| **Line parameters** | every circuit of the line | — |
 
 **Kept on the safe side.** A check that needs what is near never looks
 only at the routes chosen: a clearance to a line beside the route worked

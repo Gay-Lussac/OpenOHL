@@ -1066,7 +1066,7 @@ impl ZoneWindow {
                 }),
             }
             self.update_estimate(model);
-            run |= help::footer(ui, footer, |ui| self.run_ui(ui, &model.line));
+            run |= help::footer(ui, footer, |ui| self.run_ui(ui, model));
         });
         out.guide = guide;
         self.open = open;
@@ -1559,7 +1559,8 @@ impl ZoneWindow {
         }
     }
     /// The Run row; true to start a check.
-    fn run_ui(&mut self, ui: &mut egui::Ui, line: &ohl_line::Line) -> bool {
+    fn run_ui(&mut self, ui: &mut egui::Ui, model: &Model) -> bool {
+        let line = &model.line;
         let mut run = false;
         let mut stop_now = false;
         match &mut self.running {
@@ -1608,6 +1609,11 @@ impl ZoneWindow {
                             "The run stops at its time limit: {}",
                             zone::time_limit_text(self.points)
                         ));
+                }
+                if let Some(o) =
+                    check_ui::others_beside_run(ui.ctx(), self.title(), model, &self.scope, false)
+                {
+                    ui.label(egui::RichText::new(format!("· {o}")).small().weak());
                 }
                 if let Some(Ok(r)) = &self.report {
                     ui.label(

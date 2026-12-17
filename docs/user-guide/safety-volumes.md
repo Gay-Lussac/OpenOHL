@@ -125,9 +125,9 @@ and of the mesh outside the volume).
   window first opens. More cases: more solves, a longer run, larger
   volumes where the cases differ.
 - **Route**: with routes ticked in Versions › Working on…, the systems, circuits and
-  spans of the routes worked on are listed first and only those are run; the
-  others are under **Other routes … — not run**, closed, and what is ticked
-  there is kept ([Lists you choose from](working-on.md#lists-you-choose-from)).
+  spans of the routes worked on are listed first, the others under **Other
+  routes**, closed; what is ticked there is run too, and how much stands
+  beside Run ([Lists you choose from](working-on.md#lists-you-choose-from)).
 
 #### What is included
 

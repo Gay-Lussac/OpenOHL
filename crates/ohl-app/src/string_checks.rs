@@ -362,7 +362,8 @@ impl StringChecksWindow {
                 let why = self
                     .why_not_run()
                     .or_else(|| self.scope.why_not(&model.line));
-                let scope_words = check_ui::scope_words(&model.line, &self.scope, true);
+                let scope_words =
+                    check_ui::run_words(ctx, "string-checks", model, &self.scope, true, true);
                 let rule_cases = model
                     .cases
                     .iter()
@@ -414,7 +415,7 @@ impl StringChecksWindow {
                         ui.separator();
                         check_ui::section(ui, 2, "Scope", None);
                         if check_ui::ScopePicker::new("string-checks-scope", &model.line)
-                            .route_of(model)
+                            .route_of(model, check_ui::Others::Ticked)
                             .wires(&mut self.scope, true)
                             .ui(ui)
                         {
