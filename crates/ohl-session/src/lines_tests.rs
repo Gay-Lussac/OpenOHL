@@ -651,6 +651,7 @@ fn a_signed_zero_is_kept() {
     s.commit("ana", "at zero").unwrap();
     s.apply("ana", mv(-0.0)).unwrap();
     assert!(s.status().unwrap().changes.is_empty(), "nothing to commit");
+    counted(&s);
     assert!(s.has_uncommitted("main").unwrap(), "though not its text");
     s.create_line("ben", "phase 1", "main").unwrap();
     assert_eq!(rows(&path, "phase 1"), (1, 0), "T2 with -0.0");
@@ -829,4 +830,45 @@ fn bringing_in_keeps_both_of_one_id() {
     s.select_line("main").unwrap();
     assert_eq!(s.line().structure("T8").unwrap().position, mains);
     assert!(s.line().structure("T8 (2)").is_none());
+}
+
+/// What [`Session::status_counts`] counts is what [`Session::status`] holds.
+fn counted(s: &Session) {
+    let (st, (objects, libraries, words, committed)) =
+        (s.status().unwrap(), s.status_counts().unwrap());
+    assert_eq!(objects, st.changes.objects.len());
+    assert_eq!(libraries, st.changes.libraries.len());
+    assert_eq!(words, st.changes.summary());
+    assert_eq!(committed, st.revision.is_some());
+    // The same as the working state compared with the last revision.
+    if let Some(id) = &st.revision {
+        let whole = s.diff_to(id, &s.working_state().unwrap()).unwrap();
+        assert_eq!(st.changes, whole);
+    }
+}
+
+#[test]
+fn the_changes_are_counted_before_the_first_commit_and_after() {
+    let (_, mut s) = project("counted");
+    s.put_library_file("ana", "cables", "a.ohlw", "a = 1")
+        .unwrap();
+    counted(&s);
+    s.commit("ana", "start").unwrap();
+    counted(&s);
+    shift(&mut s, "ana", "T2", 1.0).unwrap();
+    s.put_library_file("ana", "cables", "a.ohlw", "a = 2")
+        .unwrap();
+    counted(&s);
+    // Added and gone, taken back, committed again.
+    s.put_library_file("ana", "cables", "b.ohlw", "b = 1")
+        .unwrap();
+    counted(&s);
+    while s.undo("ana").is_ok() {
+        counted(&s);
+    }
+    shift(&mut s, "ana", "T2", 2.0).unwrap();
+    s.commit("ana", "moved").unwrap();
+    counted(&s);
+    shift(&mut s, "ana", "T2", 1.0).unwrap();
+    counted(&s);
 }

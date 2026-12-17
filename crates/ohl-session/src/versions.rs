@@ -1870,6 +1870,37 @@ impl Session {
         Err(refused(format!("no branch, tag or revision \"{name}\"")))
     }
 
+    /// [`Session::status`] counted only: the objects and the library files
+    /// that differ from the last revision, in words ([`Diff::summary`]),
+    /// and whether there is a revision. Before the first commit nothing is
+    /// compared or copied.
+    pub fn status_counts(&self) -> Result<(usize, usize, String, bool), SessionError> {
+        if self.head_revision()?.is_some() {
+            let s = self.status()?.changes;
+            return Ok((s.objects.len(), s.libraries.len(), s.summary(), true));
+        }
+        let (mut objects, mut libraries) = (0, BTreeSet::new());
+        for ((kind, _), o) in &self.objects {
+            if *kind != Kind::Library {
+                objects += 1;
+            } else if let Some((kind, name, _)) = crate::library_entry(&o.value) {
+                libraries.insert((kind, name));
+            }
+        }
+        let parts = [("objects", objects), ("library files", libraries.len())];
+        let added = Change::Added.as_str();
+        let words: Vec<String> = parts
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(what, n)| format!("{what}: {n} {added}"))
+            .collect();
+        let words = match words.len() {
+            0 => Diff::default().summary(),
+            _ => words.join("; "),
+        };
+        Ok((objects, libraries.len(), words, false))
+    }
+
     /// The working state compared with the head.
     pub fn status(&self) -> Result<Status, SessionError> {
         let head = self.head()?;
@@ -1891,17 +1922,28 @@ impl Session {
                     diff(&a, &b)
                 }
             }
-            // Flat trees: the line's flat tree made from its tree index
-            // (what changed hashed again), compared with the head's.
+            // Flat trees: the hashes of the line's tree index (what
+            // changed hashed again) compared with those the head's tree
+            // lists, kept between calls (2026-12-17: the tree's text was
+            // made, the head's read and every object copied after each
+            // edit, a third of it on a country network).
             Some(id) => {
                 let rev = self.revision(id)?;
                 let current = self.current.clone();
-                if self.line_flat_hash(&current)? == rev.tree {
-                    self.mark_line_stored(&current, &rev.tree);
-                    Diff::default()
-                } else {
-                    let (_, now, _) = self.line_flat_tree(&current)?;
-                    self.diff_to_tree(&rev, &self.working_state()?, &now)?
+                match self.flat_differs(&current, &rev.tree)? {
+                    Some(d) if d.objects.is_empty() && d.libraries.is_empty() => {
+                        self.mark_line_stored(&current, &rev.tree);
+                        Diff::default()
+                    }
+                    Some(d) => {
+                        let (a, b) = self.partial_states(&d, None, Some(&current))?;
+                        diff(&a, &b)
+                    }
+                    // (The head's tree split: its text made and compared.)
+                    None => {
+                        let (_, now, _) = self.line_flat_tree(&current)?;
+                        self.diff_to_tree(&rev, &self.working_state()?, &now)?
+                    }
                 }
             }
             None => diff(&State::default(), &self.working_state()?),

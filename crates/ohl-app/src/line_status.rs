@@ -75,12 +75,12 @@ impl LineStatus {
             line,
             ..Self::default()
         };
-        match s.status() {
-            Ok(st) => {
-                out.objects = st.changes.objects.len();
-                out.libraries = st.changes.libraries.len();
-                out.no_revision = st.revision.is_none();
-                out.summary = st.changes.summary();
+        match s.status_counts() {
+            Ok((objects, libraries, summary, committed)) => {
+                out.objects = objects;
+                out.libraries = libraries;
+                out.no_revision = !committed;
+                out.summary = summary;
             }
             Err(e) => out.error = Some(e.to_string()),
         }

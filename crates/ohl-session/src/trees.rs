@@ -620,9 +620,55 @@ pub(crate) struct TreeIndex {
     /// A stored flat tree (its hash) and the value hashes it lists: their
     /// blobs are stored (shared by the copies of the index).
     stored: Option<(String, Arc<HashSet<H>>)>,
+    /// A stored flat tree (its hash) and what it lists, to compare the
+    /// objects with ([`crate::Session::flat_differs`]).
+    head: Option<(String, Arc<FlatList>)>,
+}
+
+/// What a flat tree lists: its objects by kind and id, its library files.
+#[derive(Debug)]
+struct FlatList {
+    objects: Vec<Entry>,
+    libraries: BTreeMap<(String, String), H>,
 }
 
 impl TreeIndex {
+    /// What differs from `head` to the objects as indexed (`objects`,
+    /// [`TreeIndex::update`] called with them): both by kind and id, gone
+    /// through side by side.
+    fn differs_from(&self, head: &FlatList, objects: &Objects) -> Differs {
+        let mut out = Differs::default();
+        let mut then = head.objects.iter().peekable();
+        let gone = |out: &mut Differs, (k, id, ord, h): &Entry| {
+            out.objects
+                .insert((*k, id.clone()), (Some((*ord, *h)), None));
+        };
+        for key in objects.keys().filter(|k| k.0 != Kind::Library) {
+            let Some((_, ord, h, _)) = self.memo.get(key) else {
+                continue;
+            };
+            let place = |e: &Entry| (e.0, e.1.as_str()).cmp(&(key.0, key.1.as_str()));
+            while let Some(e) = then.next_if(|e| place(e).is_lt()) {
+                gone(&mut out, e);
+            }
+            let before = then.next_if(|e| place(e).is_eq()).map(|e| (e.2, e.3));
+            if before != Some((*ord, *h)) {
+                out.objects.insert(key.clone(), (before, Some((*ord, *h))));
+            }
+        }
+        for e in then {
+            gone(&mut out, e);
+        }
+        for key in head.libraries.keys().chain(self.libraries.keys()) {
+            let x = head.libraries.get(key).copied();
+            let y = self.libraries.get(key).map(|(_, h)| *h);
+            if x != y {
+                out.libraries.insert(key.clone(), (x, y));
+            }
+        }
+        out
+    }
+
     /// Brings the index to `objects` (a project line's): the objects whose
     /// JSON is not the one hashed (a pointer compared) are hashed again,
     /// the nodes on their paths forgotten.
@@ -1107,6 +1153,44 @@ impl crate::Session {
         index.update(objects);
         let (h, text) = index.root();
         Ok((hex(&h), text))
+    }
+
+    /// What differs from the flat tree stored under `tree` to project line
+    /// `name` as it is now (`None`: that tree is split). The tree is read
+    /// once and kept with the line's index: after an edit, what changed is
+    /// hashed and the rest compared by hash, no text made and no object
+    /// copied. The same as [`Session::differs`] (tested).
+    ///
+    /// [`Session::differs`]: crate::Session::differs
+    pub(crate) fn flat_differs(
+        &self,
+        name: &str,
+        tree: &str,
+    ) -> Result<Option<Differs>, SessionError> {
+        let objects = self.line_objects_named(name)?;
+        let mut trees = self.trees_lock();
+        let index = trees.entry(name.to_owned()).or_default();
+        index.update_all(objects);
+        if index.flat() == Some(tree) {
+            return Ok(Some(Differs::default()));
+        }
+        let head = match &index.head {
+            Some((h, list)) if h == tree => Arc::clone(list),
+            _ => {
+                let TreeBlob::Flat {
+                    mut objects,
+                    libraries,
+                } = self.stored_tree(tree)?
+                else {
+                    return Ok(None);
+                };
+                objects.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+                let list = Arc::new(FlatList { objects, libraries });
+                index.head = Some((tree.to_owned(), Arc::clone(&list)));
+                list
+            }
+        };
+        Ok(Some(index.differs_from(&head, objects)))
     }
 
     /// Whether the tree stored under `hash` is split (its text read, not
