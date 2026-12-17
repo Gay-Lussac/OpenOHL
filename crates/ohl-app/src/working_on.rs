@@ -51,14 +51,15 @@ const INTRO_MORE: &str = "Only the ticked routes are calculated for the views: o
 const BRANCHES_HELP: &str = "The branches of the project. The round mark: the branch you work on \
      after Apply; your edits go to it, the others are not changed. Changes not committed stay on \
      their branch when you leave it: nothing is lost, and nothing is committed by itself.\n\n\
-     \"beside\" draws a branch next to the one you work on, in its colour, calculated for the same \
+     \"show too\" draws a branch beside the one you work on, in its colour, calculated for the same \
      routes.\n\n… : what is done with a branch (its description, details, name, deletion).";
 
 const ROUTES_HELP: &str = "A tick: the route is calculated and you can edit it. A lock: you cannot \
      edit it here (the reason when you point at it), but you can tick it to have it calculated.\n\n\
-     All, None and Invert act on the routes the search shows. Press on a row and drag across \
+     All, None and Invert act on the routes shown. Ticked only shows your choice; a route you \
+     untick there stays in the list until you switch it off. Press on a row and drag across \
      others to give them the same tick; shift-click for a range.\n\nkV: the voltages of the \
-     wires that are this route's alone. Pylons: those on the route, a shared one counted on each \
+     wires only this route carries; on a shared tower the other route's are left out. Pylons: those on the route, a shared one counted on each \
      of its routes.\n\nOut of date: somebody changed a tower this route \
      shares. Check the route again, then Mark up to date (done with Apply).";
 
@@ -99,6 +100,10 @@ pub struct WorkingOn {
     pub view_only: bool,
     /// What the routes are searched for.
     pub search: String,
+    /// Ticked only: the branch, and its routes ticked when it was switched
+    /// on (they stay in the list when unticked: the rows would move under
+    /// a sweep, and a slip could not be taken back). Off at opening.
+    only: Option<(String, BTreeSet<String>)>,
     /// Why Apply did not do all of it.
     pub error: Option<String>,
     /// What is listed, and the version of the project it was read at.
@@ -255,11 +260,20 @@ enum Shown {
     Route(usize),
 }
 
-/// The rows `q` finds: on a branch over routes its own first.
-fn shown_rows(routes: &RoutesOf, branch: &str, q: &str) -> Vec<Shown> {
+/// The rows `q` finds, of `only` where given: on a branch over routes its
+/// own first.
+fn shown_rows(
+    routes: &RoutesOf,
+    branch: &str,
+    q: &str,
+    only: Option<&BTreeSet<String>>,
+) -> Vec<Shown> {
     let q = q.trim().to_lowercase();
     let found = |r: &RouteRow| {
-        q.is_empty() || r.label.to_lowercase().contains(&q) || r.kv.split('/').any(|v| v == q)
+        only.is_none_or(|o| o.contains(&r.id))
+            && (q.is_empty()
+                || r.label.to_lowercase().contains(&q)
+                || r.kv.split('/').any(|v| v == q))
     };
     let (mut own, mut others) = (Vec::new(), Vec::new());
     for (k, r) in routes.rows.iter().enumerate().filter(|(_, r)| found(r)) {
@@ -395,6 +409,17 @@ impl Ready {
     pub fn open_working_on(&mut self) {
         self.working_on = Some(WorkingOn::new(self));
     }
+
+    /// Whether message `said` is what the small window about a route not
+    /// ticked ([`question`]) says already, while it is open.
+    pub(crate) fn asked_instead(&self, (said, error): &(String, bool)) -> bool {
+        *error
+            && self
+                .model
+                .route_asked
+                .as_ref()
+                .is_some_and(|a| said.contains(&a.why))
+    }
 }
 
 /// The window, while it is open.
@@ -478,7 +503,7 @@ fn ui_of(ui: &mut egui::Ui, r: &mut Ready, w: &mut WorkingOn) -> Option<Pressed>
         egui::Panel::left("working-on-branches")
             .frame(frame(0, 8))
             .resizable(true)
-            .default_size((width * 0.33).clamp(270.0, 380.0))
+            .default_size((width * 0.33).clamp(292.0, 380.0))
             .size_range(200.0..=(width * 0.6).max(220.0))
             .show(ui, |ui| branches(ui, r, w));
     }
@@ -518,12 +543,14 @@ fn branches(ui: &mut egui::Ui, r: &mut Ready, w: &mut WorkingOn) {
                     &mut w.view_only,
                     format!("Also branches to look at only ({to_look_at})"),
                 )
-                .on_hover_text("The branches you may not edit: to work on as a viewer, or beside");
+                .on_hover_text(
+                    "The branches you may not edit: to work on as a viewer, or to show too",
+                );
             }
             if !w.beside.is_empty() {
-                ui.checkbox(&mut w.whole, "Beside: whole branches")
+                ui.checkbox(&mut w.whole, "Shown too: whole branches")
                     .on_hover_text(
-                        "Draw the branches beside whole; else only their sections, structures \
+                        "Draw the branches shown too whole; else only their sections, structures \
                          and jumpers that differ from the branch you work on",
                     );
             }
@@ -562,7 +589,8 @@ fn branches(ui: &mut egui::Ui, r: &mut Ready, w: &mut WorkingOn) {
     }
 }
 
-/// One branch: its round mark and name, **beside** and …, then what it is
+/// One branch: its round mark and name, **show too** (not on the one worked
+/// on: it is always drawn) and …, then what it is
 /// and its changes not committed.
 #[allow(clippy::too_many_arguments)]
 fn branch_row(
@@ -594,23 +622,24 @@ fn branch_row(
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     branch_menu(ui, b, count, name == current, rights, next, details);
-                    let mut shown = on || beside.contains(name);
-                    let mut text = egui::RichText::new("beside");
-                    if let Some(c) = crate::project_lines::shown_color(r, name).filter(|_| !on) {
-                        text = text.color(c);
-                    }
-                    if ui
-                        .add_enabled(!on, egui::Checkbox::new(&mut shown, text))
-                        .on_hover_text(format!(
-                            "Draw {name} next to the branch you work on, in its colour"
-                        ))
-                        .on_disabled_hover_text("The branch you work on is always drawn")
-                        .changed()
-                    {
-                        if shown {
-                            beside.insert(name.clone());
-                        } else {
-                            beside.remove(name);
+                    if !on {
+                        let mut shown = beside.contains(name);
+                        let mut text = egui::RichText::new("show too");
+                        if let Some(c) = crate::project_lines::shown_color(r, name) {
+                            text = text.color(c);
+                        }
+                        if ui
+                            .checkbox(&mut shown, text)
+                            .on_hover_text(
+                                "This branch drawn in its colour beside the one worked on",
+                            )
+                            .changed()
+                        {
+                            if shown {
+                                beside.insert(name.clone());
+                            } else {
+                                beside.remove(name);
+                            }
                         }
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -888,6 +917,7 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
         hide,
         marks,
         search,
+        only,
         listed,
         ..
     } = w;
@@ -900,7 +930,11 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
         return;
     }
     let stale = &listed.stale;
-    let shown = shown_rows(of, branch, search);
+    // Another branch chosen: its own ticked routes.
+    if only.as_ref().is_some_and(|(b, _)| b != branch) {
+        *only = Some((branch.clone(), ticked.clone()));
+    }
+    let shown = shown_rows(of, branch, search, only.as_ref().map(|(_, o)| o));
     let over_routes = listed
         .branches
         .iter()
@@ -915,7 +949,7 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
     // The ticks given in this frame.
     let mut given: Vec<(usize, bool)> = Vec::new();
     let is_on = |k: usize| ticked.contains(&of.rows[k].id);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let label = ui.label("search");
         ui.add(
             egui::TextEdit::singleline(search)
@@ -952,6 +986,17 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
         {
             given.extend(found.iter().map(|&k| (k, !is_on(k))));
         }
+        let mut on = only.is_some();
+        if ui
+            .checkbox(&mut on, "Ticked only")
+            .on_hover_text(
+                "List the ticked routes only. One you untick stays in the list until you switch \
+                 this off.",
+            )
+            .changed()
+        {
+            *only = on.then(|| (branch.clone(), ticked.clone()));
+        }
         if found.len() < of.rows.len() {
             ui.label(
                 egui::RichText::new(format!("{} of {} shown", found.len(), of.rows.len()))
@@ -983,7 +1028,12 @@ fn routes(ui: &mut egui::Ui, r: &Ready, w: &mut WorkingOn) {
                 .auto_shrink(false)
                 .show_rows(ui, height, shown.len(), |ui, range| {
                     if shown.is_empty() {
-                        ui.label(egui::RichText::new("Nothing found").weak());
+                        let none = if only.is_some() && search.trim().is_empty() {
+                            "No route ticked"
+                        } else {
+                            "Nothing found"
+                        };
+                        ui.label(egui::RichText::new(none).weak());
                     }
                     ui.spacing_mut().item_spacing.y = ui.spacing().item_spacing.y.min(3.0);
                     for n in range {
@@ -1319,17 +1369,19 @@ fn foot(ui: &mut egui::Ui, r: &Ready, w: &WorkingOn) -> Option<Pressed> {
         && !of.rows.is_empty()
     {
         let on = of.rows.iter().filter(|r| ticked.contains(&r.id));
-        let locked = on.clone().filter(|r| r.lock.is_some()).count();
-        let mut text = format!(
-            "{} of {} routes · {} of {} pylons calculated",
-            on.count(),
+        let editable = on.clone().filter(|r| r.lock.is_none()).count();
+        let on = on.count();
+        let text = format!(
+            "{on} of {} routes calculated{} · {} of {} pylons",
             of.rows.len(),
+            match editable {
+                n if n == on => String::new(),
+                0 => ", none of them editable".to_owned(),
+                n => format!(", {n} of them editable"),
+            },
             of.pylons_of(ticked),
             of.pylons.len()
         );
-        if locked > 0 {
-            text.push_str(&format!(" · {locked} to calculate only"));
-        }
         ui.add(egui::Label::new(egui::RichText::new(text).strong()).wrap());
     }
     for note in notes(r, w) {
@@ -1471,7 +1523,7 @@ fn apply(r: &mut Ready, w: &mut WorkingOn) -> bool {
             r.status = None;
             crate::project_lines::show(r, name, true);
             if let Some((e, true)) = r.status.take() {
-                problems.push(format!("branch {name} beside: {e}"));
+                problems.push(format!("branch {name} could not be shown: {e}"));
             }
         }
     }
@@ -1564,7 +1616,13 @@ pub fn question(ctx: &egui::Context, r: &mut Ready) {
             });
             r.model.route_asked = None;
         }
-        Some(Pressed::Cancel) => r.model.route_asked = None,
+        Some(Pressed::Cancel) => {
+            // (Said in the window: not again in red.)
+            if r.status.as_ref().is_some_and(|s| r.asked_instead(s)) {
+                r.status = None;
+            }
+            r.model.route_asked = None;
+        }
         None => {}
     }
 }

@@ -185,15 +185,16 @@ fn nothing_happens_before_apply() {
         click(&mut h, "Mark up to date");
         click(&mut h, "route main");
         let beside: Vec<egui::Pos2> = h
-            .query_all_by_label("beside")
+            .query_all_by_label("show too")
             .map(|n| n.rect().left_center() + egui::vec2(8.0, 0.0))
             .collect();
-        assert_eq!(beside.len(), 3);
-        h.hover_at(beside[1]);
-        h.drag_at(beside[1]);
-        h.drop_at(beside[1]);
+        // (None on main, the one worked on.)
+        assert_eq!(beside.len(), 2);
+        h.hover_at(beside[0]);
+        h.drag_at(beside[0]);
+        h.drop_at(beside[0]);
         h.run_steps(4);
-        click(&mut h, "Beside: whole branches");
+        click(&mut h, "Shown too: whole branches");
         click(&mut h, "Hide the other routes");
         click(&mut h, "works");
         {
@@ -293,7 +294,10 @@ fn a_route_without_the_right_to_edit_is_calculated_only() {
     open(&mut h);
     click(&mut h, "works");
     // (Coming with every route worked on: every route ticked.)
-    assert!(h.query_by_label_contains("1 to calculate only").is_some());
+    assert!(
+        h.query_by_label_contains("2 of 2 routes calculated, 1 of them editable")
+            .is_some()
+    );
     click(&mut h, "Apply");
     let r = h.state_mut().ready().unwrap();
     assert!(r.model.working_on().is_none(), "both calculated");
@@ -368,7 +372,7 @@ fn a_route_without_the_right_to_edit_is_calculated_only() {
 }
 
 /// The edits refused and the routes marked out of date with the routes
-/// ticked are the working set's of before, word for word: what was View ›
+/// ticked are the working set's of before, for the same reasons: what was View ›
 /// Editable routes is this tick.
 #[test]
 fn the_rules_of_shared_towers_are_the_working_sets() {
@@ -388,7 +392,8 @@ fn the_rules_of_shared_towers_are_the_working_sets() {
             ord: None,
         }
     };
-    let edits: Vec<Box<dyn Fn(&Model) -> Command>> = vec![
+    type Edit = Box<dyn Fn(&Model) -> Command>;
+    let edits: Vec<Edit> = vec![
         // The other route's own tower, the shared one, the own.
         Box::new(|m| move_command(m, "T6", 1.0)),
         Box::new(|m| move_command(m, "T3", 1.0)),
@@ -411,7 +416,13 @@ fn the_rules_of_shared_towers_are_the_working_sets() {
         let run = |m: &mut Model| {
             let c = edit(m);
             // (The message ends with how long it took.)
-            m.apply("edit", c).map(|_| ()).map_err(|e| e.to_string())
+            // (A set given without the ticks calls it a route not edited.)
+            m.apply("edit", c).map(|_| ()).map_err(|e| {
+                e.to_string().replace(
+                    "not a route you edit (Versions › Working on…)",
+                    "not ticked in Versions › Working on…",
+                )
+            })
         };
         let (a, b) = (run(&mut kept), run(&mut ticked));
         assert_eq!(a, b, "edit {k}");
@@ -455,6 +466,16 @@ fn an_edit_on_a_route_not_ticked_offers_the_route() {
             h.query_by_label("Not done: it belongs to route branch, which you have not ticked.")
                 .is_some()
         );
+        // Said once: no red line in the status bar while it is open; the
+        // message kept has the window's words.
+        let said = h.state_mut().ready().unwrap().status.clone().unwrap().0;
+        assert!(
+            said.starts_with("not done: ")
+                && said.contains("not ticked in Versions › Working on…")
+                && !said.contains("working set"),
+            "{said}"
+        );
+        assert!(h.query_by_label_contains("not done: ").is_none(), "{said}");
         if accept {
             h.get_by_label("Work on this route too").click();
         } else {
@@ -463,6 +484,7 @@ fn an_edit_on_a_route_not_ticked_offers_the_route() {
         h.run_steps(4);
         let r = h.state_mut().ready().unwrap();
         assert!(r.model.route_asked.is_none());
+        assert!(r.status.as_ref().is_none_or(|(_, error)| !error));
         assert_eq!(
             r.model.session().unwrap().export(),
             before,
@@ -473,6 +495,54 @@ fn an_edit_on_a_route_not_ticked_offers_the_route() {
         assert_eq!(moved(r, "T6", 1.0), accept);
         r.model.route_asked = None;
     }
+}
+
+/// Ticked only (off at opening): the routes ticked; All, None and Invert
+/// act on them; one unticked there stays in the list, to be ticked again;
+/// another branch chosen shows its own.
+#[test]
+fn ticked_only_shows_the_choice() {
+    let mut h = harness(
+        synthetic_project("working-on-ticked-only"),
+        egui::vec2(1400.0, 900.0),
+    );
+    with_branches(h.state_mut().ready().unwrap());
+    open(&mut h);
+    let listed = |h: &Harness<'_, App>| {
+        let window = rect(h);
+        ["(main)", "(branch)"].map(|id| {
+            h.query_all(egui_kittest::kittest::By::new().predicate(move |n| {
+                n.label()
+                    .or_else(|| n.value())
+                    .is_some_and(|l| l.ends_with(id))
+            }))
+            .any(|n| window.contains_rect(n.rect()))
+        })
+    };
+    assert_eq!(listed(&h), [true, true]);
+    click(&mut h, "route main");
+    click(&mut h, "Ticked only");
+    assert_eq!(listed(&h), [false, true]);
+    assert!(h.query_by_label("1 of 2 shown").is_some());
+    let ticked = |h: &mut Harness<'_, App>| {
+        let w = h.state_mut().ready().unwrap().working_on.as_ref().unwrap();
+        w.ticks[&w.branch].clone()
+    };
+    for (what, then) in [
+        ("None", vec![]),
+        ("Invert", vec!["branch"]),
+        ("route branch", vec![]),
+        ("All", vec!["branch"]),
+    ] {
+        click(&mut h, what);
+        assert_eq!(ticked(&mut h), routes(&then), "{what}");
+        assert_eq!(listed(&h), [false, true], "{what}");
+    }
+    click(&mut h, "Ticked only");
+    assert_eq!(listed(&h), [true, true]);
+    click(&mut h, "Cancel");
+    open(&mut h);
+    assert_eq!(listed(&h), [true, true], "off again");
 }
 
 /// On a branch over two routes, one ticked: an edit of the other's own
@@ -920,8 +990,20 @@ fn working_on_window_rendered_for_review() {
         if k == 1 {
             // Another branch chosen, a branch beside, a search.
             h.get_by_label("street works").click();
+            h.run_steps(3);
+            // One of the others ticked: calculated, not edited.
+            {
+                let r = h.state_mut().ready().unwrap();
+                let more: Vec<String> = route_names(&r.model).into_iter().skip(4).take(3).collect();
+                let w = r.working_on.as_mut().unwrap();
+                w.ticks.get_mut("street works").unwrap().extend(more);
+            }
             shot(&mut h, "5-another-branch-chosen");
             h.get_by_label("main").click();
+            h.run_steps(3);
+            h.get_by_label("Ticked only").click();
+            shot(&mut h, "8-ticked-only");
+            h.get_by_label("Ticked only").click();
             h.run_steps(3);
             h.state_mut()
                 .ready()

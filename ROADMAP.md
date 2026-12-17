@@ -15586,17 +15586,11 @@ sections stays the size of a large project, also for step 3; the still-air
 shapes of the other routes are not kept on disk; a working set protects as
 well as calculates, and step 2 makes both one tick.
 
-> **Open questions (step 2):**
->
-> 1. *An edit on a route not ticked:* "Work on this route too" ticks the
->    route, and the edit is then made again by hand. **Recommendation:** keep
->    it: an edit made by itself after a change of what is drawn and
->    calculated would surprise.
-> 2. *On a joined network* no lock is shown but a viewer's: the server
->    decides each edit. **Recommendation:** with step 5, from the server's
->    rights.
->
-> **Comment:**
+Those of step 2, answered (2026-12-17): after "Work on this route too" the
+edit is made again by hand; the kV column shows the wires only the route
+carries, said in the window's help; a small project with a working set opens
+on it, said in the status bar as for a large one; the locks on a joined
+network come with step 5, from the server's rights.
 
 ## Proposed stages (to discuss)
 

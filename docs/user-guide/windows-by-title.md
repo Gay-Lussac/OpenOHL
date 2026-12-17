@@ -189,5 +189,6 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Wire colours from a plugin | OHL-Design | Project › Sections › Wire colours from a plugin… | [wire-colours](wire-colours.md) |
 | Wire points & sets | OHL-Structure | Geometry menu | [structure-geometry#wire-points--sets](structure-geometry.md#wire-points--sets) |
 | Wire tensions | OHL-Design | Checks › Wire tensions… | [wire-tensions](wire-tensions.md) |
+| Working on; Route not ticked (2026-12-17) | OHL-Design | Versions › Working on…; an edit on a route not ticked | [working-on#the-window](working-on.md#the-window) |
 | Working set | OHL-Design | File › Working set… | [working-set#the-working-set-window](working-set.md#the-working-set-window) (new) |
 | Working tree | OHL-Design | Versions › History › By branch | [project-lines#the-working-tree](project-lines.md#the-working-tree) |

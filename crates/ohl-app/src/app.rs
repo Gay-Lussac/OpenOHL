@@ -2751,9 +2751,11 @@ impl App {
         };
         let bars = crate::perf::span("status and menus");
         status_bar(ui, ready);
-        // The message also as a notice (errors stay until closed).
+        // The message also as a notice (errors stay until closed); not what
+        // the small window about a route not ticked says already.
+        let said = ready.status.as_ref().filter(|s| !ready.asked_instead(s));
         self.notices
-            .observe_with(&ready.status, ctx.input(|i| i.time), crate::notices::plain);
+            .observe_with(&said.cloned(), ctx.input(|i| i.time), crate::notices::plain);
         self.notices.ui(ctx, crate::notices::TICK);
         let mut commands: Vec<crate::menu::Command> = Vec::new();
         egui::Panel::top("top").show(ui, |ui| {
@@ -3568,7 +3570,7 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                 ui.separator();
                 ui.label(egui::RichText::new(text).small());
             }
-            if let Some((text, error)) = &ready.status {
+            if let Some((text, error)) = ready.status.as_ref().filter(|s| !ready.asked_instead(s)) {
                 ui.separator();
                 // In a short sentence, the whole text on
                 // hover (an edit's log entry, what was solved).

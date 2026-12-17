@@ -24,7 +24,7 @@ chosen. **Nothing happens before Apply**: no calculation, no change of
 branch, nothing written. **Cancel**, Escape and the window's cross leave
 everything as it was.
 
-![Versions › Working on… on an invented network of 154 routes: left the branch main (now, every route, 1 not committed) and four others, each with "beside" and a … button; right "Routes of main" with the search, All, None and Invert and the routes with their voltages and pylons, twelve ticked, one with Mark up to date; below "Hide the other routes"; at the foot "12 of 154 routes", the pylons calculated, Apply and Cancel](../images/user-guide/working-on-window.png)
+![Versions › Working on… on an invented network of 154 routes: left the branch main (now, every route, 1 not committed) and four others, each with "show too" and a … button; right "Routes of main" with the search, All, None, Invert and Ticked only, and the routes with their voltages and pylons, twelve ticked, one with Mark up to date; below "Hide the other routes"; at the foot "12 of 154 routes calculated" and the pylons, Apply and Cancel](../images/user-guide/working-on-window.png)
 
 1. **Choose the branch** (left, the round mark). Your edits go to it.
 2. **Tick its routes** (right). A tick means: the route is **calculated**, and
@@ -35,17 +35,18 @@ everything as it was.
 | Control | What it does |
 |---|---|
 | Round mark, left | The branch you work on. Under its name: *now* (you work on it), the routes it covers, its state when it is not open, who made it, *not committed* when it holds changes not committed. |
-| **beside** | Draws the branch next to the one you work on, in its colour, calculated for the same routes. |
+| **show too** | Draws the branch beside the one you work on (which is always drawn), in its colour, calculated for the same routes. |
 | **…** | **Description…**, **Details…** (what a branch over routes changed, on the Routes page), **Rename…**, **Delete…** — each opens its own window with its own button; greyed out with the reason where you may not. |
 | **Also branches to look at only** | Lists the branches you may not edit too (shown when there are some). |
-| **Beside: whole branches** | The branches beside drawn whole; else only what differs. |
+| **Shown too: whole branches** | The branches shown too drawn whole; else only what differs. |
 | **search** | A name, an id or a voltage (*380*). **All**, **None** and **Invert** act on the routes shown. |
+| **Ticked only** | Lists the ticked routes only: your choice at one look. One you untick there stays in the list until you switch it off. Off whenever the window opens. |
 | A tick, right | Calculated and edited. Press on a row and drag across others to give them the same tick; shift-click for a range. |
 | A **lock** | You cannot edit this route here; point at the row for the reason. Ticked, it is calculated only. |
-| **kV**, **pylons** | The voltages of the wires that are this route's alone; its pylons, a shared one counted on each of its routes. |
+| **kV**, **pylons** | The voltages of the wires only this route carries (on a shared tower the other route's are left out); its pylons, a shared one counted on each of its routes. |
 | **out of date**, **Mark up to date** | Somebody changed a tower this route shares ([shared towers](shared-towers.md)). Check the route again, then mark it: the mark goes with Apply. Only a ticked route can be marked. In a small window the button stands alone, in orange. |
 | **Hide the other routes** | The routes not ticked are not drawn (else faded). |
-| The foot | What is calculated; what a change of branch leaves where. |
+| The foot | What is calculated, and how many of those routes you can edit where it is not all of them ("5 of 154 routes calculated, 2 of them editable"); what a change of branch leaves where. |
 
 The window opens at about 70 % of the program's window and never larger than
 it; drag its corner for another size. The two lists scroll on their own; the
@@ -68,7 +69,9 @@ shows no locks there yet but for a viewer.
 
 **An edit on a route you have not ticked** is not made. A short message says so
 and offers **Work on this route too**: it ticks the route; then make the edit
-again. It appears only where a tick helps.
+again. It appears only where a tick helps; elsewhere the status bar says why
+("not done: … not ticked in Versions › Working on…", "… not covered by branch
+*name*").
 
 **One branch and one route:** there is nothing to choose, and you need not
 open the window.

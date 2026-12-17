@@ -499,8 +499,9 @@ impl Model {
         // On a branch over routes, what it covers but is not ticked
         // (elsewhere the working set says it, in the session).
         if !viewer && let Some(e) = self.unticked_refusal(&command) {
-            self.ask_routes(what, &command, &e.to_string());
-            return Err(e.into());
+            let said = self.in_ticks_words(&e.to_string(), true);
+            self.ask_routes(what, &command, &said);
+            return Err(EditError::Refused(said));
         }
         // Kept to ask about, where a working set may refuse it.
         let kept = (!viewer && self.working_set().is_some()).then(|| command.clone());
@@ -508,10 +509,14 @@ impl Model {
         let applied = match session.apply(&user, command) {
             Ok(a) => a,
             Err(e) => {
-                if let (Some(c), ohl_session::SessionError::Refused(_)) = (&kept, &e) {
-                    self.ask_routes(what, c, &e.to_string());
+                if !matches!(e, ohl_session::SessionError::Refused(_)) {
+                    return Err(e.into());
                 }
-                return Err(e.into());
+                let said = self.in_ticks_words(&e.to_string(), false);
+                if let Some(c) = &kept {
+                    self.ask_routes(what, c, &said);
+                }
+                return Err(EditError::Refused(said));
             }
         };
         let notice = applied.notice.clone();
@@ -559,8 +564,12 @@ impl Model {
             .editing
             .as_ref()
             .map_err(|why| EditError::ReadOnly(why.clone()))?;
-        e.session.clear_stale(&e.user, route)?;
-        Ok(())
+        match e.session.clear_stale(&e.user, route) {
+            Err(e @ ohl_session::SessionError::Refused(_)) => Err(EditError::Refused(
+                self.in_ticks_words(&e.to_string(), false),
+            )),
+            done => Ok(done?),
+        }
     }
 
     /// The session edited and the user editing it — for `viewer` work

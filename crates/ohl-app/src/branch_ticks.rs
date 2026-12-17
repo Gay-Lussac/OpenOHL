@@ -38,6 +38,9 @@ use ohl_session::versions::MAIN;
 
 use crate::model::Model;
 
+/// Where the branch and its routes are chosen.
+const WINDOW: &str = "Versions › Working on…";
+
 /// The routes ticked on a branch.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ticks {
@@ -348,6 +351,44 @@ impl Model {
         e.session.check_on_routes(&user, command, &ticked).err()
     }
 
+    /// A refusal of the project in the window's words: it speaks of the
+    /// user's working set, the window of the routes ticked. `unticked`:
+    /// refused for want of a tick, on a branch over routes
+    /// ([`Model::unticked_refusal`]; else what it does not cover).
+    pub(crate) fn in_ticks_words(&self, said: &str, unticked: bool) -> String {
+        if !said.contains("working set") || self.remote.is_some() {
+            return said.to_owned();
+        }
+        let branch = self.project_line();
+        let (not, tick, with) = if self.covered(&branch).is_some() && !unticked {
+            (
+                format!("not covered by branch {branch}"),
+                " (Versions › Widen to route…)",
+                "on a branch that covers that route",
+            )
+        } else if self.ticks_edit {
+            (
+                format!("not ticked in {WINDOW}"),
+                " (tick the route)",
+                "with that route ticked",
+            )
+        } else {
+            // Older choices: the routes edited are others than those ticked.
+            (
+                format!("not a route you edit ({WINDOW})"),
+                " (tick the route)",
+                "with that route ticked",
+            )
+        };
+        let said = said.strip_prefix("refused: ").unwrap_or(said);
+        let words = said
+            .replace("with that route in the working set", with)
+            .replace(" (plan §7.4)", "")
+            .replace(" (add the route to your working set)", tick)
+            .replace("not in your working set", &not);
+        format!("not done: {words}")
+    }
+
     /// Asks whether to work on more routes too when `command`, refused with
     /// `why`, would be let through by them ([`RouteAsked`]).
     pub(crate) fn ask_routes(&mut self, what: &str, command: &ohl_session::Command, why: &str) {
@@ -376,7 +417,7 @@ impl Model {
         }
         self.route_asked = Some(RouteAsked {
             what: what.to_owned(),
-            why: why.trim_start_matches("refused: ").to_owned(),
+            why: why.trim_start_matches("not done: ").to_owned(),
             routes,
         });
     }

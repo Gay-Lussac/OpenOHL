@@ -38,6 +38,13 @@ screen and scrollable. In short human usable." The second of five steps
   the same rules before an edit (`Session::check_on_routes`), and asked about.
 - **An edit on a route not ticked is not made by itself** after "Work on this
   route too": the user sees the route calculated, then edits it.
+- **The refusals speak the window's words.** The project's rules say "not in
+  your working set"; the program says "not ticked in Versions › Working on…"
+  (or "not covered by branch …"), and only once: no line in the status bar
+  while the message is open.
+- **Ticked only** keeps a route unticked there in the list until it is
+  switched off: rows leaving under the pointer would let a sweep untick the
+  next ones.
 - **A small project with a working set now opens on it** (before: every route
   calculated, those of the set edited): one tick means both.
 
