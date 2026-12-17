@@ -1151,21 +1151,22 @@ fn paint_alignments(painter: &egui::Painter, fr: &Frame<'_>, selection: &Selecti
         })
         .collect();
     let room = fr.rect.expand(10.0);
+    let mut dots = Dots::default();
     for a in &line.alignment_points {
         let at = to_screen(a.position);
         if !room.contains(at) {
             continue;
         }
         let selected = chosen.contains(&&a.id);
-        painter.circle_filled(
-            at,
-            if selected { 5.0 } else { 3.0 },
-            if selected {
-                egui::Color32::WHITE
-            } else {
-                egui::Color32::from_rgb(90, 200, 220)
-            },
-        );
+        let color = if selected {
+            egui::Color32::WHITE
+        } else {
+            egui::Color32::from_rgb(90, 200, 220)
+        };
+        if !selected && !dots.shows(at, color) {
+            continue;
+        }
+        painter.circle_filled(at, if selected { 5.0 } else { 3.0 }, color);
     }
 }
 
@@ -1331,20 +1332,29 @@ fn paint_labels(
     (chosen, names)
 }
 
-/// The side of the squares of the screen of which a dot's place within
-/// does not show, px.
-const DOT_STEP: f32 = 2.0;
+/// Dots that would lie on one drawn already: of those of one colour with
+/// their middles in the same square of 2 pixels, themselves 6 px wide and
+/// more, only the first is drawn (2026-12-17: a whole country has dozens
+/// in a pixel).
+#[derive(Default)]
+struct Dots(std::collections::HashSet<(i32, i32, egui::Color32)>);
+
+impl Dots {
+    /// Whether the dot at `p` is to be drawn.
+    fn shows(&mut self, p: egui::Pos2, color: egui::Color32) -> bool {
+        let square = |v: f32| (v / 2.0).floor() as i32;
+        self.0.insert((square(p.x), square(p.y), color))
+    }
+}
 
 /// The structures: a dot each (white when selected, faded off the route
-/// worked on, coloured by usage); of dots in one colour within
-/// [`DOT_STEP`] of each other, 7 px wide, one is drawn, the first in line
-/// order (2026-12-17: a whole country has dozens in a pixel).
+/// worked on, coloured by usage), of those on each other one ([`Dots`]).
 fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], off: &[bool]) {
     let Frame { model, rect, .. } = *fr;
     let to_screen = fr.to_screen();
     let room = rect.expand(20.0);
     let faded = crate::plan_net::faded();
-    let mut dotted = std::collections::HashSet::new();
+    let mut dots = Dots::default();
     for (n, s) in model.line.structures.iter().enumerate() {
         let p = to_screen(s.position);
         if !room.contains(p) {
@@ -1366,8 +1376,7 @@ fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], 
         } else {
             egui::Color32::from_gray(215)
         };
-        let square = |v: f32| (v / DOT_STEP).floor() as i32;
-        if !selected && !dotted.insert((square(p.x), square(p.y), color)) {
+        if !selected && !dots.shows(p, color) {
             continue;
         }
         painter.circle_filled(p, if selected { 6.0 } else { 3.5 }, color);
