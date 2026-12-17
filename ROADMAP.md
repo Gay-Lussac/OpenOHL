@@ -15555,7 +15555,9 @@ Five steps, one after the other:
    [User guide](docs/user-guide/working-on.md),
    [theory](docs/theory/scoped-checks.md#what-the-views-calculate-with-routes-ticked),
    [times](docs/development/performance.md#only-the-routes-worked-on-calculated-2026-12-16).
-2. **One window, Versions › Working on…**, in place of View › Working on,
+2. **One window, Versions › Working on…** — built 2026-12-17, in active
+   development (not approved yet); [user guide](docs/user-guide/working-on.md#the-window).
+   In place of View › Working on,
    View › Editable routes, Versions › Branches… and the branch ticks of the
    Versions menu, nothing they do lost. Left the branches: the one worked
    on, which are shown beside, state, description, rename and delete, with
@@ -15579,19 +15581,20 @@ Five steps, one after the other:
    and rights from the server, only the routes ticked and what they read
    loaded. To be planned again after step 2.
 
-> **Open questions (step 1):**
+The open questions of step 1, taken as recommended (2026-12-17): 2 000
+sections stays the size of a large project, also for step 3; the still-air
+shapes of the other routes are not kept on disk; a working set protects as
+well as calculates, and step 2 makes both one tick.
+
+> **Open questions (step 2):**
 >
-> 1. *The size from which a project is large* (2 000 sections): above it
->    the first opening takes one route. **Recommendation:** keep it, and
->    take the same number for step 3.
-> 2. *The other routes' still-air shape kept on disk*, instead of the shape
->    from the stringing data: closer to the wire in still air, one more
->    file to keep in step. **Recommendation:** not needed; the drawing is a
->    picture either way.
-> 3. *A working set protects as well as calculates:* a project handed over
->    with one route set refuses edits of the others until they are ticked
->    in View › Editable routes. **Recommendation:** leave it: step 2 makes
->    both one tick.
+> 1. *An edit on a route not ticked:* "Work on this route too" ticks the
+>    route, and the edit is then made again by hand. **Recommendation:** keep
+>    it: an edit made by itself after a change of what is drawn and
+>    calculated would surprise.
+> 2. *On a joined network* no lock is shown but a viewer's: the server
+>    decides each edit. **Recommendation:** with step 5, from the server's
+>    rights.
 >
 > **Comment:**
 

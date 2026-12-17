@@ -5830,11 +5830,22 @@ is read into `work_routes` and no longer written. Since 2026-12-16
 `every_route` (true: every route chosen by hand; absent: not) tells that
 from no choice yet (`work_routes` empty), where a large project opens on
 the user's working set or its first route (`first_routes::opening`); a
-choice the program made is stored as none. The model holds them as
+choice the program made is stored as none. Since 2026-12-17 (Versions ›
+Working on…, O51) `branch_ticks` keeps the routes ticked per branch
+(`{branch: {routes: [id, …], every, edit}}`, `branch_ticks::Ticks`; absent
+parts: empty, false; `edit`: ticked in the window, so the routes edited too
+— the user's working set in the project — and not only those calculated), and
+`working_set_seen` (`{routes: [id, …] or null}`) the user's working set in
+the project when the prefs were kept: another one at the next opening was set
+elsewhere and goes first. `work_routes` and `every_route` are still written
+for the branch worked on (an older build reads them) and are read where
+`branch_ticks` does not name the branch. The model holds them as
 `Model::work_routes` (a set: never every route of the line — ticking them
 all empties it) and `Model::hide_other_routes`; `Model::scope` is what
 they hold (a structure, section or jumper with one of its routes worked
-on). Nothing of it is in the project or sent to a server. The weather
+on). None of these is in the project or sent to a server; the window's Apply
+writes the ticked routes into the project's `working_sets` besides
+([above](#towers-shared-by-several-routes-2026-11-18)). The weather
 cases drawn are solved on a **part of the line** (`worked_part::WorkedPart`,
 since 2026-12-16): the sections and jumpers of the scope closed under what
 couples them, in a line of its own with what solving them reads.

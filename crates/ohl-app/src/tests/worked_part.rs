@@ -631,7 +631,7 @@ fn a_large_project_opens_on_one_route() {
     use crate::model::ViewPrefs;
     let every = |o: &crate::first_routes::Opening| o.routes.is_empty() && o.said.is_none();
     let small = example();
-    assert!(every(&opening(&small, None, None, true)));
+    assert!(every(&opening(&small, None, None, None, true)));
     let country = ohl_synth::country(&ohl_synth::Settings {
         pylons: 800,
         extent_scale: 0.3,
@@ -644,7 +644,7 @@ fn a_large_project_opens_on_one_route() {
     assert!(n > 2);
     // No choice yet.
     let first = line.routes[0].id.clone();
-    let o = opening(&line, None, None, true);
+    let o = opening(&line, None, None, None, true);
     assert_eq!(o.routes, routes(&[&first]));
     assert_eq!(
         o.said.as_deref(),
@@ -652,11 +652,11 @@ fn a_large_project_opens_on_one_route() {
     );
     assert!(!o.every);
     // Not for what loads a project without this user's window.
-    assert!(every(&opening(&line, None, None, false)));
+    assert!(every(&opening(&line, None, None, None, false)));
     // The routes the user edits.
     let (a, b) = (line.routes[1].id.clone(), line.routes[2].id.clone());
     let set = routes(&[&a, &b]);
-    let o = opening(&line, None, Some(&set), true);
+    let o = opening(&line, None, None, Some(&set), true);
     assert_eq!(o.routes, set);
     let said = o.said.unwrap();
     assert!(
@@ -664,12 +664,13 @@ fn a_large_project_opens_on_one_route() {
         "{said}"
     );
     // A working set of routes no longer there: the first route.
-    let o = opening(&line, None, Some(&routes(&["gone"])), true);
+    let o = opening(&line, None, None, Some(&routes(&["gone"])), true);
     assert_eq!(o.routes, routes(&[&first]));
     // This computer's choice goes first: a route; every route by hand.
     let prefs = |text: &str| serde_json::from_str::<ViewPrefs>(text).unwrap();
     let o = opening(
         &line,
+        None,
         Some(&prefs(&format!(r#"{{"work_routes": ["{b}"]}}"#))),
         Some(&set),
         true,
@@ -677,13 +678,14 @@ fn a_large_project_opens_on_one_route() {
     assert!(o.routes == routes(&[&b]) && o.said.is_none());
     let o = opening(
         &line,
+        None,
         Some(&prefs(r#"{"every_route": true}"#)),
         Some(&set),
         true,
     );
     assert!(every(&o) && o.every);
     // Opened before, no choice of routes made: still none.
-    let o = opening(&line, Some(&prefs("{}")), None, true);
+    let o = opening(&line, None, Some(&prefs("{}")), None, true);
     assert_eq!(o.routes, routes(&[&first]));
 }
 

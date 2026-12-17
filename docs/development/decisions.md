@@ -8,6 +8,39 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: one window for the branch and the routes worked on)
+
+**Decision (2026-12-16):** "put all into one under the version tab to avoid
+confusion"; "the window to tick should be big enough but not going out of the
+screen and scrollable. In short human usable." The second of five steps
+([roadmap O51](../roadmap.md); [user guide](../user-guide/working-on.md#the-window)).
+
+- **Step 1's open questions, taken as recommended:** 2 000 sections stays the
+  size of a large project; the still-air shapes of the other routes are not
+  kept on disk; a working set protects as well as calculates, and this step
+  makes the two one tick.
+- **Versions › Working on…** chooses the branch, its routes and the branches
+  beside it. Nothing is solved, written or switched before Apply.
+- **A tick is calculated and edited.** The working set in the project is the
+  set kept: Apply writes the ticked routes into it (none when every route is
+  ticked). The rules of shared towers are not touched: they go by the working
+  set as before (tested: the same refusals, the same routes out of date).
+- **Kept per branch on this computer** beside it, as each branch has other
+  routes to work on. The project's set goes first when it changed since the
+  ticks were kept; so a set given with `ohl project working-set` or on another
+  computer is not overruled by an older choice.
+- **Older choices are not merged silently.** Where the routes calculated and
+  the routes edited differ, both stay as they were until the first Apply, and
+  the window says so: making them one at opening would have opened routes for
+  edits, or closed them, unasked.
+- **On a branch over routes** its covered routes are the set, as before, and
+  nothing is written to the project. A covered route not ticked is checked by
+  the same rules before an edit (`Session::check_on_routes`), and asked about.
+- **An edit on a route not ticked is not made by itself** after "Work on this
+  route too": the user sees the route calculated, then edits it.
+- **A small project with a working set now opens on it** (before: every route
+  calculated, those of the set edited): one tick means both.
+
 ## 2026-12-16 (built: only the routes worked on are calculated for the views)
 
 **Decision (2026-12-16):** "this would allow to avoid full recalculations

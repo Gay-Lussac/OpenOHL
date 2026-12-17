@@ -579,6 +579,8 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
             || r.replace.is_some()
             || r.display_window.is_some()
             || r.lines_window.is_some()
+            || r.working_on.is_some()
+            || r.model.route_asked.is_some()
             || !r.chain.is_empty()
             || !r.new_alignment.is_empty()
             || r.jumper_from.is_some()
@@ -1040,6 +1042,9 @@ pub(super) fn tool_windows(
             .remove(crate::height_model::VIEW3D_KEY);
     }
     crate::height_model::remove_window(ctx, r);
+    // (Before the windows it opens: Escape closes those first.)
+    crate::working_on::window(ctx, r);
+    crate::working_on::question(ctx, r);
     crate::project_lines::window(ctx, r);
     crate::working_tree::window(ctx, r);
     crate::offline_copy::window(ctx, r);

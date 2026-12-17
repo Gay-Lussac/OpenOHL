@@ -86,6 +86,7 @@ mod window;
 mod wire_models;
 mod worked_part;
 mod working_on;
+mod working_on_window;
 use clearances::*;
 use objects::*;
 use plugins_hosting::*;

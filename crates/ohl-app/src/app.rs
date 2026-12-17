@@ -315,6 +315,8 @@ pub struct Ready {
     pub display_window: Option<DisplayWindow>,
     /// A window of the Versions menu, when open.
     pub lines_window: Option<crate::project_lines::LinesWindow>,
+    /// Versions › Working on…: the branch and the routes worked on.
+    pub working_on: Option<crate::working_on::WorkingOn>,
     /// Versions › History › By branch (the working tree).
     pub working_tree: crate::working_tree::TreeWindow,
     /// The "Survey data display options" window, when open: its changes
@@ -616,6 +618,7 @@ impl Ready {
             tables: Default::default(),
             display_window: None,
             lines_window: None,
+            working_on: None,
             working_tree: Default::default(),
             survey_window: None,
             survey_paint: None,

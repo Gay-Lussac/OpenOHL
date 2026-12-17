@@ -17,7 +17,11 @@ routes' wires off.
 
 ## Your working set
 
-**View › Editable routes (working set)** lists the project's routes (shown
+In **Versions › Working on…** the routes you tick are calculated and are
+your **working set**: the routes you edit ([the window](working-on.md#the-window)).
+**View › Editable routes (working set)** still changes the routes edited
+alone; it goes when the window takes its place. It
+lists the project's routes (shown
 when the project has more than one and you can edit it). Untick the
 routes you do not work on: the ticked ones are your **working set**.
 Ticking every route again, or **Every route (no working set)**, goes back

@@ -87,6 +87,102 @@ pub enum Action {
     Invert,
 }
 
+/// A press on a row dragged across others, shift-click and the keyboard,
+/// as every tick list takes them (2026-12-17: shared with the routes of
+/// Versions › Working on…). Made once per frame, before the rows.
+pub struct Sweep {
+    id: egui::Id,
+    pressed: bool,
+    shift: bool,
+}
+
+impl Sweep {
+    /// Of the list `id`.
+    pub fn new(ui: &egui::Ui, id: egui::Id) -> Self {
+        // A drag ends with the button.
+        if !ui.input(|i| i.pointer.primary_down()) {
+            ui.data_mut(|d| d.remove::<bool>(id.with("drag")));
+        }
+        Self {
+            id,
+            pressed: ui.input(|i| i.pointer.primary_pressed()),
+            shift: ui.input(|i| i.modifiers.shift),
+        }
+    }
+
+    /// Row `n` drawn at `rect` (its response `resp`, ticked: `on`): the
+    /// rows to give a state, and which; `None`: nothing happens here.
+    pub fn row(
+        &self,
+        ui: &egui::Ui,
+        n: usize,
+        rect: egui::Rect,
+        resp: &egui::Response,
+        on: bool,
+    ) -> Option<(std::ops::RangeInclusive<usize>, bool)> {
+        let drag_key = self.id.with("drag");
+        let anchor_key = self.id.with("anchor");
+        let pressed_key = self.id.with("pressed");
+        // Over it by the pointer's place: a drag started on another row
+        // keeps egui's hover on that one.
+        let over = ui
+            .input(|i| i.pointer.latest_pos())
+            .is_some_and(|p| rect.contains(p) && ui.is_rect_visible(rect))
+            && ui.clip_rect().intersects(rect);
+        let drag = ui.data(|d| d.get_temp::<bool>(drag_key));
+        let mut out = None;
+        if over && self.pressed {
+            let v = !on;
+            let anchor = ui.data(|d| d.get_temp::<usize>(anchor_key));
+            out = Some(match anchor {
+                Some(a) if self.shift => (a.min(n)..=a.max(n), v),
+                _ => (n..=n, v),
+            });
+            ui.data_mut(|d| {
+                d.insert_temp(drag_key, v);
+                d.insert_temp(anchor_key, n);
+                d.insert_temp(pressed_key, n);
+            });
+        } else if over
+            && let Some(v) = drag
+            && v != on
+        {
+            out = Some((n..=n, v));
+        }
+        // A click without a press on it (the keyboard, a screen reader)
+        // flips it; a press flipped it already.
+        if resp.clicked() {
+            let by_press = ui.data_mut(|d| d.remove_temp::<usize>(pressed_key));
+            if by_press != Some(n) {
+                out = Some((n..=n, !on));
+                ui.data_mut(|d| d.insert_temp(anchor_key, n));
+            }
+        }
+        out
+    }
+}
+
+/// The box of a row, its left edge at `left`, ticked or not.
+pub fn paint_box(painter: &egui::Painter, left: egui::Pos2, on: bool, colour: egui::Color32) {
+    let b = egui::Rect::from_center_size(left + egui::vec2(6.0, 0.0), egui::vec2(12.0, 12.0));
+    painter.rect_stroke(
+        b,
+        2.0,
+        egui::Stroke::new(1.0, colour),
+        egui::StrokeKind::Inside,
+    );
+    if on {
+        painter.line(
+            vec![
+                egui::pos2(b.left() + 2.5, b.center().y),
+                egui::pos2(b.center().x - 1.0, b.bottom() - 3.0),
+                egui::pos2(b.right() - 2.5, b.top() + 3.0),
+            ],
+            egui::Stroke::new(1.6, colour),
+        );
+    }
+}
+
 /// The list: search field, buttons, count, rows in a box `height` high.
 /// True when the ticks changed.
 pub fn tick_list(
@@ -148,15 +244,7 @@ pub fn tick_list(
         }
         ui.label(egui::RichText::new(count).small().weak());
     });
-    // A drag ends with the button.
-    let drag_key = id.with("drag");
-    let anchor_key = id.with("anchor");
-    let pressed_key = id.with("pressed");
-    if !ui.input(|i| i.pointer.primary_down()) {
-        ui.data_mut(|d| d.remove::<bool>(drag_key));
-    }
-    let pressed = ui.input(|i| i.pointer.primary_pressed());
-    let shift = ui.input(|i| i.modifiers.shift);
+    let sweep = Sweep::new(ui, id);
     let set = |chosen: &mut Option<Vec<String>>, key: &str, on: bool| {
         let list = chosen.get_or_insert_with(|| items.iter().map(|x| x.key.clone()).collect());
         let has = list.iter().any(|x| x == key);
@@ -198,46 +286,11 @@ pub fn tick_list(
                                 &item.label,
                             )
                         });
-                        // Over it by the pointer's place: a drag started on
-                        // another row keeps egui's hover on that one.
-                        let over = ui
-                            .input(|i| i.pointer.latest_pos())
-                            .is_some_and(|p| rect.contains(p) && ui.is_rect_visible(rect));
-                        let drag = ui.data(|d| d.get_temp::<bool>(drag_key));
-                        if over && pressed {
-                            let v = !on;
-                            let anchor = ui.data(|d| d.get_temp::<usize>(anchor_key));
-                            match anchor {
-                                Some(a) if shift && a < shown.len() => {
-                                    for &j in &shown[a.min(n)..=a.max(n)] {
-                                        set(chosen, &items[j].key, v);
-                                    }
-                                }
-                                _ => set(chosen, &item.key, v),
+                        if let Some((rows, v)) = sweep.row(ui, n, rect, &resp, on) {
+                            for &j in shown.iter().take(rows.end() + 1).skip(*rows.start()) {
+                                set(chosen, &items[j].key, v);
                             }
-                            ui.data_mut(|d| {
-                                d.insert_temp(drag_key, v);
-                                d.insert_temp(anchor_key, n);
-                                d.insert_temp(pressed_key, n);
-                            });
                             changed = true;
-                        } else if over
-                            && let Some(v) = drag
-                            && v != on
-                        {
-                            set(chosen, &item.key, v);
-                            changed = true;
-                        }
-                        // A click without a press on it (the keyboard, a
-                        // screen reader) flips it; a press flipped it
-                        // already.
-                        if resp.clicked() {
-                            let by_press = ui.data_mut(|d| d.remove_temp::<usize>(pressed_key));
-                            if by_press != Some(n) {
-                                set(chosen, &item.key, !on);
-                                ui.data_mut(|d| d.insert_temp(anchor_key, n));
-                                changed = true;
-                            }
                         }
                         // A box and the label; unticked greyed.
                         let on = ticked(chosen, &item.key);
@@ -250,26 +303,12 @@ pub fn tick_list(
                         if resp.hovered() {
                             ui.painter().rect_filled(rect, 2.0, visuals.faint_bg_color);
                         }
-                        let b = egui::Rect::from_center_size(
-                            egui::pos2(rect.left() + 9.0, rect.center().y),
-                            egui::vec2(12.0, 12.0),
+                        paint_box(
+                            ui.painter(),
+                            egui::pos2(rect.left() + 3.0, rect.center().y),
+                            on,
+                            colour,
                         );
-                        ui.painter().rect_stroke(
-                            b,
-                            2.0,
-                            egui::Stroke::new(1.0, colour),
-                            egui::StrokeKind::Inside,
-                        );
-                        if on {
-                            ui.painter().line(
-                                vec![
-                                    egui::pos2(b.left() + 2.5, b.center().y),
-                                    egui::pos2(b.center().x - 1.0, b.bottom() - 3.0),
-                                    egui::pos2(b.right() - 2.5, b.top() + 3.0),
-                                ],
-                                egui::Stroke::new(1.6, colour),
-                            );
-                        }
                         ui.painter().text(
                             egui::pos2(rect.left() + 22.0, rect.center().y),
                             egui::Align2::LEFT_CENTER,

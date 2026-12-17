@@ -133,9 +133,9 @@ impl LinesWindow {
 }
 
 /// What the user may do with project lines.
-struct Rights {
+pub(crate) struct Rights {
     /// Who they are.
-    user: String,
+    pub(crate) user: String,
     /// Designers and admins edit.
     edit: bool,
     /// Admins manage every line.
@@ -143,7 +143,7 @@ struct Rights {
 }
 
 impl Rights {
-    fn of(r: &Ready) -> Self {
+    pub(crate) fn of(r: &Ready) -> Self {
         let role = r.model.my_role();
         Self {
             user: r.model.user_name(),
@@ -154,7 +154,7 @@ impl Rights {
 
     /// Whether they may rename or delete `line` (its creator or an admin;
     /// the main line an admin), else why not.
-    fn manage(&self, line: &LineInfo) -> Result<(), String> {
+    pub(crate) fn manage(&self, line: &LineInfo) -> Result<(), String> {
         if self.admin {
             return Ok(());
         }
@@ -178,14 +178,14 @@ impl Rights {
     }
 }
 
-fn lines(r: &Ready) -> Vec<LineInfo> {
+pub(crate) fn lines(r: &Ready) -> Vec<LineInfo> {
     r.model
         .session()
         .and_then(|s| s.lines().ok())
         .unwrap_or_default()
 }
 
-fn shown_color(r: &Ready, name: &str) -> Option<egui::Color32> {
+pub(crate) fn shown_color(r: &Ready, name: &str) -> Option<egui::Color32> {
     r.model
         .other_lines
         .iter()
@@ -194,7 +194,7 @@ fn shown_color(r: &Ready, name: &str) -> Option<egui::Color32> {
 }
 
 /// Shows or hides line `name` next to the line worked on.
-fn show(r: &mut Ready, name: &str, on: bool) {
+pub(crate) fn show(r: &mut Ready, name: &str, on: bool) {
     if on {
         match r.model.show_line(name) {
             Ok(m) if !m.is_empty() => r.status = Some((m, false)),
@@ -214,6 +214,7 @@ fn show(r: &mut Ready, name: &str, on: bool) {
 pub fn menu(ui: &mut egui::Ui, r: &mut Ready) {
     let Some(current) = r.model.session().map(|s| s.current_line().to_owned()) else {
         ui.label(egui::RichText::new("Branches are kept in a project (.ohl): open one").small());
+        working_on_entry(ui, r);
         ui.separator();
         history_entries(ui, r);
         return;
@@ -248,6 +249,20 @@ fn status_label(ui: &mut egui::Ui, r: &Ready) {
             "{}.\nYour edits go to this branch; the others are not changed.",
             r.line_status.details()
         ));
+}
+
+/// Versions › Working on….
+fn working_on_entry(ui: &mut egui::Ui, r: &mut Ready) {
+    if ui
+        .button("Working on…")
+        .on_hover_text(
+            "The branch and the routes you work on, and the branches shown beside it: one window",
+        )
+        .clicked()
+    {
+        r.open_working_on();
+        ui.close();
+    }
 }
 
 /// Commit, and what a commit would record.
@@ -330,6 +345,7 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
     let worked = Worked::of(r, current);
     let kept = crate::versions_routes::routes_kept(r);
     let joined = r.model.remote.is_some();
+    working_on_entry(ui, r);
     if ui
         .button("Branches…")
         .on_hover_text(
@@ -652,7 +668,7 @@ fn shown_ticks(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str
 }
 
 /// A line in words: who made it, from what.
-fn describe(l: &LineInfo) -> String {
+pub(crate) fn describe(l: &LineInfo) -> String {
     let mut out = if l.is_main() {
         "main: the mains of every route".to_owned()
     } else {
@@ -1264,6 +1280,12 @@ fn finish(r: &mut Ready, mut w: LinesWindow, asked: Asked) {
                     r.status = Some((what, false));
                 }
                 if let Some((from, to)) = renamed {
+                    if let Some(t) = r.model.branch_ticks.remove(&from) {
+                        r.model.branch_ticks.insert(to.clone(), t);
+                    }
+                    if let Some(w) = &mut r.working_on {
+                        w.renamed(&from, &to);
+                    }
                     for o in &mut r.model.other_lines {
                         if o.name == from {
                             o.name = to.clone();
@@ -1271,14 +1293,20 @@ fn finish(r: &mut Ready, mut w: LinesWindow, asked: Asked) {
                     }
                 }
                 if let Some(name) = deleted {
+                    r.model.branch_ticks.remove(&name);
+                    let current = r.model.project_line();
+                    if let Some(w) = &mut r.working_on {
+                        w.deleted(&name, &current);
+                    }
                     r.model.other_lines.retain(|o| o.name != name);
                 }
                 r.view3d.dirty.insert(Layer::OtherLines);
                 r.clearances.stale = true;
                 r.refresh_views();
-                // Back to the list, or closed.
-                next = matches!(w, LinesWindow::Delete(_) | LinesWindow::Rename { .. })
-                    .then_some(LinesWindow::Manage);
+                // Back to the list, or closed (Working on lists them).
+                next = (r.working_on.is_none()
+                    && matches!(w, LinesWindow::Delete(_) | LinesWindow::Rename { .. }))
+                .then_some(LinesWindow::Manage);
                 close = next.is_none();
             }
             Err(e) => {

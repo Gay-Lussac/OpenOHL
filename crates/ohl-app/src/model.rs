@@ -114,6 +114,15 @@ pub struct ViewPrefs {
     /// user's working set ([`crate::first_routes`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub every_route: bool,
+    /// The routes ticked on each branch (Versions › Working on…), by
+    /// branch ([`crate::branch_ticks`]). The branch worked on is in it too;
+    /// without it `work_routes` are read, as an older build kept them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub branch_ticks: std::collections::BTreeMap<String, crate::branch_ticks::Ticks>,
+    /// The user's working set in the project when these were kept: another
+    /// one at the next opening was set elsewhere and goes first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working_set_seen: Option<crate::branch_ticks::SeenSet>,
     /// The routes not worked on hidden in the views (else drawn faded).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hide_other_routes: bool,
@@ -959,6 +968,15 @@ pub struct Model {
     pub routes_chosen_for_you: Option<String>,
     /// Every route worked on was chosen by hand ([`ViewPrefs::every_route`]).
     pub every_route: bool,
+    /// The routes worked on were ticked in Versions › Working on…: they
+    /// are the routes edited too ([`crate::branch_ticks`]).
+    pub ticks_edit: bool,
+    /// The routes ticked on the branches, as kept
+    /// ([`Model::keep_ticks`]).
+    pub branch_ticks: std::collections::BTreeMap<String, crate::branch_ticks::Ticks>,
+    /// An edit asked on a route not ticked: the window asks whether to
+    /// work on it too.
+    pub route_asked: Option<crate::branch_ticks::RouteAsked>,
     /// Every edit makes the line again whole (tests, measurements:
     /// `Model::set_whole_line_edits`).
     pub whole_line_edits: bool,
@@ -2052,8 +2070,9 @@ impl Model {
         })
     }
 
-    /// Sets the routes worked on (those of `routes` the line has; every
-    /// route of the line, or none: every route).
+    /// Sets the routes calculated (those of `routes` the line has; every
+    /// route of the line, or none: every route); the routes edited stay
+    /// ([`Model::tick_routes`] sets both).
     pub fn set_work_routes(&mut self, routes: std::collections::BTreeSet<String>) {
         let known: std::collections::BTreeSet<String> = routes
             .into_iter()
@@ -2067,6 +2086,7 @@ impl Model {
         // The user's choice from now on, every route too (2026-12-16).
         self.every_route = self.work_routes.is_empty();
         self.routes_chosen_for_you = None;
+        self.ticks_edit = false;
     }
 
     /// The part of the line the display solves ([`crate::worked_part`]):
@@ -2521,6 +2541,18 @@ impl Model {
                 self.work_routes.iter().cloned().collect()
             },
             every_route: self.every_route,
+            branch_ticks: {
+                let mut kept = self.branch_ticks.clone();
+                let branch = self.project_line();
+                match self.ticks().filter(|_| !branch.is_empty()) {
+                    Some(t) => kept.insert(branch, t),
+                    None => kept.remove(&branch),
+                };
+                kept
+            },
+            working_set_seen: self.editing.is_ok().then(|| crate::branch_ticks::SeenSet {
+                routes: self.working_set(),
+            }),
             hide_other_routes: self.hide_other_routes,
             vegetation_colors: Some(self.vegetation_colors),
             ground_lines: self.ground_lines.clone(),
@@ -3163,6 +3195,10 @@ impl Model {
             return Ok(String::new());
         }
         let user = self.editing.as_ref().ok().map(|e| e.user.clone());
+        // Each branch keeps its ticks.
+        self.keep_ticks();
+        let chosen = self.ticks().is_some() || self.branch_ticks.contains_key(name);
+        let ticks = self.first_ticks(name);
         let session = match &mut self.editing {
             Ok(e) => &mut e.session,
             Err(why) => self.viewer_session.as_mut().ok_or_else(|| why.clone())?,
@@ -3198,6 +3234,28 @@ impl Model {
         let libraries_differ = files(session) != before;
         if let Some(r) = &mut self.remote {
             r.link.line = name.to_owned();
+        }
+        // Its own routes ticked, before anything of it is solved
+        // ([`crate::branch_ticks`]); not a choice of the user's when none
+        // was made on the branch left either.
+        let routes_before = self.work_routes.clone();
+        let said = self.routes_chosen_for_you.take();
+        if let Err(e) = self.put_ticks(&ticks) {
+            live.push_str(&format!("; the routes you edit not kept: {e}"));
+        }
+        if !chosen {
+            self.every_route = false;
+            self.routes_chosen_for_you = said.map(|said| {
+                if self.work_routes == routes_before {
+                    said
+                } else {
+                    crate::first_routes::said(
+                        &self.work_routes,
+                        self.all_routes().len(),
+                        &format!(", those branch {name} covers"),
+                    )
+                }
+            });
         }
         self.other_lines.retain(|o| o.name != name);
         let started = Instant::now();
@@ -3963,8 +4021,18 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     let opening = {
         let user = sources.user.clone().unwrap_or_else(crate::files::user);
         let set = session.as_ref().and_then(|s| s.working_set(&user).cloned());
+        let branch = session.as_ref().map(|s| crate::first_routes::OnBranch {
+            name: s.current_line().to_owned(),
+            over_routes: s
+                .route_branches()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(name, b)| (name, b.covered))
+                .collect(),
+        });
         crate::first_routes::opening(
             &line,
+            branch.as_ref(),
             sources.view.as_ref(),
             set.as_ref(),
             sources.first_routes,
@@ -4287,6 +4355,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         drawings_setting_changed: false,
         work_routes: opening.routes,
         every_route: opening.every,
+        ticks_edit: opening.edit,
+        branch_ticks: opening.branches,
+        route_asked: None,
         routes_chosen_for_you: opening.said,
         hide_other_routes,
         points,

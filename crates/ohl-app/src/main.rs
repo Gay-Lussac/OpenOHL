@@ -22,6 +22,7 @@ mod app;
 mod area;
 mod backgrounds;
 mod bom;
+mod branch_ticks;
 mod building_fields;
 mod calc_level;
 mod case_groups;
@@ -186,6 +187,7 @@ mod wire_style;
 mod wire_tensions;
 mod wirefit;
 mod worked_part;
+mod working_on;
 mod working_tree;
 mod xsection;
 

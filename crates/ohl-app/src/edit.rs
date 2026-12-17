@@ -496,8 +496,24 @@ impl Model {
         }
         let started = Instant::now();
         let viewer = ohl_session::annotations::only(&command);
+        // On a branch over routes, what it covers but is not ticked
+        // (elsewhere the working set says it, in the session).
+        if !viewer && let Some(e) = self.unticked_refusal(&command) {
+            self.ask_routes(what, &command, &e.to_string());
+            return Err(e.into());
+        }
+        // Kept to ask about, where a working set may refuse it.
+        let kept = (!viewer && self.working_set().is_some()).then(|| command.clone());
         let (session, user) = self.session_as(viewer)?;
-        let applied = session.apply(&user, command)?;
+        let applied = match session.apply(&user, command) {
+            Ok(a) => a,
+            Err(e) => {
+                if let (Some(c), ohl_session::SessionError::Refused(_)) = (&kept, &e) {
+                    self.ask_routes(what, c, &e.to_string());
+                }
+                return Err(e.into());
+            }
+        };
         let notice = applied.notice.clone();
         self.sync(what, applied, started)
             .map(|m| with_notice(m, notice))
@@ -521,6 +537,9 @@ impl Model {
             .map_err(|why| EditError::ReadOnly(why.clone()))?;
         let user = e.user.clone();
         e.session.set_working_set(&user, routes)?;
+        // (The ticks are it again when Working on… gives both:
+        // `Model::put_ticks`.)
+        self.ticks_edit = false;
         Ok(())
     }
 

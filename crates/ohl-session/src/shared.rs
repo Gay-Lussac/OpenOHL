@@ -1740,6 +1740,117 @@ impl Session {
         Ok(Some(out))
     }
 
+    /// `command` as the rules of shared towers check it: the puts and
+    /// deletes it stands for.
+    fn shared_prims(&self, command: &Command) -> Result<Vec<Command>, SessionError> {
+        let (mut prims, mut notes) = (Vec::new(), Vec::new());
+        self.primitives(command.clone(), &mut prims, &mut notes, true)?;
+        crate::deleted_once(&mut prims);
+        self.starts_follow(&mut prims);
+        Ok(self.setting_objects(prims, true))
+    }
+
+    /// [`Session::check_shared`] as if `routes` were the working set.
+    fn check_shared_over(
+        &mut self,
+        user: &str,
+        prims: &[Command],
+        routes: &BTreeSet<String>,
+    ) -> Result<(), SessionError> {
+        let kept = self.merge_routes.replace(Some(routes.clone()));
+        let out = self.check_shared(user, prims);
+        self.merge_routes = kept;
+        out.map(|_| ())
+    }
+
+    /// Whether the rules of shared towers let `user` make `command` with
+    /// `routes` as the working set, whatever the one kept: the refusal they
+    /// would give. Nothing is applied, written or marked. A command that
+    /// cannot be read here (refused, or asking a confirmation, for another
+    /// reason) passes: applying it says why. A part of a line keeps its own
+    /// rules: it passes.
+    pub fn check_on_routes(
+        &mut self,
+        user: &str,
+        command: &Command,
+        routes: &BTreeSet<String>,
+    ) -> Result<(), SessionError> {
+        if self.part.is_some() {
+            return Ok(());
+        }
+        match self.shared_prims(command) {
+            Ok(prims) => self.check_shared_over(user, &prims, routes),
+            Err(_) => Ok(()),
+        }
+    }
+
+    /// The routes to add to the working set `routes` for the rules of
+    /// shared towers to let `user` make `command`: as few as do, of those
+    /// the objects it changes are on or used by. Empty: they let it pass
+    /// already, or refuse it whatever the working set (then no route added
+    /// helps). Nothing is applied, written or marked.
+    pub fn routes_to_add(
+        &mut self,
+        user: &str,
+        command: &Command,
+        routes: &BTreeSet<String>,
+    ) -> BTreeSet<String> {
+        let none = BTreeSet::new();
+        if self.part.is_some() {
+            return none;
+        }
+        let Ok(prims) = self.shared_prims(command) else {
+            return none;
+        };
+        if self.check_shared_over(user, &prims, routes).is_ok() {
+            return none;
+        }
+        let mut more: BTreeSet<String> = {
+            self.line_index();
+            let index = self.index.as_ref().expect("made above");
+            let ctx = Ctx {
+                line: &self.line,
+                index,
+                routes: None,
+                part: None,
+                recorded: &NO_USERS,
+                geo: RefCell::new(None),
+                of_structure: RefCell::new(HashMap::new()),
+                known: None,
+            };
+            let mut on = BTreeSet::new();
+            for ((kind, id), value) in &after_values(&prims) {
+                on.extend(ctx.routes_now(*kind, id));
+                if let Some(v) = value {
+                    on.extend(ctx.routes_of_value(*kind, id, v));
+                    // A point tied to a structure: that structure's.
+                    if *kind == Kind::AlignmentPoint
+                        && let Some(s) = v.get("structure").and_then(Value::as_str)
+                    {
+                        on.extend(ctx.routes_of_id(s));
+                    }
+                }
+                if *kind == Kind::Structure {
+                    on.extend(ctx.users(id).into_iter().flat_map(|u| u.user.routes));
+                }
+            }
+            on
+        };
+        more.retain(|r| !routes.contains(r) && self.line.routes.iter().any(|x| &x.id == r));
+        let with = |more: &BTreeSet<String>| routes.union(more).cloned().collect();
+        if self.check_shared_over(user, &prims, &with(&more)).is_err() {
+            return none;
+        }
+        for r in more.clone() {
+            let mut less = more.clone();
+            less.remove(&r);
+            if self.check_shared_over(user, &prims, &with(&less)).is_ok() {
+                more = less;
+            }
+        }
+        more
+    }
+
     /// Rule 7: structure `id` deleted or renamed while a circuit start of
     /// an outside section or a structure group naming an outside route's
     /// structures names it.

@@ -8,16 +8,22 @@
 //! user edits (Editable routes, kept in the project), else the project's
 //! first route — never all of them, whose solve takes long —, said in the
 //! status bar with where to change it; a smaller project opens whole, as
-//! before.
+//! before. Since 2026-12-17 a tick means calculated and edited
+//! ([`crate::branch_ticks`]): a working set kept in the project is opened
+//! with whatever the project's size, and goes before this computer's
+//! choice when it was set elsewhere since
+//! ([`crate::model::ViewPrefs::working_set_seen`]); each branch has its
+//! own ticks, a branch over routes never ticked the routes it covers.
 //!
 //! For the window only ([`crate::model::Sources::first_routes`]): a
 //! picture made from the command line and everything else that loads a
 //! project without this user's view takes every route.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ohl_line::Line;
 
+use crate::branch_ticks::{Ticks, route_ids};
 use crate::model::ViewPrefs;
 
 /// From how many sections a project is large: not opened on every route
@@ -39,75 +45,177 @@ pub struct Opening {
     /// Chosen by the program: said so in the status bar, with where to
     /// change it.
     pub said: Option<String>,
+    /// Ticked in Versions › Working on…: the routes edited too
+    /// ([`Ticks::edit`]).
+    pub edit: bool,
+    /// The ticks kept of every branch.
+    pub branches: BTreeMap<String, Ticks>,
+}
+
+/// The branch a project opens on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OnBranch {
+    /// Its name.
+    pub name: String,
+    /// The routes each branch over routes of the project covers, by name.
+    pub over_routes: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// Where the routes worked on are chosen.
 pub const WHERE: &str = "View › Working on";
 
-/// The routes `line` opens on, for a user whose view of it was `view` the
-/// last time (none: never opened on this computer) and whose editable
-/// routes kept in the project are `working_set` (none: none kept);
-/// `first`: the program may choose ([`crate::model::Sources::first_routes`]).
+/// The status bar's words for routes the program chose: "Working on route
+/// A of 12, those you edit: View › Working on" (`which`: after the count).
+pub fn said(routes: &BTreeSet<String>, of: usize, which: &str) -> String {
+    format!(
+        "Working on {} {} of {of}{which}: {WHERE}",
+        if routes.len() == 1 { "route" } else { "routes" },
+        named(routes)
+    )
+}
+
+/// "A, B, C, D and 3 more".
+pub fn named(routes: &BTreeSet<String>) -> String {
+    /// The most routes named.
+    const NAMED: usize = 4;
+    let mut list = routes
+        .iter()
+        .take(NAMED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if routes.len() > NAMED {
+        list.push_str(&format!(" and {} more", routes.len() - NAMED));
+    }
+    list
+}
+
+/// The routes `line` opens on, on branch `branch` (none: a line file), for
+/// a user whose view of it was `view` the last time (none: never opened on
+/// this computer) and whose editable routes kept in the project are
+/// `working_set` (none: none kept); `first`: the program may choose
+/// ([`crate::model::Sources::first_routes`]).
 pub fn opening(
     line: &Line,
+    branch: Option<&OnBranch>,
     view: Option<&ViewPrefs>,
     working_set: Option<&BTreeSet<String>>,
     first: bool,
 ) -> Opening {
-    let known = |ids: &mut dyn Iterator<Item = &String>| -> BTreeSet<String> {
-        ids.filter(|r| line.routes.iter().any(|x| &x.id == *r))
-            .cloned()
-            .collect()
-    };
-    let chosen = |routes: BTreeSet<String>| {
-        let every = routes.len() >= line.routes.len();
+    let all = route_ids(line);
+    let n = all.len();
+    let mut branches = view.map(|v| v.branch_ticks.clone()).unwrap_or_default();
+    // A working set set elsewhere since goes before what this computer
+    // kept for the branches it is the working set of (the branches over
+    // routes have their own).
+    let elsewhere = view
+        .and_then(|v| v.working_set_seen.as_ref())
+        .is_some_and(|seen| seen.routes.as_ref() != working_set);
+    let covered = branch.and_then(|b| b.over_routes.get(&b.name));
+    if elsewhere {
+        branches
+            .retain(|name, t| !t.edit || branch.is_some_and(|b| b.over_routes.contains_key(name)));
+        if let Some(b) = branch.filter(|_| covered.is_none()) {
+            branches.remove(&b.name);
+            if let Some(w) = working_set {
+                branches.insert(b.name.clone(), Ticks::of(w, &all, true));
+            }
+        }
+    }
+    let chosen = |ticks: Ticks, branches| {
+        let t = Ticks::of(&ticks.among(&all), &all, ticks.edit);
         Opening {
-            routes: if every { BTreeSet::new() } else { routes },
-            every,
+            routes: t.routes,
+            every: t.every,
             said: None,
+            edit: t.edit,
+            branches,
         }
     };
-    if let Some(v) = view {
-        // (An older build's one route read too.)
-        let routes = known(&mut v.work_routes.iter().chain(v.work_route.iter()));
-        if !routes.is_empty() {
-            return chosen(routes);
+    let has = |t: &Ticks| !t.among(&all).is_empty();
+    // This computer's choice for the branch…
+    if let Some(t) = branch.and_then(|b| branches.get(&b.name)).cloned()
+        && has(&t)
+    {
+        return chosen(t, branches);
+    }
+    // …or as an older build kept it, for the whole project: one or more
+    // routes calculated, or every one.
+    if let Some(v) = view.filter(|_| !elsewhere || covered.is_some()) {
+        let routes: BTreeSet<String> = v
+            .work_routes
+            .iter()
+            .chain(v.work_route.iter())
+            .cloned()
+            .collect();
+        let t = Ticks {
+            routes,
+            every: false,
+            edit: false,
+        };
+        if has(&t) {
+            return chosen(t, branches);
         }
         if v.every_route {
             return Opening {
                 every: true,
+                branches,
                 ..Opening::default()
             };
         }
     }
-    let n = line.routes.len();
-    if !first || line.sections.len() < LARGE || n < 2 {
-        return Opening::default();
+    let none = |branches| Opening {
+        branches,
+        ..Opening::default()
+    };
+    if !first || n < 2 {
+        return none(branches);
     }
-    if let Some(set) = working_set {
-        let routes = known(&mut set.iter());
+    let some = |set: &BTreeSet<String>| -> Option<BTreeSet<String>> {
+        let known: BTreeSet<String> = set.intersection(&all).cloned().collect();
         // (Every route in it: no working set, as it is read elsewhere.)
-        if !routes.is_empty() && routes.len() < n {
-            let list = routes.iter().cloned().collect::<Vec<_>>().join(", ");
-            return Opening {
-                said: Some(format!(
-                    "Working on {} {list} of {n}, those you edit: {WHERE}",
-                    if routes.len() == 1 { "route" } else { "routes" }
-                )),
-                routes,
-                every: false,
-            };
-        }
+        (!known.is_empty() && known.len() < n).then_some(known)
+    };
+    let large = line.sections.len() >= LARGE;
+    if let Some(b) = branch
+        && let Some(routes) = covered.filter(|_| large).and_then(some)
+    {
+        return Opening {
+            said: Some(said(
+                &routes,
+                n,
+                &format!(", those branch {} covers", b.name),
+            )),
+            routes,
+            branches,
+            ..Opening::default()
+        };
+    }
+    if let Some(routes) = working_set.filter(|_| covered.is_none()).and_then(some) {
+        return Opening {
+            said: Some(said(&routes, n, ", those you edit")),
+            routes,
+            edit: true,
+            branches,
+            ..Opening::default()
+        };
+    }
+    if !large {
+        return none(branches);
     }
     // The first route with wires on it.
     let (sections, _) = line.wire_routes();
     let wired: BTreeSet<&String> = sections.values().flatten().collect();
     match line.routes.iter().find(|r| wired.contains(&r.id)) {
-        Some(r) => Opening {
-            routes: BTreeSet::from([r.id.clone()]),
-            every: false,
-            said: Some(format!("Working on route {} of {n}: {WHERE}", r.id)),
-        },
-        None => Opening::default(),
+        Some(r) => {
+            let routes = BTreeSet::from([r.id.clone()]);
+            Opening {
+                said: Some(said(&routes, n, "")),
+                routes,
+                branches,
+                ..Opening::default()
+            }
+        }
+        None => none(branches),
     }
 }

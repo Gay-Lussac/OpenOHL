@@ -64,6 +64,7 @@ mod tests {
             crate::sign_in::GUIDE,
             crate::network_offline::GUIDE,
             crate::join_routes::GUIDE,
+            crate::working_on::GUIDE,
         ];
         let tools = Tool::ALL.map(guide);
         let all = tools

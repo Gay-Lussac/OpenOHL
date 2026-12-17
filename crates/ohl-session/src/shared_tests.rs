@@ -1006,3 +1006,71 @@ fn a_branch_over_a_working_set_on_split_trees() {
     s.bring_in("ben", "main", &Choices::new()).unwrap();
     assert_eq!(structure(&s, "T2").position[0], t2.position[0] + 0.3);
 }
+
+/// What an application asks before an edit ([`Session::check_on_routes`],
+/// [`Session::routes_to_add`]): the very answers the rules give with that
+/// working set kept, the fewest routes to add for an edit they refuse —
+/// none where no route helps —, and nothing applied, written or marked.
+#[test]
+fn the_routes_to_add_for_an_edit() {
+    let (_, mut s) = open("routes-to-add");
+    let main: BTreeSet<String> = ["main".to_owned()].into();
+    let both: BTreeSet<String> = ["branch".to_owned(), "main".to_owned()].into();
+    let before = s.export();
+    let branchs = own_structure(&mut s, "branch");
+    let t6 = moved(&structure(&s, &branchs), 1.0);
+    let t3 = moved(&structure(&s, "T3"), 1.0);
+    let mut gone = structure(&s, "T3");
+    gone.strings.retain(|x| x.label != "SJ");
+    let commands = [
+        // The other route's own tower: refused, its route helps.
+        (t6, vec!["branch"]),
+        // The shared tower moved: allowed (the mark comes when made).
+        (t3, vec![]),
+        // Its string the other route's jumper hangs on.
+        (put_structure(&gone), vec!["branch"]),
+        (
+            Command::Delete {
+                kind: Kind::Section,
+                id: "S3".into(),
+                confirm: true,
+            },
+            vec!["branch"],
+        ),
+        // No such object: for another reason, no route helps.
+        (
+            Command::MoveStructure {
+                id: "no such".into(),
+                position: [0.0; 3],
+            },
+            vec![],
+        ),
+    ];
+    for (c, routes) in &commands {
+        let routes: BTreeSet<String> = routes.iter().map(|r| (*r).to_owned()).collect();
+        assert_eq!(s.routes_to_add("ana", c, &main), routes, "{c:?}");
+        assert!(s.routes_to_add("ana", c, &both).is_empty(), "{c:?}");
+        assert_eq!(
+            s.check_on_routes("ana", c, &main).is_err(),
+            !routes.is_empty(),
+            "{c:?}"
+        );
+        assert!(s.check_on_routes("ana", c, &both).is_ok(), "{c:?}");
+    }
+    // (T3's string taken is refused with both routes too, by the line
+    // itself: the jumper hangs on it. The rules no longer stand in the
+    // way, applying it says so.)
+    assert!(s.apply("ana", commands[2].0.clone()).is_err());
+    assert_eq!(s.export(), before);
+    assert!(s.working_set("ana").is_none());
+    assert!(s.conn.meta(WORKING_SETS_KEY).unwrap().is_none());
+    assert!(s.conn.meta(STALE_KEY).unwrap().is_none());
+    // The same words as the rules say with that working set kept.
+    let asked = s
+        .check_on_routes("ana", &commands[0].0, &main)
+        .unwrap_err()
+        .to_string();
+    s.set_working_set("ana", Some(main)).unwrap();
+    let said = s.apply("ana", commands[0].0.clone()).unwrap_err();
+    assert_eq!(asked, said.to_string());
+}
