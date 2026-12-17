@@ -376,12 +376,12 @@ impl<A> FieldShared<A> {
 
     /// The inputs both windows keep, as kept in the project.
     pub(crate) fn stored_common(&mut self, model: &Model) -> StoredCommon {
-        let spans = self.spans(model);
-        let span = match &self.stations {
+        let span = match self.stations.clone() {
             Stations::EverySpan | Stations::Beside { .. } => None,
-            Stations::One { span, fraction } => spans
-                .get(*span)
-                .map(|(from, to)| (from.clone(), to.clone(), *fraction)),
+            Stations::One { span, fraction } => self
+                .spans(model)
+                .get(span)
+                .map(|(from, to)| (from.clone(), to.clone(), fraction)),
         };
         StoredCommon {
             case: model.cases.get(self.case).map(|c| c.case.name.clone()),
@@ -451,7 +451,12 @@ impl<A> FieldShared<A> {
         self.height = st.height.unwrap_or(d.height);
         self.width = st.width.unwrap_or(d.width);
         self.step = st.step.unwrap_or(d.step);
-        let spans = self.spans(model);
+        // (The line's spans looked up for a span kept only: done while the
+        // window is closed, when a project opens.)
+        let spans = match &st.span {
+            Some(_) => self.spans(model),
+            None => Default::default(),
+        };
         self.span_pick.off = st.spans_off.into_iter().collect();
         self.span_pick.on = st.spans_on.into_iter().collect();
         self.stations = st
@@ -525,6 +530,8 @@ impl<A> FieldShared<A> {
         {
             return list.clone();
         }
+        #[cfg(test)]
+        crate::check_ui::line_read();
         let list: Spans = Arc::new(
             ohl_electrical::cross_section::line_spans(&model.line)
                 .into_iter()

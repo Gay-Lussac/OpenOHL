@@ -575,6 +575,12 @@ pub(crate) fn scopes_read() -> usize {
     SCOPES_READ.with(std::cell::Cell::get)
 }
 
+/// Counts the line's spans listed for a window as a scope looked up.
+#[cfg(test)]
+pub(crate) fn line_read() {
+    SCOPES_READ.with(|n| n.set(n.get() + 1));
+}
+
 /// The weather cases of a check's scope.
 pub enum Cases<'a> {
     /// Several, ticked (indices in `names`).
