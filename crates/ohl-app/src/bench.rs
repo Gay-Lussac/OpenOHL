@@ -505,11 +505,11 @@ fn closed_windows_read_nothing_of_the_line() {
     }
     let read = crate::check_ui::scopes_read;
     for tab in [Tab::View3d, Tab::Plan, Tab::Profile] {
-        let mut h = settled(synthetic(), tab.clone());
+        let mut h = settled(synthetic(), tab);
         let before = read();
         for k in 0..4 {
             if k % 2 == 1 {
-                nudge(h.state_mut(), tab.clone(), k);
+                nudge(h.state_mut(), tab, k);
             }
             h.step();
         }
