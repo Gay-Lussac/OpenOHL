@@ -53,6 +53,22 @@ than the window without a word.
   isoclearance lines made with it, leave the jumpers out.
 ([Theory](../theory/jumpers.md#who-looks-at-both-shapes))
 
+## 2026-12-17 (built: a country's network on the screen)
+
+**Decision (2026-12-17):** "also when selecting the working on routes it lags
+at every click"; "even with the LOD the view is laggy if i have the whole
+country at once (without lidar or terrain)"; "The most important is that the
+view when moving around stays fluid". Measured on a country network of 154
+routes (12 321 structures, 31 817 sections); display only, no computed number
+changes.
+
+- **A closed window costs nothing.** The Galloping and the As-built wires
+  windows counted the sections of their scope in every frame also while
+  closed, 29 to 34 ms, half of every frame of every view. Closed, they now
+  only take in what a run hands back; the other check windows did so
+  already. A test counts what is looked up in the line while every window is
+  closed: nothing.
+
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 
 The check of a structure's own distances measured a jumper in the one shape

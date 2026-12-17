@@ -315,6 +315,11 @@ impl GallopingWindow {
     /// The window; returns a span to go to.
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model) -> Option<Selection> {
         self.job.poll();
+        // Closed: nothing made of the line (2026-12-17: the scope's words
+        // were counted in every frame, 14 ms on a country network).
+        if !self.open {
+            return None;
+        }
         let mut go = None;
         let mut again = false;
         let stale = self.out_of_date(model);

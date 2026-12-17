@@ -493,6 +493,35 @@ fn idle_frames_neither_repaint_nor_rebuild() {
     assert_eq!(after.1, before.1 + 1, "a camera move draws the image again");
 }
 
+/// A closed window costs nothing: no frame of any tab, the tool and check
+/// windows closed, looks up a check's scope in the line (2026-12-17: the
+/// Galloping and the As-built wires windows counted every section in
+/// every frame, 29 ms on a country network); open, the galloping window
+/// does.
+#[test]
+fn closed_windows_read_nothing_of_the_line() {
+    if !gpu() {
+        return;
+    }
+    let read = crate::check_ui::scopes_read;
+    for tab in [Tab::View3d, Tab::Plan, Tab::Profile] {
+        let mut h = settled(synthetic(), tab.clone());
+        let before = read();
+        for k in 0..4 {
+            if k % 2 == 1 {
+                nudge(h.state_mut(), tab.clone(), k);
+            }
+            h.step();
+        }
+        assert_eq!(read(), before, "{tab:?}: a closed window reads the line");
+        let r = h.state_mut().ready().unwrap();
+        r.galloping.show(&r.model, 0);
+        h.step();
+        h.step();
+        assert!(read() > before, "{tab:?}: the open window is not counted");
+    }
+}
+
 /// Every view of the frame benchmark draws the synthetic example well
 /// within a frame (lenient: debug builds, shared machines).
 #[test]

@@ -470,6 +470,10 @@ impl WireFitWindow {
     /// The window; returns a span to go to.
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model) -> Option<Selection> {
         self.job.poll();
+        // Closed: nothing made of the line (as the galloping window).
+        if !self.open {
+            return None;
+        }
         let mut go = None;
         let mut again = false;
         let stale = self.out_of_date(model);

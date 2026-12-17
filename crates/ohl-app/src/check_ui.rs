@@ -275,15 +275,39 @@ impl Scope {
     /// The sections of `line` it takes: of a circuit ticked, on a route
     /// or alignment ticked, ticked themselves.
     pub fn sections_of(&self, line: &ohl_line::Line) -> BTreeSet<String> {
+        self.taken(line).map(|s| s.id.clone()).collect()
+    }
+
+    /// How many sections of `line` it takes, and their spans: every
+    /// section counted alone without a tick (a window open says so in
+    /// each frame).
+    pub fn counts(&self, line: &ohl_line::Line) -> (usize, usize) {
+        let spans = |s: &ohl_line::Section| s.points.len().saturating_sub(1);
+        self.taken(line)
+            .fold((0, 0), |(n, k), s| (n + 1, k + spans(s)))
+    }
+
+    /// The sections of [`Scope::sections_of`], none copied.
+    fn taken<'a>(&self, line: &'a ohl_line::Line) -> impl Iterator<Item = &'a ohl_line::Section> {
+        #[cfg(test)]
+        SCOPES_READ.with(|n| n.set(n.get() + 1));
         let on = (!(self.routes.is_empty() && self.alignments.is_empty()))
             .then(|| line.wires_on(&self.routes, &self.alignments).0);
-        line.sections
-            .iter()
-            .filter(|s| tick_list::ticked(&self.circuits, &s.circuit_name))
-            .filter(|s| tick_list::ticked(&self.sections, &s.id))
-            .filter(|s| on.as_ref().is_none_or(|on| on.contains(&s.id)))
-            .map(|s| s.id.clone())
-            .collect()
+        let set = |of: &Option<Vec<String>>| {
+            of.as_ref().map(|x| {
+                x.iter()
+                    .cloned()
+                    .collect::<std::collections::HashSet<String>>()
+            })
+        };
+        let (circuits, sections) = (set(&self.circuits), set(&self.sections));
+        line.sections.iter().filter(move |s| {
+            circuits
+                .as_ref()
+                .is_none_or(|c| c.contains(&s.circuit_name))
+                && sections.as_ref().is_none_or(|x| x.contains(&s.id))
+                && on.as_ref().is_none_or(|on| on.contains(&s.id))
+        })
     }
 
     /// Whether it takes every section of the line.
@@ -312,7 +336,7 @@ impl Scope {
         {
             return Some(format!("{e}: tick the sections again (Scope)"));
         }
-        (!line.sections.is_empty() && self.sections_of(line).is_empty())
+        (!line.sections.is_empty() && self.taken(line).next().is_none())
             .then(|| "the scope takes no section: tick a circuit (Scope)".to_owned())
     }
 
@@ -405,14 +429,14 @@ pub fn circuit_label(name: &str) -> String {
 
 /// The line's circuits, by name, sorted.
 pub fn circuits_of(line: &ohl_line::Line) -> Vec<String> {
-    let mut names: Vec<String> = line
+    #[cfg(test)]
+    SCOPES_READ.with(|n| n.set(n.get() + 1));
+    let names: BTreeSet<&str> = line
         .sections
         .iter()
-        .map(|s| s.circuit_name.clone())
+        .map(|s| s.circuit_name.as_str())
         .collect();
-    names.sort();
-    names.dedup();
-    names
+    names.into_iter().map(str::to_owned).collect()
 }
 
 /// What the checks' rule editors offer of the line (decided 2026-11-10:
@@ -540,6 +564,15 @@ impl LineChoices {
 thread_local! {
     /// Counts the times a [`LineChoices`] made its lists (tests).
     static CHOICES_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Counts the times a [`Scope`] was looked up in the line (tests: a
+    /// closed window never does, `bench.rs`).
+    static SCOPES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times a scope was looked up in the line on this thread.
+#[cfg(test)]
+pub(crate) fn scopes_read() -> usize {
+    SCOPES_READ.with(std::cell::Cell::get)
 }
 
 /// The weather cases of a check's scope.
@@ -699,10 +732,10 @@ impl<'a> ScopePicker<'a> {
 /// The scope in words: "2 of 3 circuits, the whole line, 4 of 12
 /// sections".
 pub fn scope_words(line: &ohl_line::Line, scope: &Scope, sections: bool) -> String {
-    let all = circuits_of(line);
     let mut out = match &scope.circuits {
         None => "every circuit".to_owned(),
         Some(c) => {
+            let all = circuits_of(line);
             let n = all.iter().filter(|x| c.contains(x)).count();
             format!(
                 "{n} of {} circuit{}",
@@ -716,7 +749,7 @@ pub fn scope_words(line: &ohl_line::Line, scope: &Scope, sections: bool) -> Stri
         (r, a) => format!(", {r} route(s), {a} alignment(s)"),
     });
     if sections || scope.sections.is_some() {
-        let n = scope.sections_of(line).len();
+        let (n, _) = scope.counts(line);
         out.push_str(&format!(", {n} of {} sections", line.sections.len()));
     }
     out
@@ -2113,14 +2146,7 @@ pub fn scope_plan(line: &ohl_line::Line, scope: &Scope, cases: usize) -> Plan {
 
 /// The sections and their spans `scope` takes of `line`.
 pub fn scope_counts(line: &ohl_line::Line, scope: &Scope) -> (usize, usize) {
-    let ids = scope.sections_of(line);
-    let spans = line
-        .sections
-        .iter()
-        .filter(|s| ids.contains(&s.id))
-        .map(|s| s.points.len().saturating_sub(1))
-        .sum();
-    (ids.len(), spans)
+    scope.counts(line)
 }
 
 /// "about 12 s", "about 3.5 min".

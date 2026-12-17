@@ -277,6 +277,9 @@ impl BuildingFieldsWindow {
     pub fn ui(&mut self, ctx: &egui::Context, model: &Model, plugins: &[(String, PathBuf)]) {
         self.job.poll();
         self.cloud_missing = model.cloud.is_none();
+        if !self.open {
+            return;
+        }
         let mut again = false;
         let stale = self.out_of_date(model);
         let mut open = self.open;
