@@ -46,6 +46,8 @@ pub struct View3d {
     /// The point cloud (the project's or a COPC file), streamed by node
     /// under the point budget.
     points: Option<Streamed>,
+    /// The point cloud whose list of nodes is being read ([`Opening`]).
+    points_opening: Option<Opening>,
     /// Layers to rebuild before the next frame.
     pub dirty: Dirty,
     texture: Option<egui::TextureId>,
@@ -415,6 +417,32 @@ struct Streamed {
     drawn: Vec<usize>,
 }
 
+/// A point cloud being opened on a thread of its own: the list of its
+/// nodes grows with the cloud (a row for each block of points), and no
+/// frame waits for it.
+struct Opening {
+    /// The cloud ([`Streamed::spec`]).
+    spec: String,
+    rx: std::sync::mpsc::Receiver<Result<crate::octree::PointOctree, String>>,
+}
+
+impl Opening {
+    fn start(spec: &str, origin: [f64; 3], ctx: &egui::Context) -> Self {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (of, ctx) = (spec.to_owned(), ctx.clone());
+        std::thread::spawn(move || {
+            let opened = crate::octree::PointOctree::open(&of, origin, Some(ctx.clone()));
+            // (Given up meanwhile: closed here.)
+            let _ = tx.send(opened);
+            ctx.request_repaint();
+        });
+        Self {
+            spec: spec.to_owned(),
+            rx,
+        }
+    }
+}
+
 /// A node of a streamed cloud: on the GPU, and its points as drawn (for
 /// picking).
 struct Node {
@@ -544,7 +572,7 @@ impl View3d {
             .values()
             .map(|c| c.set.stats().pending + c.near.stats.pending)
             .sum::<usize>()
-            + self.points.as_ref().map_or(0, |p| p.octree.stats.pending)
+            + self.stream_stats().map_or(0, |s| s.pending)
             + self.height.stats.pending
     }
 
@@ -650,7 +678,41 @@ impl View3d {
 
     /// What the point cloud streamed by node did in the last frame.
     pub fn stream_stats(&self) -> Option<crate::octree::StreamStats> {
-        self.points.as_ref().map(|p| p.octree.stats)
+        // (Its nodes not listed yet: one thing still to come.)
+        let opening = self
+            .points_opening
+            .as_ref()
+            .map(|_| crate::octree::StreamStats {
+                pending: 1,
+                ..Default::default()
+            });
+        self.points.as_ref().map(|p| p.octree.stats).or(opening)
+    }
+
+    /// The point cloud opened meanwhile, if it was ([`Opening`]).
+    fn take_opened(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        let Some(o) = &self.points_opening else {
+            return;
+        };
+        let opened = match o.rx.try_recv() {
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("reading its nodes ended early".into()),
+            Ok(r) => r,
+        };
+        let spec = self.points_opening.take().expect("looked at above").spec;
+        match opened {
+            Ok(octree) => {
+                self.generation += 1;
+                self.points = Some(Streamed {
+                    spec,
+                    octree,
+                    cache: NodeCache::default(),
+                    drawn: Vec::new(),
+                });
+            }
+            Err(e) => log::warn!("LiDAR not streamed: {e}"),
+        }
     }
 
     /// One frame of the point cloud streamed by node: the settings of
@@ -760,7 +822,7 @@ impl View3d {
     /// The LiDAR points read again with new colours (the class scheme
     /// changed).
     pub fn recolor_points(&mut self) {
-        self.points = None;
+        self.forget_stream();
         self.dirty.insert(Layer::Points);
     }
 
@@ -922,6 +984,7 @@ impl View3d {
     /// colours changed in another view), without marking a change.
     pub fn forget_stream(&mut self) {
         self.points = None;
+        self.points_opening = None;
     }
 
     /// Sets the camera (kept: not fitted to the line again).
@@ -1856,27 +1919,15 @@ impl View3d {
                 // shares are applied every frame).
                 self.chunks.remove(&layer);
                 if self.points.as_ref().is_none_or(|p| &p.spec != spec) {
-                    self.points = match crate::octree::PointOctree::open(
-                        spec,
-                        model.origin,
-                        Some(ui.ctx().clone()),
-                    ) {
-                        Ok(octree) => Some(Streamed {
-                            spec: spec.clone(),
-                            octree,
-                            cache: NodeCache::default(),
-                            drawn: Vec::new(),
-                        }),
-                        Err(e) => {
-                            log::warn!("LiDAR not streamed: {e}");
-                            None
-                        }
-                    };
+                    self.points = None;
+                    if self.points_opening.as_ref().is_none_or(|o| &o.spec != spec) {
+                        self.points_opening = Some(Opening::start(spec, model.origin, ui.ctx()));
+                    }
                 }
                 continue;
             }
             if layer == Layer::Points {
-                self.points = None;
+                self.forget_stream();
             }
             if crate::lod::CHUNKED.contains(&layer) {
                 // Indexed now, built by chunk as the view needs them.
@@ -2101,6 +2152,7 @@ impl View3d {
             ..
         } = *fr;
         let device = &rs.device;
+        self.take_opened();
         let camera = self.camera.as_ref().expect("fitted above");
         let streaming = crate::perf::span("3d point stream");
         // The point cloud: the nodes for this view within the budget.
