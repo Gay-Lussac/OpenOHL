@@ -122,12 +122,22 @@ impl Terrain {
     /// grid tested once (a few per triangle): ~1 s per million triangles.
     pub fn overlaps(&self, tolerance: f64) -> Overlaps {
         let mut out = Overlaps::default();
-        let g = &self.grid;
+        // (Overlaps are asked of a surface read from a file, one mesh.)
+        let joined;
+        let part = match &self.parts {
+            crate::Parts::One(p) => &**p,
+            crate::Parts::Pieces(_) => {
+                let (points, triangles) = self.all();
+                joined = crate::Part::new(points.to_vec(), triangles.to_vec());
+                &joined
+            }
+        };
+        let g = &part.grid;
         if g.nx == 0 {
             return out;
         }
         let bbox = |k: u32| {
-            let c = self.corners(k);
+            let c = part.corners(k);
             let lo = [
                 c[0][0].min(c[1][0]).min(c[2][0]),
                 c[0][1].min(c[1][1]).min(c[2][1]),
@@ -158,7 +168,7 @@ impl Terrain {
                         if g.index(lo[0], 0, g.nx) != i || g.index(lo[1], 1, g.ny) != j {
                             continue;
                         }
-                        let (ca, cb) = (self.corners(a), self.corners(b));
+                        let (ca, cb) = (part.corners(a), part.corners(b));
                         let poly = clip(ca.map(|p| [p[0], p[1]]), cb);
                         if poly.len() < 3 || area(&poly) <= TOUCHING {
                             continue;

@@ -107,8 +107,8 @@ impl Terrain {
         }
         let level = |k: i64| k as f64 * interval;
         let mut segments: Vec<Segment> = Vec::new();
-        let pts = &self.points;
-        for t in &self.triangles {
+        let (pts, triangles) = self.all();
+        for t in triangles {
             let z = t.map(|i| pts[i as usize][2]);
             let (zlo, zhi) = (z[0].min(z[1]).min(z[2]), z[0].max(z[1]).max(z[2]));
             let (ka, kb) = (

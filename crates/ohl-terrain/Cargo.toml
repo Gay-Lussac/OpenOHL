@@ -9,6 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+robust = "1.2"
 spade = "2.15"
 
 [lints]
