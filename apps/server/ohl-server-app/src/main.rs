@@ -33,6 +33,7 @@ fn main() -> std::process::ExitCode {
             .with_title(APP_NAME)
             .with_inner_size([1280.0, 860.0])
             .with_icon(ohl_ui::icons::window_icon(ICON)),
+        wgpu_options: ohl_ui::graphics::options(),
         ..Default::default()
     };
     let result = eframe::run_native(

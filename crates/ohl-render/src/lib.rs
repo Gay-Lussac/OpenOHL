@@ -18,7 +18,10 @@
 //! - Large layers are split into chunks with levels of detail, culled and
 //!   chosen by distance every frame ([`lod`]).
 
+mod backends;
 pub mod lod;
+
+pub use backends::backends;
 
 use nalgebra::{Matrix4, Point3, Vector3};
 use wgpu::util::DeviceExt;
@@ -960,7 +963,9 @@ impl Renderer {
 /// A device without a window (tests, image export), `Err` when no GPU
 /// adapter is available.
 pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue), String> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = backends(descriptor.backends);
+    let instance = wgpu::Instance::new(descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::default(),
         ..Default::default()

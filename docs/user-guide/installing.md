@@ -80,6 +80,17 @@ your computer. Build from the sources to have it (below), or on macOS
   example's folder to your documents before you work on it.
 - A console window opens beside each application (they are built as
   console programs; a known gap).
+- **Graphics**: the applications use DirectX 12, and OpenGL where it is
+  missing. Vulkan is not tried on its own (built 2026-12-17, in active
+  development, not approved yet): a faulty Vulkan driver ends the program
+  before its window opens.
+- **An application closes at once, without a message** (versions up to
+  v0.0.3 try Vulkan first): type `setx WGPU_BACKEND dx12` once in a
+  terminal, close the terminal and start the application again. If the 3D
+  view then looks wrong, `gl` in place of `dx12`. The variable decides in
+  every version: `dx12`, `gl` or `vulkan`. What Windows noted of such an
+  end: `Get-EventLog Application -Source "Application Error" -Newest 2 |
+  fl Message` in PowerShell; please send it with your report.
 
 ### Linux
 

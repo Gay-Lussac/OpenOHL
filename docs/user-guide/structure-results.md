@@ -239,7 +239,7 @@ The first prints the largest usage per check and case, what governs and
 what was assumed (`ohl structure` is the same command):
 
 ```text
-type-02 — as written (by ohl-structure-report 0.0.2)
+type-02 — as written (by ohl-structure-report 0.0.4)
 members: 42.2 % in case model (member m177 (compression 9.9 kN of 23.5 kN (KL/r 297) [assumed: …]))
   wind: members 5.1 % — member m2 (compression 9.4 kN of 183.1 kN (KL/r 130) [assumed: …])
 ```

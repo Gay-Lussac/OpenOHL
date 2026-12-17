@@ -14,6 +14,7 @@
 
 pub mod color;
 pub mod glyphs;
+pub mod graphics;
 pub mod icons;
 pub mod link_question;
 pub mod menus;

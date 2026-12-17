@@ -127,6 +127,10 @@ jobs:
             exe: ".exe"
     env:
       STAGE: OpenOHL-${{ inputs.tag }}-${{ matrix.name }}
+      # Windows: Microsoft's C runtime inside the programs, so that they
+      # start on a computer without the Visual C++ Redistributable
+      # (2026-12-17; only this target, not the plugins' WebAssembly).
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
       - uses: actions/checkout@v4
         with:

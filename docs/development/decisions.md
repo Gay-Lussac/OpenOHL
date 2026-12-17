@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: DirectX 12 first on Windows)
+
+The Windows build of v0.0.3 closed at once, without a message, on a
+computer with an integrated graphics chip: the fault was inside the Vulkan
+driver, which was asked first. With DirectX 12 and with OpenGL the same
+program ran there.
+
+- On Windows the three applications and the pictures made without a window
+  try DirectX 12, then OpenGL, and Vulkan only where `WGPU_BACKEND` says so
+  (before: every interface, Vulkan first). Other systems are as before.
+- The release build carries Microsoft's C runtime inside the programs
+  (before: the Visual C++ Redistributable had to be installed). Not tried
+  yet: it is seen at the next Windows build.
+- **The version is 0.0.4** in the programs and the installer (before: 0.0.2,
+  also in the release v0.0.3, whose files cannot be replaced).
+
 ## 2026-12-17 (built: the wire clearances look at both shapes of a jumper everywhere)
 
 A jumper that can rest in two shapes without wind was looked at in both by

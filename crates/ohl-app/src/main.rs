@@ -368,6 +368,7 @@ fn main() -> std::process::ExitCode {
             .with_title(APP_NAME)
             .with_inner_size([1500.0, 950.0])
             .with_icon(icons::window_icon()),
+        wgpu_options: ohl_ui::graphics::options(),
         ..Default::default()
     };
     // The jumpers' cut lengths of earlier runs (written by `App::save`).

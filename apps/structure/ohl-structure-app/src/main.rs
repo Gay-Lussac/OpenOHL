@@ -240,6 +240,7 @@ fn main() -> std::process::ExitCode {
             .with_title(APP_NAME)
             .with_inner_size([1300.0, 900.0])
             .with_icon(icons::window_icon()),
+        wgpu_options: ohl_ui::graphics::options(),
         ..Default::default()
     };
     let result = eframe::run_native(
