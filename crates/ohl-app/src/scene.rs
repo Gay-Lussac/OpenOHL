@@ -582,8 +582,10 @@ struct StringsAt {
 pub struct StructureItem {
     index: u32,
     strings: std::ops::Range<u32>,
-    /// It has solids ([`Prim::near`]).
-    pub near: bool,
+    /// What its solids ([`Prim::near`]) lie within, when it has some: its
+    /// body where it stands, not its points, which a line file may have
+    /// elsewhere.
+    pub near: Option<ohl_render::Bounds>,
     /// Where it stands in plan (its chunk).
     pub anchor: [f64; 2],
     /// What it is drawn with lies within.
@@ -736,6 +738,16 @@ impl Structures {
             *const ohl_structures_fe::drawn::DrawnBody,
             Reach,
         > = Default::default();
+        let volumes: std::collections::HashMap<u32, Vec<Prim>> = placed
+            .into_iter()
+            .map(|(k, placed)| {
+                let faded = maker.faded(&line.structures[k as usize]);
+                (
+                    k,
+                    volumes_drawn(&line.structures[k as usize], &placed, faded),
+                )
+            })
+            .collect();
         let mut items = Vec::with_capacity(line.structures.len());
         let mut first = 0;
         for (k, st) in line.structures.iter().enumerate() {
@@ -756,25 +768,33 @@ impl Structures {
             }
             let body = drawn_body(&model.bodies, st);
             let mut bounds = None;
-            maker.reach(st, body, &strings, &mut bounds, &mut reach);
+            maker.reach(st, &strings, &mut bounds);
+            let mut near = None;
+            if let Some(body) = body {
+                let of = body_box(st, body, &mut reach);
+                for p in [of.min, of.max] {
+                    grow(&mut bounds, p);
+                    if body.triangles() > 0 {
+                        grow(&mut near, p);
+                    }
+                }
+            }
+            for p in volumes
+                .get(&k)
+                .into_iter()
+                .flatten()
+                .flat_map(|v| &v.points)
+            {
+                grow(&mut near, *p);
+            }
             items.push(StructureItem {
                 index: k,
                 strings,
-                near: body.is_some_and(|b| b.triangles() > 0) || placed.contains_key(&k),
+                near,
                 anchor: [st.position[0], st.position[1]],
                 bounds: bounds.expect("its position"),
             });
         }
-        let volumes = placed
-            .into_iter()
-            .map(|(k, placed)| {
-                let faded = maker.faded(&line.structures[k as usize]);
-                (
-                    k,
-                    volumes_drawn(&line.structures[k as usize], &placed, faded),
-                )
-            })
-            .collect();
         out.items = items;
         out.volumes = volumes;
         out
@@ -787,6 +807,42 @@ impl Structures {
 struct Reach {
     radius: f64,
     z: [f64; 2],
+}
+
+/// What `body` lies within where `st` stands, whichever way it is turned;
+/// how far each body reaches kept in `known`.
+fn body_box(
+    st: &ohl_line::Structure,
+    body: &ohl_structures_fe::drawn::DrawnBody,
+    known: &mut std::collections::HashMap<*const ohl_structures_fe::drawn::DrawnBody, Reach>,
+) -> ohl_render::Bounds {
+    let r = *known.entry(std::ptr::from_ref(body)).or_insert_with(|| {
+        let mut b = None;
+        for p in body
+            .placed_lines([0.0; 3], 0.0)
+            .into_iter()
+            .chain(body.placed_pole_rings([0.0; 3], 0.0))
+            .flatten()
+            .chain(body.placed_triangles([0.0; 3], 0.0))
+        {
+            grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
+        }
+        b.map_or(
+            Reach {
+                radius: 0.0,
+                z: [0.0; 2],
+            },
+            |b| Reach {
+                radius: b.max[0],
+                z: [b.min[2], b.max[2]],
+            },
+        )
+    });
+    let at = type_origin(st);
+    ohl_render::Bounds {
+        min: [at[0] - r.radius, at[1] - r.radius, at[2] + r.z[0]],
+        max: [at[0] + r.radius, at[1] + r.radius, at[2] + r.z[1]],
+    }
 }
 
 /// The volumes `placed` on the strings of `st`: filled, within the solids
@@ -892,14 +948,13 @@ impl<'a> StructureMaker<'a> {
         }
     }
 
-    /// Grows `bounds` by what `st` is drawn with.
+    /// Grows `bounds` by what `st` is drawn with besides its body
+    /// ([`body_box`]).
     fn reach(
         &self,
         st: &ohl_line::Structure,
-        body: Option<&ohl_structures_fe::drawn::DrawnBody>,
         strings: &std::ops::Range<u32>,
         bounds: &mut Option<ohl_render::Bounds>,
-        known: &mut std::collections::HashMap<*const ohl_structures_fe::drawn::DrawnBody, Reach>,
     ) {
         grow(bounds, st.position);
         for p in &st.points {
@@ -918,42 +973,6 @@ impl<'a> StructureMaker<'a> {
             grow(bounds, top);
             grow(bounds, bottom);
         });
-        let Some(body) = body else {
-            return;
-        };
-        let r = *known.entry(std::ptr::from_ref(body)).or_insert_with(|| {
-            let mut b = None;
-            for p in body
-                .placed_lines([0.0; 3], 0.0)
-                .into_iter()
-                .chain(body.placed_pole_rings([0.0; 3], 0.0))
-                .flatten()
-                .chain(body.placed_triangles([0.0; 3], 0.0))
-            {
-                grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
-            }
-            b.map_or(
-                Reach {
-                    radius: 0.0,
-                    z: [0.0; 2],
-                },
-                |b| Reach {
-                    radius: b.max[0],
-                    z: [b.min[2], b.max[2]],
-                },
-            )
-        });
-        let at = type_origin(st);
-        for s in [-1.0, 1.0] {
-            grow(
-                bounds,
-                [
-                    at[0] + s * r.radius,
-                    at[1] + s * r.radius,
-                    at[2] + r.z[usize::from(s > 0.0)],
-                ],
-            );
-        }
     }
 
     /// What structure `item` is drawn with.

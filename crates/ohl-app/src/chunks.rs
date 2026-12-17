@@ -39,15 +39,19 @@ use crate::lod::{DetailKind, LodRow};
 use crate::model::Model;
 use crate::scene::{self, Detail, Layer, StructureMaker, Structures, WireItem, WireMaker, grow};
 
+/// What a chunk of the network holds while the index is made: its box, the
+/// places of its structures and wires, the box of their solids.
+type Held = (Bounds, [Vec<u32>; 2], Option<Bounds>);
+
 /// What a chunk holds.
 #[derive(Debug)]
 enum Content {
-    /// Structures and wires: their places in the index's [`Net`];
-    /// whether one has solids.
+    /// Structures and wires: their places in the index's [`Net`]; what
+    /// the solids of those that have some lie within.
     Net {
         structures: Vec<u32>,
         wires: Vec<u32>,
-        near: bool,
+        near: Option<Bounds>,
     },
     /// TIN triangles (their numbers in the index's ground).
     Triangles(Arc<Vec<u32>>),
@@ -340,14 +344,17 @@ impl ChunkIndex {
         let shown = layer != Layer::OtherCases;
         let mut structures = Structures::default();
         let mut wires: Vec<WireItem> = Vec::new();
-        let mut by: HashMap<Tile, (Bounds, [Vec<u32>; 2], bool)> = HashMap::new();
-        let mut put = |at: [f64; 2], b: Bounds, kind: usize, k: usize, near: bool| {
+        let mut by: HashMap<Tile, Held> = HashMap::new();
+        let mut put = |at: [f64; 2], b: Bounds, kind: usize, k: usize, near: Option<Bounds>| {
             let t = by
                 .entry(grid.tile_at(0, at))
-                .or_insert_with(|| (b, Default::default(), false));
+                .or_insert_with(|| (b, Default::default(), None));
             t.0 = union(&t.0, &b);
             t.1[kind].push(k as u32);
-            t.2 |= near;
+            t.2 = match (t.2, near) {
+                (Some(a), Some(b)) => Some(union(&a, &b)),
+                (a, b) => a.or(b),
+            };
         };
         match layer {
             Layer::Structures => {
@@ -372,7 +379,13 @@ impl ChunkIndex {
         }
         for (k, w) in wires.iter().enumerate() {
             if let Some((at, b)) = maker.place(w) {
-                put(at, b, 1, k, matches!(w, WireItem::Made(p) if p.near));
+                put(
+                    at,
+                    b,
+                    1,
+                    k,
+                    matches!(w, WireItem::Made(p) if p.near).then_some(b),
+                );
             }
         }
         drop(maker);
@@ -569,10 +582,12 @@ impl ChunkIndex {
     }
 
     /// The chunks holding solids drawn by the solids distance (members
-    /// with a library profile, poles at levels 2 and 3), and their bounds.
+    /// with a library profile, poles at levels 2 and 3), and the bounds of
+    /// these solids.
     pub fn near_keys(&self) -> impl Iterator<Item = (Tile, Bounds)> + '_ {
-        self.chunks.iter().filter_map(|(k, (b, c))| {
-            matches!(c, Content::Net { near: true, .. }).then_some((*k, *b))
+        self.chunks.iter().filter_map(|(k, (_, c))| match c {
+            Content::Net { near: Some(b), .. } => Some((*k, *b)),
+            _ => None,
         })
     }
 

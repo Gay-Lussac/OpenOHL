@@ -381,6 +381,12 @@ fn many_lattice_towers_stay_fast() {
 /// A line of `n` type-02 towers `spacing` m apart, every member a library
 /// angle (178 solids of 20 triangles each per tower).
 fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
+    tower_line_with(dir, n, spacing, true)
+}
+
+/// [`tower_line`]; without `points_too`, the points of every tower stay
+/// where the first one's are, as a line file made elsewhere may have them.
+fn tower_line_with(dir: &Path, n: u32, spacing: f64, points_too: bool) -> Model {
     let mut m = typed_with(dir, Some(ALL_ANGLES));
     let t2 = m.line.structure("T2").unwrap().clone();
     let mut line = m.line.clone();
@@ -388,9 +394,15 @@ fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
     line.sections.clear();
     line.jumpers.clear();
     for k in 0..n {
-        // (With its points, as an edit moves it: a structure's box holds
-        // them.)
-        let mut s = t2.moved_to([spacing * f64::from(k), 0.0, 500.0]);
+        let at = [spacing * f64::from(k), 0.0, 500.0];
+        // (With its points, as an edit moves it.)
+        let mut s = if points_too {
+            t2.moved_to(at)
+        } else {
+            let mut s = t2.clone();
+            s.position = at;
+            s
+        };
         s.id = format!("X{k}");
         s.strings.clear();
         line.structures.push(s);
@@ -403,6 +415,7 @@ fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
 /// The 3D view draws the solids within the solids distance only: 80 m from
 /// a tower of a line of towers 400 m apart, the default (400 m) draws its
 /// solids and its neighbours' at most; 0 draws none, the lines the same.
+/// So also where the towers' points lie far from them.
 #[test]
 fn the_3d_view_draws_solids_within_their_distance() {
     if !crate::bench::gpu() {
@@ -410,20 +423,23 @@ fn the_3d_view_draws_solids_within_their_distance() {
     }
     let dir = scratch("members-solids-3d");
     let looks = [crate::bench::Look::Near3d(80.0)];
-    let with = |d: f64| {
-        crate::bench::measure_with(tower_line(&dir, 21, 400.0), &looks, 1, |app| {
-            app.lod.set_solids(d).unwrap();
-        })[0]
-            .drawn
-    };
-    let (none, near) = (with(0.0), with(crate::lod::DEFAULT_SOLIDS_DISTANCE));
-    let per_tower = 178 * 20;
-    let solids = near[2] - none[2];
-    assert!(
-        solids >= per_tower && solids <= 3 * per_tower && solids % per_tower == 0,
-        "{none:?} {near:?}"
-    );
-    assert_eq!(none[0], near[0], "the lines drawn the same");
+    for points_too in [true, false] {
+        let with = |d: f64| {
+            let line = tower_line_with(&dir, 21, 400.0, points_too);
+            crate::bench::measure_with(line, &looks, 1, |app| {
+                app.lod.set_solids(d).unwrap();
+            })[0]
+                .drawn
+        };
+        let (none, near) = (with(0.0), with(crate::lod::DEFAULT_SOLIDS_DISTANCE));
+        let per_tower = 178 * 20;
+        let solids = near[2] - none[2];
+        assert!(
+            solids >= per_tower && solids <= 3 * per_tower && solids % per_tower == 0,
+            "{points_too} {none:?} {near:?}"
+        );
+        assert_eq!(none[0], near[0], "the lines drawn the same");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
