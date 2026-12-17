@@ -2753,17 +2753,16 @@ pub fn jumper_snap_held_note(case: &str, snaps: &[(String, f64)]) -> Option<Stri
 }
 
 /// What the results say of jumpers with a second stable shape in still air
-/// (2026-11-17; `others`: jumper id, the most its points lie from the
-/// shape hung from its clamps, m, and whether it is **open**: in a windy
+/// (2026-11-17; `others`: jumper id, the most its points lie from its
+/// shape of lowest energy, m, and whether it is **open**: in a windy
 /// case whose falling wind does not reach it). Both shapes are checked in
 /// still air as positions (2026-12-14, [`PositionKind::OtherStill`]; until
-/// then only the shape hung from its clamps — solved from the hinged
-/// catenary, as installed —, the other said not on the safe side): which
+/// then only the first, the other said not on the safe side): which
 /// of them a real jumper is in depends on how it was hung and on the winds
-/// since. Its wind positions are solved from the shape hung from its
-/// clamps: where no falling wind reaches the other shape, those from the
-/// other shape are not solved — not on the safe side. None without such
-/// jumpers.
+/// since. Its wind positions are solved from its shape of lowest energy
+/// (2026-12-17; before, from the one its hanging wire led to): where no
+/// falling wind reaches the other shape, those from the other shape are not
+/// solved — not on the safe side. None without such jumpers.
 pub fn other_still_notes(others: &[(String, f64, bool)]) -> Vec<String> {
     let mut out = Vec::new();
     let list = |open: bool| -> Vec<String> {
@@ -2778,10 +2777,10 @@ pub fn other_still_notes(others: &[(String, f64, bool)]) -> Vec<String> {
         out.push(format!(
             "NOT ON THE SAFE SIDE: {} jumper(s) have a second stable shape in still air (the loop \
              lying to the other side; {}): both shapes are checked in still air, but in the \
-             wind only from the shape a jumper takes hung from its clamps (as installed). Left \
-             out: its positions in the wind when it hangs in the other shape — blown from there \
-             it can swing to places its swing band does not hold, nearer than shown. Check its \
-             shape on site, or those positions by hand",
+             wind only from the one of lowest energy. Left out: its positions in the wind when it \
+             hangs in the other shape — blown from there it can swing to places its swing band \
+             does not hold, nearer than shown. Check its shape on site, or those positions by \
+             hand",
             open.len(),
             open.join("; ")
         ));
@@ -3799,7 +3798,7 @@ mod tests {
             n[0]
         );
         assert!(n[0].contains("J1, up to 2.61 m apart"), "{}", n[0]);
-        assert!(n[0].contains("hung from its clamps"), "{}", n[0]);
+        assert!(n[0].contains("from the one of lowest energy"), "{}", n[0]);
         assert!(
             n[0].contains("both shapes are checked in still air"),
             "{}",
