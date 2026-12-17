@@ -297,6 +297,11 @@ pub enum ProjectCommand {
         #[arg(long, conflicts_with = "routes")]
         every: bool,
     },
+    /// Import a height model (national or regional height tiles) into the
+    /// project as its terrain background: File › Import › Height model… of
+    /// OHL-Design without the window. Replaces the project's height model;
+    /// never the ground of the checks.
+    ImportHeightModel(crate::height_run::HeightArgs),
     /// Version control and collaboration.
     #[command(flatten)]
     Versions(crate::versions::VersionCommand),
@@ -964,6 +969,7 @@ pub fn run(command: ProjectCommand) -> Result<(), String> {
             routes,
             every,
         } => working_set(&project, &user, &routes, every)?,
+        ProjectCommand::ImportHeightModel(a) => crate::height_run::run(&a)?,
         ProjectCommand::Versions(c) => crate::versions::run(c)?,
         ProjectCommand::User {
             project,

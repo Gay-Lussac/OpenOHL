@@ -45,6 +45,19 @@ no-data value, the grid's `NODATA_value`) stay holes.
 256 × 256 cells with a pyramid of levels (each level every second sample
 of the one below). A new import replaces the project's height model.
 
+### From the command line
+
+The same import without the window (for a script, or a whole country's
+files): the same estimate first, then the tiles. OHL-Design shows the height
+model when the project is opened the next time.
+
+```bash
+ohl project import-height-model line.ohl heights/ --dry-run   # what would be read and kept
+ohl project import-height-model line.ohl heights/             # full detail within 2 km, every 8th sample to 50 km
+ohl project import-height-model line.ohl heights/ --near 1 --far-level 4 --far 20
+ohl project import-height-model line.ohl heights/ --everywhere  # the coarser levels as far as the files reach
+```
+
 ### Measured
 
 On an Apple M1 Max (8 reading threads, the files on its internal disk),
