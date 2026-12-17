@@ -6,6 +6,7 @@
 //! preview and compass.
 
 use super::*;
+use crate::object_list;
 
 impl StructureForm {
     /// A new structure at `at`: the type and orientation of the nearest
@@ -554,6 +555,7 @@ pub(super) fn structure_ui(
                     crate::alignment_tools::route_ticks(
                         ui,
                         "structure-routes",
+                        model,
                         &line_with,
                         &mut f.routes,
                         &mut f.new_route,
@@ -614,7 +616,14 @@ pub(super) fn structure_ui(
             if let Some(m) = &f.message {
                 ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(m).small());
             }
-            let points = alignment_points(&model.line);
+            // (Made once per version of the line: a country has thousands.)
+            let points = object_list::kept_for(
+                ui.ctx(),
+                egui::Id::new("alignment-points-listed"),
+                model,
+                &(),
+                || alignment_points(&model.line),
+            );
             let mut on = f.on_alignment.is_some();
             ui.horizontal(|ui| {
                 ui.radio_value(&mut on, false, "at coordinates");
@@ -648,29 +657,47 @@ pub(super) fn structure_ui(
                         .iter()
                         .find(|p| p.0 == route && p.1 == k)
                         .map_or(String::new(), text);
-                    let mut chosen = None;
-                    egui::ComboBox::from_id_salt("structure-alignment-point")
-                        .selected_text(shown)
-                        .width(300.0)
-                        .height(300.0)
-                        .show_ui(ui, |ui| {
-                            for p in &points {
-                                let taken = p.3.as_ref().filter(|s| **s != f.id);
-                                let label = match taken {
-                                    Some(s) => format!("{} (under {s})", text(p)),
+                    // Every point, the others' (under a structure) greyed.
+                    let id = egui::Id::new("structure-alignment-points");
+                    let key = |p: &ListedPoint| format!("{}#{}", p.0, p.1);
+                    let rows = object_list::kept_for(ui.ctx(), id, model, &f.id, || {
+                        let mut taken = std::collections::HashSet::new();
+                        let entries = points
+                            .iter()
+                            .map(|p| {
+                                let under = p.3.as_ref().filter(|s| **s != f.id);
+                                let label = match under {
+                                    Some(s) => {
+                                        taken.insert(key(p));
+                                        format!("{} (under {s})", text(p))
+                                    }
                                     None => text(p),
                                 };
-                                if ui
-                                    .add_enabled(
-                                        taken.is_none(),
-                                        egui::Button::selectable(p.0 == route && p.1 == k, label),
-                                    )
-                                    .clicked()
-                                {
-                                    chosen = Some((p.0.clone(), p.1));
-                                }
-                            }
-                        });
+                                let route = model.line.alignment_by_id(&p.0);
+                                let route = route.map(|a| vec![a.route.clone()]);
+                                object_list::Entry::new(key(p), label, route.as_ref())
+                            })
+                            .collect();
+                        model
+                            .divided(entries, object_list::Division::Routes)
+                            .without(taken)
+                    });
+                    let now = format!("{route}#{k}");
+                    let how = object_list::Choose {
+                        current: Some(&now),
+                        ..Default::default()
+                    };
+                    let (picked, _) = object_list::combo(
+                        ui,
+                        "structure-alignment-point",
+                        &rows,
+                        shown,
+                        Some(300.0),
+                        how,
+                    );
+                    let chosen = picked
+                        .and_then(|c| points.iter().find(|p| key(p) == c))
+                        .map(|p| (p.0.clone(), p.1));
                     if let Some(c) = chosen {
                         // The base kept at the point's height when so chosen.
                         let ground = f.on_ground;

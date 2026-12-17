@@ -84,13 +84,22 @@ impl Choice {
     }
 
     /// Structure `id` ticked (`on`) or not.
+    #[cfg(test)]
     pub fn tick(&mut self, id: &str, aligned: bool, on: bool) {
-        self.structures_off.retain(|s| s != id);
-        self.structures_on.retain(|s| s != id);
-        match (aligned, on) {
-            (true, false) => self.structures_off.push(id.to_owned()),
-            (false, true) => self.structures_on.push(id.to_owned()),
-            _ => {}
+        self.tick_all(&[id.to_owned()], aligned, |_| on);
+    }
+
+    /// The structures of `list` (all on an alignment, or none: `aligned`)
+    /// ticked as `on` says.
+    pub fn tick_all(&mut self, list: &[String], aligned: bool, on: impl Fn(&str) -> bool) {
+        let these: std::collections::HashSet<&str> = list.iter().map(String::as_str).collect();
+        self.structures_off.retain(|s| !these.contains(s.as_str()));
+        self.structures_on.retain(|s| !these.contains(s.as_str()));
+        let kept = list.iter().filter(|s| on(s) != aligned).cloned();
+        if aligned {
+            self.structures_off.extend(kept);
+        } else {
+            self.structures_on.extend(kept);
         }
     }
 }

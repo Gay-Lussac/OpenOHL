@@ -1462,7 +1462,7 @@ fn the_route_worked_on_keeps_the_tables_and_lists_to_it() {
         .map(|r| r.key)
         .collect();
     assert!(!sections.is_empty() && sections.iter().all(|s| scope.sections.contains(s)));
-    // The circuits offered: those of the route's sections (on this
+    // The circuits offered first: those of the route's sections (on this
     // example every section reaches the junction T3, so both routes hold
     // them all).
     let on = crate::check_ui::RouteOn::of(&model).unwrap();
@@ -1473,7 +1473,14 @@ fn the_route_worked_on_keeps_the_tables_and_lists_to_it() {
         .filter(|s| scope.sections.contains(&s.id))
         .map(|s| s.circuit_name.clone())
         .collect();
-    assert_eq!(on.circuits, expected);
+    let rows = model.object_rows(crate::object_list::Kind::Circuits);
+    let first: std::collections::BTreeSet<String> = rows
+        .iter()
+        .take(rows.worked())
+        .map(|r| r.key.clone())
+        .collect();
+    assert_eq!(first, expected);
+    assert_eq!(on.sections, scope.sections);
     assert_eq!(on.routes, ["branch".to_owned()].into());
     // Weather cases and libraries stay whole.
     model.work_routes.clear();

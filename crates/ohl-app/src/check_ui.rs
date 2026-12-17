@@ -36,7 +36,8 @@ use eframe::egui;
 
 use crate::check_help as help;
 use crate::model::Model;
-use crate::tick_list::{self, Item};
+use crate::object_list::{Kind, Rows};
+use crate::tick_list::{self, How, Item, Reach, Start};
 
 pub use crate::rule_table::{PresetPick, RuleRow, RuleTable, Summary};
 
@@ -465,15 +466,11 @@ pub struct LineChoices {
     pub types: Vec<String>,
     /// The line's systems, then "none".
     pub systems: Vec<String>,
-    /// The line's circuits.
-    pub circuits: Vec<String>,
     /// The wire types of the sections on the route worked on (all
     /// without one), sorted, each once.
     pub route_types: Vec<String>,
     /// The systems with a section on the route worked on, sorted.
     pub route_systems: Vec<String>,
-    /// The circuits with a section on the route worked on.
-    pub route_circuits: Vec<String>,
 }
 
 impl LineChoices {
@@ -547,15 +544,8 @@ impl LineChoices {
             voltages_or_zero: kv(true),
             types: sorted_once(line.sections.iter().map(|s| s.cable.clone()).collect()),
             systems,
-            circuits: line.circuits.iter().map(|c| c.name.clone()).collect(),
             route_types: sorted_once(sections.iter().map(|s| s.cable.clone()).collect()),
             route_systems,
-            route_circuits: line
-                .circuits
-                .iter()
-                .filter(|c| sections.iter().any(|s| s.circuit_name == c.name))
-                .map(|c| c.name.clone())
-                .collect(),
         }
     }
 }
@@ -600,56 +590,40 @@ pub struct ScopePicker<'a> {
     scope: Option<&'a mut Scope>,
     sections: bool,
     cases: Option<Cases<'a>>,
-    on: Option<RouteOn>,
+    model: Option<&'a Model>,
+    /// What the window does with the other routes' rows, on hover.
+    note: &'a str,
+    on: Option<std::sync::Arc<RouteOn>>,
 }
 
 /// The routes worked on as the scope menus offer them (decided
 /// 2026-11-01: "filter … the available circuits and systems … to the one
-/// being worked on"; several routes since 2026-12-10): the circuits with a
-/// section on them, the routes themselves, their sections. What is ticked
-/// outside them is kept, not run (the checks keep to the routes).
+/// being worked on"; several routes since 2026-12-10): the routes themselves
+/// and their sections. What is ticked outside them is kept, not run (the
+/// checks keep to the routes).
 #[derive(Debug, Clone, Default)]
 pub struct RouteOn {
     /// The routes' ids.
     pub routes: BTreeSet<String>,
-    /// The circuits (names) with a section on them.
-    pub circuits: BTreeSet<String>,
     /// Their sections.
     pub sections: BTreeSet<String>,
 }
 
 impl RouteOn {
-    /// The routes `model` works on (none: all routes).
-    pub fn of(model: &crate::model::Model) -> Option<Self> {
-        let scope = model.scope()?;
-        Some(Self {
-            routes: model.working_on()?.clone(),
-            circuits: model
-                .line
-                .sections
-                .iter()
-                .filter(|s| scope.sections.contains(&s.id))
-                .map(|s| s.circuit_name.clone())
-                .collect(),
-            sections: scope.sections,
-        })
-    }
-}
-
-/// `chosen` after a tick list over `shown` of `all` changed it: what was
-/// ticked among the items not shown kept ticked.
-pub(crate) fn keep_hidden(
-    before: &Option<Vec<String>>,
-    chosen: &mut Option<Vec<String>>,
-    all: &[String],
-    shown: &[String],
-) {
-    if let Some(list) = chosen {
-        for x in all.iter().filter(|x| !shown.contains(x)) {
-            if before.as_ref().is_none_or(|b| b.contains(x)) && !list.contains(x) {
-                list.push(x.clone());
-            }
-        }
+    /// The routes `model` works on (none: all routes), made once per
+    /// version of the line and choice of routes.
+    pub fn of(model: &crate::model::Model) -> Option<std::sync::Arc<Self>> {
+        let routes = model.working_on()?.clone();
+        model
+            .kept
+            .route_on
+            .get((model.line_version, routes.clone()), || {
+                let scope = model.scope_kept()?;
+                Some(std::sync::Arc::new(Self {
+                    routes,
+                    sections: scope.sections.clone(),
+                }))
+            })
     }
 }
 
@@ -665,14 +639,27 @@ impl<'a> ScopePicker<'a> {
             scope: None,
             sections: false,
             cases: None,
+            model: None,
+            note: "",
             on: None,
         }
     }
 
-    /// Its lists kept to the route `model` works on ([`RouteOn`]).
-    pub fn route_of(mut self, model: &crate::model::Model) -> Self {
-        self.on = RouteOn::of(model);
+    /// Its lists with the routes `model` works on first, the rest under
+    /// *Other routes*; All, None, Invert and the counts are about every
+    /// one of them. `note`: what the check does with the others (on
+    /// hover; empty: it takes them as the rest).
+    pub fn lists_of(mut self, model: &'a Model, note: &'a str) -> Self {
+        self.model = Some(model);
+        self.note = note;
         self
+    }
+
+    /// [`Self::lists_of`] for a check that keeps to the routes worked on
+    /// ([`RouteOn`]): All, None, Invert and the counts are about those.
+    pub fn route_of(mut self, model: &'a Model) -> Self {
+        self.on = RouteOn::of(model);
+        self.lists_of(model, NOT_RUN)
     }
 
     /// The circuits and the routes (and with `sections`, the sections).
@@ -697,18 +684,37 @@ impl<'a> ScopePicker<'a> {
             scope,
             sections,
             cases,
+            model,
+            note,
             on,
         } = self;
+        let lists = Lists {
+            id,
+            line,
+            model,
+            note,
+            kept_to: on.is_some(),
+        };
         let mut changed = false;
         let mut summary: Vec<String> = Vec::new();
         ui.horizontal_wrapped(|ui| {
             if let Some(scope) = scope {
-                changed |= circuits_menu(ui, id, line, scope, on.as_ref());
-                changed |= routes_menu(ui, id, line, scope, on.as_ref());
+                changed |= circuits_menu(ui, &lists, scope);
+                changed |= routes_menu(ui, &lists, scope);
                 if sections {
-                    changed |= sections_menu(ui, id, line, scope, on.as_ref());
+                    changed |= sections_menu(ui, &lists, scope);
                 }
-                summary.push(scope_words(line, scope, sections));
+                summary.push(match model {
+                    Some(m) => {
+                        let key = (scope.clone(), sections);
+                        let id = egui::Id::new(("scope-words", id));
+                        crate::object_list::kept_for(ui.ctx(), id, m, &key, || {
+                            scope_words(line, scope, sections)
+                        })
+                        .to_string()
+                    }
+                    None => scope_words(line, scope, sections),
+                });
             }
             if let Some(cases) = cases {
                 let (c, words) = cases_menu(ui, id, cases);
@@ -789,6 +795,44 @@ pub(crate) fn ticks(ui: &mut egui::Ui, all: &[String], chosen: &mut Vec<String>)
     changed
 }
 
+/// [`ticks`] of a rule's circuits, `rows` the line's: a line of few shows
+/// them all, one of many a list with a search, those of the routes worked
+/// on first ([`tick_list::object_ticks`]). None ticked: every circuit, as
+/// before.
+pub(crate) fn circuit_ticks(
+    ui: &mut egui::Ui,
+    id: &str,
+    rows: &Rows,
+    chosen: &mut Vec<String>,
+) -> bool {
+    let all = || rows.iter().map(|r| r.key.clone()).collect::<Vec<_>>();
+    if !rows.has_others() && rows.len() <= 12 {
+        return ticks(ui, &all(), chosen);
+    }
+    let how = How {
+        bare: true,
+        ..How::default()
+    };
+    let mut ticked = Some(std::mem::take(chosen));
+    let mut changed =
+        tick_list::object_ticks(ui, ("rule-circuits", id), rows, how, &mut ticked, 220.0);
+    *chosen = ticked.unwrap_or_default();
+    // Those the model does not have, to untick.
+    let gone: Vec<String> = chosen
+        .iter()
+        .filter(|c| rows.find(c).is_none())
+        .cloned()
+        .collect();
+    if !gone.is_empty() {
+        let mut left = gone.clone();
+        if ticks(ui, &[], &mut left) {
+            chosen.retain(|c| !gone.contains(c) || left.contains(c));
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// The file of a window's rules in a project: in its clearance rules (its
 /// working copy), else next to the model, named `{line}.{name}`.
 pub(crate) fn project_rule_file(model: &Model, name: &str) -> std::path::PathBuf {
@@ -838,29 +882,89 @@ fn tick_menu(ui: &mut egui::Ui, id: (&str, &str), title: &str, add: impl FnOnce(
     });
 }
 
-fn circuits_menu(
-    ui: &mut egui::Ui,
-    id: &str,
-    line: &ohl_line::Line,
-    scope: &mut Scope,
-    on: Option<&RouteOn>,
-) -> bool {
-    let all = circuits_of(line);
-    let names: Vec<String> = all
-        .iter()
-        .filter(|n| on.is_none_or(|o| o.circuits.contains(*n)))
-        .cloned()
-        .collect();
-    let before = scope.circuits.clone();
-    let items: Vec<Item> = names
-        .iter()
-        .map(|n| Item::new(n.clone(), circuit_label(n)))
-        .collect();
+/// What a scope picker's menus list ([`ScopePicker`]).
+struct Lists<'a> {
+    /// The window's.
+    id: &'a str,
+    line: &'a ohl_line::Line,
+    model: Option<&'a Model>,
+    note: &'a str,
+    /// The check keeps to the routes worked on.
+    kept_to: bool,
+}
+
+impl Lists<'_> {
+    /// The line's objects of `kind`, those of the routes worked on first.
+    fn rows(&self, kind: Kind) -> std::sync::Arc<Rows> {
+        match self.model {
+            Some(m) => m.object_rows(kind),
+            None => std::sync::Arc::new(crate::object_list::line_rows(
+                self.line,
+                &crate::model::RoutesOf::of(self.line),
+                &[],
+                None,
+                kind,
+            )),
+        }
+    }
+
+    /// How many of `rows` are ticked, of how many: of the routes worked on
+    /// when the check keeps to them.
+    fn count(
+        &self,
+        ctx: &egui::Context,
+        list: (&str, &str),
+        rows: &Rows,
+        chosen: &Option<Vec<String>>,
+    ) -> (usize, usize) {
+        let (worked, others) = tick_list::counts(ctx, list, rows, chosen);
+        if self.kept_to {
+            (worked, rows.worked())
+        } else {
+            (worked + others, rows.len())
+        }
+    }
+
+    /// How a list behaves, an untouched one starting from `start`.
+    fn how(&self, start: Start) -> How<'_> {
+        if self.kept_to {
+            How {
+                reach: Reach::Worked,
+                start,
+                note: self.note,
+                bare: false,
+            }
+        } else {
+            How {
+                note: self.note,
+                ..How::default()
+            }
+        }
+    }
+}
+
+/// What a check kept to the routes worked on does with the others.
+pub const NOT_RUN: &str = "Not on the routes worked on: ticked or not, it is left out of the run; \
+     the tick is kept for when its route is worked on too (Versions › Working on…).";
+
+/// The names ticked in `list` that `rows` do not have (from a rule file's
+/// `[check]`, refused by Run) go once it is ticked again.
+fn known_only(list: &mut Option<Vec<String>>, rows: &Rows) {
+    if let Some(list) = list {
+        let known: std::collections::HashSet<&str> = rows.iter().map(|r| r.key.as_str()).collect();
+        list.retain(|n| known.contains(n.as_str()));
+    }
+}
+
+fn circuits_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool {
+    let (id, rows) = (lists.id, lists.rows(Kind::Circuits));
+    let list = (id, "circuit-list");
+    tick_list::keep(ui, list);
     let title = match &scope.circuits {
         None => "Circuits: every one".to_owned(),
-        Some(c) => {
-            let n = names.iter().filter(|x| c.contains(x)).count();
-            format!("Circuits: {n} of {}", names.len())
+        c => {
+            let (n, of) = lists.count(ui.ctx(), list, &rows, c);
+            format!("Circuits: {n} of {of}")
         }
     };
     let mut changed = false;
@@ -870,64 +974,29 @@ fn circuits_menu(
                 .small()
                 .weak(),
         );
-        changed = tick_list::tick_list(
+        changed = tick_list::object_ticks(
             ui,
-            (id, "circuit-list"),
-            &items,
+            list,
+            &rows,
+            lists.how(Start::Every),
             &mut scope.circuits,
             SCOPE_LIST,
         );
     });
     if changed {
-        keep_hidden(&before, &mut scope.circuits, &all, &names);
-        // A name the line does not have (from a rule file's `[check]`,
-        // refused by Run) goes once the circuits are ticked again.
-        if let Some(list) = &mut scope.circuits {
-            list.retain(|n| all.contains(n));
-        }
+        known_only(&mut scope.circuits, &rows);
     }
     changed
 }
 
-fn routes_menu(
-    ui: &mut egui::Ui,
-    id: &str,
-    line: &ohl_line::Line,
-    scope: &mut Scope,
-    on: Option<&RouteOn>,
-) -> bool {
+fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool {
+    let (id, line) = (lists.id, lists.line);
     if line.routes.is_empty() && line.alignments.is_empty() {
         return false;
     }
-    let shown = |route: &str| on.is_none_or(|o| o.routes.contains(route));
-    let name = |id: &str, name: &str| {
-        if name.is_empty() || name == id {
-            id.to_owned()
-        } else {
-            format!("{name} ({id})")
-        }
-    };
-    let mut items: Vec<Item> = Vec::new();
-    for r in line.routes.iter().filter(|r| shown(&r.id)) {
-        items.push(Item::new(
-            format!("r:{}", r.id),
-            format!("route {}", name(&r.id, &r.name)),
-        ));
-        for a in line.alignments.iter().filter(|a| a.route == r.id) {
-            items.push(Item::new(
-                format!("a:{}", a.id),
-                format!("  alignment {}", name(&a.id, &a.name)),
-            ));
-        }
-    }
-    for a in &line.alignments {
-        if on.is_none() && !line.routes.iter().any(|r| r.id == a.route) {
-            items.push(Item::new(
-                format!("a:{}", a.id),
-                format!("alignment {}", name(&a.id, &a.name)),
-            ));
-        }
-    }
+    let rows = lists.rows(Kind::RoutesAndAlignments);
+    let list = (id, "route-list");
+    tick_list::keep(ui, list);
     let mut chosen: Option<Vec<String>> =
         (!(scope.routes.is_empty() && scope.alignments.is_empty())).then(|| {
             scope
@@ -953,71 +1022,55 @@ fn routes_menu(
             .small()
             .weak(),
         );
-        if tick_list::tick_list(ui, (id, "route-list"), &items, &mut chosen, SCOPE_LIST) {
+        if tick_list::object_ticks(
+            ui,
+            list,
+            &rows,
+            lists.how(Start::Worked),
+            &mut chosen,
+            SCOPE_LIST,
+        ) {
             changed = true;
         }
     });
     if changed {
         // An id the line does not have (from a rule file's `[check]`,
         // refused by Run) goes once the routes are ticked again.
-        let keys: Vec<String> = chosen
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|k| match k.split_once(':') {
-                Some(("r", r)) => line.routes.iter().any(|x| x.id == r),
-                Some(("a", a)) => line.alignments.iter().any(|x| x.id == a),
-                _ => false,
-            })
-            .collect();
-        // Every one ticked is the whole line, as none.
-        let all = keys.len() == items.len();
-        scope.routes = if all {
+        known_only(&mut chosen, &rows);
+        // Every one ticked is the whole line, as none (those of the routes
+        // worked on and no other: the same, the check keeps to them).
+        let (n, others) = tick_list::counts(ui.ctx(), list, &rows, &chosen);
+        let all = n == rows.worked()
+            && (others == rows.len() - rows.worked() || (lists.kept_to && others == 0));
+        let keys = if all {
             Vec::new()
         } else {
-            keys.iter()
-                .filter_map(|k| k.strip_prefix("r:").map(str::to_owned))
-                .collect()
+            chosen.unwrap_or_default()
         };
-        scope.alignments = if all {
-            Vec::new()
-        } else {
-            keys.iter()
-                .filter_map(|k| k.strip_prefix("a:").map(str::to_owned))
-                .collect()
+        let of = |prefix: &str| -> Vec<String> {
+            let mut v: Vec<String> = keys
+                .iter()
+                .filter_map(|k| k.strip_prefix(prefix).map(str::to_owned))
+                .collect();
+            v.sort();
+            v
         };
-        scope.routes.sort();
-        scope.alignments.sort();
+        scope.routes = of("r:");
+        scope.alignments = of("a:");
     }
     changed
 }
 
-fn sections_menu(
-    ui: &mut egui::Ui,
-    id: &str,
-    line: &ohl_line::Line,
-    scope: &mut Scope,
-    on: Option<&RouteOn>,
-) -> bool {
-    let items: Vec<Item> = line
-        .sections
-        .iter()
-        .filter(|s| on.is_none_or(|o| o.sections.contains(&s.id)))
-        .map(|s| {
-            let label = if s.circuit_name.is_empty() {
-                s.id.clone()
-            } else {
-                format!("{} ({})", s.id, s.circuit_name)
-            };
-            Item::new(s.id.clone(), label)
-        })
-        .collect();
+fn sections_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool {
+    let (id, rows) = (lists.id, lists.rows(Kind::Sections));
+    let list = (id, "section-list");
+    tick_list::keep(ui, list);
     let title = match &scope.sections {
         None => "Sections: every one".to_owned(),
-        Some(c) => format!(
-            "Sections: {} of {}",
-            items.iter().filter(|x| c.contains(&x.key)).count(),
-            items.len()
-        ),
+        c => {
+            let (n, of) = lists.count(ui.ctx(), list, &rows, c);
+            format!("Sections: {n} of {of}")
+        }
     };
     let mut changed = false;
     tick_menu(ui, (id, "sections"), &title, |ui| {
@@ -1026,20 +1079,17 @@ fn sections_menu(
                 .small()
                 .weak(),
         );
-        changed = tick_list::tick_list(
+        changed = tick_list::object_ticks(
             ui,
-            (id, "section-list"),
-            &items,
+            list,
+            &rows,
+            lists.how(Start::Worked),
             &mut scope.sections,
             SCOPE_LIST,
         );
     });
     if changed {
-        // An id the line does not have (from a rule file's `[check]`,
-        // refused by Run) goes once the sections are ticked again.
-        if let Some(list) = &mut scope.sections {
-            list.retain(|k| line.sections.iter().any(|s| &s.id == k));
-        }
+        known_only(&mut scope.sections, &rows);
     }
     changed
 }
@@ -2796,8 +2846,6 @@ mod tests {
         // No route worked on: the route's lists are the line's.
         assert_eq!(c.route_types, types);
         let mut systems: Vec<String> = model.line.systems.iter().map(|s| s.id.clone()).collect();
-        let circuits: Vec<String> = model.line.circuits.iter().map(|c| c.name.clone()).collect();
-        assert_eq!(c.circuits, circuits);
         systems.push("none".into());
         assert_eq!(c.systems, systems);
         let kv = |zero: bool| {

@@ -1795,6 +1795,15 @@ pub struct ModelKept {
     /// The line's alignment views, by the line's version
     /// ([`Model::alignment_views`]).
     alignment_views: crate::kept::Kept<u64, std::sync::Arc<[ohl_line::route::AlignmentView]>>,
+    /// The line's objects as the windows list them, those of the routes
+    /// worked on first ([`Model::object_rows`]).
+    pub object_rows: crate::object_list::KeptRows,
+    /// The same as the checks' scope menus take it, by the same
+    /// ([`crate::check_ui::RouteOn::of`]).
+    pub route_on: crate::kept::Kept<
+        (u64, std::collections::BTreeSet<String>),
+        Option<std::sync::Arc<crate::check_ui::RouteOn>>,
+    >,
     /// The height each structure's name is written at, by the line's
     /// version ([`crate::annotations::structure_tops`]).
     pub structure_tops: crate::kept::Kept<u64, std::sync::Arc<[f64]>>,
@@ -2299,6 +2308,8 @@ impl Model {
         let key = |v: u64| (v, on.clone());
         self.kept.scope.carry(&key(before), key(now), |s| s);
         self.kept.alignment_views.carry(&before, now, |v| v);
+        self.kept.object_rows.carry(before, now);
+        self.kept.route_on.carry(&key(before), key(now), |r| r);
         self.kept.carry_styles(before, now);
         let line = &self.line;
         self.kept.worked_part.carry(&key(before), key(now), |part| {

@@ -609,36 +609,41 @@ fn g_goes_to_a_structure() {
 /// routes shown when the project has several.
 #[test]
 fn go_to_searches_numbers_types_and_routes() {
-    use crate::app::windows::goto_matches;
+    use crate::object_list::{Division, Entry, Fold, Rows};
     let structures = [
-        ("T1", Some("DA 40")),
-        ("T10", Some("TA 30")),
-        ("T11", None),
-        ("P1", Some("Portal")),
+        ("T1", Some("DA 40"), vec!["north"]),
+        ("T10", Some("TA 30"), vec!["north", "south"]),
+        ("T11", None, vec!["south"]),
+        ("P1", Some("Portal"), vec![]),
     ];
-    let routes: std::collections::BTreeMap<String, Vec<String>> = [
-        ("T1", vec!["north"]),
-        ("T10", vec!["north", "south"]),
-        ("T11", vec!["south"]),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_owned(), v.into_iter().map(String::from).collect()))
-    .collect();
-    let ids = |show: bool, search: &str| -> Vec<String> {
-        goto_matches(structures.iter().copied(), &routes, show, search)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect()
+    let entries = structures
+        .iter()
+        .map(|(id, t, routes)| {
+            let label = match t {
+                Some(t) => format!("{id}  ({t})"),
+                None => (*id).to_owned(),
+            };
+            let routes = routes.iter().map(|r| (*r).to_owned()).collect();
+            Entry::new(*id, label, Some(&routes))
+        })
+        .collect();
+    let line = ["north".to_owned(), "south".to_owned()];
+    let rows = Rows::of(entries, None, &line, Division::Routes).saying_routes(true);
+    let found = |search: &str| rows.shown(search, &Fold::default());
+    let ids = |search: &str| -> Vec<String> {
+        let found = found(search).found;
+        found.iter().map(|&k| rows.row(k).key.clone()).collect()
     };
-    assert_eq!(ids(true, "").len(), 4);
-    assert_eq!(ids(true, "t1"), ["T1", "T10", "T11"]);
-    assert_eq!(ids(true, "T10"), ["T10"]);
-    assert_eq!(ids(true, "1"), ["T1", "T10", "T11", "P1"]);
-    assert_eq!(ids(true, "p1"), ["P1"], "the exact number first");
-    assert_eq!(ids(true, "portal"), ["P1"]);
-    assert_eq!(ids(true, "SOUTH"), ["T10", "T11"]);
-    assert!(ids(false, "south").is_empty(), "routes only when shown");
-    assert!(ids(true, "zz").is_empty());
-    let labels = goto_matches(structures.iter().copied(), &routes, true, "t10");
-    assert_eq!(labels[0].1, "T10  (TA 30)  · routes north, south");
+    assert_eq!(ids("").len(), 4);
+    assert_eq!(ids("t1"), ["T1", "T10", "T11"]);
+    assert_eq!(ids("T10"), ["T10"]);
+    assert_eq!(ids("1"), ["T1", "T10", "T11", "P1"]);
+    assert_eq!(ids("p1"), ["P1"], "the exact number first");
+    assert_eq!(ids("portal"), ["P1"]);
+    assert_eq!(ids("SOUTH"), ["T10", "T11"]);
+    assert!(ids("zz").is_empty() && found("zz").best.is_none());
+    assert_eq!(
+        crate::object_list::row_words(&rows, 1, true),
+        "T10  (TA 30)  · routes north, south"
+    );
 }

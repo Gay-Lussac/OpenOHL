@@ -44,6 +44,7 @@ fn form(
                     known: None,
                     selected: &[],
                     line_version: 0,
+                    work_routes: None,
                     read_only: None,
                 };
                 if let Some(t) = load_case_form::ui(ui, &mut s.form, &mut s.item, &cx, None) {

@@ -624,16 +624,18 @@ impl PlansWindow {
                 // window; the plan set takes the Profile sheets window's).
                 if !self.set_mode {
                     ui.label("Route");
-                    egui::ComboBox::from_id_salt((title, "route"))
-                        .selected_text(route_text(self.route))
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.route, None, "every route");
-                            for k in 0..routes.len() {
-                                ui.selectable_value(&mut self.route, Some(k), route_text(Some(k)));
-                            }
-                        })
-                        .response
-                        .on_hover_text("Each route drawn is a plan of its own, in its own files");
+                    let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
+                    let (picked, r) = crate::drawings::route_combo(
+                        ui,
+                        (title, "route"),
+                        model,
+                        route_text(self.route),
+                        at.as_deref(),
+                    );
+                    if let Some(id) = picked {
+                        self.route = routes.iter().position(|r| r.id == id);
+                    }
+                    r.on_hover_text("Each route drawn is a plan of its own, in its own files");
                     ui.end_row();
                 }
                 if self.set_mode {

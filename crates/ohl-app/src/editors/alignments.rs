@@ -540,6 +540,7 @@ pub fn reroute(
 }
 
 pub(super) fn alignment_ui(ui: &mut egui::Ui, f: &mut AlignmentForm, model: &Model) {
+    use crate::object_list::{self, Choose, Division, Entry, Kind};
     let stored = model.stored_line().unwrap_or(&model.line);
     egui::Grid::new("alignment-form")
         .num_columns(2)
@@ -555,15 +556,18 @@ pub(super) fn alignment_ui(ui: &mut egui::Ui, f: &mut AlignmentForm, model: &Mod
             );
             ui.end_row();
             ui.label("tied to");
-            egui::ComboBox::from_id_salt("alignment-structure")
-                .selected_text(f.structure.as_deref().unwrap_or("(free)"))
-                .height(400.0)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut f.structure, None, "(free)");
-                    for s in &model.line.structures {
-                        ui.selectable_value(&mut f.structure, Some(s.id.clone()), &s.id);
-                    }
-                });
+            let rows = model.object_rows(Kind::Structures);
+            let how = Choose {
+                current: Some(f.structure.as_deref().unwrap_or("")),
+                first: &[("", "(free)")],
+                ..Default::default()
+            };
+            let text = f.structure.as_deref().unwrap_or("(free)").to_owned();
+            if let (Some(s), _) =
+                object_list::combo(ui, "alignment-structure", &rows, text, None, how)
+            {
+                f.structure = (!s.is_empty()).then_some(s);
+            }
             ui.end_row();
             let free = f.structure.is_none();
             for (k, name) in ["E", "N", "z"].into_iter().enumerate() {
@@ -619,28 +623,36 @@ pub(super) fn alignment_ui(ui: &mut egui::Ui, f: &mut AlignmentForm, model: &Mod
     if let Some(k) = drop {
         f.orders.remove(k);
     }
-    let others: Vec<&ohl_line::Alignment> = stored
-        .alignments
-        .iter()
-        .filter(|a| !f.orders.iter().any(|(x, _)| *x == a.id))
-        .collect();
-    if !others.is_empty() {
-        egui::ComboBox::from_id_salt("alignment-add")
-            .selected_text("+ on another alignment…")
-            .show_ui(ui, |ui| {
-                for a in others {
-                    if ui
-                        .selectable_label(false, format!("{} (route {})", a.id, a.route))
-                        .clicked()
-                    {
-                        // Where it fits along it.
-                        let pts: Vec<[f64; 3]> =
-                            stored.points_of(a).iter().map(|p| p.position).collect();
-                        let at = best_place(&pts, f.position);
-                        f.orders.push((a.id.clone(), at + 1));
-                    }
-                }
-            });
+    if f.orders.len() < stored.alignments.len() {
+        // Those it is not on yet.
+        let on: Vec<String> = f.orders.iter().map(|(a, _)| a.clone()).collect();
+        let id = egui::Id::new("alignment-add-rows");
+        let rows = object_list::kept_for(ui.ctx(), id, model, &on, || {
+            let entries = stored
+                .alignments
+                .iter()
+                .filter(|a| !on.contains(&a.id))
+                .map(|a| {
+                    let label = format!("{} (route {})", a.id, a.route);
+                    Entry::new(&a.id, label, Some(&vec![a.route.clone()]))
+                })
+                .collect();
+            model.divided(entries, Division::None)
+        });
+        let (picked, _) = object_list::combo(
+            ui,
+            "alignment-add",
+            &rows,
+            "+ on another alignment…",
+            None,
+            Choose::default(),
+        );
+        if let Some(a) = picked.and_then(|id| stored.alignment_by_id(&id)) {
+            // Where it fits along it.
+            let pts: Vec<[f64; 3]> = stored.points_of(a).iter().map(|p| p.position).collect();
+            let at = best_place(&pts, f.position);
+            f.orders.push((a.id.clone(), at + 1));
+        }
     }
     if f.orders.is_empty() {
         ui.label(

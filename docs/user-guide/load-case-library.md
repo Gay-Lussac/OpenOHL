@@ -93,6 +93,7 @@ click its name).
 
 | Control | Unit | Default | Allowed | What it does — what changes | Theory |
 |---|---|---|---|---|---|
+| **+ section…** (a line of more than 40 sections, or with routes chosen in Versions › Working on…; since 2026-12-17) | a section of the line, with its first and last pylon; those of the routes worked on first, the rest under **Other routes** | — | — | Lists the section below, with the ticks of the next rows. Those the case removes or breaks are listed already. On a smaller line every section is listed. |
 | **S… removed (not strung)** | tick | off | not with a broken span of that section (greyed) | A construction state: every span of the section left out — it puts no load anywhere. The structures lose its pull on one side: unbalanced longitudinal and torsional loads. | [Broken and removed wires](../theory/structure-loads.md#broken-and-removed-wires) |
 | **S… every span broken, one at a time** | tick | off | one section per case | Every span of the section broken in turn, each a case of its own (its cost in the hover: one solve per span); the structure loads keep the worst. | [Broken and removed wires](../theory/structure-loads.md#broken-and-removed-wires) |
 | **S… span n (T…–T…) broken** | tick per span | off | several together | A real break: the section is solved with that span's wire gone, the strings at its ends swinging to the spans left. The structures next to it take the residual pull from one side. | [Broken and removed wires](../theory/structure-loads.md#broken-and-removed-wires) |

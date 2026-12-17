@@ -416,7 +416,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             if line.routes.is_empty() {
                 ui.label("The line has no route.");
             }
-            let ids: Vec<String> = line.routes.iter().map(|x| x.id.clone()).collect();
+            let routes = r.model.object_rows(crate::object_list::Kind::Routes);
             egui::Grid::new("route parameters")
                 .striped(true)
                 .num_columns(3)
@@ -452,21 +452,27 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                                     .copy_from
                                     .entry(route.id.clone())
                                     .or_default();
-                                egui::ComboBox::from_id_salt(("copy from", &route.id))
-                                    .selected_text(match from {
-                                        None => "a copy of the line's".to_owned(),
-                                        Some(o) => format!("a copy of route {o}'s"),
-                                    })
-                                    .show_ui(ui, |ui| {
-                                        ui.selectable_value(from, None, "a copy of the line's");
-                                        for o in ids.iter().filter(|o| **o != route.id) {
-                                            ui.selectable_value(
-                                                from,
-                                                Some(o.clone()),
-                                                format!("a copy of route {o}'s"),
-                                            );
-                                        }
-                                    });
+                                let text = match from {
+                                    None => "a copy of the line's".to_owned(),
+                                    Some(o) => format!("a copy of route {o}'s"),
+                                };
+                                let how = crate::object_list::Choose {
+                                    current: Some(from.as_deref().unwrap_or("")),
+                                    first: &[("", "a copy of the line's")],
+                                    ..Default::default()
+                                };
+                                let (picked, _) = crate::object_list::combo(
+                                    ui,
+                                    ("copy from", &route.id),
+                                    &routes,
+                                    text,
+                                    None,
+                                    how,
+                                );
+                                if let Some(o) = picked {
+                                    // (Its own: it takes the line's now.)
+                                    *from = (!o.is_empty() && o != route.id).then_some(o);
+                                }
                                 if ui
                                     .add_enabled(editable, egui::Button::new("Give it its own"))
                                     .clicked()

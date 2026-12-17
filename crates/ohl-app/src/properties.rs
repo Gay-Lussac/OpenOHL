@@ -1825,14 +1825,17 @@ fn assign_circuit_ui(
                     }
                 })
         };
-        egui::ComboBox::from_id_salt(("assign-circuit-box", section))
-            .selected_text(text(&chosen))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut chosen, None, "(no circuit)");
-                for c in &line.circuits {
-                    ui.selectable_value(&mut chosen, Some(c.id.clone()), text(&Some(c.id.clone())));
-                }
-            });
+        let rows = model.object_rows(crate::object_list::Kind::CircuitIds);
+        let how = crate::object_list::Choose {
+            current: Some(chosen.as_deref().unwrap_or("")),
+            first: &[("", "(no circuit)")],
+            ..Default::default()
+        };
+        let box_id = ("assign-circuit-box", section);
+        let (picked, _) = crate::object_list::combo(ui, box_id, &rows, text(&chosen), None, how);
+        if let Some(c) = picked {
+            chosen = (!c.is_empty()).then_some(c);
+        }
         if ui
             .button("Assign to circuit…")
             .on_hover_text(

@@ -72,6 +72,7 @@ fn route_sets_ui(
     ui: &mut egui::Ui,
     kind: LibraryKind,
     line: &ohl_line::Line,
+    worked: Option<&std::collections::BTreeSet<String>>,
     route: &mut Option<String>,
 ) {
     let Some(k) = route_kind(kind) else {
@@ -96,27 +97,34 @@ fn route_sets_ui(
     .show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label("Route:");
-            egui::ComboBox::from_id_salt(("route-set-route", k))
-                .selected_text(route.clone().unwrap_or_else(|| "every route".into()))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(route, None, "every route");
-                    for r in &line.routes {
-                        let set = libs.of_route(&r.id);
-                        ui.selectable_value(
-                            route,
-                            Some(r.id.clone()),
-                            format!(
-                                "{} — {}",
-                                r.id,
-                                if set == 0 {
-                                    "the model's library".to_owned()
-                                } else {
-                                    libs.words(set)
-                                }
-                            ),
-                        );
-                    }
-                });
+            use crate::object_list::{self, Choose, Division, Entry, Rows};
+            let entries = line
+                .routes
+                .iter()
+                .map(|r| {
+                    let set = libs.of_route(&r.id);
+                    let words = if set == 0 {
+                        "the model's library".to_owned()
+                    } else {
+                        libs.words(set)
+                    };
+                    let label = format!("{} — {words}", r.id);
+                    Entry::new(&r.id, label, Some(&vec![r.id.clone()]))
+                })
+                .collect();
+            let ids: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+            let rows = Rows::of(entries, worked, &ids, Division::None);
+            let how = Choose {
+                current: Some(route.as_deref().unwrap_or("")),
+                first: &[("", "every route")],
+                ..Default::default()
+            };
+            let text = route.clone().unwrap_or_else(|| "every route".into());
+            let (picked, _) =
+                object_list::combo(ui, ("route-set-route", k), &rows, text, None, how);
+            if let Some(r) = picked {
+                *route = (!r.is_empty()).then_some(r);
+            }
             ohl_ui::tool_window::question(
                 ui,
                 "A route pinned to releases of its own (Update library pins of a route, on \
@@ -2161,7 +2169,7 @@ impl LibraryPage {
             .weak(),
         );
         if let Some(line) = cx.line {
-            route_sets_ui(ui, kind, line, &mut self.route_set);
+            route_sets_ui(ui, kind, line, cx.work_routes, &mut self.route_set);
         }
         let form = kind == LibraryKind::LoadCases && self.form_on;
         if let Some(e) = &self.error
@@ -2233,6 +2241,7 @@ impl LibraryPage {
                     known: known.as_deref(),
                     selected: cx.selected,
                     line_version: cx.line_version,
+                    work_routes: cx.work_routes,
                     read_only: cx.read_only,
                 };
                 if let Some(t) = crate::load_case_form::ui(

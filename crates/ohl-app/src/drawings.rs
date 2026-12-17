@@ -28,6 +28,7 @@ use ohl_terrain::Terrain;
 use serde::{Deserialize, Serialize};
 
 use crate::model::Model;
+use crate::object_list;
 use crate::sheet_ui::{PluginTemplates, SheetChoice};
 use crate::survey_io::Job;
 
@@ -2903,14 +2904,12 @@ impl DrawingsWindow {
                     Some(r) => format!("{} {}", r.id, r.name),
                     None => "every route".into(),
                 };
-                egui::ComboBox::from_id_salt("drawings-route")
-                    .selected_text(name(self.route))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.route, None, name(None));
-                        for k in 0..routes.len() {
-                            ui.selectable_value(&mut self.route, Some(k), name(Some(k)));
-                        }
-                    });
+                let at = self.route.and_then(|k| routes.get(k)).map(|r| r.id.clone());
+                let (picked, _) =
+                    route_combo(ui, "drawings-route", model, name(self.route), at.as_deref());
+                if let Some(id) = picked {
+                    self.route = routes.iter().position(|r| r.id == id);
+                }
                 ui.end_row();
 
                 ui.label("Paper");
@@ -3610,6 +3609,27 @@ fn circuit_cases_ui(
 }
 
 /// revisions, the versions of the line, its other options.
+/// The drop-down `id` of the alignments a drawing is made of, *every
+/// route* first, those of the routes worked on before the others; `text`
+/// on it, `current` the one chosen. The one picked (empty: every route)
+/// and the button.
+pub(crate) fn route_combo(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    model: &Model,
+    text: String,
+    current: Option<&str>,
+) -> (Option<String>, egui::Response) {
+    let rows = model.object_rows(object_list::Kind::Alignments);
+    let how = object_list::Choose {
+        current: Some(current.unwrap_or("")),
+        first: &[("", "every route")],
+        note: "Not on the routes worked on: its wires are not calculated until it is \
+               (Versions › Working on…); the drawing says what it leaves out.",
+    };
+    object_list::combo(ui, id, &rows, text, None, how)
+}
+
 /// The ticks of the plan's backgrounds: the project's drawings and
 /// orthophotos under the plan, over the template's `[plan_background]`
 /// (a tick changed is kept; the template's choice of names stays).
@@ -4177,17 +4197,37 @@ impl Drawings {
                         && img.routes.len() > 1
                     {
                         ui.label("Route");
-                        egui::ComboBox::from_id_salt("sheet-preview-route")
-                            .selected_text(img.route.clone())
-                            .show_ui(ui, |ui| {
-                                for r in &img.routes {
-                                    if ui.selectable_label(*r == img.route, r).clicked() {
-                                        route = Some(r.clone());
-                                        number = 1;
-                                        other_page = None;
-                                    }
+                        // Those the drawing has, the routes worked on first.
+                        let entries = img
+                            .routes
+                            .iter()
+                            .map(|r| {
+                                let of = model.line.alignment_by_id(r).map(|a| a.route.clone());
+                                object_list::Entry {
+                                    key: r.clone(),
+                                    label: r.clone(),
+                                    routes: vec![of.unwrap_or_else(|| r.clone())],
                                 }
-                            });
+                            })
+                            .collect();
+                        let rows = model.divided(entries, object_list::Division::None);
+                        let how = object_list::Choose {
+                            current: Some(&img.route),
+                            ..Default::default()
+                        };
+                        let (picked, _) = object_list::combo(
+                            ui,
+                            "sheet-preview-route",
+                            &rows,
+                            img.route.clone(),
+                            None,
+                            how,
+                        );
+                        if let Some(r) = picked {
+                            route = Some(r);
+                            number = 1;
+                            other_page = None;
+                        }
                     }
                     // Every page of the set in order: a title page and
                     // notes before the sheets, an appendix after, when the

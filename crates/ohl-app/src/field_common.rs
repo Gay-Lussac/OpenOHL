@@ -17,7 +17,7 @@ use crate::field_results::{self, FieldRequest};
 use crate::job::Job;
 use crate::magnetic_field::views::{PanelCuts, PieceStats, VolumeSetup};
 use crate::model::Model;
-use crate::span_pick::{Columns, CutAt, SpanPick};
+use crate::span_pick::{Columns, CutAt, SpanPick, span_name};
 
 /// What their results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
@@ -351,7 +351,7 @@ impl<A> FieldShared<A> {
             },
         );
         if self.page == FieldPage::Profiles {
-            self.profiles_setup_ui(ui, id, spans);
+            self.profiles_setup_ui(ui, id, model, spans);
         }
     }
 
@@ -618,13 +618,20 @@ impl<A> FieldShared<A> {
     }
 
     /// The profiles: where and how wide (2D, profiles asked).
-    pub(crate) fn profiles_setup_ui(&mut self, ui: &mut egui::Ui, id: &str, spans: &Spans) {
+    pub(crate) fn profiles_setup_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        id: &str,
+        model: &Model,
+        spans: &Spans,
+    ) {
+        let listed = self.span_pick.listed(model, spans);
         egui::Grid::new(format!("{id}-profiles-setup"))
             .num_columns(2)
             .spacing([10.0, 4.0])
             .show(ui, |ui| {
                 ui.label("Profiles");
-                profiles_ui(ui, id, &mut self.stations, spans);
+                profiles_ui(ui, id, &mut self.stations, spans, &listed);
                 ui.end_row();
                 ui.label("Across");
                 ui.horizontal(|ui| {
@@ -720,7 +727,13 @@ pub(crate) fn beside_stations(
 
 /// The Profiles row: at each ticked span's lowest point, beside the
 /// structures, or one span (at its lowest point or a place in it).
-pub(crate) fn profiles_ui(ui: &mut egui::Ui, id: &str, stations: &mut Stations, spans: &Spans) {
+pub(crate) fn profiles_ui(
+    ui: &mut egui::Ui,
+    id: &str,
+    stations: &mut Stations,
+    spans: &Spans,
+    listed: &crate::span_pick::Listed,
+) {
     ui.horizontal(|ui| {
         #[derive(PartialEq, Clone, Copy)]
         enum Kind {
@@ -770,18 +783,25 @@ pub(crate) fn profiles_ui(ui: &mut egui::Ui, id: &str, stations: &mut Stations, 
                 }
                 if let Stations::One { span, fraction } = stations {
                     *span = (*span).min(spans.len().saturating_sub(1));
-                    let name = |k: usize| {
-                        spans
-                            .get(k)
-                            .map_or(String::new(), |(a, b)| format!("{a}–{b}"))
+                    let now = spans.get(*span).map_or(String::new(), span_name);
+                    let how = crate::object_list::Choose {
+                        current: Some(&now),
+                        note: "Not on the routes worked on: with the case solved for those \
+                               alone its wires are missing from the field; work on its route \
+                               too for it (Versions › Working on…).",
+                        ..Default::default()
                     };
-                    egui::ComboBox::from_id_salt((id, "span"))
-                        .selected_text(name(*span))
-                        .show_ui(ui, |ui| {
-                            for k in 0..spans.len() {
-                                ui.selectable_value(span, k, name(k));
-                            }
-                        });
+                    let (picked, _) = crate::object_list::combo(
+                        ui,
+                        (id, "span"),
+                        &listed.rows,
+                        now.clone(),
+                        None,
+                        how,
+                    );
+                    if let Some(k) = picked.and_then(|name| listed.span(&name)) {
+                        *span = k;
+                    }
                     let mut lowest = fraction.is_none();
                     ui.checkbox(&mut lowest, "at its lowest point");
                     if lowest {

@@ -6,10 +6,21 @@
 //! cells, the choices of a cell, the table drawn.
 
 use super::*;
+use crate::object_list::{self, Choose, Kind, Rows};
+
+/// The values a cell is chosen from.
+pub(super) enum Values {
+    /// These words.
+    Words(Vec<String>),
+    /// The line's objects, those of the routes worked on first; with
+    /// `true` none can be chosen.
+    Objects(std::sync::Arc<Rows>, bool),
+}
 
 /// The values a cell is chosen from (a dropdown), and whether several can
-/// be ticked (joined with `; `); `None`: typed.
-pub(super) fn choices(
+/// be ticked (joined with `; `); `None`: typed. The line's objects:
+/// [`object_choices`].
+fn word_choices(
     kind: TableKind,
     column: usize,
     model: &Model,
@@ -139,23 +150,33 @@ pub(super) fn choices(
         (TableKind::Systems, "kind") => (vec!["AC".into(), "DC".into()], false),
         (TableKind::Systems, "insulation") => (vec!["high".into(), "low".into()], false),
         (TableKind::WeatherCases, "Wind from\n ") => (vec!["right".into(), "left".into()], false),
-        (TableKind::AlignmentPoints, "structure") => (
-            with_none(model.line.structures.iter().map(|s| s.id.clone()).collect()),
-            false,
-        ),
-        (TableKind::AlignmentPoints, "alignment") => (
-            with_none(model.line.alignments.iter().map(|a| a.id.clone()).collect()),
-            false,
-        ),
-        (TableKind::Alignments, "route") => (
-            model.line.routes.iter().map(|r| r.id.clone()).collect(),
-            false,
-        ),
-        (TableKind::Structures, "routes") => (
-            model.line.routes.iter().map(|r| r.id.clone()).collect(),
-            true,
-        ),
         _ => return None,
+    })
+}
+
+/// What a cell is chosen from, when it names objects of the line; and
+/// whether several can be ticked.
+fn object_choices(kind: TableKind, column: usize, model: &Model) -> Option<(Values, bool)> {
+    let (objects, none, multi) = match (kind, kind.columns()[column].0) {
+        (TableKind::AlignmentPoints, "structure") => (Kind::Structures, true, false),
+        (TableKind::AlignmentPoints, "alignment") => (Kind::Alignments, true, false),
+        (TableKind::Alignments, "route") => (Kind::Routes, false, false),
+        (TableKind::Structures, "routes") => (Kind::Routes, false, true),
+        _ => return None,
+    };
+    Some((Values::Objects(model.object_rows(objects), none), multi))
+}
+
+/// The values a cell is chosen from, and whether several can be ticked
+/// (joined with `; `); `None`: typed.
+pub(super) fn choices(
+    kind: TableKind,
+    column: usize,
+    model: &Model,
+    cells: &[String],
+) -> Option<(Values, bool)> {
+    object_choices(kind, column, model).or_else(|| {
+        word_choices(kind, column, model, cells).map(|(v, multi)| (Values::Words(v), multi))
     })
 }
 
@@ -165,7 +186,7 @@ pub(super) fn choice_cell(
     id: impl std::hash::Hash + std::fmt::Debug,
     width: f32,
     text: &mut String,
-    (values, multi): (Vec<String>, bool),
+    (values, multi): (Values, bool),
     color: Option<egui::Color32>,
     none: Option<&str>,
 ) -> bool {
@@ -189,6 +210,28 @@ pub(super) fn choice_cell(
     cell.set_clip_rect(rect.intersect(ui.clip_rect()));
     let ui = &mut cell;
     let arrow = ui.spacing().icon_width + 2.0 * ui.spacing().button_padding.x + 4.0;
+    let values = match values {
+        Values::Words(v) => v,
+        Values::Objects(rows, with_none) if !multi => {
+            let how = Choose {
+                current: Some(text.as_str()),
+                first: if with_none { &[("", "—")] } else { &[] },
+                ..Default::default()
+            };
+            let w = Some((width - arrow).max(10.0));
+            let (picked, _) = object_list::combo(ui, id, &rows, shown, w, how);
+            if let Some(v) = picked {
+                *text = v;
+                return true;
+            }
+            return false;
+        }
+        // Several routes ticked: the plain ticks on a line of few.
+        Values::Objects(rows, _) if rows.has_others() => {
+            return object_ticks_cell(ui, id, (width - arrow).max(10.0), text, shown, &rows);
+        }
+        Values::Objects(rows, _) => rows.iter().map(|r| r.key.clone()).collect(),
+    };
     let mut combo = egui::ComboBox::from_id_salt(id)
         .selected_text(shown)
         .width((width - arrow).max(10.0))
@@ -235,6 +278,42 @@ pub(super) fn choice_cell(
             }
         }
     });
+    changed
+}
+
+/// The cell `text` (keys joined with `; `) ticked in a list with the
+/// routes worked on first ([`crate::tick_list::object_ticks`]).
+fn object_ticks_cell(
+    ui: &mut egui::Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    width: f32,
+    text: &mut String,
+    shown: egui::RichText,
+    rows: &Rows,
+) -> bool {
+    let mut changed = false;
+    let id = ui.make_persistent_id(("object-ticks", id));
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(shown)
+        .width(width)
+        .height(400.0)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show_ui(ui, |ui| {
+            let keys = |t: &str| -> Vec<String> {
+                t.split(';')
+                    .map(|t| t.trim().to_owned())
+                    .filter(|t| !t.is_empty())
+                    .collect()
+            };
+            let mut ticked = Some(keys(text));
+            let how = crate::tick_list::How::default();
+            if crate::tick_list::object_ticks(ui, id, rows, how, &mut ticked, 260.0) {
+                let all = || rows.iter().map(|r| r.key.clone()).collect();
+                // (As they were, a route ticked now after them.)
+                *text = ticked.unwrap_or_else(all).join("; ");
+                changed = true;
+            }
+        });
     changed
 }
 
@@ -894,7 +973,7 @@ impl TablePage {
             (!p.values.is_empty()).then(|| {
                 let mut v = vec![String::new()];
                 v.extend(p.values.iter().cloned());
-                (v, false)
+                (Values::Words(v), false)
             })
         };
         let none_of = |c: usize| if c < own { kind.none_choice(c) } else { None };
@@ -1436,7 +1515,6 @@ impl TablePage {
     /// Alignment points: the alignment shown, and what the table is.
     fn alignment_points_ui(&mut self, ui: &mut egui::Ui, kind: TableKind, model: &Model) {
         if kind == TableKind::AlignmentPoints {
-            let stored = model.stored_line().unwrap_or(&model.line);
             ui.horizontal(|ui| {
                 ui.label("Alignment");
                 let shown = if self.alignment.is_empty() {
@@ -1446,23 +1524,19 @@ impl TablePage {
                 } else {
                     self.alignment.as_str()
                 };
-                egui::ComboBox::from_id_salt("points-alignment")
-                    .selected_text(shown)
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.alignment, String::new(), "all");
-                        for a in &stored.alignments {
-                            ui.selectable_value(
-                                &mut self.alignment,
-                                a.id.clone(),
-                                format!("{} (route {})", a.id, a.route),
-                            );
-                        }
-                        ui.selectable_value(
-                            &mut self.alignment,
-                            "\t".to_owned(),
-                            "(on no alignment)",
-                        );
-                    });
+                let rows = model.object_rows(Kind::Alignments);
+                let how = Choose {
+                    current: Some(&self.alignment),
+                    first: &[("", "all"), ("\t", "(on no alignment)")],
+                    note: "Not on the routes worked on: this table has the points of those \
+                           worked on only (Versions › Working on…)",
+                };
+                let shown = shown.to_owned();
+                if let (Some(a), _) =
+                    object_list::combo(ui, "points-alignment", &rows, shown, None, how)
+                {
+                    self.alignment = a;
+                }
             });
             ui.label(
                 egui::RichText::new("The profile view follows these points. A point on several alignments has a row on each, with its place (#) there; # orders the points (3.5 goes between 3 and 4). Deleting a row deletes the point: it comes off every alignment, the others keep their order. A point may wait on no alignment.")
@@ -2110,7 +2184,7 @@ type PageColumn = (Cow<'static, str>, f32, Edit, Cow<'static, str>);
 
 /// What [`choices`] gives: the values a cell is chosen from and whether
 /// several can be ticked; `None`: typed.
-type Choices = Option<(Vec<String>, bool)>;
+type Choices = Option<(Values, bool)>;
 
 /// What the page's parts share: the table, the model and the case shown,
 /// the selection, whether it can be edited, the columns, a cell's choices
@@ -2183,8 +2257,8 @@ fn stale_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
         });
         ui.label(
             egui::RichText::new(format!(
-                "Route {route}: results out of date, {} change(s){last} (View › Editable \
-                 routes marks it up to date)",
+                "Route {route}: results out of date, {} change(s){last} (Versions › \
+                 Working on… marks it up to date)",
                 s.count
             ))
             .small()

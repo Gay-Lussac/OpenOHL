@@ -1346,6 +1346,7 @@ impl ZoneWindow {
     /// file's `[check]`), the calculation method.
     fn check_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
         if check_ui::ScopePicker::new(self.title(), &model.line)
+            .lists_of(model, check_ui::NOT_RUN)
             .wires(&mut self.scope, false)
             .ui(ui)
         {

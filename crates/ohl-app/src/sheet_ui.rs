@@ -260,6 +260,7 @@ pub fn profile_lines_ui(ui: &mut egui::Ui, s: &mut SheetChoice, t: &SheetTemplat
 
 /// The tick menu of the circuits counted under the lowest arm.
 fn profile_circuits_menu(ui: &mut egui::Ui, s: &mut SheetChoice, t: &SheetTemplate, model: &Model) {
+    use crate::object_list;
     let all = profile_circuit_list(ui, model);
     let given = s
         .profile_circuits
@@ -293,21 +294,27 @@ fn profile_circuits_menu(ui: &mut egui::Ui, s: &mut SheetChoice, t: &SheetTempla
             s.profile_circuits = None;
             return;
         }
-        let items: Vec<crate::tick_list::Item> = all
-            .iter()
-            .map(|(n, live)| {
-                let name = crate::check_ui::circuit_label(n);
-                let label = if *live {
-                    name
-                } else {
-                    format!("{name} (earthed)")
-                };
-                crate::tick_list::Item::new(n.clone(), label)
-            })
-            .collect();
+        let id = "drawings-profile-circuits";
+        let rows = object_list::kept_for(ui.ctx(), egui::Id::new(id), model, &all, || {
+            let of = model.object_rows(object_list::Kind::Circuits);
+            let entries = all
+                .iter()
+                .map(|(n, live)| {
+                    let name = crate::check_ui::circuit_label(n);
+                    let label = if *live {
+                        name
+                    } else {
+                        format!("{name} (earthed)")
+                    };
+                    let routes = of.find(n).map(|r| r.routes().to_vec());
+                    object_list::Entry::new(n, label, routes.as_ref())
+                })
+                .collect();
+            model.divided(entries, object_list::Division::Routes)
+        });
         let mut chosen = Some(ticked);
-        if crate::tick_list::tick_list(ui, "drawings-profile-circuits", &items, &mut chosen, 160.0)
-        {
+        let how = crate::tick_list::How::default();
+        if crate::tick_list::object_ticks(ui, id, &rows, how, &mut chosen, 160.0) {
             // (The list's "All" means every row: written out here, where
             // none means the default.)
             s.profile_circuits =

@@ -325,23 +325,25 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                         }
                     ));
                     ui.label("is");
-                    egui::ComboBox::from_id_salt(("import-into-route", &ir.id))
-                        .selected_text(match &now {
-                            Some(e) => format!("this project's route {e}"),
-                            None => "a new route".into(),
-                        })
-                        .show_ui(ui, |ui| {
-                            let mut pick = |ui: &mut egui::Ui, v: Option<String>, text: String| {
-                                if ui.selectable_label(now == v, text).clicked() {
-                                    w.how.routes.insert(ir.id.clone(), v);
-                                    w.stale = true;
-                                }
-                            };
-                            for e in &routes {
-                                pick(ui, Some(e.clone()), format!("this project's route {e}"));
-                            }
-                            pick(ui, None, "a new route".into());
-                        });
+                    let rows = r.model.object_rows(crate::object_list::Kind::Routes);
+                    let how = crate::object_list::Choose {
+                        current: Some(now.as_deref().unwrap_or("")),
+                        first: &[("", "a new route")],
+                        ..Default::default()
+                    };
+                    let text = match &now {
+                        Some(e) => format!("this project's route {e}"),
+                        None => "a new route".into(),
+                    };
+                    let id = ("import-into-route", &ir.id);
+                    let (picked, _) =
+                        crate::object_list::combo(ui, id, &rows, text, None, how);
+                    if let Some(v) = picked {
+                        w.how
+                            .routes
+                            .insert(ir.id.clone(), (!v.is_empty()).then_some(v));
+                        w.stale = true;
+                    }
                 });
             }
             ui.horizontal(|ui| {

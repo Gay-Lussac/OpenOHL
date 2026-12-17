@@ -1272,25 +1272,20 @@ pub fn ui(ui: &mut egui::Ui, w: &mut StationWindow, model: &Model, joining: &Joi
                 "Alignment",
                 "The stations are along it; ahead is from its first point to its last",
             );
-            let label = |v: &AlignmentView| {
-                if v.route == v.id {
-                    v.id.clone()
-                } else {
-                    format!("{} (route {})", v.id, v.route)
-                }
-            };
             let shown = views
                 .iter()
                 .find(|v| v.id == w.alignment)
-                .map_or_else(|| w.alignment.clone(), label);
-            egui::ComboBox::from_id_salt("station-place-alignment")
-                .selected_text(shown)
-                .height(300.0)
-                .show_ui(ui, |ui| {
-                    for v in views.iter().filter(|v| v.alignment.len() > 1) {
-                        ui.selectable_value(&mut w.alignment, v.id.clone(), label(v));
-                    }
-                });
+                .map_or_else(|| w.alignment.clone(), crate::object_list::view_label);
+            let rows = model.object_rows(crate::object_list::Kind::LongAlignments);
+            let how = crate::object_list::Choose {
+                current: Some(&w.alignment),
+                ..Default::default()
+            };
+            let (picked, _) =
+                crate::object_list::combo(ui, "station-place-alignment", &rows, shown, None, how);
+            if let Some(a) = picked {
+                w.alignment = a;
+            }
             ui.end_row();
             let view = views.iter().find(|v| v.id == w.alignment);
             let length = view.map_or(0.0, |v| route::plan_length(&route::positions(&v.alignment)));

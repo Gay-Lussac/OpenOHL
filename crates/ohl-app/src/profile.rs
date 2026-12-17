@@ -210,6 +210,55 @@ pub enum Show {
     All,
 }
 
+/// Every alignment, as the list of what the profile can show has it.
+const ALL: (&str, &str) = ("all", "all alignments, in order");
+
+impl Show {
+    /// Its key in the list: `r:` a route, `a:` an alignment.
+    fn key(&self) -> String {
+        match self {
+            Show::Route(r) => format!("r:{r}"),
+            Show::Alignment(a) => format!("a:{a}"),
+            Show::All => ALL.0.to_owned(),
+        }
+    }
+
+    /// Of the key `key`.
+    fn of_key(key: &str) -> Self {
+        match key.split_once(':') {
+            Some(("r", r)) => Show::Route(r.to_owned()),
+            Some(("a", a)) => Show::Alignment(a.to_owned()),
+            _ => Show::All,
+        }
+    }
+}
+
+/// What the profile can show: each route with an alignment, then its
+/// alignments; those of the routes worked on first.
+fn shows(
+    ctx: &egui::Context,
+    model: &Model,
+    routes: &[ohl_line::route::AlignmentView],
+) -> std::sync::Arc<crate::object_list::Rows> {
+    use crate::object_list::{Division, Entry, kept_for, route_label};
+    kept_for(ctx, egui::Id::new("profile-shows"), model, &(), || {
+        let mut out = Vec::new();
+        for r in &model.line.routes {
+            let on = vec![r.id.clone()];
+            let mut its = routes.iter().filter(|a| a.route == r.id).peekable();
+            if its.peek().is_some() {
+                let label = format!("route {}", route_label(r));
+                out.push(Entry::new(format!("r:{}", r.id), label, Some(&on)));
+            }
+            for a in its {
+                let label = format!("    alignment {}", a.id);
+                out.push(Entry::new(format!("a:{}", a.id), label, Some(&on)));
+            }
+        }
+        model.divided(out, Division::None)
+    })
+}
+
 /// What the profile shows first: the first of the routes worked on that
 /// has an alignment (as Apply in Versions › Working on… shows it), else
 /// the route with most structures (a main run, not a short spur);
@@ -681,7 +730,6 @@ impl ProfileView {
             );
             return None;
         }
-        let line = &model.line;
         let has = |r: &str| routes.iter().any(|a| a.route == r);
         let valid = |s: &Show| match s {
             Show::Route(r) => has(r),
@@ -692,7 +740,7 @@ impl ProfileView {
             self.show = Some(default_show(model, &routes));
         }
         let show = self.show.clone().expect("chosen above");
-        self.header_ui(ui, line, &routes, &show, drawings);
+        self.header_ui(ui, model, &routes, &show, drawings);
         // The line width: the drawings' (one setting).
         let depth = drawings.line_width();
         self.build(ui, model, case, &routes, &show, depth)?;
@@ -754,56 +802,36 @@ impl ProfileView {
     fn header_ui(
         &mut self,
         ui: &mut egui::Ui,
-        line: &ohl_line::Line,
+        model: &Model,
         routes: &[ohl_line::route::AlignmentView],
         show: &Show,
         drawings: &mut crate::drawings::Drawings,
     ) {
-        let has = |r: &str| routes.iter().any(|a| a.route == r);
         ui.horizontal(|ui| {
             ui.label("Profile of");
-            let label = |s: &Show| match s {
+            let label = match show {
                 Show::Route(r) => format!("route {r}"),
                 Show::Alignment(a) => format!("alignment {a}"),
-                Show::All => "all alignments, in order".to_owned(),
+                Show::All => ALL.1.to_owned(),
             };
-            egui::ComboBox::from_id_salt("profile-route")
-                .selected_text(label(show))
-                .show_ui(ui, |ui| {
-                    let mut pick = |ui: &mut egui::Ui, s: Show, text: String| {
-                        if ui.selectable_label(*show == s, text).clicked() {
-                            self.show = Some(s);
-                            self.range = None;
-                        }
-                    };
-                    for r in line.routes.iter().filter(|r| has(&r.id)) {
-                        let name = if r.name.is_empty() || r.name == r.id {
-                            String::new()
-                        } else {
-                            format!(" — {}", r.name)
-                        };
-                        pick(
-                            ui,
-                            Show::Route(r.id.clone()),
-                            format!("route {}{name}", r.id),
-                        );
-                        for a in routes.iter().filter(|a| a.route == r.id) {
-                            pick(
-                                ui,
-                                Show::Alignment(a.id.clone()),
-                                format!("    alignment {}", a.id),
-                            );
-                        }
-                    }
-                    if routes.len() > 1 {
-                        pick(ui, Show::All, "all alignments, in order".into());
-                    }
-                })
-                .response
-                .on_hover_text(
-                    "A route: its alignments one after the other, in their order; or one \
-                     alignment alone",
-                );
+            let rows = shows(ui.ctx(), model, routes);
+            let key = show.key();
+            let how = crate::object_list::Choose {
+                current: Some(&key),
+                first: if routes.len() > 1 { &[ALL] } else { &[] },
+                note: "Not on the routes worked on: the profile shows it all the same; its \
+                       wires are drawn from their stringing data, not calculated",
+            };
+            let (picked, r) =
+                crate::object_list::combo(ui, "profile-route", &rows, label, None, how);
+            if let Some(key) = picked {
+                self.show = Some(Show::of_key(&key));
+                self.range = None;
+            }
+            r.on_hover_text(
+                "A route: its alignments one after the other, in their order; or one alignment \
+                 alone",
+            );
             ui.separator();
             ui.label("line width ±");
             let mut width = drawings.line_width();

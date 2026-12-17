@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: lists show the routes worked on first, the others folded)
+
+**Decision (2026-12-17):** "also the go to tool and all tools that have a
+pylon list should show the working on line and have a "hidden" list under
+that can be opened where the rest of the routes are the search can still
+find them but i want the worked on routes to appear first". Built, in active
+development (not approved yet); ROADMAP O51, [user
+guide](../user-guide/working-on.md#lists-you-choose-from).
+
+- **One list for all** (`ohl-app` `object_list`): the objects of the routes
+  worked on first, in the line's order, a heading per route when several are
+  ticked; under them **Other routes (n)**, closed, each route inside folded
+  too. The search looks in both, the routes worked on first; each hit
+  elsewhere says its route. Every route worked on: the plain list. Three
+  forms: a box to choose one, a drop-down with a search, the tick list
+  (before: each window its own list or drop-down, the whole line in one go,
+  or the routes worked on alone).
+- **The fold lasts with the window** and is closed when it opens again.
+- **The ticks mean what they did.** A check's scope keeps to the routes
+  worked on: All, None, Invert and the count are about those; the rest, until
+  now hidden, is listed under *Other routes … — not run*, its ticks kept.
+  **Applies to** and the structures of Structure loads are about the whole
+  line, so their buttons are too, also for the rows folded away. Ticks inside
+  the closed fold are always counted in its row.
+- **A rule's circuits** offer the whole line's, the others folded (before, in
+  the lightning check, the circuits of other routes ticked in a rule were
+  listed as "not in the model").
+- **Go to** shows its list in the window (before: a drop-down) and a
+  double-click goes; with none selected it starts at the first pylon of the
+  routes worked on (before: the line's first).
+- **A load case's removed and broken wires**: on a line of more than 40
+  sections, or with routes not worked on, the form lists the sections the case
+  names and **+ section…** adds another (before: every section of the line,
+  each looked up again in every frame).
+- **The alignment points** a structure can be put on: the same drop-down with a
+  search; points under another structure stay greyed.
+- **The spans of the field windows** are one table of which only the rows in
+  view are laid out (before: every row, every frame); a span counts as worked
+  on when both its pylons are, as the run takes it.
+- **The profile's route drop-down** too, *all alignments, in order* now first
+  in it; **Spot structures** opens on the first route worked on, as the profile
+  does (before: the line's first).
+- **As they were:** the branch pages (they choose the routes themselves), lists of types and
+  libraries, a jumper's ends, a sheet's own structures.
+- Times: [performance](performance.md#lists-of-a-whole-country-2026-12-17).
+
 ## 2026-12-17 (built: DirectX 12 first on Windows)
 
 The Windows build of v0.0.3 closed at once, without a message, on a

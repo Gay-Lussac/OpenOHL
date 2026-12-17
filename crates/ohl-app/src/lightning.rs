@@ -573,9 +573,9 @@ impl LightningWindow {
             groups,
             route_types: types,
             route_systems: systems,
-            route_circuits: circuits,
             ..
         } = self.choices.of(model);
+        let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
         let t = crate::rule_table::RuleTable::new("lightning-rules", &mut self.rules, &[])
             .heads("Method", "Phases")
             .add(
@@ -824,7 +824,7 @@ fn rule_fields(
     groups: &[ohl_weather::CaseGroup],
     types: &[String],
     systems: &[String],
-    circuits: &[String],
+    circuits: &crate::object_list::Rows,
 ) -> bool {
     let mut changed = false;
     let drag =
@@ -1017,7 +1017,8 @@ fn rule_fields(
                 ui.label(egui::RichText::new("Electrical systems").strong());
                 changed |= ticks(ui, systems, &mut r.targets.systems);
                 ui.label(egui::RichText::new("Circuits").strong());
-                changed |= ticks(ui, circuits, &mut r.targets.circuits);
+                changed |=
+                    check_ui::circuit_ticks(ui, "lightning", circuits, &mut r.targets.circuits);
             });
             ui.end_row();
             ui.label("Shielding wires").on_hover_text(

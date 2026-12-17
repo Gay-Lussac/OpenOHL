@@ -851,7 +851,7 @@ fn the_groups_window_takes_stations_as_shown() {
     h.run();
     h.get_by_value("any alignment").click_accesskit();
     h.run_steps(2);
-    h.get_by_label("Main route").click_accesskit();
+    h.get_by_label("main — Main route").click_accesskit();
     h.run_steps(2);
     assert_eq!(groups(&mut h)[0].rules.alignment.as_deref(), Some("main"));
     let input = || egui::accesskit::Role::TextInput;

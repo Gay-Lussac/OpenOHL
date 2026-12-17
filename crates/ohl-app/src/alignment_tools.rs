@@ -228,7 +228,13 @@ impl RouteChoice {
     }
 
     /// The window.
-    pub fn ui(&mut self, ctx: &egui::Context, line: &Line) -> Option<RouteChoiceAction> {
+    pub fn ui(
+        &mut self,
+        ctx: &egui::Context,
+        line: &Line,
+        model: &crate::model::Model,
+    ) -> Option<RouteChoiceAction> {
+        use crate::object_list::{self, Choose, Kind};
         let mut out = None;
         let mut open = true;
         egui::Window::new("New alignment: its route")
@@ -264,18 +270,34 @@ impl RouteChoice {
                         .small(),
                     );
                 } else {
-                    for r in &line.routes {
-                        let text = if r.name.is_empty() || r.name == r.id {
-                            r.id.clone()
+                    let new = !self.new_route.trim().is_empty();
+                    let rows = model.object_rows(Kind::Routes);
+                    if rows.len() > FEW_ROUTES || rows.has_others() {
+                        let text = if new || self.route.is_empty() {
+                            "choose its route…".to_owned()
                         } else {
-                            format!("{} — {}", r.id, r.name)
+                            line.routes
+                                .iter()
+                                .find(|r| r.id == self.route)
+                                .map_or_else(|| self.route.clone(), object_list::route_label)
                         };
-                        if ui
-                            .radio(self.route == r.id && self.new_route.trim().is_empty(), text)
-                            .clicked()
-                        {
-                            self.route = r.id.clone();
+                        let how = Choose {
+                            current: (!new).then_some(self.route.as_str()),
+                            ..Default::default()
+                        };
+                        let (picked, _) =
+                            object_list::combo(ui, "new-alignment-route", &rows, text, None, how);
+                        if let Some(r) = picked {
+                            self.route = r;
                             self.new_route.clear();
+                        }
+                    } else {
+                        for r in &line.routes {
+                            let on = self.route == r.id && !new;
+                            if ui.radio(on, object_list::route_label(r)).clicked() {
+                                self.route = r.id.clone();
+                                self.new_route.clear();
+                            }
                         }
                     }
                 }
@@ -357,17 +379,24 @@ impl RouteChoice {
     }
 }
 
+/// A line of so many routes shows each as a radio button or a tick box; one
+/// of more, or with routes not worked on, a list with a search, those
+/// worked on first ([`crate::object_list`]).
+const FEW_ROUTES: usize = 12;
+
 /// The routes dropdown: a tick box per route of `line` and "+ New
 /// route…" (its name typed in `new_route`; Enter or the button gives it).
 /// Whether a tick changed; a new route asked for in `make`.
 pub fn route_ticks(
     ui: &mut egui::Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
+    model: &crate::model::Model,
     line: &Line,
     routes: &mut Vec<String>,
     new_route: &mut String,
     make: &mut Option<String>,
 ) -> bool {
+    use crate::object_list::Kind;
     let mut changed = false;
     let text = if routes.is_empty() {
         "(none)".to_owned()
@@ -380,15 +409,27 @@ pub fn route_ticks(
     egui::containers::menu::MenuButton::new(text)
         .config(config)
         .ui(ui, |ui| {
-            for r in &line.routes {
-                let mut on = routes.contains(&r.id);
-                if ui.checkbox(&mut on, &r.id).changed() {
-                    if on {
-                        routes.push(r.id.clone());
-                    } else {
-                        routes.retain(|x| *x != r.id);
+            let rows = model.object_rows(Kind::Routes);
+            if rows.len() > FEW_ROUTES || rows.has_others() {
+                let mut ticked = Some(std::mem::take(routes));
+                let how = crate::tick_list::How {
+                    bare: true,
+                    ..Default::default()
+                };
+                let id = ("route-ticks", &id);
+                changed |= crate::tick_list::object_ticks(ui, id, &rows, how, &mut ticked, 220.0);
+                *routes = ticked.unwrap_or_default();
+            } else {
+                for r in &line.routes {
+                    let mut on = routes.contains(&r.id);
+                    if ui.checkbox(&mut on, &r.id).changed() {
+                        if on {
+                            routes.push(r.id.clone());
+                        } else {
+                            routes.retain(|x| *x != r.id);
+                        }
+                        changed = true;
                     }
-                    changed = true;
                 }
             }
             ui.separator();

@@ -539,9 +539,9 @@ impl WireTensionsWindow {
             groups,
             types,
             systems,
-            circuits,
             ..
         } = self.choices.of(model);
+        let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
         let t = check_ui::RuleTable::new("wire-tension-rules", &mut self.rules, &[])
             .add(
                 "A tension rule",
@@ -663,7 +663,7 @@ impl WireTensionsWindow {
                             ui.label(egui::RichText::new("Electrical systems").strong());
                             changed |= ticks(ui, systems, &mut r.targets.systems);
                             ui.label(egui::RichText::new("Circuits").strong());
-                            changed |= ticks(ui, circuits, &mut r.targets.circuits);
+                            changed |= check_ui::circuit_ticks(ui, "wire_tensions", circuits, &mut r.targets.circuits);
                         });
                         ui.end_row();
                     });

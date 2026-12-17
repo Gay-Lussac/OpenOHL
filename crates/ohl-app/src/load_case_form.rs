@@ -110,6 +110,20 @@ struct AppliesTo {
     pending: Option<(String, Vec<String>)>,
     /// The line resolved (while its version and groups are as they were).
     cache: Option<Resolved>,
+    /// The structures listed for a case, with who takes it.
+    listed: Option<Listed>,
+}
+
+/// *9 Applies to*'s list, made again when the case, the line resolved or
+/// the routes worked on changed.
+#[derive(Debug)]
+struct Listed {
+    case: String,
+    worked: std::collections::BTreeSet<String>,
+    /// The structures taking the case.
+    takers: Vec<String>,
+    /// Each structure: where it stands, its type, how it takes the case.
+    rows: crate::object_list::Rows,
 }
 
 /// What the form needs from the project.
@@ -137,6 +151,9 @@ pub struct FormContext<'a> {
     /// The line's version (*9 Applies to* resolves the line again when it
     /// changes).
     pub line_version: u64,
+    /// The routes worked on (none: every route): *9 Applies to* lists
+    /// their structures first.
+    pub work_routes: Option<&'a std::collections::BTreeSet<String>>,
     /// Why the line cannot be changed (read-only), if it cannot.
     pub read_only: Option<&'a str>,
 }
@@ -1138,6 +1155,58 @@ fn selected_split(
     [new, held]
 }
 
+/// The structures *9 Applies to* lists for case `name`, those of the routes
+/// `worked` on first: where each stands, its type, how it takes the case.
+fn applies_rows(
+    line: &ohl_line::Line,
+    worked: Option<&std::collections::BTreeSet<String>>,
+    sets: &ohl_line::CaseSets,
+    facts: &std::collections::BTreeMap<String, ohl_line::Facts>,
+    name: &str,
+) -> crate::object_list::Rows {
+    use crate::object_list::{Division, Entry, Rows};
+    let alignment_name = |id: &str| {
+        line.alignments.iter().find(|a| a.id == id).map_or_else(
+            || id.to_owned(),
+            |a| {
+                if a.name.is_empty() {
+                    a.id.clone()
+                } else {
+                    a.name.clone()
+                }
+            },
+        )
+    };
+    let on = worked.map(|_| crate::model::RoutesOf::of(line));
+    let entries = line
+        .structures
+        .iter()
+        .map(|s| {
+            let at = facts.get(&s.id).and_then(|f| f.stations.first()).map_or(
+                "on no alignment".to_owned(),
+                |(a, st)| {
+                    // As shown along the alignment (its start station and
+                    // station equations).
+                    let shown = line.stationing_of(a).shown(*st);
+                    format!("{} m on {}", format_station(shown), alignment_name(a))
+                },
+            );
+            let ty = s
+                .structure_type
+                .as_deref()
+                .map_or("no type".to_owned(), |t| format!("type {t}"));
+            let how = crate::load_case_sets::why_words(line, &sets.why(&s.id, name));
+            Entry::new(
+                &s.id,
+                format!("{} · {at} · {ty} — {how}", s.id),
+                on.as_ref().and_then(|on| on.structures.get(&s.id)),
+            )
+        })
+        .collect();
+    let routes: Vec<String> = line.routes.iter().map(|r| r.id.clone()).collect();
+    Rows::of(entries, worked, &routes, Division::Routes)
+}
+
 /// *9 Applies to* of case `name` (decided 2026-11-15: "manual should
 /// always be available where load cases rules are defined and on which
 /// pylon they apply with a list of them. Not per type but per
@@ -1188,9 +1257,20 @@ fn applies_to_ui(
             line.case_sets(),
             line.structure_facts_with_stations(),
         ));
+        st.listed = None;
     }
     let (_, _, sets, facts) = st.cache.as_ref().expect("set above");
-    let takers = sets.takers(name);
+    let same =
+        |l: &Listed| l.case == name && l.worked.iter().eq(cx.work_routes.into_iter().flatten());
+    if !st.listed.as_ref().is_some_and(same) {
+        st.listed = Some(Listed {
+            case: name.to_owned(),
+            worked: cx.work_routes.cloned().unwrap_or_default(),
+            takers: sets.takers(name),
+            rows: applies_rows(line, cx.work_routes, sets, facts, name),
+        });
+    }
+    let Listed { takers, rows, .. } = st.listed.as_ref().expect("set above");
     let n = line.structures.len();
     ui.horizontal_wrapped(|ui| {
         if takers.is_empty() {
@@ -1202,7 +1282,7 @@ fn applies_to_ui(
             ui.label(format!(
                 "Taken by {} of {n} structure(s): {}",
                 takers.len(),
-                first_ids(&takers)
+                first_ids(takers)
             ));
         }
         crate::check_help::question_both(ui, APPLIES_HELP.0, APPLIES_HELP.1);
@@ -1225,39 +1305,6 @@ fn applies_to_ui(
     if st.pending.as_ref().is_some_and(|(c, _)| c != name) {
         st.pending = None;
     }
-    let alignment_name = |id: &str| {
-        line.alignments.iter().find(|a| a.id == id).map_or_else(
-            || id.to_owned(),
-            |a| {
-                if a.name.is_empty() {
-                    a.id.clone()
-                } else {
-                    a.name.clone()
-                }
-            },
-        )
-    };
-    let items: Vec<crate::tick_list::Item> = line
-        .structures
-        .iter()
-        .map(|s| {
-            let at = facts.get(&s.id).and_then(|f| f.stations.first()).map_or(
-                "on no alignment".to_owned(),
-                |(a, st)| {
-                    // As shown along the alignment (its start station and
-                    // station equations).
-                    let shown = line.stationing_of(a).shown(*st);
-                    format!("{} m on {}", format_station(shown), alignment_name(a))
-                },
-            );
-            let ty = s
-                .structure_type
-                .as_deref()
-                .map_or("no type".to_owned(), |t| format!("type {t}"));
-            let how = crate::load_case_sets::why_words(line, &sets.why(&s.id, name));
-            crate::tick_list::Item::new(s.id.clone(), format!("{} · {at} · {ty} — {how}", s.id))
-        })
-        .collect();
     let mut chosen = Some(
         st.pending
             .as_ref()
@@ -1265,7 +1312,9 @@ fn applies_to_ui(
     );
     let changed = ui
         .add_enabled_ui(editable, |ui| {
-            crate::tick_list::tick_list(ui, ("load-case-applies", name), &items, &mut chosen, 220.0)
+            let how = crate::tick_list::How::default();
+            let id = ("load-case-applies", name);
+            crate::tick_list::object_ticks(ui, id, rows, how, &mut chosen, 220.0)
         })
         .inner;
     // The list reads the pointer itself: greyed, a press changes nothing.
@@ -1278,21 +1327,17 @@ fn applies_to_ui(
     if !ui.input(|i| i.pointer.primary_down())
         && let Some((case, ids)) = st.pending.take()
     {
-        let take: Vec<String> = ids
-            .iter()
-            .filter(|s| !takers.contains(s))
-            .cloned()
-            .collect();
-        let drop: Vec<String> = takers
-            .iter()
-            .filter(|s| !ids.contains(s))
-            .cloned()
-            .collect();
+        let missing = |of: &[String], from: &[String]| -> Vec<String> {
+            let from: std::collections::HashSet<&String> = from.iter().collect();
+            of.iter().filter(|s| !from.contains(s)).cloned().collect()
+        };
+        let take = missing(&ids, takers);
+        let drop = missing(takers, &ids);
         if !take.is_empty() || !drop.is_empty() {
             out = Some(Give { case, take, drop });
         }
     }
-    let [new, held] = selected_split(line, cx.selected, &takers);
+    let [new, held] = selected_split(line, cx.selected, takers);
     ui.add_enabled_ui(editable, |ui| {
         ui.horizontal(|ui| {
             if ui
@@ -1629,13 +1674,87 @@ fn spans_ui(
     changed
 }
 
+/// A line of so many sections lists each in *3*; one of more those the case
+/// names and those picked.
+const FEW_SECTIONS: usize = 40;
+
+/// The line's sections to pick, those of the routes worked on first: made
+/// once per version of the line and of the routes.
+fn section_rows(
+    ctx: &egui::Context,
+    line: &ohl_line::Line,
+    cx: &FormContext<'_>,
+) -> std::sync::Arc<crate::object_list::Rows> {
+    type Kept = std::sync::Arc<(
+        u64,
+        usize,
+        std::collections::BTreeSet<String>,
+        std::sync::Arc<crate::object_list::Rows>,
+    )>;
+    let id = egui::Id::new("load-case-section-rows");
+    let worked = cx.work_routes.cloned().unwrap_or_default();
+    if let Some(k) = ctx.data(|d| d.get_temp::<Kept>(id))
+        && k.0 == cx.line_version
+        && k.1 == line.sections.len()
+        && k.2 == worked
+    {
+        return k.3.clone();
+    }
+    let on = crate::model::RoutesOf::of(line);
+    let kind = crate::object_list::Kind::SectionEnds;
+    let rows = crate::object_list::line_rows(line, &on, &[], cx.work_routes, kind);
+    let rows = std::sync::Arc::new(rows);
+    let kept: Kept =
+        std::sync::Arc::new((cx.line_version, line.sections.len(), worked, rows.clone()));
+    ctx.data_mut(|d| d.insert_temp(id, kept));
+    rows
+}
+
 fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> bool {
     let mut changed = false;
-    // The sections: the line's, then those the case names that are not
-    // in it.
+    // The sections: the line's — of a line of many, or with routes not
+    // worked on, those the case names and those picked in the list —, then
+    // those the case names that are not in it.
+    let named: std::collections::HashSet<&str> = case
+        .removed
+        .iter()
+        .map(|r| r.section.as_str())
+        .chain(case.broken_wires().map(|b| b.section.as_str()))
+        .collect();
+    let rows = cx.line.map(|l| section_rows(ui.ctx(), l, cx));
+    let many = rows
+        .as_ref()
+        .filter(|r| r.len() > FEW_SECTIONS || r.has_others());
+    let picked_id = egui::Id::new("load-case-sections-picked");
+    let mut picked: std::collections::BTreeSet<String> = if many.is_some() {
+        ui.data(|d| d.get_temp(picked_id)).unwrap_or_default()
+    } else {
+        Default::default()
+    };
+    if let Some(rows) = many {
+        let how = crate::object_list::Choose::default();
+        let text = "+ section…";
+        let (add, r) =
+            crate::object_list::combo(ui, "load-case-section-add", rows, text, None, how);
+        r.on_hover_text(
+            "Lists a section of the line below, to remove it or break its wires; those the case \
+             removes or breaks are listed already",
+        );
+        if let Some(s) = add {
+            picked.insert(s);
+            ui.data_mut(|d| d.insert_temp(picked_id, picked.clone()));
+        }
+    }
     let mut ids: Vec<String> = cx
         .line
-        .map(|l| l.sections.iter().map(|s| s.id.clone()).collect())
+        .map(|l| {
+            l.sections
+                .iter()
+                .map(|s| &s.id)
+                .filter(|s| many.is_none() || named.contains(s.as_str()) || picked.contains(*s))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
     for id in case
         .removed
@@ -1646,6 +1765,14 @@ fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> boo
         if !ids.contains(&id) {
             ids.push(id);
         }
+    }
+    if ids.is_empty() && many.is_some() {
+        ui.label(
+            egui::RichText::new("No section removed or broken: + section… lists one.")
+                .small()
+                .weak(),
+        );
+        return false;
     }
     if ids.is_empty() {
         ui.label(

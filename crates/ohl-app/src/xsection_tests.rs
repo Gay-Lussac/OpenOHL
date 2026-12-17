@@ -286,7 +286,7 @@ fn station_and_structure_modes_open_a_cut() {
         .unwrap()
         .search = "T3".into();
     h.run();
-    h.get_by_label("T3").click();
+    h.get_by_label_contains("T3  ·").click();
     h.run();
     h.get_by_label("Open cut").click();
     h.run_steps(3);

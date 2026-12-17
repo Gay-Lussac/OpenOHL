@@ -4621,3 +4621,37 @@ OHL_BENCH_FILE=/path/to/copy.ohl OHL_GROUND_FOLDER=/path/to/empty/folder \
 
 Measured with `country_view_benchmark`, `country_work_benchmark` and
 `country_opening_benchmark` (`crates/ohl-app/src/country_bench.rs`).
+
+## Lists of a whole country (2026-12-17)
+
+The lists to choose from, with the routes worked on first and the rest folded
+([decision log](decisions.md#2026-12-17-built-lists-show-the-routes-worked-on-first-the-others-folded)).
+The rows are made once per version of the line and of the routes ticked, the
+ticks counted again when they change, and only the rows in view are laid out.
+Aim: under 2 ms a frame. `bench-fast` build on a computer busy with other work
+(load average about 150 on 10 cores): the longest frames are those where the
+program was made to wait, the median is the one to compare.
+
+| | Time |
+|---|---|
+| 12 000 pylons on 154 routes, a frame of the list, still and typing | 0.12 ms (longest 1.7) |
+| the same, its rows made (once) | 10 ms |
+| 30 000 rows with ticks, 15 000 ticked, a frame | 0.12 ms |
+
+On the synthetic country (12 000 structures, 50 936 sections, 43 041 jumpers,
+147 routes), one route worked on:
+
+| | Time |
+|---|---|
+| Go to's list, a frame: still | 0.01 ms |
+| while typing, each frame another text | 0.32 ms (longest 21) |
+| the fields' span table, a frame | 0.09 ms (the first, which makes the rows and counts the ticks, 82) |
+| its rows made (once) | 0.6 s |
+| the rows of the structures, the sections, the circuits made (once) | 7, 105, 12 ms |
+| those of the routes and of the alignments | under 0.4 ms |
+| which routes every object is on (once per version of the line; needed before too, whenever routes are ticked) | 1.1 s |
+
+The frames were measured for the lists alone, without the rest of the window.
+Measured with `worked_lists_benchmark` and
+`a_line_of_12_000_is_listed_within_its_time`
+(`crates/ohl-app/src/tests/worked_lists.rs`).

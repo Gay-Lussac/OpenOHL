@@ -15572,6 +15572,14 @@ Five steps, one after the other:
    lists scrolling on their own; usable at 1280 × 720 and at 150 %. An edit
    on a route not ticked offers "Work on this route too". A project of one
    branch and one route needs no window and changes in nothing.
+   The lists of pylons, spans, sections, circuits, alignments and routes to
+   choose from show those of the routes worked on first, the rest folded
+   under *Other routes*, found by the search too — built 2026-12-17, in
+   active development (not approved yet): "also the go to tool and all tools
+   that have a pylon list should show the working on line and have a
+   "hidden" list under that can be opened where the rest of the routes are
+   the search can still find them but i want the worked on routes to appear
+   first"; [user guide](docs/user-guide/working-on.md#lists-you-choose-from).
 3. **Choosing at opening:** above the size of step 1 the project opens with
    nothing calculated and the window in front, the last choice ticked;
    "open without calculating" possible.

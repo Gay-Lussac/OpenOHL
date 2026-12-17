@@ -529,9 +529,9 @@ impl IceSheddingWindow {
             voltages,
             types,
             systems,
-            circuits,
             ..
         } = self.choices.of(model);
+        let circuits = &model.object_rows(crate::object_list::Kind::CircuitNames);
         let t = check_ui::RuleTable::new("ice-shedding-rules", &mut self.rules, voltages)
             .add(
                 "An ice shedding rule",
@@ -767,7 +767,7 @@ fn rule_fields(
     cases: &[String],
     groups: &[ohl_weather::CaseGroup],
     voltages: &[f64],
-    (types, systems, circuits): (&[String], &[String], &[String]),
+    (types, systems, circuits): (&[String], &[String], &crate::object_list::Rows),
 ) -> bool {
     let mut changed = false;
     egui::Grid::new("ice-shedding-rule")
@@ -898,7 +898,8 @@ fn rule_fields(
                 ui.label(egui::RichText::new("Electrical systems").strong());
                 changed |= ticks(ui, systems, &mut r.targets.systems);
                 ui.label(egui::RichText::new("Circuits").strong());
-                changed |= ticks(ui, circuits, &mut r.targets.circuits);
+                changed |=
+                    check_ui::circuit_ticks(ui, "ice_shedding", circuits, &mut r.targets.circuits);
             });
             ui.end_row();
         });

@@ -1247,14 +1247,17 @@ impl GroupsWindow {
                 "The station rule's alignment: the structure stands on it (any alignment: on \
                  any it stands on)",
             );
-            egui::ComboBox::from_id_salt(("structure-group-alignment", self.picked))
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut chosen, None, "any alignment");
-                    for a in &model.line.alignments {
-                        ui.selectable_value(&mut chosen, Some(a.id.clone()), alignment_name(a));
-                    }
-                });
+            let rows = model.object_rows(crate::object_list::Kind::Alignments);
+            let how = crate::object_list::Choose {
+                current: Some(chosen.as_deref().unwrap_or("")),
+                first: &[("", "any alignment")],
+                ..Default::default()
+            };
+            let id = ("structure-group-alignment", self.picked);
+            let (picked, _) = crate::object_list::combo(ui, id, &rows, shown, None, how);
+            if let Some(a) = picked {
+                chosen = (!a.is_empty()).then_some(a);
+            }
         });
         if chosen != rules.alignment {
             let c = chosen.clone();

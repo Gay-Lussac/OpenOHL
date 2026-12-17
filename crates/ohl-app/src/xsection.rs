@@ -1859,13 +1859,20 @@ pub enum DialogOut {
     Close,
 }
 
+/// What a cut on a route not worked on shows.
+const CUT_NOTE: &str = "Not on the routes worked on: the cut opens all the same; the wires of its \
+     route are drawn from their stringing data, not calculated (not at all with Hide the other \
+     routes).";
+
 /// The window's content.
 pub fn dialog_ui(
     ui: &mut egui::Ui,
     d: &mut Dialog,
-    line: &ohl_line::Line,
+    model: &crate::model::Model,
     views: &[AlignmentView],
 ) -> DialogOut {
+    use crate::object_list::{self, Choose, Kind};
+    let line = &model.line;
     let mut out = DialogOut::None;
     crate::tool_ui::intro(
         ui,
@@ -1884,26 +1891,21 @@ pub fn dialog_ui(
         .num_columns(2)
         .show(ui, |ui| {
             ui.label("Alignment");
-            let label = |v: &AlignmentView| {
-                if v.route == v.id {
-                    v.id.clone()
-                } else {
-                    format!("{} (route {})", v.id, v.route)
-                }
-            };
             let shown = views
                 .iter()
                 .find(|v| v.id == d.alignment)
-                .map_or_else(|| d.alignment.clone(), label);
-            egui::ComboBox::from_id_salt("xsection-alignment")
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    for v in views {
-                        ui.selectable_value(&mut d.alignment, v.id.clone(), label(v));
-                    }
-                })
-                .response
-                .on_hover_text("The stations are along it; the cut looks ahead along it");
+                .map_or_else(|| d.alignment.clone(), object_list::view_label);
+            let how = Choose {
+                current: Some(&d.alignment),
+                note: CUT_NOTE,
+                ..Default::default()
+            };
+            let rows = model.object_rows(Kind::Alignments);
+            let (picked, r) = object_list::combo(ui, "xsection-alignment", &rows, shown, None, how);
+            if let Some(a) = picked {
+                d.alignment = a;
+            }
+            r.on_hover_text("The stations are along it; the cut looks ahead along it");
             ui.end_row();
             if !d.at_structure {
                 ui.label("Station");
@@ -1978,33 +1980,22 @@ pub fn dialog_ui(
                     .desired_width(200.0),
             );
         });
-        let items: Vec<crate::tick_list::Item> = line
-            .structures
-            .iter()
-            .map(|s| {
-                let text = match &s.structure_type {
-                    Some(t) => format!("{}  ({t})", s.id),
-                    None => s.id.clone(),
-                };
-                crate::tick_list::Item::new(s.id.clone(), text)
+        let rows = model.object_rows(Kind::Structures);
+        let id = egui::Id::new("xsection-structures");
+        object_list::keep(ui, id);
+        let how = Choose {
+            current: d.structure.as_deref(),
+            note: CUT_NOTE,
+            ..Default::default()
+        };
+        let picked = egui::Frame::group(ui.style())
+            .show(ui, |ui| {
+                object_list::choose(ui, id, &rows, &d.search, how, 160.0)
             })
-            .collect();
-        let shown = crate::tick_list::filtered(&items, &d.search);
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("xsection-structures")
-                .max_height(160.0)
-                .auto_shrink([false, false])
-                .show_rows(ui, 18.0, shown.len(), |ui, rows| {
-                    for k in rows {
-                        let it = &items[shown[k]];
-                        let on = d.structure.as_deref() == Some(it.key.as_str());
-                        if ui.selectable_label(on, &it.label).clicked() {
-                            d.structure = Some(it.key.clone());
-                        }
-                    }
-                });
-        });
+            .inner;
+        if let Some(p) = picked {
+            d.structure = Some(p.key);
+        }
     }
     let ready = d.spec(views).is_some();
     ui.horizontal(|ui| {

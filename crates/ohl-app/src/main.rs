@@ -106,6 +106,7 @@ mod network_offline;
 mod network_window;
 mod next_steps;
 mod notices;
+mod object_list;
 mod octree;
 mod offline_copy;
 mod offline_neighbours;

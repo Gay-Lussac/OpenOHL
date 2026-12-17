@@ -13,12 +13,13 @@
 //! on an alignment ticked unless unticked, one on none unticked unless
 //! ticked. Shared by the Magnetic and the Electric field windows.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use eframe::egui;
 
 use crate::field_common::Spans;
+use crate::object_list::{self, Division, Entry, Line, Rows, Shown, Ticked};
 
 /// A span by its first and last structure.
 type SpanIds = (String, String);
@@ -45,6 +46,13 @@ pub(crate) struct Group {
 pub(crate) fn groups(line: &ohl_line::Line, spans: &[SpanIds]) -> Vec<Group> {
     let mut taken = vec![false; spans.len()];
     let mut out = Vec::new();
+    // The spans at each structure: an alignment looks at those of its run
+    // only (a country has thousands of others).
+    let mut at_structure: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (k, (a, b)) in spans.iter().enumerate() {
+        at_structure.entry(a.as_str()).or_default().push(k);
+        at_structure.entry(b.as_str()).or_default().push(k);
+    }
     for view in line.alignment_views() {
         let at: BTreeMap<&str, usize> = view
             .run()
@@ -52,11 +60,17 @@ pub(crate) fn groups(line: &ohl_line::Line, spans: &[SpanIds]) -> Vec<Group> {
             .map(|(k, s)| (s.as_str(), k))
             .collect();
         let last = at.len().saturating_sub(1);
-        let mut on: Vec<(usize, usize)> = spans
-            .iter()
-            .enumerate()
-            .filter(|(k, _)| !taken[*k])
-            .filter_map(|(k, (a, b))| {
+        let near: BTreeSet<usize> = at
+            .keys()
+            .filter_map(|s| at_structure.get(s))
+            .flatten()
+            .copied()
+            .collect();
+        let mut on: Vec<(usize, usize)> = near
+            .into_iter()
+            .filter(|&k| !taken[k])
+            .filter_map(|k| {
+                let (a, b) = &spans[k];
                 let place = match (at.get(a.as_str()), at.get(b.as_str())) {
                     (Some(&i), Some(&j)) if view.consecutive(a, b) => i.min(j),
                     // Out of the run's end to a structure off the run.
@@ -193,8 +207,11 @@ pub(crate) struct SpanPick {
     pub volume: BTreeSet<SpanIds>,
     /// The spans with isolines from above.
     pub above: BTreeSet<SpanIds>,
-    /// The groups, by line version and route worked on.
-    cache: Option<(u64, std::collections::BTreeSet<String>, Arc<Vec<Group>>)>,
+    /// The groups and the table's rows, by line version and routes worked
+    /// on.
+    cache: Option<Cached>,
+    /// The ticks counted for the table's rows.
+    counted: Option<Arc<Counted>>,
     /// A press on a tick dragged across rows: its column and the state it
     /// gives every row it passes (decision: "you drag the mouse across while
     /// holding the click to flip the choices").
@@ -207,29 +224,184 @@ pub(crate) struct SpanPick {
     at: f64,
 }
 
+/// What is made once per version of the line and of the routes worked on.
+#[derive(Debug, Clone)]
+struct Cached {
+    version: u64,
+    routes: BTreeSet<String>,
+    /// The spans listed and run ([`SpanPick::groups`]).
+    groups: Arc<Vec<Group>>,
+    /// The table's rows.
+    listed: Arc<Listed>,
+}
+
+/// The table's rows: the spans of the routes worked on by alignment, the
+/// others under *Other routes*.
+#[derive(Debug)]
+pub(crate) struct Listed {
+    pub rows: Rows,
+    /// Per row: the span, whether it is on an alignment, its length, m.
+    spans: Vec<(usize, bool, f64)>,
+}
+
+/// The ticks counted ([`Ticked`]) while `off`, `on` and the rows are the
+/// same.
+#[derive(Debug)]
+struct Counted {
+    listed: Arc<Listed>,
+    off: BTreeSet<SpanIds>,
+    on: BTreeSet<SpanIds>,
+    ticks: Ticked,
+}
+
+/// A span as the table names it.
+pub(crate) fn span_name(ids: &SpanIds) -> String {
+    format!("{}–{}", ids.0, ids.1)
+}
+
+impl Listed {
+    /// Of the `groups` listed and run, and of `all` those of the whole line.
+    fn of(model: &crate::model::Model, spans: &Spans, groups: &[Group], all: &[Group]) -> Self {
+        let on = model.routes_of();
+        let worked = model.working_on();
+        let mut entries = Vec::with_capacity(spans.len());
+        let mut heads = Vec::new();
+        let mut of: HashMap<String, (usize, bool)> = HashMap::with_capacity(spans.len());
+        let mut add = |k: usize, aligned: bool, entries: &mut Vec<Entry>| {
+            let (a, b) = &spans[k];
+            let name = span_name(&spans[k]);
+            let routes = object_list::span_routes(&on, worked, a, b);
+            if of.insert(name.clone(), (k, aligned)).is_none() {
+                entries.push(Entry::new(&name, &name, Some(&routes)));
+            }
+        };
+        for g in groups {
+            heads.push((
+                entries.len(),
+                match &g.alignment {
+                    Some(a) => format!("Alignment {a}"),
+                    None => "Other spans: other lines, connections, off the alignments \
+                             (unticked unless ticked)"
+                        .to_owned(),
+                },
+            ));
+            for &k in &g.spans {
+                add(k, g.alignment.is_some(), &mut entries);
+            }
+        }
+        if worked.is_some() {
+            for g in all {
+                for &k in &g.spans {
+                    add(k, g.alignment.is_some(), &mut entries);
+                }
+            }
+        }
+        let rows = model.divided(entries, Division::Own).with_heads(heads);
+        let places: HashMap<&str, [f64; 3]> = model
+            .line
+            .structures
+            .iter()
+            .map(|s| (s.id.as_str(), s.position))
+            .collect();
+        let spans = rows
+            .iter()
+            .map(|r| {
+                let (k, aligned) = of[&r.key];
+                let at = |id: &String| places.get(id.as_str());
+                let length = match (at(&spans[k].0), at(&spans[k].1)) {
+                    (Some(a), Some(b)) => (b[0] - a[0]).hypot(b[1] - a[1]),
+                    _ => 0.0,
+                };
+                (k, aligned, length)
+            })
+            .collect();
+        Self { rows, spans }
+    }
+
+    /// The span named `name` ([`span_name`]).
+    pub fn span(&self, name: &str) -> Option<usize> {
+        let r = self.rows.iter().position(|r| r.key == name)?;
+        Some(self.spans[r].0)
+    }
+
+    /// The span of line `n` as shown and whether it is on an alignment
+    /// (none: no row).
+    fn at(&self, shown: &Shown, n: usize) -> Option<(usize, bool)> {
+        match shown.lines.get(n)? {
+            Line::Row(r) => Some((self.spans[*r].0, self.spans[*r].1)),
+            _ => None,
+        }
+    }
+}
+
 impl SpanPick {
     /// The groups of the line's spans (listed once per version) — with a
     /// route worked on, its spans only (decided 2026-11-01: listed and run;
     /// the ticks of the others kept).
     pub fn groups(&mut self, model: &crate::model::Model, spans: &Spans) -> Arc<Vec<Group>> {
-        if let Some((v, r, g)) = &self.cache
-            && *v == model.line_version
-            && *r == model.work_routes
+        self.cached(model, spans).0
+    }
+
+    /// The table's rows, for a list of them elsewhere.
+    pub fn listed(&mut self, model: &crate::model::Model, spans: &Spans) -> Arc<Listed> {
+        self.cached(model, spans).1
+    }
+
+    /// The groups and the table's rows, made again when the line or the
+    /// routes worked on changed.
+    fn cached(
+        &mut self,
+        model: &crate::model::Model,
+        spans: &Spans,
+    ) -> (Arc<Vec<Group>>, Arc<Listed>) {
+        if let Some(c) = &self.cache
+            && c.version == model.line_version
+            && c.routes == model.work_routes
         {
-            return g.clone();
+            return (c.groups.clone(), c.listed.clone());
         }
-        let mut all = groups(&model.line, spans);
-        if let Some(on) = model.scope() {
-            for g in &mut all {
+        let all = groups(&model.line, spans);
+        let mut worked = all.clone();
+        if let Some(on) = model.scope_kept() {
+            for g in &mut worked {
                 g.spans.retain(|&k| {
                     on.structures.contains(&spans[k].0) && on.structures.contains(&spans[k].1)
                 });
             }
-            all.retain(|g| !g.spans.is_empty());
+            worked.retain(|g| !g.spans.is_empty());
         }
-        let g = Arc::new(all);
-        self.cache = Some((model.line_version, model.work_routes.clone(), g.clone()));
-        g
+        let listed = Arc::new(Listed::of(model, spans, &worked, &all));
+        let worked = Arc::new(worked);
+        self.cache = Some(Cached {
+            version: model.line_version,
+            routes: model.work_routes.clone(),
+            groups: worked.clone(),
+            listed: listed.clone(),
+        });
+        (worked, listed)
+    }
+
+    /// The ticks of the table's rows, counted again when one changed.
+    fn count(&mut self, listed: &Arc<Listed>, spans: &Spans) -> Arc<Counted> {
+        if let Some(c) = &self.counted
+            && Arc::ptr_eq(&c.listed, listed)
+            && c.off == self.off
+            && c.on == self.on
+        {
+            return c.clone();
+        }
+        let ticks = Ticked::by(&listed.rows, |r| {
+            let (k, aligned, _) = listed.spans[r];
+            self.ticked(&spans[k], aligned)
+        });
+        let c = Arc::new(Counted {
+            listed: listed.clone(),
+            off: self.off.clone(),
+            on: self.on.clone(),
+            ticks,
+        });
+        self.counted = Some(c.clone());
+        c
     }
 
     /// Whether span `ids` is ticked, `aligned`: on an alignment.
@@ -429,46 +601,54 @@ impl SpanPick {
         spans: &Spans,
         cols: Columns,
     ) {
-        let groups = self.groups(model, spans);
-        let (chosen, _) = self.chosen(model, spans);
-        let needle = self.filter.trim().to_lowercase();
-        let name = |k: usize| format!("{}–{}", spans[k].0, spans[k].1);
-        // The rows shown, in order: (span, on an alignment, its group).
-        let rows: Vec<(usize, bool)> = groups
-            .iter()
-            .flat_map(|g| g.spans.iter().map(move |&k| (k, g.alignment.is_some())))
-            .filter(|&(k, _)| needle.is_empty() || name(k).to_lowercase().contains(&needle))
-            .collect();
+        let (_, listed) = self.cached(model, spans);
+        let counted = self.count(&listed, spans);
+        let rows = &listed.rows;
+        let list = egui::Id::new((id, "span-table-list"));
+        object_list::keep(ui, list);
+        let shown = object_list::shown_kept(ui.ctx(), list, rows, &self.filter);
         ui.horizontal(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.filter)
                     .hint_text("filter: T2")
                     .desired_width(130.0),
             )
-            .on_hover_text("Only the spans whose name holds this");
+            .on_hover_text(if rows.has_others() {
+                "Only the spans whose name or route holds this: those of the routes worked on, \
+                 then the other routes'"
+            } else {
+                "Only the spans whose name or route holds this"
+            });
+            let others = if rows.has_others() {
+                " (of the routes worked on: under Other routes tick them in the table)"
+            } else {
+                ""
+            };
+            // The buttons: the spans shown of the routes worked on.
             let all = |this: &mut Self, v: Option<bool>| {
-                for &(k, aligned) in &rows {
+                for &r in &shown.found[..shown.found_worked] {
+                    let (k, aligned, _) = listed.spans[r];
                     let now = this.ticked(&spans[k], aligned);
                     this.set(&spans[k], aligned, v.unwrap_or(!now));
                 }
             };
             if ui
                 .small_button("All")
-                .on_hover_text("Tick the spans shown")
+                .on_hover_text(format!("Tick the spans shown{others}"))
                 .clicked()
             {
                 all(self, Some(true));
             }
             if ui
                 .small_button("None")
-                .on_hover_text("Untick the spans shown")
+                .on_hover_text(format!("Untick the spans shown{others}"))
                 .clicked()
             {
                 all(self, Some(false));
             }
             if ui
                 .small_button("Invert")
-                .on_hover_text("Flip the spans shown")
+                .on_hover_text(format!("Flip the spans shown{others}"))
                 .clicked()
             {
                 all(self, None);
@@ -476,7 +656,7 @@ impl SpanPick {
             ui.label(
                 egui::RichText::new(format!(
                     "{} of {} ticked — drag across the ticks to flip them; shift-click a range",
-                    chosen.len(),
+                    counted.ticks.worked,
                     spans.len()
                 ))
                 .small()
@@ -489,107 +669,110 @@ impl SpanPick {
         }
         let pressed = ui.input(|i| i.pointer.primary_pressed());
         let shift = ui.input(|i| i.modifiers.shift);
-        crate::check_help::list(
+        // The columns' widths: only the rows in view are laid out, so they
+        // are the same for all.
+        let name = rows.width().min(300.0) - 40.0;
+        let wide = [name, 60.0, 50.0];
+        let cell = |ui: &mut egui::Ui, width: f32, text: egui::RichText| {
+            let size = egui::vec2(width, ui.spacing().interact_size.y);
+            let left = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(size, left, |ui| {
+                ui.set_min_width(width);
+                ui.add(egui::Label::new(text).truncate());
+            });
+        };
+        let row_height = ui.spacing().interact_size.y;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            ui.add_space(8.0);
+            cell(ui, wide[0] + 8.0, egui::RichText::new("Span").strong());
+            cell(ui, wide[1], egui::RichText::new("Length").strong());
+            if cols.profile {
+                cell(ui, wide[2], egui::RichText::new("Profile").strong());
+            }
+            if cols.volume {
+                cell(ui, wide[2], egui::RichText::new("Volume").strong());
+            }
+            if cols.cuts {
+                ui.strong("2D cuts at");
+            }
+        });
+        crate::check_help::list_rows(
             ui,
             (id, "span-table"),
             260.0,
-            // At least its height (decision: "the selection … window for the
-            // spans is too small"; egui shrinks a list to 64 px otherwise).
             egui::ScrollArea::vertical()
                 .id_salt((id, "span-table-scroll"))
-                .min_scrolled_height(crate::check_help::list_height(
-                    ui.ctx(),
-                    (id, "span-table"),
-                    260.0,
-                )),
-            |ui| {
-                egui::Grid::new((id, "span-grid"))
-                    .num_columns(
-                        3 + usize::from(cols.profile)
-                            + usize::from(cols.cuts)
-                            + usize::from(cols.volume),
-                    )
-                    .striped(true)
-                    .spacing([12.0, 3.0])
-                    .show(ui, |ui| {
-                        ui.label("");
-                        ui.strong("Span");
-                        ui.strong("Length");
-                        if cols.profile {
-                            ui.strong("Profile");
+                .auto_shrink([false, true]),
+            row_height,
+            shown.lines.len(),
+            |ui, range| {
+                for n in range.start..range.end.min(shown.lines.len()) {
+                    let r = match shown.lines[n] {
+                        Line::Row(r) => r,
+                        line => {
+                            let size = egui::vec2(ui.available_width(), row_height);
+                            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                            object_list::other_line(
+                                ui,
+                                list,
+                                rows,
+                                &shown,
+                                line,
+                                rect,
+                                Some(&counted.ticks),
+                                crate::check_ui::NOT_RUN,
+                            );
+                            continue;
                         }
-                        if cols.cuts {
-                            ui.strong("2D cuts at");
+                    };
+                    let (k, aligned, len) = listed.spans[r];
+                    let ids = &spans[k];
+                    let top = ui.cursor().min;
+                    if n % 2 == 1 {
+                        let size = egui::vec2(ui.available_width(), row_height);
+                        ui.painter().rect_filled(
+                            egui::Rect::from_min_size(top, size),
+                            0.0,
+                            ui.visuals().faint_bg_color,
+                        );
+                    }
+                    let indent = object_list::indent(rows, r, shown.searching);
+                    let size = egui::vec2(ui.available_width(), row_height);
+                    let left = egui::Layout::left_to_right(egui::Align::Center);
+                    ui.allocate_ui_with_layout(size, left, |ui| {
+                        ui.set_min_height(row_height);
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        let ticks = (&*listed, &*shown);
+                        self.tick_cell(ui, Col::Span, ticks, n, spans, (pressed, shift), true);
+                        let on = self.ticked(ids, aligned);
+                        let text = |t: String| {
+                            if on {
+                                egui::RichText::new(t)
+                            } else {
+                                egui::RichText::new(t).weak()
+                            }
+                        };
+                        ui.add_space(indent);
+                        cell(
+                            ui,
+                            wide[0] - indent,
+                            text(object_list::row_words(rows, r, shown.searching)),
+                        );
+                        cell(ui, wide[1], text(format!("{len:.0} m")));
+                        if cols.profile {
+                            let yes = if on { "yes" } else { "" };
+                            cell(ui, wide[2], text(yes.to_owned()));
                         }
                         if cols.volume {
-                            ui.strong("Volume");
+                            self.tick_cell(ui, Col::Volume, ticks, n, spans, (pressed, shift), on);
+                            ui.add_space(wide[2] - 28.0);
                         }
-                        ui.end_row();
-                        let mut group: Option<Option<String>> = None;
-                        for row in 0..rows.len() {
-                            let (k, aligned) = rows[row];
-                            let alignment = groups
-                                .iter()
-                                .find(|g| g.spans.contains(&k))
-                                .and_then(|g| g.alignment.clone());
-                            if group.as_ref() != Some(&alignment) {
-                                ui.label("");
-                                ui.label(
-                                    egui::RichText::new(match &alignment {
-                                        Some(a) => format!("Alignment {a}"),
-                                        None => "Other spans: other lines, connections, off the alignments (unticked unless ticked)".into(),
-                                    })
-                                    .small()
-                                    .strong(),
-                                );
-                                ui.end_row();
-                                group = Some(alignment);
-                            }
-                            let ids = spans[k].clone();
-                            self.tick_cell(
-                                ui,
-                                Col::Span,
-                                &rows,
-                                row,
-                                spans,
-                                (pressed, shift),
-                                true,
-                            );
-                            let on = self.ticked(&ids, aligned);
-                            let text = |t: String| {
-                                if on {
-                                    egui::RichText::new(t)
-                                } else {
-                                    egui::RichText::new(t).weak()
-                                }
-                            };
-                            ui.label(text(name(k)));
-                            let len = span_length(model, &ids);
-                            ui.label(text(format!("{len:.0} m")));
-                            if cols.profile {
-                                ui.label(text(if on { "yes".into() } else { String::new() }));
-                            }
-                            if cols.cuts {
-                                ui.horizontal(|ui| {
-                                    ui.add_enabled_ui(on, |ui| {
-                                        self.cuts_cell(ui, &ids, len);
-                                    });
-                                });
-                            }
-                            if cols.volume {
-                                self.tick_cell(
-                                    ui,
-                                    Col::Volume,
-                                    &rows,
-                                    row,
-                                    spans,
-                                    (pressed, shift),
-                                    on,
-                                );
-                            }
-                            ui.end_row();
+                        if cols.cuts {
+                            ui.add_enabled_ui(on, |ui| self.cuts_cell(ui, ids, len));
                         }
                     });
+                }
             },
         );
     }
@@ -652,7 +835,8 @@ impl SpanPick {
         }
     }
 
-    /// A tick of column `col` in row `row` of `rows`: a press flips it and
+    /// A tick of column `col` in line `line` of `listed` as shown (a row):
+    /// a press flips it and
     /// starts a drag that gives every row passed the same state (with
     /// shift: the range from the row pressed before); `enabled` false:
     /// drawn faint, not changed. `(pressed, shift)`: the pointer's button
@@ -662,13 +846,15 @@ impl SpanPick {
         &mut self,
         ui: &mut egui::Ui,
         col: Col,
-        rows: &[(usize, bool)],
-        row: usize,
+        (listed, shown): (&Listed, &Shown),
+        line: usize,
         spans: &Spans,
         (pressed, shift): (bool, bool),
         enabled: bool,
     ) {
-        let (k, aligned) = rows[row];
+        let Some((k, aligned)) = listed.at(shown, line) else {
+            return;
+        };
         let ids = &spans[k];
         let value = self.get_col(col, ids, aligned);
         let (rect, resp) =
@@ -691,15 +877,16 @@ impl SpanPick {
                 let v = !value;
                 match self.anchor {
                     Some(a) if shift => {
-                        let (lo, hi) = (a.min(row), a.max(row).min(rows.len() - 1));
-                        for &(j, al) in &rows[lo..=hi] {
-                            self.set_col(col, &spans[j], al, v);
+                        for n in a.min(line)..=a.max(line) {
+                            if let Some((j, al)) = listed.at(shown, n) {
+                                self.set_col(col, &spans[j], al, v);
+                            }
                         }
                     }
                     _ => self.set_col(col, ids, aligned, v),
                 }
                 self.drag = Some((col, v));
-                self.anchor = Some(row);
+                self.anchor = Some(line);
             } else if let Some((c, v)) = self.drag
                 && c == col
                 && value != v

@@ -19,6 +19,7 @@
 //! as georeferenced DXF (+ `.prj`), IFC4 and KML/KMZ
 //! ([`ohl_io::safety_volume`]).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use eframe::egui;
@@ -36,6 +37,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::object_list::{self, Division, Entry, Rows};
 
 /// The window's own page of the user guide (decided 2026-11-12: every
 /// check window built like the vertical clearances, "and the safety
@@ -136,8 +138,6 @@ impl Scope {
     }
 }
 
-/// [`scope_items`] of `model`'s line kept to the route worked on (decided
-/// 2026-11-01): the systems, circuits and spans with a section on it.
 /// The swing bands' levels a saved run was made with: its
 /// `band_spacing` (Pa, since 2026-11-16), else its `band_levels` (a count
 /// a side, 2026-11-16: [`ohl_clearance::positions::BandLevels::from_count`]);
@@ -155,32 +155,41 @@ pub fn band_levels(v: &Value) -> ohl_clearance::positions::BandLevels {
     }
 }
 
-pub fn scope_items_on(model: &Model, scope: Scope) -> Vec<crate::tick_list::Item> {
-    let items = scope_items(&model.line, scope);
-    let Some(on) = model.scope() else {
-        return items;
-    };
-    let line = &model.line;
-    let sections: Vec<&ohl_line::Section> = line
-        .sections
-        .iter()
-        .filter(|s| on.sections.contains(&s.id))
-        .collect();
-    let map = ohl_clearance::safety_volume::system_map(line);
-    items
-        .into_iter()
-        .filter(|x| match scope {
-            Scope::Systems => sections.iter().any(|s| match map.get(&s.id) {
-                Some(m) => m.id == x.key,
-                None => x.key == NO_SYSTEM,
-            }),
-            Scope::Circuits => sections.iter().any(|s| s.circuit_name == x.key),
-            Scope::Spans => x
-                .key
-                .rsplit_once(':')
-                .is_some_and(|(sec, _)| on.sections.contains(sec)),
-        })
-        .collect()
+/// The rows of the scope's list ([`scope_items`]), those with a section on
+/// a route worked on first (a run keeps to them; decided 2026-11-01).
+pub fn scope_rows(ctx: &egui::Context, model: &Model, scope: Scope) -> std::sync::Arc<Rows> {
+    let id = egui::Id::new(("safety-volume-rows", scope.as_str()));
+    object_list::kept_for(ctx, id, model, &(), || {
+        let line = &model.line;
+        let on = model.routes_of();
+        let map = ohl_clearance::safety_volume::system_map(line);
+        // The routes of each key's sections.
+        let mut of: BTreeMap<String, BTreeSet<&String>> = BTreeMap::new();
+        for s in &line.sections {
+            let key = match scope {
+                Scope::Systems => map.get(&s.id).map_or(NO_SYSTEM, |m| m.id.as_str()),
+                Scope::Circuits => s.circuit_name.as_str(),
+                Scope::Spans => s.id.as_str(),
+            };
+            of.entry(key.to_owned())
+                .or_default()
+                .extend(on.sections.get(&s.id).into_iter().flatten());
+        }
+        let entries = scope_items(line, scope)
+            .into_iter()
+            .map(|x| {
+                let key = match scope {
+                    Scope::Spans => x.key.rsplit_once(':').map_or("", |k| k.0),
+                    _ => x.key.as_str(),
+                };
+                let routes = of
+                    .get(key)
+                    .map(|r| r.iter().map(|r| (*r).clone()).collect());
+                Entry::new(&x.key, &x.label, routes.as_ref())
+            })
+            .collect();
+        model.divided(entries, Division::Routes)
+    })
 }
 
 /// The rows of the scope's list on `line`: (key, label). Systems: name
@@ -1165,16 +1174,14 @@ impl SafetyVolumeWindow {
                 // The volumes of what is ticked, in each case ticked.
                 let plan = {
                     let s = &self.settings;
-                    let items = scope_items_on(model, s.scope);
+                    let rows = scope_rows(ui.ctx(), model, s.scope);
                     let chosen = match s.scope {
                         Scope::Systems => &s.systems,
                         Scope::Circuits => &s.circuits,
                         Scope::Spans => &s.spans,
                     };
-                    let n = items
-                        .iter()
-                        .filter(|x| crate::tick_list::ticked(chosen, &x.key))
-                        .count();
+                    let id = ("safety-volume-scope", s.scope.as_str());
+                    let (n, _) = crate::tick_list::counts(ui.ctx(), id, &rows, chosen);
                     let one = match s.scope {
                         Scope::Systems => "system",
                         Scope::Circuits => "circuit",
@@ -1547,27 +1554,19 @@ impl SafetyVolumeWindow {
                             }
                         }
                     });
-                    let all = scope_items(&model.line, s.scope);
-                    let items = scope_items_on(model, s.scope);
+                    let rows = scope_rows(ui.ctx(), model, s.scope);
                     let chosen = match s.scope {
                         Scope::Systems => &mut s.systems,
                         Scope::Circuits => &mut s.circuits,
                         Scope::Spans => &mut s.spans,
                     };
-                    let before = chosen.clone();
-                    if crate::tick_list::tick_list(
-                        ui,
-                        ("safety-volume-scope", s.scope.as_str()),
-                        &items,
-                        chosen,
-                        130.0,
-                    ) {
-                        // Ticked outside the route worked on: kept.
-                        let keys = |v: &[crate::tick_list::Item]| -> Vec<String> {
-                            v.iter().map(|x| x.key.clone()).collect()
-                        };
-                        check_ui::keep_hidden(&before, chosen, &keys(&all), &keys(&items));
-                    }
+                    let how = crate::tick_list::How {
+                        reach: crate::tick_list::Reach::Worked,
+                        note: check_ui::NOT_RUN,
+                        ..Default::default()
+                    };
+                    let id = ("safety-volume-scope", s.scope.as_str());
+                    crate::tick_list::object_ticks(ui, id, &rows, how, chosen, 130.0);
                     if let Some(p) = s.scope_problem() {
                         ui.colored_label(
                             ui.visuals().warn_fg_color,

@@ -120,12 +120,54 @@ route main: its rows only — 2 rows of other routes left out").
 |---|---|
 | ![The Structures table with every structure T1–T7](../images/user-guide/working-on-table-before.png) | ![The Structures table with T1–T5 only (T3, the junction, on both routes) and the orange note: Working on route main: its rows only — 2 rows of other routes left out](../images/user-guide/working-on-table-after.png) |
 
+**Every list you choose from** — pylons, spans, sections, circuits,
+alignments, routes — shows the objects of the routes worked on **first**
+([below](#lists-you-choose-from)).
+
 The **check windows'** scope menus (circuits, routes and alignments,
 sections; the safety volumes' systems, circuits and spans; the fields'
-spans and systems) offer what is on the routes worked on; the line under
+spans) run what is on the routes worked on; the line under
 them says so ("kept to route main (Versions › Working on…: 2 of 3 sections;
 what is ticked outside it is kept, not run)"). What you ticked outside
 them is kept and comes back with **All**.
+
+### Lists you choose from
+
+*Built 2026-12-17, in active development (not approved yet).*
+
+**Decision (2026-12-17):** "also the go to tool and all tools that have a
+pylon list should show the working on line and have a "hidden" list under
+that can be opened where the rest of the routes are the search can still
+find them but i want the worked on routes to appear first".
+
+| What you see | What it means |
+|---|---|
+| the first rows | the objects of the routes worked on, in the line's order; with several routes ticked, a small heading per route. A pylon shared with another route is here when one of its routes is worked on. |
+| **Other routes (11 900)** | the rest of the line, closed at first. A click opens it, then each route inside. It is closed again when you open the window the next time. |
+| **Other routes (11 900, 3 ticked)** | in a list of ticks: how many are ticked inside. |
+| **Other routes (11 900, 3 ticked) — not run** | the window keeps to the routes worked on: ticks in there are kept, not run, until you work on that route too. |
+| while you type in the search | the hits on the routes worked on first, then those elsewhere under an open **Other routes**, each with its route's name. |
+
+With every route worked on (or none chosen) the lists are whole, without
+**Other routes**.
+
+What choosing an object of another route does is the window's own matter, as
+before: Go to structure goes there (its wires are drawn from their stringing
+data, not calculated); an edit of it asks to [work on that route
+too](#the-window). Where a window calculates nothing for it, the row says so
+when you point at it.
+
+**All**, **None**, **Invert** and *n of m ticked* mean what they did. In a
+check's scope they are about the routes worked on; in a list that is about the
+whole line (**Applies to** of a load case, the structures of Structure loads)
+about every row, also those under **Other routes**.
+
+The lists: Go to structure, Cross-section, Place by station, the alignment
+point's pylon, the tables' cells with a pylon, alignment or route, the checks'
+scopes, the rules' circuits, the fields' spans, Safety volumes, Structure
+loads, Applies to, and the drop-downs of routes and alignments in the profile,
+the drawings, the plans, the bill of parts, route parameters and the library.
+The branch pages are as they were.
 
 ## The views
 

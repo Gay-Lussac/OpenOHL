@@ -1167,7 +1167,7 @@ pub(super) fn run_command(
         Command::GoTo => {
             r.goto = match &r.selection {
                 Selection::Structure(id) => Some(id.clone()),
-                _ => r.model.line.structures.first().map(|s| s.id.clone()),
+                _ => super::windows::first_listed(r),
             };
         }
         Command::Inventory => {

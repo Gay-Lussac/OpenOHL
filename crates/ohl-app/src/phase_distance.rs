@@ -2483,6 +2483,7 @@ impl PhaseDistanceWindow {
             );
         });
         if check_ui::ScopePicker::new(self.kind.page(), &model.line)
+            .lists_of(model, "")
             .wires(&mut self.scope, false)
             .ui(ui)
         {

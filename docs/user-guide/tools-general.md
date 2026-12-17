@@ -380,12 +380,15 @@ It changes nothing.
 
 1. Press **G** (or hold the tool, slot 4 of the default hotbar, and
    click in the 3D view; or Edit › Go to structure…). The window opens
-   on the structure clicked or selected, else on the line's first one,
+   on the structure clicked or selected, else on the first one listed,
    the keyboard in its search field.
 2. Type the structure's number (*T112*, or part of it: *112*), its type
    (*DA 40*) or, in a project of several routes, its route: the list keeps
    what matches, the structure whose number is what you typed first, and
    the first match is chosen. Or choose the structure in the list.
+   With routes chosen in [Versions › Working on…](working-on.md#lists-you-choose-from)
+   their pylons come first, the rest under **Other routes**, closed until
+   you open it; the search finds both.
 3. **Go** (Enter): it is selected, the 3D camera comes within 150 m of
    it and the plan is centred on it. **Cancel** (Escape) closes the
    window.
@@ -395,11 +398,20 @@ option where we can enter a pylon number in addition to the current list
 in case projects get too big" — a search field above the list, filtering
 it as you type.
 
+**Decision (2026-12-17):** "the go to tool and all tools that have a pylon
+list should show the working on line and have a "hidden" list under that can
+be opened where the rest of the routes are the search can still find them but
+i want the worked on routes to appear first" — built, in active development
+(not approved yet).
+
+![Go to structure with two of five routes worked on (invented): the list scrolled down past the pylons of Route north to Other routes (12), opened: Route south open with its five pylons, Route branch and Route valley closed](../images/tools/tool-goto-other-routes.png)
+
 | Control | Default | Allowed | What it does |
 |---|---|---|---|
 | **User guide ↗** | — | — | This section. |
-| **search** (*search: number, type or route*) | empty: every structure listed | any text | Keeps in the list the structures whose number, type or route (with several routes) contains it, upper or lower case alike; the first match is chosen. *n structure(s) match* below it; *No structure matches "…"* in red when none does — **Go** and Enter are then greyed out. |
-| the structure list (each with its type; with several routes, its routes) | the structure clicked or selected, else the line's first (with a search: its first match) | the structures matching the search | The structure to go to. |
+| **search** (*search: number, type or route*) | empty: every structure listed | any text | Keeps in the list the structures whose number, type or route (with several routes) contains it, upper or lower case alike; the first match is chosen. *n structure(s) match* below it, with routes chosen also how many of them are *on the routes worked on*; *No structure matches "…"* in red when none does — **Go** and Enter are then greyed out. |
+| the structure list (each with its type; with several routes, its routes) | the structure clicked or selected, else the first listed (with a search: the one whose number you typed, else its first match) | the structures matching the search | The structure to go to; a double-click goes there at once. |
+| **Other routes (n)** (with routes chosen) | closed; open while you search | open, closed; each route inside too | The pylons of the routes not worked on. Go to goes there all the same; their wires are not calculated. |
 | **Go** (Enter) | — | — | Selects it; the 3D camera comes within 150 m of it, the plan is centred on it. Nothing in the line changes. |
 | **Cancel** (Escape) | — | — | Closes the window. |
 

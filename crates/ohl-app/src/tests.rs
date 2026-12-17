@@ -85,6 +85,7 @@ mod ui_review;
 mod versions_menu;
 mod window;
 mod wire_models;
+mod worked_lists;
 mod worked_part;
 mod working_on;
 mod working_on_window;

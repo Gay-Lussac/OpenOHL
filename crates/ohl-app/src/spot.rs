@@ -111,7 +111,7 @@ struct Inputs {
 pub struct SpotWindow {
     /// Shown.
     pub open: bool,
-    route: String,
+    pub(crate) route: String,
     cable: String,
     /// Design tension, kN ([`TENSION_RANGE`]).
     pub(crate) tension_kn: f64,
@@ -182,12 +182,17 @@ impl Default for SpotWindow {
 }
 
 impl SpotWindow {
-    /// Opens the window with the model's first route and cable.
+    /// Opens the window with the model's first route (the first listed: of
+    /// the routes worked on) and cable.
     pub fn open(&mut self, model: &Model) {
         self.open = true;
-        let routes = model.line.alignment_views();
-        if !routes.iter().any(|r| r.id == self.route) {
-            self.route = routes.first().map(|r| r.id.clone()).unwrap_or_default();
+        let routes = model.object_rows(crate::object_list::Kind::Alignments);
+        if routes.find(&self.route).is_none() {
+            self.route = routes
+                .iter()
+                .next()
+                .map(|r| r.key.clone())
+                .unwrap_or_default();
         }
         if self.cable.is_empty() {
             self.cable = model
@@ -726,13 +731,17 @@ impl SpotWindow {
             .spacing(help::GRID_SPACING)
             .show(ui, |ui| {
                 ui.label("Route");
-                egui::ComboBox::from_id_salt("spot-route")
-                    .selected_text(&self.route)
-                    .show_ui(ui, |ui| {
-                        for r in model.alignment_views().iter() {
-                            ui.selectable_value(&mut self.route, r.id.clone(), &r.id);
-                        }
-                    });
+                let rows = model.object_rows(crate::object_list::Kind::Alignments);
+                let how = crate::object_list::Choose {
+                    current: Some(&self.route),
+                    ..Default::default()
+                };
+                let text = self.route.clone();
+                if let (Some(r), _) =
+                    crate::object_list::combo(ui, "spot-route", &rows, text, None, how)
+                {
+                    self.route = r;
+                }
                 ui.end_row();
                 ui.label("Wire type");
                 egui::ComboBox::from_id_salt("spot-cable")

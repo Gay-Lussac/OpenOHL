@@ -2605,6 +2605,8 @@ impl eframe::App for App {
         if let State::Ready(r) = &mut self.state {
             free_mouse_for_new_window(&ctx, r);
         }
+        // A list whose window is gone opens with Other routes closed.
+        crate::object_list::close_gone(&ctx);
     }
 }
 

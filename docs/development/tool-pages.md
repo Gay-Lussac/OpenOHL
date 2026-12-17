@@ -29,6 +29,15 @@ not approved yet.
    - a section's explanation goes behind a (?) at its title
      (`tool_window::heading`), not as small grey lines under it; a field
      keeps its label, its value and at most one short line.
+   - **a pylon, span, section, circuit, alignment or route chosen from the
+     line** goes through the shared lists (`object_list::choose`, a box;
+     `object_list::combo`, a drop-down with a search; `tick_list::object_ticks`,
+     ticks), never a `ComboBox` of its own: the routes worked on come
+     first, the rest folded under *Other routes* (decided 2026-12-17,
+     [the lists](../user-guide/working-on.md#lists-you-choose-from)). The rows come from
+     `Model::object_rows` or `object_list::kept_for`, made once per version
+     of the line and of the routes; where the window does nothing for an
+     object of another route, it says so (`Choose::note`, `How::note`).
    - **Always visible**: every warning and refusal, what is not on the
      safe side, what blocks the action, and what a deletion takes with it.
 4. **One button row at the bottom** (`tool_window::buttons`), after a

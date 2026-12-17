@@ -273,19 +273,13 @@ impl ClippingOffsetsWindow {
         model: &Model,
         sections: &Result<Vec<String>, String>,
     ) {
+        use crate::object_list::{self, Choose, Kind};
         let line = &model.line;
         let label = |id: &str| {
             line.sections
                 .iter()
                 .find(|s| s.id == id)
-                .map_or(id.to_owned(), |s| {
-                    let ends = |k: usize| s.points.get(k).map_or("", |p| p.structure.as_str());
-                    format!(
-                        "{id} ({} to {})",
-                        ends(0),
-                        ends(s.points.len().saturating_sub(1))
-                    )
-                })
+                .map_or(id.to_owned(), object_list::section_ends)
         };
         ui.horizontal(|ui| {
             ohl_ui::tool_window::label(
@@ -293,20 +287,17 @@ impl ClippingOffsetsWindow {
                 "First section",
                 "The section the pull begins with (at its first structure)",
             );
-            egui::ComboBox::from_id_salt((WINDOW, "first"))
-                .selected_text(label(&self.first))
-                .height(help::LIST_HEIGHT)
-                .show_ui(ui, |ui| {
-                    for s in &line.sections {
-                        if ui
-                            .selectable_label(s.id == self.first, label(&s.id))
-                            .clicked()
-                        {
-                            self.first = s.id.clone();
-                            self.last.clear();
-                        }
-                    }
-                });
+            let rows = model.object_rows(Kind::SectionEnds);
+            let how = Choose {
+                current: Some(&self.first),
+                ..Default::default()
+            };
+            let text = label(&self.first);
+            if let (Some(s), _) = object_list::combo(ui, (WINDOW, "first"), &rows, text, None, how)
+            {
+                self.first = s;
+                self.last.clear();
+            }
         });
         let ahead = self
             .ahead

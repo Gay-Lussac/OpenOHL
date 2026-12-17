@@ -25,54 +25,16 @@ pub(super) fn goto_key(ctx: &egui::Context, r: &mut Ready) {
             Selection::Structure(id) => Some(id.clone()),
             _ => None,
         };
-        r.goto = current.or_else(|| r.model.line.structures.first().map(|s| s.id.clone()));
+        r.goto = current.or_else(|| first_listed(r));
         r.goto_search.clear();
     }
 }
 
-/// The structures the Go to window lists for `search` (decided
-/// 2026-12-11): each structure (`id`, its type) whose number, type or one
-/// of its `routes` contains the search, case-insensitive (all when it is
-/// empty), in the line's order — the one whose number is the search first.
-/// Each as `(id, label)`: the number, its type, and with `show_routes` its
-/// routes.
-pub(crate) fn goto_matches<'a>(
-    structures: impl Iterator<Item = (&'a str, Option<&'a str>)>,
-    routes: &std::collections::BTreeMap<String, Vec<String>>,
-    show_routes: bool,
-    search: &str,
-) -> Vec<(String, String)> {
-    let search = search.trim().to_lowercase();
-    let mut exact = Vec::new();
-    let mut out = Vec::new();
-    for (id, kind) in structures {
-        let on: &[String] = routes.get(id).map_or(&[], Vec::as_slice);
-        let hit = search.is_empty()
-            || id.to_lowercase().contains(&search)
-            || kind.is_some_and(|t| t.to_lowercase().contains(&search))
-            || (show_routes && on.iter().any(|x| x.to_lowercase().contains(&search)));
-        if !hit {
-            continue;
-        }
-        let mut label = match kind {
-            Some(t) => format!("{id}  ({t})"),
-            None => id.to_owned(),
-        };
-        if show_routes && !on.is_empty() {
-            label.push_str(&format!(
-                "  · {} {}",
-                if on.len() == 1 { "route" } else { "routes" },
-                on.join(", ")
-            ));
-        }
-        if !search.is_empty() && id.to_lowercase() == search {
-            exact.push((id.to_owned(), label));
-        } else {
-            out.push((id.to_owned(), label));
-        }
-    }
-    exact.extend(out);
-    exact
+/// The structure Go to opens on with none selected: the first it lists
+/// (of the routes worked on).
+pub(super) fn first_listed(r: &Ready) -> Option<String> {
+    let rows = r.model.object_rows(crate::object_list::Kind::Structures);
+    rows.iter().next().map(|x| x.key.clone())
 }
 
 /// When a tool window opens (Go to, Move, a deletion's confirmation): it
@@ -263,7 +225,7 @@ pub(super) fn cut_window(ctx: &egui::Context, r: &mut Ready) {
     let views = r.model.alignment_views();
     let mut out = crate::xsection::DialogOut::None;
     tool_window(r, "xsection", "Cross-section").show(ctx, |ui| {
-        out = crate::xsection::dialog_ui(ui, &mut d, &r.model.line, &views);
+        out = crate::xsection::dialog_ui(ui, &mut d, &r.model, &views);
     });
     if out == crate::xsection::DialogOut::None && !ctx.text_edit_focused() {
         if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
@@ -284,37 +246,33 @@ pub(super) fn cut_window(ctx: &egui::Context, r: &mut Ready) {
 
 /// The Go to window: a search (a structure's number, type or route; the
 /// keyboard is in it when the window opens), the list of what matches,
-/// Enter goes to the structure chosen (the first match), Escape closes.
+/// those of the routes worked on first ([`crate::object_list`]); Enter
+/// goes to the structure chosen (the one whose number is typed, else the
+/// first match), Escape closes.
 pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
+    use crate::object_list;
     let Some(mut chosen) = r.goto.clone() else {
         return;
     };
     let mut search = std::mem::take(&mut r.goto_search);
     let mut go = false;
     let mut close = false;
-    let routes = r.model.routes_of();
+    let rows = r.model.object_rows(object_list::Kind::Structures);
     let show_routes = r.model.line.routes.len() > 1;
-    let matches = |search: &str| {
-        goto_matches(
-            r.model
-                .line
-                .structures
-                .iter()
-                .map(|s| (s.id.as_str(), s.structure_type.as_deref())),
-            &routes.structures,
-            show_routes,
-            search,
-        )
-    };
-    let mut found = matches(&search);
+    let id = egui::Id::new(("goto-list", r.popup_serial));
+    let mut found = object_list::shown_kept(ctx, id, &rows, &search);
     tool_window(r, "goto", "Go to structure").show(ctx, |ui| {
+        ui.set_max_width(340.0);
+        object_list::keep(ui, id);
         crate::tool_ui::intro_of(
             ui,
             "Type a structure's number (or part of it), its type or its route, or choose it in \
              the list: the views turn to it and it is selected.",
-            "G opens this window too; Enter goes to the structure chosen (the first match). The \
-             list shows each structure with its type, and its routes when the project has \
-             several.",
+            "G opens this window too; Enter goes to the structure chosen (the one whose number \
+             you typed, else the first match), so does a double-click in the list. The routes \
+             worked on (Versions › Working on…) come first; the rest of the line is under Other \
+             routes, closed at first. The search finds both. The list shows each structure with \
+             its type, and its routes where they are not clear.",
             crate::tools::Tool::GoTo,
         );
         let field = ui.add(
@@ -324,7 +282,7 @@ pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
                 } else {
                     "search: number or type"
                 })
-                .desired_width(220.0),
+                .desired_width(f32::INFINITY),
         );
         // The keyboard is in the search while nothing else has it (the
         // window just opened).
@@ -332,37 +290,53 @@ pub(super) fn goto_window(ctx: &egui::Context, r: &mut Ready) {
             field.request_focus();
         }
         if field.changed() {
-            found = matches(&search);
-            if let Some((id, _)) = found.first() {
-                chosen = id.clone();
+            found = object_list::shown_kept(ctx, id, &rows, &search);
+            if let Some(k) = found.best {
+                chosen = rows.row(k).key.clone();
             }
         }
-        let none = !search.trim().is_empty() && found.is_empty();
+        let none = found.searching && found.found.is_empty();
         if none {
             crate::menu::error_label(ui, format!("No structure matches \"{}\"", search.trim()));
-        } else if !search.trim().is_empty() {
+        } else if found.searching {
+            let (n, on) = (found.found.len(), found.found_worked);
             ui.label(
-                egui::RichText::new(format!("{} structure(s) match", found.len()))
-                    .small()
-                    .weak(),
+                egui::RichText::new(if rows.has_others() {
+                    format!("{n} structure(s) match, {on} on the routes worked on")
+                } else {
+                    format!("{n} structure(s) match")
+                })
+                .small()
+                .weak(),
             );
         }
-        egui::ComboBox::from_id_salt("goto-structure")
-            .selected_text(&chosen)
-            .width(220.0)
-            .height(400.0)
-            .show_ui(ui, |ui| {
-                for (id, text) in &found {
-                    ui.selectable_value(&mut chosen, id.clone(), text);
-                }
+        let how = object_list::Choose {
+            current: Some(&chosen),
+            note: "Not on the routes worked on: Go to turns the views to it all the same; its \
+                   wires are drawn from their stringing data, not calculated (not at all with \
+                   Hide the other routes).",
+            ..Default::default()
+        };
+        let picked = object_list::choose(ui, id, &rows, &search, how, 260.0);
+        if let Some(p) = picked {
+            go |= p.double;
+            chosen = p.key;
+        }
+        if !none {
+            let side = rows.find(&chosen).map_or("", |x| x.side.as_str());
+            ui.label(if show_routes && !side.is_empty() {
+                format!("To {chosen}, {side}")
+            } else {
+                format!("To {chosen}")
             });
+        }
         match crate::tool_ui::buttons(ui, "Go", !none, None, crate::tool_ui::Keys::Both) {
             Some(crate::tool_ui::Pressed::Action) => go = true,
             Some(crate::tool_ui::Pressed::Cancel) => close = true,
             None => {}
         }
     });
-    let none = !search.trim().is_empty() && found.is_empty();
+    let none = found.searching && found.found.is_empty();
     go |= ctx.input(|i| i.key_pressed(egui::Key::Enter));
     go &= !none;
     close |= ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -739,7 +713,7 @@ pub(super) fn alignment_windows(ctx: &egui::Context, r: &mut Ready) {
     // (The line read where it is: not copied while the window is open.)
     let stored = r.model.stored_line().unwrap_or(&r.model.line);
     if let Some(c) = &mut r.route_choice
-        && let Some(action) = c.ui(ctx, stored)
+        && let Some(action) = c.ui(ctx, stored, &r.model)
     {
         use crate::alignment_tools::RouteChoiceAction;
         match action {

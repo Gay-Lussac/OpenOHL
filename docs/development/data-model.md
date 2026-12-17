@@ -5862,7 +5862,9 @@ for the branch worked on (an older build reads them) and are read where
 `Model::work_routes` (a set: never every route of the line — ticking them
 all empties it) and `Model::hide_other_routes`; `Model::scope` is what
 they hold (a structure, section or jumper with one of its routes worked
-on). None of these is in the project or sent to a server; the window's Apply
+on). The lists to choose from show those first (`object_list::Rows`, kept in
+`Model::object_rows` per version of the line and of the routes; display only,
+2026-12-17). None of these is in the project or sent to a server; the window's Apply
 writes the ticked routes into the project's `working_sets` besides
 ([above](#towers-shared-by-several-routes-2026-11-18)). The weather
 cases drawn are solved on a **part of the line** (`worked_part::WorkedPart`,

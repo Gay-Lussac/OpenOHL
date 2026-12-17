@@ -2868,6 +2868,47 @@ impl LoadsPage {
     }
 }
 
+/// The structures of a tick list and its rows.
+type StructurePart = (Vec<String>, crate::object_list::Rows);
+
+/// The structures `ids` on an alignment, and those on none, to list: made
+/// once for these and the routes worked on.
+fn structure_parts(
+    ctx: &egui::Context,
+    id: egui::Id,
+    ids: &[String],
+    aligned: &std::collections::BTreeSet<String>,
+    model: &Model,
+) -> std::sync::Arc<[StructurePart; 2]> {
+    use crate::object_list::{Division, Entry};
+    let key = (ids.to_vec(), aligned.clone());
+    crate::object_list::kept_for(ctx, id, model, &key, || {
+        let types: std::collections::HashMap<&str, &str> = model
+            .line
+            .structures
+            .iter()
+            .filter_map(|s| Some((s.id.as_str(), s.structure_type.as_deref()?)))
+            .collect();
+        let routes = model.routes_of();
+        let (on, off): (Vec<String>, Vec<String>) =
+            ids.iter().cloned().partition(|s| aligned.contains(s));
+        [on, off].map(|list| {
+            let entries = list
+                .iter()
+                .map(|s| {
+                    let label = match types.get(s.as_str()) {
+                        Some(t) => format!("{s} — {t}"),
+                        None => s.clone(),
+                    };
+                    Entry::new(s, label, routes.structures.get(s))
+                })
+                .collect();
+            let rows = model.divided(entries, Division::Routes);
+            (list, rows)
+        })
+    })
+}
+
 /// The tick lists of structures `ids`: those on an alignment, then those
 /// on none under their own heading, left out unless ticked (decided
 /// 2026-11-15); the ticks go into `choice` (one state per structure, the
@@ -2880,16 +2921,9 @@ fn structure_ticks(
     choice: &mut crate::loads_plan::Choice,
     model: &Model,
 ) {
-    let label = |s: &str| match model
-        .line
-        .structure(s)
-        .and_then(|x| x.structure_type.as_deref())
-    {
-        Some(t) => format!("{s} — {t}"),
-        None => s.to_owned(),
-    };
-    let (on, off): (Vec<&String>, Vec<&String>) = ids.iter().partition(|s| aligned.contains(*s));
-    for (part, list, on_alignment) in [(0, on, true), (1, off, false)] {
+    let parts = structure_parts(ui.ctx(), egui::Id::new(id), ids, aligned, model);
+    for (part, on_alignment) in [(0, true), (1, false)] {
+        let (list, rows) = &parts[part];
         if list.is_empty() {
             continue;
         }
@@ -2900,20 +2934,25 @@ fn structure_ticks(
                     .strong(),
             );
         }
-        let items: Vec<crate::tick_list::Item> = list
-            .iter()
-            .map(|s| crate::tick_list::Item::new(s.as_str(), label(s)))
-            .collect();
+        let named: std::collections::HashSet<&String> = if on_alignment {
+            choice.structures_off.iter().collect()
+        } else {
+            choice.structures_on.iter().collect()
+        };
         let mut chosen = Some(
             list.iter()
-                .filter(|s| choice.ticks(s, on_alignment))
-                .map(|s| (*s).clone())
+                .filter(|s| named.contains(s) != on_alignment)
+                .cloned()
                 .collect::<Vec<_>>(),
         );
-        if crate::tick_list::tick_list(ui, (id, part), &items, &mut chosen, 140.0) {
-            for s in &list {
-                choice.tick(s, on_alignment, crate::tick_list::ticked(&chosen, s));
-            }
+        drop(named);
+        let how = crate::tick_list::How::default();
+        if crate::tick_list::object_ticks(ui, (id, part), rows, how, &mut chosen, 140.0) {
+            let on: Option<std::collections::HashSet<String>> =
+                chosen.map(|c| c.into_iter().collect());
+            choice.tick_all(list, on_alignment, |s| {
+                on.as_ref().is_none_or(|on| on.contains(s))
+            });
         }
     }
 }

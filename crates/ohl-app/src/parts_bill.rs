@@ -390,21 +390,21 @@ impl PartsWindow {
                     }),
             };
             let before = self.route.clone();
-            egui::ComboBox::from_id_salt("parts-route")
-                .selected_text(name(&self.route))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.route, None, name(&None));
-                    for r in &model.line.routes {
-                        let v = Some(r.id.clone());
-                        let text = name(&v);
-                        ui.selectable_value(&mut self.route, v, text);
-                    }
-                })
-                .response
-                .on_hover_text(
-                    "A route's bill holds the structures on it; a structure on several routes \
+            let rows = model.object_rows(crate::object_list::Kind::Routes);
+            let how = crate::object_list::Choose {
+                current: Some(self.route.as_deref().unwrap_or("")),
+                first: &[("", "the whole line")],
+                ..Default::default()
+            };
+            let text = name(&self.route);
+            let (picked, r) = crate::object_list::combo(ui, "parts-route", &rows, text, None, how);
+            if let Some(id) = picked {
+                self.route = (!id.is_empty()).then_some(id);
+            }
+            r.on_hover_text(
+                "A route's bill holds the structures on it; a structure on several routes \
                      is in each route's bill, once in the line's",
-                );
+            );
             if self.route != before {
                 self.scope(model);
             }
