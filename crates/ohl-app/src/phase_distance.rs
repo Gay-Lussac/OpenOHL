@@ -1503,6 +1503,10 @@ impl PhaseDistanceWindow {
                         .iter()
                         .map(|f| format!("\"{name}\": not solved: {f}")),
                 );
+                notes.extend(ohl_line::solve::lifted_notes([(
+                    name.as_str(),
+                    &solved.shapes[..],
+                )]));
                 let cs = conductors(&line, &solved.shapes, &library);
                 // Exit clause: about a second for a 25 km line.
                 let budget =

@@ -396,6 +396,9 @@ pub fn other_lines(
                     out.not_all_checked
                         .push(format!("line {m}: {x}: its field left out"));
                 }
+                if let Some(n) = f.notes.iter().find(|n| n.contains("the wire lifts")) {
+                    out.notes.push(format!("line {m}: {n}"));
+                }
                 if f.notes.iter().any(|n| n.contains("no current given")) {
                     out.notes.push(format!(
                         "line {m}: a circuit without a current (0 A taken: its field is missing, \

@@ -443,6 +443,7 @@ pub fn combine(
             broken_each,
             notes: Vec::new(),
             unknown_sets: Vec::new(),
+            lifted: Default::default(),
             level: None,
         },
         weather,
@@ -692,6 +693,8 @@ fn tower_loads(
     }
     let mut cases_out = Vec::new();
     let mut combined = Vec::new();
+    // The suspension strings the wire lifts at the twins.
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
     for (x, _) in group {
         let cases = match net.cases(x) {
             Ok(c) => c,
@@ -763,6 +766,11 @@ fn tower_loads(
             if !ok {
                 continue;
             }
+            for (m, t, l) in twins.iter().filter(|(_, _, l)| !l.lifted.is_empty()) {
+                let mut here = l.lifted.clone();
+                here.retain(|s| s == t);
+                lifted.merge(&here.called(|s| format!("line {m}: {s}")));
+            }
             if let Some(points) = one_tower(x, &twins, &mut notes) {
                 let weather = cases
                     .weather
@@ -782,6 +790,7 @@ fn tower_loads(
             }
         }
     }
+    notes.extend(lifted.notes());
     notes.sort();
     notes.dedup();
     let own = parts

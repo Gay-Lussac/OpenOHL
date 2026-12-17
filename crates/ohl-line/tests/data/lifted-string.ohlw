@@ -1,0 +1,16 @@
+# The wire of lifted-string-*.ohl.json: an invented all-alloy conductor of
+# 600 mm² with typical values, for tests only.
+format = "ohl-wire"
+version = 1
+
+[[cable]]
+id = "lifted-600"
+name = "All-alloy 600 mm² (invented, typical values)"
+kind = "aaac"
+source = "invented for the tests"
+diameter = "31.9 mm"
+mass_per_length = "1.6593 kg/m"
+rated_tensile_strength = "177.11 kN"
+outer = { area = "600.4 mm²", modulus = "57 GPa", thermal_expansion = 23.0e-6, strands = 61 }
+[cable.electrical]
+dc_resistance = { temperature = "20 °C", resistance = "0.0555 Ω/km" }

@@ -2142,6 +2142,20 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   spans' pulls at a clamp add up to `SectionShape::pulls` there; ruling
   span: the end tension along its curve's end tangent; a broken span:
   zeros.)
+  `SectionShape::lifted` (2026-12-17, an output only, never stored): the
+  suspension strings the wire lifts, `[LiftedString { structure, set,
+  strings (labels; a V's: all), up (N, the pull up at the lower end, the
+  whole bundle's, the string's own weight not counted), to_hang (N, the
+  force holding the clamp down where the string hangs plumb; none by the
+  ruling span, or where that solve failed) }]`; each in `flags` too.
+  `solve::LiftedStrings` gathers them over a run's weather cases (each
+  string once, its worst and its cases; `add`, `add_called`, `merge`,
+  `called`, `retain`, `notes`: one note), `solve::lifted_notes` for cases
+  at hand. Kept in `ohl_loads::CaseLoads::lifted` per load case; an uplift
+  row of the string check carries `strings::StringRow::lifted`. Nothing is
+  added to the line file, the project file or the server's results: the
+  notes are text in the lists those have. The balance behind it:
+  `ohl_wirefe::{Rolling, Rolled, Equal}`, `Model::solve_rolling`.
   `SpanShape` and `JumperShape` (`ohl-line`) carry `surface_radius` and
   `polyline_error` (`ohl_line::solve::polyline_error`: the largest
   sagitta of a piece on a circle of radius H/w; 0 for a rigid or stiff

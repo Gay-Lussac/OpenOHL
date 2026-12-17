@@ -26,6 +26,9 @@ use crate::catenary_element::{
     CableProperties, ElementError, ElementState, default_element_budget,
 };
 
+mod rolling;
+pub use rolling::*;
+
 /// A node.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Node {

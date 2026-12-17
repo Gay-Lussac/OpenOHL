@@ -1679,6 +1679,9 @@ pub struct CaseLoads {
     /// ([`unknown_case_sets`]; the same in every case): never silently
     /// absent from the checks (2026-11-14).
     pub unknown_sets: Vec<UnknownCases>,
+    /// The suspension strings the wire lifts in this case (decision
+    /// 2026-12-17; said in `notes`).
+    pub lifted: ohl_line::solve::LiftedStrings,
     /// Computed at calculation level 3 or 4 ([`structure_loads_at`]): the
     /// rigid and the flexible solve's loads, the points' moves, the
     /// passes. [`CaseLoads::loads`] is then per component the larger of
@@ -2442,6 +2445,7 @@ pub fn structure_loads_at(
         // full models).
         let flexible = level.map(|l| l.structures_for(&case.name));
         let mut acc = flexible.as_ref().map(|_| LevelAcc::default());
+        let mut lifted = ohl_line::solve::LiftedStrings::default();
         let (mut loads, failed, mut missing) = match &every {
             None => {
                 let out = case_loads_spans(
@@ -2454,6 +2458,7 @@ pub fn structure_loads_at(
                     budget,
                     flexible.as_ref(),
                 );
+                lifted.merge(&out.lifted);
                 let (at, failed, missing) = larger_of(out, &line, acc.as_mut(), None);
                 (at.into_values().collect::<Vec<_>>(), failed, missing)
             }
@@ -2477,6 +2482,7 @@ pub fn structure_loads_at(
                         budget,
                         flexible.as_ref(),
                     );
+                    lifted.merge(&out.lifted);
                     let (at, f, m) = larger_of(
                         out,
                         &line,
@@ -2543,6 +2549,7 @@ pub fn structure_loads_at(
                 ));
             }
             loads.retain(|l| takes(&l.structure));
+            lifted.retain(takes);
             missing.retain(|m| takes(&m.structure));
             for b in &mut each {
                 b.loads.retain(|l| takes(&l.structure));
@@ -2602,6 +2609,7 @@ pub fn structure_loads_at(
             broken_each: each,
             notes,
             unknown_sets: unknown.clone(),
+            lifted,
             level: level_loads,
         };
         // A structure not taking the case: none of its loads in the
@@ -2618,7 +2626,34 @@ pub fn structure_loads_at(
         }
         Ok(out)
     };
-    cases.iter().map(one).collect()
+    let mut out: Vec<Result<CaseLoads, String>> = cases.iter().map(one).collect();
+    note_lifted(&mut out);
+    out
+}
+
+/// The suspension strings the wire lifts (decision 2026-12-17), said once
+/// for the run, in the notes of the first case with one; the others name
+/// that case.
+fn note_lifted(cases: &mut [Result<CaseLoads, String>]) {
+    let mut run = ohl_line::solve::LiftedStrings::default();
+    for c in cases.iter().flatten() {
+        run.merge(&c.lifted);
+    }
+    let mut notes = run.notes();
+    let mut first: Option<String> = None;
+    for c in cases.iter_mut().flatten().filter(|c| !c.lifted.is_empty()) {
+        match &first {
+            None => {
+                c.notes.append(&mut notes);
+                first = Some(c.case.name.clone());
+            }
+            Some(first) => c.notes.push(format!(
+                "the wire lifts {} suspension string(s) in this case: NOT ON THE SAFE SIDE, see \
+                 the note of case \"{first}\"",
+                c.lifted.len()
+            )),
+        }
+    }
 }
 
 /// `cases` as a check with **Use local conditions** ticked takes them:
@@ -2903,7 +2938,13 @@ fn case_loads(
     } else {
         named.map(|k| [k + 1; 3])
     };
-    let loads_of = |results| loads_of(line, library, w, case, results, span_of);
+    let lifted = std::cell::RefCell::new(ohl_line::solve::LiftedStrings::default());
+    let loads_of = |results: Vec<Result<ohl_line::solve::SectionShape, _>>| {
+        for shape in results.iter().flatten() {
+            lifted.borrow_mut().add(&case.name, shape);
+        }
+        loads_of(line, library, w, case, results, span_of)
+    };
     // Calculation level 3: the line's coupled solve with the structures'
     // stiffness (its pass 0 the rigid solve, bit for bit).
     let mut level_failed = None;
@@ -2951,6 +2992,7 @@ fn case_loads(
                 return CaseOut {
                     rigid: loads_of(solved.rigid),
                     flexible: Some(Ok((loads_of(sections), info))),
+                    lifted: lifted.take(),
                 };
             }
             Err(f) if !f.rigid.is_empty() => {
@@ -2958,6 +3000,7 @@ fn case_loads(
                 return CaseOut {
                     rigid: loads_of(f.rigid),
                     flexible: Some(Err(why)),
+                    lifted: lifted.take(),
                 };
             }
             Err(f) => level_failed = Some(f.reason),
@@ -2973,6 +3016,7 @@ fn case_loads(
                 return CaseOut {
                     rigid: (BTreeMap::new(), vec![e.to_string()], Vec::new()),
                     flexible: level_failed.map(Err),
+                    lifted: Default::default(),
                 };
             }
         }
@@ -2980,6 +3024,7 @@ fn case_loads(
     CaseOut {
         rigid: loads_of(results),
         flexible: level_failed.map(Err),
+        lifted: lifted.take(),
     }
 }
 
@@ -3034,7 +3079,10 @@ fn case_loads_spans(
     }
     let mut rigid: Loads = (BTreeMap::new(), Vec::new(), Vec::new());
     let mut flex: Option<Result<(Loads, LevelInfo), String>> = None;
-    for (out, own) in outs {
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
+    for (mut out, own) in outs {
+        out.lifted.retain(|s| own.contains(s));
+        lifted.merge(&out.lifted);
         keep(&mut rigid, out.rigid, own);
         match (out.flexible, &mut flex) {
             (None, _) => {}
@@ -3081,6 +3129,7 @@ fn case_loads_spans(
     CaseOut {
         rigid,
         flexible: flex,
+        lifted,
     }
 }
 
@@ -3289,6 +3338,8 @@ fn larger_of(out: CaseOut, line: &Line, acc: Option<&mut LevelAcc>, span: Option
 /// loop failed: the rigid loads alone then).
 struct CaseOut {
     rigid: Loads,
+    /// The suspension strings the wire lifts, in both solves.
+    lifted: ohl_line::solve::LiftedStrings,
     flexible: Option<Result<(Loads, LevelInfo), String>>,
 }
 

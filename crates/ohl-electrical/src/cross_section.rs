@@ -405,13 +405,14 @@ impl Axis {
 }
 
 /// Every span of the line as its mean cross-section by `rule`, in order
-/// along the line; spans that cannot be made are left out with a note.
+/// along the line; spans that cannot be made are left out with a note; the
+/// suspension strings the wire lifts said ([`ohl_line::solve::LiftedStrings`]).
 pub fn span_cross_sections(
     src: &Sources<'_>,
     rule: MeanHeight,
 ) -> (Vec<(LineSpan, CrossSection)>, Vec<String>) {
     let mut out = Vec::new();
-    let mut notes = Vec::new();
+    let mut notes = ohl_line::solve::lifted_notes([("", src.shapes)]);
     for span in line_spans(src.line) {
         match cross_section(src, &span, StationAt::Mean(rule)) {
             Ok(c) => out.push((span, c)),

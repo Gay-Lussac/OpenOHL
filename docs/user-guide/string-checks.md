@@ -68,7 +68,7 @@ own. Every change is kept at once in the project as
 | **Voltages** | kV | every voltage (none ticked) | the line's voltages; 0 kV: the earth wires | only the strings of sections of these voltages | — |
 | **Checks** — **load** | — | on | on / off | each string's axial force against its maximum load; with it, each post insulator's ratings | [Load](../theory/string-checks.md#load) |
 | **Checks** — **own swing** | — | on | on / off | each string's swing against its own swing limits (from vertical, across, along — those given) | [Swing](../theory/string-checks.md#swing) |
-| **Checks** — **uplift** | — | on | on / off | a suspension string going slack, or pushed beyond the compression it may take | [Uplift](../theory/string-checks.md#uplift) |
+| **Checks** — **uplift** | — | on | on / off | a suspension string going slack, pushed beyond the compression it may take, or lifted by the wire | [Uplift](../theory/string-checks.md#uplift) |
 | **Rule's swing limits** — **vertical**, **across**, **along** | ° | off; ticked: 45° | above 0 to 180 | a limit of the rule's own, checked for every string of the rule besides its own limits (a row each, *From* = rule). A smaller limit: more failures | [Swing](../theory/string-checks.md#swing) |
 | **Strength factor** — **ratings divided by** | — | off (none: 1, the ratings as given — the window says *none (1): NOT ON THE SAFE SIDE*); ticked: 2 | 1 to 10 | the partial factor γM on the strings' and posts' mechanical ratings: every load limit (maximum load, a post's cantilever, compression and tension ratings, the compression a string may take before it fails for uplift) is the rating divided by it. 2: every load limit halves, a usage doubles — more failures; the swing rows do not change. EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load. Written in the rule file as `strength_factor` | [Load](../theory/string-checks.md#load) |
 
@@ -119,8 +119,8 @@ the plan and the profile while the window is open.
 | **Rule** | — | the rule's name |
 | **Case** | — | the weather case (with its calculation where not the sections') |
 | **Check** | — | *load*, *swing from vertical*, *swing across the line*, *swing along the line*, *uplift*, *post cantilever load*, *post compression* |
-| **Value** | kN or ° | the axial force, the swing, or for uplift the axial force (negative: pushed) |
-| **Limit** | kN or ° | the limit — a load limit is the rating divided by the rule's strength factor; for uplift *hangs*, *slack* or *pushed* |
+| **Value** | kN or ° | the axial force, the swing, or for uplift the axial force (negative: pushed; of a string the wire lifts, the pull up) |
+| **Limit** | kN or ° | the limit — a load limit is the rating divided by the rule's strength factor; for uplift *hangs*, *slack*, *pushed* or *lifted* |
 | **From** | — | where the limit comes from: *string* (its own or its library entry's), *string / 2* (its rating divided by the rule's strength factor 2), *string (design value)* (a rating stated as a design value: compared as given) or *rule* |
 | **Usage [%]** | % | value / limit (none for uplift) |
 | **Verdict** | — | *pass* or *fail* |

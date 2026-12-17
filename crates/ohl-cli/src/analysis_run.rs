@@ -573,7 +573,8 @@ pub(crate) fn solve_for_rules<R>(
     (solved, tally)
 }
 
-/// Solves every section; failures are printed and left out.
+/// Solves every section; failures are printed and left out, the suspension
+/// strings the wire lifts said.
 fn solve(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Vec<SectionShape> {
     let mut shapes = Vec::new();
     for (section, r) in line
@@ -585,6 +586,9 @@ fn solve(line: &Line, library: &ohl_cables::Library, case: &WeatherCase) -> Vec<
             Ok(s) => shapes.push(s),
             Err(e) => println!("  section {} not solved: {e}", section.id),
         }
+    }
+    for n in ohl_line::solve::lifted_notes([(case.name.as_str(), &shapes[..])]) {
+        println!("  {n}");
     }
     shapes
 }

@@ -268,6 +268,17 @@ pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec
     other_still_called(states, solved, &str::to_owned)
 }
 
+/// The note of the suspension strings the wire lifts in the states solved
+/// (2026-12-17, [`ohl_line::solve::LiftedStrings`]): one for the run.
+pub fn lifted_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec<String> {
+    ohl_line::solve::lifted_notes(
+        states
+            .iter()
+            .zip(&solved.shapes)
+            .map(|(s, shapes)| (s.name.as_str(), &shapes[..])),
+    )
+}
+
 /// [`other_still_of`], each jumper named by `called` (another line's).
 pub fn other_still_called(
     states: &[WindState],
@@ -603,6 +614,7 @@ pub fn run_zone_check(
             }
             // Jumpers with a second stable shape in still air (2026-11-17).
             report.notes.extend(other_still_of(&states, &solved));
+            report.notes.extend(lifted_of(&states, &solved));
             report.notes.extend(solved.notes.iter().cloned());
             // Radial to the points scanned only (decided 2026-11-12: "yes
             // add the line to the results").

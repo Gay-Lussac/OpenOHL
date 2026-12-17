@@ -8,6 +8,40 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: a suspension string the wire lifts is solved, named and warned of)
+
+Where a wire nearly or completely lifts a suspension string, the passes that
+share out the length of a section in the blocks could jump between two
+places of the clamp and end in "rolling did not settle in 20 passes"; and
+where they settled with the string standing up, nothing was said.
+
+**Decision (2026-12-17):** "go ahead with the three changes to the core".
+The three, as proposed: name the pylon and the lifting force; find the
+balanced position between the two; warn whenever a suspension string is
+lifted. Lines without such a string keep exactly the same results.
+
+- **The place in balance.** Where the 20 passes do not settle, the clamps
+  and the sharing are solved together, with the equations the passes ask
+  for. The forces and the tensions at the sheaves are tested, not only that
+  it stopped. Only a stable place counts. It is looked for from two starts;
+  of two different places the one of lower potential energy would be taken,
+  as for a jumper. A section that settled before takes the same path as
+  before.
+- **The message.** Structure, string, the pull up, and the force that would
+  keep the string hanging. The second number was added because the first
+  misleads: the wire has eased its pull by rising, so a counterweight of the
+  pull left is far too light. Where no place is found, the error gives the
+  same with the weather case and what helps.
+- **The warning.** Every solve that ends with a lifted string says so; a run
+  of checks or load cases says it once. A lifted string is NOT ON THE SAFE
+  SIDE: the arm in its way is left out. The string check's uplift row fails
+  for it (before: it passed, as the string is in tension).
+- **Not warned of:** posts, and braced Vs that may take compression, as
+  long as they push from above: they hold the clamp down. A V the wire has
+  swung up above its points is warned of.
+([Theory](../theory/sagtension.md#a-suspension-string-the-wire-lifts),
+[what it says](../user-guide/line-file.md#a-suspension-string-the-wire-lifts))
+
 ## 2026-12-17 (built: a field says first which wires are missing from it; ticks on other routes said beside Run)
 
 Built, in active development (not approved yet); ROADMAP O51, [user

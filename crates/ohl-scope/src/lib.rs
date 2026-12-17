@@ -39,7 +39,7 @@ pub mod reach;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ohl_core::grid::Bounds;
@@ -248,6 +248,8 @@ pub(crate) struct Solved {
     pub(crate) failed: Vec<String>,
     /// The jumpers with two shapes without wind.
     pub(crate) still: ohl_clearance::positions::StillShapes,
+    /// Per section wanted: its suspension strings the wire lifts.
+    pub(crate) lifted: BTreeMap<String, ohl_line::solve::LiftedStrings>,
 }
 
 /// Solves `part` in `case` and gives the wires of `sections` and of every
@@ -276,6 +278,16 @@ pub(crate) fn solve_wires(
                 }
             }
         }
+    }
+    let mut lifted: BTreeMap<String, ohl_line::solve::LiftedStrings> = BTreeMap::new();
+    for s in shapes
+        .iter()
+        .filter(|s| !s.lifted.is_empty() && sections.contains(&s.section))
+    {
+        lifted
+            .entry(s.section.clone())
+            .or_default()
+            .add(&case.name, s);
     }
     let mut js = Vec::new();
     let mut still = ohl_clearance::positions::StillShapes::default();
@@ -307,5 +319,6 @@ pub(crate) fn solve_wires(
         wires,
         failed,
         still,
+        lifted,
     }
 }

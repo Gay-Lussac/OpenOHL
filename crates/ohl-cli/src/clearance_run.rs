@@ -564,16 +564,23 @@ pub struct CaseWires {
     /// The jumpers with two shapes without wind that a rule checked here
     /// takes.
     still: ohl_clearance::positions::StillShapes,
+    /// The suspension strings the wire lifts.
+    lifted: ohl_line::solve::LiftedStrings,
 }
 
 /// The notes of the cases checked `all`: their jumpers that can rest in two
-/// shapes without wind (2026-12-17).
+/// shapes without wind and the suspension strings the wire lifts
+/// (2026-12-17).
 pub fn still_shape_notes<'a>(all: impl IntoIterator<Item = &'a CaseWires>) -> Vec<String> {
     let mut still = ohl_clearance::positions::StillShapes::default();
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
     for c in all {
         still.merge(&c.still);
+        lifted.merge(&c.lifted);
     }
-    still.notes()
+    let mut notes = lifted.notes();
+    notes.extend(still.notes());
+    notes
 }
 
 /// Prints and records wire-pair results: the first wires of `line`, the
@@ -680,7 +687,17 @@ pub fn check(
             wires,
             other: Vec::new(),
             still: Default::default(),
+            lifted: Default::default(),
         });
+    }
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
+    for s in shapes {
+        if p.scope
+            .as_ref()
+            .is_none_or(|(on, _)| on.contains(&s.section))
+        {
+            lifted.add(&case.name, s);
+        }
     }
     // The jumpers of two shapes that a rule applying here takes: said.
     let mut still = ohl_clearance::positions::StillShapes::default();
@@ -711,6 +728,9 @@ pub fn check(
                 .collect::<Result<_, _>>()
                 .map_err(|e| format!("{}: {e}", other.name))?;
         if to_others {
+            for s in &shapes {
+                lifted.add_called(&case.name, s, &|id| format!("{}:{id}", other.name));
+            }
             for j in &jumpers {
                 still.add(&format!("{}:{}", other.name, j.jumper), j);
             }
@@ -819,6 +839,7 @@ pub fn check(
         wires,
         other: other_wires,
         still,
+        lifted,
     })
 }
 

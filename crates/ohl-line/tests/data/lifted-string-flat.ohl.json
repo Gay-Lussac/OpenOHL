@@ -1,0 +1,540 @@
+{
+ "format": "ohl-line",
+ "version": 7,
+ "name": "a suspension string the wire lifts in the cold: an invented line",
+ "structures": [
+  {
+   "id": "M1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_deg": -184.06907587244407,
+   "members": [
+    [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      35.46
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W101",
+     "set": 101,
+     "position": [
+      -3.6372,
+      -2.8522,
+      32.46
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "angle_deg": 16.068,
+     "direction_deg": -13.83773451526001,
+     "insulator": "example-220-strain",
+     "label": "S101",
+     "length": 3.1999999999216886,
+     "strain": true,
+     "top": "A1",
+     "wire": "W101"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      -4.1794,
+      0.2973,
+      32.6237
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M2",
+   "position": [
+    53.5379,
+    -310.5436,
+    13.8484
+   ],
+   "orientation_deg": -170.21385331883855,
+   "members": [
+    [
+     [
+      53.5379,
+      -310.5436,
+      13.8484
+     ],
+     [
+      53.5379,
+      -310.5436,
+      46.6937
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      49.4582,
+      -311.2473,
+      43.6937
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      49.4582,
+      -311.2473,
+      46.4937
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M3",
+   "position": [
+    106.5734,
+    -617.8864,
+    24.4192
+   ],
+   "orientation_deg": -170.2383941820163,
+   "members": [
+    [
+     [
+      106.5734,
+      -617.8864,
+      24.4192
+     ],
+     [
+      106.5734,
+      -617.8864,
+      54.3245
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      85.7217,
+      -621.4738,
+      51.3245
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      85.7217,
+      -621.4738,
+      54.1245
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M4",
+   "position": [
+    147.2565,
+    -855.0799,
+    37.2876
+   ],
+   "orientation_deg": -170.2822592819498,
+   "members": [
+    [
+     [
+      147.2565,
+      -855.0799,
+      37.2876
+     ],
+     [
+      147.2565,
+      -855.0799,
+      65.7242
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      130.0586,
+      -858.0251,
+      62.7242
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      130.0586,
+      -858.0251,
+      65.5242
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M5",
+   "position": [
+    204.4321,
+    -1189.4694,
+    54.4876
+   ],
+   "orientation_deg": -170.29794235012272,
+   "members": [
+    [
+     [
+      204.4321,
+      -1189.4694,
+      54.4876
+     ],
+     [
+      204.4321,
+      -1189.4694,
+      84.9837
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      200.2922,
+      -1190.1772,
+      81.9837
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      200.2922,
+      -1190.1772,
+      84.7837
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M6",
+   "position": [
+    264.4183,
+    -1540.3577,
+    69.4795
+   ],
+   "orientation_deg": -170.2934523637339,
+   "members": [
+    [
+     [
+      264.4183,
+      -1540.3577,
+      69.4795
+     ],
+     [
+      264.4183,
+      -1540.3577,
+      105.0537
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      260.5347,
+      -1541.022,
+      102.0537
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      260.5347,
+      -1541.022,
+      104.8537
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M7",
+   "position": [
+    321.8067,
+    -1875.6755,
+    81.8024
+   ],
+   "orientation_deg": -170.29421910799482,
+   "members": [
+    [
+     [
+      321.8067,
+      -1875.6755,
+      81.8024
+     ],
+     [
+      321.8067,
+      -1875.6755,
+      114.8037
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      317.7457,
+      -1876.37,
+      111.8037
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      317.7457,
+      -1876.37,
+      114.6037
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M8",
+   "position": [
+    363.2112,
+    -2117.9097,
+    87.4535
+   ],
+   "orientation_deg": -170.0232059274354,
+   "members": [
+    [
+     [
+      363.2112,
+      -2117.9097,
+      87.4535
+     ],
+     [
+      363.2112,
+      -2117.9097,
+      120.4237
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      359.3308,
+      -2118.5923,
+      117.4237
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.8,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      359.3308,
+      -2118.5923,
+      120.2237
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M9",
+   "position": [
+    406.5232,
+    -2357.335,
+    105.2805
+   ],
+   "orientation_deg": -193.5134877344895,
+   "members": [
+    [
+     [
+      406.5232,
+      -2357.335,
+      105.2805
+     ],
+     [
+      406.5232,
+      -2357.335,
+      153.8548
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      399.8032,
+      -2352.761,
+      150.8548
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "angle_deg": 7.256,
+     "direction_deg": 156.68071585277215,
+     "insulator": "example-220-strain",
+     "label": "S1",
+     "length": 3.2000000002168703,
+     "strain": true,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      400.3367,
+      -2355.8482,
+      151.5061
+     ]
+    }
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "S1",
+   "cable": "lifted-600",
+   "bundle": 1,
+   "stringing": {
+    "horizontal_tension": 29547.4,
+    "kind": "tension",
+    "temperature": 5.9
+   },
+   "points": [
+    {
+     "set": 101,
+     "structure": "M1"
+    },
+    {
+     "set": 1,
+     "structure": "M2"
+    },
+    {
+     "set": 1,
+     "structure": "M3"
+    },
+    {
+     "set": 1,
+     "structure": "M4"
+    },
+    {
+     "set": 1,
+     "structure": "M5"
+    },
+    {
+     "set": 1,
+     "structure": "M6"
+    },
+    {
+     "set": 1,
+     "structure": "M7"
+    },
+    {
+     "set": 1,
+     "structure": "M8"
+    },
+    {
+     "set": 1,
+     "structure": "M9"
+    }
+   ]
+  }
+ ]
+}

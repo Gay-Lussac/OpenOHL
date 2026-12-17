@@ -431,7 +431,8 @@ pub struct StringRow {
     /// Where its limit comes from.
     pub source: Source,
     /// The value: the force, N (tension positive), or the swing, degrees
-    /// (its magnitude); uplift: the force.
+    /// (its magnitude); uplift: the force (negative: pushed), of a string
+    /// the wire lifts the pull up at its lower end, negative.
     pub value: f64,
     /// The limit: N or degrees — a force limit is the rating divided by
     /// the rule's strength factor ([`StringRule::factor`]); uplift: 0
@@ -456,9 +457,25 @@ pub struct StringRow {
     /// value (compared as given); none: not stated (read as a failing
     /// load), or not a rating (a swing).
     pub rating: Option<ohl_structures::RatingKind>,
+    /// Uplift: the wire lifts it ([`ohl_line::solve::LiftedString`],
+    /// 2026-12-17).
+    pub lifted: bool,
 }
 
 impl StringRow {
+    /// An uplift row's result in words: how the string hangs.
+    pub fn uplift_words(&self) -> &'static str {
+        if self.pass {
+            "hangs"
+        } else if self.lifted {
+            "lifted"
+        } else if self.value < 0.0 {
+            "pushed"
+        } else {
+            "slack"
+        }
+    }
+
     /// The factor its rating was divided by: 1 for a design value or a
     /// swing, else the rule's strength factor (none: 1).
     pub fn divided_by(&self, rule: &StringRule) -> f64 {
@@ -742,6 +759,18 @@ pub fn check(
                 format!("hinged post {p} at {s}: nothing holds it (free to pivot): not checked")
             }),
     );
+    // The suspension strings the wire lifts in the cases checked
+    // (2026-12-17), one note.
+    report.notes.extend(ohl_line::solve::lifted_notes(
+        solved
+            .iter()
+            .filter(|(case, calc, _)| {
+                rules
+                    .iter()
+                    .any(|r| r.applies(case) && r.calculation == *calc)
+            })
+            .map(|(case, _, shapes)| (*case, *shapes)),
+    ));
     // Each section's nominal voltage, by its id (a list of the distinct
     // potentials indexed by the section's place gave another section's).
     let potentials = line.potentials().unwrap_or_default();
@@ -822,6 +851,7 @@ pub fn check(
                                 } else {
                                     None
                                 },
+                                lifted: false,
                             };
                         // The ratings divided by the rule's strength
                         // factor (none: 1) — a design value compared as
@@ -948,15 +978,24 @@ pub fn check(
                                     .and_then(|s| s.string(&st.label))
                                     .and_then(|x| x.compression)
                                     .is_some_and(|c| -st.force * gm > c);
-                            let fails = st.slack || over;
-                            rows.push(row(
-                                Measure::Uplift,
-                                Source::String,
-                                st.force,
-                                0.0,
-                                if fails { 1.0 } else { 0.0 },
-                                !fails,
-                            ));
+                            // Lifted: taut, but turned up by the wire
+                            // (2026-12-17); its value the pull up.
+                            let lifted = shape.lifted.iter().find(|l| {
+                                l.structure == structure && l.strings.contains(&st.label)
+                            });
+                            let fails = st.slack || over || lifted.is_some();
+                            let lifted = lifted.filter(|_| !over);
+                            rows.push(StringRow {
+                                lifted: lifted.is_some(),
+                                ..row(
+                                    Measure::Uplift,
+                                    Source::String,
+                                    lifted.map_or(st.force, |l| -l.up),
+                                    0.0,
+                                    if fails { 1.0 } else { 0.0 },
+                                    !fails,
+                                )
+                            });
                         }
                     }
                 }
@@ -1040,6 +1079,7 @@ pub fn check(
                         levels: None,
                         level: 2,
                         rating: kind,
+                        lifted: false,
                     });
                 }
             }
@@ -1137,6 +1177,7 @@ pub fn check(
 mod tests {
     use super::*;
     use crate::rules::{PresetCheck, RuleSet};
+    use ohl_core::budget::Budget;
     use ohl_core::units::{Stress, Temperature};
     use ohl_weather::WeatherCase;
 
@@ -1277,6 +1318,77 @@ mod tests {
         assert_eq!(up.len(), 1, "{up:?}");
         assert_eq!(up[0].string, label);
         assert!(r.marks().contains(&up[0].at));
+    }
+
+    /// A suspension string the wire lifts (2026-12-17, an invented
+    /// section): in tension, but its uplift row fails, *lifted*, its value
+    /// the pull up; the others hang; one note. The wire tensions' results
+    /// carry the note too.
+    #[test]
+    fn a_lifted_string_fails_its_uplift() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let data = root.join("ohl-line/tests/data");
+        let line = Line::load(&data.join("lifted-string-steep.ohl.json")).unwrap();
+        let insulators =
+            ohl_structures::InsulatorLibrary::load_dir(&root.join("../libraries/insulators"))
+                .unwrap();
+        let line = line
+            .resolve(&ohl_structures::StructureLibrary::default(), &insulators)
+            .unwrap();
+        let library = ohl_cables::Library::load(&data.join("lifted-string.ohlw")).unwrap();
+        let case = WeatherCase::still("cold", Temperature::from_celsius(-10.0));
+        let shapes: Vec<SectionShape> = ohl_line::solve::solve_line(&line, &library, &case)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let solved = [("cold", None, &shapes[..])];
+        let r = check(
+            &line,
+            &solved,
+            &[],
+            &[StringRule::blank("u")],
+            &Default::default(),
+        );
+        let up: Vec<&StringRow> = r
+            .rows
+            .iter()
+            .filter(|x| x.measure == Measure::Uplift)
+            .collect();
+        assert_eq!(up.len(), 2);
+        for x in up {
+            let lifted = x.structure == "M2";
+            assert_eq!((x.pass, x.lifted), (!lifted, lifted), "{x:?}");
+            assert_eq!(x.uplift_words(), if lifted { "lifted" } else { "hangs" });
+            assert_eq!(x.value < 0.0, lifted);
+        }
+        let said = |notes: &[String]| {
+            notes
+                .iter()
+                .filter(|n| n.starts_with("NOT ON THE SAFE SIDE: the wire lifts 1 suspension"))
+                .count()
+        };
+        assert_eq!(said(&r.notes), 1, "{:?}", r.notes);
+        let t = crate::tension::check(
+            &line,
+            &library,
+            &solved,
+            &[crate::tension::TensionRule {
+                factor: 0.5,
+                ..crate::tension::TensionRule::blank("t")
+            }],
+            &Default::default(),
+        );
+        assert_eq!(said(&t.notes), 1, "{:?}", t.notes);
+        // The wind positions (the ground clearances', the danger trees').
+        let p = crate::positions::solve_positions(
+            &line,
+            &library,
+            std::slice::from_ref(&case),
+            Default::default(),
+            &Budget::new(),
+        )
+        .unwrap();
+        assert_eq!(said(&p.notes), 1, "{:?}", p.notes);
     }
 
     /// String rules in a rule file read and write back; defaults (all

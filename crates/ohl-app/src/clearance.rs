@@ -1419,7 +1419,14 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 for j in s.iter().flat_map(|(_, jumpers)| jumpers) {
                     still.add(&j.jumper, j);
                 }
-                other_notes = still.notes();
+                let mut notes = still.notes();
+                notes.extend(ohl_line::solve::lifted_notes(
+                    states
+                        .iter()
+                        .zip(s)
+                        .map(|(state, (shapes, _))| (state.name.as_str(), &shapes[..])),
+                ));
+                other_notes = notes;
                 s.clone()
             }
             _ => {
@@ -1435,7 +1442,9 @@ fn run_one(input: &Input) -> Result<Report, String> {
                 for f in &s.failed {
                     report.notes.push(format!("not solved{suffix}: {f}"));
                 }
-                other_notes = ohl_clearance::zone_run::other_still_of(states, &s);
+                let mut notes = ohl_clearance::zone_run::other_still_of(states, &s);
+                notes.extend(ohl_clearance::zone_run::lifted_of(states, &s));
+                other_notes = notes;
                 s.shapes.into_iter().zip(s.jumpers).collect()
             }
         };

@@ -574,6 +574,9 @@ pub(super) fn solve_rs(
     flags.extend(rts_flags(&out, cable));
     // The point loads this method leaves out (roadmap O22 item 7).
     flags.extend(point_loads_left_out(section));
+    // The suspension strings the wire lifts (decision 2026-12-17).
+    let lifted = lifted::lifted_by_ruling_span(line, section, &out)?;
+    flags.extend(lifted.iter().map(LiftedString::flag));
     // What the permanent state says of itself (the creep at elevated
     // temperature: the user's law, or none).
     flags.extend(final_state.iter().flat_map(|f| f.notes.iter().cloned()));
@@ -587,6 +590,7 @@ pub(super) fn solve_rs(
         estimated_weights: vec![None; n],
         attachment_loads: Vec::new(),
         flags,
+        lifted,
         pulls: Vec::new(),
         nodes: Vec::new(),
         span_points: Vec::new(),

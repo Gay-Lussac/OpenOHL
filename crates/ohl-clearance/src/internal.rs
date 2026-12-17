@@ -1417,6 +1417,13 @@ pub fn check(
             .notes
             .push(reach_note(checked[c].0, far, required, &rules[k]));
     }
+    // The suspension strings the wire lifts (2026-12-17), one note.
+    report.notes.extend(ohl_line::solve::lifted_notes(
+        solved
+            .iter()
+            .filter(|c| rules.iter().any(|r| r.applies(c.name)))
+            .map(|c| (c.name, c.sections)),
+    ));
     report.notes.extend(two_shapes_note(&two_shapes));
     report.notes.extend(unseen_note(&unseen));
     // Strings without volumes: their live end a point, their fittings'

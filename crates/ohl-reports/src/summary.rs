@@ -233,6 +233,9 @@ pub struct LineSummary {
     pub spans: Vec<SpanRow>,
     /// Sections of the summary not solved in that case: id, why.
     pub not_solved: Vec<(String, String)>,
+    /// What is said of the suspension strings the wire lifts in that case
+    /// ([`ohl_line::solve::LiftedStrings`]).
+    pub lifted: Vec<String>,
     /// The circuits.
     pub circuits: Vec<CircuitRow>,
     /// Wire lengths by wire type and role: type, role, total m, sections.
@@ -345,6 +348,15 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
     // The spans in the case of the points.
     let mut spans = Vec::new();
     let mut not_solved = Vec::new();
+    let mut lifted = ohl_line::solve::LiftedStrings::default();
+    for c in inputs.case.iter() {
+        for s in c.shapes {
+            if inputs.sections.contains(&s.section) {
+                lifted.add(&c.case.name, s);
+            }
+        }
+    }
+    let lifted = lifted.notes();
     if let Some(c) = inputs.case {
         let shapes: std::collections::HashMap<&str, &SectionShape> =
             c.shapes.iter().map(|x| (x.section.as_str(), x)).collect();
@@ -440,6 +452,7 @@ pub fn summary(inputs: &Inputs<'_>, options: SummaryOptions, run: &Run<'_>) -> L
         sections: section_rows,
         spans,
         not_solved,
+        lifted,
         circuits,
         cables,
         options,
@@ -739,6 +752,7 @@ pub fn not_safe(s: &LineSummary) -> Vec<String> {
             );
         }
     }
+    out.extend(s.lifted.iter().cloned());
     if s.options.sagging {
         out.push(ohl_construction::report::FRICTION.to_owned());
     }

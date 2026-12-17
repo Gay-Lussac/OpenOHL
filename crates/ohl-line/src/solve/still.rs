@@ -108,6 +108,7 @@ impl Ends {
             iterations: 0,
             attachment_loads: Vec::new(),
             flags: Vec::new(),
+            lifted: Vec::new(),
             pulls: Vec::new(),
             nodes: Vec::new(),
             span_points: Vec::new(),

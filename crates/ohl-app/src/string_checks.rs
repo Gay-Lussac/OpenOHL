@@ -742,13 +742,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ),
                 Measure::Uplift => (
                     Cell::sorted(format!("{:.2} kN", r.value / 1000.0), r.value),
-                    Cell::text(if r.pass {
-                        "hangs"
-                    } else if r.value < 0.0 {
-                        "pushed"
-                    } else {
-                        "slack"
-                    }),
+                    Cell::text(r.uplift_words()),
                     Cell::num(None, 1),
                 ),
                 _ => (
@@ -803,14 +797,7 @@ fn against(r: &strings::StringRow) -> String {
             r.limit / 1000.0,
             100.0 * r.usage
         ),
-        Measure::Uplift => (if r.pass {
-            "hangs"
-        } else if r.value < 0.0 {
-            "pushed"
-        } else {
-            "slack"
-        })
-        .to_owned(),
+        Measure::Uplift => r.uplift_words().to_owned(),
         _ => format!("{:.1}° of {:.1}°", r.value, r.limit),
     }
 }

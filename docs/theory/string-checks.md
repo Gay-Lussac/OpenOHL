@@ -123,9 +123,13 @@ solve](structure-flexibility.md)).
 A **suspension string** (not a dead end) fails when it **goes slack** —
 the solve finds it pushed while it takes tension only — or, a string
 that may push (a `compression` limit given), when it is pushed beyond
-that limit. Not the geometry: some strings hang upside down by design.
-The row shows its axial force (negative: pushed) and *hangs*, *slack* or
-*pushed*; it has no usage.
+that limit, or when the **wire lifts it** (since 2026-12-17): what hangs on
+its lower end pulls up, and the string slants or stands up, still in
+tension ([A suspension string the wire
+lifts](sagtension.md#a-suspension-string-the-wire-lifts)). Not the
+geometry alone: a braced string may be turned up by design. The row shows
+its axial force (negative: pushed; lifted: the pull up, negative) and
+*hangs*, *slack*, *pushed* or *lifted*; it has no usage.
 
 ## Local conditions
 

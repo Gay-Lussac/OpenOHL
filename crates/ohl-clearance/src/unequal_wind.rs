@@ -123,6 +123,7 @@ pub fn solve_levels(
         .min(cases.len())
         .max(1);
     let next = AtomicUsize::new(0);
+    let lifted = std::sync::Mutex::new(ohl_line::solve::LiftedStrings::default());
     let mut solved: Vec<(usize, WindLevel, Vec<String>)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
@@ -134,6 +135,12 @@ pub fn solve_levels(
                             return mine;
                         };
                         let (shapes, failed) = solve(c);
+                        for s in shapes.iter().filter(|s| !s.lifted.is_empty()) {
+                            lifted
+                                .lock()
+                                .expect("not poisoned")
+                                .add(&format!("{:.0} Pa", c.wind_pressure.si()), s);
+                        }
                         let level = WindLevel {
                             pressure: c.wind_pressure.si(),
                             side: c.wind_from,
@@ -160,7 +167,8 @@ pub fn solve_levels(
             .collect()
     });
     solved.sort_by_key(|(k, _, _)| *k);
-    let mut notes = Vec::new();
+    // The suspension strings the wire lifts (2026-12-17), one note.
+    let mut notes = lifted.into_inner().expect("not poisoned").notes();
     let mut out = Vec::new();
     for (_, level, n) in solved {
         notes.extend(n);

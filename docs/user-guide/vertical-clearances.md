@@ -428,6 +428,12 @@ Not on the safe side, and said in the results each time it applies:
   Safe: set *down to the ground* to *always* for buildings and masts, or
   check the same classes in the radial window
   ([theory](../theory/clearances.md#down-to-the-ground-a-wire-beside-a-tall-object)).
+- **A suspension string the wire lifts** (since 2026-12-17): solved as if
+  no arm were in its way. A real string is caught, so the wire can lie
+  lower than shown. The results name the structure, the string and the
+  force that would keep it hanging; a counterweight of more than that
+  force, a tension structure there or less tension makes it safe
+  ([what it says](line-file.md#a-suspension-string-the-wire-lifts)).
 - **The structures rigid** in the wire solve: a structure that gives under
   the wires' pull lets them hang lower, so a clearance below them can be
   smaller than shown. The clearance checks do not take the calculation

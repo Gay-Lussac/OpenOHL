@@ -583,6 +583,18 @@ pub fn check(
         notes: ohl_line::bimetallic_notes(line, library),
         ..TensionReport::default()
     };
+    // The suspension strings the wire lifts in the cases checked
+    // (2026-12-17), one note.
+    report.notes.extend(ohl_line::solve::lifted_notes(
+        solved
+            .iter()
+            .filter(|(case, calc, _)| {
+                rules
+                    .iter()
+                    .any(|r| r.applies(case) && r.calculation == *calc)
+            })
+            .map(|(case, _, shapes)| (*case, *shapes)),
+    ));
     let mut noted = std::collections::BTreeSet::new();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {

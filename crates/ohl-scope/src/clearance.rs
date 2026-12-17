@@ -317,6 +317,13 @@ pub fn clearances(
     // The neighbours', line by line (a reader who may not see one line is
     // still told of the others).
     let mut near_still: BTreeMap<String, ohl_clearance::positions::StillShapes> = BTreeMap::new();
+    // The suspension strings the wire lifts: the working set's, and the
+    // neighbours' whose wires are near, line by line too.
+    let mut own_lifted = ohl_line::solve::LiftedStrings::default();
+    for l in solved.lifted.values() {
+        own_lifted.merge(l);
+    }
+    let mut near_lifted: BTreeMap<String, ohl_line::solve::LiftedStrings> = BTreeMap::new();
     if !active.is_empty() && !own.is_empty() {
         let mut grid = SegmentGrid::new(50.0);
         for (_, w) in &own {
@@ -451,6 +458,12 @@ pub fn clearances(
                             &format!("line {m}: {j}"),
                         );
                     }
+                    if let Some(l) = solved.lifted.get(&w.section) {
+                        near_lifted
+                            .entry(m.clone())
+                            .or_default()
+                            .merge(&l.called(|s| format!("line {m}: {s}")));
+                    }
                     pulled.used.insert(n);
                 }
                 if m == ws.model {
@@ -478,6 +491,8 @@ pub fn clearances(
         &checked,
         search_reach(reach_m, &own),
     )?;
+    notes.extend(own_lifted.notes());
+    notes.extend(near_lifted.values().flat_map(|l| l.notes()));
     notes.extend(own_still.notes());
     notes.extend(near_still.values().flat_map(|s| s.notes()));
     notes.sort();

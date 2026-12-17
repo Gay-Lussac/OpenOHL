@@ -385,6 +385,31 @@ Electrical properties of the wire types (resistance, ampacity data) belong to th
 
 Every span is one exact elastic catenary element (split at point loads), strings are tension-only truss elements, wind acts horizontally and perpendicular to each span, and the free clamps and load points are found by Newton–Raphson in 3D (see [finite-element wire systems](../theory/wirefe.md)). Each span's unstressed length scales with \\( e^{\alpha \Delta t} \\) from the stringing temperature.
 
+### A suspension string the wire lifts
+
+*Since 2026-12-17; built, in active development (not approved yet).* At a structure standing low between its neighbours a tight wire can pull a suspension string up. The section is solved with the string slanting or standing up, where everything is in balance, and every result says so, **NOT ON THE SAFE SIDE**:
+
+```text
+M2 string S1: the wire lifts this suspension string, 0.26 kN up (4.21 kN to keep it hanging) — NOT ON THE SAFE SIDE: …
+```
+
+- **0.26 kN up** — what is left of the wire's pull at the string's lower end once it has risen (the whole bundle's).
+- **4.21 kN to keep it hanging** — the force that holds its clamp down where the string hangs plumb: a **counterweight** of that weight keeps the string hanging at its full height (a smaller one can be enough, the string then slanting; try it). Enter it, in N, as the wire point's [counterweight](structure-geometry.md). The ruling-span method has no strings and gives the first number only.
+
+| Where | What it says |
+|---|---|
+| `ohl line` | under the section's row, in every weather case |
+| The application | the **Model** panel's warnings of the weather case; click one to go to the section |
+| The clearance, string, tension, distance and field checks, on the server too, and their reports | one note for the run: each string once, with the case that lifts it most and the number of the others; ten strings named, the rest counted |
+| [Structure loads](loads.md#structure-loads) | the note with the first load case that lifts one; the other cases say how many and name that case |
+| [String checks](string-checks.md) | the **uplift** row fails, *lifted* |
+
+**Why it is not on the safe side.** The solve knows no arm in the way. A real string is caught, so the wire can lie lower (up to about twice the string's length) or nearer to the structure than shown, and it pushes the arm up. **What makes it safe:** every suspension string hanging in every weather case — a counterweight of more than the force given, a tension structure there, or less tension.
+
+A post insulator and a V that may take compression hold the clamp down; they are not named, unless the wire has swung the V up above its points.
+
+**When no place is found.** Where the clamps do not settle and no place in balance is found either, the section is not solved. The error names the strings, the load on each, the weather case and what helps. How the place is found: [theory](../theory/sagtension.md#a-suspension-string-the-wire-lifts).
+
 ## Compared with another program
 
 One comparison, not a validation: on an existing 78-structure, 930-span line exported from another line design program (private data, compared locally and not part of the repository), OpenOHL reproduced that program's mid-span heights to a median of 1.1 cm (90 % within 3.4 cm) for unloaded spans and 1.7 cm (90 % within 3.9 cm) for spans with marker balls, and mid-span positions to 1 mm, solving all 554 sections in under 20 ms. The largest differences (up to 21 cm) are nearly vertical, nearly taut down-leads, where the export's 1 cm rounding of unstressed lengths moves the sag by that much.

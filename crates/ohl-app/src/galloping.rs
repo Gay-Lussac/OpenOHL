@@ -274,6 +274,10 @@ impl GallopingWindow {
             }
             let mut wires = galloping::galloping_wires(line, &shapes, &library);
             wires.retain(|w| keep.as_ref().is_none_or(|k| k.contains(&w.wire.section)));
+            notes.extend(ohl_line::solve::lifted_notes([(
+                case.as_str(),
+                &shapes[..],
+            )]));
             // Exit clause: well under a second for any line.
             let budget =
                 ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(300));

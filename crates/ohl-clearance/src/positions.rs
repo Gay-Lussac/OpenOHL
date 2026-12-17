@@ -3470,6 +3470,16 @@ pub fn solve_positions(
         }
     }
     out.notes.extend(other_still_notes(&others));
+    // The suspension strings the wire lifts (2026-12-17), one note.
+    out.notes
+        .extend(ohl_line::solve::lifted_notes(by_case.iter().flatten().map(
+            |&j| {
+                (
+                    cases[jobs[j].case].name.as_str(),
+                    &solves.made[of_job[j]].sections.shapes[..],
+                )
+            },
+        )));
     if options.wind_steps.is_none()
         && let Some(n) = band_levels_note(&options.band_levels, band_gap)
     {

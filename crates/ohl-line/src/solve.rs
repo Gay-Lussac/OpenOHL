@@ -53,12 +53,14 @@ use crate::{Line, LineError, Point, Section, Stringing};
 mod coupled;
 mod final_stringing;
 pub mod flexible;
+mod lifted;
 mod memo;
 mod ruling_span;
 mod still;
 mod support;
 pub use coupled::*;
 pub use final_stringing::{WORK_BACK_SOLVES, WorkedBack, final_stringing_notes, worked_back};
+pub use lifted::{LiftedString, LiftedStrings, lifted_notes};
 pub(crate) use memo::live_memo;
 pub use memo::{forget_solves, solve_line_memo, solve_line_memo_default};
 pub use ruling_span::*;
@@ -185,6 +187,10 @@ pub struct SectionShape {
     pub attachment_loads: Vec<Vec<Support>>,
     /// What to look at: strings beyond the compression they may take.
     pub flags: Vec<String>,
+    /// The suspension strings the wire lifts (decision 2026-12-17): where the
+    /// solve holds them slanting or standing up, free of the arm — NOT ON
+    /// THE SAFE SIDE ([`LiftedString`]; each in `flags` too).
+    pub lifted: Vec<LiftedString>,
     /// The wires' pull on the clamp at every point of the section, N (the
     /// whole bundle's; finite elements only, else empty).
     pub pulls: Vec<Point>,
@@ -2826,6 +2832,11 @@ pub(crate) fn tension_for_sag(
 ///   strings swung to the sheaves' resultant, along the line too;
 /// - simplified: all spans the same horizontal tension, the strings plumb
 ///   along the line. Bisection on the tension; exit clause: 200 steps.
+///
+/// Where the passes do not settle — a string the wire nearly or completely
+/// lifts: each pass throws it back to where it was two passes before — the
+/// clamps and the sharing are solved together ([`lifted::balanced`],
+/// decision 2026-12-17).
 fn rolled(
     section: &Section,
     layout: &[Holder],
@@ -2839,7 +2850,7 @@ fn rolled(
     // The clamps settle where the shared-out lengths put them (strings
     // swing across the line more under ice or wind at line angles, which
     // changes the chords; over sheaves along it too): fixed point, exit
-    // clause 20 passes.
+    // clause [`ROLLING_PASSES`].
     // First guess 20 kN: the bracket widens from there; later passes start
     // from the tension found.
     let (mut r, mut h, mut pulls) = shared_out(
@@ -2851,27 +2862,35 @@ fn rolled(
         20_000.0,
         budget,
     )?;
-    for _ in 0..20 {
+    let mut last = None;
+    for _ in 0..ROLLING_PASSES {
         let (built, solved) = solve_built(section, layout, &r, cable, cases, budget, None)?;
         let clamps = match &pulls {
             None => settled(layout, &r.clamps, &built, &solved),
             Some(p) => settled_over_sheaves(layout, &r.clamps, &built, &solved, p),
         };
-        let moved = clamps
+        let moves: Vec<f64> = clamps
             .iter()
             .zip(&r.clamps)
             .map(|(a, b)| (a - b).norm())
-            .fold(0.0, worst);
-        if moved < 1e-6 {
+            .collect();
+        if moves.iter().copied().fold(0.0, worst) < 1e-6 {
             return Ok(r);
         }
+        last = Some(lifted::LastPass {
+            built,
+            solved,
+            moved: moves,
+        });
         (r, h, pulls) = shared_out(section, reference, &clamps, cable, cases, h, budget)?;
     }
-    Err(LineError::Invalid(format!(
-        "section {}: rolling did not settle in 20 passes",
-        section.id
-    )))
+    let last = last.expect("a pass was made");
+    lifted::balanced(section, layout, reference, cable, cases, budget, &last)
 }
+
+/// The passes of [`rolled`] before the clamps and the sharing are solved
+/// together ([`lifted::balanced`]).
+const ROLLING_PASSES: usize = 20;
 
 /// [`settled`] for a section rolled over sheaves: every clamp in the
 /// middle of the section hangs where its assembly balances the wires'
@@ -4399,6 +4418,9 @@ fn solve_fe(
     // What the permanent state says of itself (the creep at elevated
     // temperature: the user's law, or none).
     flags.extend(final_state.iter().flat_map(|f| f.notes.iter().cloned()));
+    // The suspension strings the wire lifts (decision 2026-12-17).
+    let lifted = lifted::lifted_strings(section, &loaded, &built, &solution, bundle, budget);
+    flags.extend(lifted.iter().map(LiftedString::flag));
     for k in cases.broken {
         flags.push(format!("span {}: the wire broken (roadmap O9)", k + 1));
     }
@@ -4472,6 +4494,7 @@ fn solve_fe(
             })
             .collect(),
         flags,
+        lifted,
         pulls: (0..built.clamps.len())
             .map(|k| p(clamp_pull(&built, &solution, k) * bundle))
             .collect(),
@@ -5752,6 +5775,8 @@ fn solve_line_indexed(
     results
 }
 
+#[cfg(test)]
+mod lifted_tests;
 #[cfg(test)]
 mod sheave_tests;
 #[cfg(test)]

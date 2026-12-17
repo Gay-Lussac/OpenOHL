@@ -1,0 +1,255 @@
+{
+ "format": "ohl-line",
+ "version": 7,
+ "name": "a suspension string the wire lifts, standing low before a steep span: an invented line",
+ "structures": [
+  {
+   "id": "M1",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "orientation_deg": -44.154915129085936,
+   "members": [
+    [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      24.9607
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W101",
+     "set": 101,
+     "position": [
+      -4.1192,
+      8.4472,
+      21.9607
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "angle_deg": 118.723,
+     "direction_deg": 0.0960244532010657,
+     "insulator": "example-220-strain",
+     "label": "S101",
+     "length": 3.199999999962838,
+     "strain": true,
+     "top": "A1",
+     "wire": "W101"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      -6.3459,
+      6.1614,
+      22.1994
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M2",
+   "position": [
+    246.7485,
+    254.2534,
+    -2.4037
+   ],
+   "orientation_deg": -44.133289624846796,
+   "members": [
+    [
+     [
+      246.7485,
+      254.2534,
+      -2.4037
+     ],
+     [
+      246.7485,
+      254.2534,
+      25.3077
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      240.8847,
+      259.9424,
+      22.3077
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.57,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      240.8847,
+      259.9424,
+      24.8777
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M3",
+   "position": [
+    379.7516,
+    391.3831,
+    30.2073
+   ],
+   "orientation_deg": -44.74007089374456,
+   "members": [
+    [
+     [
+      379.7516,
+      391.3831,
+      30.2073
+     ],
+     [
+      379.7516,
+      391.3831,
+      57.7388
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      373.7068,
+      397.3733,
+      54.7388
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "insulator": "example-220-i",
+     "label": "S1",
+     "length": 2.57,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      373.7068,
+      397.3733,
+      57.3088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "M4",
+   "position": [
+    594.3288,
+    603.3151,
+    43.699
+   ],
+   "orientation_deg": -38.358538627973545,
+   "members": [
+    [
+     [
+      594.3288,
+      603.3151,
+      43.699
+     ],
+     [
+      594.3288,
+      603.3151,
+      73.3077
+     ]
+    ]
+   ],
+   "wires": [
+    {
+     "label": "W1",
+     "set": 1,
+     "position": [
+      585.1336,
+      606.5686,
+      70.3077
+     ]
+    }
+   ],
+   "strings": [
+    {
+     "angle_deg": 116.339,
+     "direction_deg": -173.05458465923726,
+     "insulator": "example-220-strain",
+     "label": "S1",
+     "length": 3.2000000001656477,
+     "strain": true,
+     "top": "A1",
+     "wire": "W1"
+    }
+   ],
+   "points": [
+    {
+     "label": "A1",
+     "position": [
+      587.393,
+      608.8042,
+      70.6788
+     ]
+    }
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "S1",
+   "cable": "lifted-600",
+   "bundle": 1,
+   "stringing": {
+    "horizontal_tension": 38080.3,
+    "kind": "tension",
+    "temperature": 8.1
+   },
+   "points": [
+    {
+     "set": 101,
+     "structure": "M1"
+    },
+    {
+     "set": 1,
+     "structure": "M2"
+    },
+    {
+     "set": 1,
+     "structure": "M3"
+    },
+    {
+     "set": 1,
+     "structure": "M4"
+    }
+   ]
+  }
+ ]
+}

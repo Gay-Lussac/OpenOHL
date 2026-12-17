@@ -900,6 +900,12 @@ pub fn check(
     };
     let mut noted = BTreeSet::new();
     report.notes.push(NOT_MEASURED_NOTE.to_owned());
+    // The suspension strings the wire lifts (2026-12-17), one note.
+    report.notes.extend(ohl_line::solve::lifted_notes(
+        solved
+            .iter()
+            .map(|(case, _, shapes)| (case.name.as_str(), *shapes)),
+    ));
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
             report.notes.push(format!("{e}: not checked"));
