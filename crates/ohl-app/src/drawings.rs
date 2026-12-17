@@ -1252,6 +1252,7 @@ impl Input {
         out: PathBuf,
         template_cases: bool,
     ) -> Result<Self, String> {
+        model.ground_waits().map_or(Ok(()), Err)?;
         let break_clearance = ohl_drawing::check_break_clearance(w.break_clearance)?;
         if !(w.line_width.is_finite() && w.line_width > 0.0) {
             return Err(format!(

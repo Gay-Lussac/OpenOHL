@@ -1208,6 +1208,13 @@ fn country_opening_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
+    // Grounds kept as the window keeps them, where a folder is named.
+    if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::ground_file::begin(None);
+    }
+    // As the window: a large cloud's ground made after the opening.
+    let ground_later =
+        (var("OHL_BENCH_GROUND").as_deref() != Some("first")).then_some(model::SAMPLED_ABOVE);
     let every = var("OHL_BENCH_ROUTES").is_some_and(|v| v == "all");
     let budget = var("OHL_BENCH_POINTS")
         .and_then(|p| p.parse().ok())
@@ -1221,6 +1228,7 @@ fn country_opening_benchmark() {
                 file: file.clone().into(),
                 point_budget: budget,
                 corridor: 60.0,
+                ground_later,
                 view: Some(ViewPrefs {
                     work_routes: var("OHL_BENCH_ROUTE").into_iter().collect(),
                     every_route: every,
@@ -1241,36 +1249,13 @@ fn country_opening_benchmark() {
             t.elapsed().as_secs_f64(),
             memory()
         );
-        // What the ground would take to read had it been kept as it was
-        // made: stored as a surface of the copy, read again as one.
-        if var("OHL_BENCH_KEEP_GROUND").is_some()
-            && start == "first opening"
-            && let (Some(g), Ok(e)) = (&m.ground, &m.editing)
-        {
-            let size = || std::fs::metadata(&file).map_or(0, |f| f.len()) / 1_000_000;
-            let (before, name) = (size(), "kept ground");
-            let at = Instant::now();
-            e.session
-                .put_surface(&e.user, name, "benchmark", g.points(), g.triangles())
-                .unwrap();
-            let kept = at.elapsed().as_secs_f64();
-            let at = Instant::now();
-            let again = crate::surfaces::load(std::path::Path::new(&file), name).unwrap();
-            println!(
-                "  the ground, {} triangles: kept in {kept:.2} s, read again in {:.2} s, the \
-                 file {before} MB before, {} MB after",
-                again.num_triangles(),
-                at.elapsed().as_secs_f64(),
-                size()
-            );
-        }
         let mut h = Harness::builder()
             .with_size(egui::vec2(1500.0, 950.0))
             .with_pixels_per_point(2.0)
-            .with_max_steps(10_000)
+            // (One frame: more are drawn while anything moves.)
+            .with_max_steps(1)
             .wgpu()
             .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
-        h.step();
         println!(
             "  the first picture after {:.2} s",
             t.elapsed().as_secs_f64()
@@ -1282,5 +1267,32 @@ fn country_opening_benchmark() {
             t.elapsed().as_secs_f64(),
             memory()
         );
+        // The ground of the points arriving: how long after the opening,
+        // and the longest frame meanwhile (the one that takes it).
+        let (mut frames, mut worst) = (0, 0.0f64);
+        while h
+            .state_mut()
+            .ready()
+            .is_some_and(|r| r.model.ground_wait == Some(model::GroundWait::Making))
+            && t.elapsed().as_secs() < 1_200
+        {
+            let at = Instant::now();
+            h.step();
+            worst = worst.max(at.elapsed().as_secs_f64() * 1e3);
+            frames += 1;
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        if frames > 0 {
+            println!(
+                "  the ground there after {:.2} s ({frames} frames, the slowest {worst:.0} ms)",
+                t.elapsed().as_secs_f64()
+            );
+            let (n, _, worst) = settle(&mut h, 300.0);
+            println!(
+                "  drawn after {:.2} s ({n} frames, the slowest {worst:.0} ms), memory {:.0} MB",
+                t.elapsed().as_secs_f64(),
+                memory()
+            );
+        }
     }
 }

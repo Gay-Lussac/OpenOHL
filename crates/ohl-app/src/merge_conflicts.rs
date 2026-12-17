@@ -562,7 +562,7 @@ fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Imp
     ui.horizontal(|ui| {
         if ui
             .add_enabled(
-                !d.is_empty() && case.is_some(),
+                !d.is_empty() && case.is_some() && r.model.ground_waits().is_none(),
                 egui::Button::new("Engineering impact"),
             )
             .on_hover_text(format!(
@@ -571,7 +571,10 @@ fn impact_row(ui: &mut egui::Ui, r: &Ready, plan: &Plan, impact: &mut Option<Imp
                  Nothing is changed. Up to 10 s",
                 plan.names.into
             ))
-            .on_disabled_hover_text("Nothing changes, or no weather case is shown")
+            .on_disabled_hover_text(
+                "Nothing changes, no weather case is shown, or the ground is still being made from \
+                 the LiDAR points",
+            )
             .clicked()
         {
             let before = match &plan.before {

@@ -215,7 +215,7 @@ impl Model {
             nothing: Some(why),
             only: None,
         };
-        if let Err(why) = self.can_edit() {
+        if let Err(why) = self.may_write() {
             return nothing(format!("read-only: {why}"));
         }
         if self.remote.is_some() {

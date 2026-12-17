@@ -348,6 +348,15 @@ impl Corridor {
         }
     }
 
+    /// Its half width and the segments it holds, in order: what tells it
+    /// from another corridor.
+    pub fn parts(&self) -> (f64, impl Iterator<Item = [[f64; 2]; 2]> + '_) {
+        (
+            self.half_width,
+            self.held().map(|k| self.segments[k as usize]),
+        )
+    }
+
     /// The ids of the segments it holds.
     fn held(&self) -> Box<dyn Iterator<Item = u32> + '_> {
         match &self.ids {
@@ -473,11 +482,48 @@ pub fn cloud_spec(spec: &str) -> (&Path, Option<&str>) {
     }
 }
 
+/// Cells of a [`LowestPerCell`]'s tiles per side.
+const TILE_CELLS: i64 = 32;
+
+/// No point in a cell yet.
+const NO_POINT: u32 = u32::MAX;
+
+/// Hashes a tile's two numbers with one multiplication each: a tile is
+/// looked up for every point read (the standard hash, safe against chosen
+/// keys, took two thirds of the time of a large cloud's ground; the keys
+/// here are places).
+#[derive(Debug, Clone, Copy, Default)]
+struct TileHasher(u64);
+
+impl std::hash::Hasher for TileHasher {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u64(u64::from(*b));
+        }
+    }
+
+    fn write_i64(&mut self, v: i64) {
+        self.write_u64(v as u64);
+    }
+
+    fn write_u64(&mut self, v: u64) {
+        self.0 = (self.0.rotate_left(23) ^ v).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+/// Per tile of [`TILE_CELLS`] × [`TILE_CELLS`] cells, the number of the
+/// point kept in each.
+type CellTiles = HashMap<(i64, i64), Box<[u32]>, std::hash::BuildHasherDefault<TileHasher>>;
+
 /// Ground points: the lowest in each square plan cell, or every point.
 #[derive(Debug, Clone, Default)]
 pub struct LowestPerCell {
     cell: Option<f64>,
-    cells: HashMap<(i64, i64), usize>,
+    tiles: CellTiles,
     points: Vec<[f64; 3]>,
 }
 
@@ -496,14 +542,24 @@ impl LowestPerCell {
             self.points.push([x, y, z]);
             return;
         };
-        let key = ((x / cell).floor() as i64, (y / cell).floor() as i64);
-        match self.cells.get(&key) {
-            Some(&k) if self.points[k][2] <= z => {}
-            Some(&k) => self.points[k] = [x, y, z],
-            None => {
-                self.cells.insert(key, self.points.len());
+        let (i, j) = ((x / cell).floor() as i64, (y / cell).floor() as i64);
+        let tile = self
+            .tiles
+            .entry((i.div_euclid(TILE_CELLS), j.div_euclid(TILE_CELLS)))
+            .or_insert_with(|| vec![NO_POINT; (TILE_CELLS * TILE_CELLS) as usize].into());
+        let at =
+            &mut tile[(i.rem_euclid(TILE_CELLS) * TILE_CELLS + j.rem_euclid(TILE_CELLS)) as usize];
+        match *at {
+            NO_POINT => {
+                // (Some 4 10⁹ cells: 100 GB of points long before.)
+                *at = u32::try_from(self.points.len())
+                    .ok()
+                    .filter(|k| *k != NO_POINT)
+                    .expect("fewer cells than 2^32");
                 self.points.push([x, y, z]);
             }
+            k if self.points[k as usize][2] <= z => {}
+            k => self.points[k as usize] = [x, y, z],
         }
     }
 
@@ -1186,6 +1242,41 @@ mod tests {
             );
         }
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The lowest point of each cell, in the order the cells were met: the
+    /// same as a map of every cell keeps, also on both sides of zero, with
+    /// points in the same place and cells met again much later.
+    #[test]
+    fn the_cells_in_tiles_keep_what_one_map_keeps() {
+        let mut seed = 7u64;
+        let mut next = || {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (seed >> 33) as f64 / f64::from(1u32 << 31)
+        };
+        for cell in [1.0, 0.3, 7.5] {
+            let mut kept = LowestPerCell::new(Some(cell));
+            let mut cells: HashMap<(i64, i64), usize> = HashMap::new();
+            let mut points: Vec<[f64; 3]> = Vec::new();
+            for k in 0..40_000 {
+                let p = [
+                    (next() - 0.5) * 300.0 + if k % 3 == 0 { 2.6e6 } else { 0.0 },
+                    (next() - 0.5) * 90.0,
+                    (next() * 40.0).round(),
+                ];
+                kept.add(p[0], p[1], p[2]);
+                let key = ((p[0] / cell).floor() as i64, (p[1] / cell).floor() as i64);
+                match cells.get(&key) {
+                    Some(&at) if points[at][2] <= p[2] => {}
+                    Some(&at) => points[at] = p,
+                    None => {
+                        cells.insert(key, points.len());
+                        points.push(p);
+                    }
+                }
+            }
+            assert_eq!(kept.points(), points, "cells of {cell} m");
+        }
     }
 
     #[test]

@@ -902,7 +902,7 @@ impl VersionsWindow {
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(
-                    !d.is_empty() && case.is_some(),
+                    !d.is_empty() && case.is_some() && r.model.ground_waits().is_none(),
                     egui::Button::new("Engineering impact"),
                 )
                 .on_hover_text("Solve the sections touched on both sides in the weather case shown")
@@ -1388,6 +1388,10 @@ fn compare(
 /// on both sides (at most 200, 10 s). `None`: no weather case is shown.
 pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Option<Impact> {
     let model = &r.model;
+    // (Its buttons are grey meanwhile.)
+    if model.ground_waits().is_some() {
+        return None;
+    }
     let case = &model.cases.get(r.case)?.case;
     let cases: Vec<_> = model.cases.iter().map(|c| c.case.clone()).collect();
     let terrain = model.ground_for_checks();

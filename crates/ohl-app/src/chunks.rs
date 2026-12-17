@@ -49,8 +49,8 @@ enum Content {
         wires: Vec<u32>,
         near: bool,
     },
-    /// TIN triangles (indices into the index's mesh).
-    Triangles(Vec<u32>),
+    /// TIN triangles (their numbers in the index's ground).
+    Triangles(Arc<Vec<u32>>),
     /// Triangles of other surfaces: (surface, triangle indices).
     Others(Vec<(usize, Vec<u32>)>),
     /// LiDAR points (indices into the model's points).
@@ -63,9 +63,6 @@ enum Content {
 type Line = (Vec<[f64; 3]>, [u8; 4]);
 /// A point of a drawing and its colour.
 type Dot = ([f64; 3], [u8; 4]);
-
-/// A TIN: points and triangles (indices into the points).
-type Mesh = (Vec<[f64; 3]>, Vec<[usize; 3]>);
 
 /// A chunk's LiDAR points drawn: its bounds, the indices of its points
 /// into the model's, the stride (those of an index divisible by it).
@@ -126,7 +123,7 @@ pub struct ChunkIndex {
     grid: Grid,
     chunks: HashMap<Tile, (Bounds, Content)>,
     /// The TIN, for terrain chunks.
-    mesh: Option<Arc<Mesh>>,
+    mesh: Option<Arc<ohl_terrain::Terrain>>,
     /// The network's layers: what is drawn.
     net: Option<Net>,
 }
@@ -234,21 +231,16 @@ impl ChunkIndex {
                 let Some(g) = &model.ground else {
                     return Self::empty(grid);
                 };
-                let m = Arc::new(g.mesh());
-                let mut by: HashMap<Tile, Vec<u32>> = HashMap::new();
-                for (k, t) in m.1.iter().enumerate() {
-                    let [a, b, c] = t.map(|i| m.0[i]);
-                    let centre = [0, 1, 2].map(|i| (a[i] + b[i] + c[i]) / 3.0);
-                    let key = tile(centre);
-                    by.entry(key).or_default().push(k as u32);
-                    let bb = bounds.entry(key).or_default();
-                    for p in [a, b, c] {
-                        grow(bb, p);
-                    }
-                }
-                mesh = Some(m);
-                by.into_iter()
-                    .map(|(k, v)| (k, Content::Triangles(v)))
+                mesh = Some(g.clone());
+                let tiles = match &model.ground_tiles {
+                    Some(t) if Arc::ptr_eq(&t.of, g) => t.clone(),
+                    _ => Arc::new(GroundTiles::of(g.clone())),
+                };
+                bounds.extend(tiles.by.iter().map(|(k, (_, b))| (*k, *b)));
+                tiles
+                    .by
+                    .iter()
+                    .map(|(k, (v, _))| (*k, Content::Triangles(v.clone())))
                     .collect()
             }
             Layer::Points => {
@@ -683,8 +675,8 @@ impl ChunkIndex {
             }
             Content::Triangles(tris) if level == 0 => {
                 if let Some(m) = &self.mesh {
-                    for &k in tris {
-                        let [a, b, c] = m.1[k as usize].map(|i| m.0[i]);
+                    for &k in tris.iter() {
+                        let [a, b, c] = m.triangles()[k as usize].map(|i| m.points()[i as usize]);
                         s.triangle([a, b, c], [scene::ground_color(a, b, c); 3]);
                     }
                 }
@@ -699,6 +691,71 @@ impl ChunkIndex {
             }
         }
         s
+    }
+}
+
+/// A ground's triangles by the tiles they are drawn in: made with the
+/// ground, off the window's thread, where it is made in the background
+/// ([`crate::model::Model::ground_tiles`]).
+#[derive(Debug)]
+pub struct GroundTiles {
+    /// The ground.
+    pub of: Arc<ohl_terrain::Terrain>,
+    /// Per tile the triangles whose centre lies in it, in their order, and
+    /// their bounds.
+    by: HashMap<Tile, (Arc<Vec<u32>>, Option<Bounds>)>,
+}
+
+impl GroundTiles {
+    /// The tiles of `ground`, on every core (some 0.1 µs per triangle on
+    /// one).
+    pub fn of(ground: Arc<ohl_terrain::Terrain>) -> Self {
+        type Tiles = HashMap<Tile, (Vec<u32>, Option<Bounds>)>;
+        let grid = Grid::default();
+        let (points, triangles) = (ground.points(), ground.triangles());
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let per = triangles.len().div_ceil(threads).max(10_000);
+        let parts: Vec<Tiles> = std::thread::scope(|s| {
+            let handles: Vec<_> = triangles
+                .chunks(per)
+                .enumerate()
+                .map(|(n, part)| {
+                    let grid = &grid;
+                    s.spawn(move || {
+                        let mut by = Tiles::new();
+                        for (k, t) in part.iter().enumerate() {
+                            let [a, b, c] = t.map(|i| points[i as usize]);
+                            let centre = [0, 1, 2].map(|i| (a[i] + b[i] + c[i]) / 3.0);
+                            let tile = grid.tile_at(0, [centre[0], centre[1]]);
+                            let (list, bb) = by.entry(tile).or_default();
+                            list.push((n * per + k) as u32);
+                            for p in [a, b, c] {
+                                grow(bb, p);
+                            }
+                        }
+                        by
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("a thread of the ground's tiles"))
+                .collect()
+        });
+        let mut all = Tiles::new();
+        for (key, (list, b)) in parts.into_iter().flatten() {
+            let (held, bb) = all.entry(key).or_default();
+            held.extend(list);
+            *bb = match (*bb, b) {
+                (Some(x), Some(y)) => Some(union(&x, &y)),
+                (x, y) => x.or(y),
+            };
+        }
+        let by = all
+            .into_iter()
+            .map(|(k, (list, b))| (k, (Arc::new(list), b)))
+            .collect();
+        Self { of: ground, by }
     }
 }
 

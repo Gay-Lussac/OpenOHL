@@ -1523,6 +1523,24 @@ fn withheld_points_gone_for_readers_and_restored_exactly() {
         drop(tx);
         assert_eq!(snapshot(&db, "c"), before);
     }
+    // What tells the points of an area from others: the same without
+    // reading them, another for other classes, another corridor and for
+    // each point gone from it, not for one gone outside it.
+    let near = Corridor::new(&[vec![[x0, 0.0], [x0 + 5.0, 0.0]]], 30.0);
+    let digest = |store: &Store, area: &Corridor, classes: &[u8]| {
+        let cloud = store.cloud(Some("c")).unwrap();
+        store
+            .digest(&cloud, Some(area), Some(classes), &Budget::new())
+            .unwrap()
+    };
+    let ground_before = digest(&store, &near, &[2]);
+    assert_eq!(ground_before.len(), 64);
+    assert_eq!(ground_before, digest(&store, &near, &[2]));
+    assert_ne!(ground_before, digest(&store, &near, &[2, 5]));
+    let wider = Corridor::new(&[vec![[x0, 0.0], [x0 + 5.0, 0.0]]], 30.5);
+    assert_ne!(ground_before, digest(&store, &wider, &[2]));
+    let far = Corridor::new(&[vec![[x0 + 90.0, 0.0], [x0 + 95.0, 0.0]]], 2.0);
+    let far_before = digest(&store, &far, &[2]);
     let watch = Watch::default();
     let tx = store.conn.transaction().unwrap();
     let applied = crate::edit::change_points(&tx, &cloud, &changes, Some(&watch)).unwrap();
@@ -1532,6 +1550,8 @@ fn withheld_points_gone_for_readers_and_restored_exactly() {
         2 * changes.len() as u64,
         "each point counted moved and written"
     );
+    assert_ne!(ground_before, digest(&store, &near, &[2]), "a point less");
+    assert_eq!(far_before, digest(&store, &far, &[2]), "none gone there");
     let after = store.cloud(Some("c")).unwrap();
     assert_eq!(after.points, cloud.points - veg - 1);
     assert_eq!(
@@ -1586,6 +1606,7 @@ fn withheld_points_gone_for_readers_and_restored_exactly() {
     let back: Vec<PointChange> = applied.iter().rev().map(PointChange::inverse).collect();
     store.change_points("c", &back).unwrap();
     assert_eq!(snapshot(&db, "c"), before, "restore gives every byte back");
+    assert_eq!(ground_before, digest(&store, &near, &[2]), "restored");
     let restored = store.cloud(Some("c")).unwrap();
     assert_eq!(restored, cloud);
     assert_eq!(store.withheld(&restored).unwrap(), 0);

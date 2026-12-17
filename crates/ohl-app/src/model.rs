@@ -60,6 +60,33 @@ pub struct Sources {
     /// Opened in the window: a large project without a choice of routes
     /// yet opens on a few ([`crate::first_routes`]), not on all.
     pub first_routes: bool,
+    /// Opened in the window: the ground of a point cloud of more points
+    /// than this is made after the opening, in the background
+    /// ([`Model::ground_wait`]); none: at the opening.
+    pub ground_later: Option<u64>,
+}
+
+/// The ground from the LiDAR points that is not there yet
+/// ([`Model::ground_wait`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroundWait {
+    /// Being made in the background since the opening
+    /// ([`crate::lidar_edit::frame`]).
+    Making,
+    /// It could not be made: why.
+    Failed(String),
+}
+
+impl GroundWait {
+    /// What is said where the ground is needed.
+    pub fn words(&self) -> String {
+        match self {
+            GroundWait::Making => "the ground is still being made from the LiDAR points".into(),
+            GroundWait::Failed(e) => {
+                format!("the ground could not be made from the LiDAR points: {e}")
+            }
+        }
+    }
 }
 
 /// What one user shows of a project — the ground surface used and the
@@ -1017,6 +1044,12 @@ pub struct Model {
     /// The ground was built from the cloud's ground classes when the
     /// project opened (built again after a change of those points).
     pub ground_from_lidar: bool,
+    /// The ground of the LiDAR points that is not there yet, or could not
+    /// be made: what needs it waits, and says so ([`Model::ground_waits`]).
+    pub ground_wait: Option<GroundWait>,
+    /// The ground's triangles by the 3D view's tiles, made with the ground
+    /// in the background (of another ground, or none: made when drawn).
+    pub ground_tiles: Option<std::sync::Arc<crate::chunks::GroundTiles>>,
     /// The revisions of what results computed on demand are computed
     /// from ([`Model::revision`]): a result shows when it is out of date.
     pub revisions: crate::revision::Revisions,
@@ -2555,6 +2588,17 @@ fn load_cases(sources: &Sources) -> Result<Vec<WeatherCase>, String> {
 }
 
 impl Model {
+    /// Why what needs the ground must wait: the ground of the LiDAR points
+    /// is still being made, or could not be made ([`Model::ground_wait`]).
+    /// None: the ground is there, or the project has none.
+    ///
+    /// Asked by everything that computes with the ground or edits by it
+    /// ([`Model::can_edit`], the checks' Run, the drawings): without it
+    /// they would take the project for one without a ground.
+    pub fn ground_waits(&self) -> Option<String> {
+        self.ground_wait.as_ref().map(GroundWait::words)
+    }
+
     /// The ground the checks use: the project's surface for them, else
     /// this user's ground.
     pub fn ground_for_checks(&self) -> Option<std::sync::Arc<Terrain>> {
@@ -3826,7 +3870,10 @@ pub struct CloudRead {
     pub scheme: ohl_lidar::ClassScheme,
     /// The ground from the cloud's ground classes along the line
     /// (asked for with `need_ground`, and enough of them).
-    pub ground: Option<Terrain>,
+    pub ground: Option<std::sync::Arc<Terrain>>,
+    /// The ground asked for is left to be made after the opening
+    /// ([`Sources::ground_later`]).
+    pub ground_later: bool,
 }
 
 /// A survey file's points and how the class scheme's survey codes sort
@@ -3974,10 +4021,11 @@ pub fn read_cloud(
     sources: &Sources,
     line: &Line,
     origin: [f64; 3],
-    need_ground: bool,
+    mut need_ground: bool,
     step: &mut dyn FnMut(String),
 ) -> Result<CloudRead, String> {
-    let mut ground: Option<Terrain> = None;
+    let mut ground: Option<std::sync::Arc<Terrain>> = None;
+    let mut ground_later = false;
     let cloud = sources.pointcloud.clone().or_else(|| {
         let is_project = ohl_core::files::is_project_file(&sources.file);
         let has = is_project
@@ -4035,6 +4083,16 @@ pub fn read_cloud(
         // The ground as the surface window builds it from LiDAR.
         let build = crate::surfaces::LidarBuild::default();
         let mut ground_points = ohl_lidar::LowestPerCell::new(Some(build.cell));
+        if need_ground
+            && sources.ground_later.is_some_and(|most| total > most)
+            && class_counts
+                .iter()
+                .any(|(c, n)| *n > 0 && is_ground[*c as usize])
+        {
+            step("ground: made from the LiDAR points after the opening, in the background".into());
+            ground_later = true;
+            need_ground = false;
+        }
         let mm = |v: f64, i: usize| ((v - origin[i]) * 1000.0).round() as i32;
         // Exit clause: decoding is ~1 s per 10⁷ points; 10 min is far beyond.
         let budget =
@@ -4054,15 +4112,17 @@ pub fn read_cloud(
             // A large cloud (or a COPC file): the ground classes in the
             // corridor, then the points shown from the levels of detail —
             // a small part of the data, not every point.
-            let mut stats = ohl_pointcloud::Stats::default();
             if need_ground && !ground_classes.is_empty() {
-                stats = source.visit(
-                    Some(&corridor),
-                    Some(&ground_classes),
-                    &budget,
-                    &mut |x, y, z, _| ground_points.add(x, y, z),
+                ground = crate::lidar_edit::ground_of(
+                    source.as_ref(),
+                    &ground_classes,
+                    &corridor,
+                    ohl_io::ground_file::in_use(),
+                    step,
                 )?;
             }
+            // (Not from this pass.)
+            need_ground = false;
             let whole: Vec<u8> = class_counts
                 .iter()
                 .filter(|(_, n)| *n <= SMALL_CLASS)
@@ -4081,17 +4141,14 @@ pub fn read_cloud(
                     .map(|c| (c, seen[c as usize] * stride as u64))
                     .collect();
             }
-            stats.points_read += sample.points_read;
-            stats.points_visited += sample.points_visited;
-            stats
+            sample
         };
         step(format!(
-            "points: {} decoded of {} in {:.1?}; {} shown, {} ground cells",
+            "points: {} decoded of {} in {:.1?}; {} shown",
             stats.points_read,
             total,
             t.elapsed(),
             points.len(),
-            ground_points.points().len()
         ));
         if need_ground && ground_points.points().len() >= 3 {
             let t = Instant::now();
@@ -4103,7 +4160,7 @@ pub fn read_cloud(
                 g.num_triangles(),
                 t.elapsed()
             ));
-            ground = Some(g);
+            ground = Some(std::sync::Arc::new(g));
         }
     }
     let withheld_counts = cloud
@@ -4117,6 +4174,7 @@ pub fn read_cloud(
         withheld_counts,
         scheme,
         ground,
+        ground_later,
     })
 }
 
@@ -4322,7 +4380,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         }
         None => None,
     };
-    let mut ground: Option<Terrain> = None;
+    let mut ground: Option<std::sync::Arc<Terrain>> = None;
     // The project's terrain surfaces: the one this user uses is the ground
     // (no ground built from LiDAR then); those shown are read too. This
     // user's choice, else (projects from earlier builds) the project's.
@@ -4371,7 +4429,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
                         &mut log,
                     );
                     ground_source = format!("surface {name}");
-                    ground = Some(g);
+                    ground = Some(std::sync::Arc::new(g));
                 }
                 Err(e) => step(format!("surface {name} not read: {e}"), &mut log),
             }
@@ -4396,6 +4454,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         withheld_counts,
         scheme,
         ground: lidar_ground,
+        ground_later,
     } = read_cloud(
         &sources,
         &line,
@@ -4421,7 +4480,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
             for n in survey.split.notes() {
                 step(n, &mut log);
             }
-            ground = Some(g);
+            ground = Some(std::sync::Arc::new(g));
             Some(std::sync::Arc::new(survey))
         }
         None => match kept_survey {
@@ -4442,7 +4501,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
                         for n in survey.notes() {
                             step(n, &mut log);
                         }
-                        ground = Some(g);
+                        ground = Some(std::sync::Arc::new(g));
                         Some(std::sync::Arc::new(survey))
                     }
                     Err(e) => {
@@ -4552,7 +4611,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         sources,
         line,
         cases: solved,
-        ground: ground.map(std::sync::Arc::new),
+        ground,
         check_surface,
         scan_times: Default::default(),
         check_ground,
@@ -4611,6 +4670,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         point_entries: Default::default(),
         points_changed: None,
         ground_from_lidar,
+        ground_wait: None,
+        ground_tiles: None,
         revisions: Default::default(),
         points_percent,
         library_dir,
@@ -4647,6 +4708,10 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     }
     // The structures choosing their legs one by one: drawn with them.
     model.bodies_with_legs();
+    // (Last: what the opening itself writes does not need the ground.)
+    if ground_later {
+        model.ground_wait = Some(GroundWait::Making);
+    }
     Ok(model)
 }
 

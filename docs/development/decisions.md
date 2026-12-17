@@ -53,6 +53,41 @@ than the window without a word.
   isoclearance lines made with it, leave the jumpers out.
 ([Theory](../theory/jumpers.md#who-looks-at-both-shapes))
 
+## 2026-12-17 (built: a line of many LiDAR points opens before its ground is made)
+
+**Decision (2026-12-17):** "we might need to find a way to make it load
+faster for the first start with lidar and ground I would like to avoid it
+taking 3 minutes". Measured on a line of 175 million points: most of the
+opening was the ground from the points, the lowest point of each 1 m cell
+within 60 m of the spans (9.3 million) and their 18.5 million triangles.
+
+- **The window does not wait for it.** Above 20 million points the ground is
+  made after the opening, in the background; the lines, the points and the
+  height model are there before. The command line and the tests make it at
+  the opening as before.
+- **Nothing is calculated without it.** Every Run button, the automatic wire
+  clearance check, the fields in a cut, the engineering impact, drawings,
+  spotting, the staking table and every edit wait for the ground and say
+  why. A ground that cannot be made leaves them refused with the reason. The
+  routes worked on can be chosen meanwhile: they do not read the ground. A
+  check asked for before the ground is there gives the numbers of one asked
+  for after it (tested).
+- **The ground made is kept on this computer**, in the system's cache folder
+  beside the jumpers' cut lengths, never in the project (its format is
+  unchanged). The key is a SHA-256 of the stored blocks of the classes read
+  within the corridor, the corridor, the cell, the longest side, the version
+  of the program and of the method (`ohl_io::ground_file::METHOD`, with a
+  test that fails when a fixed example's ground changes without it being
+  raised). Written whole beside itself and renamed into place, with a
+  checksum of its content: anything that does not match is made again.
+- **The lowest points are found faster**: the cells are kept in tiles of
+  32 × 32 (before: one table of every cell, half of the time of reading). The
+  points and their order are the same (tested).
+- **The first picture's work on every core**: the ground's triangles sorted
+  into the view's tiles, and the profile's corridor (before: on one core,
+  about 20 s after the line was read).
+([Ground from LiDAR](../user-guide/terrain.md#the-ground-made-after-the-opening))
+
 ## 2026-12-17 (built: a country's network on the screen)
 
 **Decision (2026-12-17):** "also when selecting the working on routes it lags

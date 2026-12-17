@@ -425,7 +425,7 @@ pub struct Ready {
     pub wirefit: crate::wirefit::WireFitWindow,
     /// The ground built again from the LiDAR ground classes after their
     /// points changed ([`crate::lidar_edit::frame`]).
-    pub lidar_ground: crate::job::Job<Option<ohl_terrain::Terrain>>,
+    pub lidar_ground: crate::job::Job<Option<std::sync::Arc<crate::chunks::GroundTiles>>>,
     /// The point cloud read again after a LiDAR import
     /// ([`crate::cloud_reload`]).
     pub cloud_reload: crate::job::Job<crate::cloud_reload::Read>,
@@ -680,12 +680,15 @@ impl Ready {
             clearances_drawn: None,
             lidar_ground_rev: 0,
             // Tried when the project was read.
-            lidar_ground_tried: model.ground.is_none().then(|| {
-                (
-                    model.revisions.ground_points,
-                    model.scheme.codes_with_role("ground"),
-                )
-            }),
+            // (Not while it is left to be made after the opening.)
+            lidar_ground_tried: (model.ground.is_none() && model.ground_wait.is_none()).then(
+                || {
+                    (
+                        model.revisions.ground_points,
+                        model.scheme.codes_with_role("ground"),
+                    )
+                },
+            ),
             vertical_clearances: crate::clearance_zones::ZoneWindow::new(
                 ohl_clearance::Measure::Vertical,
             ),
@@ -941,6 +944,8 @@ impl App {
         // A large project opens on one route or the user's editable ones
         // where nothing was chosen yet.
         sources.first_routes = true;
+        // The window does not wait for the ground of a large point cloud.
+        sources.ground_later = Some(crate::model::SAMPLED_ABOVE);
         // The class scheme: given, else this project's choice (an empty
         // path: the point cloud's own), else the one for every project.
         if sources.class_scheme.is_none() {
@@ -3518,12 +3523,16 @@ const ROUTES_CHOSEN_HELP: &str = "This project is large, and no choice of yours 
      computer. A check, sheet, report or export calculates what it covers first, whatever is \
      ticked.";
 
+/// What waits for the ground of the LiDAR points.
+const GROUND_WAITS: &str = "The checks, the drawings and the edits wait for the ground: nothing is calculated without it. \
+     Moving the views, selecting, and choosing the routes worked on do not wait.";
+
 /// The status bar: who edits, the line's status, what is being solved, a
 /// measuring tool's readout, the last message.
 fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
     egui::Panel::bottom("status").show(ui, |ui| {
         ui.horizontal(|ui| {
-            match ready.model.can_edit() {
+            match ready.model.may_write() {
                 Ok(()) => ui.label(
                     egui::RichText::new(format!(
                         "editing as {}",
@@ -3582,6 +3591,23 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     .chain(own)
                     .collect();
                 ui.label(egui::RichText::new(format!("solving {}…", names.join(", "))).small());
+            }
+            // The ground of the LiDAR points being made.
+            match &ready.model.ground_wait {
+                Some(crate::model::GroundWait::Making) => {
+                    ui.separator();
+                    ui.spinner();
+                    ui.label(
+                        egui::RichText::new("making the ground from the LiDAR points…").small(),
+                    )
+                    .on_hover_text(GROUND_WAITS);
+                }
+                Some(w @ crate::model::GroundWait::Failed(_)) => {
+                    ui.separator();
+                    crate::menu::error_label(ui, egui::RichText::new("no ground").small())
+                        .on_hover_text(format!("{}. {GROUND_WAITS}", w.words()));
+                }
+                None => {}
             }
             if ready.hotbar.tool().measuring()
                 && let Some(text) = ready.measuring.readout()

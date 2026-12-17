@@ -185,6 +185,30 @@ Nothing has to be set.
   line, before or after the command, or the environment variable
   `OHL_JUMPER_CUTS_FILE` for both; `off` in place of a file keeps none.
 
+### The grounds made from LiDAR points kept
+
+A project without a terrain surface takes its ground from the LiDAR points
+of the ground classes: the lowest point of each 1 m cell within the corridor
+of the spans, joined to triangles ([Ground from LiDAR](terrain.md#ground-from-lidar)).
+For a line of 175 million points that is some 18 million triangles, and most
+of the time of opening it. The ground made is kept on this computer, and the
+next opening takes it instead of making it again. Nothing has to be set.
+
+- **Where:** a folder `grounds` beside `jumper-cuts.bin` (above), one file
+  for each ground. It may be deleted at any time: that costs only the time
+  to make the ground again.
+- **Never another ground:** a file is found by the stored points themselves
+  (a fingerprint of their data in the corridor), the corridor, the cell, the
+  longest side and the version of OpenOHL. A point changed, withheld or
+  added, or a span moved: the ground is made again. A file damaged or cut
+  off is noticed by its checksum and made again. The ground taken is the
+  one made, to the last digit (tested).
+- **Size:** 24 bytes per point of the ground and 12 per triangle (about
+  450 MB for the line above), at most 3 GB in all; beyond, the ones not
+  used for longest go.
+- **Another folder, or none:** the environment variable
+  `OHL_GROUND_FOLDER`; `off` keeps none.
+
 ## The buttons
 
 | Button | What it does |

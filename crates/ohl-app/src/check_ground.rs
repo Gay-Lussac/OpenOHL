@@ -110,7 +110,9 @@ pub fn of_checks(model: &Model) -> Ground {
             lidar_cell: None,
         },
         None => Ground {
-            words: "none (no terrain surface, no LiDAR ground)".into(),
+            words: model
+                .ground_waits()
+                .unwrap_or_else(|| "none (no terrain surface, no LiDAR ground)".into()),
             lidar_cell: None,
         },
     }

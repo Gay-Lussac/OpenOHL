@@ -333,6 +333,27 @@ pub(crate) const OFF_GREY: egui::Color32 = egui::Color32::from_gray(120);
 /// Most survey points drawn (more are thinned evenly).
 const MAX_SURVEY: usize = 200_000;
 
+/// What `f` gives for each of `items`, in their order, worked out on every
+/// core (a point is projected on every stretch of the centreline: 2026-12-17,
+/// a second and more for a long line on one).
+fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sync) -> Vec<U> {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let per = items.len().div_ceil(threads).max(1_000);
+    std::thread::scope(|s| {
+        let handles: Vec<_> = items
+            .chunks(per)
+            .map(|part| {
+                let f = &f;
+                s.spawn(move || part.iter().filter_map(f).collect::<Vec<U>>())
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("a thread of the profile's corridor"))
+            .collect()
+    })
+}
+
 /// What lies within `depth` (the line width) of the centreline `centre`
 /// (`length` long): the ground surface's points, the LiDAR points loaded,
 /// the 3D lines and points of the drawings.
@@ -390,11 +411,8 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
             .filter(|p| p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1])
             .collect();
         let stride = near.len().div_ceil(MAX_SURVEY).max(1);
-        out.survey = near
-            .into_iter()
-            .step_by(stride)
-            .filter_map(|p| inside(*p))
-            .collect();
+        let near: Vec<&[f64; 3]> = near.into_iter().step_by(stride).collect();
+        out.survey = on_every_core(&near, |p| inside(**p));
     }
     // The LiDAR points loaded (thinned to the point budget), each class
     // as in the other views.
@@ -410,14 +428,13 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
         })
         .collect();
     let stride = near_lidar.len().div_ceil(MAX_SURVEY).max(1);
-    out.lidar = near_lidar
-        .into_iter()
-        .step_by(stride)
-        .filter_map(|(q, c)| {
-            let p = [0, 1, 2].map(|k| model.origin[k] + f64::from(q[k]) / 1000.0);
-            Some((inside(p)?, *c, *q))
-        })
-        .collect();
+    let near_lidar: Vec<&crate::model::LidarPoint> =
+        near_lidar.into_iter().step_by(stride).collect();
+    let origin = model.origin;
+    out.lidar = on_every_core(&near_lidar, |(q, c)| {
+        let p = [0, 1, 2].map(|k| origin[k] + f64::from(q[k]) / 1000.0);
+        Some((inside(p)?, *c, *q))
+    });
     // The coded survey points that are targets (O28), by station.
     if let Some(s) = &model.survey {
         out.targets = s

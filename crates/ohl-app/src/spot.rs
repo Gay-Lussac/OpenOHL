@@ -260,6 +260,7 @@ impl SpotWindow {
     /// What a run is made from: the model as it is now and the window's
     /// settings; or why it cannot run.
     fn inputs(&self, model: &Model) -> Result<Inputs, String> {
+        model.ground_waits().map_or(Ok(()), Err)?;
         let Some(ground) = model.ground.clone() else {
             return Err(
                 "no ground: import survey data or a surface first (Project › Terrain › \

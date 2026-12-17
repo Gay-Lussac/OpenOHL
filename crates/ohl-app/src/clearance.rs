@@ -1994,6 +1994,9 @@ pub struct Clearances {
     pub report: Option<Result<Report, String>>,
     /// Check again after every edit.
     pub auto: bool,
+    /// Asked for before the ground of the LiDAR points was there: run once
+    /// it is ([`crate::model::Model::ground_waits`]).
+    pub wanted_with_ground: bool,
     /// The model changed since the last check started.
     pub stale: bool,
     /// What the rules take where they give none (the project's default

@@ -1577,7 +1577,9 @@ impl ZoneWindow {
                 ui.ctx().request_repaint_after(Duration::from_millis(200));
             }
             None => {
-                let why = self.why_not_run();
+                let why = self
+                    .why_not_run()
+                    .or_else(|| crate::check_ui::ground_waits(ui.ctx()));
                 run = help::run_button(
                     ui,
                     true,

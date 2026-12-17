@@ -2042,6 +2042,27 @@ pub struct RunFooter<'a> {
     pub info: Option<String>,
 }
 
+/// Where why the checks wait for the ground is kept for a frame.
+fn ground_key() -> egui::Id {
+    egui::Id::new("checks-wait-for-the-ground")
+}
+
+/// Told every frame: why the checks wait for the ground
+/// ([`Model::ground_waits`]), read by every Run button.
+pub(crate) fn tell_ground_waits(ctx: &egui::Context, why: Option<String>) {
+    ctx.data_mut(|d| match why {
+        Some(w) => {
+            d.insert_temp(ground_key(), w);
+        }
+        None => d.remove::<String>(ground_key()),
+    });
+}
+
+/// Why no check runs now: its ground is not there yet (none: it is).
+pub(crate) fn ground_waits(ctx: &egui::Context) -> Option<String> {
+    ctx.data(|d| d.get_temp(ground_key()))
+}
+
 /// The Run footer: Run (grey with "Before Run: …"), or Stop and the
 /// progress while a run is under way; the scope; then `extra` (the
 /// overrides, *Save in Performed checks*). Draw it inside
@@ -2073,10 +2094,11 @@ pub fn run_footer(
             ui.ctx().request_repaint_after(Duration::from_millis(200));
         }
         None => {
-            if help::run_button(ui, true, f.hover, f.why_not.as_deref()) {
+            let why_not = f.why_not.clone().or_else(|| ground_waits(ui.ctx()));
+            if help::run_button(ui, true, f.hover, why_not.as_deref()) {
                 action = Action::Run;
             }
-            if let Some(w) = &f.why_not {
+            if let Some(w) = &why_not {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
                     egui::RichText::new(format!("Before Run: {w}")).small(),

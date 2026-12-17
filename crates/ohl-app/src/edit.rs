@@ -89,8 +89,17 @@ pub struct EditTimes {
 }
 
 impl Model {
-    /// Whether the model can be edited.
+    /// Whether the model can be edited now: not while the ground is still
+    /// being made from the LiDAR points ([`Model::ground_waits`]; a
+    /// structure placed then would not stand on it).
     pub fn can_edit(&self) -> Result<(), String> {
+        self.may_write()?;
+        self.ground_waits().map_or(Ok(()), Err)
+    }
+
+    /// Whether the project can be written: what does not need the ground
+    /// (the routes worked on, the branches).
+    pub fn may_write(&self) -> Result<(), String> {
         self.editing.as_ref().map(|_| ()).map_err(Clone::clone)
     }
 

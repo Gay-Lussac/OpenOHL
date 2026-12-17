@@ -459,6 +459,9 @@ fn surface_name(source: &str) -> String {
 /// without a point cloud).
 fn no_lidar_ground(model: &Model) -> Option<String> {
     model.cloud.as_ref()?;
+    if let Some(why) = model.ground_waits() {
+        return Some(why);
+    }
     let classes = model.scheme.codes_with_role("ground");
     Some(if classes.is_empty() {
         format!(
@@ -584,7 +587,7 @@ struct Wide {
     state: WideState,
 }
 
-type WideAnswer = Result<Option<Terrain>, String>;
+type WideAnswer = Result<Option<Arc<Terrain>>, String>;
 
 #[derive(Debug)]
 enum WideState {
@@ -934,7 +937,7 @@ impl GroundLines {
         for w in &mut self.wide {
             if let WideState::Building(rx) = &w.state {
                 match rx.try_recv() {
-                    Ok(r) => w.state = WideState::Done(r.map(|g| g.map(Arc::new))),
+                    Ok(r) => w.state = WideState::Done(r),
                     Err(std::sync::mpsc::TryRecvError::Empty) => {}
                     Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                         w.state = WideState::Done(Err("the build stopped".into()));
@@ -994,10 +997,9 @@ impl GroundLines {
                 });
                 WideState::Building(rx)
             }
-            None => WideState::Done(
-                crate::lidar_edit::lidar_ground(&spec, &classes, &line, width)
-                    .map(|g| g.map(Arc::new)),
-            ),
+            None => WideState::Done(crate::lidar_edit::lidar_ground(
+                &spec, &classes, &line, width,
+            )),
         };
         self.wide.push(Wide {
             width,

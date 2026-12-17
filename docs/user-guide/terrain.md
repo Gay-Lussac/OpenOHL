@@ -771,6 +771,24 @@ On a real 25 km line (private data, checked locally), ground built this way from
 
 A class may have a display **colour**, `color = "#rrggbb"`; without one, its colour comes from its roles (ground brown, vegetation green, buildings red, water blue, wires yellow…). In the application, Project › Terrain › Survey data › **Class colours…** edits them per class and saves the scheme to a file ([Class colours](lidar-points.md#class-colours)); the scheme used is each user's choice (for a project or every project), so the same point cloud can be read with another scheme (e.g. a utility's own class numbers stored as ASPRS).
 
+### The ground made after the opening
+
+In OHL-Design a line with more than 20 million LiDAR points opens before its
+ground is made (built 2026-12-17, in active development, not approved yet):
+the lines, the points and a height model are there first, and the status bar
+says **making the ground from the LiDAR points…** until the ground is there.
+
+**Nothing is calculated without the ground.** Until it is there, **Run** is
+grey in every check window with the reason beside it, the wire clearance
+check asked for earlier starts by itself once the ground is there, drawings,
+tower spotting and the staking table say why they wait, and the project
+cannot be edited (a structure placed then would not stand on the ground).
+Moving the views, selecting, and choosing the routes worked on do not wait.
+Where the ground cannot be made, the status bar says **no ground** with the
+reason on hover, and the checks stay refused. The next opening takes the
+ground kept on this computer
+([The grounds made from LiDAR points kept](calculation-options.md#the-grounds-made-from-lidar-points-kept)).
+
 ## The terrain surface
 
 The points are triangulated (constrained Delaunay, the

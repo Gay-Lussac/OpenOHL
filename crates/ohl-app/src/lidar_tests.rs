@@ -16,7 +16,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use ohl_render::Camera;
 
-use crate::app::App;
+use crate::app::{App, Ready};
 use crate::model::{self, LidarPoint, Model, Sources};
 use crate::scene::Layer;
 use crate::selection::{LidarGroup, LidarPoints, LidarShown, Selection, Snap, Snaps};
@@ -277,6 +277,12 @@ pub(crate) fn project_with_cloud(name: &str, n: u32) -> (PathBuf, [f64; 3]) {
 }
 
 pub(crate) fn load(file: &Path) -> Model {
+    load_with(file, None)
+}
+
+/// [`load`], the ground of a cloud of more points than `ground_later` left
+/// to be made after the opening.
+fn load_with(file: &Path, ground_later: Option<u64>) -> Model {
     let root = crate::tests::root();
     let ex = root.join("examples/synthetic-line");
     let mut m = model::load(
@@ -287,6 +293,7 @@ pub(crate) fn load(file: &Path) -> Model {
             point_budget: 1_000_000,
             corridor: 60.0,
             user: Some("tester".into()),
+            ground_later,
             ..Sources::default()
         },
         &|_| {},
@@ -414,6 +421,236 @@ fn every_point_streamed_into_the_3d_view_is_clickable() {
         .view3d
         .pick(&cam, size, &r.model, 0, &snaps, &none, at, 14.0);
     assert_eq!(picked, Selection::None);
+}
+
+/// The ground of a cloud's points taken from the folder of grounds made
+/// before: the same points and triangles to the last bit, without reading
+/// a point; a damaged file is not taken; a point raised: made again.
+#[test]
+fn a_ground_made_before_is_taken_to_the_last_bit() {
+    let (file, _) = project_with_cloud("lidar-kept-ground", 30);
+    let spec = file.display().to_string();
+    let line = load(&file).line.clone();
+    let folder: &'static std::path::Path =
+        Box::leak(file.parent().unwrap().join("grounds").into_boxed_path());
+    let made = |kept: Option<&'static std::path::Path>| {
+        let source = ohl_pointcloud::open_source(&spec).unwrap();
+        let corridor = ohl_lidar::Corridor::along_spans(&line, 60.0);
+        let mut said = Vec::new();
+        let g = crate::lidar_edit::ground_of(source.as_ref(), &[2], &corridor, kept, &mut |m| {
+            said.push(m)
+        })
+        .unwrap()
+        .unwrap();
+        (g, said.concat().contains("as made at an earlier opening"))
+    };
+    let files = || {
+        std::fs::read_dir(folder).map_or_else(
+            |_| Vec::new(),
+            |d| {
+                d.map(|e| e.unwrap().path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "ground"))
+                    .collect()
+            },
+        )
+    };
+    let wait = |n: usize| {
+        let t = std::time::Instant::now();
+        while files().len() < n {
+            assert!(t.elapsed().as_secs() < 60, "not kept");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        files()
+    };
+    let (plain, _) = made(None);
+    assert!(files().is_empty(), "no folder given: nothing kept");
+    let (first, before) = made(Some(folder));
+    assert!(!before);
+    let one = wait(1).remove(0);
+    let same = |g: &ohl_terrain::Terrain| {
+        assert_eq!(g.points(), plain.points());
+        assert_eq!(g.triangles(), plain.triangles());
+    };
+    same(&first);
+    let (again, before) = made(Some(folder));
+    assert!(before, "taken");
+    same(&again);
+    // Damaged: made again.
+    let mut bytes = std::fs::read(&one).unwrap();
+    let at = bytes.len() / 2;
+    bytes[at] ^= 1;
+    std::fs::write(&one, bytes).unwrap();
+    let (again, before) = made(Some(folder));
+    assert!(!before, "damaged");
+    same(&again);
+    // A ground point raised: another ground.
+    let store = ohl_pointcloud::Store::open(&file).unwrap();
+    let cloud = store.cloud(None).unwrap();
+    let p = plain.points()[plain.points().len() / 2];
+    let (from, i) = store
+        .find_point(&cloud.name, p, Some(2), 0.01)
+        .unwrap()
+        .unwrap();
+    let mut to = from;
+    to.xyz[2] += 1000;
+    drop(store);
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .change_points(
+            &cloud.name,
+            &[ohl_pointcloud::edit::PointChange {
+                from,
+                from_index: Some(i),
+                to,
+                to_index: None,
+            }],
+        )
+        .unwrap();
+    let (raised, before) = made(Some(folder));
+    assert!(!before && raised.points() != plain.points());
+}
+
+/// The way from points to the ground, as [`ohl_io::ground_file::METHOD`]
+/// names it: another point, triangle or order here is another method (the
+/// grounds kept on this computer are taken by it). When this fails, raise
+/// METHOD and put the new fingerprint here.
+#[test]
+fn the_ground_of_fixed_points_is_that_of_its_method() {
+    let mut ground = ohl_lidar::LowestPerCell::new(Some(1.0));
+    // Points of a pattern without a regular grid, several per cell.
+    for k in 0..40_000u64 {
+        let of = |m: u64, n: u64| (k * m + k * k % 97) % n;
+        let (x, y) = (
+            2_600_000.0 + of(7_919, 120_000) as f64 / 1000.0,
+            1_200_000.0 + of(104_729, 90_000) as f64 / 1000.0,
+        );
+        ground.add(x, y, 500.0 + of(31, 4_000) as f64 / 1000.0);
+    }
+    let g = ground.terrain(Some(50.0)).unwrap();
+    let mut h = ohl_line::reference::StableHash::default();
+    for v in g.points().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    for v in g.triangles().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    assert_eq!(
+        (ohl_io::ground_file::METHOD, h.hex().as_str()),
+        (1, "6f47e3e6357747afb009fa3b22c96693"),
+        "{} points, {} triangles",
+        g.num_points(),
+        g.num_triangles()
+    );
+}
+
+/// The window opens before the ground of a large cloud is made; what needs
+/// it waits: the clearance check asked for before runs once the ground is
+/// there and gives the very numbers of a project opened with its ground;
+/// edits, drawings, spotting and the staking table say why they wait; the
+/// routes worked on do not wait. A ground that cannot be made leaves them
+/// refused with the reason: no check runs without it.
+#[test]
+fn what_needs_the_ground_waits_until_it_is_made() {
+    use crate::app::start_clearance_check;
+    let (file, _) = project_with_cloud("lidar-ground-later", 30);
+    let rules = || ohl_clearance::RuleSet::ground(100.0).rules;
+    let ask = |app: &mut App, ctx: &egui::Context| {
+        let r = app.ready().unwrap();
+        r.clearances.rules = Some(Ok(rules()));
+        start_clearance_check(ctx, r);
+    };
+    let until = |h: &mut Harness<'_, App>, what: &str, done: &dyn Fn(&mut Ready) -> bool| {
+        let t = Instant::now();
+        while !done(h.state_mut().ready().unwrap()) {
+            assert!(t.elapsed() < Duration::from_secs(120), "{what}");
+            h.step();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let report = |h: &mut Harness<'_, App>| {
+        until(h, "the check", &|r| r.clearances.report.is_some());
+        let r = h.state_mut().ready().unwrap();
+        let report = r.clearances.report.as_ref().unwrap().as_ref().unwrap();
+        assert!(!report.findings.is_empty());
+        (
+            format!("{:?}", report.findings),
+            report.rules.clone(),
+            report.notes.clone(),
+        )
+    };
+    // Opened with the ground: the numbers to have.
+    let with = load(&file);
+    let ground = with.ground.clone().unwrap();
+    let mut h = Harness::builder().build_eframe(|cc| {
+        let mut app = App::with_model(with, None);
+        ask(&mut app, &cc.egui_ctx);
+        app
+    });
+    let want = report(&mut h);
+    drop(h);
+    // Opened before it is made.
+    let later = load_with(&file, Some(0));
+    assert!(later.ground.is_none() && !later.points.is_empty());
+    assert!(
+        load_with(&file, Some(1_000_000)).ground.is_some(),
+        "a small cloud: at the opening"
+    );
+    let why = later.ground_waits().unwrap();
+    assert!(why.contains("still being made"), "{why}");
+    assert_eq!(later.can_edit().unwrap_err(), why);
+    later.may_write().unwrap();
+    let mut w = crate::drawings::DrawingsWindow::default();
+    w.out = Some(std::env::temp_dir());
+    assert!(
+        crate::drawings::Input::new(&later, 0, &w)
+            .err()
+            .is_some_and(|e| e == why)
+    );
+    let mut h = Harness::builder().build_eframe(|cc| {
+        let mut app = App::with_model(later, None);
+        ask(&mut app, &cc.egui_ctx);
+        let r = app.ready().unwrap();
+        assert!(!r.clearances.running() && r.clearances.report.is_none());
+        assert!(r.clearances.wanted_with_ground);
+        r.staking.start(&r.model, &cc.egui_ctx);
+        assert!(!r.staking.running(), "the staking table waits too");
+        app
+    });
+    assert_eq!(report(&mut h), want, "the same numbers");
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.model.ground_waits().is_none() && r.model.can_edit().is_ok());
+        assert!(r.model.ground_from_lidar && !r.clearances.wanted_with_ground);
+        let made = r.model.ground.as_ref().unwrap();
+        assert_eq!(made.points(), ground.points());
+        assert_eq!(made.triangles(), ground.triangles());
+    }
+    drop(h);
+    // It cannot be made: refused, with the reason.
+    let mut broken = load_with(&file, Some(0));
+    broken.cloud = Some(file.with_file_name("gone.ohl").display().to_string());
+    let mut h = Harness::builder().build_eframe(|cc| {
+        let mut app = App::with_model(broken, None);
+        ask(&mut app, &cc.egui_ctx);
+        app
+    });
+    until(&mut h, "said", &|r| {
+        matches!(
+            r.model.ground_wait,
+            Some(crate::model::GroundWait::Failed(_))
+        )
+    });
+    for _ in 0..5 {
+        h.step();
+    }
+    let ctx = h.ctx.clone();
+    let r = h.state_mut().ready().unwrap();
+    let why = r.model.ground_waits().unwrap();
+    assert!(why.contains("could not be made"), "{why}");
+    assert_eq!(crate::check_ui::ground_waits(&ctx), Some(why.clone()));
+    start_clearance_check(&ctx, r);
+    assert!(!r.clearances.running() && r.clearances.report.is_none());
+    assert_eq!(r.model.can_edit().unwrap_err(), why);
 }
 
 /// The Edit tool on a LiDAR point: its window, the height and class

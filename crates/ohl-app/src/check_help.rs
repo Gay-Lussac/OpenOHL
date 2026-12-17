@@ -253,7 +253,12 @@ pub fn footer<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) ->
 /// The Run button of a footer: greyed with `why_not` on hover when it
 /// cannot run (`None` and `enabled` false: a run under way). True when
 /// clicked.
+///
+/// No check runs while its ground is still being made
+/// ([`crate::check_ui::ground_waits`]).
 pub fn run_button(ui: &mut egui::Ui, enabled: bool, hover: &str, why_not: Option<&str>) -> bool {
+    let ground = crate::check_ui::ground_waits(ui.ctx());
+    let why_not = why_not.or(ground.as_deref());
     let enabled = enabled && why_not.is_none();
     ui.add_enabled(enabled, egui::Button::new("Run"))
         .on_hover_text(hover)

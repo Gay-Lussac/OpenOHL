@@ -31,6 +31,7 @@ use eframe::egui;
 use ohl_pointcloud::edit::StoredPoint;
 use ohl_session::Command;
 use ohl_session::points::{CloudPoint, PointChange};
+use ohl_terrain::Terrain;
 
 use crate::model::{LidarPoint, Model};
 use crate::selection::Selection;
@@ -995,34 +996,85 @@ impl Model {
 
 /// The ground from the ground classes of the cloud `spec` within
 /// `corridor` m of the spans of `line`, as the project builds it when it
-/// opens (the lowest point per cell, [`crate::surfaces::LidarBuild`]).
-///
-/// Cost: reading the ground classes in the corridor (~1 s per 10⁷
-/// points). Exit clause: 10 minutes.
+/// opens ([`ground_of`]).
 pub fn lidar_ground(
     spec: &str,
     classes: &[u8],
     line: &ohl_line::Line,
     corridor: f64,
-) -> Result<Option<ohl_terrain::Terrain>, String> {
+) -> Result<Option<std::sync::Arc<Terrain>>, String> {
     let source = ohl_pointcloud::open_source(spec)?;
     let corridor = ohl_lidar::Corridor::along_spans(line, corridor);
+    let kept = ohl_io::ground_file::in_use();
+    ground_of(source.as_ref(), classes, &corridor, kept, &mut |m| {
+        log::info!("{m}");
+    })
+}
+
+/// The ground from the points of `classes` of `source` inside `corridor`:
+/// the lowest point per cell, triangulated
+/// ([`crate::surfaces::LidarBuild`]); none with fewer than three cells. One
+/// an earlier run made from the same points is taken from the folder `kept`
+/// ([`ohl_io::ground_file`]), the same to the last bit; one made now is
+/// kept there, beside the rest of the work.
+///
+/// Cost: reading the classes in the corridor (~0.5 s per 10⁷ points) and
+/// triangulating (~1 s per 10⁶ cells); taken from the folder, reading the
+/// points' blocks without decoding them and some 40 bytes per cell. Exit
+/// clause: 10 minutes.
+pub fn ground_of(
+    source: &dyn ohl_pointcloud::PointSource,
+    classes: &[u8],
+    corridor: &ohl_lidar::Corridor,
+    kept: Option<&'static std::path::Path>,
+    step: &mut dyn FnMut(String),
+) -> Result<Option<std::sync::Arc<Terrain>>, String> {
     let build = crate::surfaces::LidarBuild::default();
-    let mut ground = ohl_lidar::LowestPerCell::new(Some(build.cell));
     let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-    source.visit(
-        Some(&corridor),
-        Some(classes),
-        &budget,
-        &mut |x, y, z, _| ground.add(x, y, z),
-    )?;
+    let t = std::time::Instant::now();
+    let place = kept.and_then(|folder| {
+        let points = source.digest(Some(corridor), Some(classes), &budget)?;
+        let key = ohl_io::ground_file::key(&points, build.cell, build.max_edge);
+        Some((folder, key))
+    });
+    if let Some((folder, key)) = &place
+        && let Some((points, triangles)) = ohl_io::ground_file::take(folder, key)
+        && let Ok(g) = Terrain::from_mesh(points, triangles)
+    {
+        step(format!(
+            "ground: {} triangles from LiDAR, as made at an earlier opening, read in {:.1?}",
+            g.num_triangles(),
+            t.elapsed()
+        ));
+        return Ok(Some(std::sync::Arc::new(g)));
+    }
+    let mut ground = ohl_lidar::LowestPerCell::new(Some(build.cell));
+    let stats = source.visit(Some(corridor), Some(classes), &budget, &mut |x, y, z, _| {
+        ground.add(x, y, z);
+    })?;
     if ground.points().len() < 3 {
         return Ok(None);
     }
-    ground
+    let read = t.elapsed();
+    let t = std::time::Instant::now();
+    let g = ground
         .terrain(Some(build.max_edge))
-        .map(Some)
-        .map_err(|e| e.to_string())
+        .map(std::sync::Arc::new)
+        .map_err(|e| e.to_string())?;
+    step(format!(
+        "ground: {} points read in {read:.1?}, {} cells, {} triangles in {:.1?}",
+        stats.points_read,
+        ground.points().len(),
+        g.num_triangles(),
+        t.elapsed()
+    ));
+    if let Some((folder, key)) = place {
+        let g = g.clone();
+        std::thread::spawn(move || {
+            ohl_io::ground_file::keep(folder, &key, g.points(), g.triangles());
+        });
+    }
+    Ok(Some(g))
 }
 
 /// The LiDAR points a box or lasso selected in a view (`picked`: at most
@@ -1071,6 +1123,15 @@ pub fn area_picked(
         }
         Err(e) => r.status = Some((e, true)),
     }
+}
+
+/// The ground was not built: said; where the project has none yet, what
+/// needs it stays refused with the reason, never run without it.
+fn not_built(r: &mut crate::app::Ready, why: String) {
+    if r.model.ground_wait.is_some() {
+        r.model.ground_wait = Some(crate::model::GroundWait::Failed(why.clone()));
+    }
+    r.status = Some((format!("ground from LiDAR not built: {why}"), true));
 }
 
 /// Every frame: after points changed, the 3D view and the profile read
@@ -1156,31 +1217,54 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         let corridor = r.model.sources.corridor;
         // The ground it gives: that of the ground points now.
         r.lidar_ground_rev = r.model.revisions.ground_points;
-        r.lidar_ground
-            .start(ctx, move || lidar_ground(&spec, &ground, &line, corridor));
+        r.lidar_ground.start(ctx, move || {
+            Ok(lidar_ground(&spec, &ground, &line, corridor)?
+                .map(|g| std::sync::Arc::new(crate::chunks::GroundTiles::of(g))))
+        });
+    }
+    // A surface became the ground, or the points' ground is there: nothing
+    // waits any more.
+    if r.model.ground.is_some() || !r.model.ground_source.is_empty() {
+        r.model.ground_wait = None;
+    }
+    // The tiles of a ground no longer there hold its memory: let go.
+    if let Some(t) = &r.model.ground_tiles
+        && !r
+            .model
+            .ground
+            .as_ref()
+            .is_some_and(|g| std::sync::Arc::ptr_eq(g, &t.of))
+    {
+        r.model.ground_tiles = None;
     }
     let running = r.lidar_ground.running();
     r.lidar_ground.poll();
     if running && !r.lidar_ground.running() {
         match r.lidar_ground.result.take() {
             // Taken unless a surface became the ground meanwhile.
-            Some(Ok(Some(g))) if r.model.ground_source.is_empty() => {
-                r.model.ground = Some(std::sync::Arc::new(g));
+            Some(Ok(Some(tiles))) if r.model.ground_source.is_empty() => {
+                r.model.ground = Some(tiles.of.clone());
+                r.model.ground_tiles = Some(tiles);
+                r.model.ground_wait = None;
                 r.model.ground_from_lidar = true;
                 r.model.revisions.ground = r.lidar_ground_rev;
                 r.view3d.dirty.insert(Layer::Ground);
                 r.profile.invalidate();
                 r.xsections.invalidate();
                 r.clearances.stale = true;
+                r.refresh_views();
                 r.status = Some((
                     "the ground was built from the LiDAR ground classes".into(),
                     false,
                 ));
             }
             Some(Ok(Some(_))) => {}
-            Some(Ok(None)) => {}
-            Some(Err(e)) => r.status = Some((format!("ground from LiDAR not built: {e}"), true)),
-            None => {}
+            // Fewer than three cells: a project without a ground.
+            Some(Ok(None)) => r.model.ground_wait = None,
+            // What waits for it stays refused, with the reason.
+            Some(Err(e)) => not_built(r, e),
+            None => not_built(r, "the work stopped".into()),
         }
     }
+    crate::check_ui::tell_ground_waits(ctx, r.model.ground_waits());
 }

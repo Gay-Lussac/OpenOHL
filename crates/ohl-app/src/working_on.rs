@@ -377,7 +377,7 @@ impl WorkingOn {
             let read_only = MayEdit {
                 nothing: Some(
                     r.model
-                        .can_edit()
+                        .may_write()
                         .err()
                         .unwrap_or_else(|| "no project is open".into()),
                 ),
@@ -525,7 +525,7 @@ fn branches(ui: &mut egui::Ui, r: &mut Ready, w: &mut WorkingOn) {
     crate::tool_ui::heading(ui, "Branch", BRANCHES_HELP);
     let listed = &w.listed.as_ref().expect("read").1;
     let current = r.model.project_line();
-    let read_only = r.model.can_edit().is_err();
+    let read_only = r.model.may_write().is_err();
     let hidden = |b: &BranchRow| {
         b.may.nothing.is_some() && !read_only && b.info.name != current && b.info.name != w.branch
     };
@@ -1195,7 +1195,7 @@ impl OutOfDate<'_> {
 /// Why route `row` cannot be marked up to date with Apply: the session
 /// would refuse it ([`ohl_session::Session::clear_stale`]).
 fn why_not_marked(r: &Ready, row: &RouteRow, ticked: bool, over_routes: bool) -> Option<String> {
-    if let Err(why) = r.model.can_edit() {
+    if let Err(why) = r.model.may_write() {
         return Some(format!("Read-only: {why}"));
     }
     if !ticked {

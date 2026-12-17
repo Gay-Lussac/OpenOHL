@@ -1784,7 +1784,13 @@ impl RoutesPage {
                         ));
                     }
                     if ui
-                        .button("Engineering impact")
+                        .add_enabled(
+                            r.model.ground_waits().is_none(),
+                            egui::Button::new("Engineering impact"),
+                        )
+                        .on_disabled_hover_text(
+                            "The ground is still being made from the LiDAR points",
+                        )
                         .on_hover_text(
                             "The sections it touches solved before and after in the weather case \
                              shown (at most 200 sections, 10 s)",

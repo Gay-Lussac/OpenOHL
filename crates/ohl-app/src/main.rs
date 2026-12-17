@@ -342,6 +342,7 @@ fn main() -> std::process::ExitCode {
         class_scheme: args.class_scheme,
         parts: None,
         first_routes: false,
+        ground_later: None,
     };
     if let Some(path) = args.screenshot {
         if !open {
@@ -376,6 +377,8 @@ fn main() -> std::process::ExitCode {
     };
     // The jumpers' cut lengths of earlier runs (written by `App::save`).
     ohl_io::cut_file::begin(None);
+    // The grounds triangulated from LiDAR by earlier runs.
+    ohl_io::ground_file::begin(None);
     let result = eframe::run_native(
         STORAGE_ID,
         options,

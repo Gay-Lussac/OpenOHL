@@ -97,6 +97,8 @@ pub fn steps(model: &Model, rules: bool) -> Vec<Step> {
             done: model.ground.is_some(),
             detail: if model.ground.is_some() {
                 "a terrain surface is the ground".into()
+            } else if let Some(why) = model.ground_waits() {
+                why
             } else {
                 "a terrain surface: import survey points (CSV), LandXML or OBJ".into()
             },

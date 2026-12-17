@@ -944,7 +944,8 @@ impl ElectricFieldWindow {
             .into_iter()
             .filter(|k| !self.common.panel.done.iter().any(|c| c.key == *k))
             .collect();
-        if missing.is_empty() || self.common.panel.job.running() {
+        // (Not before the ground is there.)
+        if missing.is_empty() || self.common.panel.job.running() || model.ground_waits().is_some() {
             return;
         }
         // The ground as the run took it: the terrain's, else straight

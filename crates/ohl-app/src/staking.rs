@@ -123,6 +123,11 @@ impl StakingWindow {
 
     /// Computes the table of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        if let Some(why) = model.ground_waits() {
+            self.result = Some(Err(why));
+            self.arrived += 1;
+            return;
+        }
         let line = model.line.clone();
         let types = model.types.as_ref().map(|(t, _)| t.clone());
         let ground = model.ground.clone();
