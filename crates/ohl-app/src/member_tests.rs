@@ -388,9 +388,10 @@ fn tower_line(dir: &Path, n: u32, spacing: f64) -> Model {
     line.sections.clear();
     line.jumpers.clear();
     for k in 0..n {
-        let mut s = t2.clone();
+        // (With its points, as an edit moves it: a structure's box holds
+        // them.)
+        let mut s = t2.moved_to([spacing * f64::from(k), 0.0, 500.0]);
         s.id = format!("X{k}");
-        s.position = [spacing * f64::from(k), 0.0, 500.0];
         s.strings.clear();
         line.structures.push(s);
     }

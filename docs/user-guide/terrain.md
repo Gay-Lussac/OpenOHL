@@ -778,11 +778,13 @@ ground is made (built 2026-12-17, in active development, not approved yet):
 the lines, the points and a height model are there first, and the status bar
 says **making the ground from the LiDAR points…** until the ground is there.
 
-**Nothing is calculated without the ground.** Until it is there, **Run** is
-grey in every check window with the reason beside it, the wire clearance
+**Nothing is calculated without the ground.** Until it is there, **Run** and
+**Run again** are grey in every check window with the reason beside them, a
+result kept from before stays as it was, the wire clearance
 check asked for earlier starts by itself once the ground is there, drawings,
 tower spotting and the staking table say why they wait, and the project
 cannot be edited (a structure placed then would not stand on the ground).
+The measuring tools say that the ground is still being made.
 Moving the views, selecting, and choosing the routes worked on do not wait.
 Where the ground cannot be made, the status bar says **no ground** with the
 reason on hover, and the checks stay refused. The next opening takes the

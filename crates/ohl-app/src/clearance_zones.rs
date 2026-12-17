@@ -679,6 +679,14 @@ impl ZoneWindow {
         if self.running.is_some() {
             return;
         }
+        // Not before its ground is there, however it was asked for (a
+        // report kept stays).
+        if let Some(why) = model.ground_waits() {
+            if self.report.is_none() {
+                self.report = Some(Err(format!("not run: {why}")));
+            }
+            return;
+        }
         model.ensure_check_ground();
         let cases: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();

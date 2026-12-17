@@ -1604,12 +1604,15 @@ struct PickPlace {
     lo: [f64; 3],
     hi: [f64; 3],
     /// The inner squares: box, places of the runs in their list.
-    inner: Vec<([f64; 3], [f64; 3], Vec<u32>)>,
+    inner: Vec<PickSquare>,
 }
+
+/// An inner square's box (lowest, highest) and the places of its runs.
+type PickSquare = ([f64; 3], [f64; 3], Vec<u32>);
 
 /// `runs` by where they are.
 fn places(runs: &[PickRun]) -> Vec<PickPlace> {
-    let mut by: std::collections::BTreeMap<[i64; 4], ([f64; 3], [f64; 3], Vec<u32>)> =
+    let mut by: std::collections::BTreeMap<[i64; 4], PickSquare> =
         std::collections::BTreeMap::new();
     for (n, r) in runs.iter().enumerate() {
         let square = |side: f64, i: usize| (0.5 * (r.lo[i] + r.hi[i]) / side).floor() as i64;

@@ -953,6 +953,9 @@ impl ElectricFieldWindow {
 
     /// Starts a run on the case's solved sections.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        if self.common.job.waits_for_ground(model) {
+            return;
+        }
         // The inputs run with: kept in the project (the next frame).
         self.common.commit = true;
         let Some(solved) = model.cases.get(self.common.case) else {

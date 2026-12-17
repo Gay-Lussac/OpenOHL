@@ -1015,6 +1015,9 @@ impl VegetationWindow {
     }
 
     fn start(&mut self, model: &Model, ctx: &egui::Context) {
+        if self.job.waits_for_ground(model) {
+            return;
+        }
         let Some(spec) = model.cloud.clone() else {
             self.job.result = Some(Err(check_ui::NO_CLOUD.into()));
             return;

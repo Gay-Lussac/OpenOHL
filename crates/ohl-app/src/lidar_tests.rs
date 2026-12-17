@@ -599,8 +599,10 @@ fn what_needs_the_ground_waits_until_it_is_made() {
     assert!(why.contains("still being made"), "{why}");
     assert_eq!(later.can_edit().unwrap_err(), why);
     later.may_write().unwrap();
-    let mut w = crate::drawings::DrawingsWindow::default();
-    w.out = Some(std::env::temp_dir());
+    let w = crate::drawings::DrawingsWindow {
+        out: Some(std::env::temp_dir()),
+        ..Default::default()
+    };
     assert!(
         crate::drawings::Input::new(&later, 0, &w)
             .err()
@@ -651,6 +653,119 @@ fn what_needs_the_ground_waits_until_it_is_made() {
     start_clearance_check(&ctx, r);
     assert!(!r.clearances.running() && r.clearances.report.is_none());
     assert_eq!(r.model.can_edit().unwrap_err(), why);
+}
+
+/// A check window holding a result while the project is read again and its
+/// ground is still being made: Run again is grey and says why, and a run
+/// started any other way is refused, the result kept; once the ground is
+/// there, Run again gives the same findings. The measuring tools say that
+/// the ground is being made, not that there is none.
+#[test]
+fn run_again_waits_for_the_ground_too() {
+    let (file, _) = project_with_cloud("lidar-run-again", 30);
+    let mut h = harness(load(&file), false);
+    h.run();
+    let findings = |h: &mut Harness<'_, App>| {
+        let t = Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            if let (Some(report), false) = r.vertical_clearances.result() {
+                let f = format!("{:?}", report.as_ref().unwrap().zone.findings);
+                assert!(f.len() > 2, "findings to compare");
+                return f;
+            }
+            assert!(t.elapsed() < Duration::from_secs(120));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.vertical_clearances.show(&r.model);
+        r.vertical_clearances.rules = vec![ohl_clearance::zone::ZoneRule {
+            name: "invented 100 m".into(),
+            distance: ohl_clearance::rules::Requirement::Fixed(100.0),
+            ..crate::clearance_zones::first_rule()
+        }];
+        r.vertical_clearances.start(&mut r.model, &ctx);
+    }
+    let want = findings(&mut h);
+    // A structure moved and checked, then moved back: that result is out
+    // of date. The ground is taken away as when the project is read again;
+    // that it is made is held back.
+    let (id, p) = {
+        let s = &h.state_mut().ready().unwrap().model.line.structures[1];
+        (s.id.clone(), s.position)
+    };
+    let move_to = |h: &mut Harness<'_, App>, x: f64| {
+        assert!(
+            h.state_mut()
+                .ready()
+                .unwrap()
+                .perform(crate::edit::Action::Move {
+                    id: id.clone(),
+                    position: [x, p[1], p[2]],
+                })
+        );
+    };
+    move_to(&mut h, p[0] + 1.0);
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.vertical_clearances.start(&mut r.model, &ctx);
+    }
+    let moved = findings(&mut h);
+    assert_ne!(moved, want, "another place, other findings");
+    move_to(&mut h, p[0]);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.model.ground = None;
+        r.model.ground_wait = Some(crate::model::GroundWait::Making);
+        r.lidar_ground_tried = Some((
+            r.model.revisions.ground_points,
+            r.model.scheme.codes_with_role("ground"),
+        ));
+    }
+    h.run_steps(3);
+    assert!(
+        h.get_by_label("Run again").accesskit_node().is_disabled(),
+        "grey while the ground is made"
+    );
+    h.get_by_label_contains("Before Run again: the ground is still being made");
+    h.get_by_label("Run again").click();
+    h.run_steps(2);
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        assert!(!r.vertical_clearances.result().1, "not run");
+        r.vertical_clearances.start(&mut r.model, &ctx);
+        let (report, running) = r.vertical_clearances.result();
+        assert!(!running, "nor when started another way");
+        assert_eq!(
+            format!("{:?}", report.unwrap().as_ref().unwrap().zone.findings),
+            moved,
+            "its result kept"
+        );
+        // The windows that take the ground, started without a result: the
+        // reason is their answer.
+        r.lightning.start(&r.model, &ctx);
+        assert!(!r.lightning.job.running());
+        let said = r.lightning.job.result.as_ref().unwrap().as_ref().err();
+        assert!(said.unwrap().contains("still being made"), "{said:?}");
+        // Now it is made.
+        r.lidar_ground_tried = None;
+    }
+    let t = Instant::now();
+    while h.state_mut().ready().unwrap().model.ground.is_none() {
+        assert!(t.elapsed() < Duration::from_secs(120));
+        h.step();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.run_steps(3);
+    h.get_by_label("Run again").click();
+    h.run_steps(2);
+    assert_eq!(findings(&mut h), want, "the same findings");
 }
 
 /// The Edit tool on a LiDAR point: its window, the height and class

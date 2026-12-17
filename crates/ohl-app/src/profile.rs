@@ -210,13 +210,19 @@ pub enum Show {
     All,
 }
 
-/// What the profile shows first: the route with most structures (a main
-/// run, not a short spur); `routes`: the line's alignments.
-pub(crate) fn default_show(
-    line: &ohl_line::Line,
-    routes: &[ohl_line::route::AlignmentView],
-) -> Show {
+/// What the profile shows first: the first of the routes worked on that
+/// has an alignment (as Apply in Versions › Working on… shows it), else
+/// the route with most structures (a main run, not a short spur);
+/// `routes`: the line's alignments.
+pub(crate) fn default_show(model: &Model, routes: &[ohl_line::route::AlignmentView]) -> Show {
+    let line = &model.line;
     let has = |r: &str| routes.iter().any(|a| a.route == r);
+    if let Some(r) = model
+        .working_on()
+        .and_then(|on| on.iter().find(|r| has(r.as_str())))
+    {
+        return Show::Route(r.clone());
+    }
     let count = |r: &str| {
         let mut ids: Vec<&String> = routes
             .iter()
@@ -406,13 +412,12 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
     };
     if let Some(g) = model.ground.as_deref() {
         let pts = g.points();
-        let near: Vec<&[f64; 3]> = pts
-            .iter()
-            .filter(|p| p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1])
-            .collect();
+        let near: Vec<[f64; 3]> = on_every_core(pts, |p| {
+            (p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1]).then_some(*p)
+        });
         let stride = near.len().div_ceil(MAX_SURVEY).max(1);
-        let near: Vec<&[f64; 3]> = near.into_iter().step_by(stride).collect();
-        out.survey = on_every_core(&near, |p| inside(**p));
+        let near: Vec<[f64; 3]> = near.into_iter().step_by(stride).collect();
+        out.survey = on_every_core(&near, |p| inside(*p));
     }
     // The LiDAR points loaded (thinned to the point budget), each class
     // as in the other views.
@@ -684,7 +689,7 @@ impl ProfileView {
             Show::All => true,
         };
         if !self.show.as_ref().is_some_and(valid) {
-            self.show = Some(default_show(line, &routes));
+            self.show = Some(default_show(model, &routes));
         }
         let show = self.show.clone().expect("chosen above");
         self.header_ui(ui, line, &routes, &show, drawings);

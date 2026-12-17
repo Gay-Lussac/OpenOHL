@@ -584,6 +584,14 @@ impl ThermalWindow {
     /// Starts the Clearance page's run (its mode) on the model as it is
     /// now.
     pub fn start(&mut self, model: &Model, rules: Vec<Rule>, ctx: &egui::Context) {
+        // Not before the ground is there, however it was asked for (the
+        // results kept stay; the footer says why).
+        if let Some(why) = model.ground_waits() {
+            if self.mode == ClearanceMode::Limit && self.limits.is_none() {
+                self.limits = Some(Err(format!("not run: {why}")));
+            }
+            return;
+        }
         let Some(base) = model.cases.get(self.base_case).map(|c| c.case.clone()) else {
             return;
         };

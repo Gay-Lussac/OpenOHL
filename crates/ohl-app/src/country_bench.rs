@@ -611,7 +611,7 @@ fn country_view_benchmark() {
         ] {
             run(&mut h, &device, name, 150, |h, k| {
                 let t = k as f64 / 149.0;
-                let d: f64 = from * (to / from as f64).powf(t);
+                let d: f64 = from * (to / from).powf(t);
                 h.state_mut().ready().unwrap().view3d.camera = Some(camera(centre, d));
             });
         }

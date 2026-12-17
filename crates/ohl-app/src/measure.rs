@@ -203,6 +203,12 @@ fn ground_radius(model: &Model, p: P3) -> f64 {
     ground_here(model, p[0], p[1]).map_or(100.0, |g| (p[2] - g).abs() + 1.0)
 }
 
+/// The note where no ground is found: that it is still being made, or
+/// could not be ([`Model::ground_waits`]), else `none`.
+fn no_ground(model: &Model, none: &str) -> String {
+    model.ground_waits().unwrap_or_else(|| none.to_owned())
+}
+
 /// The ground the checks use ([`Model::ground_for_checks`]) at `x`, `y`:
 /// the measuring tools measure to it (decided 2026-12-07: the values
 /// "here" as the clearance checks, not on the ground shown).
@@ -893,7 +899,7 @@ pub fn measure_with(
                     rows.push(row("ground height", g, "m"));
                     line = Some((bottom, [bottom[0], bottom[1], g]));
                 }
-                None => notes.push("no ground surface under this point".into()),
+                None => notes.push(no_ground(model, "no ground surface under this point")),
             }
             if let Some(w) = &a.wire {
                 notes.push(if radius > 0.0 {
@@ -1135,7 +1141,7 @@ pub fn measure_with(
                     rows.insert(0, row("shortest to the ground here", d - radius - off, "m"));
                     line = Some((p, q));
                 }
-                None => notes.push("no ground surface near this point".into()),
+                None => notes.push(no_ground(model, "no ground surface near this point")),
             }
             if a.wire.is_some() {
                 notes.push(format!(
@@ -1170,7 +1176,7 @@ pub fn measure_with(
                             w.polyline_error * 1e3
                         ));
                     }
-                    None => notes.push("along the span: no ground surface".into()),
+                    None => notes.push(no_ground(model, "along the span: no ground surface")),
                 }
             }
             // Named on the click (not with every move of the cursor).
@@ -2479,6 +2485,8 @@ mod tests {
             back: 10_000.0 + mid,
             ahead: 10_000.0 + mid + 100.0,
         }];
+        // (As every edit does: what is kept is of the line before.)
+        m.line_version += 1;
         let lines = Centrelines::of(&m);
         let (sa, sb) = (lines.station_of(a).unwrap(), lines.station_of(b).unwrap());
         assert!((sa.station - (sa.along + 10_000.0)).abs() < 1e-9, "{sa:?}");

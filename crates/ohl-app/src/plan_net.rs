@@ -478,7 +478,7 @@ impl PlanNet {
     /// afar too: in its colour, between its ends within half a pixel; and
     /// nothing else is (tests). How many wires and how many stretches.
     #[cfg(test)]
-    pub fn from_afar_is_the_same(&mut self, window: Window) -> (usize, usize) {
+    pub fn the_same_from_afar(&mut self, window: Window) -> (usize, usize) {
         let octave = window.scale.log2().floor() as i32;
         self.coarse(octave, window);
         let cell = 0.5 / f64::from(octave + 1).exp2();
@@ -674,11 +674,15 @@ impl<'a> Shapes<'a> {
     }
 }
 
+/// What tells a look from the others: its colour, width, dashes, arrow,
+/// and whether it is of a wire off the routes worked on.
+type LookKey = ([u8; 4], u32, Vec<u64>, Option<bool>, bool);
+
 /// The looks met, each once.
 #[derive(Debug, Default)]
 struct Looks {
     all: Vec<Look>,
-    by: HashMap<([u8; 4], u32, Vec<u64>, Option<bool>, bool), u32>,
+    by: HashMap<LookKey, u32>,
 }
 
 impl Looks {

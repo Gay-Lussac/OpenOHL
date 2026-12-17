@@ -1359,6 +1359,29 @@ fn routes_are_made_renamed_and_deleted_and_structures_take_them() {
     assert_eq!(line.structure("T6").unwrap().routes, ["north"]);
 }
 
+/// A project opened with a route worked on shows that route in the profile,
+/// not the one with most structures; with no choice, that one.
+#[test]
+fn the_profile_opens_on_the_first_route_worked_on() {
+    let opened = |routes: &[&str]| {
+        let mut model = synthetic_project("profile-opens-on");
+        model.work_routes = routes.iter().map(|r| (*r).to_owned()).collect();
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1400.0, 900.0))
+            .build_eframe(|_| App::with_model(model, None));
+        harness.run();
+        let r = harness.state_mut().ready().unwrap();
+        (r.profile.show.clone(), r.profile_alignment())
+    };
+    let route = |r: &str| Some(crate::profile::Show::Route(r.into()));
+    let (show, main) = opened(&[]);
+    assert_eq!(show, route("main"));
+    let (show, branch) = opened(&["branch"]);
+    assert_eq!(show, route("branch"));
+    assert_ne!(branch, main, "the cut's first alignment too");
+    assert_eq!(opened(&["main", "branch"]).0, route("branch"));
+}
+
 /// Versions › Working on…: the branch chosen (None, then its tick), its
 /// structures, sections and jumpers are what the checks and loads keep to;
 /// the profile shows it; remembered with the display choices.

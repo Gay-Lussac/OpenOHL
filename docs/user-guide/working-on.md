@@ -98,9 +98,10 @@ On a branch over routes the routes it covers are what can be edited, as
 before. Of those, one you have not ticked is asked about before an edit
 changes it.
 
-With one route ticked the profile shows it; with several, the first. A route
-not ticked that has a tower in common with one ticked (a junction) still has
-that tower in the lists: a tower is on every route it serves.
+With one route ticked the profile shows it; with several, the first, also
+when the project is opened. A route not ticked that has a tower in common
+with one ticked (a junction) still has that tower in the lists: a tower is on
+every route it serves.
 
 ## The lists
 

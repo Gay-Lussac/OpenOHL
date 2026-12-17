@@ -223,6 +223,9 @@ impl BuildingFieldsWindow {
 
     /// Starts a search: the plugin's presets only (no field computed).
     fn start(&mut self, model: &Model, ctx: &egui::Context, plugins: &[(String, PathBuf)]) {
+        if self.job.waits_for_ground(model) {
+            return;
+        }
         let Some(plugin) = self.plugin(plugins).cloned() else {
             self.job.result = Some(Err("no plugin with field presets in use".into()));
             return;

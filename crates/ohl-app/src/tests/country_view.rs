@@ -160,7 +160,7 @@ fn coarse_and_fine_drawings_show_the_same_routes() {
             .sum();
         let mut last = usize::MAX;
         for scale in [0.07, 0.02, 0.005, 0.001] {
-            let (wires, stretches) = net.from_afar_is_the_same(crate::plan_net::Window {
+            let (wires, stretches) = net.the_same_from_afar(crate::plan_net::Window {
                 lo: [b.min[0] - 1e3, b.min[1] - 1e3],
                 hi: [b.max[0] + 1e3, b.max[1] + 1e3],
                 scale,

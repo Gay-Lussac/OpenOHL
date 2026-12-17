@@ -146,6 +146,13 @@ changes.
   objects with those of the last revision, kept between counts. Before, the
   whole project was written out and read back after every edit. Before the
   first commit nothing is compared: every object is new.
+- **The profile opens on the first route worked on**, as Apply in Versions ›
+  Working on… shows it (before: on the route with most structures, whatever
+  was ticked).
+
+The times before and after, and what still costs time:
+[performance](performance.md#a-countrys-network-on-the-screen-2026-12-17); the
+next steps: [roadmap O52](../roadmap.md).
 
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 

@@ -36,7 +36,7 @@ Guiding principles:
 - [Next, in order](#next-in-order-decided-2026-11-19): the order decided 2026-11-19 across both applications
 - [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
 - [Part B — OHL-Structure (the structures)](#part-b--ohl-structure-the-structures): open O4, O7, O8, O10, O12, O19–O21, O44, O45, O49; U1, U2, U4–U6 (done: O5, O6); structure analysis, structures in their own axes, structure–line interaction
-- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50, O51 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
+- [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47, O50–O52 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
 
 The phases below record what is built. Phases map to GitHub milestones;
 each bullet becomes one or more issues labelled by module (`module:*`).
@@ -15591,6 +15591,45 @@ edit is made again by hand; the kV column shows the wires only the route
 carries, said in the window's help; a small project with a working set opens
 on it, said in the status bar as for a large one; the locks on a joined
 network come with step 5, from the server's rights.
+
+### O52. A whole country on the screen, and its LiDAR points by place
+**Decision (2026-12-17):** "The most important is that the view when moving
+around stays fluid and that picking a line to work on limits modifications
+to this line but also then the computations so that it stays fast overall";
+"we might need to find a way to make it load faster for the first start with
+lidar and ground"; on the points read from the project by level of detail
+and place: "CAN you work on streaming the points from the database based on
+the LOD and position of the user?"
+
+Built 2026-12-17, in active development (not approved yet):
+
+- The 3D view, the plan, the clicks and the windows with every route of a
+  country network; [what it took before and takes now, and what still costs
+  time](docs/development/performance.md#a-countrys-network-on-the-screen-2026-12-17).
+- A line of many LiDAR points opens before its ground is made; what needs
+  the ground waits for it and says so
+  ([user guide](docs/user-guide/terrain.md#the-ground-made-after-the-opening)).
+
+Planned, one after the other, nothing of it built:
+
+1. **The index of the points read in the background**, so that the opening
+   does not grow with the points.
+2. **Points sampled and ground made only for the routes worked on.**
+3. **The plan and the profile from the points read for their place**, as the
+   3D view does, and no longer from the share held in memory.
+4. **The ground in pieces of 1 km**, each kept on the computer and made when
+   it is needed. Measured on a line of 175 million points: of 18.5 million
+   triangles 56 differ, only where four points lie on one circle.
+5. **A memory limit** of one's own for points and ground, by default from the
+   computer's memory; the view says when it shows a coarser share for it.
+
+In every step a check reads its points by place and never takes those loaded
+for the view: the same check with another camera gives the same numbers.
+
+Open question, for step 4: which of two equal diagonals is taken where four
+points lie on one circle; the ground changes by 0.26 m at most there, at some
+80 places of that line. Recommended: the higher one, so that no clearance to
+the ground becomes larger by it.
 
 ## Proposed stages (to discuss)
 

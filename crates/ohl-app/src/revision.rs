@@ -211,8 +211,10 @@ pub fn saved_loads_per_changed(parameters: &serde_json::Value, model: &Model) ->
 
 /// The banner of a result out of date: what changed since it was computed,
 /// and **Run again** (greyed while `can_run` is false, e.g. a run under
-/// way). True when Run again was clicked.
+/// way, and while the ground is still being made, with the reason beside
+/// it: [`crate::check_ui::ground_waits`]). True when Run again was clicked.
 pub fn banner(ui: &mut egui::Ui, what: &str, can_run: bool) -> bool {
+    let ground = crate::check_ui::ground_waits(ui.ctx());
     let warn = ui.visuals().warn_fg_color;
     let mut again = false;
     egui::Frame::new()
@@ -231,9 +233,15 @@ pub fn banner(ui: &mut egui::Ui, what: &str, can_run: bool) -> bool {
                     .strong(),
                 );
                 again = ui
-                    .add_enabled(can_run, egui::Button::new("Run again"))
+                    .add_enabled(can_run && ground.is_none(), egui::Button::new("Run again"))
                     .on_hover_text("Compute it again from the model as it is now")
                     .clicked();
+                if let Some(why) = &ground {
+                    ui.colored_label(
+                        warn,
+                        egui::RichText::new(format!("Before Run again: {why}")).small(),
+                    );
+                }
             });
         });
     again

@@ -20,14 +20,14 @@ impl Ready {
     }
 
     /// The first alignment of what the profile shows (by default the
-    /// route with most structures).
-    pub(super) fn profile_alignment(&mut self) -> Option<String> {
+    /// first route worked on, else the one with most structures).
+    pub(crate) fn profile_alignment(&mut self) -> Option<String> {
         let views = self.model.alignment_views();
         let show = self
             .profile
             .show
             .clone()
-            .unwrap_or_else(|| crate::profile::default_show(&self.model.line, &views));
+            .unwrap_or_else(|| crate::profile::default_show(&self.model, &views));
         views
             .iter()
             .find(|v| match &show {

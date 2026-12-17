@@ -63,6 +63,20 @@ impl<T> Default for Job<T> {
 }
 
 impl<T: Send + 'static> Job<T> {
+    /// A run asked for before the ground of the LiDAR points is there
+    /// ([`crate::model::Model::ground_waits`]): not started (true), however
+    /// it was asked for. A result kept stays; without one the reason is the
+    /// answer.
+    pub fn waits_for_ground(&mut self, model: &crate::model::Model) -> bool {
+        let Some(why) = model.ground_waits() else {
+            return false;
+        };
+        if self.result.is_none() {
+            self.result = Some(Err(format!("not run: {why}")));
+        }
+        true
+    }
+
     /// Whether it runs.
     pub fn running(&self) -> bool {
         self.running.is_some()
