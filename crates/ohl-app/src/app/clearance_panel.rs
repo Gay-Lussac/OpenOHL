@@ -747,7 +747,7 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
     let check = r.clearances.check.clone();
     let arc = r.clearances.wind.arc.then(|| r.clearances.wind.margins());
     // The sections solved: the circuits and routes chosen, and the routes
-    // worked on (View › Working on); the other routes' sections within the
+    // worked on (Versions › Working on…); the other routes' sections within the
     // wire rules' reach read as targets (O17 phase W, decision 17).
     let on = check.wires_on(&m.line).map(|(s, _)| s);
     let worked = m.scope().map(|s| s.sections);
@@ -1207,7 +1207,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
             "Every circuit, the whole line and every weather case of the rules, unless ticked \
              otherwise. Fewer circuits, routes or cases: fewer sections and positions solved, a \
              faster run; what is not ticked is not checked. Kept in the rule file's [check]. \
-             View › Working on narrows the routes further: the other routes' sections within \
+             Versions › Working on… narrows the routes further: the other routes' sections within \
              the reach of the rules between this line's wires are then read as targets only.",
         )),
     ));

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **What the display solves with routes ticked in View › Working on**
+//! **What the display solves with routes ticked in Versions › Working on…**
 //! (decided 2026-12-16): the sections and jumpers of the routes worked on,
 //! on the part of the line holding everything their solution reads — not
 //! the whole line. The results on them are the whole line's, bit for bit
@@ -40,7 +40,7 @@ use crate::model::{Model, Scope};
 pub const NOT_CALCULATED: &str = "not calculated: not worked on";
 
 /// Where to change it, after [`NOT_CALCULATED`].
-pub const HOW_TO_CALCULATE: &str = "tick its route in View › Working on";
+pub const HOW_TO_CALCULATE: &str = "tick its route in Versions › Working on…";
 
 /// The part of a line the display solves for the routes worked on.
 #[derive(Debug, Clone, PartialEq)]

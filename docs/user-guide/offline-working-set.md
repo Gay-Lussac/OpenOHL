@@ -226,7 +226,7 @@ window's, above). Built, in active development (not approved yet).
    window opens.
 3. Check the name under **as branch**, then **Import**. The report
    says what was added.
-4. Take its changes into the line you work on: **Versions › Bring in
+4. Take its changes into the line you work on: **Versions › This branch › Bring in
    changes…**, from the imported line ([Project lines](project-lines.md)).
 
 **The window**, top to bottom:

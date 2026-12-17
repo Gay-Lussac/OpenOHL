@@ -121,7 +121,7 @@ pub fn import(r: &mut Ready, bundle: &Bundle, as_line: &str) -> Result<String, S
     Ok(format!(
         "Branch {name} {} revision {} (the bundle of line {}).\n\
          {new} new revision(s) added to the project, {} already in it; read in {:.0?}.\n\n\
-         The line you work on ({}) is not changed. To take its changes: Versions › Bring in \
+         The line you work on ({}) is not changed. To take its changes: Versions › This branch › Bring in \
          changes…, from {name}.",
         if existed {
             "moved forward to"

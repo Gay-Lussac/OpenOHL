@@ -18,15 +18,11 @@ routes' wires off.
 ## Your working set
 
 In **Versions › Working on…** the routes you tick are calculated and are
-your **working set**: the routes you edit ([the window](working-on.md#the-window)).
-**View › Editable routes (working set)** still changes the routes edited
-alone; it goes when the window takes its place. It
-lists the project's routes (shown
-when the project has more than one and you can edit it). Untick the
-routes you do not work on: the ticked ones are your **working set**.
-Ticking every route again, or **Every route (no working set)**, goes back
-to working without one — the project then behaves exactly as before:
-nothing is refused or written that was not before.
+your **working set**: the routes you edit ([the window](working-on.md#the-window);
+*View › Editable routes* until 2026-12-17). With every route ticked (**All**)
+there is none — the project then behaves as one without it: nothing is refused
+or written that was not before. An edit on a route you have not ticked is not
+made; the message offers **Work on this route too** where ticking it helps.
 
 The working set is yours (another user of the project has their own) and
 is kept in the project file. A large project you have not opened on this
@@ -87,10 +83,11 @@ route stays connected. Its results are then **out of date**:
 - the status line says it after the edit ("Shared towers: route B's
   results are out of date (T12 moved 0.80 m).") and the operation log's
   entry keeps it;
-- the **Routes** table and View › Editable routes list every route out of
-  date with its last change, who made it and the log entry;
+- the **Routes** table lists every route out of date with its last change,
+  who made it and the log entry; Versions › Working on… says **out of date**
+  on its row;
 - a user with that route in their working set (or with none) checks it
-  again and clicks **Mark route … up to date**.
+  again, clicks **Mark up to date** on its row there, and **Apply**.
 
 A change of the line's settings or library files marks every route
 outside your working set out of date.

@@ -746,6 +746,18 @@ fn one_branch_and_one_route_behave_as_before() {
         h.query_by_label("One branch and one route: nothing to choose.")
             .is_some()
     );
+    // The lines on the ground from the outermost conductors: said that
+    // every route is calculated whatever is ticked.
+    let whatever = "Every route is calculated whatever is ticked: the lines on the ground follow \
+                    the outermost conductors.";
+    assert!(h.query_by_label(whatever).is_none());
+    let lines = &mut h.state_mut().ready().unwrap().model.ground_lines;
+    let before = lines.clone();
+    lines.on = true;
+    lines.from = crate::ground_lines::From::OutermostConductor;
+    h.run_steps(3);
+    assert!(h.query_by_label(whatever).is_some());
+    h.state_mut().ready().unwrap().model.ground_lines = before;
     click(&mut h, "Apply");
     let r = h.state_mut().ready().unwrap();
     assert!(r.model.working_set().is_none() && r.model.worked_part().is_none());

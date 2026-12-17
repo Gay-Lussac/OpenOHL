@@ -15559,7 +15559,7 @@ Five steps, one after the other:
    development (not approved yet); [user guide](docs/user-guide/working-on.md#the-window).
    In place of View › Working on,
    View › Editable routes, Versions › Branches… and the branch ticks of the
-   Versions menu, nothing they do lost. Left the branches: the one worked
+   Versions menu, all gone since, nothing they do lost. Left the branches: the one worked
    on, which are shown beside, state, description, rename and delete, with
    the reason where one is greyed out. Right the routes of the branch
    chosen, with search, All / None / Invert on what is shown, voltage,

@@ -19,7 +19,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Bill of materials: wires | OHL-Design | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](bom-and-cost.md#in-the-application) |
 | Bimetallic conductor model | OHL-Design | Project › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](creep-and-bimetallic.md#bimetallic-conductor-model) |
 | Bolt grade | OHL-Structure | Design › Bolt grade… | [bolt-grade#bolt-grade](bolt-grade.md#bolt-grade) |
-| Branches windows (Project lines until 2026-12-11; new, submit, rename, delete, description) | OHL-Design | Versions › Branches | [project-lines#the-branches-window](project-lines.md#the-branches-window) |
+| Branch windows (new, submit, rename, delete, description; the list itself is Working on since 2026-12-17) | OHL-Design | Versions › New branch…, This branch ›; … in Working on | [project-lines#the-branches-of-a-project](project-lines.md#the-branches-of-a-project) |
 | Buildings (fields) | OHL-Design | Checks › Electrical › Buildings (fields)… | [building-fields](building-fields.md) |
 | Calculation options | OHL-Design | Project › Criteria › Calculation options… | [calculation-options](calculation-options.md) |
 | Change the rights / Invite a user / Let a connection go / Invitation | OHL-Server | pages › buttons | [#what-changes](ohl-server.md#what-changes), [#the-invite-a-user-window](ohl-server.md#the-invite-a-user-window), [#the-let-a-connection-go-window](ohl-server.md#the-let-a-connection-go-window), [#the-invitation-window](ohl-server.md#the-invitation-window) |

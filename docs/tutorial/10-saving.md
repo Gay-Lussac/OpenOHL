@@ -7,10 +7,10 @@
 ## Steps
 
 1. Choose **File › Save all** (⌘S / Ctrl+S).
-2. Choose **Versions › Branches…**: one branch, *main*, the one you
-   work on, covering every route. Close the window.
+2. Choose **Versions › Working on…**: one branch, *main*, the one you
+   work on, and its one route, ticked. **Cancel** closes the window.
 
-   ![The Branches window: main](../images/tutorial/tutorial-project-lines.png)
+   ![The Working on window: the branch main and its route](../images/tutorial/tutorial-project-lines.png)
 
 3. Choose **Versions › History › Operation log…**: every edit of this tutorial,
    one entry each, newest first. Close it.

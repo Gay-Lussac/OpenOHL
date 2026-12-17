@@ -223,7 +223,7 @@ pub(crate) fn piece_stats(
                 }
             }
         }
-        // Not worked on (View › Working on): the run solves them too, so
+        // Not worked on (Versions › Working on…): the run solves them too, so
         // its time counts them — their spans' chords, in as many pieces a
         // span as the others'.
         if solved.covers.is_some() {

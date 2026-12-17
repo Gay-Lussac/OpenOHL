@@ -1947,7 +1947,7 @@ fn unsolved_cell(model: &Model, id: &str, k: usize) -> Cell {
     if model.not_worked(id, k) {
         (
             egui::RichText::new("not calc.").weak(),
-            Some("Not worked on: its route is not ticked in View › Working on"),
+            Some("Not worked on: its route is not ticked in Versions › Working on…"),
         )
     } else if model.cases.get(k).is_some_and(|c| c.holds(id)) {
         (
@@ -1967,7 +1967,7 @@ fn unsolved_cell(model: &Model, id: &str, k: usize) -> Cell {
 /// solved while editing — and **Solve all** (`solve_all` set: every case
 /// solved in the background).
 ///
-/// With section or jumper `id` not worked on (View › Working on): that
+/// With section or jumper `id` not worked on (Versions › Working on…): that
 /// instead, and where to change it (Solve all solves the routes worked on).
 fn unsolved_note(ui: &mut egui::Ui, model: &Model, id: &str, solve_all: &mut bool) {
     if (0..model.cases.len()).any(|k| model.not_worked(id, k)) {

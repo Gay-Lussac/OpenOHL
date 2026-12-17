@@ -728,7 +728,7 @@ impl ZoneWindow {
         );
         let zone = self.zone;
         let check = self.check.clone();
-        // The routes worked on only (View › Working on); said first (the
+        // The routes worked on only (Versions › Working on…); said first (the
         // ground and points need no wire of the other routes).
         let scope = model.scope().map(|s| s.sections);
         let worked = crate::model::worked_note(

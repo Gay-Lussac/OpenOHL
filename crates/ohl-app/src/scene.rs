@@ -455,8 +455,8 @@ pub fn role_color(scheme: &ohl_lidar::ClassScheme, code: u8) -> Option<[u8; 3]> 
     })
 }
 
-/// Off the routes worked on (View › Working on): grey and faint (or not
-/// drawn: View › Working on › Hide the other routes).
+/// Off the routes worked on (Versions › Working on…): grey and faint (or not
+/// drawn: Versions › Working on… › Hide the other routes).
 pub(crate) const FADED: [u8; 4] = [130, 134, 140, 70];
 
 fn rgba(c: [u8; 3], a: u8) -> [u8; 4] {

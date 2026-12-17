@@ -21,7 +21,7 @@ changes *stage 1* only.
   view (layer *Other branches*) and the plan. By default only **what
   differs** from the line you work on is drawn — its sections, structures
   and jumpers that are changed or added (a section also when one of its
-  structures is); tick **whole lines** in the Versions menu to draw them
+  structures is); tick **Shown too: whole branches** in Versions › Working on… to draw them
   whole. They are drawn as the line you work on is: structures, strings at
   their solved clamps, bundles and jumpers, in the same weather cases —
   a case with wind from **both sides**, by the same rule as the line you
@@ -70,69 +70,52 @@ branches over routes covers **every route**. What each action does is
 unchanged; each has one entry, and the windows it opens are the same as
 before.
 
-The menu reads top to bottom, in groups: what you work on; committing; the
-branch you work on and what is done with it; the history; the offline
-copy; and last the branches shown next to yours. It stays open while you
-tick branches to show.
+The menu reads top to bottom, in groups: what you work on; committing; a new
+branch and what is done with the one you work on; the history and the
+offline copy (shortened 2026-12-17, [O51](../roadmap.md)).
 
 | Item | What it does |
 |---|---|
-| **Working on: branch *name* (routes *A*, *B*) · *N* uncommitted changes** | The branch your edits go to, the routes it covers (*every route* for main and for project lines made before branches over routes), and how many objects and library files changed since its last commit (*no uncommitted changes* when none). A label: hover it for the counts by kind. |
+| **Working on…** | The branch and the routes you work on, and the branches shown beside it, in one window ([Working on chosen routes](working-on.md#the-window)). |
 | **Commit…** | Records the branch you work on as a revision, with a message: opens **Revisions, tags and reviews** on its History page, the message field ready. |
 | **Changes since the last commit…** | What a commit would record: the branch's last revision compared with it as it is now (the Changes page of the same window). Nothing is changed. |
-| **Working on…** | The branch and the routes you work on, and the branches shown beside it, in one window ([Working on chosen routes](working-on.md#the-window)). |
-| **Branches…** | The window listing every branch: the one you work on, those shown, the routes each covers, its state; describe, rename, delete ([below](#the-branches-window)). |
-| **New branch…** | A branch over routes: the [Routes page](versions.md#the-routes-page)'s **New branch**, its routes ticked as your **working set** (else the routes you work on, View › Working on), made from the routes' mains — or a tag, a revision or another branch, chosen there. In a project without route histories (opened read-only, as written by an earlier version): the **New branch** window, a copy of the branch you work on covering every route ([below](#the-new-branch-window)). You keep working on your branch until you choose the new one. |
-| **Widen to route…** | The branch you work on covers one more route: the Routes page's **Branches over routes**, the branch chosen, its **Widen** (its maker or an admin; a branch over routes that is open). |
-| **What this branch changes…** | The page of the branch you work on: routes covered, reached and read live, objects by kind, sections and structures whose results change, library files, shared towers, circuits, overlaps; checks and impact on demand ([What this branch changes](versions.md#what-this-branch-changes); a branch over routes). |
-| **Bring in changes…** | A branch over routes: the mains' changes since it started (a stage: its parent's), shown on the Routes page before **Bring in**. Another branch: what changed on another branch (by default main) brought into yours ([below](#the-bring-in-changes-window)). |
-| **Submit for review…** | A branch over routes: the Routes page's **Members and rights**, where it is submitted with its reviewers and the routes needing approval are shown. Another branch: the **Submit for review** window ([below](#the-submit-for-review-window)). Greyed out on main. |
-| **Merge…** | A branch over routes (or main): the Routes page's **Branches over routes** with the branch chosen — **Merge all at once…** or one merge group at a time, each showing what it does before **Merge** (from main: **Work on main** there). Another branch: the [Reviews page](versions.md#the-reviews-page), where an approved review is merged. |
-| **Members and rights…** | A branch over routes: its maker and members, what each may edit on it, its review and approvals per route, what was done on it ([Rights on branches over routes](versions.md#rights-on-branches-over-routes)). Otherwise the project's edit rights (the [Rights page](versions.md#the-rights-page)). |
-| **Description of *name*…** | What the branch you work on is for ([below](#descriptions)). |
+| **New branch…** | A branch over routes: the [Routes page](versions.md#the-routes-page)'s **New branch**, its routes ticked as your **working set** (else the routes you work on), made from the routes' mains — or a tag, a revision or another branch, chosen there. In a project without route histories (opened read-only, as written by an earlier version): the **New branch** window, a copy of the branch you work on covering every route ([below](#the-new-branch-window)). You keep working on your branch until you choose the new one. |
+| **This branch ›** **What it changes…** | The page of the branch you work on: routes covered, reached and read live, objects by kind, sections and structures whose results change, library files, shared towers, circuits, overlaps; checks and impact on demand ([What this branch changes](versions.md#what-this-branch-changes); a branch over routes). |
+| **This branch ›** **Bring in changes…** | A branch over routes: the mains' changes since it started (a stage: its parent's), shown on the Routes page before **Bring in**. Another branch: what changed on another branch (by default main) brought into yours ([below](#the-bring-in-changes-window)). |
+| **This branch ›** **Widen to route…** | The branch you work on covers one more route: the Routes page's **Branches over routes**, the branch chosen, its **Widen** (its maker or an admin; a branch over routes that is open). |
+| **This branch ›** **Submit for review…** | A branch over routes: the Routes page's **Members and rights**, where it is submitted with its reviewers and the routes needing approval are shown. Another branch: the **Submit for review** window ([below](#the-submit-for-review-window)). Greyed out on main. |
+| **This branch ›** **Merge…** | A branch over routes (or main): the Routes page's **Branches over routes** with the branch chosen — **Merge all at once…** or one merge group at a time, each showing what it does before **Merge** (from main: **Work on main** there). Another branch: the [Reviews page](versions.md#the-reviews-page), where an approved review is merged. |
+| **This branch ›** **Members and rights…** | A branch over routes: its maker and members, what each may edit on it, its review and approvals per route, what was done on it ([Rights on branches over routes](versions.md#rights-on-branches-over-routes)). Otherwise the project's edit rights (the [Rights page](versions.md#the-rights-page)). |
+| **This branch ›** **Description…** | What the branch you work on is for ([below](#descriptions)). |
 | **History ›** **By route…** | Each route's history, main and tags; the snapshots (the Routes page's **Route histories**). |
 | **History ›** **By change…** | Every change of the whole model, newest first: the **History** page of **Revisions, tags and reviews** (its other pages: changes between two revisions, merging, reviews, rights, routes). |
 | **History ›** **By branch…** | The **Working tree**: the branches through time ([below](#the-working-tree)). |
 | **History ›** **Operation log…** | Every edit, one entry each: who did what; admins reverse entries. |
-| **Tags…** | The tags of each route (the Routes page's **Route histories**: a route's tag at one of its revisions). |
+| **History ›** **Tags…** | The tags of each route (the Routes page's **Route histories**: a route's tag at one of its revisions). |
 | **Offline copy ›** **Export line as bundle…** | Writes the committed revisions of the branch you work on to one file, to carry to another copy of the project (see [Offline work](versions.md#offline-work)). |
 | **Offline copy ›** **Import bundle…** | Reads such a file: its branch is made, or moved forward, under a name you choose; a small window reports what was added. |
 | **Offline copy ›** **Export working set for offline work…**, **Check the offline working set…**, **Make the bundle of offline work…**, **Bring offline work back…** | A network's working set taken offline and its work brought back onto a branch (2026-11-21): see [Offline working sets in OHL-Design](offline-working-set.md). |
-| ☐ **whole branches (else only what differs)** | Draw the branches shown whole; by default only what differs from the branch you work on. |
-| ☐ *branch* … | Tick to show a branch next to yours, in its colour; untick to hide it. |
 
 An entry that does not apply to the branch you work on is greyed out, and
-its hover says why (*What this branch changes…* on main, for example).
+its hover says why (*What it changes…* on main, for example).
 
-![The Versions menu on a branch over routes: Working on: branch works on branch (route branch) · no uncommitted changes; Commit…, Changes since the last commit…; Branches…, New branch…, Widen to route…, What this branch changes…, Bring in changes…, Submit for review…, Merge…, Members and rights…, Description of works on branch…; History, Tags…; Offline copy; the branches shown next to it](../images/project/versions-menu-branches.png)
+![The Versions menu: Working on…; Commit…, Changes since the last commit…; New branch…, This branch, opened: What it changes…, Bring in changes…, Widen to route…, Submit for review…, Merge…, Members and rights…, Description…; History, Offline copy](../images/project/versions-menu-branches.png)
 
-The **status bar** at the bottom of the window says the same at all
-times: **branch: *name* (routes *A*, *B*)** (*branch: main (every route)*),
-followed by a dot (•) while the branch has uncommitted changes. Hover it
-for the counts; click it to commit.
+The **status bar** at the bottom of the window says at all times what you
+work on: **branch: *name* (routes *A*, *B*)** (*branch: main (every route)*);
+click it for Versions › Working on…. Beside it, while the branch has
+changes not committed, **• *N* not committed**: click it to commit. Hover
+either for the counts.
 
 <a id="the-project-lines-window"></a>
+<a id="the-branches-window"></a>
 
-## The Branches window
+## The branches of a project
 
-**Versions › Branches…**: one row per branch (its title was *Project
-lines* until 2026-12-11).
-
-| Column | |
-|---|---|
-| **work on** | The branch you work on (●). Click another to work on it: it is read and solved again; tick the branch you left under **show** to keep seeing it. |
-| **show** | Shown next to the branch you work on. The branch you work on is always shown. |
-| **branch** | Its name, in its colour when shown. Hover for who made it, when, from what, and how many objects it holds. |
-| **routes** | The routes it covers: *every route* for main and for a project line made before branches over routes; for a branch over routes its routes, and those it reaches through shared towers. |
-| **state** | *main*; a branch over routes *open*, *kept as a stage*, *merged* or *dropped*; otherwise *open*. |
-| **made by** | Who made it (*main* for main). |
-| **objects** | Structures, sections, jumpers, routes and settings it holds. |
-| **Description…** | Its description: read it (hover shows its start), edit it if you may. |
-| **Details…** | A branch over routes: the Routes page's **Branches over routes** with it chosen (what it changed route by route, merge groups, overlaps, what is done with it). |
-| **Rename…**, **Delete…** | Greyed out when you may not (hover says why). |
-
-The actions on the branch you work on are in the Versions menu (one entry
-each); the window has none of its own.
+**Versions › Working on…** lists them on its left ([the
+window](working-on.md#the-window); the window *Branches* until 2026-12-17):
+the one you work on, those shown beside it, what each covers, its state and
+changes not committed, and in its **…** menu:
 
 - **Rename** a branch: its history, reviews, and whoever works on it follow
   the new name.
@@ -143,10 +126,8 @@ each); the window has none of its own.
   work on and the project's only branch cannot be deleted. Deleting is not
   undone with ⌘Z.
 
-![The Branches window: main and two branches over routes (alternative, works on branch), work on, show, branch, routes, state, made by, objects, Description…, Details…, Rename…, Delete…](../images/project/project-lines.png)
-
 Every window of this page has **… : user guide ↗** at its top, opening
-its section here: **Branches** this one, the others below.
+its section here.
 
 <a id="the-new-project-line-window"></a>
 
@@ -163,14 +144,14 @@ page's **New branch** made from that revision.
 |---|---|---|
 | **name** | the next free *phase N* (*phase 1*, *phase 2*…) | The new branch's name. |
 | **copy of** | the branch you work on as it is now (from a revision: that revision, in words) | What the new branch starts from: a revision, or any branch *as it is now* — its uncommitted changes included. |
-| **Create** | | Makes the branch (yours: you and the admins may rename or delete it). You keep working on your branch; choose the new one in Branches. |
+| **Create** | | Makes the branch (yours: you and the admins may rename or delete it). You keep working on your branch; choose the new one in Versions › Working on…. |
 | **Cancel** | | Nothing is made. |
 
 ### The Bring in changes window
 
 ![The Bring changes into main window: its user guide button; the note; changes of stage 1; Bring changes of stage 1 into main, No conflict: everything combines by itself, and what else comes in; Bring in and Cancel](../images/project/bring-in-changes.png)
 
-**Versions › Bring in changes…** (the window *Bring changes into* ***your line***): what
+**Versions › This branch › Bring in changes…** (the window *Bring changes into* ***your line***): what
 changed on another line, brought into the line you work on.
 
 | Control | Default | What it does, and what is kept |
@@ -182,7 +163,7 @@ changed on another line, brought into the line you work on.
 
 ### The Submit for review window
 
-**Versions › Submit for review…** (the window *Submit* ***your line*** *for review*;
+**Versions › This branch › Submit for review…** (the window *Submit* ***your line*** *for review*;
 not on the main line): asks for the line you work on to be merged into
 the main line.
 
@@ -248,8 +229,8 @@ on the upper lane.
 Every line has a **description**: free text such as its scope, the
 assumptions behind it, or its status. It may be long (up to 20 000
 characters). It is edited in a box of fixed height that scrolls, from the
-Branches window (**Description…** on its row) or from the Versions menu
-(**Description of *name*…** for the branch you work on). The working tree
+branch's **…** in Versions › Working on… or from **Versions › This branch ›
+Description…** (the branch you work on). The working tree
 shows it below the tree (see there). Who may edit it is who may rename the
 line: its creator or an admin; the main line, an admin. The others read it.
 It is kept in the project and follows a rename.
@@ -281,12 +262,12 @@ through admins or approved reviews.
 1. On main, **Versions › New branch…**: name it *stage 1*, tick the routes
    it works on, **Make the branch** (in a project without route histories
    the New branch window: name it, **Create**).
-2. **Versions › Branches…**, click *stage 1* under **work on**. Edit it:
-   replace structures, restring sections… The main line does not change. Tick
-   *main* under **show** to see it next to your stage.
+2. **Versions › Working on…**, choose *stage 1*, tick **show too** on *main* to
+   see it next to your stage, **Apply**. Edit it: replace structures,
+   restring sections… The main line does not change.
 3. Meanwhile, a colleague corrects structure T3 on the main line. Your stage does
-   not change. When you want the correction, choose **Versions › Bring in
-   changes…**, *changes of: main*.
+   not change. When you want the correction, choose **Versions › This branch ›
+   Bring in changes…**, *changes of: main*.
    - If you did not change T3 yourself, it simply comes in: the window says
      **No conflict**. Press **Bring in**.
    - If you changed T3 too, the window lists *structure T3* under **Bring
@@ -310,7 +291,7 @@ through admins or approved reviews.
    fields combine, each field also has its own choice (*this line's* /
    *main's*) — e.g. your position with main's type. **Show** selects the
    object and brings the views to it, as it is on your line; tick *main*
-   under **Versions › Shown next to it** to see main's next to it.
+   **show too** in Versions › Working on… to see main's next to it.
 
    What you settled is kept while the window is open and through a refusal;
    choosing another line under *changes of* drops it (it belonged to the
@@ -318,7 +299,7 @@ through admins or approved reviews.
    Everything the other line changed that you did not touch comes in as it
    is; after the bring-in, **Revisions, tags and reviews › History ›
    Diff** of the new revision lists all of it.
-4. When the stage is ready, choose **Versions › Submit for review…**, with a note. Uncommitted work is committed first.
+4. When the stage is ready, choose **Versions › This branch › Submit for review…**, with a note. Uncommitted work is committed first.
 5. A reviewer or an admin opens **Versions › Revisions, tags and reviews › Reviews**, checks the
    changes (**Changes**, with the engineering impact), **approves**, and
    presses **Merge…**: a window shows what the merge changes in the main

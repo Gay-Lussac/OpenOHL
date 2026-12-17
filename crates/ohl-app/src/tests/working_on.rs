@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: View › Working on — the routes worked on (O17, Versions per
+//! Tests: Versions › Working on… — the routes worked on (O17, Versions per
 //! route, phase W, decided 2026-12-10): what the lists leave out, a
 //! clearance to a route not worked on still found (decision 17), the
 //! structure loads on a shared tower carrying every route's wires
@@ -27,21 +27,14 @@ fn routes(ids: &[&str]) -> BTreeSet<String> {
 fn the_routes_worked_on_and_what_they_leave_out() {
     let mut model = synthetic();
     let all = TableKind::Structures.rows(&model, 0).len();
-    assert_eq!(
-        crate::model::left_out_words(&model),
-        "Every route worked on: nothing left out"
-    );
+    assert!(model.working_on().is_none() && model.scope().is_none());
     model.set_work_routes(routes(&["branch", "no such route"]));
     assert_eq!(model.one_work_route(), Some("branch"));
     assert_eq!(model.work_routes_words().as_deref(), Some("route branch"));
     let (rows, left_out) = TableKind::Structures.rows_counted(&model, 0);
     assert!(!rows.is_empty() && left_out > 0);
     assert_eq!(rows.len() + left_out, all);
-    let words = crate::model::left_out_words(&model);
-    assert!(
-        words.starts_with(&format!("Route branch: {} of {all} structures", rows.len())),
-        "{words}"
-    );
+    assert_eq!(model.scope().unwrap().structures.len(), rows.len());
     // Every route ticked: the whole line again.
     model.set_work_routes(routes(&["branch", "main"]));
     assert!(model.working_on().is_none());
@@ -690,8 +683,8 @@ fn routes_of_one(route: &str) -> BTreeSet<String> {
     [route.to_owned()].into()
 }
 
-/// The user guide's pictures of View › Working on (`OHL_RENDER_PNG`, a
-/// GPU, `USER=tester`): the menu with the main route ticked; the plan and the
+/// The user guide's pictures of the routes worked on (`OHL_RENDER_PNG`, a
+/// GPU, `USER=tester`): the plan and the
 /// Structures table before (every route) and after (the branch), and the
 /// other routes hidden.
 #[test]
@@ -744,17 +737,12 @@ fn working_on_rendered_for_review() {
     page(&mut h, table);
     shot(&mut h, "working-on-table-before");
     close(&mut h, table);
-    // The menu: None, then the main route ticked.
-    h.get_by_label("View").click();
-    h.run();
-    h.get_by_label_contains("Working on").hover();
-    h.run();
-    h.get_by_label("None").click();
-    h.run();
-    h.get_by_label_contains("(main)").click();
-    h.run();
-    shot(&mut h, "working-on-menu");
-    h.key_press(egui::Key::Escape);
+    // The main route ticked.
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.model.tick_routes(&routes(&["main"])).unwrap();
+        r.refresh_views();
+    }
     h.event(egui::Event::PointerGone);
     h.run();
     assert_eq!(
@@ -773,7 +761,7 @@ fn working_on_rendered_for_review() {
             span: 0,
         });
         r.model.routes_chosen_for_you =
-            Some("Working on route main of 2: View › Working on".into());
+            Some("Working on route main of 2: Versions › Working on…".into());
         for k in 0..r.model.cases.len() {
             r.model.cases[k] = crate::model::Solved::pending(r.model.cases[k].case.clone());
         }

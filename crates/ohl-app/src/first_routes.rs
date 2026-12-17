@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Which routes a project opens on** (View › Working on; decided
+//! **Which routes a project opens on** (Versions › Working on…; decided
 //! 2026-12-16): this user's choice on this computer, every route chosen by
 //! hand among them; else, in a large project ([`LARGE`]), the routes the
-//! user edits (Editable routes, kept in the project), else the project's
+//! user edits (the working set, kept in the project), else the project's
 //! first route — never all of them, whose solve takes long —, said in the
 //! status bar with where to change it; a smaller project opens whole, as
 //! before. Since 2026-12-17 a tick means calculated and edited
@@ -62,10 +62,10 @@ pub struct OnBranch {
 }
 
 /// Where the routes worked on are chosen.
-pub const WHERE: &str = "View › Working on";
+pub const WHERE: &str = "Versions › Working on…";
 
 /// The status bar's words for routes the program chose: "Working on route
-/// A of 12, those you edit: View › Working on" (`which`: after the count).
+/// A of 12, those you edit: Versions › Working on…" (`which`: after the count).
 pub fn said(routes: &BTreeSet<String>, of: usize, which: &str) -> String {
     format!(
         "Working on {} {} of {of}{which}: {WHERE}",

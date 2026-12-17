@@ -672,7 +672,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                 } else {
                     ui.label(
                         egui::RichText::new(
-                            "Committed by whoever works on the line (Versions › Branches: \
+                            "Committed by whoever works on the line (Versions › Working on…: \
                              work on it, then commit here); bringing in changes and \
                              submitting a review record it too.",
                         )

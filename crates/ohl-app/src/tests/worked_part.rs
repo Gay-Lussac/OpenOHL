@@ -446,11 +446,6 @@ fn the_reference_state_moves_the_routes_worked_on() {
     m.ground_lines.from = crate::ground_lines::From::OutermostConductor;
     assert!(m.ground_lines.reads_wires());
     assert!(m.worked_part().is_none());
-    let said = crate::model::left_out_words(&m);
-    assert!(
-        said.contains("every route calculated all the same"),
-        "{said}"
-    );
 }
 
 /// Nothing takes a case solved for the routes worked on as the line's: a
@@ -588,13 +583,13 @@ fn the_window_says_what_is_not_calculated() {
     let mut model = synthetic_project_with("worked-part-window", apart);
     model.set_work_routes(routes(&["main"]));
     forget(&mut model);
-    model.routes_chosen_for_you = Some("Working on route main of 2: View › Working on".into());
+    model.routes_chosen_for_you = Some("Working on route main of 2: Versions › Working on…".into());
     let mut h = Harness::builder()
         .with_size(egui::vec2(1400.0, 1000.0))
         .build_eframe(|_| App::with_model(model, None));
     h.run_steps(5);
     assert!(
-        h.query_by_label("Working on route main of 2: View › Working on")
+        h.query_by_label("Working on route main of 2: Versions › Working on…")
             .is_some()
     );
     {
@@ -607,8 +602,10 @@ fn the_window_says_what_is_not_calculated() {
     }
     h.run_steps(5);
     assert!(
-        h.query_by_label("S3 not calculated: not worked on: tick its route in View › Working on")
-            .is_some()
+        h.query_by_label(
+            "S3 not calculated: not worked on: tick its route in Versions › Working on…"
+        )
+        .is_some()
     );
     let r = h.state_mut().ready().unwrap();
     assert!(r.model.shape("S3", r.case).is_none(), "still not solved");
@@ -648,7 +645,7 @@ fn a_large_project_opens_on_one_route() {
     assert_eq!(o.routes, routes(&[&first]));
     assert_eq!(
         o.said.as_deref(),
-        Some(format!("Working on route {first} of {n}: View › Working on").as_str())
+        Some(format!("Working on route {first} of {n}: Versions › Working on…").as_str())
     );
     assert!(!o.every);
     // Not for what loads a project without this user's window.
@@ -703,7 +700,7 @@ fn every_route_by_hand_is_not_no_choice() {
     m.set_work_routes(routes(&["main"]));
     assert!(kept(&m).get("every_route").is_none());
     assert_eq!(kept(&m)["work_routes"], serde_json::json!(["main"]));
-    m.routes_chosen_for_you = Some("Working on route main of 2: View › Working on".into());
+    m.routes_chosen_for_you = Some("Working on route main of 2: Versions › Working on…".into());
     assert!(
         kept(&m)
             .get("work_routes")

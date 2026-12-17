@@ -936,7 +936,7 @@ pub fn versions_ui(
         .collect();
     if free.is_empty() {
         if choice.versions.is_empty() {
-            ui.label(egui::RichText::new("No other branch (Versions › Branches)").weak());
+            ui.label(egui::RichText::new("No other branch (Versions › Working on…)").weak());
         }
         return;
     }

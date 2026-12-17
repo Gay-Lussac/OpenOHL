@@ -1387,7 +1387,7 @@ fn paint_labels(
         })
         .collect();
     let is_selected = |s: &ohl_line::Structure| chosen.contains(&s.id);
-    // The other routes hidden (View › Working on): their names too.
+    // The other routes hidden (Versions › Working on…): their names too.
     let hidden = model.hide_other_routes.then(|| model.scope()).flatten();
     let shown = |s: &ohl_line::Structure| {
         is_selected(s) || hidden.as_ref().is_none_or(|x| x.structures.contains(&s.id))

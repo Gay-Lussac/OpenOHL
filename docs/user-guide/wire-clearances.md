@@ -191,8 +191,8 @@ A rule file with rules to the ground names the ground under it, with the
 NOT ON THE SAFE SIDE note of a ground built from LiDAR
 ([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
 Below it, the notes (folded): each rule's lowest clearance, what was
-skipped and why, what is not on the safe side. With routes picked in
-**View › Working on** (since 2026-12-10), a line first says which routes
+skipped and why, what is not on the safe side. With routes ticked in
+**Versions › Working on…** (since 2026-12-10), a line first says which routes
 were checked and which other routes' sections were read as targets
 within the rules' reach ("Working on route main: 2 section(s) and 0
 jumper(s) checked; read as targets, read-only, within the rules' reach
@@ -265,7 +265,7 @@ clearance windows. **user guide ↗** opens this page.
 | Setting | Default | What changes in the result | Time |
 |---|---|---|---|
 | **Circuits** | all ticked (also those added later) | only the wires of the circuits ticked are checked; none ticked: Run is greyed | fewer sections solved |
-| **Routes** and their **alignments** | none: the whole line | only the sections with a structure on one ticked; *View › Working on* narrows it further — the other routes' sections within the rules' reach then read as targets only ([Working on chosen routes](working-on.md#the-calculations)) | fewer sections solved |
+| **Routes** and their **alignments** | none: the whole line | only the sections with a structure on one ticked; *Versions › Working on…* narrows it further — the other routes' sections within the rules' reach then read as targets only ([Working on chosen routes](working-on.md#the-calculations)) | fewer sections solved |
 | **Weather cases** | every case of the rules | a case ticked out is not run; none of the rules' cases left: Run is greyed | one solve per case and wind position fewer |
 
 The line under the scope says what Run checks: *Run checks 3 weather

@@ -4,9 +4,9 @@
 
 //! The branch worked on (a project line: main, a branch over routes or a
 //! line made before them), the routes it covers and its uncommitted
-//! changes, as shown at the top of the Versions menu and in the status bar
-//! (O17, *Versions per route*, R6a: "Working on: branch X (routes A, B) ·
-//! N uncommitted changes").
+//! changes, as shown in the status bar (O17, *Versions per route*, R6a;
+//! since 2026-12-17 the branch and its routes open Versions › Working on…,
+//! the changes not committed Commit).
 //!
 //! Counted with [`ohl_session::Session::status`] (the working state
 //! compared with the line's last revision: its objects hashed, about 2 µs
@@ -137,21 +137,20 @@ impl LineStatus {
         format!("branch {} ({})", self.line, self.routes_text())
     }
 
-    /// The first line of the Versions menu: "Working on: branch main
-    /// (every route) · 3 uncommitted changes".
-    pub fn menu_text(&self) -> String {
-        format!("Working on: {} · {}", self.branch_text(), self.count_text())
+    /// The status bar's text: the branch and the routes worked on
+    /// (`ticked`; none: every route it covers): "branch: main (every
+    /// route)", "branch: main (routes A, B)".
+    pub fn chip_text(&self, ticked: Option<&str>) -> String {
+        match ticked {
+            Some(routes) => format!("branch: {} ({routes})", self.line),
+            None => format!("branch: {} ({})", self.line, self.routes_text()),
+        }
     }
 
-    /// The status bar's text: the branch and its routes, and a dot when
-    /// it has uncommitted changes ("branch: main (every route) •").
-    pub fn chip_text(&self) -> String {
-        let text = format!("branch: {} ({})", self.line, self.routes_text());
-        if self.uncommitted() > 0 {
-            format!("{text} •")
-        } else {
-            text
-        }
+    /// Beside it while the branch has changes not committed: "• 3 not
+    /// committed".
+    pub fn dot_text(&self) -> Option<String> {
+        (self.uncommitted() > 0).then(|| format!("• {} not committed", self.uncommitted()))
     }
 
     /// The counts in words, for the hover texts.
@@ -179,21 +178,46 @@ impl LineStatus {
     }
 }
 
-/// The status bar's chip: the branch worked on and its routes, a dot when it has
-/// uncommitted changes; the counts on hover. Returns whether it was
-/// clicked (Commit is opened).
-pub fn chip(ui: &mut egui::Ui, status: &LineStatus) -> bool {
+/// What was clicked in the status bar ([`chip`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chip {
+    /// The branch and its routes: Versions › Working on….
+    WorkingOn,
+    /// The changes not committed: Versions › Commit….
+    Commit,
+}
+
+/// The status bar's chip: the branch worked on with the routes worked on
+/// (`ticked`, [`LineStatus::chip_text`]), then its changes not committed,
+/// the counts on hover; each opens its own place.
+pub fn chip(ui: &mut egui::Ui, status: &LineStatus, ticked: Option<&str>) -> Option<Chip> {
     if !status.in_project() {
-        return false;
+        return None;
     }
-    ui.add(
-        egui::Label::new(egui::RichText::new(status.chip_text()).small())
-            .sense(egui::Sense::click()),
-    )
-    .on_hover_text(format!(
-        "{}.\nYour edits go to this branch. Click: commit (Versions › Commit…).",
-        status.details()
-    ))
-    .on_hover_cursor(egui::CursorIcon::PointingHand)
-    .clicked()
+    let mut part = |text: egui::RichText, hover: String| {
+        ui.add(egui::Label::new(text.small()).sense(egui::Sense::click()))
+            .on_hover_text(hover)
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+    };
+    let mut out = None;
+    if part(
+        egui::RichText::new(status.chip_text(ticked)),
+        format!(
+            "{}.\nYour edits go to this branch. Click: the branch and the routes you work on \
+             (Versions › Working on…).",
+            status.details()
+        ),
+    ) {
+        out = Some(Chip::WorkingOn);
+    }
+    if let Some(dot) = status.dot_text()
+        && part(
+            egui::RichText::new(dot).strong(),
+            format!("{}.\nClick: commit (Versions › Commit…).", status.details()),
+        )
+    {
+        out = Some(Chip::Commit);
+    }
+    out
 }

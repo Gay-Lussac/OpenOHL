@@ -2208,8 +2208,8 @@ fn route_note(ui: &mut egui::Ui, kind: TableKind, model: &Model, left_out: usize
     {
         ui.label(
             egui::RichText::new(format!(
-                "Working on {routes}: {} — {left_out} row{} of other routes left out (View › \
-                 Working on › All shows every row)",
+                "Working on {routes}: {} — {left_out} row{} of other routes left out (Versions › \
+                 Working on… › All shows every row)",
                 if model.work_routes.len() == 1 {
                     "its rows only"
                 } else {

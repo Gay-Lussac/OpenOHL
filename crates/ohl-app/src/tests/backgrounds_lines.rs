@@ -418,7 +418,7 @@ fn lines_images() {
         .unwrap()
         .save(format!("{dir}/lines-menu.png"))
         .unwrap();
-    harness.get_by_label("Branches…").click();
+    harness.get_by_label("Working on…").click();
     harness.run();
     harness.run();
     harness
@@ -861,7 +861,7 @@ fn line_switch_timing() {
     );
 }
 
-/// Lines › Description of …: a long description edited in a box that
+/// Versions › This branch › Description…: a long description edited in a box that
 /// scrolls; shown under the working tree; read only for others.
 #[test]
 fn lines_are_described() {
@@ -881,7 +881,10 @@ fn lines_are_described() {
     harness.run();
     harness.get_by_label("Versions").click();
     harness.run();
-    harness.get_by_label("Description of main…").click();
+    harness.get_by_label_contains("This branch").hover();
+    harness.run();
+    harness.run();
+    harness.get_by_label("Description…").click();
     harness.run();
     let long: String = (1..=80)
         .map(|k| format!("Point {k} of the scope.\n"))

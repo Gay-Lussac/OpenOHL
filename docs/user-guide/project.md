@@ -214,7 +214,7 @@ ben: working set of 1 of 2 route(s)
 
 With a working set, the other routes are **protected** from that user's
 edits ([what is refused](shared-towers.md#what-is-refused)) until they tick
-them in View › Editable routes. A route not in the line and a user with no
+them in Versions › Working on…. A route not in the line and a user with no
 role are refused, nothing written. It is no logged command: undo does not
 take it back.
 

@@ -169,7 +169,7 @@ pub struct Input {
     /// other lines take their wires ([`crate::offline_neighbours`]); an
     /// error: they could not be read (NOT ALL CHECKED).
     pub neighbours: Option<Arc<Result<crate::offline_neighbours::Neighbours, String>>>,
-    /// Working on chosen routes (View › Working on; O17 phase W): the
+    /// Working on chosen routes (Versions › Working on…; O17 phase W): the
     /// routes' jumpers checked, and the line's other sections, of which
     /// those within the wire rules' reach are read as targets only
     /// (decision 17); none: every section of `sections` checked, nothing
@@ -369,7 +369,7 @@ fn outside_bound(
                  bound (a wire at most {} times its ends' distance), by which the other routes' \
                  sections were picked as targets — a wire of another route farther away may have \
                  been left out, so a distance can be smaller than shown. What makes it safe: \
-                 every route worked on (View › Working on › All), the whole line checked.",
+                 every route ticked (Versions › Working on… › All), the whole line checked.",
                 w.section,
                 w.span + 1,
                 ohl_scope::bound::WIRE_LENGTH_FACTOR

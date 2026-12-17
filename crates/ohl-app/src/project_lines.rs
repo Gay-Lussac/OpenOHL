@@ -8,14 +8,14 @@
 //! made before them (covering every route) — each edited on its own. Each
 //! user works on one (their edits go to it) and shows others next to it.
 //!
-//! Since R6a of O17's *Versions per route* (item 7, 2026-12-11) the menu
-//! reads as branches over routes: *Working on: branch X (routes A, B) · N
-//! uncommitted changes*; Branches…, New branch…, Widen to route…, What
-//! this branch changes…, Bring in changes…, Submit for review…, Merge…,
-//! Members and rights…, History (by route, by change, by branch), Tags…;
-//! each opens the one place that does it (the Routes page of
-//! [`crate::versions`] for a branch over routes, the windows here
-//! otherwise).
+//! Since 2026-12-17 (roadmap O51, step 2) the menu reads: Working on… (the
+//! branch, its routes and the branches beside it, [`crate::working_on`]);
+//! Commit…, Changes since the last commit…; New branch…, This branch (what
+//! it changes, Bring in changes, Widen to route, Submit for review, Merge,
+//! Members and rights, Description); History (by route, by change, by
+//! branch, the operation log, Tags); Offline copy. Each entry opens the one
+//! place that does it (the Routes page of [`crate::versions`] for a branch
+//! over routes, the windows here otherwise).
 
 use eframe::egui;
 use ohl_server::Op;
@@ -29,9 +29,6 @@ use crate::scene::Layer;
 /// A window of the Versions menu.
 #[derive(Debug, PartialEq)]
 pub enum LinesWindow {
-    /// Branches: every branch (project line), which one is worked on,
-    /// which are shown, the routes each covers.
-    Manage,
     /// Start a line: its name, the line (or revision) it starts from.
     New {
         /// Name.
@@ -73,10 +70,6 @@ impl LinesWindow {
     /// manual.
     pub fn help(&self) -> (&'static str, (&'static str, &'static str)) {
         match self {
-            LinesWindow::Manage => (
-                "Branches",
-                ("user-guide/project-lines", "the-branches-window"),
-            ),
             LinesWindow::New { .. } => (
                 "New branch",
                 ("user-guide/project-lines", "the-new-branch-window"),
@@ -207,27 +200,33 @@ pub(crate) fn show(r: &mut Ready, name: &str, on: bool) {
     r.view3d.dirty.insert(Layer::OtherLines);
 }
 
-/// The Versions menu (it stays open while branches are ticked): what is
-/// worked on, committing, the branch worked on and what is done with it,
-/// the history, the offline copy, then the branches shown next to the one
-/// worked on.
+/// The Versions menu: Working on… (the branch and its routes), committing,
+/// a new branch, what is done with the branch worked on (This branch), the
+/// history and the tags, the offline copy.
 pub fn menu(ui: &mut egui::Ui, r: &mut Ready) {
     let Some(current) = r.model.session().map(|s| s.current_line().to_owned()) else {
-        ui.label(egui::RichText::new("Branches are kept in a project (.ohl): open one").small());
         working_on_entry(ui, r);
+        ui.label(egui::RichText::new("Branches are kept in a project (.ohl): open one").small());
         ui.separator();
         history_entries(ui, r);
         return;
     };
     let all = lines(r);
-    status_label(ui, r);
+    working_on_entry(ui, r);
     ui.separator();
     commit_entries(ui, r);
     ui.separator();
-    branch_entries(ui, r, &all, &current);
+    new_branch_entry(ui, r, &all, &current);
+    ui.menu_button("This branch", |ui| {
+        branch_entries(ui, r, &all, &current);
+    })
+    .response
+    .on_hover_text(format!(
+        "{}: what it changes, bringing in, its review and merge, its members",
+        r.line_status.branch_text()
+    ));
     ui.separator();
     history_entries(ui, r);
-    ui.separator();
     ui.menu_button("Offline copy", |ui| {
         crate::offline_copy::menu(ui, r, &current);
     })
@@ -236,28 +235,16 @@ pub fn menu(ui: &mut egui::Ui, r: &mut Ready) {
         "The branch you work on carried to another copy of the project and back, as one file (a \
          bundle)",
     );
-    ui.separator();
-    shown_ticks(ui, r, &all, &current);
-}
-
-/// The menu's first line: the branch worked on, its routes and its
-/// uncommitted changes (as last counted, [`crate::line_status`]). A label:
-/// nothing opens.
-fn status_label(ui: &mut egui::Ui, r: &Ready) {
-    ui.label(egui::RichText::new(r.line_status.menu_text()).strong())
-        .on_hover_text(format!(
-            "{}.\nYour edits go to this branch; the others are not changed.",
-            r.line_status.details()
-        ));
 }
 
 /// Versions › Working on….
 fn working_on_entry(ui: &mut egui::Ui, r: &mut Ready) {
     if ui
         .button("Working on…")
-        .on_hover_text(
-            "The branch and the routes you work on, and the branches shown beside it: one window",
-        )
+        .on_hover_text(format!(
+            "The branch and the routes you work on, and the branches shown beside it.\nNow: {}",
+            r.line_status.details()
+        ))
         .clicked()
     {
         r.open_working_on();
@@ -317,7 +304,7 @@ impl Worked {
     fn not_over_routes(&self) -> &'static str {
         match self {
             Worked::Main => {
-                "You work on main: work on a branch over routes (Versions › Branches…) or make one \
+                "You work on main: work on a branch over routes (Versions › Working on…) or make one \
                  (New branch…)"
             }
             _ => {
@@ -334,29 +321,10 @@ fn routes_page(r: &mut Ready, current: &str, part: crate::versions_routes::Part)
     r.versions.routes.open_branch(current, part);
 }
 
-/// The branch worked on and what is done with it: the branches' window, a
-/// new branch, widening, its page, bringing in, submitting, merging, its
-/// members and rights, its description — one entry each, opening the one
-/// place that does it.
-fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str) {
-    use crate::versions::Page;
-    use crate::versions_routes::Part;
+/// New branch…: over routes, else of every route.
+fn new_branch_entry(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str) {
     let rights = Rights::of(r);
-    let worked = Worked::of(r, current);
     let kept = crate::versions_routes::routes_kept(r);
-    let joined = r.model.remote.is_some();
-    working_on_entry(ui, r);
-    if ui
-        .button("Branches…")
-        .on_hover_text(
-            "Every branch of the project with the routes it covers: choose the one you work on \
-             and those shown next to it; describe, rename, delete",
-        )
-        .clicked()
-    {
-        r.lines_window = Some(LinesWindow::Manage);
-        ui.close();
-    }
     if ui
         .add_enabled(rights.edit, egui::Button::new("New branch…"))
         .on_hover_text(if kept {
@@ -378,6 +346,17 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         }
         ui.close();
     }
+}
+
+/// What is done with the branch worked on: one entry each, opening the one
+/// place that does it.
+fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str) {
+    use crate::versions::Page;
+    use crate::versions_routes::Part;
+    let rights = Rights::of(r);
+    let worked = Worked::of(r, current);
+    let kept = crate::versions_routes::routes_kept(r);
+    let joined = r.model.remote.is_some();
     // A branch over routes, open, changed by its maker or an admin.
     let maker = match &worked {
         Worked::Routes(b) => {
@@ -396,22 +375,9 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         }
         w => Err(w.not_over_routes().to_owned()),
     };
-    if ui
-        .add_enabled(maker.is_ok(), egui::Button::new("Widen to route…"))
-        .on_hover_text(
-            "The branch you work on covers one more route: the Routes page, the branch chosen, \
-             its Widen (bring in afterwards for that route's main changes since it started)",
-        )
-        .on_disabled_hover_text(maker.clone().err().unwrap_or_default())
-        .clicked()
-    {
-        r.versions.show_routes(Part::Branches);
-        r.versions.routes.open_widen(current);
-        ui.close();
-    }
     let over_routes = matches!(worked, Worked::Routes(_));
     if ui
-        .add_enabled(over_routes, egui::Button::new("What this branch changes…"))
+        .add_enabled(over_routes, egui::Button::new("What it changes…"))
         .on_hover_text(
             "Its page: routes covered, reached and read live, objects by kind, sections and \
              structures whose results change, library files, shared towers, circuits, overlaps; \
@@ -457,6 +423,19 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
                 .unwrap_or_default();
             r.lines_window = Some(LinesWindow::bring_in(from));
         }
+        ui.close();
+    }
+    if ui
+        .add_enabled(maker.is_ok(), egui::Button::new("Widen to route…"))
+        .on_hover_text(
+            "The branch you work on covers one more route: the Routes page, the branch chosen, \
+             its Widen (bring in afterwards for that route's main changes since it started)",
+        )
+        .on_disabled_hover_text(maker.clone().err().unwrap_or_default())
+        .clicked()
+    {
+        r.versions.show_routes(Part::Branches);
+        r.versions.routes.open_widen(current);
         ui.close();
     }
     let submit = match &worked {
@@ -532,7 +511,7 @@ fn branch_entries(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &
         ui.close();
     }
     if ui
-        .button(format!("Description of {current}…"))
+        .button("Description…")
         .on_hover_text("What this branch is for: read it, edit it (its maker or an admin)")
         .clicked()
     {
@@ -603,68 +582,22 @@ fn history_entries(ui: &mut egui::Ui, r: &mut Ready) {
             r.history_open = true;
             ui.close();
         }
+        if ui
+            .add_enabled(kept, egui::Button::new("Tags…"))
+            .on_hover_text(
+                "The tags of each route: a route's tag at one of its revisions (the Routes page's \
+                 Route histories); a tag of the whole model is made on a revision of History › By \
+                 change…",
+            )
+            .on_disabled_hover_text(no_routes)
+            .clicked()
+        {
+            r.versions.show_routes(Part::Histories);
+            ui.close();
+        }
     })
     .response
-    .on_hover_text("The history by route, by change and by branch; the operation log");
-    if ui
-        .add_enabled(kept, egui::Button::new("Tags…"))
-        .on_hover_text(
-            "The tags of each route: a route's tag at one of its revisions (the Routes page's \
-             Route histories); a tag of the whole model is made on a revision of History › By \
-             change…",
-        )
-        .on_disabled_hover_text(no_routes)
-        .clicked()
-    {
-        r.versions.show_routes(Part::Histories);
-        ui.close();
-    }
-}
-
-/// The lines shown next to the one worked on: a tick each (the menu
-/// stays open).
-fn shown_ticks(ui: &mut egui::Ui, r: &mut Ready, all: &[LineInfo], current: &str) {
-    let others: Vec<&LineInfo> = all.iter().filter(|l| l.name != current).collect();
-    if others.is_empty() {
-        ui.label(egui::RichText::new("No other branch yet").small().weak());
-        return;
-    }
-    ui.label(
-        egui::RichText::new("Shown next to it (in their colour):")
-            .small()
-            .weak(),
-    );
-    if ui
-        .checkbox(
-            &mut r.model.other_lines_whole,
-            "whole branches (else only what differs)",
-        )
-        .on_hover_text(
-            "Draw the branches shown whole; by default only their sections, structures and \
-             jumpers that differ from the branch worked on",
-        )
-        .changed()
-    {
-        r.view3d.dirty.insert(crate::scene::Layer::OtherLines);
-    }
-    let mut toggle = None;
-    for l in others {
-        let mut on = r.model.other_lines.iter().any(|o| o.name == l.name);
-        let mut text = egui::RichText::new(&l.name);
-        if let Some(c) = shown_color(r, &l.name) {
-            text = text.color(c);
-        }
-        if ui
-            .checkbox(&mut on, text)
-            .on_hover_text(describe(l))
-            .changed()
-        {
-            toggle = Some((l.name.clone(), on));
-        }
-    }
-    if let Some((name, on)) = toggle {
-        show(r, &name, on);
-    }
+    .on_hover_text("The history by route, by change and by branch; the operation log; the tags");
 }
 
 /// A line in words: who made it, from what.
@@ -705,14 +638,6 @@ struct Asked {
     op: Option<(String, Op)>,
     /// Operations after it, when it was made.
     ops_after: Vec<(String, Op)>,
-    /// The line to work on.
-    switch: Option<String>,
-    /// A line to show or hide next to the one worked on.
-    toggle: Option<(String, bool)>,
-    /// The window shown next.
-    next: Option<LinesWindow>,
-    /// A branch over routes' details: the Routes page with it chosen.
-    details: Option<String>,
     /// Show of a conflict: what to select and bring the views to.
     show: Option<crate::selection::Selection>,
     /// The window closes.
@@ -784,187 +709,6 @@ fn bring_in_ui(
     });
 }
 
-/// Branches: every branch (project line), the one worked on, those shown,
-/// the routes each covers (O17 R6a: the window was Project lines); what is
-/// done with them. The actions on the branch worked on are in the Versions
-/// menu, one entry each.
-fn manage_ui(
-    ui: &mut egui::Ui,
-    r: &Ready,
-    all: &[LineInfo],
-    current: &str,
-    rights: &Rights,
-    asked: &mut Asked,
-) {
-    ui.label(
-        "Branches are designs kept in this project: main (the mains of every route), the \
-         branches over routes (the work on some routes, merged back into their mains) and the \
-         lines made before them (covering every route). Each is edited on its own: your edits go \
-         to the branch you work on, and Undo (⌘Z) undoes your edits on that branch. Others can \
-         be shown next to it, in their colour. A new branch: Versions › New branch…; what is done \
-         with the branch you work on: the Versions menu.",
-    );
-    if r.model.remote.is_some() {
-        ui.label(
-            egui::RichText::new(
-                "On this server every user chooses their own branch; nobody else's changes.",
-            )
-            .small()
-            .weak(),
-        );
-    }
-    let records = r
-        .model
-        .session()
-        .and_then(|s| s.route_branches().ok())
-        .unwrap_or_default();
-    ui.separator();
-    egui::Grid::new("project-lines")
-        .striped(true)
-        .spacing([12.0, 4.0])
-        .show(ui, |ui| {
-            for h in [
-                "work on", "show", "branch", "routes", "state", "made by", "objects", "",
-            ] {
-                ui.label(egui::RichText::new(h).small().strong());
-            }
-            ui.end_row();
-            for l in all {
-                manage_row(
-                    ui,
-                    r,
-                    l,
-                    records.get(&l.name),
-                    current,
-                    all.len(),
-                    rights,
-                    asked,
-                );
-                ui.end_row();
-            }
-        });
-}
-
-/// One row of the Branches window (`record`: a branch over routes';
-/// `count`: how many branches the project has).
-#[allow(clippy::too_many_arguments)]
-fn manage_row(
-    ui: &mut egui::Ui,
-    r: &Ready,
-    l: &LineInfo,
-    record: Option<&ohl_session::route_branches::RouteBranch>,
-    current: &str,
-    count: usize,
-    rights: &Rights,
-    asked: &mut Asked,
-) {
-    let mine = l.name == current;
-    if ui
-        .radio(mine, "")
-        .on_hover_text("Work on this branch: your edits go to it")
-        .clicked()
-        && !mine
-    {
-        asked.switch = Some(l.name.clone());
-    }
-    let mut on = mine || r.model.other_lines.iter().any(|o| o.name == l.name);
-    let tick = ui
-        .add_enabled(!mine, egui::Checkbox::without_text(&mut on))
-        .on_hover_text("Show it next to the branch you work on")
-        .on_disabled_hover_text("The branch you work on is always shown");
-    if tick.changed() {
-        asked.toggle = Some((l.name.clone(), on));
-    }
-    let mut name = egui::RichText::new(&l.name);
-    if mine {
-        name = name.strong();
-    } else if let Some(c) = shown_color(r, &l.name) {
-        name = name.color(c);
-    }
-    ui.label(name).on_hover_text(describe(l));
-    match record {
-        Some(b) => {
-            let covered: Vec<&str> = b.covered.iter().map(String::as_str).collect();
-            ui.label(covered.join(", ")).on_hover_text(
-                "The routes it covers (Details… for those it reaches through shared towers)",
-            );
-            let mut state = b.state.as_str().to_owned();
-            if let Some(p) = &b.parent {
-                state.push_str(&format!(", a stage of {p}"));
-            }
-            ui.label(state);
-        }
-        None => {
-            ui.label("every route").on_hover_text(if l.is_main() {
-                "Main: the mains of every route"
-            } else {
-                "Made before branches over routes: it covers every route"
-            });
-            ui.label(if l.is_main() { "main" } else { "open" });
-        }
-    }
-    ui.label(if l.is_main() || l.user.is_empty() {
-        "—".to_owned()
-    } else {
-        l.user.clone()
-    });
-    ui.label(l.objects.to_string());
-    ui.horizontal(|ui| {
-        let may = rights.manage(l);
-        if ui
-            .add(egui::Button::new("Description…").small())
-            .on_hover_text(if l.description.trim().is_empty() {
-                "No description yet".to_owned()
-            } else {
-                l.description.chars().take(300).collect::<String>()
-            })
-            .clicked()
-        {
-            asked.next = Some(LinesWindow::Description {
-                line: l.name.clone(),
-                text: l.description.clone(),
-            });
-        }
-        if record.is_some()
-            && ui
-                .add(egui::Button::new("Details…").small())
-                .on_hover_text(
-                    "The Routes page's Branches over routes with it chosen: what it changed route \
-                     by route, its merge groups and overlaps, what is done with it",
-                )
-                .clicked()
-        {
-            asked.details = Some(l.name.clone());
-        }
-        if ui
-            .add_enabled(may.is_ok(), egui::Button::new("Rename…").small())
-            .on_disabled_hover_text(may.clone().err().unwrap_or_default())
-            .clicked()
-        {
-            asked.next = Some(LinesWindow::Rename {
-                from: l.name.clone(),
-                to: l.name.clone(),
-            });
-        }
-        let may_delete = may.and_then(|()| {
-            if mine {
-                Err("you work on it: choose another branch first".into())
-            } else if count == 1 {
-                Err("the project's only branch".into())
-            } else {
-                Ok(())
-            }
-        });
-        if ui
-            .add_enabled(may_delete.is_ok(), egui::Button::new("Delete…").small())
-            .on_disabled_hover_text(may_delete.err().unwrap_or_default())
-            .clicked()
-        {
-            asked.next = Some(LinesWindow::Delete(l.name.clone()));
-        }
-    });
-}
-
 /// New branch (covering every route: a project without route histories):
 /// its name, what it is a copy of.
 fn new_ui(
@@ -979,7 +723,7 @@ fn new_ui(
         "A new branch starts as a copy of another — as it is now, changes not yet committed \
          included — and covers every route. From then on each is edited on its own: corrections \
          made on the other branch reach the new one only when you bring them in (Versions › \
-         Bring in changes).",
+         This branch › Bring in changes).",
     );
     // A revision in words; a line by its name.
     let shown = |from: &String| match at {
@@ -1008,7 +752,7 @@ fn new_ui(
     ui.label(
         egui::RichText::new(
             "The branch is yours: you and the admins may rename or delete it. You keep working \
-             on the branch you are on; choose the new one in Versions › Branches.",
+             on the branch you are on; choose the new one in Versions › Working on….",
         )
         .small()
         .weak(),
@@ -1033,7 +777,7 @@ fn review_ui(ui: &mut egui::Ui, r: &Ready, current: &str, note: &mut String, ask
     ui.label(format!(
         "Asks for {current} to be merged into main. Its uncommitted work is committed first. A \
          reviewer or an admin approves it on the Reviews page of Revisions, tags and reviews \
-         (Versions › Merge…), then merges it — main changes only then. Keep working on \
+         (Versions › This branch › Merge…), then merges it — main changes only then. Keep working on \
          {current} meanwhile: submit again when it changed."
     ));
     ui.horizontal(|ui| {
@@ -1192,7 +936,6 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let rights = Rights::of(r);
     let mut asked = Asked::default();
     let title = match &w {
-        LinesWindow::Manage => "Branches".to_owned(),
         LinesWindow::New { .. } => "New branch".to_owned(),
         LinesWindow::BringIn(_) => format!("Bring changes into {current}"),
         LinesWindow::Review { .. } => format!("Submit {current} for review"),
@@ -1211,7 +954,6 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
             crate::help::guide_button(ui, title, guide);
             let asked = &mut asked;
             match &mut w {
-                LinesWindow::Manage => manage_ui(ui, r, &all, &current, &rights, asked),
                 LinesWindow::New { name, from, at } => new_ui(ui, &all, name, from, at, asked),
                 LinesWindow::BringIn(st) => bring_in_ui(ui, r, &all, &current, st, asked),
                 LinesWindow::Review { note } => review_ui(ui, r, &current, note, asked),
@@ -1239,26 +981,11 @@ fn finish(r: &mut Ready, mut w: LinesWindow, asked: Asked) {
     let Asked {
         op,
         ops_after,
-        switch,
-        toggle,
-        mut next,
-        details,
         show: target,
         mut close,
     } = asked;
     if let Some(target) = target {
         r.go_to(target);
-    }
-    if let Some((name, on)) = toggle {
-        show(r, &name, on);
-    }
-    if let Some(name) = switch {
-        r.switch_line(&name);
-    }
-    if let Some(name) = details {
-        let part = crate::versions_routes::Part::Branches;
-        r.versions.show_routes(part);
-        r.versions.routes.open_branch(&name, part);
     }
     if let Some((what, o)) = op {
         let renamed = match &o {
@@ -1303,11 +1030,7 @@ fn finish(r: &mut Ready, mut w: LinesWindow, asked: Asked) {
                 r.view3d.dirty.insert(Layer::OtherLines);
                 r.clearances.stale = true;
                 r.refresh_views();
-                // Back to the list, or closed (Working on lists them).
-                next = (r.working_on.is_none()
-                    && matches!(w, LinesWindow::Delete(_) | LinesWindow::Rename { .. }))
-                .then_some(LinesWindow::Manage);
-                close = next.is_none();
+                close = true;
             }
             Err(e) => {
                 // Said in the window too; what was settled is kept.
@@ -1318,11 +1041,5 @@ fn finish(r: &mut Ready, mut w: LinesWindow, asked: Asked) {
             }
         }
     }
-    r.lines_window = if let Some(n) = next {
-        Some(n)
-    } else if close {
-        None
-    } else {
-        Some(w)
-    };
+    r.lines_window = (!close).then_some(w);
 }

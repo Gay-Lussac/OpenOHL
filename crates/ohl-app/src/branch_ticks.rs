@@ -24,7 +24,7 @@
 //!   when the ticks were kept ([`SeenSet`]) was set elsewhere (the command
 //!   line, another computer): the project opens with it
 //!   ([`crate::first_routes`]).
-//! - **Older choices** (View › Working on and View › Editable routes, two
+//! - **Older choices** (View › Working on and View › Editable routes until 2026-12-17, two
 //!   sets) are read as they are: what was calculated is ticked, what could
 //!   be edited stays so until the window's Apply makes them one
 //!   ([`Model::ticks_edit`]).
@@ -51,7 +51,7 @@ pub struct Ticks {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub every: bool,
     /// Ticked in the window: the routes edited too (else the routes
-    /// calculated only, as View › Working on kept them).
+    /// calculated only, as an older build kept them).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub edit: bool,
 }
@@ -363,7 +363,7 @@ impl Model {
         let (not, tick, with) = if self.covered(&branch).is_some() && !unticked {
             (
                 format!("not covered by branch {branch}"),
-                " (Versions › Widen to route…)",
+                " (Versions › This branch › Widen to route…)",
                 "on a branch that covers that route",
             )
         } else if self.ticks_edit {

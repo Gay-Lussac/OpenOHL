@@ -3514,7 +3514,7 @@ impl App {
 /// The help of the status bar's "Working on route …".
 const ROUTES_CHOSEN_HELP: &str = "This project is large, and no choice of yours is kept on this \
      computer: only these routes are calculated, the others are drawn faded, not calculated. \
-     Tick the routes you work on (or All) in View › Working on: your choice is kept on this \
+     Click, and tick the routes you work on (or All): your choice is kept on this \
      computer. A check, sheet, report or export calculates what it covers first, whatever is \
      ticked.";
 
@@ -3535,17 +3535,36 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
             };
             if ready.line_status.in_project() {
                 ui.separator();
-                if crate::line_status::chip(ui, &ready.line_status) {
-                    ready.versions.open_commit();
+                // (A few named: a network's choice may be long.)
+                let ticked = ready.model.working_on().map(|rs| {
+                    let word = if rs.len() == 1 { "route" } else { "routes" };
+                    format!("{word} {}", crate::first_routes::named(rs))
+                });
+                match crate::line_status::chip(ui, &ready.line_status, ticked.as_deref()) {
+                    Some(crate::line_status::Chip::WorkingOn) => ready.open_working_on(),
+                    Some(crate::line_status::Chip::Commit) => ready.versions.open_commit(),
+                    None => {}
                 }
             }
             // The routes worked on when the program chose them (a large
             // project opened without a choice of this user): until the
             // user chooses.
+            let mut open = false;
             if let Some(said) = &ready.model.routes_chosen_for_you {
                 ui.separator();
-                ui.label(egui::RichText::new(said).small().strong())
-                    .on_hover_text(ROUTES_CHOSEN_HELP);
+                let label = egui::Label::new(egui::RichText::new(said).small().strong())
+                    .sense(egui::Sense::click());
+                if ui
+                    .add(label)
+                    .on_hover_text(ROUTES_CHOSEN_HELP)
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    open = true;
+                }
+            }
+            if open {
+                ready.open_working_on();
             }
             // The weather cases being solved, and the case "Each
             // section's own case" with its running time (2026-12-09: it

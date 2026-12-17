@@ -54,7 +54,7 @@ const SHOWN: usize = 300;
 
 /// The routes a new branch covers at first (O17 R6a, item 7: "the
 /// working set's by default"): the working set's, else the routes worked
-/// on (View › Working on), else none ticked.
+/// on (Versions › Working on…), else none ticked.
 pub(crate) fn default_routes(r: &Ready) -> BTreeSet<String> {
     r.model
         .working_set()
@@ -287,7 +287,7 @@ pub(crate) struct RoutesPage {
     /// The New branch form is given the keyboard and scrolled to
     /// (Versions › New branch…).
     focus_new: bool,
-    /// The chosen branch's Widen is scrolled to (Versions › Widen to
+    /// The chosen branch's Widen is scrolled to (Versions › This branch › Widen to
     /// route…).
     focus_widen: bool,
 }
@@ -313,14 +313,14 @@ impl RoutesPage {
         self.branch = Some(name.to_owned());
     }
 
-    /// Versions › Widen to route…: branch `name` chosen, its Widen
+    /// Versions › This branch › Widen to route…: branch `name` chosen, its Widen
     /// scrolled to.
     pub(crate) fn open_widen(&mut self, name: &str) {
         self.open_branch(name, Part::Branches);
         self.focus_widen = true;
     }
 
-    /// Versions › Bring in changes… on a branch over routes: what bringing
+    /// Versions › This branch › Bring in changes… on a branch over routes: what bringing
     /// the mains' changes in would do, shown before Bring in.
     pub(crate) fn open_bring_in(&mut self, name: &str) {
         self.open_branch(name, Part::Branches);

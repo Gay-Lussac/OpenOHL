@@ -29,8 +29,8 @@ the set chosen — nothing is copied without that choice (decided
 drops its set. Each is one command (Edit › Undo takes it back); the
 sections of the route are solved again.
 
-**To change a route's own parameters:** View › Working on that one route
-(see [Working on chosen routes](working-on.md)), then the windows of
+**To change a route's own parameters:** tick that one route in Versions ›
+Working on… (see [Working on chosen routes](working-on.md)), then the windows of
 **Project › Criteria** (Creep-Stretch…, Bimetallic conductor model…,
 Calculation options…, Default values…) and Checks › Electrical › Line
 parameters' settings edit **that route's** set; their first line says so

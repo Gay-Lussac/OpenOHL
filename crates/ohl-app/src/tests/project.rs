@@ -854,12 +854,15 @@ fn project_lines_are_made_shown_worked_on_and_brought_up_to_date() {
             .collect();
         assert_eq!(names, ["main", "phase 1", "phase 2"]);
     }
-    // Both shown, ticked in a row: the menu stays open.
-    harness.get_by_label("Versions").click();
-    harness.run();
-    harness.get_by_label("phase 1").click();
-    harness.run();
-    harness.get_by_label("phase 2").click();
+    // Both shown too, in Versions › Working on….
+    harness.state_mut().ready().unwrap().open_working_on();
+    harness.run_steps(6);
+    assert_eq!(harness.get_all_by_label("show too").count(), 2);
+    for k in 0..2 {
+        harness.get_all_by_label("show too").nth(k).unwrap().click();
+        harness.run_steps(3);
+    }
+    harness.get_by_label("Apply").click();
     // The second line is read in the background: step until it is shown
     // (a fixed number of runs flaked under a loaded machine).
     let started = std::time::Instant::now();
@@ -997,8 +1000,8 @@ fn project_lines_are_made_shown_worked_on_and_brought_up_to_date() {
     assert_eq!(r.model.view_prefs().line.as_deref(), Some("phase 1"));
 }
 
-/// Versions › Branches: the window lists every branch with its routes;
-/// rights shown.
+/// Versions › Working on… lists every branch with its routes; a branch
+/// renamed and deleted through its windows.
 #[test]
 fn the_project_lines_window_lists_the_lines() {
     use crate::project_lines::LinesWindow;
@@ -1019,12 +1022,12 @@ fn the_project_lines_window_lists_the_lines() {
     }
     harness.get_by_label("Versions").click();
     harness.run();
-    harness.get_by_label("Branches…").click();
-    harness.run();
-    assert!(harness.query_by_label("Branches").is_some());
-    assert!(harness.query_all_by_label("every route").count() >= 2);
+    harness.get_by_label("Working on…").click();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("now · every route").is_some());
+    assert!(harness.query_by_label("every route").is_some());
     assert!(harness.query_by_label("phase 1").is_some());
-    // Rename phase 1, then delete it (back to the list in between).
+    // Rename phase 1, then delete it (the list stays open behind).
     harness.state_mut().ready().unwrap().lines_window = Some(LinesWindow::Rename {
         from: "phase 1".into(),
         to: "phase A".into(),
@@ -1032,10 +1035,10 @@ fn the_project_lines_window_lists_the_lines() {
     harness.run();
     harness.get_by_label("Rename").click();
     harness.run();
-    assert_eq!(
-        harness.state_mut().ready().unwrap().lines_window,
-        Some(LinesWindow::Manage)
-    );
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.lines_window.is_none() && r.working_on.is_some());
+    }
     harness.state_mut().ready().unwrap().lines_window = Some(LinesWindow::Delete("phase A".into()));
     harness.run();
     harness.get_by_label("Delete").click();

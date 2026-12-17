@@ -29,8 +29,9 @@ fn move_t3(r: &mut crate::app::Ready, dx: f64) {
     }));
 }
 
-/// The menu reads top to bottom: what is worked on; Commit and Changes;
-/// the lines; the history's windows; the offline copy; the ticks last.
+/// The menu reads top to bottom: Working on…; Commit and Changes; a new
+/// branch and This branch; the history; the offline copy. Nothing else:
+/// the branches, their ticks and the routes are in Working on….
 #[test]
 fn the_versions_menu_reads_in_order() {
     let model = synthetic_project("versions-menu-order");
@@ -54,25 +55,17 @@ fn the_versions_menu_reads_in_order() {
     harness.run();
     // As branches over routes (O17 R6a, item 7).
     let entries = [
-        "Working on: branch main (every route) · no uncommitted changes",
+        "Working on…",
         "Commit…",
         "Changes since the last commit…",
-        "Branches…",
         "New branch…",
-        "Widen to route…",
-        "What this branch changes…",
-        "Bring in changes…",
-        "Submit for review…",
-        "Merge…",
-        "Members and rights…",
-        "Description of main…",
+        "This branch",
         "History",
-        "Tags…",
         "Offline copy",
-        "Shown next to it (in their colour):",
-        "whole branches (else only what differs)",
-        "phase 1",
     ];
+    for gone in ["Branches…", "phase 1", "Tags…", "Merge…"] {
+        assert!(harness.query_by_label(gone).is_none(), "{gone}");
+    }
     let tops: Vec<f32> = entries
         .iter()
         // (A submenu's button is named with its arrow.)
@@ -86,6 +79,24 @@ fn the_versions_menu_reads_in_order() {
             entries[k + 1]
         );
     }
+    // This branch: what is done with it.
+    harness.get_by_label_contains("This branch").hover();
+    harness.run();
+    harness.run();
+    let entries = [
+        "What it changes…",
+        "Bring in changes…",
+        "Widen to route…",
+        "Submit for review…",
+        "Merge…",
+        "Members and rights…",
+        "Description…",
+    ];
+    let tops: Vec<f32> = entries
+        .iter()
+        .map(|e| harness.get_by_label(e).rect().top())
+        .collect();
+    assert!(tops.windows(2).all(|p| p[0] < p[1]), "{tops:?}");
     // The submenu's two entries.
     harness.get_by_label_contains("Offline copy").hover();
     harness.run();
@@ -105,7 +116,13 @@ fn the_versions_menu_reads_in_order() {
         h.run();
     };
     history(&mut harness, false);
-    for e in ["By route…", "By change…", "By branch…", "Operation log…"] {
+    for e in [
+        "By route…",
+        "By change…",
+        "By branch…",
+        "Operation log…",
+        "Tags…",
+    ] {
         assert!(harness.query_by_label(e).is_some(), "{e}");
     }
     harness.get_by_label("Operation log…").click();
@@ -124,9 +141,9 @@ fn the_versions_menu_reads_in_order() {
     );
 }
 
-/// The line worked on and its uncommitted changes: said at the top of the
-/// menu and in the status bar (a dot), counted only when the project
-/// changed; the chip and Commit… open the commit field, Changes since the
+/// The line worked on, its routes and its uncommitted changes: said in the
+/// status bar, counted only when the project changed; the branch opens
+/// Working on…, the changes and Commit… the commit field, Changes since the
 /// last commit… the comparison.
 #[test]
 fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
@@ -140,11 +157,8 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     {
         let r = harness.state_mut().ready().unwrap();
         assert_eq!(r.line_status.uncommitted(), 0);
-        assert_eq!(r.line_status.chip_text(), "branch: main (every route)");
-        assert_eq!(
-            r.line_status.menu_text(),
-            "Working on: branch main (every route) · no uncommitted changes"
-        );
+        assert_eq!(r.line_status.chip_text(None), "branch: main (every route)");
+        assert!(r.line_status.dot_text().is_none());
     }
     assert!(
         harness
@@ -165,10 +179,10 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
         // counts them.)
         let n = r.line_status.uncommitted();
         assert!(n > 0, "{:?}", r.line_status);
-        assert_eq!(r.line_status.chip_text(), "branch: main (every route) •");
+        assert_eq!(r.line_status.chip_text(None), "branch: main (every route)");
         assert_eq!(
-            r.line_status.menu_text(),
-            format!("Working on: branch main (every route) · {n} uncommitted changes")
+            r.line_status.dot_text(),
+            Some(format!("• {n} not committed"))
         );
         assert!(
             r.line_status
@@ -178,10 +192,10 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
             r.line_status.details()
         );
     }
-    let said = harness.state_mut().ready().unwrap().line_status.menu_text();
+    let dot = harness.state_mut().ready().unwrap().line_status.dot_text();
+    let dot = dot.unwrap();
     harness.get_by_label("Versions").click();
     harness.run();
-    assert!(harness.query_by_label(&said).is_some(), "{said}");
     // What a commit would record.
     harness
         .get_by_label("Changes since the last commit…")
@@ -198,8 +212,22 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     harness.state_mut().ready().unwrap().versions.open = false;
     harness.run();
 
-    // The chip opens Commit; committed, the line is clean again.
-    harness.get_by_label("branch: main (every route) •").click();
+    // The branch opens Working on…, with the routes ticked named.
+    harness.get_by_label("branch: main (every route)").click();
+    harness.run_steps(6);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(r.working_on.take().is_some() && !r.versions.open);
+        r.model.tick_routes(&["main".to_owned()].into()).unwrap();
+    }
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_by_label("branch: main (route main)")
+            .is_some()
+    );
+    // The changes open Commit; committed, the line is clean again.
+    harness.get_by_label(&dot).click();
     harness.run();
     harness.run();
     assert!(harness.state_mut().ready().unwrap().versions.open);
@@ -208,7 +236,7 @@ fn the_line_worked_on_and_its_uncommitted_changes_are_shown() {
     harness.run();
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.line_status.uncommitted(), 0, "{:?}", r.line_status);
-    assert_eq!(r.line_status.chip_text(), "branch: main (every route)");
+    assert!(r.line_status.dot_text().is_none());
 }
 
 /// On a branch over routes (O17 R6a, item 7): the menu and the status bar
@@ -229,7 +257,9 @@ fn the_versions_menu_reads_as_branches_over_routes() {
     // On main, nothing of a branch over routes opens.
     harness.get_by_label("Versions").click();
     harness.run_steps(6);
-    harness.get_by_label("What this branch changes…").click();
+    harness.get_by_label_contains("This branch").hover();
+    harness.run_steps(6);
+    harness.get_by_label("What it changes…").click();
     harness.run_steps(6);
     assert!(!harness.state_mut().ready().unwrap().versions.open);
     harness.key_press(egui::Key::Escape);
@@ -244,17 +274,17 @@ fn the_versions_menu_reads_as_branches_over_routes() {
     {
         let r = harness.state_mut().ready().unwrap();
         assert_eq!(
-            r.line_status.menu_text(),
-            "Working on: branch works on branch (route branch) · no uncommitted changes"
-        );
-        assert_eq!(
-            r.line_status.chip_text(),
+            r.line_status.chip_text(None),
             "branch: works on branch (route branch)"
         );
     }
     let mut entry = |label: &str| {
         harness.get_by_label("Versions").click();
         harness.run_steps(6);
+        if label != "New branch…" {
+            harness.get_by_label_contains("This branch").hover();
+            harness.run_steps(6);
+        }
         harness.get_by_label(label).click();
         harness.run_steps(6);
         harness.run_steps(6);
@@ -270,7 +300,7 @@ fn the_versions_menu_reads_as_branches_over_routes() {
     };
     let chosen = Some("works on branch".to_owned());
     for (label, part) in [
-        ("What this branch changes…", Part::Changes),
+        ("What it changes…", Part::Changes),
         ("Members and rights…", Part::Rights),
         ("Submit for review…", Part::Rights),
         ("Merge…", Part::Branches),

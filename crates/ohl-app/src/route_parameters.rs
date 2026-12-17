@@ -17,7 +17,7 @@ use crate::app::Ready;
 use crate::model::Model;
 
 /// The route whose own parameters the Criteria windows edit: the one
-/// route worked on (View › Working on), when it carries a set of its own.
+/// route worked on (Versions › Working on…), when it carries a set of its own.
 pub fn edited_route(model: &Model) -> Option<String> {
     let id = model.one_work_route()?;
     let line = model.stored_line().unwrap_or(&model.line);
@@ -58,7 +58,7 @@ pub fn route_command(
 pub fn for_words(model: &Model) -> String {
     match edited_route(model) {
         Some(id) => format!(
-            "For route {id} (its own parameters; View › Working on that route). The line's \
+            "For route {id} (its own parameters: the one route ticked in Versions › Working on…). The line's \
              are edited when working on every route."
         ),
         None => {
@@ -403,8 +403,8 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                      under them: Creep-Stretch, the bimetallic conductor model, the calculation \
                      options, the default values and the electrical settings. A route without \
                      takes the line's. A section on routes of different parameters is solved \
-                     under each, the worst kept. To edit a route's own: View › Working on that \
-                     route, then Project › Criteria.",
+                     under each, the worst kept. To edit a route's own: tick it alone in \
+                     Versions › Working on…, then Project › Criteria.",
                 )
                 .small()
                 .weak(),

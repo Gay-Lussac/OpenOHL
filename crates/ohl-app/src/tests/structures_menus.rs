@@ -1359,7 +1359,7 @@ fn routes_are_made_renamed_and_deleted_and_structures_take_them() {
     assert_eq!(line.structure("T6").unwrap().routes, ["north"]);
 }
 
-/// View › Working on: the branch chosen (None, then its tick), its
+/// Versions › Working on…: the branch chosen (None, then its tick), its
 /// structures, sections and jumpers are what the checks and loads keep to;
 /// the profile shows it; remembered with the display choices.
 #[test]
@@ -1369,14 +1369,14 @@ fn work_on_one_route() {
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(|_| App::with_model(model, None));
     harness.run();
-    harness.get_by_label("View").click();
-    harness.run();
-    harness.get_by_label_contains("Working on").hover();
-    harness.run();
+    harness.state_mut().ready().unwrap().open_working_on();
+    harness.run_steps(6);
     harness.get_by_label("None").click();
-    harness.run();
+    harness.run_steps(6);
     harness.get_by_label_contains("(branch)").click();
-    harness.run();
+    harness.run_steps(6);
+    harness.get_by_label("Apply").click();
+    harness.run_steps(6);
     let r = harness.state_mut().ready().unwrap();
     assert_eq!(r.model.one_work_route(), Some("branch"));
     assert_eq!(r.model.view_prefs().work_routes, ["branch"]);

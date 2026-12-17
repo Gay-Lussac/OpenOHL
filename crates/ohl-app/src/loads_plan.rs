@@ -146,7 +146,7 @@ impl Plan {
 
 /// The plan of `choice` on `line` (its groups resolved: `sets`) with the
 /// load case library's case names `library`; `scope`: the structures of
-/// the routes worked on (View › Working on), others not computed;
+/// the routes worked on (Versions › Working on…), others not computed;
 /// `aligned`: the structures on an alignment ([`on_alignment`]).
 /// Expected cost: one pass over the structures and their groups.
 pub fn plan(
@@ -265,7 +265,7 @@ pub fn given_by(sets: &ohl_line::CaseSets, id: &str, case: &str) -> String {
 }
 
 /// The line the structure loads of `structures` (the routes worked on,
-/// View › Working on) are computed on (O17 phase W, decided 2026-12-10,
+/// Versions › Working on…) are computed on (O17 phase W, decided 2026-12-10,
 /// question 18: "a tower shared with a route not chosen carries that
 /// route's sections' loads"): at calculation level 2 (structures rigid),
 /// the part of `line` solving every section hanging on them reads —

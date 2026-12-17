@@ -275,7 +275,7 @@ The steps, in more words:
 3. **Into which branch?** The line you work on (one change,
    undoable), or **a new project line made from it** (named; you then work
    on it — to look at the import apart and bring it into another line
-   later with Versions › Bring in changes).
+   later with Versions › This branch › Bring in changes).
 4. **Its routes**: each of the import's routes is **this project's route
    …** (its alignments join that route) or **a new route** (renamed if
    its id is taken). A route of an id the project has is taken to be the

@@ -1436,6 +1436,11 @@ fn notes(r: &Ready, w: &WorkingOn) -> Vec<String> {
              outermost conductors."
                 .to_owned(),
         );
+    } else if w.branch == current && m.working_on().is_some() && m.worked_part().is_none() {
+        out.push(
+            "Every route is calculated now: the results of the ticked routes depend on all of them."
+                .to_owned(),
+        );
     }
     out
 }

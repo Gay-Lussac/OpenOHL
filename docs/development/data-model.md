@@ -5829,7 +5829,8 @@ on the model's ground (`Model::ground`: the active surface, else the
 ground built from the LiDAR ground classes of the corridor, else the
 alignment's heights; `ground_lines::Ground`), never stored.
 
-Since 2026-12-10 (O17 phase W, View › Working on,
+Since 2026-12-10 (O17 phase W; Versions › Working on…, until 2026-12-17 View ›
+Working on,
 [Working on chosen routes](../user-guide/working-on.md)) the view prefs
 keep `work_routes` (the route ids worked on, a list; empty or absent:
 every route) and `hide_other_routes` (the other routes not drawn; absent:

@@ -610,7 +610,7 @@ impl VersionsWindow {
                         .small_button("Work on it")
                         .on_hover_text(
                             "Your edits go to this branch from now on (nothing \
-                             changes; also Versions › Branches…)",
+                             changes; also Versions › Working on…)",
                         )
                         .clicked()
                 {
@@ -797,7 +797,7 @@ impl VersionsWindow {
                              ticked on the Routes page (your working set's at first; \
                              Versions › New branch…), or covering every route in a \
                              project without route histories; you choose it in \
-                             Versions › Branches…",
+                             Versions › Working on…",
                         )
                         .clicked()
                 {
@@ -920,7 +920,7 @@ impl VersionsWindow {
     }
 
     /// The Merge page: the changes of a project line, tag or revision
-    /// brought into the line worked on. What Versions › Bring in changes…
+    /// brought into the line worked on. What Versions › This branch › Bring in changes…
     /// does for a line as it is now, for anything that has a revision —
     /// without recording uncommitted work first (it is refused).
     fn merge_page(
@@ -940,7 +940,7 @@ impl VersionsWindow {
                 "Brings the changes of a branch, a tag or a revision into the branch you \
                  work on ({current}): changes to different objects combine by themselves; where \
                  both changed the same object, choose which to keep. Uncommitted work is not \
-                 recorded for you here (Versions › Bring in changes… does that, for a project \
+                 recorded for you here (Versions › This branch › Bring in changes… does that, for a project \
                  line as it is now)."
             ),
         );

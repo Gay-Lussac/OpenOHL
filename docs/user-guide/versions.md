@@ -28,7 +28,7 @@ logged, undoable per user and per line). A **commit** records it as a
 revision of that branch. **Check out** chooses the line you work on: nothing
 changes, uncommitted work stays on its line. A tag or revision is not worked
 on directly: make a line from it (`branch NAME --at TAG`). In the desktop
-app, the line you work on is chosen per user (Versions › Branches…); on
+app, the line you work on is chosen per user (Versions › Working on…); on
 the command line, `checkout` also sets the line the file opens on.
 
 In server mode every user works on their own line; a merge changes the line
@@ -519,13 +519,13 @@ call every project line a **branch**: *main* (the mains of every route),
 a **branch over routes** (the routes it covers named), or a project line
 made before branches over routes (*every route*). The Versions menu
 reads as the work on branches over routes, one entry per action, each
-opening the one place that does it: **Branches…**, **New branch…** (the
-Routes page's New branch, its routes your working set's), **Widen to
-route…**, **What this branch changes…**, **Bring in changes…**, **Submit
-for review…**, **Merge…**, **Members and rights…** (the Routes page with
-the branch you work on chosen), **History ›** **By route…**, **By
-change…**, **By branch…**, **Operation log…**, and **Tags…** (each
-route's tags). The menu's table is in [Branches and
+opening the one place that does it: **Working on…** (the branch and its
+routes), **New branch…** (the Routes page's New branch, its routes your
+working set's), **This branch ›** **What it changes…**, **Bring in
+changes…**, **Widen to route…**, **Submit for review…**, **Merge…**,
+**Members and rights…** (the Routes page with the branch you work on
+chosen), **History ›** **By route…**, **By change…**, **By branch…**,
+**Operation log…** and **Tags…** (each route's tags). The menu's table is in [Branches and
 stages](project-lines.md#the-versions-menu).
 
 **Versions › History › By change…** opens the version window:
@@ -553,7 +553,7 @@ stages](project-lines.md#the-versions-menu).
   what it changes in your line object by object, and on demand its
   **Engineering impact** (the touched sections solved as they are and as
   merged, in the weather case shown). *Merge* when every conflict is
-  settled. It differs from **Versions › Bring in changes…** in two ways:
+  settled. It differs from **Versions › This branch › Bring in changes…** in two ways:
   it takes anything that has a revision, and it does not record
   uncommitted work for you — with uncommitted changes the page says so
   before the preview and offers **Commit first**. What you settled is kept

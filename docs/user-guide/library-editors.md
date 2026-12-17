@@ -48,7 +48,7 @@ nothing says *No … matches "…"*. **×** clears it.
 **The line worked on first.** The insulator assemblies, the structure
 types and the wire types list only those the line worked on uses (its
 structures' types, their strings' assemblies, its sections' and jumpers'
-wires; with **View › Working on** set to some routes, those on the routes
+wires; with some routes ticked in **Versions › Working on…**, those on the routes
 worked on). The others — used only by other routes, by a project line
 shown beside, or by none — are found by the search only: listed
 **greyed, after** the line's under *— other lines —*, each saying who

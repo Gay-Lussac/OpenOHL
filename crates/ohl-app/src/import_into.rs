@@ -289,7 +289,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                     format!("a new branch made from {current}:"),
                 )
                 .on_hover_text(
-                    "To look at it apart first; Versions › Bring in changes takes it into another \
+                    "To look at it apart first; Versions › This branch › Bring in changes takes it into another \
                      line later",
                 );
                 ui.add_enabled(

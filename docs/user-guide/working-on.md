@@ -1,6 +1,6 @@
 # Working on chosen routes
 
-*Versions › Working on… and View › Working on. One route since 2026-11-01 (View › Work on route);
+*Versions › Working on…. One route since 2026-11-01 (View › Work on route);
 several routes, the counts of what is left out, the other routes hidden,
 and the calculations reading what is near built 2026-12-10 (O17,
 Versions per route, phase W); only the routes ticked calculated for the
@@ -76,11 +76,18 @@ again. It appears only where a tick helps; elsewhere the status bar says why
 **One branch and one route:** there is nothing to choose, and you need not
 open the window.
 
-### From the two older choices
+### From the older menus
 
-Until 2026-12-17 the routes *calculated* (View › Working on, kept on this
+| Until 2026-12-17 | Now |
+|---|---|
+| View › Working on: the routes ticked, **Hide the other routes** | the ticks on the right, the same tick below them |
+| View › Editable routes (working set): the routes ticked, **Mark route … up to date** | the same ticks: one tick for both; **Mark up to date** on the route's row |
+| Versions › Branches…: **work on**, **show**, **Description…**, **Details…**, **Rename…**, **Delete…** | the round mark, **show too**, the branch's **…** |
+| The ticks at the foot of the Versions menu, **whole branches** | **show too**, **Shown too: whole branches** |
+
+The routes *calculated* (View › Working on, kept on this
 computer) and the routes *edited* (View › Editable routes, kept in the
-project) were chosen apart. Both are read as you left them. Where they differ
+project) were chosen apart until then. Both are read as you left them. Where they differ
 the foot says it ("Until now you edit only A: Apply makes the ticked routes
 the ones you edit"); your first **Apply** makes them one. The routes edited
 are still the project's [working set](shared-towers.md#your-working-set): one
@@ -91,26 +98,14 @@ On a branch over routes the routes it covers are what can be edited, as
 before. Of those, one you have not ticked is asked about before an edit
 changes it.
 
-![View › Working on: the note "The lists and calculations keep to the routes ticked; the rest is drawn faded, not calculated (yours only)" with its (?), the search field, All / None / Invert, "1 of 2 ticked", the routes Main route (main) ticked and Branch from the Y pylon T3 (branch) not, Hide the other routes, and the line "Route main: 5 of 7 structures, 2 of 3 sections and 0 of 0 jumpers worked on — the rest left out of the lists and calculations; the views calculate these routes only"](../images/user-guide/working-on-menu.png)
-
-*The example line with its branch section starting at T6 (pictures of
-this page), the main route ticked.*
-
-## The menu
-
-**View › Working on** (a menu that stays open while you tick):
-
-| Control | Default | What it does — what changes |
-|---|---|---|
-| The note and its **(?)** | | What the choice does, in short; the (?) says it in full. |
-| **search**, **All**, **None**, **Invert**, *n of m ticked* | | The searchable tick list of the line's routes (*NAME (ID)*), as in the check windows' scope menus: the buttons act on the routes the search shows. |
-| A tick per route | every route (all ticked) | The routes worked on. **None** then a tick: one route. Every route ticked: the whole line; kept as your choice, also at the next opening. None ticked: the whole line too on a smaller line; on a [large](#which-routes-a-large-project-opens-on) one the routes before stay until you tick one (said), so that the whole network is not calculated in between. A route not ticked that has a tower in common with one ticked (a junction) still has that tower in the lists: a tower is on every route it serves. |
-| **Hide the other routes** | off | The routes not ticked are not drawn in the 3D view and the plan (otherwise faded grey). Their wires are still read by the checks that need what is near (below). |
-| *Route A: n of N structures, … worked on* | | What the choice keeps and what it leaves out of the lists and calculations, counted. *Every route worked on: nothing left out* without a choice. |
-
-With one route chosen the profile shows it; with several, the first.
+With one route ticked the profile shows it; with several, the first. A route
+not ticked that has a tower in common with one ticked (a junction) still has
+that tower in the lists: a tower is on every route it serves.
 
 ## The lists
+
+*The pictures from here on: the example line with its branch section starting
+at T6.*
 
 The **tables** (Project › Terrain, Project › Structures, Project › Sections) list
 the routes' rows only: structures, strings, wire points, sections,
@@ -127,7 +122,7 @@ route main: its rows only — 2 rows of other routes left out").
 The **check windows'** scope menus (circuits, routes and alignments,
 sections; the safety volumes' systems, circuits and spans; the fields'
 spans and systems) offer what is on the routes worked on; the line under
-them says so ("kept to route main (View › Working on: 2 of 3 sections;
+them says so ("kept to route main (Versions › Working on…: 2 of 3 sections;
 what is ticked outside it is kept, not run)"). What you ticked outside
 them is kept and comes back with **All**.
 
@@ -163,7 +158,7 @@ it: in the plan on hover, in the properties, in a measurement, above the
 profile and a cross-section (how many wires crossing it are not in it), in
 a tower's strings whose weight comes from such a section.
 
-![Route main worked on, a span of the branch selected: it is highlighted in the plan as drawn from its stringing data; its properties say in orange "S3 not calculated: not worked on: tick its route in View › Working on", every weather case below reads "not calc."; the Model page says "Calculated: the routes worked on (2 of 3 sections)"; the status bar "Working on route main of 2: View › Working on"](../images/user-guide/working-on-not-calculated.png)
+![Route main worked on, a span of the branch selected: it is highlighted in the plan as drawn from its stringing data; its properties say in orange "S3 not calculated: not worked on: tick its route in Versions › Working on…", every weather case below reads "not calc."; the Model page says "Calculated: the routes worked on (2 of 3 sections)"; the status bar "Working on route main of 2: Versions › Working on…"](../images/user-guide/working-on-not-calculated.png)
 
 **Nothing takes them for calculated.** A check, a sheet or plan, a report,
 an export and a plugin solve what they cover themselves, whatever is
@@ -196,7 +191,7 @@ unless you chose so:
 | made no choice, or never opened it | the routes the branch covers, on a branch over routes; else your **working set** kept in the project ([shared towers](shared-towers.md#your-working-set)), if you have one; else the project's **first route** with wires |
 
 In the last case the status bar says it, until you choose: **Working on
-route X of 154: View › Working on**. A smaller project opens on every
+route X of 154: Versions › Working on…** (click it to open the window). A smaller project opens on every
 route, as before — or on your working set, if it has one.
 
 To hand over a project that opens on a route of your choosing, give the

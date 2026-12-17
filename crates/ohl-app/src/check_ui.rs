@@ -680,7 +680,7 @@ impl<'a> ScopePicker<'a> {
         if let Some(on) = &on {
             let routes: Vec<&str> = on.routes.iter().map(String::as_str).collect();
             summary.push(format!(
-                "kept to {} {} (View › Working on: {} of {} sections; what is ticked outside \
+                "kept to {} {} (Versions › Working on…: {} of {} sections; what is ticked outside \
                  {} is kept, not run)",
                 if routes.len() == 1 { "route" } else { "routes" },
                 routes.join(", "),

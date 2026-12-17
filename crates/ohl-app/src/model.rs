@@ -91,7 +91,7 @@ pub struct ViewPrefs {
     /// Backgrounds hidden (`image:<layer>`, `drawing:<name>`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub hidden_backgrounds: std::collections::BTreeSet<String>,
-    /// The project line this user works on (Versions › Branches).
+    /// The project line this user works on (Versions › Working on…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<String>,
     /// The project lines shown next to it.
@@ -105,7 +105,7 @@ pub struct ViewPrefs {
     /// route, one route); read into `work_routes`, no longer written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_route: Option<String>,
-    /// The routes worked on (View › Working on, O17 phase W); empty: all
+    /// The routes worked on (Versions › Working on…, O17 phase W); empty: all
     /// (chosen by hand when `every_route` says so, else no choice yet).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub work_routes: Vec<String>,
@@ -850,7 +850,7 @@ pub struct Model {
     /// Another user changed the drawing settings of the project line
     /// worked on (server mode): read them again.
     pub drawings_setting_changed: bool,
-    /// The routes worked on (View › Working on; O17 phase W, 2026-12-10;
+    /// The routes worked on (Versions › Working on…; O17 phase W, 2026-12-10;
     /// one route since 2026-11-01): the lists, the profile, the checks and
     /// the loads keep to them, the rest is drawn faded or hidden; empty:
     /// every route. Never every route of a line: ticking them all empties
@@ -1634,7 +1634,7 @@ fn project_libraries(
     Ok(work)
 }
 
-/// What the routes worked on hold (View › Working on).
+/// What the routes worked on hold (Versions › Working on…).
 #[derive(Debug, Clone, Default)]
 pub struct Scope {
     /// Structures on it.
@@ -1643,39 +1643,6 @@ pub struct Scope {
     pub sections: std::collections::BTreeSet<String>,
     /// Jumpers on it.
     pub jumpers: std::collections::BTreeSet<String>,
-}
-
-/// What the routes worked on leave out, in words (View › Working on):
-/// "Routes A, B: 12 of 120 structures, 30 of 300 sections and 2 of 9
-/// jumpers worked on — the rest left out of the lists and calculations";
-/// every route: nothing left out.
-pub fn left_out_words(model: &Model) -> String {
-    let (Some(words), Some(scope)) = (model.work_routes_words(), model.scope()) else {
-        return "Every route worked on: nothing left out".into();
-    };
-    let line = &model.line;
-    let mut words = words;
-    if let Some(first) = words.get_mut(..1) {
-        first.make_ascii_uppercase();
-    }
-    let calculated = match model.worked_part() {
-        Some(_) => "; the views calculate these routes only",
-        None if model.ground_lines.reads_wires() => {
-            "; every route calculated all the same: the lines on the ground follow the outermost \
-             conductors"
-        }
-        None => "; every route calculated all the same: their results depend on all of them",
-    };
-    format!(
-        "{words}: {} of {} structures, {} of {} sections and {} of {} jumpers worked on — the \
-         rest left out of the lists and calculations{calculated}",
-        scope.structures.len(),
-        line.structures.len(),
-        scope.sections.len(),
-        line.sections.len(),
-        scope.jumpers.len(),
-        line.jumpers.len()
-    )
 }
 
 impl Scope {
@@ -2044,7 +2011,7 @@ impl Model {
         self.cases.get(case).map_or(0, |c| c.serial)
     }
 
-    /// The routes worked on (View › Working on); none: every route.
+    /// The routes worked on (Versions › Working on…); none: every route.
     pub fn working_on(&self) -> Option<&std::collections::BTreeSet<String>> {
         (!self.work_routes.is_empty()).then_some(&self.work_routes)
     }
@@ -2072,7 +2039,9 @@ impl Model {
 
     /// Sets the routes calculated (those of `routes` the line has; every
     /// route of the line, or none: every route); the routes edited stay
-    /// ([`Model::tick_routes`] sets both).
+    /// ([`Model::tick_routes`] sets both): for the tests of what is
+    /// calculated.
+    #[cfg(test)]
     pub fn set_work_routes(&mut self, routes: std::collections::BTreeSet<String>) {
         let known: std::collections::BTreeSet<String> = routes
             .into_iter()

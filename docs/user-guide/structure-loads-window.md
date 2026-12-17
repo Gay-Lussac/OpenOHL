@@ -228,10 +228,10 @@ it, and the structures left out with why. A structure that was to be
 computed in a case that could not be computed is **not checked** in the
 governing usage (grey), never a pass.
 
-### With routes worked on (View › Working on)
+### With routes worked on (Versions › Working on…)
 
 *Built 2026-12-10 (O17 phase W), in active development, not approved
-yet.* With routes picked in **View › Working on**
+yet.* With routes ticked in **Versions › Working on…**
 ([Working on chosen routes](working-on.md)), only their structures are
 computed (the others are listed as *not on the routes worked on*), and
 the first note of the results says what the run was computed on:

@@ -1622,7 +1622,7 @@ fn plugins_ui(ui: &mut egui::Ui, model: &mut Model) {
 pub fn reverse_other_line_hover(line: &str) -> String {
     format!(
         "An entry of branch \"{line}\": Reverse undoes an entry of the branch you work on \
-         only (Versions › Branches: work on \"{line}\" to reverse it)"
+         only (Versions › Working on…: work on \"{line}\" to reverse it)"
     )
 }
 

@@ -1069,7 +1069,7 @@ fn still_case(model: &Model, case: usize) -> Option<usize> {
 /// The weather cases a sheet takes the wires of the case shown from
 /// (`case`, the others shown with it, the sections' own): solved for the
 /// **whole line** before anything is drawn, whatever the routes worked on
-/// (View › Working on).
+/// (Versions › Working on…).
 pub fn shown_cases(model: &Model, case: usize) -> std::collections::BTreeSet<usize> {
     let mut v: std::collections::BTreeSet<usize> = model.shown(case).into_iter().collect();
     v.insert(case);

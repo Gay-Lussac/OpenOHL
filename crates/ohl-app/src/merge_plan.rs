@@ -35,7 +35,7 @@ const CHANGES_SHOWN: usize = 300;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// Another project line as it is now, into the line worked on
-    /// (Versions › Bring in changes…): both lines' uncommitted work is
+    /// (Versions › This branch › Bring in changes…): both lines' uncommitted work is
     /// recorded first.
     BringIn {
         /// The line whose changes come in.

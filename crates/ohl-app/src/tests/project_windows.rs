@@ -249,11 +249,6 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
             crate::versions::SETTLE_HELP,
         ),
         (
-            "Branches",
-            |h| h.state_mut().ready().unwrap().lines_window = Some(LinesWindow::Manage),
-            LinesWindow::Manage.help().1,
-        ),
-        (
             "New branch",
             |h| {
                 h.state_mut().ready().unwrap().lines_window = Some(LinesWindow::New {
@@ -599,7 +594,6 @@ fn project_windows_rendered_for_review() {
             "Controls" => "Controls: 3D",
             "Revert a revision" | "Working tree" | "Plugin manager" | "Operation log" => title,
             "About" => "About OHL-Design",
-            "Branches" => "Branches",
             "New branch" => "New branch",
             "Bring in changes" => "Bring changes into main",
             "Submit for review" => "Submit stage 1 for review",
@@ -718,18 +712,9 @@ fn project_windows_rendered_for_review() {
         h.run_steps(8);
         h.get_by_label("Versions").click();
         h.run_steps(4);
+        h.get_by_label_contains("This branch").hover();
+        h.run_steps(6);
         save(&mut h, &dir, "versions-menu-branches", "");
-    }
-    // The Branches window with branches over routes (R6a).
-    if wanted("branches-over-routes") {
-        let mut h = build("branches-over-routes");
-        {
-            let r = h.state_mut().ready().unwrap();
-            super::routes_page::route_work(r);
-            r.lines_window = Some(crate::project_lines::LinesWindow::Manage);
-        }
-        h.run_steps(8);
-        save(&mut h, &dir, "branches-over-routes", "Branches");
     }
     if wanted("project-menu") {
         let mut h = build("project-menu");

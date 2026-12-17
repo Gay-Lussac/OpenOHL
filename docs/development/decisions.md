@@ -96,6 +96,12 @@ screen and scrollable. In short human usable." The second of five steps
 - **Ticked only** keeps a route unticked there in the list until it is
   switched off: rows leaving under the pointer would let a sweep untick the
   next ones.
+- **The four older places are gone:** View › Working on, View › Editable
+  routes, Versions › Branches…, the branch ticks at the foot of the Versions
+  menu. The menu reads Working on… · Commit… · Changes since the last
+  commit… · New branch… · This branch › · History › (with Tags) · Offline
+  copy ›. In the status bar the branch and its routes open the window, the
+  changes not committed open Commit.
 - **A small project with a working set now opens on it** (before: every route
   calculated, those of the set edited): one tick means both.
 
