@@ -1331,13 +1331,20 @@ fn paint_labels(
     (chosen, names)
 }
 
+/// The side of the squares of the screen of which a dot's place within
+/// does not show, px.
+const DOT_STEP: f32 = 2.0;
+
 /// The structures: a dot each (white when selected, faded off the route
-/// worked on, coloured by usage).
+/// worked on, coloured by usage); of dots in one colour within
+/// [`DOT_STEP`] of each other, 7 px wide, one is drawn, the first in line
+/// order (2026-12-17: a whole country has dozens in a pixel).
 fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], off: &[bool]) {
     let Frame { model, rect, .. } = *fr;
     let to_screen = fr.to_screen();
     let room = rect.expand(20.0);
     let faded = crate::plan_net::faded();
+    let mut dotted = std::collections::HashSet::new();
     for (n, s) in model.line.structures.iter().enumerate() {
         let p = to_screen(s.position);
         if !room.contains(p) {
@@ -1348,21 +1355,22 @@ fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], 
         if off && !selected && model.hide_other_routes {
             continue;
         }
-        painter.circle_filled(
-            p,
-            if selected { 6.0 } else { 3.5 },
-            if selected {
-                egui::Color32::WHITE
-            } else if off {
-                faded
-            } else if let Some(m) = model.usage_marks.get(&s.id) {
-                // Coloured by usage (a legend below).
-                let [r, g, b] = m.color();
-                egui::Color32::from_rgb(r, g, b)
-            } else {
-                egui::Color32::from_gray(215)
-            },
-        );
+        let color = if selected {
+            egui::Color32::WHITE
+        } else if off {
+            faded
+        } else if let Some(m) = model.usage_marks.get(&s.id) {
+            // Coloured by usage (a legend below).
+            let [r, g, b] = m.color();
+            egui::Color32::from_rgb(r, g, b)
+        } else {
+            egui::Color32::from_gray(215)
+        };
+        let square = |v: f32| (v / DOT_STEP).floor() as i32;
+        if !selected && !dotted.insert((square(p.x), square(p.y), color)) {
+            continue;
+        }
+        painter.circle_filled(p, if selected { 6.0 } else { 3.5 }, color);
     }
 }
 

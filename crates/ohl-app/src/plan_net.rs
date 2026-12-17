@@ -336,6 +336,10 @@ impl PlanNet {
         if from_afar {
             let octave = window.scale.log2().floor() as i32;
             self.coarse(octave, window);
+            // As one mesh: some 40 000 pieces for a whole country, each a
+            // shape of its own took longer to cut into triangles and to
+            // send to the graphics card than all else (2026-12-17).
+            let mut lines = Lines::new(painter.ctx().pixels_per_point());
             // The wires in their colours, then the faded ones, as near.
             for faded in [false, true] {
                 for s in self.squares.iter().filter(|s| window.sees(s.lo, s.hi)) {
@@ -349,14 +353,12 @@ impl PlanNet {
                             continue;
                         }
                         let [a, b] = x.ends.map(|p| to_screen([p[0], p[1], 0.0]));
-                        out.push(egui::Shape::line_segment(
-                            [a, b],
-                            egui::Stroke::new(look.width, on_each_other(look.color, x.wires)),
-                        ));
+                        lines.add(a, b, look.width, on_each_other(look.color, x.wires));
                         drawn += 1;
                     }
                 }
             }
+            out.push(egui::Shape::mesh(lines.mesh));
         } else {
             let shapes = Shapes::of(model, &self.not_calculated);
             for n in self.in_view(window) {
@@ -678,6 +680,59 @@ impl<'a> Shapes<'a> {
 /// and whether it is of a wire off the routes worked on.
 type LookKey = ([u8; 4], u32, Vec<u64>, Option<bool>, bool);
 
+/// Straight lines as one mesh, their edges soft over a pixel as the
+/// application draws a line by itself.
+struct Lines {
+    /// A pixel, points.
+    soft: f32,
+    mesh: egui::epaint::Mesh,
+}
+
+impl Lines {
+    fn new(pixels_per_point: f32) -> Self {
+        Self {
+            soft: 1.0 / pixels_per_point.max(0.1),
+            mesh: egui::epaint::Mesh::default(),
+        }
+    }
+
+    /// A line from `a` to `b`, `width` points wide; one shorter than a
+    /// tenth of a pixel a pixel long, so that it is still seen.
+    fn add(&mut self, mut a: egui::Pos2, mut b: egui::Pos2, width: f32, color: egui::Color32) {
+        if a.distance(b) < 0.1 * self.soft {
+            a.x -= 0.5 * self.soft;
+            b = a + egui::vec2(self.soft, 0.0);
+        }
+        let d = b - a;
+        let across = egui::vec2(-d.y, d.x) / d.length();
+        let clear = egui::Color32::TRANSPARENT;
+        // (Offset, colour) of the rows from one edge to the other; a line
+        // thinner than a pixel is fainter instead.
+        let rows: &[(f32, egui::Color32)] = if width <= self.soft {
+            let c = color.gamma_multiply(width / self.soft);
+            &[(-self.soft, clear), (0.0, c), (self.soft, clear)]
+        } else {
+            let (inner, outer) = (0.5 * (width - self.soft), 0.5 * (width + self.soft));
+            &[
+                (-outer, clear),
+                (-inner, color),
+                (inner, color),
+                (outer, clear),
+            ]
+        };
+        let first = self.mesh.vertices.len() as u32;
+        for (o, c) in rows {
+            self.mesh.colored_vertex(a + across * *o, *c);
+            self.mesh.colored_vertex(b + across * *o, *c);
+        }
+        for k in 0..rows.len() as u32 - 1 {
+            let n = first + 2 * k;
+            self.mesh.add_triangle(n, n + 1, n + 2);
+            self.mesh.add_triangle(n + 1, n + 2, n + 3);
+        }
+    }
+}
+
 /// The looks met, each once.
 #[derive(Debug, Default)]
 struct Looks {
@@ -739,5 +794,38 @@ mod tests {
             "{one} {two} {many}"
         );
         assert_eq!(on_each_other(egui::Color32::RED, 9), egui::Color32::RED);
+    }
+}
+
+#[cfg(test)]
+mod lines_tests {
+    use super::*;
+
+    /// A line of the mesh: its colour over its width, clear half a pixel
+    /// beside it; one thinner than a pixel fainter; a point still drawn.
+    #[test]
+    fn a_line_of_the_mesh_is_as_wide_as_asked() {
+        let mut l = Lines::new(2.0);
+        let c = egui::Color32::from_rgb(200, 100, 50);
+        let (a, b) = (egui::pos2(0.0, 0.0), egui::pos2(10.0, 0.0));
+        l.add(a, b, 2.0, c);
+        let rows: Vec<(f32, egui::Color32)> = l
+            .mesh
+            .vertices
+            .iter()
+            .step_by(2)
+            .map(|v| (v.pos.y, v.color))
+            .collect();
+        let clear = egui::Color32::TRANSPARENT;
+        assert_eq!(rows, [(-1.25, clear), (-0.75, c), (0.75, c), (1.25, clear)]);
+        assert_eq!(l.mesh.indices.len(), 18);
+        let mut l = Lines::new(1.0);
+        l.add(a, b, 0.5, c);
+        assert_eq!(l.mesh.vertices.len(), 6);
+        assert_eq!(l.mesh.vertices[2].color, c.gamma_multiply(0.5));
+        let mut l = Lines::new(1.0);
+        l.add(a, a, 1.0, c);
+        assert!((l.mesh.calc_bounds().width() - 1.0).abs() < 1e-6);
+        assert!(l.mesh.is_valid());
     }
 }
