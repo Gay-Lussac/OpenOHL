@@ -268,14 +268,26 @@ fn worked_context(
         |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
     let mut read: BTreeSet<String> = BTreeSet::new();
     // A checked jumper is solved only with every section at its ends.
+    let mut holding: std::collections::HashMap<&ohl_line::SectionPoint, Vec<&str>> =
+        std::collections::HashMap::new();
+    for s in line
+        .sections
+        .iter()
+        .filter(|s| !w.jumpers.is_empty() && w.others.contains_key(&s.id))
+    {
+        for p in &s.points {
+            holding.entry(p).or_default().push(&s.id);
+        }
+    }
     for j in line.jumpers.iter().filter(|j| w.jumpers.contains(&j.id)) {
         for end in [&j.from, &j.to] {
             match end {
                 ohl_line::JumperEnd::Wire(at) => read.extend(
-                    line.sections
-                        .iter()
-                        .filter(|s| s.points.contains(at) && w.others.contains_key(&s.id))
-                        .map(|s| s.id.clone()),
+                    holding
+                        .get(at)
+                        .into_iter()
+                        .flatten()
+                        .map(|s| (*s).to_owned()),
                 ),
                 ohl_line::JumperEnd::Tap { tap } => read.extend(
                     line.tap_section(tap, 0)
@@ -294,7 +306,7 @@ fn worked_context(
     let mut reach = 0.0;
     let mut bounds: BTreeMap<String, Vec<ohl_scope::SpanChord>> = BTreeMap::new();
     if !wire_rules.is_empty() {
-        let mut grid = ohl_scope::bound::SegmentGrid::new(50.0);
+        let mut grid = ohl_scope::bound::SegmentGrid::new(CHORD_CELL);
         let mut margin: f64 = 0.0;
         let mut top: f64 = 0.0;
         for s in line
@@ -1009,6 +1021,12 @@ impl Extra {
     }
 }
 
+/// The squares spans' chords are looked up by, m: those within the rules'
+/// reach and two wires' margins are looked for, several hundred metres (in
+/// squares of 50 m thousands of them for each span of the line,
+/// 2026-12-17). What is found is the same whatever the size.
+const CHORD_CELL: f64 = 500.0;
+
 /// The sections solved with the spans the swing band does not hold
 /// (`unheld`) at their wind steps (2026-12-14), as targets: for the rules
 /// between this line's wires of the cases `cases`, every section of those
@@ -1036,7 +1054,7 @@ fn step_context(
         line.structures.iter().map(|s| (s.id.as_str(), s)).collect();
     let chords =
         |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
-    let mut grid = ohl_scope::bound::SegmentGrid::new(50.0);
+    let mut grid = ohl_scope::bound::SegmentGrid::new(CHORD_CELL);
     let (mut margin, mut top): (f64, f64) = (0.0, 0.0);
     for s in &line.sections {
         for c in chords(s) {

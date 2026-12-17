@@ -796,10 +796,11 @@ pub fn solve_states(
     let line = if sections.is_empty() {
         line
     } else {
+        let asked: HashSet<&str> = sections.iter().map(String::as_str).collect();
         let mut keep: Vec<bool> = line
             .sections
             .iter()
-            .map(|s| sections.contains(&s.id))
+            .map(|s| asked.contains(s.id.as_str()))
             .collect();
         for group in ohl_line::solve::coupled_groups(line) {
             if group.iter().any(|&k| keep[k]) {
@@ -814,21 +815,27 @@ pub fn solve_states(
             k += 1;
             keep[k - 1]
         });
-        // The jumpers whose sections are solved.
-        let kept: Vec<String> = part.sections.iter().map(|s| s.id.clone()).collect();
+        // The jumpers whose sections are solved: those on no wire point of
+        // a section left out (found once, 2026-12-17: each jumper searched
+        // every section, half a minute of the check of one route of a
+        // country network).
+        let (mut kept, mut left_out) = (HashSet::new(), HashSet::new());
+        for (s, &keep) in line.sections.iter().zip(&keep) {
+            if keep {
+                kept.insert(s.id.as_str());
+            } else {
+                left_out.extend(&s.points);
+            }
+        }
         let jumpers: Vec<ohl_line::Jumper> = line
             .jumpers
             .iter()
             .filter(|j| {
                 [&j.from, &j.to].into_iter().all(|end| match end {
-                    ohl_line::JumperEnd::Wire(at) => line
-                        .sections
-                        .iter()
-                        .filter(|s| s.points.contains(at))
-                        .all(|s| kept.contains(&s.id)),
+                    ohl_line::JumperEnd::Wire(at) => !left_out.contains(at),
                     ohl_line::JumperEnd::Tap { tap } => line
                         .tap_section(tap, 0)
-                        .is_none_or(|s| kept.contains(&s.id)),
+                        .is_none_or(|s| kept.contains(s.id.as_str())),
                 })
             })
             .cloned()
@@ -2152,6 +2159,68 @@ mod tests {
             .map(|f| f.split(' ').next().unwrap())
             .collect();
         assert_eq!(ids, ["S10", "S1"], "{:?}", solved.failed);
+    }
+
+    /// With some of the sections asked for, the jumpers solved are those
+    /// whose every section is solved, whatever way they are found.
+    #[test]
+    fn the_jumpers_of_the_sections_asked_for_are_solved() {
+        let (line, library) = example();
+        assert!(!line.jumpers.is_empty());
+        let states = wind_states(
+            &[WeatherCase::still("calm", Temperature::from_celsius(15.0))],
+            |_| true,
+            &WindSteps::default(),
+        );
+        let (mut some, mut left_out) = (false, false);
+        for half in 0..4 {
+            let asked: Vec<String> = line
+                .sections
+                .iter()
+                .enumerate()
+                .filter(|(k, _)| k % 4 != half)
+                .map(|(_, s)| s.id.clone())
+                .collect();
+            let solved = solve_states(
+                &line,
+                &library,
+                &states,
+                &asked,
+                true,
+                &Budget::new(),
+                &AtomicUsize::new(0),
+            )
+            .unwrap();
+            let on: Vec<&str> = solved.shapes[0]
+                .iter()
+                .map(|s| s.section.as_str())
+                .collect();
+            let expected: Vec<&str> = line
+                .jumpers
+                .iter()
+                .filter(|j| {
+                    [&j.from, &j.to].into_iter().all(|end| match end {
+                        ohl_line::JumperEnd::Wire(at) => line
+                            .sections
+                            .iter()
+                            .filter(|s| s.points.contains(at))
+                            .all(|s| on.contains(&s.id.as_str())),
+                        ohl_line::JumperEnd::Tap { tap } => line
+                            .tap_section(tap, 0)
+                            .is_none_or(|s| on.contains(&s.id.as_str())),
+                    })
+                })
+                .map(|j| j.id.as_str())
+                .collect();
+            let got: Vec<&str> = solved.jumpers[0]
+                .iter()
+                .map(|j| j.jumper.as_str())
+                .collect();
+            assert_eq!(got, expected, "{asked:?}");
+            some |= !got.is_empty();
+            left_out |= got.len() < line.jumpers.len();
+        }
+        assert!(some && left_out);
     }
 
     /// A windy case: 15 °C, `pa` Pa.
