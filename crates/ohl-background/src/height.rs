@@ -152,7 +152,7 @@ fn grid_tiles(cols: u32, rows: u32, level: u8) -> (u32, u32) {
 }
 
 /// Levels of a grid: down to the level where one tile holds it all.
-fn grid_levels(cols: u32, rows: u32) -> u8 {
+pub(crate) fn grid_levels(cols: u32, rows: u32) -> u8 {
     let mut k = 0u8;
     while grid_tiles(cols, rows, k) != (1, 1) && k < 24 {
         k += 1;
@@ -721,6 +721,11 @@ fn rect_segment(lo: [f64; 2], hi: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     // is not enough when the segment passes through).
     let corners = [lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]];
     let cross = |p: [f64; 2], q: [f64; 2]| {
+        // (On one line but apart: not crossing.)
+        let apart = |k: usize| p[k].max(q[k]) < a[k].min(b[k]) || p[k].min(q[k]) > a[k].max(b[k]);
+        if apart(0) || apart(1) {
+            return false;
+        }
         let o = |u: [f64; 2], v: [f64; 2], w: [f64; 2]| {
             (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
         };
@@ -818,6 +823,69 @@ impl Plan {
     }
 }
 
+/// A straight piece of the line in plan.
+pub(crate) type Segment = ([f64; 2], [f64; 2]);
+
+/// The pieces of `lines`; a line of one point as a piece of no length.
+pub(crate) fn segments(lines: &[Vec<[f64; 2]>]) -> Vec<Segment> {
+    let mut out = Vec::new();
+    for l in lines {
+        if l.len() == 1 {
+            out.push((l[0], l[0]));
+        }
+        out.extend(l.windows(2).map(|w| (w[0], w[1])));
+    }
+    out
+}
+
+/// The tiles of `level` from `block.0` to before `block.1` (column, row)
+/// within `reach` of `near`, into `out`: the block halved again and again,
+/// each half looked at with the pieces near it only (2026-12-17: every tile
+/// with every span took 5 minutes for a whole country).
+pub(crate) fn tiles_near(
+    model: &HeightModel,
+    level: u8,
+    block: ([u32; 2], [u32; 2]),
+    near: &[Segment],
+    reach: f64,
+    out: &mut Vec<(u32, u32)>,
+) {
+    let (from, to) = block;
+    if from[0] >= to[0] || from[1] >= to[1] {
+        return;
+    }
+    let one = to[0] - from[0] == 1 && to[1] - from[1] == 1;
+    let (a, b) = (
+        model.tile_bounds(level, from[0], from[1]),
+        model.tile_bounds(level, to[0] - 1, to[1] - 1),
+    );
+    let lo = [a.0[0].min(b.0[0]), a.0[1].min(b.0[1])];
+    let hi = [a.1[0].max(b.1[0]), a.1[1].max(b.1[1])];
+    if one {
+        if near.iter().any(|s| rect_segment(lo, hi, s.0, s.1) <= reach) {
+            out.push((from[0], from[1]));
+        }
+        return;
+    }
+    // (A millimetre more, so that rounding leaves nothing out; the tile
+    // itself is tested exactly above.)
+    let near: Vec<Segment> = near
+        .iter()
+        .filter(|s| rect_segment(lo, hi, s.0, s.1) <= reach + 1e-3)
+        .copied()
+        .collect();
+    if near.is_empty() {
+        return;
+    }
+    let k = usize::from(to[1] - from[1] > to[0] - from[0]);
+    let middle = from[k] + (to[k] - from[k]) / 2;
+    let (mut end, mut start) = (to, from);
+    end[k] = middle;
+    start[k] = middle;
+    tiles_near(model, level, (from, end), &near, reach, out);
+    tiles_near(model, level, (start, to), &near, reach, out);
+}
+
 /// Plans an import of `sources` (scanned) in `crs` around `lines` (the
 /// line's polylines; none: everything at full detail within `far`).
 pub fn plan(
@@ -856,18 +924,21 @@ pub fn plan(
         } else {
             extent.far
         };
-        let mut kept = Vec::new();
-        for ty in 0..ny {
-            for tx in 0..nx {
-                let (lo, hi) = model.tile_bounds(level, tx, ty);
-                let near_enough = lines.is_empty()
-                    || reach.is_infinite()
-                    || rect_to_lines(lo, hi, lines) <= reach;
-                if near_enough && index.any(lo, hi) {
-                    kept.push((tx, ty));
-                }
-            }
-        }
+        let mut kept: Vec<(u32, u32)> = if lines.is_empty() || reach.is_infinite() {
+            (0..ny)
+                .flat_map(|ty| (0..nx).map(move |tx| (tx, ty)))
+                .collect()
+        } else {
+            let mut near = Vec::new();
+            let all = segments(lines);
+            tiles_near(&model, level, ([0, 0], [nx, ny]), &all, reach, &mut near);
+            near.sort_unstable_by_key(|&(tx, ty)| (ty, tx));
+            near
+        };
+        kept.retain(|&(tx, ty)| {
+            let (lo, hi) = model.tile_bounds(level, tx, ty);
+            index.any(lo, hi)
+        });
         tiles.push(kept);
     }
     // The sources under a kept tile, read north to south, west to east

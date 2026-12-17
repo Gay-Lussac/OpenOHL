@@ -680,3 +680,62 @@ fn lenient_lzw_against_an_ascii_grid() {
         .fold(0f32, f32::max);
     println!("{nan} without data (first at {first:?}), largest difference elsewhere {worst} m");
 }
+
+/// The tiles within a reach of the line, found by halves of the grid, are
+/// those a look at every tile with every span finds.
+#[test]
+fn the_tiles_near_the_line_are_those_of_a_look_at_each() {
+    let model = HeightModel {
+        source: String::new(),
+        crs: String::new(),
+        x0: 2_600_000.0,
+        y0: 1_200_000.0,
+        spacing: 2.0,
+        cols: 12_345,
+        rows: 6_789,
+        levels: grid_levels(12_345, 6_789),
+        near: 0.0,
+        far_level: 3,
+        far: 0.0,
+        lo: 0.0,
+        hi: 0.0,
+    };
+    let mut seed = 7u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) as f64 / f64::from(1u32 << 31)
+    };
+    let mut at = [2_601_000.0, 1_199_000.0];
+    let mut lines = vec![Vec::new(), vec![[2_620_000.3, 1_190_000.7]]];
+    for _ in 0..60 {
+        lines[0].push(at);
+        at = [
+            at[0] + 700.0 * next() - 100.0,
+            at[1] - 400.0 * next() + 80.0,
+        ];
+    }
+    for level in 0..model.levels {
+        let (nx, ny) = model.tiles(level);
+        for reach in [0.0, 150.0, 2_000.0] {
+            let mut got = Vec::new();
+            let all = segments(&lines);
+            tiles_near(&model, level, ([0, 0], [nx, ny]), &all, reach, &mut got);
+            got.sort_unstable_by_key(|&(tx, ty)| (ty, tx));
+            let each: Vec<(u32, u32)> = (0..ny)
+                .flat_map(|ty| (0..nx).map(move |tx| (tx, ty)))
+                .filter(|&(tx, ty)| {
+                    let (lo, hi) = model.tile_bounds(level, tx, ty);
+                    rect_to_lines(lo, hi, &lines) <= reach
+                })
+                .collect();
+            assert!(!got.is_empty());
+            assert_eq!(got, each, "level {level}, within {reach} m");
+        }
+    }
+    // A span in line with an edge of a tile but beyond it does not touch it.
+    let (lo, hi) = ([0.0, 0.0], [10.0, 10.0]);
+    assert_eq!(
+        rect_to_lines(lo, hi, &[vec![[20.0, 10.0], [30.0, 10.0]]]),
+        10.0
+    );
+}

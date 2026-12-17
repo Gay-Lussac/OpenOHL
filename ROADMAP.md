@@ -15631,11 +15631,14 @@ Built 2026-12-17, in active development (not approved yet):
 - A line of many LiDAR points opens before its ground is made; what needs
   the ground waits for it and says so
   ([user guide](docs/user-guide/terrain.md#the-ground-made-after-the-opening)).
+- The list of the points' nodes that the 3D view draws from is read in the
+  background, and so is the ground along the profile of a large surface.
 
 Planned, one after the other, nothing of it built:
 
-1. **The index of the points read in the background**, so that the opening
-   does not grow with the points.
+1. **What else the opening reads of every point's block** (the points per
+   class, the share held in memory) read in the background too, so that the
+   opening does not grow with the points.
 2. **Points sampled and ground made only for the routes worked on.**
 3. **The plan and the profile from the points read for their place**, as the
    3D view does, and no longer from the share held in memory.

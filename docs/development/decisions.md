@@ -297,6 +297,24 @@ changes.
   Working on… shows it (before: on the route with most structures, whatever
   was ticked).
 
+- **The ground along the profile is made apart from the line**, of which it
+  takes the centreline only. For a surface of more than 200 000 points it is
+  made in the background: the profile is drawn at once and says that its
+  ground is still to come (before: one picture of 2 s when the ground of a
+  large survey was there). An edit that leaves the centreline keeps it.
+- **The list of the nodes of the LiDAR points** is read in the background
+  when the 3D view opens a survey; it grows with the survey.
+- **From afar the plan draws its wires as one mesh**, and of the structures'
+  marks of one colour within 2 pixels of each other one.
+- **The solids of a structure have a box of their own**: its body where it
+  stands, and the volumes on its strings where they are shown. A structure
+  whose points lie elsewhere in the line file had its members drawn as
+  solids from too far.
+- **The tiles of a height model near the line** are found by halving the
+  model, with the spans near each half only (before: every tile with every
+  span). The tiles are the same, but for one mistake that kept a tile: a
+  span in line with a tile's edge and away from it was taken to touch it.
+
 The times before and after, and what still costs time:
 [performance](performance.md#a-countrys-network-on-the-screen-2026-12-17); the
 next steps: [roadmap O52](../roadmap.md).
