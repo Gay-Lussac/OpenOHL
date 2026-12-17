@@ -44,7 +44,37 @@ pub type CutKey = [u64; 2];
 /// - 1: 2026-12-16.
 /// - 2: 2026-12-16, the rod's solve finished where it was left half-way, its
 ///   damping, the lengths at a change of the number of pieces.
-pub const CUT_METHOD: u32 = 2;
+/// - 3: 2026-12-17, a length whose wire turns over kept as a negative
+///   number (`CutLength`); other starts where a length of the search does
+///   not solve from the hanging wire.
+pub const CUT_METHOD: u32 = 3;
+
+/// A jumper's cut length as it is kept: the length, and whether the wire cut
+/// to it turns over, its shape of lowest energy being another one than the
+/// one of the sag asked. Kept as one number, the length negative where it
+/// does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct CutLength {
+    pub length: f64,
+    pub turns_over: bool,
+}
+
+impl CutLength {
+    fn kept(self) -> f64 {
+        if self.turns_over {
+            -self.length
+        } else {
+            self.length
+        }
+    }
+
+    fn of(kept: f64) -> Self {
+        Self {
+            length: kept.abs(),
+            turns_over: kept < 0.0,
+        }
+    }
+}
 
 /// The cut lengths kept at least (whatever the line's size), unless the
 /// upper limit set is lower: the limit before 2026-12-11.
@@ -115,7 +145,7 @@ impl Known {
             self.lengths = read();
             // (The first ones are the ones used last.)
             self.lengths.truncate(most);
-            self.lengths.retain(|(_, l)| l.is_finite() && *l > 0.0);
+            self.lengths.retain(|(_, l)| l.is_finite() && *l != 0.0);
             self.lengths.shrink_to_fit();
             self.lengths.sort_unstable_by_key(|(key, _)| *key);
         }
@@ -309,7 +339,7 @@ pub fn take_cuts() -> CutsTaken {
 
 /// The cut kept under `key`, if any (marked as used now), from the memo or
 /// from an earlier run; asked for a line of `jumpers` jumpers.
-pub(super) fn recall(key: &CutKey, jumpers: usize) -> Option<f64> {
+pub(super) fn recall(key: &CutKey, jumpers: usize) -> Option<CutLength> {
     let most = cuts_most();
     let mut m = CUTS.lock().ok()?;
     let c = m.get_or_insert_with(Cuts::default);
@@ -318,14 +348,14 @@ pub(super) fn recall(key: &CutKey, jumpers: usize) -> Option<f64> {
     if let Some((used, l)) = c.map.get_mut(key) {
         *used = now;
         c.hits += 1;
-        return Some(*l);
+        return Some(CutLength::of(*l));
     }
     let known = c.known.recall(key, most);
     match known {
         Some(length) => c.put(*key, length, jumpers, most),
         None => c.misses += 1,
     }
-    known
+    known.map(CutLength::of)
 }
 
 /// Whether a cut is kept under `key` (its last use unchanged).
@@ -334,9 +364,10 @@ pub(super) fn is_kept(key: &CutKey) -> bool {
         .is_ok_and(|m| m.as_ref().is_some_and(|c| c.map.contains_key(key)))
 }
 
-/// Keeps `length` under `key`, made for a line of `jumpers` jumpers; then,
+/// Keeps `cut` under `key`, made for a line of `jumpers` jumpers; then,
 /// past the limit, drops the least recently used eighth.
-pub(super) fn keep(key: CutKey, length: f64, jumpers: usize) {
+pub(super) fn keep(key: CutKey, cut: CutLength, jumpers: usize) {
+    let length = cut.kept();
     let most = cuts_most();
     let Ok(mut m) = CUTS.lock() else {
         return;
@@ -413,6 +444,19 @@ mod tests {
         }
     }
 
+    /// A cut kept as one number comes back as it was, a wire that turns over
+    /// among them.
+    #[test]
+    fn a_cut_that_turns_over_is_kept_as_such() {
+        for turns_over in [false, true] {
+            let cut = CutLength {
+                length: 7.25,
+                turns_over,
+            };
+            assert_eq!(CutLength::of(cut.kept()), cut);
+        }
+    }
+
     /// The lengths of earlier runs: asked for once, at the first one not in
     /// the memo, taken by their key alone, no more than the limit held (the
     /// first ones), none that is no length; those used are said once.
@@ -421,7 +465,7 @@ mod tests {
         static ASKED: AtomicUsize = AtomicUsize::new(0);
         let handed = || {
             ASKED.fetch_add(1, Ordering::Relaxed);
-            let mut all = vec![(key(9), f64::NAN), (key(8), -1.0), (key(7), 0.0)];
+            let mut all = vec![(key(9), f64::NAN), (key(8), -0.0), (key(7), 0.0)];
             all.extend((0..5).rev().map(|n| (key(n), 1.0 + n as f64)));
             all
         };

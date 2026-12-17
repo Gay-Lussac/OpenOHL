@@ -59,6 +59,16 @@ const DAMPING_AFTER_FULL: f64 = 0.01;
 /// energy refused, multiplies it by 10.
 const DAMPING_HELD: f64 = 0.25;
 
+/// How roughly [`Rod::solve_apart`] solves before it compares, times the
+/// tolerance (10⁻³ of the loads' moments: its nodes within a few
+/// millimetres of where they come to rest).
+const ROUGH_SHAPE: f64 = 1e6;
+
+/// Nodes all closer than this to a known shape's, roughly solved: on its way
+/// to that shape, m (two shapes of one rod lie some centimetres apart and
+/// more).
+const SAME_SHAPE: f64 = 0.01;
+
 /// [`Rod::surely_stable`]'s penalty on leaving the constraints: the
 /// constraints' Gram matrix scaled to this many times the Hessian's norm
 /// (nought along the directions they allow, so any value keeps the check
@@ -147,6 +157,10 @@ pub(crate) struct RodShape {
     /// The taut strings, as (hold, string) (to start the next solve from,
     /// [`Rod::solve_from`]).
     pub active: Vec<(usize, usize)>,
+    /// Its energy, J: the loads' potential (nought with every node at A) and
+    /// its bending, the clamps' springs among it. Of two shapes of one rod
+    /// under one load the lower one is taken ([`crate::jumper`]).
+    pub energy: f64,
 }
 
 fn basis(d: V) -> (V, V) {
@@ -606,6 +620,44 @@ impl Rod {
         self.in_local(|local| local.solve_steps(start, budget, false))
     }
 
+    /// [`Rod::solve`] of a rod without strings from another `start`, to see
+    /// whether it leads to another shape than those `known`: none where it
+    /// comes within [`SAME_SHAPE`] of one of them once it is roughly solved
+    /// ([`ROUGH_SHAPE`]: there Newton's last steps only refine it), which
+    /// saves those steps.
+    pub(crate) fn solve_apart(
+        &self,
+        start: &[V],
+        known: &[&RodShape],
+        budget: &Budget,
+    ) -> Result<Option<RodShape>, String> {
+        let mut same = false;
+        let shape = self.in_local(|local| {
+            let rough = |down| local.newton_within(start, &[], budget, ROUGH_SHAPE, down);
+            let (d, ..) = rough(false).or_else(|_| rough(true))?;
+            let nodes = local.nodes(&d);
+            same = known.iter().any(|k| {
+                k.points.len() == nodes.len()
+                    && k.points
+                        .iter()
+                        .zip(&nodes)
+                        .all(|(p, q)| (p - self.a - q).norm() < SAME_SHAPE)
+            });
+            if same {
+                return Err(String::new());
+            }
+            local.solve_steps(&d, budget, false).or_else(|_| {
+                local.through_springs(&d, budget).map_err(|e| match e {
+                    Fallback::Short(why) | Fallback::Failed(why) => why,
+                })
+            })
+        });
+        match shape {
+            Err(_) if same => Ok(None),
+            other => other.map(Some),
+        }
+    }
+
     /// The fallback where [`Rod::solve`] fails ([`Rod::through_springs`]):
     /// its error says in words when the rod is too short to reach where
     /// its strings hold it, and by about how much.
@@ -916,6 +968,7 @@ impl Rod {
             })
             .collect();
         Ok(RodShape {
+            energy: self.energy(&d),
             points: nodes,
             max_tension: self.max_tension(&d, lambda, mu, &active),
             end_forces: self.end_forces(&d, lambda, mu, &active),

@@ -460,9 +460,8 @@ pub struct WindPath {
     /// is also solved as the wind falls from there back to the pressure
     /// solved ([`JumperShape::falling`]). None: the rising wind alone.
     pub falling_from: Option<f64>,
-    /// In still air, look for a second stable shape (the loop to the other
-    /// side: solved from the still-air shape mirrored about the vertical
-    /// plane through its ends; [`JumperShape::other_still`]).
+    /// In still air, give a second stable shape too, where one was found
+    /// looking for the one of lowest energy ([`JumperShape::other_still`]).
     pub still_shapes: bool,
 }
 
@@ -605,7 +604,7 @@ pub struct JumperShape {
     /// not asked, or not a stiff rod).
     pub jumps: Vec<f64>,
     /// In still air, asked with [`WindPath::still_shapes`]: a second
-    /// stable shape found (the loop to the other side; its points lie
+    /// stable shape found (the lowest after the one solved; its points lie
     /// more than [`OTHER_STILL_APART`] from those of the shape solved
     /// somewhere), its points (`from` to `to`). None: none found (or not
     /// looked for). Checked by the clearance checks as a position of its
@@ -1215,11 +1214,11 @@ impl Stiff {
         ((length / PIECE).ceil() as usize).clamp(16, 40)
     }
 
-    /// [`Stiff::solve`], or the shape of `known` when that is this very
-    /// solve: every number it reads the same bit for bit, so the shape is
-    /// the one solving again would give.
+    /// [`Stiff::lowest`], or `known` when that is this very solve: every
+    /// number it reads the same bit for bit, so the shape is the one solving
+    /// again would give.
     #[allow(clippy::too_many_arguments)]
-    fn solve_unless(
+    fn lowest_unless(
         &self,
         known: Option<&FreeRod>,
         a: Vector3<f64>,
@@ -1229,29 +1228,41 @@ impl Stiff {
         held: &Held,
         ea: f64,
         objects: &[(f64, Vector3<f64>)],
-        from: Option<&RodShape>,
-    ) -> Result<RodShape, String> {
+    ) -> Result<Rest, String> {
         if let Some(known) = known
             && matches!(held, Held::Free)
             && objects.is_empty()
-            && from.is_none()
             && known.given == FreeRodGiven::of(self, a, b, length, load, ea)
         {
-            return Ok(known.shape.clone());
+            return Ok(known.rest.clone());
         }
-        self.solve(a, b, length, load, held, ea, objects, from)
+        self.lowest(a, b, length, load, held, ea, objects, None)
     }
 
-    /// Solves the rod of `length` under `load` between `a` and `b` (held
-    /// as `held` says), starting from the hinged catenary; if that does
-    /// not converge, the bending stiffness is brought in in steps; if that
-    /// does not either, through its strings as springs
-    /// ([`Rod::solve_through_springs`]: a rod locked on its way to its
-    /// strings, or too short for them, said so). With `from`, the same
-    /// rod solved under a load a little different: from that shape
-    /// instead ([`Rod::solve_from`]; its error as it is).
+    /// Where the jumper rests without wind (2026-12-17): of the stable
+    /// shapes found from [`STARTS`], always the same ones, the one of lowest
+    /// energy — whatever the start leads to first. Two within
+    /// [`LEVEL_ENERGY`] of each other are told apart by where they lie
+    /// ([`farther_on`]), never by rounding.
+    ///
+    /// The starts: the hinged catenary as it hangs ([`Stiff::solve`] from
+    /// it; `hung`: that solve, done already). Then, without strings, the
+    /// same catenary bent into the clamps' directions, as it hangs and
+    /// turned about the line through its ends to either side
+    /// ([`bent_start`]); where none of them solves, it turned further
+    /// ([`MORE_STARTS`]). On strings, where the way to them decides and not
+    /// the start: the jumper pushed to either side ([`PUSH`]) and let go.
+    /// Last the mirror image of the lowest found, the loop to the other
+    /// side, so that of two level shapes never only one is seen.
+    ///
+    /// Not a proof: a shape none of the starts leads to is not found.
+    ///
+    /// Expected cost: about twice [`Stiff::solve`]'s (the bent starts need
+    /// 4–8 Newton steps each, the hanging one 10), on strings five times.
+    /// Exit clauses: [`Stiff::solve`]'s for each; a start that does not
+    /// solve is left out, the first one's error where none does.
     #[allow(clippy::too_many_arguments)]
-    fn solve(
+    fn lowest(
         &self,
         a: Vector3<f64>,
         b: Vector3<f64>,
@@ -1260,8 +1271,90 @@ impl Stiff {
         held: &Held,
         ea: f64,
         objects: &[(f64, Vector3<f64>)],
-        from: Option<&RodShape>,
-    ) -> Result<RodShape, String> {
+        hung: Option<RodShape>,
+    ) -> Result<Rest, String> {
+        let mut found: Vec<RodShape> = Vec::new();
+        let mut failed = None;
+        match hung.map_or_else(
+            || self.solve(a, b, length, load, held, ea, objects, None),
+            Ok,
+        ) {
+            Ok(shape) => found.push(shape),
+            Err(e) => failed = Some(e),
+        }
+        let (rod, hanging) = self.rod(a, b, length, load, held, ea, objects)?;
+        let budget = rod_budget();
+        let free = matches!(held, Held::Free);
+        let apart = |found: &mut Vec<RodShape>, start: &[Vector3<f64>]| {
+            let known: Vec<&RodShape> = found.iter().collect();
+            if let Ok(Some(shape)) = rod.solve_apart(start, &known, &budget) {
+                found.push(shape);
+            }
+        };
+        if free {
+            for turn in STARTS {
+                apart(&mut found, &bent_start(&rod, &hanging, turn));
+            }
+            if found.is_empty() {
+                for turn in MORE_STARTS {
+                    apart(&mut found, &bent_start(&rod, &hanging, turn));
+                }
+            }
+        } else if let Some(across) = across_chord(a, b) {
+            for side in [PUSH, -PUSH] {
+                let pushed = load + across * (side * load.norm());
+                let let_go = self
+                    .solve(a, b, length, pushed, held, ea, objects, None)
+                    .and_then(|blown| rod.solve_from(&blown, &budget));
+                found.extend(let_go);
+            }
+        }
+        let low = |found: &[RodShape]| {
+            let least = found.iter().map(|s| s.energy).fold(f64::INFINITY, f64::min);
+            (0..found.len())
+                .filter(|&k| found[k].energy <= least + LEVEL_ENERGY)
+                .reduce(|x, y| {
+                    if farther_on(&found[y], &found[x]) {
+                        y
+                    } else {
+                        x
+                    }
+                })
+        };
+        if let Some(k) = low(&found)
+            && let Some(mirrored) = mirror_about_chord(&found[k], a, b)
+        {
+            if free {
+                apart(&mut found, &mirrored.directions);
+            } else {
+                found.extend(rod.solve_from(&mirrored, &budget));
+            }
+        }
+        let Some(k) = low(&found) else {
+            return Err(failed.unwrap_or_default());
+        };
+        let shape = found.swap_remove(k);
+        let other = found
+            .into_iter()
+            .filter(|o| largest_move(&o.points, &shape.points) > OTHER_STILL_APART)
+            .min_by(|x, y| x.energy.total_cmp(&y.energy));
+        Ok(Rest { shape, other })
+    }
+
+    /// The rod of `length` under `load` between `a` and `b`, held as `held`
+    /// says, with the objects on it; and the pieces of its hinged catenary,
+    /// the start of its solve.
+    #[allow(clippy::too_many_arguments)]
+    fn rod(
+        &self,
+        a: Vector3<f64>,
+        b: Vector3<f64>,
+        length: f64,
+        load: Vector3<f64>,
+        held: &Held,
+        ea: f64,
+        objects: &[(f64, Vector3<f64>)],
+    ) -> Result<(Rod, Vec<Vector3<f64>>), String> {
         let props = CableProperties {
             unstressed_length: length,
             axial_stiffness: ea,
@@ -1334,21 +1427,47 @@ impl Stiff {
                 strings: Vec::new(),
             });
         }
-        let mut start: Vec<Vector3<f64>> = nodes.windows(2).map(|w| w[1] - w[0]).collect();
-        let rod = |ei: f64| Rod {
+        let start: Vec<Vector3<f64>> = nodes.windows(2).map(|w| w[1] - w[0]).collect();
+        let rod = Rod {
             a,
             b,
-            pieces: pieces.clone(),
+            pieces,
             q: load,
-            ei,
+            ei: self.ei,
             springs: 0.0,
             start: self.start,
             end: self.end,
-            holds: holds.clone(),
+            holds,
         };
-        let budget = Budget::new()
-            .max_iterations(150)
-            .time_limit(std::time::Duration::from_secs(60));
+        Ok((rod, start))
+    }
+
+    /// Solves the rod of `length` under `load` between `a` and `b` (held
+    /// as `held` says), starting from the hinged catenary; if that does
+    /// not converge, the bending stiffness is brought in in steps; if that
+    /// does not either, through its strings as springs
+    /// ([`Rod::solve_through_springs`]: a rod locked on its way to its
+    /// strings, or too short for them, said so). With `from`, the same
+    /// rod solved under a load a little different: from that shape
+    /// instead ([`Rod::solve_from`]; its error as it is).
+    #[allow(clippy::too_many_arguments)]
+    fn solve(
+        &self,
+        a: Vector3<f64>,
+        b: Vector3<f64>,
+        length: f64,
+        load: Vector3<f64>,
+        held: &Held,
+        ea: f64,
+        objects: &[(f64, Vector3<f64>)],
+        from: Option<&RodShape>,
+    ) -> Result<RodShape, String> {
+        let (whole, mut start) = self.rod(a, b, length, load, held, ea, objects)?;
+        let rod = |ei: f64| Rod {
+            ei,
+            ..whole.clone()
+        };
+        let budget = rod_budget();
         if let Some(from) = from {
             return rod(self.ei).solve_from(from, &budget);
         }
@@ -1391,18 +1510,149 @@ impl Stiff {
     }
 }
 
-/// A free stiff jumper (held nowhere between its ends, nothing on it) as
-/// solved from its hanging catenary, with everything that solve read: a
-/// jumper's last solve when it is cut to its sag, which is often the one
-/// its weather case asks first (its still air at the same temperature) —
-/// then taken as it is.
+/// The turns of a stiff jumper's bent starts about the line through its ends
+/// ([`Stiff::lowest`]), degrees: as it hangs, and to either side. With the
+/// hanging catenary they found the lowest shape of every one of 24 000
+/// solved from 36 starts each, and of those with two shapes over some 1 000
+/// lengths and cases more with every constant of the solver's range
+/// (`docs/theory/jumpers.md`, "A second shape in still air").
+const STARTS: [f64; 3] = [0.0, 90.0, -90.0];
+
+/// The further turns where no shape was found from [`STARTS`], degrees (a
+/// few loops about to tip over, of some lengths of their sag's search).
+const MORE_STARTS: [f64; 9] = [
+    30.0, -30.0, 60.0, -60.0, 120.0, -120.0, 150.0, -150.0, 180.0,
+];
+
+/// The push sideways a jumper on strings is let go from ([`Stiff::lowest`]),
+/// times its load. Any from a quarter to twice the load leads to the lowest
+/// shape of every one met (some 100 jumpers in 12 cases).
+const PUSH: f64 = 1.0;
+
+/// Two shapes whose energies differ by less than this are level, J: what
+/// lifts 1 kg by 1 mm. Rounding and the solver's tolerance are some 10⁻⁶ J;
+/// the two shapes of a symmetric jumper, mirror images, are level but for
+/// them.
+const LEVEL_ENERGY: f64 = 0.01;
+
+/// Of two level shapes, whether `x` is the one taken rather than `y`: the
+/// one whose middle lies farther east (the first coordinate), within 1 mm
+/// the one farther north, within 1 mm the lower one. A rule as good as any
+/// other, but the same on every computer and for either order of the
+/// jumper's ends.
+fn farther_on(x: &RodShape, y: &RodShape) -> bool {
+    let middle = |s: &RodShape| s.points.iter().sum::<Vector3<f64>>() / s.points.len() as f64;
+    let d = middle(x) - middle(y);
+    let by = |d: f64| (d.abs() > 1e-3).then_some(d > 0.0);
+    by(d.x).or(by(d.y)).or(by(-d.z)).unwrap_or(false)
+}
+
+/// The pieces `hanging` of a jumper's hinged catenary turned by `turn`
+/// degrees about the line through its ends, and bent into the directions its
+/// clamps hold it in, less and less from each clamp to the middle: a smooth
+/// start, much nearer the stiff wire's shape than the catenary itself.
+fn bent_start(rod: &Rod, hanging: &[Vector3<f64>], turn: f64) -> Vec<Vector3<f64>> {
+    let Some(axis) = nalgebra::Unit::try_new(rod.b - rod.a, 1e-9) else {
+        return hanging.to_vec();
+    };
+    let turned = nalgebra::Rotation3::from_axis_angle(&axis, turn.to_radians());
+    let length: f64 = rod.pieces.iter().sum();
+    // 1 at a clamp, 0 from the middle on.
+    let share = |t: f64| {
+        let y = (1.0 - 2.0 * t).max(0.0);
+        y * y * (3.0 - 2.0 * y)
+    };
+    let mut run = 0.0;
+    hanging
+        .iter()
+        .zip(&rod.pieces)
+        .map(|(d, piece)| {
+            let t = (run + 0.5 * piece) / length;
+            run += piece;
+            let d = (turned * d).try_normalize(1e-12).unwrap_or(*d);
+            let (from, to) = (
+                rod.start.map_or(0.0, |_| share(t)),
+                rod.end.map_or(0.0, |_| share(1.0 - t)),
+            );
+            (d * (1.0 - from - to)
+                + rod.start.unwrap_or_default() * from
+                + rod.end.unwrap_or_default() * to)
+                .try_normalize(1e-6)
+                .unwrap_or(d)
+        })
+        .collect()
+}
+
+/// What a rod's solve may take.
+fn rod_budget() -> Budget {
+    Budget::new()
+        .max_iterations(150)
+        .time_limit(std::time::Duration::from_secs(60))
+}
+
+/// Where a stiff jumper rests without wind ([`Stiff::lowest`]).
+#[derive(Debug, Clone)]
+struct Rest {
+    /// Its stable shape of lowest energy.
+    shape: RodShape,
+    /// The lowest of its other stable shapes found, more than
+    /// [`OTHER_STILL_APART`] away.
+    other: Option<RodShape>,
+}
+
+impl Rest {
+    /// What is said of a jumper that can rest in another shape too, between
+    /// its ends `a` and `b`.
+    fn note(&self, a: Vector3<f64>, b: Vector3<f64>) -> Option<String> {
+        let other = self.other.as_ref()?;
+        let of = |s: &RodShape| {
+            format!(
+                "sag {:.2} m, {:.0} N",
+                sag_below_chord(&s.points, a, b),
+                s.max_tension
+            )
+        };
+        let apart = largest_move(&self.shape.points, &other.points);
+        let more = other.energy - self.shape.energy;
+        Some(format!(
+            "without wind it can rest in two shapes: the one taken ({}) and another ({}), up to \
+             {apart:.2} m away. {}. NOT ON THE SAFE SIDE for a jumper hung in the other shape: \
+             of the checks only the clearances to the ground, the points and the other wires look \
+             at it, in still air; a hinged clamp, another clamp angle or a smaller sag can leave \
+             only one",
+            of(&self.shape),
+            of(other),
+            if more.abs() <= LEVEL_ENERGY {
+                "Their energies are level: the one lying farther east is taken".to_string()
+            } else {
+                let digits = if more < 1.0 { 2 } else { 1 };
+                format!("The energy of the one taken is {more:.digits$} J lower")
+            }
+        ))
+    }
+}
+
+/// What is said of a jumper given by `sag` whose wire, cut for it, turns
+/// over ([`Cut::turns_over`]); `now`: its sag in this weather case.
+fn turned_over_note(sag: f64, length: f64, now: f64) -> String {
+    format!(
+        "does not keep the sag of {sag} m it is given by: a wire cut for it ({length:.3} m) turns \
+         over into another shape, which has the lower energy and is taken; its sag here is \
+         {now:.2} m. A hinged clamp, another clamp angle or a smaller sag helps"
+    )
+}
+
+/// A free stiff jumper (held nowhere between its ends, nothing on it) as it
+/// rests, with everything that solve read: a jumper's last solve when it is
+/// cut to its sag, which is often the one its weather case asks first (its
+/// still air at the same temperature) — then taken as it is.
 #[derive(Debug)]
 struct FreeRod {
     given: FreeRodGiven,
-    shape: RodShape,
+    rest: Rest,
 }
 
-/// What [`Stiff::solve`] reads of a free jumper, bit for bit.
+/// What [`Stiff::lowest`] reads of a free jumper, bit for bit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FreeRodGiven {
     start: Option<[u64; 3]>,
@@ -1446,12 +1696,19 @@ impl FreeRodGiven {
 #[derive(Debug)]
 struct Cut {
     length: f64,
+    /// The wire cut to that length does not keep the sag it was cut for: its
+    /// shape of lowest energy is another one.
+    turns_over: bool,
     rod: Option<FreeRod>,
 }
 
 impl From<f64> for Cut {
     fn from(length: f64) -> Self {
-        Self { length, rod: None }
+        Self {
+            length,
+            turns_over: false,
+            rod: None,
+        }
     }
 }
 
@@ -1809,6 +2066,13 @@ fn rise_and_fall(
 /// rising wind's tolerance — closer, the same shape to the solver.
 pub const OTHER_STILL_APART: f64 = RISE_TOLERANCE;
 
+/// The level direction square to the line from `a` to `b`, to its left; none
+/// for ends less than 1 mm apart in plan.
+fn across_chord(a: Vector3<f64>, b: Vector3<f64>) -> Option<Vector3<f64>> {
+    let h = (b - a).xy();
+    (h.norm() >= 1e-3).then(|| Vector3::new(-h.y, h.x, 0.0) / h.norm())
+}
+
 /// The rod `shape` between `a` and `b` mirrored about the vertical plane
 /// through `a` and `b` (its points and directions; the start of the search
 /// for its other shape in still air, the loop to the other side). None for
@@ -1818,11 +2082,7 @@ pub(crate) fn mirror_about_chord(
     a: Vector3<f64>,
     b: Vector3<f64>,
 ) -> Option<RodShape> {
-    let h = (b - a).xy();
-    if h.norm() < 1e-3 {
-        return None;
-    }
-    let n = Vector3::new(-h.y, h.x, 0.0) / h.norm();
+    let n = across_chord(a, b)?;
     let flip = |d: Vector3<f64>| d - n * (2.0 * d.dot(&n));
     let mut m = shape.clone();
     m.points = shape.points.iter().map(|q| a + flip(q - a)).collect();
@@ -1852,9 +2112,15 @@ const SAG_JUMP: f64 = 1e-3;
 /// jumper's notes ([`at_piece_change`]). The two lengths do not depend on the
 /// search.
 ///
-/// Expected cost: ~5–15 rod solves (~1 ms each in release); exit clauses:
-/// 40 iterations (two solves more to tell a jump, two at a change of the
-/// number of pieces), a 20× chord upper bound.
+/// The wire is cut for the shape that hangs with the sag asked; that shape
+/// is not always the one of lowest energy at that length
+/// ([`Stiff::lowest`]). Then the wire turns over, and the cut says so
+/// ([`Cut::turns_over`], 2026-12-17).
+///
+/// Expected cost: ~5–15 rod solves (~1 ms each in release) and
+/// [`Stiff::lowest`] once; exit clauses: 40 iterations (two solves more to
+/// tell a jump, two at a change of the number of pieces), a 20× chord upper
+/// bound.
 fn stiff_length_for_sag(
     stiff: &Stiff,
     still: CableProperties,
@@ -1864,26 +2130,35 @@ fn stiff_length_for_sag(
     hinged: f64,
 ) -> Result<Cut, String> {
     let chord = (b - a).norm();
-    let solved = |l0: f64| -> Result<(f64, RodShape), String> {
-        let shape = stiff.solve(
-            a,
-            b,
-            l0,
-            still.load,
-            &Held::Free,
-            still.axial_stiffness,
-            &[],
-            None,
-        )?;
-        Ok((sag_below_chord(&shape.points, a, b) - sag, shape))
+    let ea = still.axial_stiffness;
+    // As it hangs; where that does not solve (the solver creeping along a
+    // loop about to tip), the shape the other starts find (`false`).
+    let solved = |l0: f64| -> Result<(f64, (RodShape, bool)), String> {
+        let load = still.load;
+        let hung = match stiff.solve(a, b, l0, load, &Held::Free, ea, &[], None) {
+            Ok(shape) => (shape, true),
+            Err(_) => {
+                let rest = stiff.lowest(a, b, l0, load, &Held::Free, ea, &[], None)?;
+                (rest.shape, false)
+            }
+        };
+        Ok((sag_below_chord(&hung.0.points, a, b) - sag, hung))
     };
     let f = |l0: f64| solved(l0).map(|(off, _)| off);
-    let found = |length: f64, shape: RodShape| Cut {
-        length,
-        rod: Some(FreeRod {
-            given: FreeRodGiven::of(stiff, a, b, length, still.load, still.axial_stiffness),
-            shape,
-        }),
+    let found = |length: f64, (shape, hangs): (RodShape, bool)| -> Result<Cut, String> {
+        let points = shape.points.clone();
+        // (Only what solving from the hanging wire gave is handed on as such:
+        // the very solves the case would do.)
+        let hung = hangs.then_some(shape);
+        let rest = stiff.lowest(a, b, length, still.load, &Held::Free, ea, &[], hung)?;
+        Ok(Cut {
+            length,
+            turns_over: largest_move(&rest.shape.points, &points) > OTHER_STILL_APART,
+            rod: Some(FreeRod {
+                given: FreeRodGiven::of(stiff, a, b, length, still.load, ea),
+                rest,
+            }),
+        })
     };
     let (mut lo, mut hi) = (chord * (1.0 + TAUT), hinged);
     let (mut flo, mut fhi) = (f(lo)?, f(hi)?);
@@ -1916,11 +2191,11 @@ fn stiff_length_for_sag(
             } else if fa <= 0.0 {
                 (lo, flo) = (above, fa);
             } else if fa.min(-fb) <= PIECE_CHANGE_SAG {
-                return Ok(if fa < -fb {
+                return if fa < -fb {
                     found(above, a_shape)
                 } else {
                     found(below, b_shape)
-                });
+                };
             } else {
                 // The loop itself jumps there.
                 (lo, hi) = (below, above);
@@ -1931,13 +2206,13 @@ fn stiff_length_for_sag(
         let mid = (lo * fhi - hi * flo) / (fhi - flo);
         let (fm, shape) = solved(mid)?;
         if fm.abs() < 1e-8 {
-            return Ok(found(mid, shape));
+            return found(mid, shape);
         }
         if hi - lo < 1e-12 * chord {
             if fm.abs() > SAG_JUMP {
                 break;
             }
-            return Ok(found(mid, shape));
+            return found(mid, shape);
         }
         if fm < 0.0 {
             (lo, flo) = (mid, fm);
@@ -2304,9 +2579,9 @@ pub fn solve_jumper_in(
     solve_jumper_cut(line, jumper, shapes, cable, case, context, None)
 }
 
-/// [`solve_jumper_in`] with the free jumper `known`, solved when it was
-/// cut: taken where the case asks that very solve
-/// ([`Stiff::solve_unless`]).
+/// [`solve_jumper_in`] with the `cut` whose length the jumper carries: the
+/// free jumper solved then is taken where the case asks that very solve
+/// ([`Stiff::lowest_unless`]).
 fn solve_jumper_cut(
     line: &Line,
     jumper: &Jumper,
@@ -2314,7 +2589,7 @@ fn solve_jumper_cut(
     cable: &Cable,
     case: &WeatherCase,
     context: &TapContext,
-    mut known: Option<FreeRod>,
+    mut cut: Option<Cut>,
 ) -> Result<JumperShape, LineError> {
     let invalid = |m: String| LineError::Invalid(format!("jumper {}: {m}", jumper.id));
     // The local wind at its structures (roadmap O15): the largest of the
@@ -2503,11 +2778,7 @@ fn solve_jumper_cut(
         (Some(length), _) => length,
         // Given by its sag: cut in this case (the design case; other cases
         // get the length cut there, see [`solve_jumpers`]).
-        (None, Some(_)) => {
-            let cut = cut_length(line, jumper, shapes, cable)?;
-            known = cut.rod;
-            cut.length
-        }
+        (None, Some(_)) => cut.insert(cut_length(line, jumper, shapes, cable)?).length,
         (None, None) => return Err(invalid("needs a length or a sag".into())),
     };
     // Lengthened or shortened like the line's cables: a bimetallic cable
@@ -2644,15 +2915,22 @@ fn solve_jumper_cut(
             .falling_from
             .map(|t| t * factor)
             .filter(|t| *t > full + 1e-9);
-        let known = known.as_ref();
+        let known = cut.as_ref().and_then(|c| c.rod.as_ref());
+        // Without wind: where it rests ([`Stiff::lowest`]), the wind's path
+        // starting there.
+        let rest = std::cell::OnceCell::new();
+        let rested = |r: Result<Rest, String>| r.map(|r| rest.get_or_init(|| r).shape.clone());
         let at = |pressure: f64, from: Option<&RodShape>| {
-            if pressure == full {
-                // The case itself, as it is.
-                return stiff.solve_unless(known, a, b, l0, load, &held, ea, &objects, from);
+            // The case itself as it is, another pressure made up.
+            let other = (pressure != full).then(|| rod_at(pressure)).transpose()?;
+            let (stiff, load, held, objects) =
+                other.as_ref().map_or((stiff, load, &held, &objects), |r| {
+                    (&r.stiff, r.load, &r.held, &r.objects)
+                });
+            if pressure == 0.0 && from.is_none() {
+                return rested(stiff.lowest_unless(known, a, b, l0, load, held, ea, objects));
             }
-            let r = rod_at(pressure)?;
-            r.stiff
-                .solve_unless(known, a, b, l0, r.load, &r.held, ea, &r.objects, from)
+            stiff.solve(a, b, l0, load, held, ea, objects, from)
         };
         let start = context.start.as_ref().map(|q| {
             let points: Vec<Vector3<f64>> = q.iter().map(|x| v(*x)).collect();
@@ -2667,6 +2945,7 @@ fn solve_jumper_cut(
                 end_moments: [Vector3::zeros(); 2],
                 holds: Vec::new(),
                 active: Vec::new(),
+                energy: 0.0,
             }
         });
         let (shape, snap, falling, jumps) = match top {
@@ -2693,27 +2972,31 @@ fn solve_jumper_cut(
                 (shape, snap, Falling::NotSolved, Vec::new())
             }
             None => {
-                let shape = stiff
-                    .solve_unless(known, a, b, l0, load, &held, ea, &objects, None)
-                    .map_err(invalid)?;
+                let shape = at(0.0, None).map_err(invalid)?;
                 (shape, None, Falling::NotSolved, Vec::new())
             }
         };
         // Still air: a second stable shape? (2026-11-17.)
+        let rest = rest.get();
         let other_still = (full == 0.0 && context.path.still_shapes)
             .then(|| {
-                let mirrored = mirror_about_chord(&shape, a, b)?;
-                let other = stiff
-                    .solve(a, b, l0, load, &held, ea, &objects, Some(&mirrored))
-                    .ok()?;
-                let apart = largest_move(&shape.points, &other.points);
-                (apart > OTHER_STILL_APART).then(|| other.points.iter().map(|q| p(*q)).collect())
+                let other = rest?.other.as_ref()?;
+                Some(other.points.iter().map(|q| p(*q)).collect())
             })
             .flatten();
         let notes = jumper
             .sag
             .and_then(|sag| piece_change_note(sag, reference))
             .into_iter()
+            .chain(
+                jumper
+                    .sag
+                    .filter(|_| cut.as_ref().is_some_and(|c| c.turns_over))
+                    .map(|sag| {
+                        turned_over_note(sag, reference, sag_below_chord(&shape.points, a, b))
+                    }),
+            )
+            .chain(rest.and_then(|r| r.note(a, b)))
             .collect();
         let low = *shape
             .points
@@ -3429,10 +3712,10 @@ pub fn solve_one_jumper_in(
         ))
     })?;
     let solved = if jumper.length.is_none() && (jumper.sag.is_some() || jumper.tension.is_some()) {
-        let Cut { length, rod } = cut_once(line, library, jumper, cable)?;
-        let mut cut = jumper.clone();
-        cut.length = Some(length);
-        solve_jumper_cut(line, &cut, shapes, cable, case, context, rod)
+        let cut = cut_once(line, library, jumper, cable)?;
+        let mut jumper = jumper.clone();
+        jumper.length = Some(cut.length);
+        solve_jumper_cut(line, &jumper, shapes, cable, case, context, Some(cut))
     } else {
         solve_jumper_in(line, jumper, shapes, cable, case, context)
     };
@@ -3461,7 +3744,8 @@ pub fn solve_one_jumper_afresh(
     let Some(cable) = library.get(&jumper.cable) else {
         return solve_one_jumper(line, library, case, shapes, jumper);
     };
-    let mut cut = jumper.clone();
+    let mut given = jumper.clone();
+    let mut cut = None;
     if jumper.length.is_none() && (jumper.sag.is_some() || jumper.tension.is_some()) {
         let design = design_case(jumper);
         let ends: Vec<&SectionPoint> = jumper.points().collect();
@@ -3470,9 +3754,12 @@ pub fn solve_one_jumper_afresh(
             .into_iter()
             .map(|s| crate::solve::solve_one(line, s, library, &design))
             .collect::<Result<_, _>>()?;
-        cut.length = Some(cut_length(line, jumper, &sections, cable)?.length);
+        let made = cut_length(line, jumper, &sections, cable)?;
+        given.length = Some(made.length);
+        cut = Some(Cut { rod: None, ..made });
     }
-    solve_jumper_in(line, &cut, shapes, cable, case, &TapContext::default())
+    let context = TapContext::default();
+    solve_jumper_cut(line, &given, shapes, cable, case, &context, cut)
 }
 
 /// Forgets the jumpers' cut lengths and still-air sag lengths kept
@@ -3719,11 +4006,19 @@ fn cut_once(
 ) -> Result<Cut, LineError> {
     let key = design_key(line, library, jumper);
     if let Some(l) = cuts::recall(&key, line.jumpers.len()) {
-        return Ok(l.into());
+        return Ok(Cut {
+            length: l.length,
+            turns_over: l.turns_over,
+            rod: None,
+        });
     }
     let design = design_shapes(line, library, jumper)?;
     let cut = cut_length(line, jumper, &design, cable)?;
-    cuts::keep(key, cut.length, line.jumpers.len());
+    let kept = cuts::CutLength {
+        length: cut.length,
+        turns_over: cut.turns_over,
+    };
+    cuts::keep(key, kept, line.jumpers.len());
     Ok(cut)
 }
 
@@ -3802,6 +4097,200 @@ mod tests {
         }
     }
 
+    /// A free stiff wire of some 1.6 kg/m (made up), clamped along `clamps`:
+    /// its rod, and the still air it is cut in.
+    fn clamped(clamps: [[f64; 3]; 2]) -> (Stiff, CableProperties) {
+        let [start, end] = clamps.map(|d| Some(Vector3::from(d).normalize()));
+        let stiff = Stiff {
+            start,
+            end,
+            ei: 550.0,
+        };
+        let still = CableProperties {
+            unstressed_length: 1.0,
+            axial_stiffness: 3e7,
+            load: Vector3::new(0.0, 0.0, -16.0),
+        };
+        (stiff, still)
+    }
+
+    /// Without wind a jumper rests in its stable shape of lowest energy,
+    /// not in the one its hanging wire leads to; that one is the other
+    /// shape. The same from either end.
+    #[test]
+    fn a_jumper_rests_in_its_shape_of_lowest_energy() {
+        let (a, b) = (Vector3::zeros(), Vector3::new(3.5, 0.0, 0.4));
+        let (start, end) = ([0.557, -0.321, -0.766], [0.985, 0.0, -0.174]);
+        let (stiff, still) = clamped([start, end]);
+        let hung = stiff
+            .solve(a, b, 7.0, still.load, &Held::Free, 3e7, &[], None)
+            .expect("hangs");
+        let rest = stiff
+            .lowest(a, b, 7.0, still.load, &Held::Free, 3e7, &[], None)
+            .expect("rests");
+        let sag = |s: &RodShape| sag_below_chord(&s.points, a, b);
+        assert!((sag(&hung) - 2.272).abs() < 1e-3, "{}", sag(&hung));
+        assert!(
+            (sag(&rest.shape) - 1.558).abs() < 1e-3,
+            "{}",
+            sag(&rest.shape)
+        );
+        let lower = hung.energy - rest.shape.energy;
+        assert!((lower - 56.07).abs() < 0.01, "{lower} J lower");
+        let other = rest.other.as_ref().expect("two shapes");
+        assert!(largest_move(&other.points, &hung.points) < 1e-6);
+        let said = rest.note(a, b).expect("said");
+        assert!(
+            said.contains("the one taken (sag 1.56 m") && said.contains("another (sag 2.27 m"),
+            "{said}"
+        );
+        assert!(said.contains("56.1 J lower"), "{said}");
+        // From the other end.
+        let (stiff, _) = clamped([end.map(|x| -x), start.map(|x| -x)]);
+        let back = stiff
+            .lowest(b, a, 7.0, still.load, &Held::Free, 3e7, &[], None)
+            .expect("rests");
+        let mut points = back.shape.points.clone();
+        points.reverse();
+        assert!(largest_move(&points, &rest.shape.points) < 1e-5);
+    }
+
+    /// Two shapes of the same energy (a symmetric jumper's loop to either
+    /// side): always the one farther east, north where they are level there
+    /// too, whichever is found first; said.
+    #[test]
+    fn of_two_level_shapes_always_the_same_is_taken() {
+        let (start, end) = ([1.0, 0.0, 0.0], [0.866, 0.0, -0.5]);
+        for turned in [0.0, 30.0, 90.0, 135.0, 250.0] {
+            let turn = |d: [f64; 3]| {
+                nalgebra::Rotation3::from_axis_angle(&Vector3::z_axis(), f64::to_radians(turned))
+                    * Vector3::from(d)
+            };
+            let b = turn([3.2, 0.0, 0.2]);
+            let mut taken: Vec<Vector3<f64>> = Vec::new();
+            for back in [false, true] {
+                let (s, e) = (turn(start), turn(end));
+                let (a, b, clamps) = if back {
+                    (b, Vector3::zeros(), [-e, -s])
+                } else {
+                    (Vector3::zeros(), b, [s, e])
+                };
+                let (stiff, still) = clamped(clamps.map(Into::into));
+                let rest = stiff
+                    .lowest(a, b, 5.2, still.load, &Held::Free, 3e7, &[], None)
+                    .expect("rests");
+                let other = rest.other.as_ref().expect("two shapes");
+                assert!((other.energy - rest.shape.energy).abs() < 1e-4);
+                assert!(farther_on(&rest.shape, other) && !farther_on(other, &rest.shape));
+                let said = rest.note(a, b).expect("said");
+                assert!(said.contains("Their energies are level"), "{said}");
+                let points = &rest.shape.points;
+                taken.push(points.iter().sum::<Vector3<f64>>() / points.len() as f64);
+            }
+            assert!((taken[0] - taken[1]).norm() < 1e-4, "{turned}°: {taken:?}");
+            let off = taken[0] - b * 0.5;
+            assert!(
+                off.x > 0.1 || (off.x > -1e-3 && off.y > 0.1),
+                "{turned}°: {off}"
+            );
+        }
+    }
+
+    /// A jumper given by the sag of a shape that is not its lowest: cut for
+    /// that sag as asked, and the cut says that the wire turns over; its
+    /// last solve is the one of the lowest shape. A sag below that turns
+    /// over nothing.
+    #[test]
+    fn a_wire_cut_for_a_sag_it_does_not_keep_turns_over() {
+        let (a, b) = (Vector3::zeros(), Vector3::new(3.5, 0.0, 0.4));
+        let (stiff, still) = clamped([[0.557, -0.321, -0.766], [0.985, 0.0, -0.174]]);
+        let cut = |sag: f64| {
+            let hinged = length_for_sag(still, a, b, sag, &Budget::new().max_iterations(200))
+                .expect("a hinged length");
+            stiff_length_for_sag(&stiff, still, a, b, sag, hinged).expect("cut")
+        };
+        let got = |cut: &Cut| {
+            let rod = cut.rod.as_ref().expect("solved");
+            sag_below_chord(&rod.rest.shape.points, a, b)
+        };
+        let turned = cut(2.272);
+        assert!(turned.turns_over);
+        assert!((turned.length - 7.0).abs() < 0.01, "{}", turned.length);
+        assert!((got(&turned) - 1.558).abs() < 0.01, "{}", got(&turned));
+        let kept = cut(0.8);
+        assert!(!kept.turns_over);
+        assert!((got(&kept) - 0.8).abs() < 1e-6, "{}", got(&kept));
+    }
+
+    /// The sag's search goes over lengths where the hanging wire does not
+    /// solve (a loop about to tip over: the solver creeps along a ridge):
+    /// the other starts serve there. Before, such a jumper was refused.
+    #[test]
+    fn a_sag_beyond_lengths_the_hanging_wire_does_not_solve_is_cut() {
+        let (a, b) = (Vector3::zeros(), Vector3::new(-3.4985, 3.6567, 0.0076));
+        let stiff = Stiff {
+            start: Some(Vector3::new(-0.6879, 0.7127, 0.1373).normalize()),
+            end: Some(Vector3::new(-0.6820, 0.7191, -0.1336).normalize()),
+            ei: 550.956,
+        };
+        let still = CableProperties {
+            unstressed_length: 1.0,
+            axial_stiffness: 3.3e7,
+            load: Vector3::new(0.0, 0.0, -15.91),
+        };
+        // (Solves one day: this test needs another jumper.)
+        assert!(
+            stiff
+                .solve(a, b, 7.2, still.load, &Held::Free, 3.3e7, &[], None)
+                .is_err()
+        );
+        let hinged =
+            length_for_sag(still, a, b, 2.2, &Budget::new().max_iterations(200)).expect("hinged");
+        let cut = stiff_length_for_sag(&stiff, still, a, b, 2.2, hinged).expect("cut");
+        let shape = &cut.rod.as_ref().expect("solved").rest.shape;
+        assert!(!cut.turns_over && cut.length > 7.6, "{}", cut.length);
+        assert!((sag_below_chord(&shape.points, a, b) - 2.2).abs() < 1e-6);
+    }
+
+    /// A jumper whose wire turns over, and one that can rest in two shapes,
+    /// say so in their notes, with the sag asked and the one they get; the
+    /// first only where the sag is what it is given by.
+    #[test]
+    fn a_jumper_that_turns_over_says_so() {
+        let lib = library();
+        let line = crate::tests::example();
+        let jumper = &line.jumpers[0];
+        let cable = lib.get(&jumper.cable).unwrap();
+        let case = design_case(jumper);
+        let shapes: Vec<_> = solve_line(&line, &lib, &case)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let notes = |sag: Option<f64>, turns_over: bool| {
+            let mut given = jumper.clone();
+            given.length = Some(10.8);
+            given.sag = sag;
+            let cut = Cut {
+                turns_over,
+                ..10.8.into()
+            };
+            let context = TapContext::default();
+            solve_jumper_cut(&line, &given, &shapes, cable, &case, &context, Some(cut))
+                .expect("solves")
+                .notes
+        };
+        assert_eq!(notes(Some(9.5), false), Vec::<String>::new());
+        assert_eq!(notes(None, true), Vec::<String>::new());
+        let said = notes(Some(9.5), true);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].contains("the sag of 9.5 m it is given by")
+                && said[0].contains("turns over into another shape")
+                && said[0].contains("its sag here is"),
+            "{said:?}"
+        );
+    }
+
     /// A sag in the gap where the number of pieces changes (every 0.12 m of
     /// wire; a made-up stiff jumper): the nearer of the two lengths there,
     /// within 2 mm, and said; a sag just outside the gap has its own length,
@@ -3878,6 +4367,7 @@ mod tests {
             holds: Vec::new(),
             directions: Vec::new(),
             active: Vec::new(),
+            energy: 0.0,
         };
         let calls = std::cell::Cell::new(0);
         let solve = |p: f64, from: Option<&RodShape>| {
@@ -3923,6 +4413,7 @@ mod tests {
             holds: Vec::new(),
             directions: Vec::new(),
             active: Vec::new(),
+            energy: 0.0,
         };
         let a = |p: f64| at(p / 1000.0);
         let b = |p: f64| at(3.0 + p / 1000.0);
@@ -4001,6 +4492,7 @@ mod tests {
             holds: Vec::new(),
             directions: Vec::new(),
             active: Vec::new(),
+            energy: 0.0,
         };
         let a = |p: f64| at(0.04 * p);
         // (B marked by its far end 1 mm up.)
@@ -4433,7 +4925,10 @@ mod tests {
                 cable,
                 case,
                 &TapContext::default(),
-                known,
+                known.map(|rod| Cut {
+                    rod: Some(rod),
+                    ..given.length.unwrap().into()
+                }),
             )
             .unwrap()
         };
@@ -4447,7 +4942,7 @@ mod tests {
             );
             // Which cases take it: a mark on it comes through.
             let mut marked = cut().rod.unwrap();
-            marked.shape.max_tension = 12_345.0;
+            marked.rest.shape.max_tension = 12_345.0;
             let taken = in_case(case, Some(marked)).max_tension == 12_345.0;
             assert_eq!(taken, k == 0, "{}", case.summary());
         }
@@ -4709,7 +5204,7 @@ mod tests {
             })
             .collect();
         let expected: (u32, [f64; 9]) = (
-            2,
+            3,
             [
                 10.818_953_989_866_978,
                 10.347_909_767_067_724,

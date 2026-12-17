@@ -4468,6 +4468,33 @@ two of them change theirs from row to row), one refused as not converged
 that × 0.0001 and the share 0 solve, and one that the share 0 alone does
 not solve.
 
+## The jumpers' shape of lowest energy (2026-12-17)
+
+Without wind a stiff jumper is solved from several starts and its shape of
+lowest energy taken
+([theory](../theory/jumpers.md#a-second-shape-in-still-air),
+[decision log](decisions.md#2026-12-17-built-a-jumpers-shape-without-wind-is-the-one-of-lowest-energy)).
+The networks, the command and the builds are those of the section above;
+"the damping" is its last column.
+
+| Network | Case | Before both | The damping | Lowest energy too |
+|---|---|---|---|---|
+| 9 312 jumpers | still air, 10 °C | 177 s | 56 s | 62 s |
+| | wind 600 Pa, 10 °C | 280 s | 138 s | 149 s |
+| | ice 20 mm, −5 °C | 243 s | 119 s | 127 s |
+| 26 056 jumpers | still air, 10 °C | 524 s | 169 s | 187 s |
+| | wind 600 Pa, 10 °C | 815 s | 398 s | 433 s |
+
+On an existing line with 526 jumpers, 93 of them on helping strings, the
+whole command takes 3.3 s instead of 2.8 s of processor time in still air
+(4.8 s instead of 4.1 s in the wind).
+
+Four starts more cost so little because they are bent into the clamps'
+directions (4 to 8 Newton steps instead of 10 from the hinged catenary)
+and stop as soon as they come within 10 mm of a shape already found.
+Starts of the catenary itself turned about the jumper's chord took 17 to
+76 steps each and found the same shapes.
+
 ## Only the routes worked on calculated (2026-12-16)
 
 A large network of 10 210 structures, 27 155 sections and 26 056 jumpers on

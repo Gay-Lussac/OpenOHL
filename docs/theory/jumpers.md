@@ -72,7 +72,7 @@ The model is an **inextensible elastic rod**:
 - **Energy.** The load's potential, plus a bending term \\( c\\,(1 - d_i \cdot d_{i+1}) \\) at every inner node and \\( 2c\\,(1 - d \cdot e) \\) at a clamped end (\\( e \\): the direction the clamp holds), with \\( c = EI/\ell \\).
 - **Constraints.** The far end is at \\( B \\): \\( \ell \sum d_i = B - A \\). A taut support string keeps its node at the string's length from its top.
 - **Solution.** Newton's method on the stationarity of the Lagrangian. Each direction is rotated within its normal plane, so the pieces keep their exact length and short stiff pieces never stretch artificially. Levenberg–Marquardt damping and a backtracking line search keep the steps safe ([how the damping follows the steps](#the-damping-of-the-steps)).
-  - **Start:** the hinged catenary under the same load.
+  - **Start:** the hinged catenary under the same load; without wind also other starts, and the shape of lowest energy is taken ([A second shape in still air](#a-second-shape-in-still-air)).
   - **If that doesn't converge:** \\( EI \\) is brought in in steps (0, 5 %, 20 %, 50 %, 100 %), each step starting from the last.
   - **With a support string:** the string is first left out, then shortened to its length in steps.
   - **If neither converges: through springs** (below, [A jumper locked on its way to its strings](#a-jumper-locked-on-its-way-to-its-strings)).
@@ -94,7 +94,7 @@ Far from the solution the rod's Hessian may not be positive, and a plain Newton 
 
 A piece turns by at most 0.3 rad in one step, so far from the solution nearly every step is shortened, although nothing is wrong with the Hessian. The rule before raised the damping each time, and lowered it too slowly afterwards: it stayed near 0.01, where Newton's method loses its quadratic convergence and creeps. The shapes are the same, since the damping is no part of the equations solved; only the way there is shorter (a half to a third of the processor time, [measured](../development/performance.md#the-jumpers-damping-2026-12-16)).
 
-**The constants are not tuned to one model.** On a test model with 9 312 jumpers, the factor after a whole step was varied from 0.1 to 0.0001, the share from 0.1 to 0.5 and the factor after a shorter step from 3 to 100. Every jumper kept its shape within 10⁻⁶ m and its tension within 10⁻³ N, but for four that can rest in two shapes: which of the two a solve reaches may depend on its way there. One more, refused as not converged, was solved in two of the rows.
+**The constants are not tuned to one model.** On a test model with 9 312 jumpers, the factor after a whole step was varied from 0.1 to 0.0001, the share from 0.1 to 0.5 and the factor after a shorter step from 3 to 100. Every jumper kept its shape within 10⁻⁶ m and its tension within 10⁻³ N, but for four that can rest in two shapes (which of the two a solve reached depended on its way there) and one that did not converge in most rows. Since 2026-12-17 those five too are the same with every set of constants: the shape is the one of lowest energy ([A second shape in still air](#a-second-shape-in-still-air)).
 
 ## Support clamps: a rod with rigid pieces
 
@@ -230,7 +230,11 @@ A `sag` is the jumper's largest vertical distance below its end-to-end chord, in
 2. **Hinged jumper:** the length is found by bisection on the sag–length relation of the catenary element (~50 element solves).
 3. **Clamped jumper:** that hinged length is the starting bracket. The Illinois method then finds the rod length that gives the sag (5–15 rod solves).
 
-**The last solve serves the case.** The search ends with a rod solve at the length it found. Where the weather case is the jumper's own still air (its temperature, no wind, no ice), that is the very solve the case asks first, so it is taken (since 2026-12-16) instead of done again. It is taken only when every number the solve reads is the same bit for bit (the clamps and their directions, the stiffnesses, the length, the load), never when they are merely close, so the result is the same as without it. It is not kept beyond the jumper's solve.
+**Not every length solves from the hanging wire.** On some lengths the search passes, a long stiff loop is about to tip over, and the solve from the hinged catenary creeps along without settling. Since 2026-12-17 the other starts of [the search for the lowest energy](#a-second-shape-in-still-air) serve there (before: such a jumper was refused; one of 9 312 on a test model).
+
+**A wire that turns over.** The length found is the one that hangs with the sag asked. Where another stable shape has the lower energy at that length, the jumper rests in that one, and its note says so ([above](#a-second-shape-in-still-air)).
+
+**The last solve serves the case.** The search ends with the jumper's shape of lowest energy at the length it found. Where the weather case is the jumper's own still air (its temperature, no wind, no ice), that is the very solve the case asks first, so it is taken (since 2026-12-16) instead of done again. It is taken only when every number the solve reads is the same bit for bit (the clamps and their directions, the stiffnesses, the length, the load), never when they are merely close, so the result is the same as without it. It is not kept beyond the jumper's solve.
 
 **Where the number of pieces changes.** The rod has one piece more every 0.12 m of wire (between 16 and 40 pieces), and there its sag jumps by one or two millimetres. That step belongs to the model, not to the jumper. A sag asked just inside such a step is given by no length. Since 2026-12-16 the nearer of the two lengths at the step is taken. Its sag is at most 2 mm off the one asked, and the jumper's note says so (`JumperShape::notes`; `ohl line` prints it under the jumper, OHL-Design shows it in the jumper's properties). Before, such a jumper was refused as a loop that jumps, or the length was taken without a word. **Simplification:** up to 2 mm of sag, either way. Exact: a rod without pieces.
 
@@ -435,19 +439,53 @@ case 388 s against 364 s (its sections take most).
 
 ### A second shape in still air
 
-A jumper with two stable shapes in still air (the loop lying to either
-side, both stable at 0 Pa on the real line) hangs in one of them as it
-was hung, and after a storm possibly in the other. The still air of every
-clearance run looks for it (`WindPath::still_shapes`): the still-air shape
-mirrored about the vertical plane through the jumper's ends is solved
-again (`jumper::mirror_about_chord`, `Rod::solve_from`); a stable shape
-more than 0.05 m from the first (`OTHER_STILL_APART`) is a second shape
-(`JumperShape::other_still`). **Both shapes are checked in still air**
+A stiff jumper can have two stable shapes in still air: its loop lying to
+either side, or hanging down and lying nearly flat. Which one it is in
+depends on how it was hung and on the winds since. One of them has to be
+taken (**Decision (2026-12-16):** "I mean lowest energy should be right"):
+
+> **Once a jumper's length is known, its shape without wind is the stable
+> one of lowest energy.**
+
+There is no other rule. It holds for a jumper given by its length and for
+one given by its sag, and for every case without wind, at every
+temperature and with ice, each with its own loads. A wind still rises from
+that shape ([above](#stable-shapes-and-the-shape-it-keeps-as-the-wind-rises)).
+Before 2026-12-17 the shape was the one the solver came to from the hinged
+catenary, so it could depend on the solver.
+
+**Energy.** \\( E = -\sum_m \mathbf f_m \cdot \mathbf x_m + \sum_i c\\,(1 - d_i \cdot d_{i+1}) + 2c\\,(1 - d \cdot e) \\): the potential of the loads \\( \mathbf f_m \\) at the nodes \\( \mathbf x_m \\) (the wire's weight, its ice, its share of the strings) and the bending in the wire and at its clamps. The strings are rigid and hold no energy.
+
+**How it is found** (`jumper::Stiff::lowest`). The jumper is solved from
+several starts, always the same ones, and the lowest of the stable shapes
+they lead to is taken:
+
+1. the hinged catenary, as it hangs;
+2. without helping strings: the same catenary bent into the directions its clamps hold, as it hangs and turned by 90° to either side about the line through its ends. Where none of them solves, it is turned by every 30° (a few loops about to tip over);
+3. on helping strings, where the way to the strings decides and not the start: the jumper pushed to either side by its own load, then let go;
+4. the mirror image of the lowest shape found so far, about the vertical plane through the jumper's ends.
+
+**Simplification:** that is a search, not a proof; a shape none of the starts leads to is not found. Exact: a global search of the rod's energy. Measured: on a test model every jumper (9 312, in still air at two lengths and in ice) was also solved from 36 starts. None of them found a lower shape. The 19 hardest of them, each over 27 lengths in two cases with seven sets of the [solver's constants](#the-damping-of-the-steps) (7 182 solves), always came to the same, lowest shape. The whole model in still air and in ice gave the same shapes within 10⁻⁶ m with each of the seven sets. On strings, pushes from a quarter of the load to twice the load all led to the lowest shape of each of some 100 jumpers of two existing lines, in 12 cases.
+
+**Level energies.** Two shapes whose energies differ by at most 0.01 J (`LEVEL_ENERGY`: 1 kg lifted by 1 mm) count as level. This is so for the two mirror images of a symmetric jumper, where rounding would choose. Then the shape whose middle lies farther east is taken, within 1 mm the one farther north, within 1 mm the lower one. That rule is arbitrary, but it is the same on every computer, for any order of the jumper's ends and whatever was solved before.
+
+**Given by a sag.** The wire is cut so that it hangs with the sag asked ([below](#cutting-a-jumper-given-by-its-sag) is how), and then the rule above applies to that length. Where another shape has the lower energy, the wire **turns over**: the jumper does not keep the sag it is given by. It is not refused; its note says the sag asked, the sag it gets and what helps: a hinged clamp, another clamp angle or a smaller sag.
+
+**NOT ON THE SAFE SIDE: a jumper that hangs in its other shape.**
+
+- *What is left out:* the lowest energy says which shape is the more stable one, not which one the jumper is in. It can be hung in the other shape, or a storm can push it there, and it stays. Only the clearances to the ground, the points and the other wires look at the other shape, and only in still air. The clearances to the structure's body, the loads on the structure and every wind position take the lowest shape alone.
+- *Why it can be unsafe:* the other shape lies up to some metres away, so it can be nearer to the structure or another wire, also when the wind blows it from there. Its pull on the clamps differs too.
+- *How to notice it:* the jumper's note says that it can rest in two shapes, how far they are apart and by how much their energies differ (`ohl line`, the jumper's properties). In results and on site: a shape that jumps between neighbouring temperatures, or that is another one after a wind.
+- *What makes it safe:* a hinged clamp, another clamp angle or a smaller sag, so that only one shape is left; or both positions checked by hand.
+
+**The clearance runs check both shapes in still air**
 (**Decision (2026-12-13):** "Approve" — both still-air shapes of a jumper
-checked as positions): the shape found from the hinged catenary — the
-jumper hung from its clamps as installed — and the other one, a position
-of its own (`JumperShape::other_still_shape`; the results name it: "still,
-the jumper's other shape" for the danger trees, safety volumes and `ohl
+checked as positions). They ask for the second shape
+(`WindPath::still_shapes`): the lowest of the others found, if it lies
+more than 0.05 m from the first (`OTHER_STILL_APART`,
+`JumperShape::other_still`). It is a position of its own
+(`JumperShape::other_still_shape`; the results name it: "still, the
+jumper's other shape" for the danger trees, safety volumes and `ohl
 analysis`, "no wind, the jumpers' other stable shape" in the clearance
 windows — the Wire clearances window too since 2026-12-14: that jumper
 checked there against every other wire in still air, the ground and the
@@ -459,17 +497,22 @@ with a second shape and how far apart.
 (said in the results of a windy case whose still air after a wind from a
 side does not reach that shape). What is left out: its positions in the
 wind when it hangs in the other shape — every wind position is solved
-rising from the shape hung from its clamps. Why it can be unsafe: blown
+rising from the shape of lowest energy. Why it can be unsafe: blown
 from the other shape the loop can swing elsewhere than the band holds,
 nearer a target than shown. What makes it safe: its shape seen on site
 (the shape checked in the wind is the one it hangs in), or those positions
 checked by hand; where the still air after a wind from a side is the
 other shape, the band holds the shapes of that falling wind (said as
-checked). Measured on the real line (10 °C): 6 of its 526 jumpers have
-a second still-air shape, 1.2–5.5 m from the first (two loops of 17.6 m
-among them); in a 300 Pa and a 500 Pa case one and two of them are reached
-by the still air after a wind. Cost: one rod solve per stiff jumper in
-still air (0.18 s → 0.25 s for the line's jumpers).
+checked). Measured on the real line (10 °C): 7 of its 526 jumpers have
+a second still-air shape, 0.9–5.5 m from the first (two loops of 17.6 m
+among them); in a 300 Pa and a 500 Pa case one and two of them were reached
+by the still air after a wind (measured before 2026-12-17).
+
+**What it costs:** four solves more per jumper without strings. They
+start near the shape and stop as soon as they come within 10 mm of one
+already found, so a weather case takes 6 to 11 % more processor time
+([measured](../development/performance.md#the-jumpers-shape-of-lowest-energy-2026-12-17)).
+On strings, five solves and more.
 
 ### Shapes that swap between the band's pressures
 

@@ -306,6 +306,15 @@ Not on the safe side, and said in the results each time it applies:
   smaller distance: the level is your statement about the line.
 - **A part whose voltage a rule's table does not reach**: not checked,
   said per rule.
+- **A stiff jumper that can rest in two shapes without wind** is measured
+  in the one of lowest energy alone (since 2026-12-17). What is left out:
+  its other shape, up to some metres away. Why it can be unsafe: a jumper
+  hung in it, or pushed there by a storm, can be nearer to the body than
+  shown. What makes it safe: a hinged clamp, another clamp angle or a
+  smaller sag, so that one shape is left; or that shape measured by hand.
+  Not said in this check's results yet, but with the jumper: in its
+  properties and in `ohl line`
+  ([theory](../theory/jumpers.md#a-second-shape-in-still-air)).
 - **A wind study lower than the case's wind** is taken as given: that is
   the engineer's to justify (a code's least, e.g. 300 Pa, as **Least
   pressure** holds it; [theory](../theory/internal-clearances.md#wind-study-at-a-structure)).

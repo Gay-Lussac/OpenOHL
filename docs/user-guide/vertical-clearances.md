@@ -75,7 +75,7 @@ swings to the side. The window checks the wire in:
 - a jumper with **two stable shapes in still air** (a loop that can lie
   to either side) is checked in both (2026-12-14): a finding in the other
   one reads "no wind, the jumpers' other stable shape". In the wind it is
-  solved from the shape hung from its clamps; where no falling wind
+  solved from its shape of lowest energy; where no falling wind
   reaches the other shape the results say NOT ON THE SAFE SIDE (check its
   shape on site).
 - the **wind steps** (off by default): still air and every pressure from
@@ -399,8 +399,8 @@ Not on the safe side, and said in the results each time it applies:
   Enter a jumper band margin for your jumpers or tick the wind steps.
 - **A jumper with a second stable shape in still air** (a loop that can
   lie to either side), in the wind: both shapes are checked in still air
-  (since 2026-12-14), but every wind position is solved from the shape it
-  takes hung from its clamps. What is left out: its positions in the wind
+  (since 2026-12-14), but every wind position is solved from its
+  shape of lowest energy ([theory](../theory/jumpers.md#a-second-shape-in-still-air)). What is left out: its positions in the wind
   when it hangs in the other shape; why it can be unsafe: blown from
   there the loop can swing elsewhere than its band holds, nearer a target
   than shown; what makes it safe: its shape seen on site, or the still air

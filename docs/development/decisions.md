@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: a jumper's shape without wind is the one of lowest energy)
+
+**Decision (2026-12-16):** "I mean lowest energy should be right" (to
+which shape a stiff jumper takes that can rest in two).
+
+- **The rule:** once a jumper's length is known, its shape without wind is
+  the stable one of lowest energy, at every temperature and with ice. Given
+  by its length or by its sag makes no difference. Before, it was the shape
+  the solver came to first, which could depend on the solver's constants.
+- **Level energies** (within 0.01 J): the shape lying farther east, then
+  farther north. Arbitrary, but the same everywhere.
+- **Given by a sag that is not kept:** the wire is cut for the sag asked; if
+  it then turns over into a shape of lower energy, that one is used and the
+  jumper's note says both sags and what helps. Not refused.
+- **A jumper that can rest in two shapes says so**, with both sags and
+  tensions and how far they are apart. NOT ON THE SAFE SIDE for one hung in
+  the other shape, which is checked only for the clearances to the ground,
+  the points and the other wires, in still air.
+- **What changes:** 6 of 9 312 jumpers of a test model and 12 of 26 056 of a
+  larger one take their other shape; on two existing lines one of 526 in
+  still air above 6 °C (0.9 m), and another, whose two shapes change places
+  at 70 °C, at 69 and 70 °C (0.8 m). Every other jumper is where it was. One
+  jumper the solver refused is solved.
+- **Time:** 6 to 11 % more per weather case
+  ([measured](performance.md#the-jumpers-shape-of-lowest-energy-2026-12-17)).
+- `CUT_METHOD` 3: the cut lengths kept on disk are worked out again; a
+  length whose wire turns over is kept as a negative number. The fixed
+  examples did not move.
+- **Open:** the internal clearances check does not look at the other shape.
+([Theory](../theory/jumpers.md#a-second-shape-in-still-air))
+
 ## 2026-12-17 (built: one window for the branch and the routes worked on)
 
 **Decision (2026-12-16):** "put all into one under the version tab to avoid

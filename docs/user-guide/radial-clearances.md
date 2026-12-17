@@ -75,7 +75,7 @@ swings to the side. The window checks the wire in:
 - a jumper with **two stable shapes in still air** (a loop that can lie
   to either side) is checked in both (2026-12-14): a finding in the other
   one reads "no wind, the jumpers' other stable shape". In the wind it is
-  solved from the shape hung from its clamps; where no falling wind
+  solved from its shape of lowest energy; where no falling wind
   reaches the other shape the results say NOT ON THE SAFE SIDE (check its
   shape on site).
 - the **wind steps** (off by default): still air and every pressure from

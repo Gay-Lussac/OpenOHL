@@ -95,8 +95,8 @@ Two options add positions:
   to either side) is checked in both (2026-12-14): the other one is a
   position of its own, that jumper checked there against every other
   wire, the ground and the points, a finding there reading "no wind, the
-  jumpers' other stable shape". In the wind it is solved from the shape
-  hung from its clamps; where no falling wind reaches the other shape the
+  jumpers' other stable shape". In the wind it is solved from its
+  shape of lowest energy; where no falling wind reaches the other shape the
   results say NOT ON THE SAFE SIDE (check its shape on site).
 
 ![Left, in plan: a wind from the left blows the wire to the right, looking ahead along the line; middle, the wind steps: the wire solved at 0, Δp, 2Δp … up to the case's pressure P, exact there and blind between; right, the swing arc: a band covering every angle between still air and the blowouts](../images/clearances/wind-choice.svg)
@@ -423,7 +423,7 @@ time it applies):
   the wind before Run.
 - **A jumper with a second stable shape in still air**, in the wind: both
   shapes are checked in still air, but its wind positions are solved from
-  the shape hung from its clamps. What is left out: its positions in the
+  its shape of lowest energy. What is left out: its positions in the
   wind when it hangs in the other shape; why it can be unsafe: blown from
   there it can swing elsewhere than its band holds, nearer a wire than
   shown; what makes it safe: its shape seen on site, or the still air
