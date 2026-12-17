@@ -1356,11 +1356,15 @@ pub fn wire_finding(f: &crate::clearance::Finding) -> ohl_reports::wire_clearanc
         Selection::Jumper(j) => (format!("jumper:{j}"), 0),
         other => (other.describe(), 0),
     };
+    let shaped = |(section, span): (String, usize), other: bool| {
+        (crate::clearance::in_shape(section, other), span)
+    };
     ohl_reports::wire_clearances::Finding {
         rule: f.rule.clone(),
         measure: f.measure.to_owned(),
-        wire: wire(&f.wire),
-        other: f.other.as_ref().map(wire),
+        // (A jumper's other shape said, as `ohl report wires` names it.)
+        wire: shaped(wire(&f.wire), f.other_shape[0]),
+        other: f.other.as_ref().map(|o| shaped(wire(o), f.other_shape[1])),
         case: f.case.clone(),
         distance: f.distance,
         required: f.required,

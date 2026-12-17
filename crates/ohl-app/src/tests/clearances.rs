@@ -513,6 +513,229 @@ fn wire_clearances_check_a_jumper_s_other_still_shape() {
     }
 }
 
+/// Two jumpers side by side that can each rest in two shapes without wind,
+/// and another line's beside them (2026-12-17, all INVENTED): the Wire
+/// clearances window checks every pair of their shapes — of two jumpers
+/// all four, of this line and of a neighbour's —, never a jumper's two
+/// shapes against each other, and gives the same as the network's check on
+/// the same wires; the finding says which shape governs, and the notes
+/// name the jumpers.
+#[test]
+fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
+    let mut m = synthetic();
+    {
+        let line = &mut m.line;
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(18.0));
+        j.bending_stiffness = Some(900.0);
+        j.angle_from_deg = Some(-80.0);
+    }
+    let still = m.cases[0].case.clone();
+    assert_eq!(still.wind_pressure.si(), 0.0, "still air first");
+    let solve = |line: &ohl_line::Line| {
+        let shapes: Vec<_> = ohl_line::solve::solve_line(line, &m.library, &still)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        let jumpers: Vec<_> = ohl_line::jumper::solve_jumpers(line, &m.library, &still, &shapes)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        (shapes, jumpers)
+    };
+    let (shapes, mut jumpers) = solve(&m.line);
+    let first = jumpers[0].clone();
+    assert!(first.other_still_apart().expect("two shapes") > 5.0);
+    let along = |p: &[[f64; 3]], dx: f64| -> Vec<[f64; 3]> {
+        p.iter().map(|p| [p[0] + dx, p[1], p[2]]).collect()
+    };
+    // The neighbour J2: the same jumper 3 m along the line, on points of
+    // its own (not a wire it hangs on).
+    let mut def = m.line.jumpers[0].clone();
+    def.id = "J2".into();
+    for (end, set) in [(&mut def.from, 901), (&mut def.to, 902)] {
+        let ohl_line::JumperEnd::Wire(p) = end else {
+            panic!("a wire point")
+        };
+        p.set = set;
+    }
+    m.line.jumpers.push(def);
+    jumpers.push(ohl_line::jumper::JumperShape {
+        jumper: "J2".into(),
+        points: along(&first.points, 3.0),
+        other_still: first.other_still.as_deref().map(|p| along(p, 3.0)),
+        ..first.clone()
+    });
+    // Another line 4 m along, its jumper of two shapes too.
+    let mut beside = m.line.clone();
+    beside.jumpers.truncate(1);
+    for s in &mut beside.structures {
+        s.position[0] += 4.0;
+        for p in s.points.iter_mut() {
+            p.position[0] += 4.0;
+        }
+        for p in s.wires.iter_mut() {
+            p.position[0] += 4.0;
+        }
+    }
+    let neighbours = crate::offline_neighbours::Neighbours {
+        meta: ohl_session::offline::OfflineMeta {
+            network: "n".into(),
+            model: "A".into(),
+            user: "ana".into(),
+            time: String::new(),
+            base: String::new(),
+            export: String::new(),
+            spec: Default::default(),
+            routes: Vec::new(),
+            reach_m: 500.0,
+            area: [-1e6, -1e6, 1e6, 1e6],
+            max_margin: 50.0,
+            library_pins: Default::default(),
+            left_out: Default::default(),
+            neighbour_lines: 1,
+            neighbour_sections: beside.sections.len(),
+            route_revisions: Default::default(),
+            perimeter_m: 0.0,
+        },
+        lines: vec![ohl_server::offline_checks::NeighbourWires {
+            model: "B".into(),
+            line: beside.clone(),
+            library: std::sync::Arc::new(m.library.clone()),
+            notes: Vec::new(),
+        }],
+        record: None,
+    };
+    let rules = ohl_clearance::RuleSet::parse(
+        "[[rule]]\nname = \"own\"\ntarget = \"same_line\"\nradial = \"30 m\"\n\
+         wires = \"jumpers\"\ninclude_same_phase = true\n\n\
+         [[rule]]\nname = \"others\"\ntarget = \"other_lines\"\nradial = \"30 m\"\n\
+         wires = \"jumpers\"\n",
+    )
+    .unwrap()
+    .rules;
+    let run = |jumpers: Vec<ohl_line::jumper::JumperShape>| {
+        crate::clearance::run(&crate::clearance::Input {
+            solved: Some(vec![(shapes.clone(), jumpers)]),
+            neighbours: Some(std::sync::Arc::new(Ok(neighbours.clone()))),
+            ..clearance_input(&m, rules.clone())
+        })
+        .unwrap()
+    };
+    let rep = run(jumpers.clone());
+    assert!(rep.not_all_checked.is_empty(), "{:?}", rep.not_all_checked);
+    // The network's check on the same wires.
+    let read = m.line.reading_wires();
+    let ids = |model: &str, w: Vec<ohl_clearance::Wire>| -> Vec<_> {
+        w.into_iter()
+            .map(|w| (ohl_scope::clearance::WireId::of(model, &w), w))
+            .collect()
+    };
+    let own = ids(
+        "A",
+        ohl_clearance::wires_both_shapes(&read, &shapes, &jumpers),
+    );
+    let (bs, bj) = solve(&beside);
+    let theirs = ids(
+        "B",
+        ohl_clearance::wires_both_shapes(&beside.reading_wires(), &bs, &bj),
+    );
+    let network =
+        ohl_scope::clearance::run_rules(&rules, &still.name, &own, &theirs, &|_| true, 0.0)
+            .unwrap();
+    let pairs = |k: usize| match &network[k].outcome {
+        ohl_scope::clearance::Outcome::Pairs(p) => p.clone(),
+        x => panic!("{x:?}"),
+    };
+    let a = format!("jumper:{}", first.jumper);
+    let of = |k: usize, b: &str| -> Vec<(bool, bool, f64)> {
+        pairs(k)
+            .iter()
+            .filter_map(|(x, y, r)| {
+                let d = r.radial?.distance;
+                let pair = |x: &ohl_scope::clearance::WireId, y: &ohl_scope::clearance::WireId| {
+                    (x.section == a && y.section == b).then_some((x.other_shape, y.other_shape, d))
+                };
+                pair(x, y).or_else(|| (k == 0).then(|| pair(y, x)).flatten())
+            })
+            .collect()
+    };
+    for (rule, k, other, named) in [
+        ("own", 0, "jumper:J2".to_owned(), "J2".to_owned()),
+        ("others", 1, a.clone(), format!("B:{}", first.jumper)),
+    ] {
+        let four = of(k, &other);
+        assert_eq!(four.len(), 4, "{rule}: {four:?}");
+        let least = four
+            .iter()
+            .copied()
+            .min_by(|x, y| x.2.total_cmp(&y.2))
+            .unwrap();
+        // A mixed pair is the nearest: what was never looked at before.
+        assert!(least.0 != least.1, "{rule}: {four:?}");
+        let f: Vec<_> = rep
+            .findings
+            .iter()
+            .filter(|f| f.rule == rule)
+            .filter(|f| {
+                let is = |s: &Selection, id: &str| *s == Selection::Jumper(id.to_owned());
+                let o = f.other.as_ref().unwrap();
+                (is(&f.wire, &first.jumper) && is(o, &named))
+                    || (is(o, &first.jumper) && is(&f.wire, &named))
+            })
+            .collect();
+        assert_eq!(f.len(), 1, "{rule}");
+        let f = f[0];
+        assert_eq!(f.distance, least.2, "{rule}: {four:?}");
+        assert_eq!(f.positions, 4);
+        assert!(f.other_shape[0] != f.other_shape[1]);
+        assert!(rep.states[f.state].other_shapes);
+        assert!(f.case.contains("the jumpers' other stable shape"));
+        let words = [f.wire_words(), f.other_words().unwrap()];
+        assert_eq!(
+            words
+                .iter()
+                .filter(|w| w.ends_with(", other shape"))
+                .count(),
+            1,
+            "{words:?}"
+        );
+    }
+    // Never a jumper against itself.
+    assert!(
+        rep.findings
+            .iter()
+            .filter(|f| f.rule == "own")
+            .all(|f| Some(&f.wire) != f.other.as_ref())
+    );
+    for said in [
+        format!("{}, up to", first.jumper),
+        format!("line B: {}", first.jumper),
+    ] {
+        assert!(
+            rep.notes.iter().any(|n| n.contains(&said)),
+            "{:?}",
+            rep.notes
+        );
+    }
+    // One shape each on this line: its own pair as the first shapes give
+    // it, no position more but for the neighbour's.
+    let one: Vec<_> = jumpers
+        .iter()
+        .map(|j| ohl_line::jumper::JumperShape {
+            other_still: None,
+            ..j.clone()
+        })
+        .collect();
+    let plain = run(one);
+    let f = plain.findings.iter().find(|f| f.rule == "own").unwrap();
+    let both_first = of(0, "jumper:J2")
+        .into_iter()
+        .find(|p| !p.0 && !p.1)
+        .unwrap();
+    assert_eq!((f.distance, f.positions, f.state), (both_first.2, 1, 0));
+}
+
 /// The spans the swing band does not hold (O43, 2026-12-14; the wind
 /// lifts them to or above their chord, or they have no band) in the Wire
 /// clearances window: checked at their wind steps, every 10 Pa from each

@@ -25,7 +25,10 @@ than the window without a word.
   server; a result of an older server is still read, and the application
   says that it looked at one shape alone (the result carries a mark since).
 - **Two such jumpers are checked in all four pairs**, as each may rest in
-  either shape.
+  either shape. The Wire clearances window does so too now, also for the
+  jumpers of other routes and other lines (before: a jumper's second shape
+  against the others' first or, for two of this line, their second; never
+  one in its first and the other in its second).
 - **In the wind** a jumper is checked blown from its shape of lowest energy
   alone, now said here too, NOT ON THE SAFE SIDE.
 - Jumpers with one shape get the same numbers, bit for bit.

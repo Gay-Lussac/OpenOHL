@@ -265,6 +265,15 @@ pub fn lifted_steps(
 /// ([`crate::positions::other_still_notes`]): open when found in a windy
 /// case whose still air after a wind from a side does not have it.
 pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec<String> {
+    other_still_called(states, solved, &str::to_owned)
+}
+
+/// [`other_still_of`], each jumper named by `called` (another line's).
+pub fn other_still_called(
+    states: &[WindState],
+    solved: &crate::zone::Solved,
+    called: &dyn Fn(&str) -> String,
+) -> Vec<String> {
     let mut others: Vec<(String, f64, bool)> = Vec::new();
     for (k, s) in states.iter().enumerate() {
         let Some(list) = solved.other_still.get(k) else {
@@ -289,6 +298,9 @@ pub fn other_still_of(states: &[WindState], solved: &crate::zone::Solved) -> Vec
                 None => others.push((id.clone(), *apart, open)),
             }
         }
+    }
+    for x in &mut others {
+        x.0 = called(&x.0);
     }
     crate::positions::other_still_notes(&others)
 }

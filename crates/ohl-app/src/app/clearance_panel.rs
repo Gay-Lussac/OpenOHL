@@ -1407,7 +1407,7 @@ fn clearance_rows(
             use crate::check_ui::Cell;
             let wire = match &f.wire {
                 crate::selection::Selection::Span { section, span } => Cell::span(section, *span),
-                other => Cell::text(other.describe()),
+                _ => Cell::text(f.wire_words()),
             };
             let (required, found) = match f.band {
                 Some(b) => (
@@ -1425,7 +1425,7 @@ fn clearance_rows(
             crate::check_ui::Row::new(
                 vec![
                     wire,
-                    Cell::text(f.other.as_ref().map_or("-".into(), |o| o.describe())),
+                    Cell::text(f.other_words().unwrap_or_else(|| "-".into())),
                     Cell::text(&f.rule),
                     Cell::text(f.measure),
                     required,
@@ -1478,7 +1478,7 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
                     f.measure,
                     f.distance,
                     f.required,
-                    f.wire.describe(),
+                    f.wire_words(),
                     f.rule,
                     f.case
                 ),

@@ -4495,6 +4495,27 @@ and stop as soon as they come within 10 mm of a shape already found.
 Starts of the catenary itself turned about the jumper's chord took 17 to
 76 steps each and found the same shapes.
 
+## Both shapes of a jumper in the wire clearances (2026-12-17)
+
+A jumper that can rest in two shapes without wind is a second wire in the
+wire clearances
+([theory](../theory/jumpers.md#who-looks-at-both-shapes)). Measured on a
+network of 46 routes (3 665 structures, 9 713 sections, 9 312 jumpers, ten
+of them with two shapes), one case in still air, one rule of 3 m between
+the line's wires, every route; the builds before and after in turns, three
+runs each, other programs at work on the computer:
+
+| | Before | After |
+|---|---|---|
+| Wire clearances window, the check with its solve | 34.8 to 35.7 s | 19.2 to 20.3 s |
+| `ohl line` with the rule, processor time (one run each) | 75 s | 77 s |
+
+The window is faster because the second shapes were a position of their
+own: for the sake of ten jumpers every wire of the network was checked
+twice. As wires beside the others they add only their own pairs.
+`ohl line` checked one shape alone before; the 2 s are within what two runs
+of one build differ by on this computer.
+
 ## Only the routes worked on calculated (2026-12-16)
 
 A large network of 10 210 structures, 27 155 sections and 26 056 jumpers on

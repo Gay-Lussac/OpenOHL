@@ -790,7 +790,10 @@ The clearance runs: `positions::Job::{side, top, fallen_only}` and
 falls from a side: the jumpers' other shapes alone, a level of the band);
 since 2026-12-14 `WindState::{other_shapes, lifted_only}`, states added
 after the solve (`zone::other_shape_states`: a jumper's second still-air
-shape, `zone::other_shapes_with_still` with the still air's index;
+shape, `WindState::in_other_shapes`; the Wire clearances window has since
+2026-12-17 both shapes among a still air's wires,
+`checks::wires_both_shapes`, and tells a finding of a second one at such a
+state, `clearance::Finding::other_shape` saying which of its two wires);
 `zone_run::lifted_steps` → `LiftedSteps {states, shapes, jumpers, spans,
 failed}`: the 10 Pa steps of the spans the band does not hold,
 `zone_arc::Unheld`, their sections alone after `LiftedSteps::trimmed`, or

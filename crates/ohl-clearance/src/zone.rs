@@ -546,6 +546,16 @@ pub struct WindState {
 }
 
 impl WindState {
+    /// This still air with the jumpers in their second stable shapes
+    /// ([`WindState::other_shapes`]).
+    pub fn in_other_shapes(&self) -> WindState {
+        WindState {
+            other_shapes: true,
+            band_only: false,
+            ..self.clone()
+        }
+    }
+
     /// Still air reached as the wind falls from its side (2026-11-17;
     /// [`wind_states`]): solved for the jumpers' other shapes alone
     /// ([`ohl_line::jumper::JumperShape::fallen`]), the sections being
@@ -691,40 +701,16 @@ pub fn other_shape_states(
     states: &[WindState],
     solved: &Solved,
 ) -> Vec<(WindState, Vec<JumperShape>)> {
-    other_shapes_with_still(states, &solved.jumpers)
-        .into_iter()
-        .map(|(_, s, j)| (s, j))
-        .collect()
-}
-
-/// [`other_shape_states`] of the jumpers solved in each state (`jumpers`,
-/// per state), each with the index in `states` of the still air it comes
-/// from (for its spans: the Wire clearances window, 2026-12-14).
-pub fn other_shapes_with_still(
-    states: &[WindState],
-    jumpers: &[Vec<JumperShape>],
-) -> Vec<(usize, WindState, Vec<JumperShape>)> {
     states
         .iter()
-        .zip(jumpers)
-        .enumerate()
-        .filter(|(_, (s, _))| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
-        .filter_map(|(k, (s, jumpers))| {
+        .zip(&solved.jumpers)
+        .filter(|(s, _)| s.side.is_none() && s.pressure == 0.0 && !s.other_shapes)
+        .filter_map(|(s, jumpers)| {
             let other: Vec<JumperShape> = jumpers
                 .iter()
                 .filter_map(JumperShape::other_still_shape)
                 .collect();
-            (!other.is_empty()).then(|| {
-                (
-                    k,
-                    WindState {
-                        other_shapes: true,
-                        band_only: false,
-                        ..s.clone()
-                    },
-                    other,
-                )
-            })
+            (!other.is_empty()).then(|| (s.in_other_shapes(), other))
         })
         .collect()
 }

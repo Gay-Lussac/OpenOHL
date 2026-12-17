@@ -92,10 +92,13 @@ Two options add positions:
   from …"). The results say how many such spans a case has; a case
   without one costs nothing more.
 - a jumper with **two stable shapes in still air** (a loop that can lie
-  to either side) is checked in both (2026-12-14): the other one is a
-  position of its own, that jumper checked there against every other
-  wire, the ground and the points, a finding there reading "no wind, the
-  jumpers' other stable shape". In the wind it is solved from its
+  to either side) is checked in both (2026-12-14), against every other
+  wire, the ground and the points. Two such jumpers are checked in all four
+  pairs of their shapes, also where the other one is another route's or
+  another line's (2026-12-17; before, the other line's jumper and the mixed
+  pairs were taken in the first shape alone). The wire then reads *jumper
+  J1, other shape* and the case "no wind, the jumpers' other stable shape".
+  In the wind it is solved from its
   shape of lowest energy; where no falling wind reaches the other shape the
   results say NOT ON THE SAFE SIDE (check its shape on site).
 
