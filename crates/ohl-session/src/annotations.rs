@@ -559,9 +559,7 @@ impl crate::Session {
     /// The annotations that read and `keep`, in the order they were made.
     fn annotations_where(&self, keep: impl Fn(&Annotation) -> bool) -> Vec<Annotation> {
         let mut v: Vec<(i64, Annotation)> = self
-            .objects
-            .iter()
-            .filter(|((k, _), _)| *k == Kind::Annotation)
+            .annotation_objects()
             .filter_map(|(_, o)| Some((o.ord, serde_json::from_value((*o.value).clone()).ok()?)))
             .filter(|(_, a): &(i64, Annotation)| keep(a))
             .collect();
@@ -569,15 +567,22 @@ impl crate::Session {
         v.into_iter().map(|(_, a)| a).collect()
     }
 
+    /// The annotations among the objects, by id (found by their kind: the
+    /// views ask for their stamp in every frame, and a country network
+    /// holds 75 000 other objects).
+    fn annotation_objects(&self) -> impl Iterator<Item = (&(Kind, String), &crate::Object)> {
+        self.objects
+            .range((Kind::Annotation, String::new())..)
+            .take_while(|((k, _), _)| *k == Kind::Annotation)
+    }
+
     /// A stamp that changes whenever an annotation is added, changed or
     /// deleted (to read them again only then).
     pub fn annotations_stamp(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        for ((k, id), o) in &self.objects {
-            if *k == Kind::Annotation {
-                (id, o.version, o.ord).hash(&mut h);
-            }
+        for ((_, id), o) in self.annotation_objects() {
+            (id, o.version, o.ord).hash(&mut h);
         }
         self.current_line().hash(&mut h);
         h.finish()

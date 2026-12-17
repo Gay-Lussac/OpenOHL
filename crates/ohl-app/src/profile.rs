@@ -794,7 +794,7 @@ impl ProfileView {
         let key = (show.clone(), case, depth.to_bits());
         if self.drawing.as_ref().is_none_or(|(k, _)| *k != key) {
             let solved = model.cases.get(case);
-            let shapes = model.shapes_shown(case);
+            let shapes = model.shapes_shown_ref(case);
             let options = ohl_drawing::Options {
                 side_offsets: if depth > 0.0 {
                     vec![-depth, depth]
@@ -810,46 +810,55 @@ impl ProfileView {
                     Show::All => true,
                 })
                 .collect();
-            let mut parts = Vec::new();
-            for k in wanted {
-                let d = ohl_drawing::build(
+            // The line looked up once for all of them (2026-12-17: each
+            // alignment searched the whole line, 80 s on a country
+            // network).
+            let made = ohl_line::lookups::indexed(&model.line, None, || {
+                let whole = ohl_drawing::Whole::of(
                     &model.line,
-                    &routes[k],
-                    &shapes,
+                    shapes,
                     solved.map_or(&[][..], |s| &s.jumpers),
-                    model.ground.as_deref(),
-                    &[],
-                    &options,
                 );
-                match d {
-                    Ok(mut d) => {
+                wanted
+                    .into_iter()
+                    .map(|k| {
+                        let mut d = whole
+                            .build(&routes[k], model.ground.as_deref(), &[], &options)
+                            .map_err(|e| (k, e))?;
                         crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
-                        let ck = corridor_key(model, &d.centreline, depth);
-                        let route = &routes[k].id;
-                        let kept = self
-                            .corridors
-                            .iter()
-                            .find(|(r, key, _)| r == route && *key == ck);
-                        let mut b = match kept {
-                            Some((.., b)) => b.clone(),
-                            None => {
-                                let b = corridor(model, &d.centreline, d.length, depth);
-                                // One per route.
-                                self.corridors.retain(|(r, ..)| r != route);
-                                self.corridors.push((route.clone(), ck, b.clone()));
-                                b
-                            }
-                        };
-                        // What the drawings show along the line: a
-                        // connection beside it only within the width.
-                        b.drawing = d.shown(depth);
-                        parts.push((format!("alignment {}", routes[k].id), b));
-                    }
-                    Err(e) => {
-                        ui.label(format!("profile of {}: {e}", routes[k].id));
-                        return None;
-                    }
+                        Ok((k, d))
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            });
+            let made = match made {
+                Ok(made) => made,
+                Err((k, e)) => {
+                    ui.label(format!("profile of {}: {e}", routes[k].id));
+                    return None;
                 }
+            };
+            let mut parts = Vec::new();
+            for (k, d) in made {
+                let ck = corridor_key(model, &d.centreline, depth);
+                let route = &routes[k].id;
+                let kept = self
+                    .corridors
+                    .iter()
+                    .find(|(r, key, _)| r == route && *key == ck);
+                let mut b = match kept {
+                    Some((.., b)) => b.clone(),
+                    None => {
+                        let b = corridor(model, &d.centreline, d.length, depth);
+                        // One per route.
+                        self.corridors.retain(|(r, ..)| r != route);
+                        self.corridors.push((route.clone(), ck, b.clone()));
+                        b
+                    }
+                };
+                // What the drawings show along the line: a
+                // connection beside it only within the width.
+                b.drawing = d.shown(depth);
+                parts.push((format!("alignment {}", routes[k].id), b));
             }
             let mut built = joined(parts)?;
             // By station: those of the view found by bisection.

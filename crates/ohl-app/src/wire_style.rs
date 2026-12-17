@@ -164,6 +164,12 @@ impl StyleCache {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         coloring.hash(&mut h);
+        // The line worked on: by its version (2026-12-17: every section
+        // and jumper read in every frame, 5 ms on a country network).
+        if std::ptr::eq(line, &model.line) && !crate::kept::searched() {
+            model.line_version.hash(&mut h);
+            return self.kept_as(h.finish(), model, line, coloring);
+        }
         for s in &line.sections {
             (
                 &s.id,
@@ -185,7 +191,17 @@ impl StyleCache {
             }
         }
         line.circuit_starts.hash(&mut h);
-        let key = h.finish();
+        self.kept_as(h.finish(), model, line, coloring)
+    }
+
+    /// The styles kept for `key`, else made.
+    fn kept_as(
+        &mut self,
+        key: u64,
+        model: &crate::model::Model,
+        line: &Line,
+        coloring: Coloring,
+    ) -> std::sync::Arc<Styles> {
         if self.key != Some(key) {
             self.styles = model.wire_styles(line, coloring);
             self.key = Some(key);

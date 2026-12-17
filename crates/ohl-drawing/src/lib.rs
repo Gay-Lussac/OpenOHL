@@ -71,6 +71,7 @@ pub mod style;
 mod table;
 pub mod template;
 pub mod true_plan;
+mod whole;
 
 #[cfg(test)]
 mod annotation_tests;
@@ -95,6 +96,7 @@ pub use layout::{
 pub use side_lines::{ProfileLines, SideLine};
 pub use table::{profile_csv, profile_xml};
 pub use template::{Revision, SheetFields, SheetTemplate};
+pub use whole::Whole;
 
 use std::sync::Arc;
 
@@ -1197,6 +1199,7 @@ fn trace_of(
 /// Collects the drawing data of `route`: structures, wires of its spans
 /// and jumpers (from solved `shapes` and `jumpers`), ground profiles from
 /// `terrain`, and `markers` (3D points with labels) near the route.
+/// Several alignments of one line: [`Whole`], looked up once.
 pub fn build(
     line: &Line,
     route: &AlignmentView,
@@ -1206,203 +1209,7 @@ pub fn build(
     markers: &[(Point, String)],
     options: &Options,
 ) -> Result<RouteDrawing, String> {
-    let centre = route.centreline(line);
-    let stations = route.stations(line).map_err(|e| e.to_string())?;
-    let to_route = |p: &Point| {
-        let (s, o) = project(&centre, *p);
-        [s, o, p[2]]
-    };
-    // Within the line width beside the centreline (not beyond its ends).
-    let width = options.plan_half_width;
-    let within = |p: &Point| {
-        let (s, o) = project(&centre, *p);
-        let back = ohl_line::route::point_at(&centre, s, o);
-        o.abs() <= width && (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * width.max(1.0)
-    };
-    let mut structures: Vec<Mark> = route
-        .structures
-        .iter()
-        .filter_map(|id| line.structure(id))
-        .map(|s| mark_of(s, &centre, route.is_away(&s.id)))
-        .collect();
-    // The line's other structures within the line width: drawn too.
-    structures.extend(
-        line.structures
-            .iter()
-            .filter(|s| !route.structures.contains(&s.id) && within(&s.position))
-            .map(|s| Mark {
-                beside: true,
-                ..mark_of(s, &centre, true)
-            }),
-    );
-    // (Voltages are for the styles only: a line whose systems do not read
-    // is drawn without them.)
-    let potentials = line.potentials().unwrap_or_default();
-    // Spans of the route: along its run on the alignment (consecutive,
-    // or over another line's structure standing under the span), and
-    // those to a structure of the route away from it (a connection beside
-    // the line: projected), which do not break the run.
-    let on = |s: &str| route.structures.iter().any(|x| x == s);
-    let consecutive = |a: &str, b: &str| {
-        route.along(line, a, b) || (on(a) && on(b) && (route.is_away(a) || route.is_away(b)))
-    };
-    let mut wires = Vec::new();
-    for shape in shapes {
-        let Some(section) = line.sections.iter().find(|s| s.id == shape.section) else {
-            continue;
-        };
-        let color = line.section_color(section);
-        for (k, span) in shape.spans.iter().enumerate() {
-            let (a, b) = (
-                &section.points[k].structure,
-                &section.points[k + 1].structure,
-            );
-            // Along the route, or another span passing within the line
-            // width (a crossing or a connection: cut there when shown).
-            if consecutive(a, b) || span.points.iter().any(within) {
-                wires.push(trace_of(
-                    Some(section),
-                    &potentials,
-                    format!(
-                        "{} span {k} ({} {})",
-                        section.id, section.circuit_name, section.phase_label
-                    ),
-                    color.clone(),
-                    &span.points,
-                    &centre,
-                ));
-            }
-        }
-    }
-    for j in jumpers {
-        let Some(def) = line.jumpers.iter().find(|d| d.id == j.jumper) else {
-            continue;
-        };
-        if [&def.from, &def.to]
-            .into_iter()
-            .flat_map(|e| line.end_structures(e))
-            .any(|s| route.structures.contains(&s))
-            || j.points.iter().any(within)
-        {
-            let section = line.jumper_section(def);
-            let color = def.color.clone().unwrap_or_else(|| {
-                section.map_or(ohl_line::NEUTRAL_COLOR.to_owned(), |s| {
-                    line.section_color(s)
-                })
-            });
-            wires.push(trace_of(
-                section,
-                &potentials,
-                format!("jumper {}", j.jumper),
-                color,
-                &j.points,
-                &centre,
-            ));
-        }
-    }
-    let ground = terrain.map_or_else(Vec::new, |t| ground_profile(&centre, 0.0, t));
-    let sides = terrain.map_or_else(Vec::new, |t| {
-        options
-            .side_offsets
-            .iter()
-            .map(|&o| (o, ground_profile(&centre, o, t)))
-            .collect()
-    });
-    // The ground along the corridor's edges: near side first.
-    let mode = options.profile_line_mode();
-    let corridor_ground = match (terrain, options.corridor.filter(|w| *w > 0.0)) {
-        (Some(t), Some(w))
-            if options.template.corridor.profile && mode == ProfileLines::Corridor =>
-        {
-            let near = options.template.corridor.near_offset(w);
-            [near, -near]
-                .into_iter()
-                .map(|o| (o, ground_profile(&centre, o, t)))
-                .collect()
-        }
-        _ => Vec::new(),
-    };
-    // The side lines at a distance from the axis (those under the lowest
-    // arm need the wires in still air: `set_lowest_arm_lines`).
-    let profile_lines = match mode {
-        ProfileLines::Distance(w) if options.template.corridor.profile => {
-            side_lines::at_distance(options, w, polyline_length(&centre), |o| {
-                terrain.map_or_else(Vec::new, |t| ground_profile(&centre, o, t))
-            })
-        }
-        _ => Vec::new(),
-    };
-    let markers = markers
-        .iter()
-        .map(|(p, label)| (to_route(p), label.clone()))
-        .filter(|(q, _)| q[1].abs() <= options.plan_half_width.max(100.0))
-        .collect();
-    let mut alignment: Vec<AlignmentMark> = route
-        .alignment
-        .iter()
-        .map(|p| AlignmentMark {
-            id: p.id.clone(),
-            station: project(&centre, p.position).0,
-            structure: p.structure.clone(),
-        })
-        .collect();
-    alignment.sort_by(|a, b| a.station.total_cmp(&b.station));
-    let mut circuits: Vec<CircuitInfo> = Vec::new();
-    // C3's question 24: each section's wire as its route's library set
-    // reads it.
-    let route_wires = line.route_wires();
-    for (s, wire) in line.sections.iter().zip(&route_wires.sections) {
-        if s.circuit_name.is_empty() || circuits.iter().any(|c| c.name == s.circuit_name) {
-            continue;
-        }
-        let system = s
-            .system
-            .as_deref()
-            .and_then(|id| line.systems.iter().find(|x| x.id == id));
-        let mut phases: Vec<&str> = line
-            .sections
-            .iter()
-            .filter(|x| x.circuit_name == s.circuit_name)
-            .map(|x| x.phase_label.as_str())
-            .collect();
-        phases.sort_unstable();
-        phases.dedup();
-        circuits.push(CircuitInfo {
-            conductor: format!("{}×{}×{}", phases.len(), s.bundle.max(1), wire),
-            name: s.circuit_name.clone(),
-            owner: system.map_or_else(String::new, |x| x.owner.clone()),
-            number: system.map_or_else(String::new, |x| x.number.clone()),
-            voltage_kv: system.map(|x| x.voltage_kv),
-        });
-    }
-    Ok(RouteDrawing {
-        route: route.id.clone(),
-        name: route.name.clone(),
-        length: polyline_length(&centre),
-        alignment,
-        centreline: centre,
-        stations,
-        stationings: vec![(0.0, route.stationing.clone())],
-        structures,
-        ground,
-        sides,
-        wires,
-        circuits,
-        isoclearance: Vec::new(),
-        markers,
-        versions: Vec::new(),
-        clearances: Vec::new(),
-        corridor_ground,
-        profile_lines,
-        profile_line_notes: Vec::new(),
-        lidar: Vec::new(),
-        stringing: Vec::new(),
-        sags: Vec::new(),
-        background: Arc::default(),
-        key_background: Arc::default(),
-        map_background: Arc::default(),
-        photo: None,
-    })
+    Whole::of(line, shapes, jumpers).build(route, terrain, markers, options)
 }
 
 /// The highest nominal voltage of `line`'s systems, in words ("220 kV";

@@ -68,6 +68,17 @@ changes.
   only take in what a run hands back; the other check windows did so
   already. A test counts what is looked up in the line while every window is
   closed: nothing.
+- **The profile of a whole network is made in one look at the line.** Each
+  alignment's profile searched every section, span, jumper and structure of
+  the line, one alignment after another: about 80 s without an answer from
+  the window after Apply in Versions › Working on…, and at opening, with all
+  154 drawn. The line and its solved wires are now looked up once, by the
+  squares of the plan they are in, for all alignments (`ohl_drawing::Whole`);
+  what is drawn is the same, in the same order (tested against a search of
+  everything).
+- **The wires' colours and the notes' stamp** were worked out in every frame
+  from every section, jumper and object of the project; the colours are kept
+  by the line's version, the notes found by their kind.
 
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 
