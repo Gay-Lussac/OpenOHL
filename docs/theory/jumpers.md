@@ -473,7 +473,7 @@ they lead to is taken:
 
 **NOT ON THE SAFE SIDE: a jumper that hangs in its other shape.**
 
-- *What is left out:* the lowest energy says which shape is the more stable one, not which one the jumper is in. It can be hung in the other shape, or a storm can push it there, and it stays. Only the clearances to the ground, the points and the other wires look at the other shape, and only in still air. The clearances to the structure's body, the loads on the structure and every wind position take the lowest shape alone.
+- *What is left out:* the lowest energy says which shape is the more stable one, not which one the jumper is in. It can be hung in the other shape, or a storm can push it there, and it stays. Only the clearances to the ground, the points, the other wires and (since 2026-12-17) the structure's own body look at the other shape, and only in still air. The loads on the structure and every wind position take the lowest shape alone.
 - *Why it can be unsafe:* the other shape lies up to some metres away, so it can be nearer to the structure or another wire, also when the wind blows it from there. Its pull on the clamps differs too.
 - *How to notice it:* the jumper's note says that it can rest in two shapes, how far they are apart and by how much their energies differ (`ohl line`, the jumper's properties). In results and on site: a shape that jumps between neighbouring temperatures, or that is another one after a wind.
 - *What makes it safe:* a hinged clamp, another clamp angle or a smaller sag, so that only one shape is left; or both positions checked by hand.
@@ -491,7 +491,12 @@ windows — the Wire clearances window too since 2026-12-14: that jumper
 checked there against every other wire in still air, the ground and the
 points — and `ohl zones`). Until 2026-12-14 only the first was checked and
 the other said **NOT ON THE SAFE SIDE**. The results still say each jumper
-with a second shape and how far apart.
+with a second shape and how far apart. The check of the [internal
+clearances](internal-clearances.md#a-jumper-that-can-rest-in-two-shapes)
+measures both too (since 2026-12-17) and gives the smaller distance. Every
+solve of the line gives the second shape where it found one, as it costs
+nothing more; in the wind it gives how far it lies from the shape the wind
+rises from (`JumperShape::still_apart`).
 
 **NOT ON THE SAFE SIDE — a jumper hanging in its other shape in the wind**
 (said in the results of a windy case whose still air after a wind from a

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
+
+The check of a structure's own distances measured a jumper in the one shape
+it is solved in. With the rule of the entry below, that shape can lie
+farther from the steel than the one shown before, while the other stays
+possible.
+
+- **Without wind both stable shapes are measured** and the smaller distance
+  given; the part then reads "other shape" where it is the other one's, and
+  a note gives both distances. The other shape is the one the solve found
+  already; nothing is solved again.
+- **In the wind nothing changes:** the jumper blown from its shape of lowest
+  energy. The results now say so, NOT ON THE SAFE SIDE, with the jumpers and
+  how far apart their shapes are.
+- **The other checks' note** on their wind positions names the shape of
+  lowest energy as the start (before: the one hung from its clamps, which is
+  no longer the rule).
+- A jumper with one shape gets the same numbers, bit for bit.
+([Theory](../theory/internal-clearances.md#a-jumper-that-can-rest-in-two-shapes))
+
 ## 2026-12-17 (built: a jumper's shape without wind is the one of lowest energy)
 
 **Decision (2026-12-16):** "I mean lowest energy should be right" (to
@@ -25,7 +45,8 @@ which shape a stiff jumper takes that can rest in two).
 - **A jumper that can rest in two shapes says so**, with both sags and
   tensions and how far they are apart. NOT ON THE SAFE SIDE for one hung in
   the other shape, which is checked only for the clearances to the ground,
-  the points and the other wires, in still air.
+  the points, the other wires and (the entry above) the structure, in still
+  air.
 - **What changes:** 6 of 9 312 jumpers of a test model and 12 of 26 056 of a
   larger one take their other shape; on two existing lines one of 526 in
   still air above 6 °C (0.9 m), and another, whose two shapes change places
@@ -36,7 +57,6 @@ which shape a stiff jumper takes that can rest in two).
 - `CUT_METHOD` 3: the cut lengths kept on disk are worked out again; a
   length whose wire turns over is kept as a negative number. The fixed
   examples did not move.
-- **Open:** the internal clearances check does not look at the other shape.
 ([Theory](../theory/jumpers.md#a-second-shape-in-still-air))
 
 ## 2026-12-17 (built: one window for the branch and the routes worked on)

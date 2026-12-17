@@ -22,7 +22,7 @@ of a rule, as solved (the strings' swing included):
 - the **conductors** near it: each span's wire from its clamp out to the
   rule's reach (default 20 m, in plan along the solved wire), a bundle
   subconductor by subconductor;
-- its **jumpers**;
+- its **jumpers** (without wind in [both shapes](#a-jumper-that-can-rest-in-two-shapes) where one can rest in two);
 - its strings' **live ends** (their wire points, as points);
 - the **electrified volumes** on its strings (second part).
 
@@ -35,6 +35,33 @@ length is insulation, not a clearance. Earth wires are not electrified.
 
 One row per rule, structure, case and part: its smallest distance, the
 member or volume it is nearest, the required distance.
+
+### A jumper that can rest in two shapes
+
+A stiff jumper can have two stable shapes without wind, metres apart
+([A second shape in still air](jumpers.md#a-second-shape-in-still-air)).
+Which one a real jumper is in depends on how it was hung and on the winds
+since; the line is solved with the one of lowest energy. Since 2026-12-17
+this check measures **both** in every case without wind, with ice too, and
+gives the smaller distance: the part then reads *jumper J1, other shape*
+where it is the other shape's (the views draw the shape of lowest energy;
+the mark stands at the other one). A note gives both distances where the
+jumper comes nearest. The other shape is the one the solve found while
+looking for the lowest: nothing is solved again, and a jumper with one
+shape gets the numbers it had. The required distance is taken at the
+higher of the two shapes where it grows with the altitude
+(**conservative**).
+
+**NOT ON THE SAFE SIDE — that jumper in the wind.** What is left out: its
+positions in the wind when it hangs in the other shape; every wind position
+is solved rising from the shape of lowest energy. Why it can be unsafe:
+blown from the other shape it can come nearer to the body than shown. What
+makes it safe: a hinged clamp, another clamp angle or a smaller sag, so
+that one shape is left; or its shape checked on site, or those positions by
+hand. **Said** with the jumpers and how far apart their shapes are. Also
+left out: a third shape, if the search found more than two, and another
+jumper hanging on a point of this one, which is measured where the shape of
+lowest energy holds it.
 
 ### The reach along a span
 

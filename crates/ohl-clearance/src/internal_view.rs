@@ -198,11 +198,27 @@ pub fn views(
             Part::Jumper(j) => section.strip_prefix("jumper:") == Some(j.as_str()),
             _ => false,
         };
+        // Measured in its other stable shape in still air: that drawn too,
+        // as the part's own (the one it is solved in beside it).
+        let other: Option<&[P3]> = match &row.part {
+            Part::JumperOther(j) => case
+                .jumpers
+                .iter()
+                .find(|x| &x.jumper == j)
+                .and_then(|x| x.other_still.as_deref()),
+            _ => None,
+        };
         let mut near: Vec<(&[P3], bool)> = Vec::new();
         let mut along: Option<(f64, [f64; 2])> = None;
-        for (_, s, span) in wires.iter().filter(|(b, _, _)| meets(b)) {
-            let (id, points) = points_of(case, *s, *span);
-            let mine = own(&id, *span);
+        let drawn_wires = wires
+            .iter()
+            .filter(|(b, _, _)| meets(b))
+            .map(|(_, s, span)| {
+                let (id, points) = points_of(case, *s, *span);
+                (points, own(&id, *span))
+            })
+            .chain(other.map(|q| (q, true)));
+        for (points, mine) in drawn_wires {
             for w in points.windows(2) {
                 let (q, _) = crate::geometry::closest_on_segment(o, w[0], w[1]);
                 let d = crate::geometry::distance(o, q) - if mine { 1e6 } else { 0.0 };

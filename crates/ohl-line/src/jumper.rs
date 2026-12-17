@@ -441,7 +441,7 @@ pub struct TapContext {
     pub moved: Vec<MovedEnd>,
     /// What a stiff jumper's solve also looks for along the wind
     /// (2026-11-17; the clearance runs): its shape as the wind falls again,
-    /// its other shape in still air. The default: neither, as before.
+    /// its other shape in still air. The default: the latter alone.
     pub path: WindPath,
     /// A stiff jumper solved at the case's pressure alone from these points
     /// (its shape solved at another pressure, `from` to `to`; 2026-11-17,
@@ -452,7 +452,7 @@ pub struct TapContext {
 /// What a stiff jumper's solve looks for besides the shape it keeps as the
 /// wind rises from still air (2026-11-17; [`TapContext::path`],
 /// [`solve_jumpers_on`]).
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindPath {
     /// The case's own wind pressure (the top of its wind, before the
     /// jumper's local wind factor), Pa, when the case is solved at a lower
@@ -462,7 +462,19 @@ pub struct WindPath {
     pub falling_from: Option<f64>,
     /// In still air, give a second stable shape too, where one was found
     /// looking for the one of lowest energy ([`JumperShape::other_still`]).
+    /// Costs no solve, so the default gives it (since 2026-12-17: what
+    /// solves the line for a check hands it on).
     pub still_shapes: bool,
+}
+
+impl Default for WindPath {
+    /// No falling wind; a second shape in still air given where found.
+    fn default() -> Self {
+        Self {
+            falling_from: None,
+            still_shapes: true,
+        }
+    }
 }
 
 /// A stiff jumper's shape as the wind falls again from the case's own
@@ -611,6 +623,12 @@ pub struct JumperShape {
     /// own since 2026-12-14 ([`JumperShape::other_still_shape`]; until then
     /// only said, [`JumperShape::other_still_apart`]).
     pub other_still: Option<Vec<Point>>,
+    /// Where its solve looked for its shape of lowest energy without wind
+    /// (in still air, and in the wind, which rises from that shape) and
+    /// found another stable one: how far that lies from it at most, m
+    /// (2026-12-17). In the wind the jumper hung in the other shape is not
+    /// solved: a check in the wind says so by this. None: none found.
+    pub still_apart: Option<f64>,
     /// What to know of how it was solved, in words (2026-12-16): its length
     /// taken at a change of its number of pieces, its sag then a little off
     /// the one asked. Empty: nothing.
@@ -666,6 +684,7 @@ impl JumperShape {
             falling: Falling::NotSolved,
             jumps: Vec::new(),
             other_still: None,
+            still_apart: None,
             ..self.clone()
         })
     }
@@ -1617,9 +1636,9 @@ impl Rest {
         Some(format!(
             "without wind it can rest in two shapes: the one taken ({}) and another ({}), up to \
              {apart:.2} m away. {}. NOT ON THE SAFE SIDE for a jumper hung in the other shape: \
-             of the checks only the clearances to the ground, the points and the other wires look \
-             at it, in still air; a hinged clamp, another clamp angle or a smaller sag can leave \
-             only one",
+             of the checks only the clearances to the ground, the points, the other wires and the \
+             structure look at it, in still air; a hinged clamp, another clamp angle or a smaller \
+             sag can leave only one",
             of(&self.shape),
             of(other),
             if more.abs() <= LEVEL_ENERGY {
@@ -2686,6 +2705,7 @@ fn solve_jumper_cut(
             falling: Falling::NotSolved,
             jumps: Vec::new(),
             other_still: None,
+            still_apart: None,
             notes: Vec::new(),
         });
     }
@@ -2984,6 +3004,10 @@ fn solve_jumper_cut(
                 Some(other.points.iter().map(|q| p(*q)).collect())
             })
             .flatten();
+        let still_apart = rest.and_then(|r| {
+            let other = r.other.as_ref()?;
+            Some(largest_move(&r.shape.points, &other.points))
+        });
         let notes = jumper
             .sag
             .and_then(|sag| piece_change_note(sag, reference))
@@ -3023,6 +3047,7 @@ fn solve_jumper_cut(
             falling,
             jumps: jumps.into_iter().map(of_case).collect(),
             other_still,
+            still_apart,
             notes,
         });
     }
@@ -3184,6 +3209,7 @@ fn solve_jumper_cut(
         falling: Falling::NotSolved,
         jumps: Vec::new(),
         other_still: None,
+        still_apart: None,
         notes: Vec::new(),
     })
 }

@@ -68,7 +68,9 @@ What a rule takes, ticked in the rule:
 - **conductors**: each span's conductor from its clamp at the structure
   out to the rule's **reach** (default 20 m, in plan along the solved
   wire), a bundle subconductor by subconductor;
-- **jumpers**: each jumper with an end at the structure;
+- **jumpers**: each jumper with an end at the structure; without wind,
+  one that can rest in two shapes is measured in both and the smaller
+  distance given ([theory](../theory/internal-clearances.md#a-jumper-that-can-rest-in-two-shapes));
 - **string ends**: each string's live end (its wire point, as solved) —
   only on a string with live shapes: without them the wire point is the
   conductor's clamp, already measured with the conductor;
@@ -228,7 +230,7 @@ first:
 | Column | Unit | What it says | How it is found |
 |---|---|---|---|
 | **Structure** | — | the structure checked | — |
-| **Part** | — | the live part: a span's conductor (subconductor), a jumper, a string's live end, a live shape | [What is measured](../theory/internal-clearances.md#what-is-measured) |
+| **Part** | — | the live part: a span's conductor (subconductor), a jumper (`jumper J1, other shape`: nearer in the shape the views do not draw), a string's live end, a live shape | [What is measured](../theory/internal-clearances.md#what-is-measured) |
 | **Member or shape** | — | the member nearest, or the grounded shape (`shape string S1 top fitting`) | [Distances](../theory/internal-clearances.md#distances) |
 | **Rule** | — | the rule, with its insulation condition (`Phase to steel (insulation low)`) | [Rules](../theory/internal-clearances.md#rules) |
 | **Case** | — | the weather case (`… (wind study 450 Pa)` for a structure's own wind) | [Wind study at a structure](../theory/internal-clearances.md#wind-study-at-a-structure) |
@@ -306,15 +308,15 @@ Not on the safe side, and said in the results each time it applies:
   smaller distance: the level is your statement about the line.
 - **A part whose voltage a rule's table does not reach**: not checked,
   said per rule.
-- **A stiff jumper that can rest in two shapes without wind** is measured
-  in the one of lowest energy alone (since 2026-12-17). What is left out:
-  its other shape, up to some metres away. Why it can be unsafe: a jumper
-  hung in it, or pushed there by a storm, can be nearer to the body than
+- **A stiff jumper that can rest in two shapes without wind, in the
+  wind**: without wind both shapes are measured (since 2026-12-17), in the
+  wind only the one blown from the shape of lowest energy. What is left
+  out: its positions in the wind when it hangs in the other shape. Why it
+  can be unsafe: blown from there it can come nearer to the body than
   shown. What makes it safe: a hinged clamp, another clamp angle or a
-  smaller sag, so that one shape is left; or that shape measured by hand.
-  Not said in this check's results yet, but with the jumper: in its
-  properties and in `ohl line`
-  ([theory](../theory/jumpers.md#a-second-shape-in-still-air)).
+  smaller sag, so that one shape is left; or its shape checked on site, or
+  those positions by hand
+  ([theory](../theory/internal-clearances.md#a-jumper-that-can-rest-in-two-shapes)).
 - **A wind study lower than the case's wind** is taken as given: that is
   the engineer's to justify (a code's least, e.g. 300 Pa, as **Least
   pressure** holds it; [theory](../theory/internal-clearances.md#wind-study-at-a-structure)).

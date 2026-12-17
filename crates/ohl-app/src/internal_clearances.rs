@@ -99,10 +99,11 @@ const WHAT_HELP: (&str, &str) = (
      ends against its members, per weather case.",
     "Run solves the line in each weather case of the rules, with its jumpers. At each structure \
      with a body (detail level 2 or 3) the electrified parts — the conductors out to the rule's \
-     reach, the jumpers, the strings' live ends and electrified shapes — are measured to every \
-     member (to its surface where its section is known, else to its centre line: on the unsafe \
-     side, said per row) and to the strings' grounded shapes, and compared with the rule's \
-     distance at the part's voltage. Earth wires and structures without a body are not checked.",
+     reach, the jumpers (without wind in both shapes where one can rest in two), the strings' \
+     live ends and electrified shapes — are measured to every member (to its surface where its \
+     section is known, else to its centre line: on the unsafe side, said per row) and to the \
+     strings' grounded shapes, and compared with the rule's distance at the part's voltage. \
+     Earth wires and structures without a body are not checked.",
 );
 
 /// The rules' explanation, in the (?) of *2 Rules*.

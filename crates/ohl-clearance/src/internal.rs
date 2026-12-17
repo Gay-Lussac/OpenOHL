@@ -15,7 +15,9 @@
 //!   along the solved wire), as solved in the case (the strings' swing is
 //!   in the solved shape); a bundle subconductor by subconductor;
 //! - **the jumpers at it** (a jumper end on one of its wire points), as
-//!   solved;
+//!   solved; in still air also in their second stable shape where the solve
+//!   found one ([`JumperShape::other_still`], 2026-12-17), the nearer of the
+//!   two given ([`Part::JumperOther`]);
 //! - **the live end of each string** with an electrified volume: its
 //!   wire point as solved (the string's bottom, not in still air). A
 //!   string without one is left to the conductor (decided 2026-10-27): its
@@ -456,6 +458,10 @@ pub enum Part {
     },
     /// A jumper (its id).
     Jumper(String),
+    /// A jumper (its id) in its other stable shape in still air
+    /// ([`JumperShape::other_still`]), nearer than the one it is solved in
+    /// (2026-12-17).
+    JumperOther(String),
     /// A string's wire point, by the string's label on the structure.
     StringEnd {
         /// The string's label.
@@ -481,11 +487,12 @@ fn shape_text(label: &str, shape: &str, copy: Option<usize>) -> String {
 }
 
 impl std::fmt::Display for Part {
-    /// "S1 span 2", "jumper J1", "string A1 end".
+    /// "S1 span 2", "jumper J1", "jumper J1, other shape", "string A1 end".
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Conductor { section, span } => write!(f, "{section} span {}", span + 1),
             Self::Jumper(j) => write!(f, "jumper {j}"),
+            Self::JumperOther(j) => write!(f, "jumper {j}, other shape"),
             Self::StringEnd { label } => write!(f, "string {label} end"),
             Self::Shape { label, shape, copy } => {
                 write!(f, "string {}", shape_text(label, shape, *copy))
@@ -951,12 +958,92 @@ struct Piece {
     part: Part,
     kv: f64,
     wires: Vec<Vec<P3>>,
+    /// A jumper's polylines in its other stable shape in still air
+    /// ([`Part::JumperOther`]); none for the other parts.
+    other: Vec<Vec<P3>>,
     solids: Vec<Convex>,
     allowance: f64,
     /// A conductor's clamp at the structure (its solved centre line's end
     /// there), for the reach's note ([`reach_short`]); none for the other
     /// parts.
     clamp: Option<P3>,
+    /// A jumper in the wind that can rest in two shapes without it: how far
+    /// apart, m ([`JumperShape::still_apart`]) — the wind from the other one
+    /// is not solved.
+    unseen: Option<f64>,
+}
+
+/// A jumper measured in both its stable shapes in still air: where it comes
+/// nearest, and its distance in each, m.
+struct TwoShapes<'a> {
+    structure: &'a str,
+    case: &'a str,
+    /// In the shape taken (of lowest energy).
+    taken: f64,
+    /// In the other one.
+    other: f64,
+}
+
+impl TwoShapes<'_> {
+    fn nearer(&self) -> f64 {
+        self.taken.min(self.other)
+    }
+}
+
+/// The first 10 of `list`, then how many more.
+fn first_ten(list: Vec<String>) -> String {
+    let more = list.len().saturating_sub(10);
+    let mut text = list.into_iter().take(10).collect::<Vec<_>>().join("; ");
+    if more > 0 {
+        text.push_str(&format!("; … and {more} more"));
+    }
+    text
+}
+
+/// What the results say of the jumpers measured in both their stable shapes
+/// in still air (2026-12-17); none without one.
+fn two_shapes_note(both: &BTreeMap<String, TwoShapes>) -> Option<String> {
+    (!both.is_empty()).then(|| {
+        let list = both
+            .iter()
+            .map(|(id, x)| {
+                format!(
+                    "{id} at {} in \"{}\": {:.2} m in the shape of lowest energy, {:.2} m in its \
+                     other shape",
+                    x.structure, x.case, x.taken, x.other
+                )
+            })
+            .collect();
+        format!(
+            "{} jumper(s) can rest in two shapes without wind: both measured there, the smaller \
+             distance given (\"other shape\" in the part's name: it is the other shape's, \
+             which the views do not draw): {}",
+            both.len(),
+            first_ten(list)
+        )
+    })
+}
+
+/// What the results say of the jumpers measured in the wind that can rest in
+/// two shapes without it (`unseen`: how far apart, m; 2026-12-17); none
+/// without one.
+fn unseen_note(unseen: &BTreeMap<String, f64>) -> Option<String> {
+    (!unseen.is_empty()).then(|| {
+        let list = unseen
+            .iter()
+            .map(|(id, apart)| format!("{id}, up to {apart:.2} m apart"))
+            .collect();
+        format!(
+            "NOT ON THE SAFE SIDE: {} jumper(s) can rest in two shapes without wind ({}): in the \
+             wind they are measured blown from the one of lowest energy alone. Left out: their \
+             positions in the wind when they hang in the other shape — blown from there a jumper \
+             can come nearer to the structure than shown. What makes it safe: one shape left (a \
+             hinged clamp, another clamp angle or a smaller sag), the shape checked on site, or \
+             those positions by hand",
+            unseen.len(),
+            first_ten(list)
+        )
+    })
 }
 
 /// A grounded shape at a structure: its name for the rows, its solid and
@@ -1179,6 +1266,10 @@ pub fn check(
                 .into(),
         );
     }
+    // The jumpers that can rest in two shapes without wind: measured in
+    // both, and measured in the wind from one of them only.
+    let mut two_shapes: BTreeMap<String, TwoShapes> = BTreeMap::new();
+    let mut unseen: BTreeMap<String, f64> = BTreeMap::new();
     let mut run = budget.start();
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
@@ -1218,6 +1309,7 @@ pub fn check(
                     let height = piece
                         .wires
                         .iter()
+                        .chain(&piece.other)
                         .flatten()
                         .map(|p| p[2])
                         .chain(piece.solids.iter().map(|c| aabb(c).hi[2]))
@@ -1239,19 +1331,49 @@ pub fn check(
                             None => short_reach.push((k, c, far, required)),
                         }
                     }
-                    let found = if piece.solids.is_empty() {
-                        let mut best = nearest(&piece.wires, members)
+                    let to_wires = |wires: &[Vec<P3>]| {
+                        let mut best = nearest(wires, members)
                             .map(|(d, a, b, m)| (d, a, b, Target::Member(m)));
-                        if let Some((d, a, b, t)) = nearest_grounded(&piece.wires, &grounded) {
+                        if let Some((d, a, b, t)) = nearest_grounded(wires, &grounded) {
                             keep(&mut best, d, a, b, t);
                         }
                         best
+                    };
+                    let found = if piece.solids.is_empty() {
+                        to_wires(&piece.wires)
                     } else {
                         nearest_solid(&piece.solids, members, &grounded)
                     };
-                    let Some((d, at, on, target)) = found else {
+                    let Some(mut found) = found else {
                         continue;
                     };
+                    let mut part = piece.part;
+                    // A jumper with a second stable shape in still air: the
+                    // nearer of the two, both said.
+                    if let (Part::Jumper(id), Some(other)) = (&part, to_wires(&piece.other)) {
+                        let both = TwoShapes {
+                            structure,
+                            case: case.name,
+                            taken: found.0 - piece.allowance,
+                            other: other.0 - piece.allowance,
+                        };
+                        match two_shapes.get_mut(id) {
+                            Some(x) if x.nearer() <= both.nearer() => {}
+                            Some(x) => *x = both,
+                            None => {
+                                two_shapes.insert(id.clone(), both);
+                            }
+                        }
+                        if other.0 < found.0 {
+                            found = other;
+                            part = Part::JumperOther(id.clone());
+                        }
+                    }
+                    if let (Part::Jumper(id), Some(apart)) = (&part, piece.unseen) {
+                        let x = unseen.entry(id.clone()).or_insert(0.0);
+                        *x = x.max(apart);
+                    }
+                    let (d, at, on, target) = found;
                     let (member, shape, to_surface) = match target {
                         Target::Member(m) => {
                             let m = members[m].member;
@@ -1263,7 +1385,7 @@ pub fn check(
                         rule: k,
                         case: case.name.to_owned(),
                         structure: (*structure).to_owned(),
-                        part: piece.part,
+                        part,
                         member,
                         grounded: shape,
                         distance: d - piece.allowance,
@@ -1295,6 +1417,8 @@ pub fn check(
             .notes
             .push(reach_note(checked[c].0, far, required, &rules[k]));
     }
+    report.notes.extend(two_shapes_note(&two_shapes));
+    report.notes.extend(unseen_note(&unseen));
     // Strings without volumes: their live end a point, their fittings'
     // size not counted — said per structure, not on the safe side
     // (2026-11-08).
@@ -1404,9 +1528,11 @@ fn pieces_at(
                             },
                             kv,
                             wires: Vec::new(),
+                            other: Vec::new(),
                             solids: vec![placed.convex],
                             allowance: 0.0,
                             clamp: None,
+                            unseen: None,
                         }),
                         _ => {}
                     }
@@ -1437,6 +1563,7 @@ fn pieces_at(
                         },
                         kv,
                         wires: section.subconductor_polylines(&piece),
+                        other: Vec::new(),
                         solids: Vec::new(),
                         allowance: s.surface_radius + s.polyline_error,
                         clamp: if from_start {
@@ -1444,6 +1571,7 @@ fn pieces_at(
                         } else {
                             piece.last().copied()
                         },
+                        unseen: None,
                     });
                 }
             }
@@ -1467,9 +1595,11 @@ fn pieces_at(
                             },
                             kv,
                             wires: vec![vec![st.bottom]],
+                            other: Vec::new(),
                             solids: Vec::new(),
                             allowance: 0.0,
                             clamp: None,
+                            unseen: None,
                         });
                     }
                 }
@@ -1497,9 +1627,15 @@ fn pieces_at(
                 part: Part::Jumper(j.id.clone()),
                 kv,
                 wires: line.jumper_bundle(j).polylines(&js.points),
+                other: js
+                    .other_still
+                    .as_ref()
+                    .map(|q| line.jumper_bundle(j).polylines(q))
+                    .unwrap_or_default(),
                 solids: Vec::new(),
                 allowance: js.surface_radius + js.polyline_error,
                 clamp: None,
+                unseen: js.still_apart.filter(|_| js.other_still.is_none()),
             });
         }
     }
@@ -1982,6 +2118,209 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("internal clearances"), "{e}");
+    }
+
+    /// The example line's jumper (at T3) solved in `case`, and solved as the
+    /// desktop application keeps it.
+    fn solve_jumper(
+        line: &Line,
+        library: &ohl_cables::Library,
+        case: &WeatherCase,
+        shapes: &[SectionShape],
+    ) -> Vec<JumperShape> {
+        let jumpers: Vec<JumperShape> =
+            ohl_line::jumper::solve_jumpers(line, library, case, shapes)
+                .into_iter()
+                .map(Result::unwrap)
+                .collect();
+        let kept = ohl_line::incremental::SolvedLine::solve(line, library, case);
+        assert_eq!(kept.jumper_shapes(line), jumpers);
+        jumpers
+    }
+
+    /// T3 with one member, an upright post of 0.2 m square and 1 m high
+    /// whose middle is `at`.
+    fn post_at(at: P3) -> Vec<StructureBody> {
+        let (lo, hi) = (
+            [at[0] - 0.1, at[1] - 0.1, at[2] - 0.5],
+            [at[0] + 0.1, at[1] + 0.1, at[2] + 0.5],
+        );
+        vec![StructureBody {
+            structure: "T3".into(),
+            members: vec![BodyMember {
+                id: Some("post".into()),
+                line: vec![[at[0], at[1], lo[2]], [at[0], at[1], hi[2]]],
+                solid: solid_box(lo, hi),
+            }],
+        }]
+    }
+
+    /// The jumpers alone of `case` checked against `bodies` (1 m).
+    fn check_jumpers(
+        line: &Line,
+        case: &SolvedCase,
+        bodies: &[StructureBody],
+    ) -> (InternalReport, Vec<crate::internal_view::InternalView>) {
+        let rules = [InternalRule {
+            distance: Requirement::Fixed(1.0),
+            conductors: false,
+            string_ends: false,
+            shapes: false,
+            ..InternalRule::blank("invented 1 m")
+        }];
+        let r = check(
+            line,
+            &[*case],
+            bodies,
+            &[],
+            &rules,
+            &Default::default(),
+            &Budget::new().max_iterations(100),
+        )
+        .unwrap();
+        let views = crate::internal_view::views(&r, &[*case], bodies);
+        (r, views)
+    }
+
+    /// An INVENTED stiff jumper that can rest in two shapes without wind,
+    /// metres apart (2026-12-17): measured in both in still air, the nearer
+    /// given and named, its view drawing it; in the wind in the one solved,
+    /// said as not on the safe side.
+    #[test]
+    fn a_jumper_with_two_still_shapes_is_measured_in_both() {
+        let (mut line, library) = example();
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(18.0));
+        j.bending_stiffness = Some(900.0);
+        j.angle_from_deg = Some(-80.0);
+        let id = j.id.clone();
+        let still = WeatherCase::still("still", Temperature::from_celsius(10.0));
+        let shapes = solve(&line, &library, &still);
+        let jumpers = solve_jumper(&line, &library, &still, &shapes);
+        let taken = &jumpers[0];
+        let other = taken.other_still.as_ref().expect("two shapes");
+        assert_eq!(taken.still_apart, taken.other_still_apart());
+        assert!(taken.still_apart.is_some_and(|d| d > 5.0));
+        // A post 1 m beyond the middle of the loop, seen from the other
+        // loop's middle.
+        let beyond = |of: &[P3], from: &[P3]| {
+            let (m, f) = (of[of.len() / 2], from[from.len() / 2]);
+            let out = [m[0] - f[0], m[1] - f[1]];
+            let n = out[0].hypot(out[1]);
+            [m[0] + out[0] / n, m[1] + out[1] / n, m[2]]
+        };
+        let by_hand = |points: &[P3], bodies: &[StructureBody]| {
+            let wires = line.jumper_bundle(&line.jumpers[0]).polylines(points);
+            nearest(&wires, &prepare(&bodies[0])).unwrap().0
+                - taken.surface_radius
+                - taken.polyline_error
+        };
+        let case = still_case(&shapes, &jumpers);
+        let name = format!("jumper {id}, other shape");
+        for (bodies, nearer_is_other) in [
+            (post_at(beyond(other, &taken.points)), true),
+            (post_at(beyond(&taken.points, other)), false),
+        ] {
+            let (r, views) = check_jumpers(&line, &case, &bodies);
+            let (mine, its) = (by_hand(&taken.points, &bodies), by_hand(other, &bodies));
+            assert_eq!(its < mine, nearer_is_other);
+            assert_eq!(r.rows.len(), 1);
+            let row = &r.rows[0];
+            assert_eq!(row.distance, mine.min(its));
+            assert!(row.distance < 1.0, "{}", row.distance);
+            assert_eq!(row.part.to_string() == name, nearer_is_other, "{row:?}");
+            let said: Vec<&String> = r
+                .notes
+                .iter()
+                .filter(|n| n.contains("two shapes without wind"))
+                .collect();
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert!(
+                said[0].starts_with("1 jumper(s) can rest in two shapes without wind: both")
+                    && said[0].contains(&format!(
+                        "{id} at T3 in \"still\": {mine:.2} m in the shape of lowest energy, \
+                         {its:.2} m in its other shape"
+                    )),
+                "{said:?}"
+            );
+            // The view: the part's own wire passes its nearest point.
+            assert_eq!(views.len(), 1);
+            let own: Vec<P3> = views[0]
+                .wires
+                .iter()
+                .filter(|(_, mine)| *mine)
+                .flat_map(|(w, _)| w.clone())
+                .collect();
+            let nearest_drawn = own
+                .windows(2)
+                .map(|w| {
+                    let (q, _) = crate::geometry::closest_on_segment(row.at, w[0], w[1]);
+                    crate::geometry::distance(row.at, q)
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(nearest_drawn < 1e-6, "{nearest_drawn}");
+        }
+        // In the wind: the shape solved alone, the other said.
+        let mut wind = still.clone();
+        wind.name = "wind".into();
+        wind.wind_pressure = ohl_core::units::Stress::from_pascals(300.0);
+        let shapes = solve(&line, &library, &wind);
+        let jumpers = solve_jumper(&line, &library, &wind, &shapes);
+        assert_eq!(jumpers[0].other_still, None);
+        assert!(jumpers[0].still_apart.is_some_and(|d| d > 5.0));
+        let windy = |jumpers| SolvedCase {
+            name: "wind",
+            wind: true,
+            sections: &shapes,
+            jumpers,
+        };
+        let bodies = post_at(beyond(&jumpers[0].points, other));
+        let (r, _) = check_jumpers(&line, &windy(&jumpers), &bodies);
+        assert_eq!(r.rows.len(), 1);
+        assert_eq!(r.rows[0].part, Part::Jumper(id.clone()));
+        let said: Vec<&String> = r
+            .notes
+            .iter()
+            .filter(|n| n.contains("two shapes without wind"))
+            .collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].starts_with("NOT ON THE SAFE SIDE: 1 jumper(s)")
+                && said[0].contains("Left out: their positions in the wind"),
+            "{said:?}"
+        );
+        // Its row is what it is without the other shape known.
+        let mut alone = jumpers.clone();
+        alone[0].still_apart = None;
+        let (before, _) = check_jumpers(&line, &windy(&alone), &bodies);
+        assert_eq!(before.rows, r.rows);
+        assert_eq!(before.notes.len() + 1, r.notes.len());
+    }
+
+    /// The example's own jumper, which has one shape: its distance bit for
+    /// bit the one of its wire, nothing said.
+    #[test]
+    fn a_jumper_with_one_still_shape_is_measured_as_before() {
+        let (line, library) = example();
+        let still = WeatherCase::still("still", Temperature::from_celsius(10.0));
+        let shapes = solve(&line, &library, &still);
+        let jumpers = solve_jumper(&line, &library, &still, &shapes);
+        let js = &jumpers[0];
+        assert_eq!((&js.other_still, js.still_apart), (&None, None));
+        let m = js.points[js.points.len() / 2];
+        let bodies = post_at([m[0] + 1.0, m[1], m[2]]);
+        let (r, _) = check_jumpers(&line, &still_case(&shapes, &jumpers), &bodies);
+        let wires = line.jumper_bundle(&line.jumpers[0]).polylines(&js.points);
+        let (d, at, on, _) = nearest(&wires, &prepare(&bodies[0])).unwrap();
+        assert_eq!(r.rows.len(), 1);
+        let row = &r.rows[0];
+        assert_eq!(row.part, Part::Jumper(js.jumper.clone()));
+        assert_eq!(
+            row.distance.to_bits(),
+            (d - (js.surface_radius + js.polyline_error)).to_bits()
+        );
+        assert_eq!((row.at, row.on_member), (at, on));
+        assert!(!r.notes.iter().any(|n| n.contains("two shapes")));
     }
 
     /// The reach shorter than the body (decided 2026-12-06): members up to

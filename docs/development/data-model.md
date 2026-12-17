@@ -779,7 +779,10 @@ allowance), `other_still` (points) a
 second stable shape in still air (`jumper::Stiff::lowest`, since
 2026-12-17 the lowest after the one of lowest energy, which is the
 jumper's shape without wind; before, the shape mirrored;
-`OTHER_STILL_APART`; `other_still_apart`); `TapContext::start` (points: a stiff jumper solved
+`OTHER_STILL_APART`; `other_still_apart`; given by the default path too
+since 2026-12-17), `still_apart` (m, since 2026-12-17: how far the second
+shape lies from the one of lowest energy, in the wind too, whose path
+starts in that one); `TapContext::start` (points: a stiff jumper solved
 at the case's pressure alone from them, `jumper::solve_jumper_from`). `snap` is the case's pressure
 too since then (before: the jumper's, its local wind factor applied).
 The clearance runs: `positions::Job::{side, top, fallen_only}` and
@@ -1329,7 +1332,8 @@ report internal`: `internal_run::check`). `InternalView`: `row` (the
 part, in plan), `half` (the box's half size, 6–25 m), `members` (the
 structure's member pieces clipped to the box, the nearest flagged),
 `wires` (the case's spans and jumpers clipped to it, the part's own
-flagged), `strings` (top and wire point, clipped); `uz(p)`, `depth(p)`.
+flagged; for a `JumperOther` row its other shape too, flagged),
+`strings` (top and wire point, clipped); `uz(p)`, `depth(p)`.
 The report crate draws them (`ohl_reports::wire_clearances`,
 `ohl_reports::internal`, the frame `ohl_reports::figure`), with their GIS
 layers `wire_clearance_points|marks` and `internal_points|marks`.
@@ -2347,6 +2351,8 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   the rules, the case overrides (`ohl_weather::CaseFilter`; the desktop passes an empty one since 2026-11-03) and a
   budget; it gives `InternalReport` — `rows` (`InternalRow`: rule, case,
   structure, `Part` = `Conductor { section, span }` / `Jumper(id)` /
+  `JumperOther(id)` (since 2026-12-17: nearer in its other stable shape in
+  still air, `JumperShape::other_still`; "jumper J1, other shape") /
   `StringEnd { label }`, nearest member, distance to the wire's surface,
   required, `to_surface`, the two nearest points; the smallest margin
   first), `not_checked` (structure, why: level 1) and `notes`. CSV
