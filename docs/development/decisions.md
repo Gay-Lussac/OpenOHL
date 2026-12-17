@@ -19,6 +19,11 @@ than the window without a word.
   both: the second shape is a wire of its own ("jumper:J1, other shape")
   against the ground, the points, this line's and the other lines' wires. It
   is the shape the solve found already; nothing is solved again.
+- **The network's clearance check** does the same, so that a check on the
+  server gives what the same check in the application gives, for the working
+  set's jumpers and the neighbours'. Nothing of a check is kept on the
+  server; a result of an older server is still read, and the application
+  says that it looked at one shape alone (the result carries a mark since).
 - **Two such jumpers are checked in all four pairs**, as each may rest in
   either shape.
 - **In the wind** a jumper is checked blown from its shape of lowest energy

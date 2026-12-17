@@ -113,6 +113,17 @@ the wires taken in one order (by line, section, span): a pair's distances,
 requirements and counts depend on its two wires only, so every pair within
 reach comes out as on the whole network.
 
+- **A jumper that can rest in two shapes without wind** (since 2026-12-17)
+  is taken in both, the working set's and the neighbours', as the
+  applications' wire clearances take it: the second shape is a wire of its
+  own ("jumper:J1, other shape"), two such jumpers are checked in all four
+  pairs, and a note names them (a neighbour's only to who may see it). In a
+  wind such a jumper is checked blown from its shape of lowest energy
+  alone: **NOT ON THE SAFE SIDE**, said with what is left out and what makes
+  it safe ([Jumpers](jumpers.md#a-second-shape-in-still-air)). A result of
+  an older server, which looked at one shape alone, is still read; it does
+  not carry the mark of one that looked at both, so the application says
+  what it left out.
 - **Conservative:** pairs are looked for from three points of each piece
   of a checked wire; the scoped run looks as far as its reach plus the
   longest piece, so no pair within a rule's distance is missed whatever

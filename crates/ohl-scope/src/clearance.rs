@@ -49,9 +49,23 @@ pub struct WireId {
     pub section: String,
     /// The span (0 for a jumper).
     pub span: usize,
+    /// A jumper in its second stable shape in still air
+    /// ([`ohl_clearance::Wire::other_shape`], 2026-12-17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub other_shape: bool,
 }
 
 impl WireId {
+    /// Wire `w` of line `model`.
+    pub fn of(model: &str, w: &Wire) -> Self {
+        Self {
+            model: model.to_owned(),
+            section: w.section.clone(),
+            span: w.span,
+            other_shape: w.other_shape,
+        }
+    }
+
     /// The neighbour it belongs to.
     pub fn neighbour(&self) -> Neighbour {
         match self.section.strip_prefix("jumper:") {
@@ -60,9 +74,11 @@ impl WireId {
         }
     }
 
-    /// "S1 span 2" / "jumper:J1".
+    /// "S1 span 2" / "jumper:J1" / "jumper:J1, other shape".
     pub fn describe(&self) -> String {
-        if self.section.starts_with("jumper:") {
+        if self.other_shape {
+            format!("{}{}", self.section, ohl_clearance::checks::OTHER_SHAPE)
+        } else if self.section.starts_with("jumper:") {
             self.section.clone()
         } else {
             format!("{} span {}", self.section, self.span + 1)
@@ -147,7 +163,7 @@ fn distinct(p: impl IntoIterator<Item = Option<Potential>>) -> Vec<Option<Potent
 /// and this line's others) against the other lines' wires `others`, and
 /// keeps the results of the wires `checked` says are checked — the one
 /// function for a scoped run and for the whole network's. The wires are
-/// taken in one order (by model, section, span), so that a pair is
+/// taken in one order (by model, section, span, shape), so that a pair is
 /// measured the same way in both; the pairs are looked for at least
 /// `min_reach` m apart ([`CaseTargets::min_reach`]).
 pub fn run_rules(
@@ -266,8 +282,22 @@ pub fn clearances(
     let ws_jumpers: BTreeSet<String> = ws.jumpers.iter().cloned().collect();
     let library = net.library(&ws.model)?;
     let part = net.part(&ws.model, &[], &ws.sections)?;
-    let (own_wires, failed) = solve_wires(&part, &library, case, &ws_sections, Some(&ws_jumpers));
-    not_all.extend(failed.into_iter().map(|f| format!("{f}: not checked")));
+    let solved = solve_wires(&part, &library, case, &ws_sections, Some(&ws_jumpers));
+    // The jumpers of two shapes without wind are said where a rule of the
+    // case takes jumpers (the rules to the ground and the points are not
+    // checked here).
+    let active = wire_rules(rules, &case.name);
+    let own_still = if active.iter().any(|r| r.wires.takes("jumper:")) {
+        solved.still
+    } else {
+        Default::default()
+    };
+    not_all.extend(
+        solved
+            .failed
+            .into_iter()
+            .map(|f| format!("{f}: not checked")),
+    );
     for j in &ws_jumpers {
         if !part.jumpers.iter().any(|x| &x.id == j) {
             not_all.push(format!(
@@ -275,24 +305,18 @@ pub fn clearances(
             ));
         }
     }
-    let own: Vec<(WireId, Wire)> = own_wires
+    let own: Vec<(WireId, Wire)> = solved
+        .wires
         .into_iter()
-        .map(|w| {
-            (
-                WireId {
-                    model: ws.model.clone(),
-                    section: w.section.clone(),
-                    span: w.span,
-                },
-                w,
-            )
-        })
+        .map(|w| (WireId::of(&ws.model, &w), w))
         .collect();
-    let active = wire_rules(rules, &case.name);
     let mut pulled = PulledIn::default();
     let mut same: Vec<(WireId, Wire)> = Vec::new();
     let mut others: Vec<(WireId, Wire)> = Vec::new();
     let mut reach_m = 0.0;
+    // The neighbours', line by line (a reader who may not see one line is
+    // still told of the others).
+    let mut near_still: BTreeMap<String, ohl_clearance::positions::StillShapes> = BTreeMap::new();
     if !active.is_empty() && !own.is_empty() {
         let mut grid = SegmentGrid::new(50.0);
         for (_, w) in &own {
@@ -374,18 +398,14 @@ pub fn clearances(
                     continue;
                 }
             };
-            let (wires, failed) = solve_wires(&part, &lib, case, &secs, None);
-            for f in failed {
+            let solved = solve_wires(&part, &lib, case, &secs, None);
+            for f in solved.failed {
                 not_all.push(format!(
                     "line {m}: {f}: its wires not taken as targets — not all checked"
                 ));
             }
-            for w in wires {
-                let id = WireId {
-                    model: m.clone(),
-                    section: w.section.clone(),
-                    span: w.span,
-                };
+            for w in solved.wires {
+                let id = WireId::of(&m, &w);
                 if m == ws.model {
                     // The working set's own wires are checked, not targets.
                     let jumper = w.section.strip_prefix("jumper:");
@@ -424,6 +444,13 @@ pub fn clearances(
                         .is_some());
                 pulled.read.insert(n.clone());
                 if near {
+                    if let Some(j) = w.section.strip_prefix("jumper:") {
+                        near_still.entry(m.clone()).or_default().take(
+                            &solved.still,
+                            j,
+                            &format!("line {m}: {j}"),
+                        );
+                    }
                     pulled.used.insert(n);
                 }
                 if m == ws.model {
@@ -451,6 +478,8 @@ pub fn clearances(
         &checked,
         search_reach(reach_m, &own),
     )?;
+    notes.extend(own_still.notes());
+    notes.extend(near_still.values().flat_map(|s| s.notes()));
     notes.sort();
     notes.dedup();
     Ok(ClearanceResult {

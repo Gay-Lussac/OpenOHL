@@ -1704,6 +1704,26 @@ pub struct ScopedReport {
     pub notes: Vec<String>,
     /// Seconds on the server.
     pub seconds: f64,
+    /// The jumpers that can rest in two shapes without wind were looked at
+    /// in both (2026-12-17): every result made since. Not there in a
+    /// result of an older program, which looked at the shape of lowest
+    /// energy alone ([`ScopedReport::left_out`]).
+    #[serde(default)]
+    pub both_still_shapes: bool,
+}
+
+impl ScopedReport {
+    /// What a clearance result of a program before 2026-12-17 (an older
+    /// server's) left out, NOT ON THE SAFE SIDE; none of a newer one or of
+    /// a check that takes no jumper's clearance.
+    pub fn left_out(&self) -> Option<&'static str> {
+        (self.check == "clearances" && !self.both_still_shapes).then_some(
+            "NOT ON THE SAFE SIDE: made by an older program on the server, which checked a jumper \
+             that can rest in two shapes without wind in one of them alone: in the other it can \
+             lie nearer than shown. What makes it safe: the server's program brought up to date \
+             and the check run again",
+        )
+    }
 }
 
 /// Rows a partial replica takes to follow its model (phase 6).

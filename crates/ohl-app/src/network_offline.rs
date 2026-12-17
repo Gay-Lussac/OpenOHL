@@ -398,7 +398,11 @@ pub fn report_text(r: &ScopedReport) -> String {
     for n in &r.not_all_checked {
         out.push_str(&format!("\nNOT ALL CHECKED: {n}"));
     }
-    for n in &r.notes {
+    for n in r
+        .left_out()
+        .into_iter()
+        .chain(r.notes.iter().map(String::as_str))
+    {
         out.push_str(&format!("\n{n}"));
     }
     let shown = 200;

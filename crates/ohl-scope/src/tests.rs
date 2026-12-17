@@ -291,14 +291,10 @@ fn whole_clearances(
     let mut others = Vec::new();
     for (code, s) in &net.models {
         let all: BTreeSet<String> = s.line().sections.iter().map(|x| x.id.clone()).collect();
-        let (wires, failed) = crate::solve_wires(s.line(), &net.library, case, &all, None);
-        assert!(failed.is_empty(), "{code}: {failed:?}");
-        for w in wires {
-            let id = WireId {
-                model: code.clone(),
-                section: w.section.clone(),
-                span: w.span,
-            };
+        let solved = crate::solve_wires(s.line(), &net.library, case, &all, None);
+        assert!(solved.failed.is_empty(), "{code}: {:?}", solved.failed);
+        for w in solved.wires {
+            let id = WireId::of(code, &w);
             if *code == ws.model {
                 line.push((id, w));
             } else {
@@ -420,21 +416,158 @@ fn scoped_min_reach(net: &mut Net, ws: &WorkingSet, case: &WeatherCase, reach: f
         .expect("the working set's part");
     let sections: BTreeSet<String> = ws.sections.iter().cloned().collect();
     let jumpers: BTreeSet<String> = ws.jumpers.iter().cloned().collect();
-    let (wires, _) = crate::solve_wires(&part, &lib, case, &sections, Some(&jumpers));
+    let wires = crate::solve_wires(&part, &lib, case, &sections, Some(&jumpers)).wires;
     let own: Vec<(WireId, ohl_clearance::Wire)> = wires
         .into_iter()
-        .map(|w| {
-            (
-                WireId {
-                    model: ws.model.clone(),
-                    section: w.section.clone(),
-                    span: w.span,
-                },
-                w,
-            )
-        })
+        .map(|w| (WireId::of(&ws.model, &w), w))
         .collect();
     clearance::search_reach(reach, &own)
+}
+
+/// The example line twice, 4 m apart, each a line of its own whose jumper
+/// is INVENTED: stiff, 18 m long, two shapes without wind some 7 m apart.
+fn two_shaped(tag: &str) -> Net {
+    let dir = crate::temp_dirs::removed_at_end(
+        std::env::temp_dir().join(format!("ohl-scope-{tag}-{}", std::process::id())),
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let models: Vec<(String, Session)> = [("A", 0.0), ("B", 4.0)]
+        .into_iter()
+        .map(|(code, dx)| {
+            let mut line =
+                Line::load(&root.join("examples/synthetic-line/synthetic-line.ohl.json"))
+                    .expect("the example");
+            let j = &mut line.jumpers[0];
+            (j.sag, j.length) = (None, Some(18.0));
+            j.bending_stiffness = Some(900.0);
+            j.angle_from_deg = Some(-80.0);
+            for s in &mut line.structures {
+                s.position[0] += dx;
+                for p in &mut s.points {
+                    p.position[0] += dx;
+                }
+                for p in &mut s.wires {
+                    p.position[0] += dx;
+                }
+            }
+            for p in &mut line.alignment_points {
+                p.position[0] += dx;
+            }
+            let mut session = Session::open(&dir.join(format!("{code}.ohl"))).expect("a project");
+            session.import(&line, "ana").expect("imports");
+            (code.to_owned(), session)
+        })
+        .collect();
+    let margin = models
+        .iter()
+        .map(|(_, s)| crate::bound::max_margin(s.line()))
+        .fold(0.0, f64::max);
+    Net {
+        dir,
+        models,
+        library: Arc::new(
+            ohl_cables::Library::load(&ohl_core::files::shipped_library("cables")).expect("wires"),
+        ),
+        cases: Arc::new(crate::default_cases().expect("cases")),
+        margin,
+        asked: 0,
+        whole: false,
+        unsolved: None,
+    }
+}
+
+/// Jumpers that can rest in two shapes without wind (2026-12-17): the
+/// network's check looks at both, the working set's and the neighbours',
+/// as the whole network's and the applications' does
+/// ([`ohl_clearance::wires_both_shapes`]) — against another line's jumper
+/// all four pairs —, and says so; in a wind what is left out is said, not
+/// on the safe side.
+#[test]
+fn jumpers_of_two_still_shapes_are_checked_in_both_on_the_network() {
+    let mut net = two_shaped("both-shapes");
+    let rules = RuleSet::parse(
+        "[[rule]]\nname = \"others\"\ntarget = \"other_lines\"\nradial = \"30 m\"\n\n\
+         [[rule]]\nname = \"own\"\ntarget = \"same_line\"\nradial = \"30 m\"\n",
+    )
+    .expect("rules")
+    .rules;
+    let line = net.line("A");
+    let ws = WorkingSet {
+        model: "A".into(),
+        sections: line.sections.iter().map(|s| s.id.clone()).collect(),
+        jumpers: line.jumpers.iter().map(|j| j.id.clone()).collect(),
+        structures: Vec::new(),
+    };
+    let jumper = format!("jumper:{}", ws.jumpers[0]);
+    let still = case(&net, "10 °C");
+    let scoped = clearance::clearances(&mut net, &ws, &rules, &still).expect("scoped");
+    assert!(
+        scoped.not_all_checked.is_empty(),
+        "{:?}",
+        scoped.not_all_checked
+    );
+    let crate::Reach::Wires { metres } = scoped.reach else {
+        panic!("a reach")
+    };
+    let min = scoped_min_reach(&mut net, &ws, &still, metres);
+    let (a, _) = by_pair(&scoped.rules);
+    let (b, _) = by_pair(&whole_clearances(&mut net, &ws, &rules, &still, min));
+    assert_eq!(a, b);
+    // The four pairs of the two lines' jumpers, of different distances.
+    let mut four: Vec<(bool, bool, f64)> = a
+        .iter()
+        .filter(|((rule, x, y), _)| {
+            rule == "others"
+                && x.section == jumper
+                && y.as_ref().is_some_and(|y| y.section == jumper)
+        })
+        .map(|((_, x, y), r)| {
+            let y = y.as_ref().expect("a pair");
+            assert_eq!((x.model.as_str(), y.model.as_str()), ("A", "B"));
+            assert_eq!(x.describe().ends_with(", other shape"), x.other_shape);
+            let d = r.radial.expect("within reach").distance;
+            (x.other_shape, y.other_shape, d)
+        })
+        .collect();
+    four.sort_by(|x, y| x.2.total_cmp(&y.2));
+    assert_eq!(four.len(), 4, "{four:?}");
+    assert!(four[3].2 - four[0].2 > 0.1, "{four:?}");
+    // This line's other wires too, never its two shapes against each
+    // other.
+    let own = |x: &WireId| x.section == jumper && x.other_shape;
+    assert!(
+        a.keys()
+            .any(|(rule, x, y)| rule == "own" && (own(x) || y.as_ref().is_some_and(own)))
+    );
+    assert!(!a.keys().any(|(rule, x, y)| {
+        rule == "own"
+            && y.as_ref()
+                .is_some_and(|y| y.section == x.section && x.section == jumper)
+    }));
+    // Said: this line's and, on its own, the neighbour's.
+    let said = |r: &clearance::ClearanceResult, unsafe_side: bool| {
+        r.notes
+            .iter()
+            .filter(|n| n.contains("1 jumper(s) can rest in two shapes without wind"))
+            .filter(|n| n.starts_with("NOT ON THE SAFE SIDE") == unsafe_side)
+            .filter(|n| !unsafe_side || n.contains("Left out: their positions in the wind"))
+            .count()
+    };
+    assert_eq!((said(&scoped, false), said(&scoped, true)), (2, 0));
+    assert!(scoped.notes.iter().any(|n| n.contains("(line B: ")));
+
+    // In a wind: from the shape of lowest energy alone.
+    let wind = case(&net, "10 °C + 300 Pa wind");
+    let scoped = clearance::clearances(&mut net, &ws, &rules, &wind).expect("scoped");
+    assert!(
+        by_pair(&scoped.rules)
+            .0
+            .keys()
+            .all(|(_, x, y)| { !x.other_shape && y.as_ref().is_none_or(|y| !y.other_shape) })
+    );
+    assert_eq!((said(&scoped, false), said(&scoped, true)), (0, 2));
 }
 
 /// A scoped run reads its reach's objects only, never a whole line: on a

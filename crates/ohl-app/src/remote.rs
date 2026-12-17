@@ -459,7 +459,7 @@ impl Model {
                 let text = match &result {
                     Ok(r) => format!(
                         "{} on the network: {} — {} result(s), {} below what is required; \
-                         pulled in {} object(s) of {} line(s){}",
+                         pulled in {} object(s) of {} line(s){}{}",
                         r.check,
                         r.status,
                         r.results,
@@ -470,7 +470,8 @@ impl Model {
                             format!(", {} you may not see", r.pulled.hidden)
                         } else {
                             String::new()
-                        }
+                        },
+                        r.left_out().map_or(String::new(), |n| format!("; {n}"))
                     ),
                     Err(e) => format!("check refused: {e}"),
                 };

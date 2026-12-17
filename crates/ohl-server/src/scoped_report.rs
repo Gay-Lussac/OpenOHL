@@ -435,6 +435,7 @@ pub(crate) fn report(
         not_all_checked: not_all,
         notes,
         seconds,
+        both_still_shapes: true,
     }
 }
 

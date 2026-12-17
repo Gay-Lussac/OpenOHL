@@ -320,10 +320,10 @@ pub fn near_sections(
     let library = net.library(&ws.model)?;
     // The working set's wires: where the distance is measured from.
     let part = net.part(&ws.model, &[], &ws.sections)?;
-    let (own_wires, failed) =
-        solve_wires(&part, &library, case, &ws_sections, Some(&BTreeSet::new()));
+    let own = solve_wires(&part, &library, case, &ws_sections, Some(&BTreeSet::new()));
+    let own_wires = own.wires;
     out.wires_failed
-        .extend(failed.into_iter().map(|f| format!("{f}: not computed")));
+        .extend(own.failed.into_iter().map(|f| format!("{f}: not computed")));
     let mut grid = SegmentGrid::new(100.0);
     for w in &own_wires {
         grid.add_polyline(&w.points);

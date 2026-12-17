@@ -238,11 +238,22 @@ pub fn solve_budget() -> ohl_core::budget::Budget {
     ohl_core::budget::Budget::new().max_iterations(100)
 }
 
-/// A section's wires solved, or why not.
-pub(crate) type Solved = (Vec<ohl_clearance::Wire>, Vec<String>);
+/// A part's wires solved, what did not solve, and the jumpers that can
+/// rest in two shapes without wind.
+#[derive(Debug, Default)]
+pub(crate) struct Solved {
+    /// The wires.
+    pub(crate) wires: Vec<ohl_clearance::Wire>,
+    /// What did not solve, and why.
+    pub(crate) failed: Vec<String>,
+    /// The jumpers with two shapes without wind.
+    pub(crate) still: ohl_clearance::positions::StillShapes,
+}
 
 /// Solves `part` in `case` and gives the wires of `sections` and of every
-/// jumper in it (a jumper as `jumper:ID`), with what did not solve.
+/// jumper in it (a jumper as `jumper:ID`; one that can rest in two shapes
+/// without wind in both, [`ohl_clearance::wires_both_shapes`]), with what
+/// did not solve.
 pub(crate) fn solve_wires(
     part: &Line,
     library: &ohl_cables::Library,
@@ -267,6 +278,7 @@ pub(crate) fn solve_wires(
         }
     }
     let mut js = Vec::new();
+    let mut still = ohl_clearance::positions::StillShapes::default();
     for (k, r) in ohl_line::jumper::solve_jumpers(part, library, case, &shapes)
         .into_iter()
         .enumerate()
@@ -274,17 +286,26 @@ pub(crate) fn solve_wires(
         let id = &part.jumpers[k].id;
         let wanted = jumpers.is_none_or(|j| j.contains(id));
         match r {
-            Ok(j) => js.push(j),
+            Ok(j) => {
+                if wanted {
+                    still.add(id, &j);
+                }
+                js.push(j);
+            }
             Err(e) if wanted => failed.push(format!("jumper {id}: {e}")),
             Err(_) => {}
         }
     }
-    let wires = ohl_clearance::wires_of(part, &shapes, &js)
+    let wires = ohl_clearance::wires_both_shapes(part, &shapes, &js)
         .into_iter()
         .filter(|w| match w.section.strip_prefix("jumper:") {
             Some(j) => jumpers.is_none_or(|set| set.contains(j)),
             None => sections.contains(&w.section),
         })
         .collect();
-    (wires, failed)
+    Solved {
+        wires,
+        failed,
+        still,
+    }
 }

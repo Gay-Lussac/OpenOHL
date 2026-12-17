@@ -325,3 +325,27 @@ fn scoped_checks_on_the_server() {
     drop((admin, pat, bob));
     server.stop();
 }
+
+/// A clearance result of an older program (before 2026-12-17: no
+/// `both_still_shapes`) is still read, and never passes for one that
+/// looked at both shapes a jumper can rest in without wind: what it left
+/// out is said, not on the safe side. One made now says nothing; nor does
+/// an older field result, which takes no jumper's clearance.
+#[test]
+fn an_older_clearance_result_says_the_shape_it_left_out() {
+    let old = r#"{"check":"clearances","model":"A","reach":"r","status":"every part checked",
+        "findings":[],"results":3,"violations":0,
+        "pulled":{"lines":[],"routes":[],"objects":[],"hidden":0,"read":0},
+        "not_all_checked":[],"notes":[],"seconds":0.1}"#;
+    let mut r: ScopedReport = serde_json::from_str(old).expect("an older result is read");
+    assert!(!r.both_still_shapes);
+    let said = ScopedReport::left_out(&r).expect("said");
+    assert!(said.starts_with("NOT ON THE SAFE SIDE"), "{said}");
+    r.check = "magnetic field".into();
+    assert_eq!(ScopedReport::left_out(&r), None);
+    (r.check, r.both_still_shapes) = ("clearances".into(), true);
+    assert_eq!(ScopedReport::left_out(&r), None);
+    let text = serde_json::to_string(&r).expect("written");
+    let again: ScopedReport = serde_json::from_str(&text).expect("read again");
+    assert_eq!(again, r);
+}
