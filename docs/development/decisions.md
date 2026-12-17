@@ -315,6 +315,18 @@ changes.
   span). The tiles are the same, but for one mistake that kept a tile: a
   span in line with a tile's edge and away from it was taken to touch it.
 
+- **The ground of LiDAR points is made in pieces of 1 024 m**, and where four
+  points and more lie on one circle the highest way to join them is taken.
+  Asked whether this may be built, with what it changes on an example (49
+  places, up by at most 26 cm), the answer was: **Decision (2026-12-17):**
+  "Okay with the suggestion go ahead it's on the safe side for the ground".
+  The same rule holds where a LiDAR ground is made at once: there is one
+  ground, whichever way it is made. For what it is on the safe side, and for
+  what not: [theory](../theory/terrain.md#the-ground-in-pieces). Each piece
+  is kept on disk by itself: a point changed makes the pieces near it again
+  (before: the whole ground). The folder of them holds up to 10 GB (before:
+  3 GB).
+
 The times before and after, and what still costs time:
 [performance](performance.md#a-countrys-network-on-the-screen-2026-12-17); the
 next steps: [roadmap O52](../roadmap.md).

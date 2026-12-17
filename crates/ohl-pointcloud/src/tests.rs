@@ -1523,19 +1523,43 @@ fn withheld_points_gone_for_readers_and_restored_exactly() {
         drop(tx);
         assert_eq!(snapshot(&db, "c"), before);
     }
-    // What tells the points of an area from others: the same without
+    // What tells the points of a square from others: the same without
     // reading them, another for other classes, another corridor and for
     // each point gone from it, not for one gone outside it.
     let y0 = 1_200_000.0;
     let near = Corridor::new(&[vec![[x0, y0], [x0 + 5.0, y0]]], 30.0);
     let digest = |store: &Store, area: &Corridor, classes: &[u8]| {
+        use crate::squares::BySquare as _;
         let cloud = store.cloud(Some("c")).unwrap();
-        store
-            .digest(&cloud, Some(area), Some(classes), &Budget::new())
+        let squares = crate::squares::StoredSquares::new(store, &cloud, area, classes)
             .unwrap()
+            .unwrap();
+        let mut reader = squares.reader().unwrap();
+        let (mut points, mut digests) = (Vec::new(), Vec::new());
+        for k in squares.squares() {
+            digests.push(reader.digest(k).unwrap());
+            reader
+                .points(k, &mut |x, y, z| points.push([x, y, z]))
+                .unwrap();
+        }
+        // Square by square the points a visit gives, in its order.
+        let mut visited = Vec::new();
+        store
+            .visit(
+                &cloud,
+                Some(area),
+                Some(classes),
+                &Budget::new(),
+                &mut |x, y, z, _| {
+                    visited.push([x, y, z]);
+                },
+            )
+            .unwrap();
+        assert_eq!(points, visited);
+        digests
     };
     let ground_before = digest(&store, &near, &[2]);
-    assert_eq!(ground_before.len(), 64);
+    assert!(!ground_before.is_empty());
     assert_eq!(ground_before, digest(&store, &near, &[2]));
     assert_ne!(ground_before, digest(&store, &near, &[2, 5]));
     let wider = Corridor::new(&[vec![[x0, y0], [x0 + 5.0, y0]]], 30.5);

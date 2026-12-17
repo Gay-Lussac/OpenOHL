@@ -1425,10 +1425,8 @@ fn ground_cell(v: f64) -> i64 {
 impl GroundMax {
     /// The raster of `terrain`.
     pub fn new(terrain: &Terrain) -> Self {
-        let pts = terrain.points();
         let mut tiles: HashMap<(i64, i64), Box<[f64]>> = HashMap::new();
-        for t in terrain.triangles() {
-            let c = [pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]];
+        terrain.each_triangle(|_, c| {
             let top = c[0][2].max(c[1][2]).max(c[2][2]);
             let (x0, x1) = (
                 c[0][0].min(c[1][0]).min(c[2][0]),
@@ -1449,7 +1447,7 @@ impl GroundMax {
                     tile[k] = tile[k].max(top);
                 }
             }
-        }
+        });
         Self { tiles }
     }
 
@@ -1867,7 +1865,7 @@ thread_local! {
 fn nearest_triangle(terrain: &Terrain, p: P3, radius: f64) -> Option<(f64, P3)> {
     VISITED.with(|visited| {
         let (stamps, stamp) = &mut *visited.borrow_mut();
-        let n = terrain.triangles().len();
+        let n = terrain.num_triangles();
         if stamps.len() < n {
             stamps.resize(n, 0);
         }

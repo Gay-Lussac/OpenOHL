@@ -2,39 +2,45 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Grounds triangulated from LiDAR points kept on disk between runs (built
-//! 2026-12-17), so that a project opened again does not read its ground
-//! points and triangulate them again (two thirds of the opening of a line
-//! of 175 million points).
+//! The pieces of grounds triangulated from LiDAR points
+//! ([`crate::ground_pieces`]) kept on disk between runs (built 2026-12-17),
+//! so that a project opened again does not read its ground points and
+//! triangulate them again (two thirds of the opening of a line of 175
+//! million points).
 //!
 //! A cache, nothing more, as the jumpers' cut lengths are
 //! ([`crate::cut_file`]): in the system's cache folder, never in or beside a
-//! project; deleting it costs only time. One file per ground, found by the
-//! fingerprint of everything it is made from — the blocks of points as
-//! stored, the corridor, the classes
-//! ([`ohl_pointcloud::Store::digest`]), the cell, the
-//! longest side — so a point changed, withheld or added inside it, or
-//! another setting, is another ground.
+//! project; deleting it costs only time. One file per piece, found by the
+//! fingerprint of what it is made from — the points near it as stored, the
+//! corridor, the classes
+//! ([`ohl_pointcloud::squares::SquareReader::digest`]), the cell, the
+//! longest side — so a point changed, withheld or added near it, or another
+//! setting, is another piece, and the pieces farther away stay.
 //!
-//! A ground taken from it is the one triangulating again gives, the same
+//! A piece taken from it is the one triangulating again gives, the same
 //! points and triangles in the same order, or it is not taken:
 //!
 //! - the file names what made it: the program's version and the kind of
 //!   computer;
+//! - with it is the fingerprint of the points beyond the piece's border
+//!   that its triangles at the edge of the data were tested against;
 //! - it ends with a checksum of all of it: damaged or cut off, it is not
-//!   read (nothing is said: the ground is made again);
+//!   read (nothing is said: the piece is made again);
 //! - it is written whole beside itself and renamed into place.
 //!
-//! The folder holds at most [`BYTES_MOST`]: the grounds used last stay.
+//! The folder holds at most [`BYTES_MOST`]: the pieces used last stay.
 
-use std::io::{Read as _, Write as _};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use ohl_terrain::pieces::{Circle, Key, Piece};
 use sha2::{Digest, Sha256};
 
-/// The folder's size at most: some ten lines of a hundred kilometres.
-pub const BYTES_MOST: u64 = 3_000_000_000;
+/// The folder's size at most: some two thousand kilometres of line
+/// (2026-12-17: 3 GB, some ten lines, when only whole grounds were kept; a
+/// country's line was never taken from it again).
+pub const BYTES_MOST: u64 = 10_000_000_000;
 
 /// The environment variable naming another folder, or [`OFF`].
 pub const VARIABLE: &str = "OHL_GROUND_FOLDER";
@@ -43,25 +49,20 @@ pub const VARIABLE: &str = "OHL_GROUND_FOLDER";
 pub const OFF: &str = "off";
 
 /// What a file begins with: its kind and the version of its layout.
-const MAGIC: &[u8; 8] = b"OHLGRND1";
+const MAGIC: &[u8; 8] = b"OHLGRND2";
 
 /// The version of the way from points to triangles: raised with every
 /// change of the lowest point per cell or of the triangulation
-/// (`ohl_lidar::LowestPerCell`, `ohl_terrain::Terrain::from_xyz`, its
-/// library) that may give another point or triangle.
-pub const METHOD: u32 = 1;
-
-/// The bytes hashed by one thread at a time.
-const PIECE: usize = 8 << 20;
+/// (`ohl_lidar::LowestPerCell`, [`ohl_terrain::pieces`], its library) that
+/// may give another point or triangle. 2: in pieces, the highest of the
+/// ways to join points on one circle (2026-12-17).
+pub const METHOD: u32 = 2;
 
 /// The checksum's bytes.
 const CHECK: usize = 32;
 
 /// The folder this program uses (none: none).
 static IN_USE: OnceLock<Option<PathBuf>> = OnceLock::new();
-
-/// A ground's points (x, y, z) and triangles (indices into them).
-pub type Mesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
 /// Has grounds taken from the folder and kept in it from now on: the folder
 /// `given`, else the one [`VARIABLE`] names, else `grounds` beside the
@@ -85,11 +86,14 @@ pub fn in_use() -> Option<&'static Path> {
     IN_USE.get()?.as_deref()
 }
 
-/// The fingerprint of a ground made from `points` (what tells its points
-/// from others) with cells of `cell` m and no side above `max_edge` m.
-pub fn key(points: &str, cell: f64, max_edge: f64) -> String {
+/// The name of piece `key` of a ground made from `points` (what tells the
+/// points near it from others) with cells of `cell` m and no side above
+/// `max_edge` m.
+pub fn key(points: &[u8; 32], key: Key, cell: f64, max_edge: f64) -> String {
     let mut h = Sha256::new();
-    h.update(points.as_bytes());
+    h.update(points);
+    h.update(key.0.to_le_bytes());
+    h.update(key.1.to_le_bytes());
     h.update(cell.to_bits().to_le_bytes());
     h.update(max_edge.to_bits().to_le_bytes());
     h.update(made_by().as_bytes());
@@ -114,153 +118,147 @@ fn path_of(folder: &Path, key: &str) -> PathBuf {
     folder.join(format!("{key}.ground"))
 }
 
-/// Keeps the ground of `key` in `folder`, those used longest ago gone where
-/// there is no room. What fails (a full or read-only disk) costs only the
-/// time to make it again: not said.
-pub fn keep(folder: &Path, key: &str, points: &[[f64; 3]], triangles: &[[u32; 3]]) {
-    let _ = keep_in(folder, key, points, triangles, BYTES_MOST);
+/// Keeps `piece` as `name` in `folder`, with the fingerprint `far` of the
+/// points beyond its border it was tested against. What fails (a full or
+/// read-only disk) costs only the time to make it again: not said.
+pub fn keep(folder: &Path, name: &str, piece: &Piece, far: &[u8; 32]) {
+    let _ = keep_in(folder, name, &encode(piece, far));
 }
 
-/// The hash of `bytes`: that of the hashes of its pieces, made on every
-/// core.
-fn check(bytes: &[u8]) -> [u8; CHECK] {
-    let pieces: Vec<&[u8]> = bytes.chunks(PIECE).collect();
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let per = pieces.len().div_ceil(threads).max(1);
-    let mut whole = Sha256::new();
-    std::thread::scope(|s| {
-        let handles: Vec<_> = pieces
-            .chunks(per)
-            .map(|part| s.spawn(move || part.iter().map(Sha256::digest).collect::<Vec<_>>()))
-            .collect();
-        for h in handles {
-            for d in h.join().expect("a hashing thread") {
-                whole.update(d);
-            }
-        }
-    });
-    whole.finalize().into()
-}
-
-fn encode(points: &[[f64; 3]], triangles: &[[u32; 3]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(24 + points.len() * 24 + triangles.len() * 12 + CHECK);
+fn encode(piece: &Piece, far: &[u8; 32]) -> Vec<u8> {
+    let (points, triangles, circles) = (piece.points(), piece.triangles(), piece.far());
+    let mut out =
+        Vec::with_capacity(72 + points.len() * 24 + triangles.len() * 12 + circles.len() * 24 + 32);
     out.extend(MAGIC);
-    out.extend((points.len() as u64).to_le_bytes());
-    out.extend((triangles.len() as u64).to_le_bytes());
+    for n in [points.len(), piece.own(), triangles.len(), circles.len()] {
+        out.extend((n as u64).to_le_bytes());
+    }
+    out.extend(far);
     for v in points.as_flattened() {
         out.extend(v.to_le_bytes());
     }
     for v in triangles.as_flattened() {
         out.extend(v.to_le_bytes());
     }
-    let check = check(&out);
+    for c in circles {
+        for v in [c.middle[0], c.middle[1], c.radius] {
+            out.extend(v.to_le_bytes());
+        }
+    }
+    let check = Sha256::digest(&out);
     out.extend(check);
     out
 }
 
-fn decode(bytes: &[u8]) -> Option<Mesh> {
+fn decode(bytes: &[u8], key: Key) -> Option<(Piece, [u8; 32])> {
     let (body, sum) = bytes.split_at_checked(bytes.len().checked_sub(CHECK)?)?;
     let rest = body.strip_prefix(MAGIC)?;
-    let (counts, rest) = rest.split_at_checked(16)?;
-    let count = |at: usize| {
-        let b: [u8; 8] = counts[at..at + 8].try_into().ok()?;
+    let (counts, rest) = rest.split_at_checked(32)?;
+    let count = |k: usize| {
+        let b: [u8; 8] = counts[8 * k..8 * k + 8].try_into().ok()?;
         usize::try_from(u64::from_le_bytes(b)).ok()
     };
-    let (n, m) = (count(0)?, count(8)?);
-    let (points, triangles) = rest.split_at_checked(n.checked_mul(24)?)?;
-    if triangles.len() != m.checked_mul(12)? || check(body) != sum {
+    let (n, own, m, c) = (count(0)?, count(1)?, count(2)?, count(3)?);
+    let (far, rest) = rest.split_at_checked(32)?;
+    let (points, rest) = rest.split_at_checked(n.checked_mul(24)?)?;
+    let (triangles, circles) = rest.split_at_checked(m.checked_mul(12)?)?;
+    if circles.len() != c.checked_mul(24)? || Sha256::digest(body).as_slice() != sum {
         return None;
     }
-    let (points, _) = points.as_chunks::<24>();
-    let (triangles, _) = triangles.as_chunks::<12>();
-    Some((
-        points
-            .iter()
+    let three = |b: &[u8]| -> Vec<[f64; 3]> {
+        let (all, _) = b.as_chunks::<24>();
+        all.iter()
             .map(|p| {
                 let (v, _) = p.as_chunks::<8>();
                 [0, 1, 2].map(|k| f64::from_le_bytes(v[k]))
             })
-            .collect(),
-        triangles
+            .collect()
+    };
+    let (corners, _) = triangles.as_chunks::<12>();
+    let piece = Piece::kept(
+        key,
+        three(points),
+        own,
+        corners
             .iter()
             .map(|t| {
                 let (v, _) = t.as_chunks::<4>();
                 [0, 1, 2].map(|k| u32::from_le_bytes(v[k]))
             })
             .collect(),
-    ))
+        three(circles)
+            .into_iter()
+            .map(|[x, y, radius]| Circle {
+                middle: [x, y],
+                radius,
+            })
+            .collect(),
+    )?;
+    Some((piece, far.try_into().ok()?))
 }
 
-/// The ground of `key` in `folder`; none where there is none, or it is
-/// damaged.
-pub fn take(folder: &Path, key: &str) -> Option<Mesh> {
-    let path = path_of(folder, key);
-    let mut file = std::fs::File::open(&path).ok()?;
-    let size = file
-        .metadata()
-        .ok()
-        .filter(std::fs::Metadata::is_file)?
-        .len();
-    // (Nothing larger is one of ours: not read into memory.)
-    if size > BYTES_MOST {
-        return None;
-    }
-    let mut bytes = Vec::with_capacity(usize::try_from(size).ok()?);
-    file.read_to_end(&mut bytes).ok()?;
-    let mesh = decode(&bytes)?;
+/// The piece `key` kept as `name` in `folder`, and the fingerprint of the
+/// points beyond its border it was tested against; none where there is
+/// none, or it is damaged.
+pub fn take(folder: &Path, name: &str, key: Key) -> Option<(Piece, [u8; 32])> {
+    let path = path_of(folder, name);
+    let piece = decode(&std::fs::read(&path).ok()?, key)?;
     // Used now: the last to go.
     let _ = std::fs::File::options()
         .append(true)
         .open(&path)
         .and_then(|f| f.set_modified(std::time::SystemTime::now()));
-    Some(mesh)
+    Some(piece)
 }
 
-fn keep_in(
-    folder: &Path,
-    key: &str,
-    points: &[[f64; 3]],
-    triangles: &[[u32; 3]],
-    most: u64,
-) -> std::io::Result<()> {
+fn keep_in(folder: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let size = (24 + points.len() * 24 + triangles.len() * 12 + CHECK) as u64;
-    if size > most {
-        return Ok(());
-    }
     std::fs::create_dir_all(folder)?;
-    // The others, the one used longest ago first: gone until this one fits.
-    let path = path_of(folder, key);
-    let mut held: Vec<(std::time::SystemTime, u64, PathBuf)> = std::fs::read_dir(folder)?
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "ground") && e.path() != path)
-        .filter_map(|e| {
-            let m = e.metadata().ok()?;
-            Some((m.modified().ok()?, m.len(), e.path()))
-        })
-        .collect();
-    held.sort();
-    let mut total: u64 = held.iter().map(|h| h.1).sum();
-    for (_, n, old) in held {
-        if total + size <= most {
-            break;
-        }
-        std::fs::remove_file(old)?;
-        total -= n;
-    }
+    let path = path_of(folder, name);
     let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let beside = path.with_extension(format!("{}-{n}.tmp", std::process::id()));
     std::fs::File::create(&beside)
-        .and_then(|mut f| f.write_all(&encode(points, triangles)))
+        .and_then(|mut f| f.write_all(bytes))
         .and_then(|()| std::fs::rename(&beside, &path))
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&beside);
         })
 }
 
+/// Brings `folder` within [`BYTES_MOST`]: what was used longest ago goes
+/// first.
+pub fn tidy(folder: &Path) {
+    let _ = tidy_to(folder, BYTES_MOST);
+}
+
+fn tidy_to(folder: &Path, most: u64) -> std::io::Result<()> {
+    let mut held: Vec<(std::time::SystemTime, u64, PathBuf)> = std::fs::read_dir(folder)?
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "ground"))
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            Some((m.modified().ok()?, m.len(), e.path()))
+        })
+        .collect();
+    let mut total: u64 = held.iter().map(|h| h.1).sum();
+    if total <= most {
+        return Ok(());
+    }
+    held.sort();
+    for (_, n, old) in held {
+        if total <= most {
+            break;
+        }
+        std::fs::remove_file(old)?;
+        total -= n;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ohl_terrain::pieces;
 
     fn folder(name: &str) -> PathBuf {
         crate::temp_dirs::removed_at_end(
@@ -268,90 +266,97 @@ mod tests {
         )
     }
 
-    fn mesh(n: u32) -> Mesh {
-        (
-            (0..n)
-                .map(|k| {
-                    [
-                        f64::from(k) / 3.0,
-                        -f64::from(k),
-                        1.0e6 + f64::from(k) * 0.1,
-                    ]
-                })
-                .collect(),
-            (2..n).map(|k| [0, k - 1, k]).collect(),
-        )
+    /// A piece with corners beside it and circles leaving it.
+    fn piece() -> Piece {
+        // Along a bend, as LiDAR is kept: flat triangles at its edges have
+        // circles reaching over other parts of it.
+        let mut s = 11u64;
+        let mut n = move || {
+            s = s
+                .wrapping_mul(0x5851_F42D_4C95_7F2D)
+                .wrapping_add(0x1405_7B7E_F767_814F);
+            ((s >> 33) as f64) / f64::from(1u32 << 31)
+        };
+        let points: Vec<[f64; 3]> = (0..14_000)
+            .map(|k| {
+                let s = f64::from(k) / 14_000.0 * 4.7;
+                let r = 1300.0 + 110.0 * (n() - 0.5);
+                let cm = |v: f64| (v * 100.0).round() / 100.0;
+                [
+                    cm(2_600_000.0 + r * s.cos()),
+                    cm(1_200_000.0 + r * s.sin()),
+                    cm(500.0 + 20.0 * n()),
+                ]
+            })
+            .collect();
+        let all = pieces::of_points(&points, 50.0).unwrap();
+        let p = all
+            .iter()
+            .find(|p| p.own() < p.points().len() && !p.far().is_empty())
+            .unwrap();
+        Piece::clone(p)
     }
 
     /// Read back bit for bit; a file with any byte changed, cut off at any
     /// place or with anything after its end is not read at all.
     #[test]
-    fn damaged_grounds_are_not_read() {
-        for n in [0, 3, 5] {
-            let (points, triangles) = mesh(n);
-            let bytes = encode(&points, &triangles);
-            assert_eq!(decode(&bytes), Some((points, triangles)));
-            for at in 0..bytes.len() {
-                assert_eq!(decode(&bytes[..at]), None, "cut off at {at}");
-                let mut other = bytes.clone();
-                other[at] ^= 4;
-                assert_eq!(decode(&other), None, "byte {at}");
-            }
-            let mut longer = bytes.clone();
-            longer.push(0);
-            assert_eq!(decode(&longer), None);
+    fn damaged_pieces_are_not_read() {
+        let p = piece();
+        let bytes = encode(&p, &[7; 32]);
+        let (read, far) = decode(&bytes, p.key).unwrap();
+        assert_eq!((&read, read.far(), far), (&p, p.far(), [7; 32]));
+        for at in 0..bytes.len() {
+            assert!(decode(&bytes[..at], p.key).is_none(), "cut off at {at}");
+            let mut other = bytes.clone();
+            other[at] ^= 4;
+            assert!(decode(&other, p.key).is_none(), "byte {at}");
         }
-        assert_eq!(decode(&[]), None);
+        let mut longer = bytes.clone();
+        longer.push(0);
+        assert!(decode(&longer, p.key).is_none() && decode(&[], p.key).is_none());
     }
 
-    /// Found by its key only; the folder stays within its size, the ground
-    /// used longest ago gone first; one larger than the folder is not kept.
+    /// Found by its name only; the folder is brought within its size, the
+    /// piece used longest ago gone first.
     #[test]
-    fn the_folder_stays_within_its_size() {
+    fn the_folder_is_brought_within_its_size() {
         let dir = folder("size");
-        assert_eq!(take(&dir, "a"), None, "no folder yet");
-        let (p, t) = mesh(10);
-        let one = encode(&p, &t).len() as u64;
-        let age = |key: &str, seconds: u64| {
+        let p = piece();
+        let there = |name: &str| take(&dir, name, p.key).is_some();
+        assert!(!there("a"), "no folder yet");
+        tidy(&dir);
+        let age = |name: &str, seconds: u64| {
+            let then = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
             std::fs::File::options()
                 .append(true)
-                .open(path_of(&dir, key))
-                .and_then(|f| {
-                    f.set_modified(
-                        std::time::SystemTime::now() - std::time::Duration::from_secs(seconds),
-                    )
-                })
+                .open(path_of(&dir, name))
+                .and_then(|f| f.set_modified(then))
                 .unwrap();
         };
-        for (key, old) in [("a", 300), ("b", 200), ("c", 100)] {
-            keep_in(&dir, key, &p, &t, 3 * one).unwrap();
-            age(key, old);
+        for (name, old) in [("a", 300), ("b", 200), ("c", 100), ("d", 50)] {
+            keep(&dir, name, &p, &[0; 32]);
+            age(name, old);
         }
+        let one = encode(&p, &[0; 32]).len() as u64;
+        tidy_to(&dir, 4 * one).unwrap();
         // Used again: no longer the oldest.
-        assert_eq!(take(&dir, "a"), Some((p.clone(), t.clone())));
-        keep_in(&dir, "d", &p, &t, 3 * one).unwrap();
-        assert_eq!(take(&dir, "b"), None, "used longest ago");
-        for key in ["a", "c", "d"] {
-            assert!(take(&dir, key).is_some(), "{key}");
-        }
-        keep_in(&dir, "e", &p, &t, one - 1).unwrap();
-        assert_eq!(take(&dir, "e"), None, "larger than the folder");
-        assert_eq!(
-            std::fs::read_dir(&dir).unwrap().count(),
-            3,
-            "nothing left beside them"
-        );
+        assert!(there("a"));
+        tidy_to(&dir, 3 * one).unwrap();
+        assert!(there("a") && !there("b") && there("c") && there("d"));
+        let left = std::fs::read_dir(&dir).unwrap().count();
+        assert_eq!(left, 3, "nothing left beside them");
     }
 
-    /// Another cell, side or points: another ground.
+    /// Another place, cell, side or points: another piece.
     #[test]
-    fn the_key_tells_grounds_apart() {
-        let k = key("ab", 1.0, 50.0);
-        assert_eq!(k, key("ab", 1.0, 50.0));
+    fn the_name_tells_pieces_apart() {
+        let k = key(&[1; 32], (2, 3), 1.0, 50.0);
+        assert_eq!(k, key(&[1; 32], (2, 3), 1.0, 50.0));
         for other in [
-            key("ac", 1.0, 50.0),
-            key("ab", 2.0, 50.0),
-            key("ab", 1.0, 51.0),
+            key(&[2; 32], (2, 3), 1.0, 50.0),
+            key(&[1; 32], (3, 2), 1.0, 50.0),
+            key(&[1; 32], (2, 3), 2.0, 50.0),
+            key(&[1; 32], (2, 3), 1.0, 51.0),
         ] {
             assert_ne!(k, other);
         }

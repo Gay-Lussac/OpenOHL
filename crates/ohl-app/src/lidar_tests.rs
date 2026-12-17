@@ -423,76 +423,82 @@ fn every_point_streamed_into_the_3d_view_is_clickable() {
     assert_eq!(picked, Selection::None);
 }
 
-/// The ground of a cloud's points taken from the folder of grounds made
-/// before: the same points and triangles to the last bit, without reading
-/// a point; a damaged file is not taken; a point raised: made again.
+/// The ground of a cloud's points taken from the folder of pieces made
+/// before: the same points and triangles to the last bit, and those of the
+/// ground made at once; a damaged piece made again; a point raised: the
+/// pieces near it made again, no other.
 #[test]
 fn a_ground_made_before_is_taken_to_the_last_bit() {
     let (file, _) = project_with_cloud("lidar-kept-ground", 30);
     let spec = file.display().to_string();
     let line = load(&file).line.clone();
-    let folder: &'static std::path::Path =
-        Box::leak(file.parent().unwrap().join("grounds").into_boxed_path());
-    let made = |kept: Option<&'static std::path::Path>| {
+    let folder = file.parent().unwrap().join("grounds");
+    let corridor = ohl_lidar::Corridor::along_spans(&line, 60.0);
+    // The ground, its pieces made and its pieces taken.
+    let made = |kept: Option<&std::path::Path>| {
         let source = ohl_pointcloud::open_source(&spec).unwrap();
-        let corridor = ohl_lidar::Corridor::along_spans(&line, 60.0);
-        let mut said = Vec::new();
-        let g = crate::lidar_edit::ground_of(source.as_ref(), &[2], &corridor, kept, &mut |m| {
-            said.push(m)
-        })
-        .unwrap()
-        .unwrap();
-        (g, said.concat().contains("as made at an earlier opening"))
+        let maker =
+            ohl_io::ground_pieces::Maker::new(source.as_ref(), &corridor, &[2], (1.0, 50.0), kept)
+                .unwrap()
+                .unwrap();
+        let g = maker.ground(&|| true).unwrap().unwrap();
+        (g, maker.counts())
     };
-    let files = || {
-        std::fs::read_dir(folder).map_or_else(
-            |_| Vec::new(),
-            |d| {
-                d.map(|e| e.unwrap().path())
-                    .filter(|p| p.extension().is_some_and(|x| x == "ground"))
-                    .collect()
-            },
-        )
+    let files = || -> Vec<_> {
+        std::fs::read_dir(&folder)
+            .map(|d| d.map(|e| e.unwrap().path()).collect())
+            .unwrap_or_default()
     };
-    let wait = |n: usize| {
-        let t = std::time::Instant::now();
-        while files().len() < n {
-            assert!(t.elapsed().as_secs() < 60, "not kept");
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        files()
-    };
-    let (plain, _) = made(None);
+    let (plain, counts) = made(None);
+    let all = plain.pieces().len();
+    assert!(all > 1 && counts == (all, 0), "{counts:?}");
     assert!(files().is_empty(), "no folder given: nothing kept");
-    let (first, before) = made(Some(folder));
-    assert!(!before);
-    let one = wait(1).remove(0);
+    let mut cells = ohl_lidar::LowestPerCell::new(Some(1.0));
+    ohl_pointcloud::open_source(&spec)
+        .unwrap()
+        .visit(
+            Some(&corridor),
+            Some(&[2]),
+            &Default::default(),
+            &mut |x, y, z, _| cells.add(x, y, z),
+        )
+        .unwrap();
     let same = |g: &ohl_terrain::Terrain| {
         assert_eq!(g.points(), plain.points());
         assert_eq!(g.triangles(), plain.triangles());
     };
+    same(&cells.terrain(Some(50.0)).unwrap());
+    let (first, counts) = made(Some(&folder));
+    assert_eq!(counts, (all, 0));
+    assert_eq!(files().len(), all);
     same(&first);
-    let (again, before) = made(Some(folder));
-    assert!(before, "taken");
+    let (again, counts) = made(Some(&folder));
+    assert_eq!(counts, (0, all), "taken");
     same(&again);
-    // Damaged: made again.
-    let mut bytes = std::fs::read(&one).unwrap();
+    // One damaged: made again.
+    let one = &files()[0];
+    let mut bytes = std::fs::read(one).unwrap();
     let at = bytes.len() / 2;
     bytes[at] ^= 1;
-    std::fs::write(&one, bytes).unwrap();
-    let (again, before) = made(Some(folder));
-    assert!(!before, "damaged");
+    std::fs::write(one, bytes).unwrap();
+    let (again, counts) = made(Some(&folder));
+    assert_eq!(counts, (1, all - 1), "damaged");
     same(&again);
-    // A ground point raised: another ground.
+    // A ground point lowered: its own piece made again, and those beside it
+    // that reach it.
     let store = ohl_pointcloud::Store::open(&file).unwrap();
     let cloud = store.cloud(None).unwrap();
-    let p = plain.points()[plain.points().len() / 2];
+    let p = *plain
+        .points()
+        .iter()
+        .max_by(|a, b| a[0].total_cmp(&b[0]))
+        .unwrap();
     let (from, i) = store
         .find_point(&cloud.name, p, Some(2), 0.01)
         .unwrap()
         .unwrap();
     let mut to = from;
-    to.xyz[2] += 1000;
+    to.xyz[2] -= 1000;
     drop(store);
     ohl_pointcloud::Store::open(&file)
         .unwrap()
@@ -506,8 +512,27 @@ fn a_ground_made_before_is_taken_to_the_last_bit() {
             }],
         )
         .unwrap();
-    let (raised, before) = made(Some(folder));
-    assert!(!before && raised.points() != plain.points());
+    let (lower, (new, taken)) = made(Some(&folder));
+    // (A cloud of 30 m by 30 m: every piece whose border reaches it is
+    // made again.)
+    let reaching = plain
+        .pieces()
+        .iter()
+        .filter(|a| {
+            let (lo, hi) = ohl_terrain::pieces::reach(a.key, 50.0);
+            (0..2).all(|k| p[k] >= lo[k] && p[k] <= hi[k])
+        })
+        .count();
+    assert!(
+        new >= reaching.max(1) && new + taken == all,
+        "{new} {taken} {reaching}"
+    );
+    assert_ne!(lower.points(), plain.points());
+    for (a, b) in lower.pieces().iter().zip(plain.pieces()) {
+        let (lo, hi) = ohl_terrain::pieces::reach(a.key, 50.0 + 64.0 / 1.2);
+        let near = (0..2).all(|k| p[k] >= lo[k] && p[k] <= hi[k]);
+        assert!(near || a == b, "{:?}: far from the point, the same", a.key);
+    }
 }
 
 /// The way from points to the ground, as [`ohl_io::ground_file::METHOD`]
@@ -536,7 +561,7 @@ fn the_ground_of_fixed_points_is_that_of_its_method() {
     }
     assert_eq!(
         (ohl_io::ground_file::METHOD, h.hex().as_str()),
-        (1, "6f47e3e6357747afb009fa3b22c96693"),
+        (2, "787010745cf4e81c5d525c2ef6413609"),
         "{} points, {} triangles",
         g.num_points(),
         g.num_triangles()

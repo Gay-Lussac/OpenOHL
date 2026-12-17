@@ -24,6 +24,7 @@ pub mod formats;
 pub mod geopackage;
 pub mod gis;
 pub mod ground_file;
+pub mod ground_pieces;
 pub mod ifc;
 pub mod import_into;
 pub mod landxml;

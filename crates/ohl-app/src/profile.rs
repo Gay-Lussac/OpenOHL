@@ -355,7 +355,11 @@ impl Along {
     fn of(centre: &[[f64; 3]], depth: f64, g: &ohl_terrain::Terrain) -> Self {
         let mut survey = Vec::new();
         if let Some(c) = Corridor::of(centre, depth) {
-            let near: Vec<[f64; 3]> = on_every_core(g.points(), |p| c.may_hold(p).then_some(*p));
+            let near: Vec<[f64; 3]> = g
+                .point_parts()
+                .into_iter()
+                .flat_map(|part| on_every_core(part, |p| c.may_hold(p).then_some(*p)))
+                .collect();
             let stride = near.len().div_ceil(MAX_SURVEY).max(1);
             let near: Vec<[f64; 3]> = near.into_iter().step_by(stride).collect();
             survey = on_every_core(&near, |p| c.holds(*p));
@@ -1150,7 +1154,7 @@ impl ProfileView {
                     })
                     .collect()
             };
-            if !missing.is_empty() && g.points().len() <= SMALL_GROUND {
+            if !missing.is_empty() && g.num_points() <= SMALL_GROUND {
                 for m in make(missing) {
                     self.grounds.retain(|g| g.0 != m.0);
                     self.grounds.push(m);

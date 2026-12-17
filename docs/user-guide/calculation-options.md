@@ -195,16 +195,17 @@ of the time of opening it. The ground made is kept on this computer, and the
 next opening takes it instead of making it again. Nothing has to be set.
 
 - **Where:** a folder `grounds` beside `jumper-cuts.bin` (above), one file
-  for each ground. It may be deleted at any time: that costs only the time
-  to make the ground again.
-- **Never another ground:** a file is found by the stored points themselves
-  (a fingerprint of their data in the corridor), the corridor, the cell, the
+  for each piece of 1 024 m of the ground
+  ([The ground in pieces](../theory/terrain.md#the-ground-in-pieces)). It may
+  be deleted at any time: that costs only the time to make the ground again.
+- **Never another ground:** a piece is found by the stored points themselves
+  (a fingerprint of their data near the piece), the corridor, the cell, the
   longest side and the version of OpenOHL. A point changed, withheld or
-  added, or a span moved: the ground is made again. A file damaged or cut
-  off is noticed by its checksum and made again. The ground taken is the
-  one made, to the last digit (tested).
+  added, or a span moved: the pieces near it are made again, the others are
+  taken. A file damaged or cut off is noticed by its checksum and made again.
+  The ground taken is the one made, to the last digit (tested).
 - **Size:** 24 bytes per point of the ground and 12 per triangle (about
-  450 MB for the line above), at most 3 GB in all; beyond, the ones not
+  450 MB for the line above), at most 10 GB in all; beyond, the pieces not
   used for longest go.
 - **Another folder, or none:** the environment variable
   `OHL_GROUND_FOLDER`; `off` keeps none.

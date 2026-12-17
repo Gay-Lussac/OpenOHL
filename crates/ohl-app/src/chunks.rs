@@ -691,7 +691,7 @@ impl ChunkIndex {
             Content::Triangles(tris) if level == 0 => {
                 if let Some(m) = &self.mesh {
                     for &k in tris.iter() {
-                        let [a, b, c] = m.triangles()[k as usize].map(|i| m.points()[i as usize]);
+                        let [a, b, c] = m.corners(k as usize);
                         s.triangle([a, b, c], [scene::ground_color(a, b, c); 3]);
                     }
                 }
@@ -727,36 +727,29 @@ impl GroundTiles {
     pub fn of(ground: Arc<ohl_terrain::Terrain>) -> Self {
         type Tiles = HashMap<Tile, (Vec<u32>, Option<Bounds>)>;
         let grid = Grid::default();
-        let (points, triangles) = (ground.points(), ground.triangles());
+        // Each thread some parts of the ground, or a share of its one part.
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
-        let per = triangles.len().div_ceil(threads).max(10_000);
-        let parts: Vec<Tiles> = std::thread::scope(|s| {
-            let handles: Vec<_> = triangles
-                .chunks(per)
-                .enumerate()
-                .map(|(n, part)| {
-                    let grid = &grid;
-                    s.spawn(move || {
-                        let mut by = Tiles::new();
-                        for (k, t) in part.iter().enumerate() {
-                            let [a, b, c] = t.map(|i| points[i as usize]);
-                            let centre = [0, 1, 2].map(|i| (a[i] + b[i] + c[i]) / 3.0);
-                            let tile = grid.tile_at(0, [centre[0], centre[1]]);
-                            let (list, bb) = by.entry(tile).or_default();
-                            list.push((n * per + k) as u32);
-                            for p in [a, b, c] {
-                                grow(bb, p);
-                            }
-                        }
-                        by
-                    })
-                })
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| h.join().expect("a thread of the ground's tiles"))
-                .collect()
+        let per = ground.num_triangles().div_ceil(threads).max(10_000);
+        let mut shares: Vec<(usize, usize, usize)> = Vec::new();
+        for i in 0..ground.num_parts() {
+            let n = ground.part_triangles(i).1.len();
+            shares.extend((0..n).step_by(per).map(|from| (i, from, per.min(n - from))));
+        }
+        let parts = ohl_terrain::pieces::on_every_core(&shares, |&(i, from, n)| {
+            let mut by = Tiles::new();
+            let (first, corners) = ground.part_triangles(i);
+            for (k, [a, b, c]) in corners.enumerate().skip(from).take(n) {
+                let centre = [0, 1, 2].map(|i| (a[i] + b[i] + c[i]) / 3.0);
+                let tile = grid.tile_at(0, [centre[0], centre[1]]);
+                let (list, bb) = by.entry(tile).or_default();
+                list.push((first + k) as u32);
+                for p in [a, b, c] {
+                    grow(bb, p);
+                }
+            }
+            Ok::<_, std::convert::Infallible>(by)
         });
+        let Ok(parts) = parts;
         let mut all = Tiles::new();
         for (key, (list, b)) in parts.into_iter().flatten() {
             let (held, bb) = all.entry(key).or_default();

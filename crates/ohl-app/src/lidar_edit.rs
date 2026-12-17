@@ -1013,41 +1013,41 @@ pub fn lidar_ground(
 
 /// The ground from the points of `classes` of `source` inside `corridor`:
 /// the lowest point per cell, triangulated
-/// ([`crate::surfaces::LidarBuild`]); none with fewer than three cells. One
-/// an earlier run made from the same points is taken from the folder `kept`
-/// ([`ohl_io::ground_file`]), the same to the last bit; one made now is
-/// kept there, beside the rest of the work.
+/// ([`crate::surfaces::LidarBuild`]); none with fewer than three cells. Of
+/// a stored cloud it is made piece by piece on every core
+/// ([`ohl_io::ground_pieces`]), those an earlier run made from the same
+/// points taken from the folder `kept`, the same to the last bit; those
+/// made now are kept there.
 ///
-/// Cost: reading the classes in the corridor (~0.5 s per 10⁷ points) and
-/// triangulating (~1 s per 10⁶ cells); taken from the folder, reading the
-/// points' blocks without decoding them and some 40 bytes per cell. Exit
-/// clause: 10 minutes.
+/// Cost: some 4 s per 10⁷ cells and 10⁸ points on ten cores, and less than
+/// half of it from the folder. Exit clause: 10 minutes.
 pub fn ground_of(
     source: &dyn ohl_pointcloud::PointSource,
     classes: &[u8],
     corridor: &ohl_lidar::Corridor,
-    kept: Option<&'static std::path::Path>,
+    kept: Option<&std::path::Path>,
     step: &mut dyn FnMut(String),
 ) -> Result<Option<std::sync::Arc<Terrain>>, String> {
+    const MOST: std::time::Duration = std::time::Duration::from_secs(600);
     let build = crate::surfaces::LidarBuild::default();
-    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
     let t = std::time::Instant::now();
-    let place = kept.and_then(|folder| {
-        let points = source.digest(Some(corridor), Some(classes), &budget)?;
-        let key = ohl_io::ground_file::key(&points, build.cell, build.max_edge);
-        Some((folder, key))
-    });
-    if let Some((folder, key)) = &place
-        && let Some((points, triangles)) = ohl_io::ground_file::take(folder, key)
-        && let Ok(g) = Terrain::from_mesh(points, triangles)
-    {
-        step(format!(
-            "ground: {} triangles from LiDAR, as made at an earlier opening, read in {:.1?}",
-            g.num_triangles(),
-            t.elapsed()
-        ));
-        return Ok(Some(std::sync::Arc::new(g)));
+    let by = (build.cell, build.max_edge);
+    if let Some(maker) = ohl_io::ground_pieces::Maker::new(source, corridor, classes, by, kept)? {
+        let ground = maker
+            .ground(&|| t.elapsed() < MOST)
+            .map_err(|e| e.to_string())?;
+        if let Some(g) = &ground {
+            let (made, taken) = maker.counts();
+            step(format!(
+                "ground: {} triangles from LiDAR in {:.1?}: {made} pieces made, {taken} as made \
+                 at an earlier opening",
+                g.num_triangles(),
+                t.elapsed()
+            ));
+        }
+        return Ok(ground.map(std::sync::Arc::new));
     }
+    let budget = ohl_core::budget::Budget::new().time_limit(MOST);
     let mut ground = ohl_lidar::LowestPerCell::new(Some(build.cell));
     let stats = source.visit(Some(corridor), Some(classes), &budget, &mut |x, y, z, _| {
         ground.add(x, y, z);
@@ -1059,7 +1059,6 @@ pub fn ground_of(
     let t = std::time::Instant::now();
     let g = ground
         .terrain(Some(build.max_edge))
-        .map(std::sync::Arc::new)
         .map_err(|e| e.to_string())?;
     step(format!(
         "ground: {} points read in {read:.1?}, {} cells, {} triangles in {:.1?}",
@@ -1068,13 +1067,7 @@ pub fn ground_of(
         g.num_triangles(),
         t.elapsed()
     ));
-    if let Some((folder, key)) = place {
-        let g = g.clone();
-        std::thread::spawn(move || {
-            ohl_io::ground_file::keep(folder, &key, g.points(), g.triangles());
-        });
-    }
-    Ok(Some(g))
+    Ok(Some(std::sync::Arc::new(g)))
 }
 
 /// The LiDAR points a box or lasso selected in a view (`picked`: at most

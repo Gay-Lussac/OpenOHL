@@ -430,7 +430,7 @@ impl Ground {
         match model.ground.as_deref() {
             None => Self::Alignment,
             Some(g) if model.ground_from_lidar && model.ground_source.is_empty() => {
-                Self::Lidar(g.points().len())
+                Self::Lidar(g.num_points())
             }
             Some(_) => Self::Surface(surface_name(&model.ground_source)),
         }
@@ -1222,7 +1222,7 @@ pub fn compute_on(
         beside: Vec::new(),
         axes: Vec::new(),
         ground: match wide {
-            Some((g, _)) => Ground::Lidar(g.points().len()),
+            Some((g, _)) => Ground::Lidar(g.num_points()),
             None => Ground::of(model),
         },
         gaps: 0,

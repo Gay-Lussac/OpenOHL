@@ -807,6 +807,22 @@ impl Terrain {
         p.corners(k)
     }
 
+    /// How many parts the triangles are in ([`Terrain::part_triangles`]).
+    pub fn num_parts(&self) -> usize {
+        self.len()
+    }
+
+    /// The triangles of part `i`: the number of the first, then each
+    /// triangle's corners.
+    pub fn part_triangles(
+        &self,
+        i: usize,
+    ) -> (usize, impl ExactSizeIterator<Item = [[f64; 3]; 3]> + '_) {
+        let p = self.part(i);
+        let n = p.triangles.len() as u32;
+        (self.first[i], (0..n).map(move |k| p.corners(k)))
+    }
+
     /// Calls `visit` with the corners of every triangle, in order.
     pub fn each_triangle(&self, mut visit: impl FnMut(usize, [[f64; 3]; 3])) {
         for i in 0..self.len() {
@@ -823,6 +839,19 @@ impl Terrain {
             Parts::One(p) => vec![&p.points],
             Parts::Pieces(p) => p.iter().map(|p| &p.points()[..p.own()]).collect(),
         }
+    }
+
+    /// Point `k` (into [`Terrain::points`], but for the corners a piece
+    /// missing beside leaves there).
+    pub fn point(&self, k: usize) -> Option<[f64; 3]> {
+        let mut k = k;
+        for p in self.point_parts() {
+            match p.get(k) {
+                Some(p) => return Some(*p),
+                None => k -= p.len(),
+            }
+        }
+        None
     }
 
     /// Ground height at (x, y), m; `None` where there is no ground (outside

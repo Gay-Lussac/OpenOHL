@@ -194,12 +194,11 @@ pub fn isoclearance(
     // and so is every point of its cells.
     let diag = coarse * std::f64::consts::SQRT_2;
     let mut slope = 0.0f64;
-    for t in ground.triangles() {
-        let [a, b, c] = t.map(|v| ground.points()[v as usize]);
+    ground.each_triangle(|_, [a, b, c]| {
         if let Some(m) = triangle_slope(a, b, c) {
             slope = slope.max(m);
         }
-    }
+    });
     // A TIN's near-vertical triangles (artefacts, cliffs) would make the
     // reach huge: slopes above MAX_SLOPE are taken as MAX_SLOPE.
     let slope = slope.min(MAX_SLOPE);

@@ -2482,11 +2482,9 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
     match layer {
         Layer::Ground => {
             if let Some(g) = &model.ground {
-                let (pts, tris) = g.mesh();
-                for t in tris {
-                    let [a, b, c] = t.map(|i| pts[i]);
+                g.each_triangle(|_, [a, b, c]| {
                     s.triangle([a, b, c], [ground_color(a, b, c); 3]);
-                }
+                });
             }
         }
         Layer::Surfaces => {

@@ -4565,54 +4565,65 @@ A country network of 154 routes, 12 321 structures and 31 817 sections,
 opened in OHL-Design with one route worked on; the 3D
 view 3 000 × 1 900 pixels ([decision log](decisions.md#2026-12-17-built-a-countrys-network-on-the-screen)).
 A frame of 16 ms is 60 pictures a second. The machine was busy with other
-work (load average 17–50 before, 134–150 after, on 10 cores), so the times
-after are longer than on a quiet one.
+work in every run; the load average (10 cores) stands beside the numbers.
 
-| One frame, ms (median) | Before | After |
+| One frame, ms (median) | One route, before (load 17–50) | One route, after (load 134–150) | Every route, before (load 40–130) | Every route, after (load 25) |
+|---|---|---|---|---|
+| 3D: turning, the whole country in view | 42–51 | 15–17 | 151 | 5.7 |
+| 3D: turning, 30 km / 3 km in view | 42–51 | 15–17 | 87 / 152 | 4.8 / 4.3 |
+| 3D: the mouse moving over the view | 59–82 | 3.6–4.3 | 180–228 | 3.9–4.5 |
+| 3D: nothing moves | 38–49 | 3.5–4.7 | | 3.5 |
+| 3D: turning, a structure / a span selected | 58 / 92 | 17 / 16 | | 4.5 / 4.6 |
+| Plan: the whole country, panning | 161 | 13 (load 28) | 1 008 | 21 |
+| Plan: 100 km / 30 km wide, panning | 123 / 108 | 7.9 / 5.8 | 706 / – | 8.4 / 5.1 |
+| Plan: 3 km / 400 m wide, panning | 111 / 105 | 4.0 / 3.9 | 137 / 128 | 5.1 / 4.5 |
+| Versions › Working on…: a route ticked | 76 | 5.4 | | 4.6 |
+| **Once** | | | | |
+| Apply, one route | 82 s | 4.7 s | | 0.9 s |
+| Apply, every route | 79 s | 1.7 s | 48–166 s | 0.4 s |
+| Memory, MB | 4 700 | 4 200 | 5 800 | 4 200–5 100 |
+
+An edit with one route worked on (one case; loads 17–50 before, 18–41 after):
+
+| | Before | After |
 |---|---|---|
-| 3D: turning, flying, zooming | 42–51 | 15–17 |
-| 3D: the mouse moving over the view | 59–82 | 3.6–4.3 |
-| 3D: nothing moves | 38–49 | 3.5–4.7 |
-| 3D: turning, a structure / a span selected | 58 / 92 | 17 / 16 |
-| Plan: the whole country, panning | 161 | 33 |
-| Plan: 100 km / 30 km wide, panning | 123 / 108 | 7.9 / 5.8 |
-| Plan: 3 km / 400 m wide, panning | 111 / 105 | 4.0 / 3.9 |
-| Versions › Working on…: a route ticked | 76 | 5.4 |
-| **Once** | | |
-| Apply, one route | 82 s | 4.7 s |
-| Apply, every route | 79 s | 1.7 s |
-| Clearance run, one route, one rule | 49 s | 21 s |
-| Memory, MB | 4 700 | 4 200 |
+| A step of dragging a structure, with its picture | 0.44–0.8 s and a picture of 2.9–3.5 s | 0.24 s |
+| A structure moved, a tension changed, undone, with the picture | 3.1–3.6 s and more | 1.4–1.5 s |
+| The first commit / the next | | 4.9 s / 0.7 s |
+| Clearance run, one route, one rule | 49 s | 5.6 s |
 
-With every route worked on, before: 3D turning 87–152 ms, the plan 1 008 ms
-with the whole country; after: not measured yet.
+Not reached: a drag step under 0.2 s; a single frame of 0.4–0.6 s when the mouse
+first moves over the 3D view with every route worked on (what can be clicked is
+collected then); the plan of the whole country with every route at 16 ms.
 
 **What still costs time, and what is proposed.** (Not built.)
 
 | Where | Time | What takes it | Proposed |
 |---|---|---|---|
-| Plan, the whole country in view, moving | 33 ms (aim 16) | Drawing 50 900 shapes of 880 000 corner points: cutting them into triangles 9 ms, sending them to the graphics card most of the 15 ms not measured on their own. They are some 38 000 pieces of wire (`PlanNet::paint`) and the 12 300 structures' marks (`plan.rs::paint_structures`), each drawn though dozens share a pixel. | The pieces of wire as one mesh, one mark for the structures of one colour within 2 pixels. Expected 12 to 16 ms. |
+| Plan, the whole country in view, moving, every route worked on | 21 ms (aim 16) | The wires as one mesh and one mark for the structures of one colour within 2 pixels (built: 25 200 shapes instead of 50 900) save 3 ms of cutting into triangles and cost 2 ms of finding them, anew in each frame. | What is drawn kept in plan coordinates for a zoom and moved with the view. Expected under 10 ms. |
 | The same, single frames | 60–80 ms | The structures' names (`plan.rs::paint_labels`): places sought for every structure in each frame (4 ms), and where others come into view their texts laid out anew. | The places kept in plan coordinates for each zoom and moved with the view; at most 200 new texts a frame. Expected under 5 ms. |
-| A step of dragging a structure, the step itself | 0.4–0.6 s at load 250 (aim 0.2 s with its picture) | The jumpers at the structure, given by their sag, cut anew at each step (`JumperMemo::solve`, `cut_length`: three quarters of it), since their ends moved. | While dragging, the jumpers' lengths kept from the last rest and only their shapes solved; cut again when the drag rests, the result after it the same. Changes what is drawn during the drag only; it touches the core's jumper code (`ohl-line`). |
-| The first picture after a drag step | 2.3–2.5 s at load 250 | The alignments as the views take them, worked out from the whole line three times (`alignment_views_searched`: half of it), by the measuring tools, by the 3D view and by the alignment layer. | Built: kept by the line's version. To be measured again. |
-| A structure moved, a tension changed, an undo: the step itself | 4.3–5.5 s at load 250 | The change of the session 0.02 s; solving 1.4 s, again mostly jumpers cut anew; the rest the line's lookups and part of the routes worked on made anew for the new version (`WorkedPart`, `Model::scope`, `routes_of`, `indexed`). | The part of the routes kept over an edit that adds and removes nothing. |
-| Its first picture | 14–16 s at load 250 | The count of changes not committed (`Session::status_counts`) 4 of 10 parts; the wires' colours with the phases' directions (`Styles::made`, `electrical::directions`) 2; the alignments 2; the profile (`ProfileView::build`) 1 to 2. | Built: the count compares hashes, the directions are worked out only where drawn, the alignments kept. Left: the colours only for the sections touched, and the profile only for the routes touched. |
-| The ground of LiDAR points arriving after the opening | one frame of 2 s | The profile of the whole line drawn anew with its ground (`Whole::build`, `ground_profile`) and the points beside it (`profile.rs::corridor`). | The profile made in the background, the old one drawn meanwhile. |
+| A step of dragging a structure, the step itself | 0.13 s, 0.24 s with its picture (aim 0.2 s) | The jumpers at the structure, given by their sag, cut anew at each step (`JumperMemo::solve`, `cut_length`: three quarters of it), since their ends moved. | While dragging, the jumpers' lengths kept from the last rest and only their shapes solved; cut again when the drag rests, the result after it the same. Changes what is drawn during the drag only; it touches the core's jumper code (`ohl-line`). |
+| A structure moved, a tension changed, an undo: the step itself | 0.9 s | The change of the session 0.02 s; solving 1.4 s, again mostly jumpers cut anew; the rest the line's lookups and part of the routes worked on made anew for the new version (`WorkedPart`, `Model::scope`, `routes_of`, `indexed`). | The part of the routes kept over an edit that adds and removes nothing. |
+| Its first picture | 0.5 s | The count of changes not committed (`Session::status_counts`) 4 of 10 parts; the wires' colours with the phases' directions (`Styles::made`, `electrical::directions`) 2; the alignments 2; the profile (`ProfileView::build`) 1 to 2. | Built: the count compares hashes, the directions are worked out only where drawn, the alignments kept. Left: the colours only for the sections touched, and the profile only for the routes touched. |
 
 ### A line of 175 million LiDAR points (2026-12-17)
 
 292 structures, no terrain surface: its ground is made from the points ([Ground from LiDAR](../user-guide/terrain.md#the-ground-made-after-the-opening)).
 Seconds from the start of the opening:
 
-| | Before (load 190–230) | After, the first time (load 18) | After, again |
-|---|---|---|---|
-| The line, its first case and the points read | 94–109 | 3.0 | 1.7 |
-| The first picture | 115–137 | 4.1 | 3.0 |
-| The ground there (9.3 million points, 18.5 million triangles) | 94–109 | 27 | 7.0 |
-| Memory, MB | 2 600–3 000 | 2 030 | 1 920 |
+| | Before (load 190–230) | The ground made whole (load 25–36) | In pieces, the first time (load 8) | In pieces, again (load 11) |
+|---|---|---|---|---|
+| The line, its first case and the points read | 94–109 | 2.4 | 2.5 | 1.4 |
+| The first picture | 115–137 | 3.3 | 3.3 | 2.1 |
+| The ground there (9.3 million points, 18.5 million triangles) | 94–109 | 18 | 11.1 | 3.2 |
+| The slowest frame while it is made and arrives, ms | | 1 160 | 51 | 50 |
+| Memory, MB | 2 600–3 000 | 2 390 | 3 000 | 2 050 |
 
-The load differs much between the columns: of the opening before, the
-processor time was 29 s. The ground kept on this computer takes 445 MB.
+The loads differ between the columns: of the opening before, the processor
+time was 29 s. The slowest frame was the profile drawn anew with its ground:
+that is made in the background now. The pieces kept on this computer
+take 425 MB in 110 files. The ground made of the 9.3 million points alone, in
+memory: 6.3 s at load 40.
 
 ```bash
 OHL_BENCH_FILE=/path/to/copy.ohl OHL_GROUND_FOLDER=/path/to/empty/folder \

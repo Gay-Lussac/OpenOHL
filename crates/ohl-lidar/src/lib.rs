@@ -568,6 +568,11 @@ impl LowestPerCell {
         &self.points
     }
 
+    /// The points kept.
+    pub fn into_points(self) -> Vec<[f64; 3]> {
+        self.points
+    }
+
     /// Their Delaunay TIN, without triangle sides longer than `max_edge`
     /// (no ground invented across gaps).
     pub fn terrain(&self, max_edge: Option<f64>) -> Result<Terrain, TerrainError> {

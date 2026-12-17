@@ -74,6 +74,7 @@ pub mod edit;
 pub mod octree;
 pub mod overlap;
 pub mod select;
+pub mod squares;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -216,16 +217,15 @@ pub trait PointSource {
         })
     }
 
-    /// What tells the points [`PointSource::visit`] hands over for `area`
-    /// and `classes` from any others, as text, when found without reading
-    /// the points themselves ([`Store::digest`]: a stored cloud).
-    fn digest(
+    /// The points inside `area` of `classes` by square, to be read a few
+    /// squares at a time on several threads; none where the source has no
+    /// squares (a COPC file, tiles).
+    fn by_square(
         &self,
-        _area: Option<&Corridor>,
-        _classes: Option<&[u8]>,
-        _budget: &Budget,
-    ) -> Option<String> {
-        None
+        _area: &Corridor,
+        _classes: &[u8],
+    ) -> Result<Option<Box<dyn squares::BySquare>>, String> {
+        Ok(None)
     }
 
     /// Number of points, when known without reading them.
@@ -1834,84 +1834,6 @@ impl Store {
         Ok((selected, total))
     }
 
-    /// What tells the points [`Store::visit`] hands over for `area` and
-    /// `classes` from any others, as 64 hexadecimal digits: their blocks
-    /// as stored (place, class, count, every byte of the coordinates) and
-    /// the corridor. The same digits: the same points in the same order.
-    /// Points changed, withheld or added inside the area, another corridor
-    /// or other classes: other digits.
-    ///
-    /// Cost: reading the blocks without decoding them, hashed on every core
-    /// (about 4 bytes per point). Exit clause: `budget`, checked per batch.
-    pub fn digest(
-        &self,
-        cloud: &CloudInfo,
-        area: Option<&Corridor>,
-        classes: Option<&[u8]>,
-        budget: &Budget,
-    ) -> Result<String, StoreError> {
-        use sha2::{Digest, Sha256};
-        let run = budget.start();
-        let mut wanted = [classes.is_none(); 256];
-        for &c in classes.into_iter().flatten() {
-            wanted[c as usize] = true;
-        }
-        let (blocks, _) = self.blocks_in(cloud, area, &wanted)?;
-        let mut whole = Sha256::new();
-        whole.update(b"OHL points 1");
-        whole.update(cloud.scale.to_bits().to_le_bytes());
-        whole.update(cloud.chunk_size.to_bits().to_le_bytes());
-        match area {
-            None => whole.update([0]),
-            Some(a) => {
-                let (half_width, segments) = a.parts();
-                whole.update([1]);
-                whole.update(half_width.to_bits().to_le_bytes());
-                for s in segments {
-                    for v in s.as_flattened() {
-                        whole.update(v.to_bits().to_le_bytes());
-                    }
-                }
-            }
-        }
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let mut stmt = self
-            .conn
-            .prepare("SELECT xyz FROM pointcloud_block WHERE id = ?1")?;
-        for batch in blocks.chunks(256) {
-            run.check()
-                .map_err(|stop| err(format!("stopped: {stop}")))?;
-            let blobs: Vec<Vec<u8>> = batch
-                .iter()
-                .map(|b| stmt.query_row(params![b.0], |r| r.get(0)))
-                .collect::<Result<_, _>>()?;
-            let per = blobs.len().div_ceil(threads).max(1);
-            let hashes: Vec<_> = std::thread::scope(|s| {
-                let handles: Vec<_> = blobs
-                    .chunks(per)
-                    .map(|part| {
-                        s.spawn(move || part.iter().map(Sha256::digest).collect::<Vec<_>>())
-                    })
-                    .collect();
-                handles
-                    .into_iter()
-                    .flat_map(|h| h.join().expect("a hashing thread"))
-                    .collect()
-            });
-            for ((_, cx, cy, class, count, z0, _), h) in batch.iter().zip(hashes) {
-                for v in [*cx, *cy, i64::from(*class), *count as i64, *z0] {
-                    whole.update(v.to_le_bytes());
-                }
-                whole.update(h);
-            }
-        }
-        Ok(whole
-            .finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect())
-    }
-
     /// Calls `visit(x, y, z, class)` for every point of `cloud` in the
     /// rectangle `min`–`max` (x, y; lower edges in, upper edges out) of
     /// `classes` (all without them) — what a viewer streams by tile: only
@@ -2347,13 +2269,13 @@ impl PointSource for CloudSource {
         self.cloud.class_scheme.clone()
     }
 
-    fn digest(
+    fn by_square(
         &self,
-        area: Option<&Corridor>,
-        classes: Option<&[u8]>,
-        budget: &Budget,
-    ) -> Option<String> {
-        self.store.digest(&self.cloud, area, classes, budget).ok()
+        area: &Corridor,
+        classes: &[u8],
+    ) -> Result<Option<Box<dyn squares::BySquare>>, String> {
+        let all = squares::StoredSquares::new(&self.store, &self.cloud, area, classes)?;
+        Ok(all.map(|s| Box::new(s) as Box<dyn squares::BySquare>))
     }
 
     fn visit(

@@ -125,7 +125,8 @@ window — (`ohl_lidar::LowestPerCell`, `surfaces::build_from_lidar`,
    cell \\( (\lfloor x/c \rfloor, \lfloor y/c \rfloor) \\);
 3. **the lowest point of each cell is kept**;
 4. the points kept are triangulated (Delaunay, no breaklines) with the
-   longest side \\( L \\) (default 50 m).
+   longest side \\( L \\) (default 50 m), in pieces
+   ([below](#the-ground-in-pieces)).
 
 ### The lowest point of each cell
 
@@ -162,6 +163,68 @@ plane triangulate to that plane, whatever the cell).
   the command line prints it under its *ground:* line. Not built yet: a
   cell option *highest* or *median* for a ground the checks use
   (ROADMAP U16).
+
+### The ground in pieces
+
+Built 2026-12-17, in active development, not approved yet
+(`ohl_terrain::pieces`, `ohl_io::ground_pieces`). The points kept are
+triangulated in squares of 1 024 m, each with the points up to
+\\( 1.2\,L \\) around it (60 m), several squares at a time. **The pieces
+together are the triangulation of all the points at once**, triangle by
+triangle; the cut into squares does not show in any height:
+
+- Every triangle belongs to the square its centre lies in. With no side
+  above \\( L \\) its corners lie within \\( L/\sqrt 3 \\) of the centre, so
+  within the border: the square has all three.
+- A triangle found in a square is one of the whole ground if no point
+  at all lies inside the circle through its corners. Where that circle
+  leaves the points of the square (flat triangles at the edge of the
+  corridor), the points beyond are looked up, and the triangle goes if one
+  lies inside. The test is exact, without rounding (J. R. Shewchuk,
+  *Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric
+  Predicates*, Discrete & Computational Geometry 18, 1997).
+- Each triangle's corners are in one order, the first by \\( x \\), then
+  \\( y \\), in front, and the triangles are in the order of their corners:
+  the heights are the same to the last bit whichever pieces were made, when
+  and in what order.
+
+**Four points and more on one circle.** With no other point inside, such
+points can be joined in several ways, and each is a Delaunay triangulation:
+the four corners of a cell of a regular grid along either diagonal. Which way
+was taken depended on the order the points were read in. Now the **highest**
+way is taken: over four points the diagonal that lies higher where the two
+cross; over more the way whose surface is nowhere below another's. Where that
+way has a side above \\( L \\), the way that leaves out the least ground is
+taken, and of those the highest. "On one circle" is meant exactly, for the
+coordinates as the computer holds them; points a rounding away from one
+circle have one Delaunay triangulation only, and keep it.
+
+What was measured on a line of 175 million LiDAR points (9.3 million cells,
+18.5 million triangles): 98 triangles at 49 places are others than before;
+the ground is higher there by at most 26 cm, and nowhere lower; everywhere
+else the heights are the same to less than a millionth of a millimetre.
+
+What the rule means for what reads the ground:
+
+- **Distances from a wire down to the ground, the danger lines of trees and
+  the height of a wire above ground**: on the safe side, compared with the
+  other ways to join the same points: the ground is the higher one.
+- **Electric and magnetic fields at a height above the ground**: the point
+  looked at lies higher, so nearer to the conductors above it. On the safe
+  side for the field of the conductors above; the rule makes no claim for a
+  place where the field grows downwards.
+- **Where a structure stands (its foot, leg extensions, spotting)**: no safe
+  side. A higher ground lifts the structure, and the wires with it, by up to
+  the same amount: the clearance in the middle of the span can come out
+  larger than with the other way. The foot is to be set from the survey of
+  the place, as before.
+- **Heights of structures and supports above the ground** (loads that grow
+  with the height above ground, the staking table): no safe side; a higher
+  ground gives a smaller height above it, by up to the same amount.
+- **The thermal rating by clearance**: as the distances to the ground.
+
+The rule is for the ground made from LiDAR points. Survey points imported as
+a survey, and meshes, are joined as before.
 
 ### The classes the ground is built from
 
