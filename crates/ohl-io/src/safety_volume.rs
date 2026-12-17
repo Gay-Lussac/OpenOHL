@@ -547,6 +547,7 @@ mod tests {
             ends: vec![],
             surface_radius: 0.01,
             polyline_error: 0.0,
+            other_shape: false,
         };
         let p = SafetyParams {
             distance: Requirement::Fixed(3.0),

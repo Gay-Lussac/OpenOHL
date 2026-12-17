@@ -954,6 +954,7 @@ pub(crate) mod tests {
                 ends: vec![format!("T1:{set}"), format!("T2:{set}")],
                 surface_radius: 0.0,
                 polyline_error: 0.0,
+                other_shape: false,
             },
             diameter_mm: 30.0,
             mass_kg_m: 3.0,

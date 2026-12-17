@@ -2798,6 +2798,93 @@ pub fn other_still_notes(others: &[(String, f64, bool)]) -> Vec<String> {
     out
 }
 
+/// The jumpers of a check of weather cases as they are given (no swing
+/// band) that can rest in two shapes without wind, for its notes
+/// (2026-12-17): those checked in both
+/// ([`crate::checks::wires_both_shapes`]) and those met in a wind.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StillShapes {
+    /// Checked in both: how far apart, m.
+    both: std::collections::BTreeMap<String, f64>,
+    /// In a wind, blown from the shape of lowest energy alone: how far
+    /// apart the two lie without it, m.
+    wind: std::collections::BTreeMap<String, f64>,
+}
+
+impl StillShapes {
+    /// Jumper `name` as solved in one case.
+    pub fn add(&mut self, name: &str, j: &ohl_line::jumper::JumperShape) {
+        let Some(apart) = j.other_still_apart().or(j.still_apart) else {
+            return;
+        };
+        let of = if j.other_still.is_some() {
+            &mut self.both
+        } else {
+            &mut self.wind
+        };
+        let d = of.entry(name.to_owned()).or_insert(apart);
+        *d = d.max(apart);
+    }
+
+    /// Jumper `name` of `from`, if it is one, as `called` here.
+    pub fn take(&mut self, from: &StillShapes, name: &str, called: &str) {
+        let one = |of: &std::collections::BTreeMap<String, f64>| {
+            of.get(name)
+                .map(|d| [(called.to_owned(), *d)].into_iter().collect())
+                .unwrap_or_default()
+        };
+        self.merge(&StillShapes {
+            both: one(&from.both),
+            wind: one(&from.wind),
+        });
+    }
+
+    /// Those of `other` too.
+    pub fn merge(&mut self, other: &StillShapes) {
+        for (mine, theirs) in [(&mut self.both, &other.both), (&mut self.wind, &other.wind)] {
+            for (name, apart) in theirs {
+                let d = mine.entry(name.clone()).or_insert(*apart);
+                *d = d.max(*apart);
+            }
+        }
+    }
+
+    /// What the results say of them: which were checked in both shapes;
+    /// what is left out in the wind, NOT ON THE SAFE SIDE. Nothing without
+    /// such jumpers.
+    pub fn notes(&self) -> Vec<String> {
+        let list = |of: &std::collections::BTreeMap<String, f64>| -> String {
+            of.iter()
+                .map(|(j, d)| format!("{j}, up to {d:.2} m apart"))
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        let mut out = Vec::new();
+        if !self.wind.is_empty() {
+            out.push(format!(
+                "NOT ON THE SAFE SIDE: {} jumper(s) can rest in two shapes without wind ({}): in \
+                 the wind they are checked blown from the one of lowest energy alone. Left out: \
+                 their positions in the wind when they hang in the other shape — blown from there \
+                 a jumper can come nearer than shown. What makes it safe: one shape left (a hinged \
+                 clamp, another clamp angle or a smaller sag), the shape checked on site, or those \
+                 positions by hand",
+                self.wind.len(),
+                list(&self.wind)
+            ));
+        }
+        if !self.both.is_empty() {
+            out.push(format!(
+                "{} jumper(s) can rest in two shapes without wind ({}): both are checked there, \
+                 the second as a wire of its own (\"other shape\" in its name; the views draw the \
+                 one of lowest energy)",
+                self.both.len(),
+                list(&self.both)
+            ));
+        }
+        out
+    }
+}
+
 /// The swaps between neighbouring solved pressures of each side of a
 /// case's jobs `list` ([`crate::jumper_swaps::cross_swaps`]; still air
 /// below both sides' first pressure), the pairs in parallel.
@@ -3584,6 +3671,7 @@ pub fn add_unbalanced_ice(
             points: s.points.clone(),
             surface_radius: s.surface_radius,
             polyline_error: s.polyline_error,
+            other_shape: false,
             ..span.wire.clone()
         };
         let axis = span.axis;
@@ -3617,6 +3705,7 @@ mod tests {
             ends: vec![],
             surface_radius: 0.0,
             polyline_error: 0.0,
+            other_shape: false,
         }
     }
 

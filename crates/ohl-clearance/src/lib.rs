@@ -119,7 +119,9 @@ pub use case::{
     CasePairCheck, CaseTargets, Outcome, RuleCheck, Skipped, applies, check_case, check_case_pairs,
     lowest, voltages_of,
 };
-pub use checks::{Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, wires_of};
+pub use checks::{
+    Hit, PairMode, PairResult, PointCheck, Wire, WireResult, WireSet, wires_both_shapes, wires_of,
+};
 pub use envelope::{Envelope, EnvelopeEntry};
 pub use rules::Wires;
 pub use rules::{
@@ -545,6 +547,136 @@ mod tests {
             "{got}"
         );
         assert!(got <= expected - wires[0].surface_radius + 1e-9);
+    }
+
+    /// Two INVENTED stiff jumpers side by side that can each rest in two
+    /// shapes without wind (2026-12-17): checked together, every pair of
+    /// their shapes is measured — all four, each as the two wires alone
+    /// give it —, a jumper's two shapes never against each other; against
+    /// another line's wires the same; with one shape, the same wires and
+    /// results bit for bit.
+    #[test]
+    fn jumpers_of_two_still_shapes_are_checked_in_all_four_pairs() {
+        let (mut line, library) = example();
+        let j = &mut line.jumpers[0];
+        (j.sag, j.length) = (None, Some(18.0));
+        j.bending_stiffness = Some(900.0);
+        j.angle_from_deg = Some(-80.0);
+        let case = WeatherCase::still("t", Temperature::from_celsius(10.0));
+        let shapes = solved(10.0);
+        let first = ohl_line::jumper::solve_jumpers(&line, &library, &case, &shapes)
+            .remove(0)
+            .unwrap();
+        let apart = first.other_still_apart().expect("two shapes");
+        assert!(apart > 5.0);
+        // Its neighbour: the same jumper 3 m along the line, on points of
+        // its own.
+        let mut def = line.jumpers[0].clone();
+        def.id = "J2".into();
+        for (end, set) in [(&mut def.from, 901), (&mut def.to, 902)] {
+            let ohl_line::JumperEnd::Wire(p) = end else {
+                panic!("a wire point")
+            };
+            p.set = set;
+        }
+        line.jumpers.push(def);
+        let by = |p: &[[f64; 3]]| -> Vec<[f64; 3]> {
+            p.iter().map(|p| [p[0] + 3.0, p[1], p[2]]).collect()
+        };
+        let second = ohl_line::jumper::JumperShape {
+            jumper: "J2".into(),
+            points: by(&first.points),
+            other_still: first.other_still.as_deref().map(by),
+            ..first.clone()
+        };
+        let jumpers = [first, second];
+        let wires = wires_both_shapes(&line, &[], &jumpers);
+        let names: Vec<String> = wires.iter().map(Wire::named_section).collect();
+        let a = &names[0];
+        assert_eq!(
+            names[1..],
+            [
+                format!("{a}, other shape"),
+                "jumper:J2".into(),
+                "jumper:J2, other shape".into()
+            ]
+        );
+        let rules = RuleSet::parse(
+            "[[rule]]\nname = \"own\"\ntarget = \"same_line\"\n\
+             radial = 50\n\n[[rule]]\nname = \"others\"\ntarget = \"other_lines\"\nradial = 50\n",
+        )
+        .unwrap()
+        .rules;
+        let run = |wires: &[Wire], other: &[Wire]| {
+            check_case(
+                &rules,
+                "t",
+                wires,
+                CaseTargets {
+                    voltages: &[None],
+                    other_voltages: &[None],
+                    ground: None,
+                    surfaces: &[],
+                    point_classes: &[],
+                    points: None,
+                    other_wires: other,
+                    min_reach: 0.0,
+                },
+            )
+            .unwrap()
+        };
+        let pairs = |c: &RuleCheck| match &c.outcome {
+            Outcome::Pairs(p) => p.clone(),
+            x => panic!("{x:?}"),
+        };
+        let found = run(&wires, &wires[..0]);
+        let own = pairs(&found[0]);
+        let which: Vec<(usize, usize)> = own.iter().map(|p| (p.a, p.b)).collect();
+        assert_eq!(which, [(0, 2), (0, 3), (1, 2), (1, 3)]);
+        for p in &own {
+            let two = [wires[p.a].clone(), wires[p.b].clone()];
+            let alone = pairs(&run(&two, &[])[0]);
+            assert_eq!((alone.len(), &alone[0].result), (1, &p.result));
+        }
+        // The shapes lie metres apart: the pairs' distances differ, and
+        // the two first shapes' is not the least of all.
+        let d = |k: usize| own[k].result.radial.unwrap().distance;
+        assert!((d(0) - d(1)).abs() > 0.5 || (d(0) - d(2)).abs() > 0.5);
+        assert!(d(1).min(d(2)) < d(0), "{} {} {}", d(0), d(1), d(2));
+        // Another line's jumper of two shapes: the same four pairs.
+        let (mine, theirs): (Vec<Wire>, Vec<Wire>) =
+            wires.iter().cloned().partition(|w| w.section == *a);
+        let across = pairs(&run(&mine, &theirs)[1]);
+        let which: Vec<(usize, usize)> = across.iter().map(|p| (p.a, p.b)).collect();
+        assert_eq!(which, [(0, 0), (0, 1), (1, 0), (1, 1)]);
+        assert_eq!(across[1].result, own[1].result);
+        // One shape: nothing added, the same results.
+        let one = jumpers.clone().map(|j| ohl_line::jumper::JumperShape {
+            other_still: None,
+            ..j
+        });
+        let single = wires_both_shapes(&line, &shapes, &one);
+        assert_eq!(single, wires_of(&line, &shapes, &one));
+        let of = |wires: &[Wire]| -> Vec<(String, usize, String, usize, WireResult)> {
+            pairs(&run(wires, &[])[0])
+                .into_iter()
+                .filter(|p| !wires[p.a].other_shape && !wires[p.b].other_shape)
+                .map(|p| {
+                    let (a, b) = (&wires[p.a], &wires[p.b]);
+                    (
+                        a.section.clone(),
+                        a.span,
+                        b.section.clone(),
+                        b.span,
+                        p.result,
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            of(&wires_both_shapes(&line, &shapes, &jumpers)),
+            of(&single)
+        );
     }
 
     #[test]

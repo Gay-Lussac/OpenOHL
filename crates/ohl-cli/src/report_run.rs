@@ -296,7 +296,7 @@ pub fn run(a: &ReportArgs) -> Result<(), String> {
                 line,
                 findings: &c.findings,
                 rules: &c.rules,
-                notes: &[],
+                notes: &c.notes,
                 not_all_checked: &[],
                 classes: &classes,
                 cases: &c.cases,

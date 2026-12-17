@@ -2663,6 +2663,9 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             &line,
             case_wires.iter().flatten().flat_map(|c| &c.wires),
         );
+        for n in clearance_run::still_shape_notes(case_wires.iter().flatten()) {
+            println!("note: {n}");
+        }
         let (first_case, shapes) = first.expect("at least one case");
         if cases.len() > 1 && (html.is_some() || csv.is_some() || spans_csv.is_some()) {
             println!(

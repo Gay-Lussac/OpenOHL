@@ -91,7 +91,15 @@ pub struct Wire {
     pub surface_radius: f64,
     /// The most the wire lies off its polyline `points`, m.
     pub polyline_error: f64,
+    /// A jumper in its second stable shape in still air
+    /// ([`JumperShape::other_still`], [`wires_both_shapes`]): a wire of its
+    /// own beside the jumper in the shape it is solved in (2026-12-17).
+    pub other_shape: bool,
 }
+
+/// What the name of a jumper's wire ends with where it is in its second
+/// stable shape in still air ([`Wire::other_shape`]).
+pub const OTHER_SHAPE: &str = ", other shape";
 
 /// The highest point of `wires`, m ([`Wire::top`]; none: −∞, no
 /// increase).
@@ -103,6 +111,16 @@ pub fn top_of<'a>(wires: impl IntoIterator<Item = &'a Wire>) -> f64 {
 }
 
 impl Wire {
+    /// Its section with the shape a jumper is in: `S1`, `jumper:J1`,
+    /// `jumper:J1, other shape` ([`OTHER_SHAPE`]).
+    pub fn named_section(&self) -> String {
+        if self.other_shape {
+            format!("{}{OTHER_SHAPE}", self.section)
+        } else {
+            self.section.clone()
+        }
+    }
+
     /// Nominal voltage of its system, kV (none: earthed).
     pub fn kv(&self) -> Option<f64> {
         self.potential.map(|p| p.nominal_kv)
@@ -281,6 +299,7 @@ pub fn wires_of(line: &Line, shapes: &[SectionShape], jumpers: &[JumperShape]) -
                 points: span.points.clone(),
                 surface_radius: span.surface_radius,
                 polyline_error: span.polyline_error,
+                other_shape: false,
                 ends: section.map_or(Vec::new(), |s| {
                     let mut e: Vec<String> = s.points.iter().skip(k).take(2).map(key).collect();
                     // Its clamps jumpers hang on: where taps join them to
@@ -316,6 +335,7 @@ pub fn wires_of(line: &Line, shapes: &[SectionShape], jumpers: &[JumperShape]) -
             points: j.points.clone(),
             surface_radius: j.surface_radius,
             polyline_error: j.polyline_error,
+            other_shape: false,
             ends: def.map_or(Vec::new(), |d| {
                 let end = |e: &ohl_line::JumperEnd| match e {
                     ohl_line::JumperEnd::Wire(p) => key(p),
@@ -339,6 +359,45 @@ pub fn wires_of(line: &Line, shapes: &[SectionShape], jumpers: &[JumperShape]) -
         });
     }
     wires
+}
+
+/// [`wires_of`] with every jumper that can rest in two shapes without wind
+/// in both (2026-12-17): right after such a jumper as solved its second
+/// stable shape the solve found ([`JumperShape::other_still`]: still air,
+/// with or without ice) as a wire of its own ([`Wire::other_shape`]), so
+/// that a pair of jumpers is taken in one order in all its shapes.
+/// Checked together, two neighbouring jumpers of two shapes each are
+/// checked in all four pairs; a jumper's two shapes are never a pair
+/// ([`wire_pairs`]). Without such a jumper: [`wires_of`], the same wires.
+///
+/// Nothing is solved for it.
+pub fn wires_both_shapes(
+    line: &Line,
+    shapes: &[SectionShape],
+    jumpers: &[JumperShape],
+) -> Vec<Wire> {
+    let wires = wires_of(line, shapes, jumpers);
+    let others: Vec<JumperShape> = jumpers
+        .iter()
+        .filter_map(JumperShape::other_still_shape)
+        .collect();
+    if others.is_empty() {
+        return wires;
+    }
+    let mut second: HashMap<String, Wire> = wires_of(line, &[], &others)
+        .into_iter()
+        .map(|w| (w.section.clone(), w))
+        .collect();
+    let mut both = Vec::with_capacity(wires.len() + others.len());
+    for w in wires {
+        let other = second.remove(&w.section);
+        both.push(w);
+        both.extend(other.map(|w| Wire {
+            other_shape: true,
+            ..w
+        }));
+    }
+    both
 }
 
 /// A clamp object (taps join jumpers there).
@@ -1841,8 +1900,12 @@ fn nearest_triangle(terrain: &Terrain, p: P3, radius: f64) -> Option<(f64, P3)> 
     })
 }
 
-/// Whether two wires share an end point (within 1 cm).
+/// Whether two wires share an end point (within 1 cm), or are one jumper
+/// in its two shapes ([`Wire::other_shape`]).
 fn connected(a: &Wire, b: &Wire) -> bool {
+    if a.other_shape != b.other_shape && a.section == b.section {
+        return true;
+    }
     if !a.ends.is_empty() && !b.ends.is_empty() {
         return a.ends.iter().any(|e| b.ends.contains(e));
     }
@@ -1893,7 +1956,8 @@ pub enum PairMode {
 /// a wire not with itself, and wires of the same circuit and phase only if
 /// `include_same_phase`. Wires sharing an end point (within 1 cm) are
 /// connected — adjacent spans, a jumper and its sections — and not checked
-/// against each other.
+/// against each other; nor is a jumper in its two shapes
+/// ([`wires_both_shapes`]).
 pub fn wire_pairs(rule: &Rule, a: &[Wire], b: &WireSet, mode: PairMode) -> Vec<PairResult> {
     let mut pairs: HashMap<(usize, usize), WireResult> = HashMap::new();
     // What depends on the two wires only, worked out once per pair and not
@@ -2069,6 +2133,7 @@ mod tests {
             bundle: vec![],
             surface_radius: 0.0,
             polyline_error: 0.0,
+            other_shape: false,
         }
     }
 
@@ -2438,6 +2503,7 @@ mod tests {
         let thick = |w: Wire, r: f64, e: f64| Wire {
             surface_radius: r,
             polyline_error: e,
+            other_shape: false,
             ..w
         };
         // Conductor radius 15 mm, iced by 10 mm: 25 mm; 2 mm polyline bound.

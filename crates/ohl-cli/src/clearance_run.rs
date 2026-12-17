@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use ohl_clearance::{
     CaseTargets, Outcome, PairMode, PairResult, Rule, RuleSet, Skipped, Target, Wire, WireResult,
-    WireSet, wires_of,
+    WireSet, wires_both_shapes,
 };
 use ohl_core::text::csv_field;
 use ohl_line::Line;
@@ -178,9 +178,11 @@ fn describe(r: &WireResult) -> String {
     parts.join(", ")
 }
 
+/// `S1 span 0`, `jumper:J1`; a jumper in its second stable shape in still
+/// air: `jumper:J1, other shape`.
 fn wire_name(w: &Wire) -> String {
-    if w.section.starts_with("jumper:") {
-        w.section.clone()
+    if w.section.starts_with("jumper:") || w.other_shape {
+        w.named_section()
     } else {
         format!("{} span {}", w.section, w.span)
     }
@@ -215,10 +217,10 @@ fn csv_rows(
             out,
             "{},{kind},{},{},{},{},{},{},{:.3},{},{count},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&rule.name),
-            csv_field(&a.section),
+            csv_field(&a.named_section()),
             a.span,
             structure_fields(Some(line), Some(a)),
-            b.map_or(String::new(), |w| csv_field(&w.section)),
+            b.map_or(String::new(), |w| csv_field(&w.named_section())),
             b.map_or(String::new(), |w| w.span.to_string()),
             structure_fields(b_line, b),
             h.distance,
@@ -559,6 +561,19 @@ pub struct CaseWires {
     pub wires: Vec<Wire>,
     /// Other lines' wires.
     pub other: Vec<Wire>,
+    /// The jumpers with two shapes without wind that a rule checked here
+    /// takes.
+    still: ohl_clearance::positions::StillShapes,
+}
+
+/// The notes of the cases checked `all`: their jumpers that can rest in two
+/// shapes without wind (2026-12-17).
+pub fn still_shape_notes<'a>(all: impl IntoIterator<Item = &'a CaseWires>) -> Vec<String> {
+    let mut still = ohl_clearance::positions::StillShapes::default();
+    for c in all {
+        still.merge(&c.still);
+    }
+    still.notes()
 }
 
 /// Prints and records wire-pair results: the first wires of `line`, the
@@ -631,7 +646,9 @@ fn push_rows(csv: &mut String, case: &str, rows: &str) {
 /// Checks one weather case: prints the report, appends CSV rows, marks
 /// violations for the viewer, adds the results to the envelope. Rules not
 /// applying to the case are skipped; wire rules with `case_pairs` run
-/// later in [`cross_cases`]. Returns the case's wires.
+/// later in [`cross_cases`]. Returns the case's wires. A jumper that can
+/// rest in two shapes without wind is checked in both (2026-12-17,
+/// [`ohl_clearance::wires_both_shapes`]), this line's and the other lines'.
 #[allow(clippy::too_many_arguments)]
 pub fn check(
     line: &Line,
@@ -649,7 +666,7 @@ pub fn check(
     let read = line.reading_wires();
     let line = &*read;
     let rules = &p.rules;
-    let mut wires = wires_of(line, shapes, jumpers);
+    let mut wires = wires_both_shapes(line, shapes, jumpers);
     // The routes and alignments chosen only (decided 2026-10-27).
     if let Some((sections, jumpers)) = &p.scope {
         wires.retain(|w| match w.section.strip_prefix("jumper:") {
@@ -662,8 +679,25 @@ pub fn check(
             case: case.name.clone(),
             wires,
             other: Vec::new(),
+            still: Default::default(),
         });
     }
+    // The jumpers of two shapes that a rule applying here takes: said.
+    let mut still = ohl_clearance::positions::StillShapes::default();
+    let applying = || {
+        rules
+            .iter()
+            .filter(|r| ohl_clearance::applies(r, &case.name))
+    };
+    if applying().any(|r| r.wires.takes("jumper:")) {
+        let on = p.scope.as_ref().map(|(_, jumpers)| jumpers);
+        for j in jumpers {
+            if on.is_none_or(|on| on.contains(&j.jumper)) {
+                still.add(&j.jumper, j);
+            }
+        }
+    }
+    let to_others = applying().any(|r| r.target == Target::OtherLines);
     // Other lines in this weather case.
     let mut other_wires: Vec<Wire> = Vec::new();
     for other in &p.other_lines {
@@ -676,7 +710,12 @@ pub fn check(
                 .into_iter()
                 .collect::<Result<_, _>>()
                 .map_err(|e| format!("{}: {e}", other.name))?;
-        let mut w = wires_of(other, &shapes, &jumpers);
+        if to_others {
+            for j in &jumpers {
+                still.add(&format!("{}:{}", other.name, j.jumper), j);
+            }
+        }
+        let mut w = wires_both_shapes(other, &shapes, &jumpers);
         for wire in &mut w {
             wire.section = format!("{}:{}", other.name, wire.section);
         }
@@ -779,6 +818,7 @@ pub fn check(
         case: case.name.clone(),
         wires,
         other: other_wires,
+        still,
     })
 }
 
@@ -1001,12 +1041,15 @@ pub struct ForReport {
     pub rules: Vec<(String, String)>,
     /// The cases (and case pairs) checked, in words.
     pub cases: String,
+    /// What the report says of the check (jumpers of two shapes without
+    /// wind).
+    pub notes: Vec<String>,
     /// How long making the cross-sections took.
     pub cutting: std::time::Duration,
 }
 
 /// (section, span) of a wire named by [`wire_name`] (`jumper:<id>`, or
-/// `<section> span <k>` with `k` from 0).
+/// `<section> span <k>` with `k` from 0; a jumper's other shape said).
 fn named_wire(name: &str) -> (String, usize) {
     match name.rsplit_once(" span ") {
         Some((s, k)) if !name.starts_with("jumper:") => {
@@ -1134,6 +1177,7 @@ pub fn for_report(p: &Prepared, env: &ohl_clearance::Envelope, all: &[CaseWires]
     ForReport {
         findings: findings.into_iter().map(|(f, _, _)| f).collect(),
         rules,
+        notes: still_shape_notes(all),
         cases: format!(
             "{} weather case{} and case pair{} ({})",
             cases.len(),
@@ -1164,6 +1208,7 @@ pub fn check_cases(
         findings: Vec::new(),
         rules: Vec::new(),
         cases: String::new(),
+        notes: Vec::new(),
         cutting: std::time::Duration::ZERO,
     };
     // Each calculation's rules on its own wires, with its own envelope
@@ -1209,6 +1254,11 @@ pub fn check_cases(
         out.findings.extend(part.findings);
         out.rules.extend(part.rules);
         out.cases = part.cases;
+        for n in part.notes {
+            if !out.notes.contains(&n) {
+                out.notes.push(n);
+            }
+        }
         out.cutting += part.cutting;
     }
     p.set_rules(all_rules);

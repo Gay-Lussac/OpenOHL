@@ -63,7 +63,7 @@ pub struct WireCut {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OtherWire {
     /// Its section id (`jumper:<id>`, or `<line>:<section>` of another
-    /// line).
+    /// line), a jumper's other shape said ([`Wire::named_section`]).
     pub section: String,
     /// Its span (0 for a jumper).
     pub span: usize,
@@ -265,7 +265,7 @@ pub fn cut(
     let half_width = (target_u.max(required).max(zone_width.unwrap_or(0.0)) + 10.0)
         .clamp(MIN_HALF_WIDTH, MAX_HALF_WIDTH);
     let other = b.map(|b| OtherWire {
-        section: b.section.clone(),
+        section: b.named_section(),
         span: b.span,
         at: crossings(&b.points, o, along, half_width)
             .into_iter()
@@ -373,7 +373,7 @@ impl<'a> WireIndex<'a> {
             }
             for at in crossings(&w.points, cut.origin, cut.along, cut.half_width) {
                 out.push(CutWire {
-                    section: w.section.clone(),
+                    section: w.named_section(),
                     span: w.span,
                     at,
                 });
@@ -405,6 +405,7 @@ mod tests {
             ends: Vec::new(),
             surface_radius: 0.0,
             polyline_error: 0.0,
+            other_shape: false,
         }
     }
 

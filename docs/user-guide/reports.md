@@ -479,7 +479,9 @@ The wire clearance report runs the check as `ohl line --rules` does
 (each case solved with its jumpers, the rules by their calculation, the
 case pairs; its lines printed) and takes its envelope: per rule, measure
 and wire (pair) the lowest over the cases, below the rule — the counts
-of pieces too close are not kept there (the column stays empty). The
+of pieces too close are not kept there (the column stays empty). A jumper
+that can rest in two shapes without wind is in it in both (*jumper J1,
+other shape*), with a note. The
 internal clearance report runs `ohl internal` with the same rule file
 and cases.
 

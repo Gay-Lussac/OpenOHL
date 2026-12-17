@@ -405,6 +405,7 @@ mod tests {
             bundle: vec![],
             surface_radius: 0.0,
             polyline_error: 0.0,
+            other_shape: false,
         }
     }
 

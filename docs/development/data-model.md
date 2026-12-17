@@ -1949,6 +1949,12 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `ZoneRule::altitude`, `InternalRule::altitude`): the distances × (1 +
   per_1000_m · (h − from)/1000 m) above `from`. `Rule::required(kv, h)`
   and `InternalRule::required(kv, wind, h)` now take the height;
+  `Wire::other_shape` (2026-12-17) marks a jumper in its second stable
+  shape in still air, a wire of its own which `checks::wires_both_shapes`
+  adds to `wires_of`'s (`Wire::named_section`: `jumper:J1, other shape`,
+  `checks::OTHER_SHAPE`; never a pair with its own first shape),
+  `positions::StillShapes` the jumpers so checked and those met in a wind,
+  for the notes; `ohl line` and `ohl report wires` check these wires.
   `Wire::top()` / `checks::top_of` give a wire's highest point (a
   bundle's upper subconductor), `Wire::required(rule)` the requirement
   there; `Rule::reach` / `reach_in_plan` take the highest wire point of

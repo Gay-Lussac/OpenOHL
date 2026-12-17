@@ -145,6 +145,7 @@ impl Swing {
                 Wire {
                     points: arc.arc.swung(self.index(), f),
                     polyline_error: arc.wire.polyline_error + self.half_step + arc.arc.margin(),
+                    other_shape: false,
                     ..arc.wire.clone()
                 }
             })
@@ -169,6 +170,7 @@ mod tests {
             ends: Vec::new(),
             surface_radius: 0.0,
             polyline_error: 0.0,
+            other_shape: false,
         }
     }
 

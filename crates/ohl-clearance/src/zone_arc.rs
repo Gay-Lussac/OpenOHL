@@ -708,6 +708,7 @@ pub(crate) fn arc_ground(
         let line = Wire {
             points: a.arc.line_at_radius(phi, t),
             polyline_error: a.arc.allowance() - a.wire.surface_radius + e,
+            other_shape: false,
             ..a.wire.clone()
         };
         // Per piece: e times its rise per plan length.

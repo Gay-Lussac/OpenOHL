@@ -8,6 +8,24 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: the wire clearances look at both shapes of a jumper everywhere)
+
+A jumper that can rest in two shapes without wind was looked at in both by
+the clearance windows and the internal clearances. Other checks of the same
+distances took the one of lowest energy alone, and gave a larger distance
+than the window without a word.
+
+- **`ohl line` with clearance rules and the wire clearance report** check
+  both: the second shape is a wire of its own ("jumper:J1, other shape")
+  against the ground, the points, this line's and the other lines' wires. It
+  is the shape the solve found already; nothing is solved again.
+- **Two such jumpers are checked in all four pairs**, as each may rest in
+  either shape.
+- **In the wind** a jumper is checked blown from its shape of lowest energy
+  alone, now said here too, NOT ON THE SAFE SIDE.
+- Jumpers with one shape get the same numbers, bit for bit.
+([Theory](../theory/jumpers.md#a-second-shape-in-still-air))
+
 ## 2026-12-17 (built: the internal clearances measure both shapes of a jumper)
 
 The check of a structure's own distances measured a jumper in the one shape

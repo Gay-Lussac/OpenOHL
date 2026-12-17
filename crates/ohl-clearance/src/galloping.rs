@@ -931,6 +931,7 @@ mod tests {
                 ends: vec![format!("T1:1:{section}"), format!("T2:1:{section}")],
                 surface_radius: 0.0,
                 polyline_error: 0.0,
+                other_shape: false,
             },
             sag,
             diameter: 0.03,
