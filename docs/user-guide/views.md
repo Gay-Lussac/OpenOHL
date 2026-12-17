@@ -70,6 +70,11 @@ fainter, its distance from the alignment written after its name (*C1
 angles and spans ahead (stationing, structure loads) are taken along the
 alignment's structures, without those away.
 
+The ground of a surface of more than 200 000 points is drawn a moment after
+the line (built 2026-12-17, in active development, not approved yet): until
+then the view says **the ground along the line is being drawn…**, or, where
+an earlier one is still shown, that it is from before the change.
+
 The profile view is **continuous** along the route: it never breaks into
 sheets. Sheets — their format, scales and breaks — belong to the drawing
 exports ([Profile sheets](profile-sheets.md)).

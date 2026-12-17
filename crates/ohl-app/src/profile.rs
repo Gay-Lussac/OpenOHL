@@ -36,6 +36,25 @@ pub struct ProfileView {
     /// Each route's corridor as last made (by alignment id), kept while
     /// what it is made from is unchanged (an edit of the line leaves it).
     corridors: Vec<(String, CorridorKey, Built)>,
+    /// The alignments drawn, one after the other: what the ground along
+    /// them is made of.
+    parts: Vec<Part>,
+    /// The ground along each alignment as last made ([`Along`]), by
+    /// alignment id: kept while its centreline, the line width and the
+    /// surface are the same (an edit leaves it).
+    grounds: Vec<(String, GroundKey, std::sync::Arc<Along>)>,
+    /// What of them is in the drawing ([`ProfileView::take_ground`]).
+    ground_in: Option<GroundIn>,
+    /// Those being made on a thread.
+    ground_job: Option<std::sync::mpsc::Receiver<Vec<Made>>>,
+    /// The drawing and the surface whose ground is all in it: nothing to
+    /// look at until either changes.
+    ground_done: Option<(u64, std::sync::Weak<ohl_terrain::Terrain>)>,
+    /// How many times a thread was started for them (tests).
+    #[cfg(test)]
+    pub(crate) ground_threads: usize,
+    /// The ground drawn is not the one of now (being made).
+    pub(crate) ground_waits: bool,
     /// Visible stations.
     range: Option<[f64; 2]>,
     /// At a fixed aspect ratio: the height at the middle of the view.
@@ -290,15 +309,137 @@ pub(crate) fn default_show(model: &Model, routes: &[ohl_line::route::AlignmentVi
         .map_or(Show::All, |r| Show::Route(r.id.clone()))
 }
 
+/// An alignment drawn: its id, its centreline and where it begins on the
+/// profile.
+struct Part {
+    id: String,
+    centre: std::sync::Arc<Vec<[f64; 3]>>,
+    at: f64,
+}
+
+/// What the ground along an alignment ([`Along`]) is made from: its
+/// centreline (bits), the line width (bits) and the surface (compared as
+/// the same one; not held, as a large one takes a gigabyte).
+struct GroundKey {
+    centre: Vec<u64>,
+    depth: u64,
+    of: std::sync::Weak<ohl_terrain::Terrain>,
+}
+
+impl PartialEq for GroundKey {
+    fn eq(&self, o: &Self) -> bool {
+        self.depth == o.depth && std::sync::Weak::ptr_eq(&self.of, &o.of) && self.centre == o.centre
+    }
+}
+
+/// The ground along an alignment to make: its id, its centreline, what from.
+type Missing = (String, std::sync::Arc<Vec<[f64; 3]>>, GroundKey);
+
+/// The ground made along an alignment: its id, what from, what.
+type Made = (String, GroundKey, std::sync::Arc<Along>);
+
+/// What of the ground is in the drawing: the drawing's serial, and what
+/// each alignment's is (its place in memory; none: not there).
+type GroundIn = (u64, Vec<Option<usize>>);
+
+/// The ground along one alignment, by its own stations: under the
+/// centreline, at the line width on either side, and the surface's points
+/// between them, by station.
+struct Along {
+    ground: ohl_drawing::Profile,
+    sides: Vec<(f64, ohl_drawing::Profile)>,
+    survey: Vec<[f64; 2]>,
+}
+
+impl Along {
+    fn of(centre: &[[f64; 3]], depth: f64, g: &ohl_terrain::Terrain) -> Self {
+        let mut survey = Vec::new();
+        if let Some(c) = Corridor::of(centre, depth) {
+            let near: Vec<[f64; 3]> = on_every_core(g.points(), |p| c.may_hold(p).then_some(*p));
+            let stride = near.len().div_ceil(MAX_SURVEY).max(1);
+            let near: Vec<[f64; 3]> = near.into_iter().step_by(stride).collect();
+            survey = on_every_core(&near, |p| c.holds(*p));
+            survey.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        }
+        Self {
+            ground: ohl_drawing::ground_profile(centre, 0.0, g),
+            sides: side_offsets(depth)
+                .into_iter()
+                .map(|o| (o, ohl_drawing::ground_profile(centre, o, g)))
+                .collect(),
+            survey,
+        }
+    }
+}
+
+/// The offsets of the lines drawn beside the centreline: the line width on
+/// either side.
+fn side_offsets(depth: f64) -> Vec<f64> {
+    if depth > 0.0 {
+        vec![-depth, depth]
+    } else {
+        Vec::new()
+    }
+}
+
+/// A surface of at most so many points is followed at once; a larger one
+/// on a thread, the profile drawn meanwhile.
+const SMALL_GROUND: usize = 200_000;
+
+/// What lies within the line width of a centreline.
+struct Corridor<'a> {
+    centre: &'a [[f64; 3]],
+    depth: f64,
+    lo: [f64; 2],
+    hi: [f64; 2],
+}
+
+impl<'a> Corridor<'a> {
+    /// None without a width or a line.
+    fn of(centre: &'a [[f64; 3]], depth: f64) -> Option<Self> {
+        if depth <= 0.0 || centre.len() < 2 {
+            return None;
+        }
+        let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        for p in centre {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k] - depth);
+                hi[k] = hi[k].max(p[k] + depth);
+            }
+        }
+        Some(Self {
+            centre,
+            depth,
+            lo,
+            hi,
+        })
+    }
+
+    /// Whether `p` is in its box (a point outside is not within).
+    fn may_hold(&self, p: &[f64; 3]) -> bool {
+        (0..2).all(|k| p[k] >= self.lo[k] && p[k] <= self.hi[k])
+    }
+
+    /// The station and height of `p` beside the centreline (not beyond its
+    /// ends), when within the width.
+    fn holds(&self, p: [f64; 3]) -> Option<[f64; 2]> {
+        if !self.may_hold(&p) {
+            return None;
+        }
+        let (st, off) = ohl_line::route::project(self.centre, p);
+        let back = ohl_line::route::point_at(self.centre, st, off);
+        let beside = (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * self.depth.max(1.0);
+        (off.abs() <= self.depth && beside).then_some([st, p[2]])
+    }
+}
+
 /// What a route's corridor ([`corridor`]) is made from: its centreline
-/// (bits), the width (bits), the ground surface and the drawings (held,
-/// compared as the same ones), the LiDAR points loaded (where, how many,
-/// their revision) and the ground's revision.
+/// (bits), the width (bits), the drawings (held, compared as the same
+/// ones) and the LiDAR points loaded (where, how many, their revision).
 struct CorridorKey {
     centre: Vec<u64>,
     depth: u64,
-    ground: Option<std::sync::Arc<ohl_terrain::Terrain>>,
-    points: (usize, usize, u64, u64),
+    points: (usize, usize, u64),
     drawings: Vec<std::sync::Arc<ohl_background::Drawing>>,
     /// The survey's codes as sorted (held: the same one).
     survey: usize,
@@ -306,16 +447,8 @@ struct CorridorKey {
 
 impl PartialEq for CorridorKey {
     fn eq(&self, o: &Self) -> bool {
-        let same =
-            |a: &Option<std::sync::Arc<ohl_terrain::Terrain>>,
-             b: &Option<std::sync::Arc<ohl_terrain::Terrain>>| match (a, b) {
-                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
-                (None, None) => true,
-                _ => false,
-            };
         self.centre == o.centre
             && self.depth == o.depth
-            && same(&self.ground, &o.ground)
             && self.points == o.points
             && self.survey == o.survey
             && self.drawings.len() == o.drawings.len()
@@ -332,12 +465,10 @@ fn corridor_key(model: &Model, centre: &[[f64; 3]], depth: f64) -> CorridorKey {
     CorridorKey {
         centre: centre.iter().flatten().map(|v| v.to_bits()).collect(),
         depth: depth.to_bits(),
-        ground: model.ground.clone(),
         points: (
             model.points.as_ptr() as usize,
             model.points.len(),
             model.revisions.points,
-            model.revisions.ground,
         ),
         drawings: model
             .backgrounds
@@ -388,6 +519,13 @@ pub(crate) const OFF_GREY: egui::Color32 = egui::Color32::from_gray(120);
 /// Most survey points drawn (more are thinned evenly).
 const MAX_SURVEY: usize = 200_000;
 
+/// Said in the profile while its ground is being made: none drawn yet, or
+/// the one before.
+const GROUND_WAITS: [&str; 2] = [
+    "the ground along the line is being drawn…",
+    "the ground along the line is being drawn again: the one shown is from before the change",
+];
+
 /// What `f` gives for each of `items`, in their order, worked out on every
 /// core (a point is projected on every stretch of the centreline: 2026-12-17,
 /// a second and more for a long line on one).
@@ -410,8 +548,8 @@ fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sy
 }
 
 /// What lies within `depth` (the line width) of the centreline `centre`
-/// (`length` long): the ground surface's points, the LiDAR points loaded,
-/// the 3D lines and points of the drawings.
+/// (`length` long): the LiDAR points loaded, the 3D lines and points of
+/// the drawings (the ground's: [`Along`]).
 fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Built {
     let mut out = Built {
         drawing: RouteDrawing {
@@ -439,35 +577,11 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
         off: Vec::new(),
         joints: Vec::new(),
     };
-    if depth <= 0.0 || centre.len() < 2 {
+    let Some(within) = Corridor::of(centre, depth) else {
         return out;
-    }
-    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-    for p in centre {
-        for k in 0..2 {
-            lo[k] = lo[k].min(p[k] - depth);
-            hi[k] = hi[k].max(p[k] + depth);
-        }
-    }
-    // Within the corridor: beside the centreline (not beyond its ends).
-    let inside = |p: [f64; 3]| -> Option<[f64; 2]> {
-        if p[0] < lo[0] || p[0] > hi[0] || p[1] < lo[1] || p[1] > hi[1] {
-            return None;
-        }
-        let (st, off) = ohl_line::route::project(centre, p);
-        let back = ohl_line::route::point_at(centre, st, off);
-        let beside = (back[0] - p[0]).hypot(back[1] - p[1]) < 0.01 * depth.max(1.0);
-        (off.abs() <= depth && beside).then_some([st, p[2]])
     };
-    if let Some(g) = model.ground.as_deref() {
-        let pts = g.points();
-        let near: Vec<[f64; 3]> = on_every_core(pts, |p| {
-            (p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1]).then_some(*p)
-        });
-        let stride = near.len().div_ceil(MAX_SURVEY).max(1);
-        let near: Vec<[f64; 3]> = near.into_iter().step_by(stride).collect();
-        out.survey = on_every_core(&near, |p| inside(*p));
-    }
+    let inside = |p: [f64; 3]| within.holds(p);
+    let (lo, hi) = (within.lo, within.hi);
     // The LiDAR points loaded (thinned to the point budget), each class
     // as in the other views.
     let near_lidar: Vec<&crate::model::LidarPoint> = model
@@ -744,6 +858,7 @@ impl ProfileView {
         // The line width: the drawings' (one setting).
         let depth = drawings.line_width();
         self.build(ui, model, case, &routes, &show, depth)?;
+        self.take_ground(ui.ctx(), model, depth);
         let (sheets, curves) = sheet_preview(
             ui,
             drawings,
@@ -790,6 +905,16 @@ impl ProfileView {
         self.paint_wires(&painter, &fr, model, case, selection, view_key);
         self.paint_sheets(&painter, &fr, sheets, curves);
         self.paint_title(&painter, &fr, ratio);
+        if self.ground_waits {
+            let before = &self.drawing.as_ref().expect("built").1.drawing.ground;
+            painter.text(
+                rect.center_top() + egui::vec2(0.0, 24.0),
+                egui::Align2::CENTER_TOP,
+                GROUND_WAITS[usize::from(!before.is_empty())],
+                egui::FontId::proportional(12.0),
+                ui.visuals().warn_fg_color,
+            );
+        }
         self.hover_and_measure(ui, &response, &fr, snaps);
         self.area_ui(ui, &fr, area_done);
         let used = self.clicks(ui, &response, &fr, snaps, selection, buttons);
@@ -881,11 +1006,7 @@ impl ProfileView {
             let solved = model.cases.get(case);
             let shapes = model.shapes_shown_ref(case);
             let options = ohl_drawing::Options {
-                side_offsets: if depth > 0.0 {
-                    vec![-depth, depth]
-                } else {
-                    Vec::new()
-                },
+                side_offsets: side_offsets(depth),
                 ..ohl_drawing::Options::default()
             };
             let wanted: Vec<usize> = (0..routes.len())
@@ -907,8 +1028,9 @@ impl ProfileView {
                 wanted
                     .into_iter()
                     .map(|k| {
+                        // (Without the ground: `take_ground`.)
                         let mut d = whole
-                            .build(&routes[k], model.ground.as_deref(), &[], &options)
+                            .build(&routes[k], None, &[], &options)
                             .map_err(|e| (k, e))?;
                         crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
                         Ok((k, d))
@@ -923,7 +1045,15 @@ impl ProfileView {
                 }
             };
             let mut parts = Vec::new();
+            self.parts.clear();
+            let mut at = 0.0;
             for (k, d) in made {
+                self.parts.push(Part {
+                    id: routes[k].id.clone(),
+                    centre: std::sync::Arc::new(d.centreline.clone()),
+                    at,
+                });
+                at += d.length;
                 let ck = corridor_key(model, &d.centreline, depth);
                 let route = &routes[k].id;
                 let kept = self
@@ -947,7 +1077,6 @@ impl ProfileView {
             }
             let mut built = joined(parts)?;
             // By station: those of the view found by bisection.
-            built.survey.sort_by(|a, b| a[0].total_cmp(&b[0]));
             built.lidar.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -960,6 +1089,137 @@ impl ProfileView {
             self.wires = None;
         }
         Some(())
+    }
+
+    /// Puts the ground of now into the drawing. It is made apart from the
+    /// line, as it takes nothing of it but the centreline (2026-12-17):
+    /// the one of a large surface on a thread, 2 s without an answer from
+    /// the window before. Meanwhile the one made before is drawn, if any,
+    /// and the view says so ([`GROUND_WAITS`]).
+    fn take_ground(&mut self, ctx: &egui::Context, model: &Model, depth: f64) {
+        use std::sync::Arc;
+        use std::sync::mpsc::TryRecvError;
+        if let Some(job) = &self.ground_job {
+            match job.try_recv() {
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => self.ground_job = None,
+                Ok(made) => {
+                    self.ground_job = None;
+                    for m in made {
+                        self.grounds.retain(|g| g.0 != m.0);
+                        self.grounds.push(m);
+                    }
+                }
+            }
+        }
+        let of = model
+            .ground
+            .as_ref()
+            .map_or_else(std::sync::Weak::new, Arc::downgrade);
+        if let Some((serial, done)) = &self.ground_done
+            && *serial == self.drawing_serial
+            && std::sync::Weak::ptr_eq(done, &of)
+        {
+            return;
+        }
+        self.ground_waits = false;
+        let mut now: Vec<Option<Arc<Along>>> = Vec::new();
+        if let Some(g) = &model.ground {
+            let mut missing: Vec<Missing> = Vec::new();
+            for p in &self.parts {
+                let key = GroundKey {
+                    centre: p.centre.iter().flatten().map(|v| v.to_bits()).collect(),
+                    depth: depth.to_bits(),
+                    of: of.clone(),
+                };
+                if !self
+                    .grounds
+                    .iter()
+                    .any(|(id, k, _)| *id == p.id && *k == key)
+                {
+                    missing.push((p.id.clone(), p.centre.clone(), key));
+                }
+            }
+            let on = g.clone();
+            let make = move |missing: Vec<Missing>| -> Vec<Made> {
+                missing
+                    .into_iter()
+                    .map(|(id, centre, key)| {
+                        let along = Arc::new(Along::of(&centre, depth, &on));
+                        (id, key, along)
+                    })
+                    .collect()
+            };
+            if !missing.is_empty() && g.points().len() <= SMALL_GROUND {
+                for m in make(missing) {
+                    self.grounds.retain(|g| g.0 != m.0);
+                    self.grounds.push(m);
+                }
+            } else if !missing.is_empty() {
+                self.ground_waits = true;
+                // (One at a time: what changed meanwhile comes after it.)
+                if self.ground_job.is_none() {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(make(missing));
+                        ctx.request_repaint();
+                    });
+                    self.ground_job = Some(rx);
+                    #[cfg(test)]
+                    {
+                        self.ground_threads += 1;
+                    }
+                }
+            }
+            let made = |p: &Part| {
+                self.grounds
+                    .iter()
+                    .find(|(id, ..)| *id == p.id)
+                    .map(|(.., a)| a.clone())
+            };
+            now = self.parts.iter().map(made).collect();
+        } else {
+            self.grounds.clear();
+        }
+        self.ground_done = (!self.ground_waits).then_some((self.drawing_serial, of));
+        let of_now = now
+            .iter()
+            .map(|a| a.as_ref().map(|a| Arc::as_ptr(a) as usize))
+            .collect();
+        let of_now = Some((self.drawing_serial, of_now));
+        if self.ground_in == of_now {
+            return;
+        }
+        self.ground_in = of_now;
+        let Some((_, built)) = &mut self.drawing else {
+            return;
+        };
+        let moved = |runs: &ohl_drawing::Profile, ds: f64| -> ohl_drawing::Profile {
+            runs.iter()
+                .map(|r| r.iter().map(|p| [p[0] + ds, p[1]]).collect())
+                .collect()
+        };
+        built.drawing.ground.clear();
+        built.drawing.sides.clear();
+        built.survey.clear();
+        for (p, a) in self.parts.iter().zip(&now) {
+            let Some(a) = a else { continue };
+            built.drawing.ground.extend(moved(&a.ground, p.at));
+            for (off, runs) in &a.sides {
+                let runs = moved(runs, p.at);
+                match built.drawing.sides.iter_mut().find(|s| s.0 == *off) {
+                    Some(s) => s.1.extend(runs),
+                    None => built.drawing.sides.push((*off, runs)),
+                }
+            }
+            // (By station: each alignment's are, one after the other.)
+            built
+                .survey
+                .extend(a.survey.iter().map(|q| [q[0] + p.at, q[1]]));
+        }
+        self.extent = None;
+        self.back = None;
     }
 
     /// Moves the view as the pointer says (drag, scroll, double-click) and

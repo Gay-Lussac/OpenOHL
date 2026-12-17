@@ -1248,11 +1248,12 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 r.model.ground_wait = None;
                 r.model.ground_from_lidar = true;
                 r.model.revisions.ground = r.lidar_ground_rev;
-                r.view3d.dirty.insert(Layer::Ground);
-                r.profile.invalidate();
+                // What is drawn from the ground (the line's own drawing is
+                // not: the profile takes the ground on its own).
+                r.view3d.dirty.extend([Layer::Ground, Layer::GroundLines]);
                 r.xsections.invalidate();
                 r.clearances.stale = true;
-                r.refresh_views();
+                r.drawings.invalidate_preview();
                 r.status = Some((
                     "the ground was built from the LiDAR ground classes".into(),
                     false,

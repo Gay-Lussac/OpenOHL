@@ -1102,6 +1102,95 @@ fn the_profile_keeps_the_spans_along_the_alignment_past_a_connection() {
     }
 }
 
+/// The ground along the profile of a large surface is made on a thread:
+/// the profile is drawn at once, says that its ground is still to come and
+/// then has the one a drawing made whole has, to the bit; an edit that
+/// leaves the centreline keeps it. Without a ground there is none.
+#[test]
+fn the_profile_of_a_large_ground_does_not_wait_for_it() {
+    let mut model = synthetic();
+    let (lo, hi) = model.ground.as_ref().unwrap().bounds().unwrap();
+    let n = 460;
+    let points: Vec<[f64; 3]> = (0..n * n)
+        .map(|k| {
+            let at = |i: usize, k: usize| lo[i] + (hi[i] - lo[i]) * k as f64 / (n - 1) as f64;
+            let (x, y) = (at(0, k % n), at(1, k / n));
+            [x, y, 480.0 + 10.0 * (x / 90.0).sin() * (y / 70.0).cos()]
+        })
+        .collect();
+    let ground = std::sync::Arc::new(ohl_terrain::Terrain::from_xyz(&points, None).unwrap());
+    model.ground = Some(ground.clone());
+    let routes = model.line.alignment_views();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(1)
+        .build_eframe(|_| App::with_model(model, None));
+    harness.state_mut().show_tab(crate::app::Tab::Profile);
+    // Until the ground is there: how often a thread was started for it.
+    let settle = |h: &mut Harness<'_, App>| {
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let p = &h.state_mut().ready().unwrap().profile;
+            if p.drawing.is_some() && !p.ground_waits {
+                return p.ground_threads;
+            }
+            assert!(started.elapsed() < std::time::Duration::from_secs(60));
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    assert_eq!(settle(&mut harness), 1, "made on a thread");
+    let drawn = |h: &mut Harness<'_, App>| {
+        let d = h.state_mut().ready().unwrap().profile.drawing.as_ref();
+        let b = &d.unwrap().1;
+        (
+            b.drawing.ground.clone(),
+            b.drawing.sides.clone(),
+            b.survey.clone(),
+        )
+    };
+    let got = drawn(&mut harness);
+    let show = harness.state_mut().ready().unwrap().profile.show.clone();
+    let Some(crate::profile::Show::Route(route)) = show else {
+        panic!("a route is shown: {show:?}");
+    };
+    let of: Vec<_> = routes.iter().filter(|r| r.route == route).collect();
+    assert_eq!(of.len(), 1, "one alignment, its stations its own");
+    let whole = ohl_drawing::Whole::of(&harness.state_mut().ready().unwrap().model.line, [], &[])
+        .build(
+            of[0],
+            Some(&ground),
+            &[],
+            &ohl_drawing::Options {
+                side_offsets: vec![-40.0, 40.0],
+                ..ohl_drawing::Options::default()
+            },
+        )
+        .unwrap();
+    assert!(!got.0.is_empty() && got.0 == whole.ground && got.1 == whole.sides);
+    assert!(got.2.len() > 1000, "its points too: {}", got.2.len());
+    assert!(got.2.windows(2).all(|w| w[0][0] <= w[1][0]), "by station");
+    // The line drawn again: the ground of the same centreline is there.
+    harness.state_mut().ready().unwrap().profile.invalidate();
+    harness.step();
+    assert!(!harness.state_mut().ready().unwrap().profile.ground_waits);
+    assert_eq!(drawn(&mut harness), got);
+    assert_eq!(settle(&mut harness), 1, "kept");
+    // Another width: made again, the one before shown until then.
+    harness
+        .state_mut()
+        .ready()
+        .unwrap()
+        .drawings
+        .set_line_width(20.0);
+    assert_eq!(settle(&mut harness), 2);
+    let narrow = drawn(&mut harness);
+    assert!(narrow.0 == got.0 && narrow.1[0].0 == -20.0 && narrow.2.len() < got.2.len());
+    harness.state_mut().ready().unwrap().model.ground = None;
+    harness.step();
+    assert!(drawn(&mut harness).0.is_empty(), "no ground, none drawn");
+}
+
 /// The profile's corridor is the line width of the drawings (one
 /// setting, ±40 m by default): the ground is drawn at both edges and the
 /// survey points and LiDAR points within it are shown; at ±20 m (typed in

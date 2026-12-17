@@ -1073,8 +1073,9 @@ fn polyline_length(p: &[Point]) -> f64 {
         .sum()
 }
 
-/// Ground profile along the line at `offset` from the centreline.
-fn ground_profile(centre: &[Point], offset: f64, terrain: &Terrain) -> Profile {
+/// Ground profile along the line at `offset` from the centreline: what
+/// [`RouteDrawing::ground`] (at 0) and [`RouteDrawing::sides`] are.
+pub fn ground_profile(centre: &[Point], offset: f64, terrain: &Terrain) -> Profile {
     let mut runs: Profile = Vec::new();
     let mut start = 0.0;
     let mut last_end: Option<f64> = None;
