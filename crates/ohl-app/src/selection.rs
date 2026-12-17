@@ -815,7 +815,7 @@ fn span_object_candidates(
 /// piece), strings (all along them, where they are drawn: as solved in
 /// the case shown) and attachment points (string tops and
 /// clamps, where drawn), alignment points. LiDAR points are picked
-/// separately ([`pick_shown`]).
+/// separately ([`pick_shown_at`]).
 pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
     use crate::scene::Part;
     let mut out = Vec::new();
@@ -1437,8 +1437,9 @@ pub fn pick_shown(
     (s, c)
 }
 
-/// [`pick_shown`], with the point on the screen it snapped to (the snap
-/// marker's place, decided 2026-11-12): a point candidate's own place, the
+/// What is picked at a point of the view, with the point on the screen it
+/// snapped to (the snap marker's place, decided 2026-11-12): a point
+/// candidate's own place, the
 /// nearest point of a line candidate as projected, the pointer itself
 /// inside a pole's outline; none when nothing was picked. One search for
 /// the click and the marker, so the two never disagree.

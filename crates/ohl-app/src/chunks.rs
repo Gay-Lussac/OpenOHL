@@ -577,7 +577,7 @@ impl ChunkIndex {
     }
 
     /// The solids of chunk `tile` drawn within the solids distance
-    /// ([`Prim::near`]), at their own level 0; empty for other layers.
+    /// ([`crate::scene::Prim::near`]), at their own level 0; empty for other layers.
     pub fn build_near(&self, model: &Model, tile: &Tile) -> Scene {
         let mut s = Scene::new(model.origin);
         self.draw_net(
