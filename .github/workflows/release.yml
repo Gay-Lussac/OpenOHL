@@ -190,7 +190,16 @@ jobs:
           # the programs read them only where the book is missing.
           py=$(command -v python3 || command -v python)
           "$py" -I tools/shipped_book.py booksrc --png
-          mdbook build booksrc -d "../$STAGE/book"
+          # Into the folder by its whole path: mdBook on Windows read a
+          # relative -d from the working folder, not the book's, and wrote
+          # the manual beside the folder (v0.0.4 shipped without it).
+          # `pwd -W` gives Windows' form of it there (D:/a/…).
+          root=$(pwd -W 2>/dev/null || pwd)
+          mdbook build booksrc -d "$root/$STAGE/book"
+          if [ ! -f "$STAGE/book/index.html" ]; then
+            echo "::error::the manual is not in $STAGE/book"
+            exit 1
+          fi
           mkdir -p upload
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a "upload/$STAGE.zip" "$STAGE" > /dev/null

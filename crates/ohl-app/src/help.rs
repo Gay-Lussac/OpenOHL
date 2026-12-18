@@ -31,7 +31,7 @@ pub fn shipped(rel: &str) -> Option<PathBuf> {
         .into_iter()
         .map(|r| r.join(rel))
         .find(|p| p.exists())
-        .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
+        .map(|p| ohl_ui::manual::plain(std::fs::canonicalize(&p).unwrap_or(p)))
 }
 
 /// A page of the manual the Help menu opens.
@@ -176,8 +176,8 @@ pub fn open_url(url: &str) -> Result<(), String> {
 pub fn open_section(page: &str, anchor: &str) -> Result<String, String> {
     match page_file(&[page], shipped) {
         Some((p, true)) => {
-            let url = format!("file://{}#{anchor}", p.display());
-            open(Path::new(&url))?;
+            let url = ohl_ui::manual::page_url(&p, anchor);
+            open_url(&url)?;
             Ok(url)
         }
         Some((p, false)) => {

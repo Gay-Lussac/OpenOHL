@@ -33,7 +33,7 @@ pub fn shipped(rel: &str) -> Option<PathBuf> {
         .into_iter()
         .map(|r| r.join(rel))
         .find(|p| p.exists())
-        .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
+        .map(|p| ohl_ui::manual::plain(std::fs::canonicalize(&p).unwrap_or(p)))
 }
 
 /// A page of the manual the Help menu opens.
@@ -155,13 +155,39 @@ pub fn open(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens address `url` (a page of the manual, `file:`) in the system's
+/// browser: on Windows through the URL handler, not `cmd`, which reads
+/// `%` and `&` in it.
+#[cfg(not(test))]
+pub fn open_url(url: &str) -> Result<(), String> {
+    let mut command = if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else if cfg!(target_os = "windows") {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    command
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("opening {url}: {e}"))
+}
+
+/// Tests: the address is noted, nothing is started.
+#[cfg(test)]
+pub fn open_url(url: &str) -> Result<(), String> {
+    open(Path::new(url))
+}
+
 /// Opens the manual's `page` (e.g. `user-guide/structure-tools`) at
 /// `anchor`: the built book's page, else its Markdown source.
 pub fn open_section(page: &str, anchor: &str) -> Result<(), String> {
     for b in ["target/book", "book"] {
         if let Some(p) = shipped(&format!("{b}/{page}.html")) {
-            let url = format!("file://{}#{anchor}", p.display());
-            return open(Path::new(&url));
+            return open_url(&ohl_ui::manual::page_url(&p, anchor));
         }
     }
     let p = shipped(&format!("docs/{page}.md"))

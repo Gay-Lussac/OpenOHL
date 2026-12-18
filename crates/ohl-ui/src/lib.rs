@@ -17,6 +17,7 @@ pub mod glyphs;
 pub mod graphics;
 pub mod icons;
 pub mod link_question;
+pub mod manual;
 pub mod menus;
 pub mod messages;
 pub mod navigation;

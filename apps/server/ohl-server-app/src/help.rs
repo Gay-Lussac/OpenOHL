@@ -60,7 +60,8 @@ pub fn open_url(url: &str) -> Result<(), String> {
 pub fn open_section(page: &str, anchor: &str) -> Result<(), String> {
     for b in ["target/book", "book"] {
         if let Some(p) = shipped(&format!("{b}/{page}.html")) {
-            return open_with_system(&format!("file://{}#{anchor}", p.display()));
+            let p = std::fs::canonicalize(&p).unwrap_or(p);
+            return open_with_system(&ohl_ui::manual::page_url(&p, anchor));
         }
     }
     let p = shipped(&format!("docs/{page}.md"))
