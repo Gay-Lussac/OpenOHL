@@ -180,6 +180,11 @@ The fields of the rule file are in the [table below](#every-field-of-a-rule).
   ticked, or with a structure on a route or alignment ticked (none
   ticked: the whole line).
 
+With routes ticked in Versions › Working on…, a scope left untouched covers
+the structures of those routes, with every wire and jumper at them, of
+whatever route; **Whole line** covers every route
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
+
 Fewer circuits or sections: fewer wires solved, a faster run. The rules
 give their own voltages and weather cases besides (*2 Rules*).
 

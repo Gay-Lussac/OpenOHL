@@ -447,6 +447,60 @@ and changes of the routes ticked.
   choice (said there).
 - **Ground, points and vegetation.** A clearance to the ground or to
   LiDAR points needs no other wire: the routes' sections only.
+- **The other checks**: [below](#checks-run-on-the-routes-worked-on).
 
 The choice is said first with every result ("Working on route A: …"),
 with what was read from the other routes.
+
+### Checks run on the routes worked on
+
+*Decided and built 2026-12-17, in active development, not approved yet
+(`crates/ohl-app/src/run_on.rs`).* With routes ticked, a check's untouched
+scope takes the sections *C* of those routes, and whatever else is ticked.
+Three sets follow:
+
+- **checked**, *C*: their rows are in the result;
+- **targets**, *T*: the sections the check compares or combines those of *C*
+  with. They are solved, and a distance between one of *C* and one of *T* is in
+  the result; one between two of *T* is not;
+- **read**: what solving *C* ∪ *T* needs besides, on the
+  [part of the line](#what-the-views-calculate-with-routes-ticked) that gives
+  the whole line's solution to the bit. Neither shown nor reported.
+
+| Check | Targets *T* | Why no other section can change a row of *C* |
+|---|---|---|
+| Wire tensions, vegetation, as-built wires, thermal rating, stringing charts, line summary, heights | none | a row is computed from one section's solution (and the ground or the points) |
+| Safety volumes | none | a volume is the space around the spans it is asked for: with routes worked on those of *C*, also where the circuit runs on to another route (the same volume, to the bit, as with those spans ticked on the whole line) |
+| Galloping, ice shedding | the sections with a point on a structure of *C* | the pairs are formed between the wires of a structure's spans: a wire not held at a structure of *C* is in no pair with one of *C* |
+| Strings and posts | the same | a string's or post's load is the sum over the wires held by it |
+| Internal clearances | the same, with the jumpers there | the wires, strings and jumpers measured to a structure's body are those at it |
+| Distance between conductors (also under unequal wind) | the same; with nearby conductors, also every section that can come within the reach *r* | a pair farther apart than *r* in every position is not listed on the whole line either |
+
+**The reach *r*** is the largest distance the check looks at (the window's *Max
+distance*). A section is a target when a chord of one of its spans comes
+within *r* + *m*ₐ + *m*ᵦ of a checked one, *m* the margin within which every
+point of a wire lies of its chord however it swings and sags ([the
+bound](#clearances-between-wires)), plus twice 2 m for the subconductors of
+bundles. **Assumed (conservative):** a wire at most 1.5 times as long as the
+straight line between its ends. After the solve each wire is compared with its
+bound; one outside it makes the result **NOT ON THE SAFE SIDE**, with the
+section and what to do: a wire of another route farther off may then have been
+left out, and a distance could be smaller than shown; checking the whole line
+leaves nothing out.
+
+**The wires' voltages.** A section may take its system and phase from another
+section of its conductor path. Solved without that one it would be read as
+earthed, and a smaller distance asked of it. The part's systems and phases are
+therefore compared with the whole line's; where one differs the whole conductor
+path is added to the part, and where that does not do it the whole line is
+solved.
+
+**Flexible structures** (calculation levels 3 and 4) couple all sections: the
+whole line is solved and the rows of *C* are kept.
+
+Tested bit for bit: every check's rows with each route of three lines worked on
+— three routes, two of them 14 m beside each other, a synthetic country of
+routes sharing towers with jumpers at every strain tower, the example line with
+points — are those of the whole line's run, none missing, the smallest distance
+to a parallel route not worked on among them; with every route ticked, or Whole
+line, the result is the run's without a choice.

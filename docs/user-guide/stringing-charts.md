@@ -52,7 +52,10 @@ a bundle.
 | Structures from … to … | Only the sections with a span between two structures of the run from the first structure to the second, along an alignment holding both (either order); both empty: no range. One end only is refused, said under it. |
 
 Under them: how many sections are taken. The time goes with the
-sections.
+sections. With routes ticked in Versions › Working on…, an untouched list
+takes their sections; **Whole line** takes every route's. The chart, its
+title in the page written too, says which
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 
 ### 3 Temperatures and states
 

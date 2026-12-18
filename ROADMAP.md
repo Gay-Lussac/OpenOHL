@@ -15581,13 +15581,19 @@ Five steps, one after the other:
    the search can still find them but i want the worked on routes to appear
    first"; [user guide](docs/user-guide/working-on.md#lists-you-choose-from).
    Beside Run stands how many sections are ticked on routes not worked on.
-   **Planned, not built: the checks that run what is ticked** (galloping,
-   ice shedding, wire tensions, strings, internal clearances, vegetation,
-   as-built wires, thermal rating, distance between conductors, safety
-   volumes, the reports) **keep to the routes worked on** as the wire
-   clearances do: the objects of those routes checked, the wires of the others
-   within reach read as targets, the result naming the routes it covers — each
-   check's results on those routes the same to the bit as on the whole line.
+   **Every check keeps to the routes worked on** (galloping, ice shedding,
+   wire tensions, strings, internal clearances, vegetation, as-built wires,
+   thermal rating, distance between conductors, safety volumes, the stringing
+   charts, the reports), as the wire clearances do — built 2026-12-17, in
+   active development (not approved yet): "picking a line to work on limits
+   modifications to this line but also then the computations so that it stays
+   fast overall". The wires of other routes within reach are read as targets,
+   the result, the saved run and the report say which routes they cover,
+   **Whole line** checks every route; the rows of a route are the whole line's
+   to the bit;
+   [user guide](docs/user-guide/working-on.md#the-checks-with-routes-worked-on),
+   [theory](docs/theory/scoped-checks.md#checks-run-on-the-routes-worked-on),
+   [times](docs/development/performance.md#the-checks-with-one-route-of-a-country-worked-on-2026-12-17).
 3. **Choosing at opening:** above the size of step 1 the project opens with
    nothing calculated and the window in front, the last choice ticked;
    "open without calculating" possible.

@@ -2208,6 +2208,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   larger of the solve's vertical sag and `galloping::swung_sag` (the sag
   in the swung plane); a `GallopingPair`'s `at` may be a loop's middle
   (`galloping::stations_of`), not only a multiple of 1/`stations`.
+  `GallopingWire::target` (2026-12-17): a wire of a route not worked on,
+  read as a target only — paired with the others, never with another
+  target (`galloping_wires` gives `false`; the desktop's galloping window
+  sets it for the sections its `run_on::RunOn` does not check).
 - **Lightning shielding rules** (2026-10-31, additive): a rule file
   may hold optional `[[lightning_rule]]` tables — `name`, `cases`,
   `shield_cases` (2026-11-01: the shielding wires' weather cases; none:
@@ -2260,7 +2264,9 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `RuleSet::to_toml`; `checks` may name `"ice-shedding"`
   (`PresetCheck::IceShedding`). The check is
   `ohl_clearance::ice_shedding::check` (what to solve:
-  `ice_shedding::solves`): `IceSheddingReport { rows:
+  `ice_shedding::solves`; `keep` the sections that may shed, `targets`
+  since 2026-12-17 those that shed too but are compared with the kept
+  sections only, the wires of routes not worked on): `IceSheddingReport { rows:
   Vec<IceSheddingRow>, jumped: Vec<JumpedSpan>, notes }` (serde), a row
   per jumping span, other wire of its span — or, since 2026-12-06, of a
   neighbouring span (one structure shared, another section) where the

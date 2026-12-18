@@ -48,6 +48,11 @@ page.
 sections' strings are checked. Each rule narrows it further by its own
 strings, voltages and weather cases (*3 Rules*).
 
+With routes ticked in Versions › Working on…, a scope left untouched covers
+the strings those routes' wires hang on, with every wire they carry, of
+whatever route; **Whole line** covers every route
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
+
 ### 3 Rules
 
 The shared rule table ([The rule table](desktop-app.md#the-rule-table)):

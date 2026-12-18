@@ -90,6 +90,12 @@ with the reason. The shared picker:
 [The scope of a check](desktop-app.md#the-scope-of-a-check). Fewer wires:
 fewer spans jumped, a shorter run; the solves are the same.
 
+With routes ticked in Versions › Working on…, a scope left untouched covers
+those routes, and only their sections and those at the same structures are
+solved; **Whole line** covers every route. The other wires at the same
+structures are read as targets: the jump of each is measured against the
+wires checked too ([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
+
 ### 3 Rules
 
 The rules in the table every rule window shares

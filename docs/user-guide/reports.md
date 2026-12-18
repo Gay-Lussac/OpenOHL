@@ -86,6 +86,11 @@ changed since the last run; **Run** again then.
 The criteria report is always the whole line's. The clearance report
 covers what its check covered.
 
+With routes ticked in Versions › Working on…, an untouched scope covers those
+routes; **Whole line** covers every route. The report then says first "Kept
+to route …: … sections checked; … other routes not checked"
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
+
 ### 3 Options
 
 | Control | What it does | Default |

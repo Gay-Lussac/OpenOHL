@@ -219,7 +219,14 @@ the plugin's own page on the check (only when the plugin ships one).
 | **Weather case** (under unequal wind) — one | the plugin's suggested case when the project has it, else the windiest | the wind the steps go up to, its temperature and ice | the number of wind levels (below) | [Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share) |
 | **Wires by** | each section's own calculation | every wire solved in that condition and by that method (e.g. the final sag after creep) | finite elements slower than ruling span | [Clearances › The weather cases and the solve](../theory/clearances.md#the-weather-cases-and-the-solve) |
 | **Circuits** | every circuit | only pairs whose two conductors are in circuits ticked; none: Run greyed | fewer pairs | — |
-| **Routes** and **alignments** | the whole line | only the pairs off structures on those ticked | fewer pairs | — |
+| **Routes** and **alignments** | the whole line; with routes ticked in Versions › Working on…, those routes | only the pairs off structures on those ticked | fewer pairs; with routes worked on only they and what is near are solved | — |
+
+With routes ticked in Versions › Working on…, the wires of the other routes
+are read as targets: those at the same structures and, with **Nearby
+conductors too**, every wire that can come within the **Max distance** of
+one checked. The result says which routes were read and how far it looked.
+**Whole line** checks every route
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 
 ### 3 Rules
 

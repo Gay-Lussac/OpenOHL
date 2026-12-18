@@ -540,7 +540,10 @@ section the scope names that the line does not have (from a rule file's
 `[check]`) refuses Run with the names or ids given and the line's own
 (the first 20, then how many more), until that menu is ticked again,
 which drops it (2026-12-15: its wires would otherwise be left out
-unsaid). Built, in active development:
+unsaid). With routes ticked in **Versions › Working on…** an untouched scope is
+those routes, and **Whole line**, beside the menus, checks every route
+([the checks with routes worked on](working-on.md#the-checks-with-routes-worked-on),
+2026-12-17). Built, in active development:
 
 - **Wire tensions**, **String checks**, **Internal clearances**:
   circuits, routes and sections; only the spans (strings, conductors) of

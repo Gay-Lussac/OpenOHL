@@ -8,6 +8,40 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-17 (built: every check keeps to the routes worked on)
+
+**Decision (2026-12-17):** "picking a line to work on limits modifications to
+this line but also then the computations so that it stays fast overall". Built,
+in active development (not approved yet); ROADMAP O51, [user
+guide](../user-guide/working-on.md#the-checks-with-routes-worked-on),
+[theory](../theory/scoped-checks.md#checks-run-on-the-routes-worked-on).
+
+- **An untouched scope is the routes worked on** in galloping, ice shedding,
+  wire tensions, strings, internal clearances, vegetation, as-built wires,
+  thermal rating, distance between conductors (also under unequal wind), safety
+  volumes, the stringing charts and the reports (before: the whole line, solved
+  whole). What is ticked on other routes is run too, as before.
+- **Wires of other routes are targets**, as in the wire clearances: those at
+  the same structures and, with nearby conductors, every one that can come
+  within the largest distance looked at, between the bounds of each wire's
+  swing and sag. The result says which routes were read and the reach. A wire
+  found outside its bound is said **NOT ON THE SAFE SIDE**.
+- **The result, the saved run and the report say first what they cover** ("Kept
+  to route …: 12 of 50 936 sections checked; 146 other routes not checked").
+- **Whole line**, one button in each scope, checks every route; kept until the
+  program is closed, not with the window's setup: else a long run would start
+  without a word weeks later.
+- **The same numbers.** With every route worked on, or none chosen, the run is
+  the one it was; with one, its rows are the whole line's to the last bit: a
+  test per check, in one of them a wire of a parallel route giving the smallest
+  distance.
+- **Ticks made while routes are worked on** are compared also with the wires at
+  their structures that are not ticked (before, and still without a choice of
+  routes: with what is ticked only).
+- **The pairs of wires in galloping and ice shedding are looked up by
+  structure** (before: every wire against every other of the line); the same
+  pairs in the same order.
+
 ## 2026-12-17 (built: a suspension string the wire lifts is solved, named and warned of)
 
 Where a wire nearly or completely lifts a suspension string, the passes that

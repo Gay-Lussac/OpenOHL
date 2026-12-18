@@ -180,6 +180,11 @@ between them).
 | **Circuits** | every circuit (also those added later) | only the wires of the circuits ticked are paired; none ticked: Run greyed | fewer wires: a little faster |
 | **Routes**, **alignments**, **sections** | none ticked: the whole line | only the sections ticked, or with a structure on a route or alignment ticked | fewer spans: a little faster |
 
+With routes ticked in Versions › Working on…, a scope left untouched covers
+those routes; **Whole line** covers every route. The other wires hanging at
+the same structures are read as targets and paired with those checked
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
+
 When the parameter file names its weather cases and the case chosen is
 not one of them, a warning says so under the scope (Run is not greyed).
 

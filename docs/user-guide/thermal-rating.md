@@ -37,7 +37,7 @@ the check windows' sections
 
 | Control | Default | What it does — what changes in the result |
 |---|---|---|
-| **Circuits**, **Routes**, **Sections** | all | the sections computed (the shared picker: [The scope of a check](desktop-app.md#the-scope-of-a-check)); greyed while the Clearance page runs |
+| **Circuits**, **Routes**, **Sections** | all | the sections computed (the shared picker: [The scope of a check](desktop-app.md#the-scope-of-a-check)); greyed while the Clearance page runs. With routes ticked in Versions › Working on…, untouched: those routes; **Whole line**: every route ([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)) |
 | **Ambient cases** — the file's name, **Choose…** | the project's `.ohlta` file (next to a line file), else none | the ambient cases (air, wind, sun), each a column of results; each case in a few words below. Without a file: *Choose an ambient case file* — nothing to compute. Only the heat balance takes them ([Ambient cases](thermal.md#ambient-cases-ohlta)) |
 | **Weather case heated** (Clearance page only) | the first weather case | the loads on the wires (wind, ice, the creep state) while their temperature is raised: usually still air; its rules apply (a rule limited to other cases is not checked) |
 

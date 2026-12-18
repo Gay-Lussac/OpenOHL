@@ -4655,3 +4655,65 @@ The frames were measured for the lists alone, without the rest of the window.
 Measured with `worked_lists_benchmark` and
 `a_line_of_12_000_is_listed_within_its_time`
 (`crates/ohl-app/src/tests/worked_lists.rs`).
+
+## The checks with one route of a country worked on (2026-12-17)
+
+The checks keep to the routes worked on and read the wires of the other
+routes within reach as targets
+([decision log](decisions.md#2026-12-17-built-every-check-keeps-to-the-routes-worked-on),
+[theory](../theory/scoped-checks.md#checks-run-on-the-routes-worked-on)).
+On the synthetic country (12 000 structures, 50 936 sections, 147 routes, 5
+weather cases), `bench-fast` build, the time from Run to the result, on a
+computer busy with other work (load average 25 to 110 on 10 cores; the times
+vary by about a third between runs):
+
+| Check | Whole line (as before) | One route worked on (514 sections) |
+|---|---|---|
+| Galloping | stopped by its time limit (300 s) after 416 s | 9.7 s, 10 480 pairs |
+| Ice shedding | 628 s, 2 794 909 pairs | 2.3 s, 26 851 pairs |
+| Wire tensions | 84 s, 102 110 rows | 0.8 s, 1 194 rows |
+| Strings | 102 s, 204 220 rows | 0.8 s, 2 388 rows |
+| Internal clearances | 121 s | 1.0 s |
+| Distance between conductors | stopped by the plugin's time limit (300 s) after 513 s | 2.2 s, 5 208 pairs |
+| the same, with the wires nearby | stopped by its time limit after 500 s | 4.3 s, 15 488 pairs |
+| Stringing charts | 716 s, 50 936 sections | 6.0 s |
+| Line summary report | 209 s | 2.3 s |
+| Heights report | 0.1 s | 0.6 s |
+
+The heights report, with no height limit given, reads the structures alone:
+on one route most of its time is the preparing of the route's part (below).
+
+**At Run** the window prepares the part of the line it runs on: 0.35 to
+0.6 s on the window's thread (0.6 to 0.9 s before the line's index was kept
+with the line's version). With every route worked on, or none, nothing is
+prepared.
+
+**Safety volumes** at their default step of 5 cm take minutes even on one
+route (more than 5 minutes for the 514 sections, stopped): they are
+measured on the example line only.
+
+**Found and fixed on the way:** the galloping and ice shedding checks
+looked for the pairs of wires by comparing every wire with every other
+(now by structure, in a table); the distance between conductors searched the whole
+line for each wire's section and shape and for the structures of each
+pair's spans (now tables made once per run; the whole country's run was
+stopped after 25 minutes still finding the wires' sections, now it reaches
+the plugin's time limit). On the whole line, minutes of each such run go
+(seen in a profile, not timed) to finding each solved section's line again when the bundles are
+drawn (`ohl_line::bundles::BundleLines::new` searches the sections for every
+shape): a change in the line crate, not made here.
+
+Measured with the ignored test `country_checks_benchmark`
+(`crates/ohl-app/src/country_checks_bench.rs`), on a country file of your
+own (the synthetic country of the lists' benchmark):
+
+```bash
+OHL_BENCH_FILE=country.ohl OHL_BENCH_ROUTES=one OHL_BENCH_ONLY=galloping \
+  cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
+```
+
+The country is made with `ohl synth country --lidar-density 0 --out DIR`.
+`OHL_BENCH_ROUTES=all` runs the whole line; `OHL_BENCH_ONLY` runs the checks
+whose name holds the text (`galloping`, `ice`, `wire`, `strings`,
+`internal`, `conductor distances`, `stringing`, `report`, `volumes`), or is
+`run-on` for the time a run takes to prepare.

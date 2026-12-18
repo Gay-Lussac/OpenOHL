@@ -178,7 +178,10 @@ method in a paragraph and the drawing of the falling tree). **user guide
 - **Circuits**, **routes** and their **alignments**, **sections**: those
   checked (all ticked: the whole line). The line is still solved whole
   (sections solved together stay together); the spans out of scope are
-  left out of the check, and the scope is said in the notes.
+  left out of the check, and the scope is said in the notes. With routes
+  ticked in Versions › Working on…, a scope left untouched covers those
+  routes, and they alone are solved; **Whole line** covers every route
+  ([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 - **Weather cases**: the cases solved (a tick menu that stays open:
   search, All / None / Invert), and the project's **case groups** to tick
   several at once. None ticked: Run is greyed.

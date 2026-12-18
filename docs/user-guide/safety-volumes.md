@@ -128,6 +128,10 @@ and of the mesh outside the volume).
   spans of the routes worked on are listed first, the others under **Other
   routes**, closed; what is ticked there is run too, and how much stands
   beside Run ([Lists you choose from](working-on.md#lists-you-choose-from)).
+  A list left untouched covers the routes worked on: the volume of a circuit
+  running on to another route is then over the sections worked on only.
+  **Whole line** takes every one
+  ([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 
 #### What is included
 

@@ -154,6 +154,9 @@ The fields in the file: [table below](#every-field-of-a-rule).
   added later; none: Run greyed).
 - **Routes** and their **alignments**: only the sections with a structure
   on one ticked (none ticked: the whole line).
+- With routes ticked in Versions › Working on…, a scope left untouched
+  covers those routes; **Whole line** covers every route
+  ([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 
 Fewer circuits or routes: fewer sections solved, a faster run. Each rule
 narrows its wires further (its **Wires**).

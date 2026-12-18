@@ -43,7 +43,9 @@ page.
 
 **Circuits**, **Routes** and **Sections** (the shared picker:
 [The scope of a check](desktop-app.md#the-scope-of-a-check)): the spans
-fitted. Kept in the project.
+fitted. Kept in the project. With routes ticked in Versions › Working on…, a
+scope left untouched covers those routes; **Whole line** covers every route
+([Working on chosen routes](working-on.md#the-checks-with-routes-worked-on)).
 
 ### 3 Model (folded)
 
