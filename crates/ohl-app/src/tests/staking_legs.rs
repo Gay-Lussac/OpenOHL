@@ -238,6 +238,14 @@ fn properties_show_and_change_the_legs() {
     let t4 = r.model.stored_line().unwrap().structure("T4").unwrap();
     assert_eq!(t4.legs.get("D").map(String::as_str), Some("+0.2"));
     assert_eq!(t4.legs.len(), 1);
+    // The rows are kept between frames (2026-12-18) and follow the edit,
+    // and its undoing.
+    harness.run_steps(2);
+    assert_eq!(harness.query_all_by_value("as the extension").count(), 3);
+    assert_eq!(harness.query_all_by_value("+0.2").count(), 1);
+    let r = harness.state_mut().ready().unwrap();
     assert!(r.perform(crate::edit::Action::Undo), "{:?}", r.status);
     assert_eq!(r.model.stored_line().unwrap().to_json(), before);
+    harness.run_steps(2);
+    assert_eq!(harness.query_all_by_value("as the extension").count(), 4);
 }

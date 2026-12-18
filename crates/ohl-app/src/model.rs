@@ -1836,6 +1836,11 @@ pub struct ModelKept {
     /// every pointer move for the snap marker).
     pub pick_set:
         crate::kept::Kept<crate::selection::PickKey, std::sync::Arc<crate::selection::PickSet>>,
+    /// The selected structure's legs as Properties lists them
+    /// ([`crate::properties`]), by the line's version, the bodies, the
+    /// structure, the ground and the reveals (2026-12-18: worked out in
+    /// every frame, 9 ms of each with a lattice tower selected).
+    pub legs: crate::properties::KeptLegs,
     /// An offline working set's neighbours, by the file's path
     /// ([`Model::offline_neighbours`]: read once, they never change in the
     /// file).
@@ -2297,6 +2302,7 @@ impl Model {
         self.kept
             .worked_part
             .get((self.line_version, self.work_routes.clone()), || {
+                let _made = crate::perf::span("worked part made");
                 let scope = self.scope()?;
                 let of = |index: &ohl_line::index::LineIndex| {
                     crate::worked_part::WorkedPart::of(&self.line, index, &scope)

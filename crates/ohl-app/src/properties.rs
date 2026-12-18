@@ -248,9 +248,11 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
         );
     }
     let editable = point.editable;
+    let legs = crate::perf::span("properties: legs");
     if let Some(a) = legs_ui(ui, model, s, &point.leg_options, editable) {
         cx.action = Some(a);
     }
+    drop(legs);
     if let Some(position) = position {
         // Typed position: applied as one move.
         let buffer = match position {
@@ -357,9 +359,11 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     {
         cx.action = Some(crate::edit::Action::MakeFileAndEdit { id: id.clone() });
     }
+    let sets = crate::perf::span("properties: load case sets");
     if let Some(a) = crate::load_case_sets::structure_ui(ui, model, &id) {
         cx.action = Some(a);
     }
+    drop(sets);
     ui.separator();
     ui.label(egui::RichText::new("Wire points").strong());
     egui::Grid::new("attachments").striped(true).show(ui, |ui| {
@@ -386,6 +390,7 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     });
     ui.separator();
     ui.label(egui::RichText::new("Spans at this structure").strong());
+    let _wires = crate::perf::span("properties: wires at it");
     let at = model.panel_facts().wires_at(line, &id);
     for &(i, k) in &at.spans {
         let sec = &line.sections[i];
@@ -425,6 +430,14 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
 
 /// What a leg's leg extension is called in Properties: its name, or "as
 /// the extension" when none is chosen.
+/// A structure's legs as Properties lists them, by the line's version,
+/// the bodies, the structure, the ground and the reveals
+/// ([`crate::model::ModelKept::legs`]).
+pub type KeptLegs = crate::kept::Kept<
+    (u64, usize, String, usize, [u64; 2]),
+    std::sync::Arc<Result<Vec<ohl_construction::legs::FootChoice>, String>>,
+>;
+
 fn leg_extension_name(name: Option<&str>) -> String {
     name.map_or_else(|| "as the extension".to_owned(), str::to_owned)
 }
@@ -461,7 +474,20 @@ fn legs_ui(
         );
     let ground = model.ground.clone();
     let height = |x: f64, y: f64| ground.as_ref().and_then(|g| g.height(x, y));
-    let feet = match foot_choices(s, t, &height, o) {
+    let key = (
+        model.line_version,
+        std::sync::Arc::as_ptr(&model.bodies) as usize,
+        s.id.clone(),
+        ground
+            .as_ref()
+            .map_or(0, |g| std::sync::Arc::as_ptr(g) as usize),
+        [o.reveal_min.to_bits(), o.reveal_max.to_bits()],
+    );
+    let kept = model
+        .kept
+        .legs
+        .get(key, || std::sync::Arc::new(foot_choices(s, t, &height, o)));
+    let feet = match kept.as_ref() {
         Ok(f) => f,
         Err(e) => {
             ui.colored_label(ui.visuals().error_fg_color, format!("Legs: {e}"));
@@ -488,7 +514,7 @@ fn legs_ui(
                 ui.label(egui::RichText::new(h).small());
             }
             ui.end_row();
-            for f in &feet {
+            for f in feet {
                 ui.label(foot_name(&f.row.joint, &f.row.leg));
                 let current = f.chosen.as_deref();
                 if editable {
