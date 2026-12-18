@@ -198,3 +198,115 @@ fn an_overlapping_tile_counted_then_imported_each_way() {
     );
     assert!(Overlap::parse("all").is_err());
 }
+
+/// A LAZ file of `points` (x, y, z; ground), coordinates far from the
+/// origin as projected ones are.
+fn write_points(path: &Path, points: &[[f64; 3]]) {
+    use las::{Builder, Point, Writer};
+    let mut builder = Builder::from((1, 4));
+    builder.point_format.is_compressed = true;
+    for t in [
+        &mut builder.transforms.x,
+        &mut builder.transforms.y,
+        &mut builder.transforms.z,
+    ] {
+        t.scale = 0.001;
+    }
+    builder.transforms.x.offset = 2_587_000.0;
+    builder.transforms.y.offset = 1_185_000.0;
+    let mut writer = Writer::from_path(path, builder.into_header().unwrap()).unwrap();
+    for p in points {
+        writer
+            .write_point(Point {
+                x: p[0],
+                y: p[1],
+                z: p[2],
+                return_number: 1,
+                number_of_returns: 1,
+                classification: las::point::Classification::Ground,
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    writer.close().unwrap();
+}
+
+/// Files of one point, of a few and of none, far from the origin, over a
+/// cloud holding points (2026-12-18: the footprint of the file of one
+/// point, a few millimetres, was refused as enclosing nothing, and with it
+/// the whole import): counted and imported skipping duplicates, the file
+/// of no points covering nothing.
+#[test]
+fn files_of_one_point_or_none_skip_their_duplicates() {
+    let dir = scratch("overlap-one-point");
+    let (x, y) = (2_587_500.0, 1_185_500.0);
+    let grid: Vec<[f64; 3]> = (0..20)
+        .flat_map(|i| (0..20).map(move |j| [x + i as f64, y + j as f64, 400.0]))
+        .collect();
+    let (whole, one, few, none) = (
+        dir.join("whole.laz"),
+        dir.join("one.laz"),
+        dir.join("few.laz"),
+        dir.join("none.laz"),
+    );
+    write_points(&whole, &grid);
+    // A point stored already; six of which two are.
+    write_points(&one, &[grid[42]]);
+    let six = [
+        grid[7],
+        grid[8],
+        [x + 0.5, y + 0.5, 401.0],
+        [x + 1.5, y + 0.5, 401.0],
+        [x + 2.5, y + 0.5, 401.0],
+        [x + 3.5, y + 0.5, 401.0],
+    ];
+    write_points(&few, &six);
+    write_points(&none, &[]);
+    let db = dir.join("p.ohl");
+    std::fs::remove_file(&db).ok();
+    let mut store = Store::open(&db).unwrap();
+    store
+        .import_tiles(
+            "c",
+            &[whole],
+            "",
+            None,
+            32.0,
+            0.001,
+            &Budget::new(),
+            |_, _, _| {},
+        )
+        .unwrap();
+    let files = [one, few, none];
+    let feet = footprints(&files, None).unwrap();
+    assert_eq!(feet.len(), 3);
+    assert!(feet[2].is_empty(), "no points, no footprint");
+    let cloud = store.cloud(Some("c")).unwrap();
+    // The stored points in the footprints: those in the six's box (x 0 to
+    // 3.5 m, y 0.5 to 8 m), the one among them.
+    let boxed = grid
+        .iter()
+        .filter(|p| p[0] - x <= 3.5 && p[1] - y >= 0.5 && p[1] - y <= 8.0)
+        .count() as u64;
+    assert_eq!(boxed, 4 * 8);
+    let counted = store.overlap(&cloud, &feet).unwrap();
+    assert_eq!(counted.total(), boxed);
+    assert_eq!(store.overlap(&cloud, &feet[..1]).unwrap().total(), 1);
+    let (_, _, done) = store
+        .import_tiles_with(
+            "c",
+            &files,
+            "",
+            None,
+            32.0,
+            0.001,
+            None,
+            Overlap::SkipDuplicates,
+            &Budget::new(),
+            |_, _, _| {},
+        )
+        .unwrap();
+    assert_eq!(done.skipped.values().sum::<u64>(), 3);
+    let cloud = store.cloud(Some("c")).unwrap();
+    assert_eq!(cloud.points, 400 + 4);
+}

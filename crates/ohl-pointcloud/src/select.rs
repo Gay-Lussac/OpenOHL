@@ -316,9 +316,16 @@ impl Selection {
 /// Twice the signed area of a polygon, m².
 fn polygon_area(c: &[[f64; 2]]) -> f64 {
     let n = c.len();
+    // From its first corner: with the coordinates themselves (millions of
+    // metres) an area of a few square millimetres was lost to rounding
+    // (2026-12-18: the footprint of a file of one point refused).
+    let Some(&o) = c.first() else {
+        return 0.0;
+    };
     (0..n)
         .map(|i| {
             let (a, b) = (c[i], c[(i + 1) % n]);
+            let (a, b) = ([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]]);
             a[0] * b[1] - b[0] * a[1]
         })
         .sum()

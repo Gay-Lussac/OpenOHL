@@ -330,6 +330,22 @@ fn selection_edges_empty_and_inverted() {
         }),
         ..Filter::default()
     };
+    // An area of millimetres far from the origin (the footprint of a
+    // file of one point, 2026-12-18: refused as enclosing nothing, its
+    // area lost to rounding): taken, its point selected.
+    let (cx, cy) = (X0 + 10.0, Y0 + 10.0);
+    let tiny = vec![
+        [cx - 0.001, cy - 0.001],
+        [cx + 0.001, cy - 0.001],
+        [cx + 0.001, cy + 0.001],
+        [cx - 0.001, cy + 0.001],
+    ];
+    let want = points
+        .iter()
+        .filter(|p| (p.x - cx).abs() < 0.001 && (p.y - cy).abs() < 0.001)
+        .count() as u64;
+    assert!(want > 0);
+    assert_eq!(count(&one(area(tiny), false)), want);
     assert!(refused(area(vec![[X0, Y0], [X0 + 1.0, Y0]])).contains("three corners"));
     assert!(
         refused(area(vec![[X0, Y0], [X0 + 1.0, Y0], [X0 + 2.0, Y0]])).contains("encloses nothing")

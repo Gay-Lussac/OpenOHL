@@ -99,7 +99,8 @@ pub type Footprint = Vec<[f64; 2]>;
 
 /// The footprints of `tiles` from their headers, the corners moved by
 /// `moved` (the files' points converted on import). A file whose points
-/// lie on a line gets a footprint a millimetre wide.
+/// lie on a line gets a footprint a millimetre wide; a file of no points
+/// none (no corners: it covers nothing, 2026-12-18).
 ///
 /// Cost: reading each header (a few ms per file).
 pub fn footprints(
@@ -111,6 +112,9 @@ pub fn footprints(
         .map(|t| {
             let info = ohl_lidar::tile_info(t).map_err(|e| err(e.to_string()))?;
             let [lo, hi] = info.bounds;
+            if info.points == 0 || lo.iter().chain(&hi).any(|v| !v.is_finite()) {
+                return Ok(Vec::new());
+            }
             let grow = |a: f64, b: f64| {
                 if b - a < 0.002 {
                     (a - 0.001, b + 0.001)
@@ -139,6 +143,7 @@ fn inside(feet: &[Footprint]) -> Selection {
     Selection {
         steps: feet
             .iter()
+            .filter(|f| !f.is_empty())
             .map(|f| Step {
                 op: Op::Add,
                 filter: Filter {
@@ -254,7 +259,7 @@ impl Store {
         let run = budget.start();
         let c = cloud.chunk_size;
         let mut out: BTreeMap<u8, u64> = BTreeMap::new();
-        for f in feet {
+        for f in feet.iter().filter(|f| !f.is_empty()) {
             let lo = [0, 1].map(|k| f.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min));
             let hi = [0, 1].map(|k| f.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max));
             let columns: Vec<(i64, u64)> = self
