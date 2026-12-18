@@ -4707,6 +4707,40 @@ list of the streamed view's nodes is looked at whole in each frame (2 849
 squares of 256 m here, some 45 000 on the country: about 1 ms, not
 measured there yet).
 
+### A route ticked, and the points along the profile, on a country (2026-12-18)
+
+The same network with the LiDAR of ten routes, one route worked on, then
+another ticked (Versions › Working on…), load 5 to 10 on 10 cores; the
+slowest frame, ms, first opening / again
+([decision log](decisions.md#2026-12-18-built-a-route-ticked-on-a-country-takes-a-third-of-a-frame-before)):
+
+| | Before | After |
+|---|---|---|
+| Another route ticked | 1 771 / 1 440 | 539 / 575 |
+| of which the 3D view (its chunks planned anew) | 800 / 729 | 405 / 178 |
+| of which the sections not calculated drawn anew | 520–700 | 0 (those of before kept) |
+| of which the spans' boxes for the ground near the routes | 246 | below 10 |
+| The LiDAR points along the profile come | 578 / 541 | 229 / 225 |
+| of which the line drawn again | 164–178 | 0 (kept) |
+| of which the points found in the corridor | 190–247 | 69 (on the thread that read them) |
+
+What was made anew for each tick, from the whole network: every section
+not worked on drawn from its stringing data (30 500 of them: each is drawn
+the same whatever the routes, now taken from those drawn for the routes
+before, the line's own index asked only for one not there); the line's
+index for the boxes around the spans (the one the model keeps is taken).
+When the points read for the profile came, the line's drawing was made
+again (it is kept now, forgotten with every change of the line, the case
+or what is shown), and the points within the corridor were found on the
+screen's thread (now on the one that read them).
+
+What the tick's frame still holds: the wires drawn listed anew from every
+case (190 ms, `wire items: cases`), what solves the sections together and
+the line's index made again after the ground came (130 ms, once), the
+profile's points painted again (150 ms). The 3D view's chunks are still
+planned for the whole network at a tick, each layer from references: by
+route is the next step where that matters on the whole country.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

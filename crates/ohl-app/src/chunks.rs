@@ -356,8 +356,10 @@ impl ChunkIndex {
                 (a, b) => a.or(b),
             };
         };
+        let span = crate::perf::span("chunks: structures, wires");
         match layer {
             Layer::Structures => {
+                let _s = crate::perf::span("chunks: structures");
                 structures = Structures::new(model, &model.line, &model.cases, case, None);
             }
             // The other project lines: their lines are cut to what differs
@@ -370,10 +372,16 @@ impl ChunkIndex {
             }
             _ => {}
         }
-        let maker = WireMaker::new(model, &model.line, &model.cases, case, shown, None);
+        let maker = {
+            let _s = crate::perf::span("chunks: wire maker");
+            WireMaker::new(model, &model.line, &model.cases, case, shown, None)
+        };
         if matches!(layer, Layer::Wires | Layer::OtherCases) {
+            let _s = crate::perf::span("chunks: wire items");
             wires = maker.items(case, shown);
         }
+        drop(span);
+        let _span = crate::perf::span("chunks: placed in tiles");
         for (k, s) in structures.items.iter().enumerate() {
             put(s.anchor, s.bounds, 0, k, s.near);
         }

@@ -86,6 +86,15 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
         }
     }
 
+    /// The value kept and its key, whatever it is: what a value for
+    /// another key may be made from.
+    pub fn last(&self) -> Option<(K, V)>
+    where
+        K: Clone,
+    {
+        self.lock().clone()
+    }
+
     /// The value kept, whatever its key (the benchmarks).
     #[cfg(test)]
     pub fn peek(&self) -> Option<V> {

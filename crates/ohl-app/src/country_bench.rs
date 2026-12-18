@@ -13,7 +13,7 @@
 //! ```bash
 //! OHL_BENCH_FILE=/path/to/copy.ohl cargo test --profile bench-fast -p ohl-app country_view_benchmark -- --ignored --nocapture
 //! # OHL_BENCH_ROUTES=all|one|most  the routes ticked (default all; most: all but one)
-//! # OHL_BENCH_ROUTE=ID             with one: that route (default: the longest)
+//! # OHL_BENCH_ROUTE=ID             that route worked on, the views centred on it (default: the longest)
 //! # OHL_BENCH_VIEW=large|small     3000 × 1900 pixels at two per point, or 1600 × 1000 (default large)
 //! # OHL_BENCH_FAR=KM               the render distance of every layer (default: the table's)
 //! # OHL_BENCH_BARS=N               every structure with an outline of about N bars
@@ -366,7 +366,14 @@ fn country_view_benchmark() {
     if !crate::bench::gpu() {
         return;
     }
-    let ticked = var("OHL_BENCH_ROUTES").unwrap_or_else(|| "all".into());
+    // A route named: that one worked on and flown along, unless said.
+    let ticked = var("OHL_BENCH_ROUTES").unwrap_or_else(|| {
+        if var("OHL_BENCH_ROUTE").is_some() {
+            "one".into()
+        } else {
+            "all".into()
+        }
+    });
     let large = var("OHL_BENCH_VIEW").is_none_or(|v| v == "large");
     let only = var("OHL_BENCH_ONLY");
     let wanted = |name: &str| only.as_ref().is_none_or(|o| name.contains(o.as_str()));
@@ -554,6 +561,24 @@ fn country_view_benchmark() {
         println!("{name}: settled in {n} frames, {s:.2} s, the slowest {worst:.0} ms");
         shot(&mut h, &name.replace(' ', "-"));
         run(&mut h, &device, &format!("{name}, turning"), 40, turn);
+        // Panning: the camera moved sideways by 1 % of its distance a
+        // frame, there and back.
+        let at = cam.target;
+        let d = cam.distance;
+        run(&mut h, &device, &format!("{name}, panning"), 40, |h, k| {
+            let k = k as f64;
+            let off = 0.01 * d * if k < 20.0 { k } else { 40.0 - k };
+            let c = h
+                .state_mut()
+                .ready()
+                .unwrap()
+                .view3d
+                .camera
+                .as_mut()
+                .unwrap();
+            c.target = [at[0] + off, at[1] + 0.5 * off, at[2]];
+        });
+        h.state_mut().ready().unwrap().view3d.camera = Some(cam);
         // (As a drag does: the pointer over the view.)
         let rect = h.state_mut().ready().unwrap().view3d.rect.unwrap();
         h.hover_at(rect.center());

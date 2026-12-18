@@ -760,7 +760,10 @@ fn the_profile_reads_its_points_by_place() {
             {
                 let mut l: Vec<_> = b.lidar.iter().map(|p| (p.2, p.1)).collect();
                 l.sort_unstable();
-                return (l, (threads, said));
+                // The line drawn: kept when the points came (2026-12-18),
+                // the same.
+                let line = format!("{:?} {:?}", b.drawing.wires, b.drawing.structures);
+                return (l, (threads, said), line, r.profile.made_kept);
             }
             assert!(t.elapsed() < Duration::from_secs(60));
             std::thread::sleep(Duration::from_millis(5));
@@ -775,14 +778,16 @@ fn the_profile_reads_its_points_by_place() {
         .iter()
         .filter(|(q, _)| q[0].abs() < 50_000 && q[1].abs() < 50_000)
         .count();
-    let (want, _) = drawn(all);
-    let (got, (threads, said)) = drawn(thin);
+    let (want, _, line_want, _) = drawn(all);
+    let (got, (threads, said), line, kept) = drawn(thin);
     assert!(
         threads > 0 && said,
         "read on a thread ({threads}), said meanwhile ({said})"
     );
     assert!(got.len() > 3 * few, "{} {few}", got.len());
     assert_eq!(got, want);
+    assert!(kept > 0, "the line's drawings kept for the points read");
+    assert_eq!(line, line_want);
 }
 
 /// A large cloud is not read at the opening (2026-12-18): no point is held

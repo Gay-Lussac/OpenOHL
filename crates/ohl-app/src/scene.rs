@@ -1260,6 +1260,7 @@ impl<'a> WireMaker<'a> {
     fn items_in(&self, case: usize, shown: bool) -> Vec<WireItem> {
         let (model, line, tint) = (self.model, self.line, self.tint);
         let mut out = Vec::new();
+        let faded_span = crate::perf::span("wire items: not calculated");
         for (n, drawn) in self.faded.iter().enumerate() {
             for (k, points) in drawn.spans.iter().enumerate() {
                 if points.len() > 1 {
@@ -1283,6 +1284,8 @@ impl<'a> WireMaker<'a> {
             .rev()
             .map(|(k, j)| (j.id.as_str(), k as u32))
             .collect();
+        drop(faded_span);
+        let _cases_span = crate::perf::span("wire items: cases");
         let hidden = self.scope.as_ref().filter(|_| model.hide_other_routes);
         let cases_shown = model.shown(case);
         // Each case drawn as it is given (2026-12-15).

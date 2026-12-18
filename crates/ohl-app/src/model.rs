@@ -2434,14 +2434,24 @@ impl Model {
             self.work_routes.clone(),
             self.revisions.libraries,
         );
+        // Those drawn for the routes worked on before, of the same line
+        // and libraries: kept.
+        let before = self
+            .kept
+            .not_calculated
+            .last()
+            .filter(|(k, _)| k.0 == key.0 && k.2 == key.2)
+            .map(|(_, made)| made);
         self.kept.not_calculated.get(key, || {
-            let of = |index: &ohl_line::index::LineIndex| {
-                crate::worked_part::not_calculated(&self.line, index, &self.library, &part.sections)
-            };
-            std::sync::Arc::new(match self.kept_index() {
-                Some(index) => of(index),
-                None => of(&ohl_line::index::LineIndex::of(&self.line)),
-            })
+            let _s = crate::perf::span("not calculated: drawn");
+            let index = std::cell::OnceCell::new();
+            std::sync::Arc::new(crate::worked_part::not_calculated_from(
+                &self.line,
+                || &**index.get_or_init(|| self.line_index()),
+                &self.library,
+                &part.sections,
+                before.as_deref(),
+            ))
         })
     }
 
@@ -2474,6 +2484,7 @@ impl Model {
             result: self.result_case.as_ref().and_then(|r| r.case),
         };
         self.kept.not_calculated_shown.get(key, || {
+            let _s = crate::perf::span("not calculated: shown");
             std::sync::Arc::new(
                 self.line
                     .sections

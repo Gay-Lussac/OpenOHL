@@ -1043,7 +1043,16 @@ pub(crate) type Box2 = ([f64; 2], [f64; 2]);
 /// The boxes of the spans of `line` whose section `on` holds (every one
 /// without), [`GROUND_REACH`] around.
 pub(crate) fn span_boxes(line: &ohl_line::Line, on: Option<&BTreeSet<String>>) -> Vec<Box2> {
-    let index = ohl_line::index::LineIndex::of(line);
+    span_boxes_by(line, &ohl_line::index::LineIndex::of(line), on)
+}
+
+/// [`span_boxes`] by the line's `index` (the one the model keeps: made
+/// anew, 0.14 s on a country network, at every change of the routes).
+pub(crate) fn span_boxes_by(
+    line: &ohl_line::Line,
+    index: &ohl_line::index::LineIndex,
+    on: Option<&BTreeSet<String>>,
+) -> Vec<Box2> {
     line.sections
         .iter()
         .filter(|s| on.is_none_or(|on| on.contains(&s.id)))
@@ -1480,7 +1489,11 @@ fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
     }
     let routes = r.model.work_routes.clone();
     let on = r.model.scope_kept();
-    let boxes = span_boxes(&r.model.line, on.as_deref().map(|s| &s.sections));
+    let boxes = span_boxes_by(
+        &r.model.line,
+        &r.model.line_index(),
+        on.as_deref().map(|s| &s.sections),
+    );
     if r.model.ground_wait.is_none() && ground.missing(&ground.keys_near(&boxes)).is_empty() {
         r.lidar_ground_for.of = Some((of, routes));
         return;

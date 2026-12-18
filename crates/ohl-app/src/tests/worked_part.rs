@@ -324,6 +324,11 @@ fn a_country_is_solved_by_its_routes() {
         let index = ohl_line::index::LineIndex::of(&m.line);
         let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
         assert!(anew.as_ref() == m.worked_part().as_deref(), "{id}");
+        // The sections not calculated taken from those drawn for the route
+        // before (2026-12-18): as drawn anew.
+        let part = m.worked_part().unwrap();
+        let drawn = crate::worked_part::not_calculated(&m.line, &index, &m.library, &part.sections);
+        assert_eq!(*m.not_calculated(), drawn, "{id}");
         m.ensure_drawn(0);
         compared += assert_equal_to(&m, id, |_| whole.clone());
     }

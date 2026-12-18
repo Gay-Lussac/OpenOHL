@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-18 (built: a route ticked on a country takes a third of a frame before)
+
+**Decision (2026-12-18):** "The most important is that the view when moving
+around stays fluid and that picking a line to work on limits modifications
+to this line but also then the computations so that it stays fast
+overall." Display only: the sections not calculated, the profile's line
+and its points are drawn the same (tests: the sections not calculated
+kept from another route as drawn anew, for every route of a synthetic
+country; the profile's line kept for the points read by place as drawn
+with every point loaded).
+[Measured](performance.md#a-route-ticked-and-the-points-along-the-profile-on-a-country-2026-12-18).
+
+- **The sections not calculated** are taken from those drawn for the
+  routes worked on before, of the same line and libraries; only the
+  sections newly not worked on are drawn.
+- **The profile keeps the line's drawing** when the points read by place
+  come, and the points within its corridor are found on the thread that
+  read them.
+- **The ground near the routes** finds its spans with the line's index the
+  model keeps.
+- The view benchmark works on and flies along the route named
+  (`OHL_BENCH_ROUTE`), and pans the 3D view.
+
 ## 2026-12-18 (built: a country's LiDAR is read by place from the opening)
 
 **Decision (2026-12-18):** "CAN you work on streaming the points from the

@@ -426,14 +426,37 @@ pub fn not_calculated(
     library: &ohl_cables::Library,
     exact: &BTreeSet<String>,
 ) -> NotCalculatedById {
+    not_calculated_from(line, || index, library, exact, None)
+}
+
+/// [`not_calculated`], each section taken from `made` where it is there:
+/// those drawn for other routes worked on, of the same line and libraries
+/// (a section is drawn from its own stringing data and where its
+/// structures stand, whatever the routes; 2026-12-18: all drawn again at
+/// each change of the routes, 0.5–0.7 s on a country network). The line's
+/// index is asked only for a section not there.
+pub fn not_calculated_from<'i>(
+    line: &Line,
+    index: impl FnOnce() -> &'i LineIndex,
+    library: &ohl_cables::Library,
+    exact: &BTreeSet<String>,
+    made: Option<&NotCalculatedById>,
+) -> NotCalculatedById {
+    let mut index = Some(index);
+    let mut found: Option<&LineIndex> = None;
     line.sections
         .iter()
         .filter(|s| !exact.contains(&s.id))
         .map(|s| {
-            (
-                s.id.clone(),
-                std::sync::Arc::new(NotCalculated::of(line, index, library, s)),
-            )
+            let drawn = match made.and_then(|m| m.get(&s.id)) {
+                Some(d) => d.clone(),
+                None => {
+                    let index = *found
+                        .get_or_insert_with(|| (index.take().expect("the index asked once"))());
+                    std::sync::Arc::new(NotCalculated::of(line, index, library, s))
+                }
+            };
+            (s.id.clone(), drawn)
         })
         .collect()
 }

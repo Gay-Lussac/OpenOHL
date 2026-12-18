@@ -53,6 +53,11 @@ pub struct ProfileView {
     placed: PlacedRead,
     /// those being read on a thread.
     placed_job: Option<std::sync::mpsc::Receiver<PlacedRead>>,
+    /// The drawings of the line made last, by what is shown: kept when
+    /// only the points read by place came (2026-12-18: the line drawn again
+    /// for them, 0.16 s of a 0.5 s frame on a country network); forgotten
+    /// with the drawing ([`ProfileView::invalidate`]).
+    made: Option<(Key, Vec<(usize, ohl_drawing::RouteDrawing)>)>,
     /// What is said of the LiDAR points drawn: being read, a share.
     pub(crate) points_note: Option<String>,
     /// The drawing and the surface whose ground is all in it: nothing to
@@ -65,6 +70,10 @@ pub struct ProfileView {
     /// whether the drawing said so meanwhile (tests).
     #[cfg(test)]
     pub(crate) placed_threads: (usize, bool),
+    /// How many times the line's drawings were kept for the points read
+    /// by place (the tests).
+    #[cfg(test)]
+    pub(crate) made_kept: usize,
     /// The ground drawn is not the one of now (being made).
     pub(crate) ground_waits: bool,
     /// Visible stations.
@@ -530,7 +539,7 @@ pub(crate) struct Built {
     /// LiDAR points shown (of the budget loaded) in the corridor:
     /// (station, z), class, the point (mm from the model's origin); by
     /// station.
-    pub(crate) lidar: Vec<([f64; 2], u8, [i32; 3])>,
+    pub(crate) lidar: Vec<LidarDrawn>,
     /// Coded survey points that are targets (O28) in the corridor:
     /// (station, z) of the target, the surveyed point's z, class, code;
     /// by station.
@@ -559,6 +568,9 @@ const MAX_SURVEY: usize = 200_000;
 pub(crate) struct Placed {
     points: Vec<crate::model::LidarPoint>,
     share: f64,
+    /// Those within the corridor as drawn, found on the thread that read
+    /// them (2026-12-18: 0.2 s of the frame they came in on a country).
+    within: Vec<LidarDrawn>,
 }
 
 /// What the points of a corridor read by place are of: the centreline
@@ -589,13 +601,21 @@ fn read_placed(spec: &str, origin: [f64; 3], centre: &[[f64; 3]], depth: f64) ->
             source.visit_share(&area, 4 * MAX_SURVEY as u64, &budget, &mut |x, y, z, c| {
                 points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
             })?;
-        Ok(Placed { points, share })
+        let within = Corridor::of(centre, depth)
+            .map(|c| lidar_within(&c, origin, &points))
+            .unwrap_or_default();
+        Ok(Placed {
+            points,
+            share,
+            within,
+        })
     };
     read().unwrap_or_else(|e| {
         log::warn!("the LiDAR points along the profile not read: {e}");
         Placed {
             points: Vec::new(),
             share: 0.0,
+            within: Vec::new(),
         }
     })
 }
@@ -631,12 +651,46 @@ fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sy
     })
 }
 
+/// The LiDAR points of `points` (in mm from `origin`) within the corridor,
+/// thinned to [`MAX_SURVEY`], as (station, offset), class, point.
+fn lidar_within(
+    within: &Corridor,
+    origin: [f64; 3],
+    points: &[crate::model::LidarPoint],
+) -> Vec<LidarDrawn> {
+    let (lo, hi) = (within.lo, within.hi);
+    // The LiDAR points loaded (thinned to the point budget), each class
+    // as in the other views.
+    let near_lidar: Vec<&crate::model::LidarPoint> = points
+        .iter()
+        .filter(|(q, _)| {
+            let (x, y) = (
+                origin[0] + f64::from(q[0]) / 1000.0,
+                origin[1] + f64::from(q[1]) / 1000.0,
+            );
+            x >= lo[0] && x <= hi[0] && y >= lo[1] && y <= hi[1]
+        })
+        .collect();
+    let stride = near_lidar.len().div_ceil(MAX_SURVEY).max(1);
+    let near_lidar: Vec<&crate::model::LidarPoint> =
+        near_lidar.into_iter().step_by(stride).collect();
+    on_every_core(&near_lidar, |(q, c)| {
+        let p = [0, 1, 2].map(|k| origin[k] + f64::from(q[k]) / 1000.0);
+        Some((within.holds(p)?, *c, *q))
+    })
+}
+
+/// A LiDAR point in the profile: (station, height), class, the point.
+type LidarDrawn = ([f64; 2], u8, [i32; 3]);
+
 /// What lies within `depth` (the line width) of the centreline `centre`
-/// (`length` long): the LiDAR points loaded, the 3D lines and points of
-/// the drawings (the ground's: [`Along`]).
+/// (`length` long): the LiDAR points loaded (`lidar`: those of them
+/// within, already found), the 3D lines and points of the drawings (the
+/// ground's: [`Along`]).
 fn corridor(
     model: &Model,
     points: &[crate::model::LidarPoint],
+    lidar: Option<&[LidarDrawn]>,
     centre: &[[f64; 3]],
     length: f64,
     depth: f64,
@@ -671,27 +725,10 @@ fn corridor(
         return out;
     };
     let inside = |p: [f64; 3]| within.holds(p);
-    let (lo, hi) = (within.lo, within.hi);
-    // The LiDAR points loaded (thinned to the point budget), each class
-    // as in the other views.
-    let near_lidar: Vec<&crate::model::LidarPoint> = points
-        .iter()
-        .filter(|(q, _)| {
-            let (x, y) = (
-                model.origin[0] + f64::from(q[0]) / 1000.0,
-                model.origin[1] + f64::from(q[1]) / 1000.0,
-            );
-            x >= lo[0] && x <= hi[0] && y >= lo[1] && y <= hi[1]
-        })
-        .collect();
-    let stride = near_lidar.len().div_ceil(MAX_SURVEY).max(1);
-    let near_lidar: Vec<&crate::model::LidarPoint> =
-        near_lidar.into_iter().step_by(stride).collect();
-    let origin = model.origin;
-    out.lidar = on_every_core(&near_lidar, |(q, c)| {
-        let p = [0, 1, 2].map(|k| origin[k] + f64::from(q[k]) / 1000.0);
-        Some((inside(p)?, *c, *q))
-    });
+    out.lidar = match lidar {
+        Some(l) => l.to_vec(),
+        None => lidar_within(&within, model.origin, points),
+    };
     // The coded survey points that are targets (O28), by station.
     if let Some(s) = &model.survey {
         out.targets = s
@@ -906,6 +943,7 @@ impl ProfileView {
 
     /// Forgets the drawing (after the model or case changed).
     pub fn invalidate(&mut self) {
+        self.made = None;
         self.outdated = None;
         self.drawing = None;
         self.extent = None;
@@ -927,7 +965,10 @@ impl ProfileView {
     ) -> Option<crate::selection::Use> {
         let _span = crate::perf::span("profile");
         self.sheets_drawn.clear();
-        let routes = model.alignment_views();
+        let routes = {
+            let _s = crate::perf::span("profile: alignments");
+            model.alignment_views()
+        };
         if routes.is_empty() {
             ui.label(
                 "No alignment yet: define the route, then draw its alignment (New alignment tool).",
@@ -944,7 +985,10 @@ impl ProfileView {
             self.show = Some(default_show(model, &routes));
         }
         let show = self.show.clone().expect("chosen above");
-        self.header_ui(ui, model, &routes, &show, drawings);
+        {
+            let _s = crate::perf::span("profile: header");
+            self.header_ui(ui, model, &routes, &show, drawings);
+        }
         // The line width: the drawings' (one setting).
         let depth = drawings.line_width();
         {
@@ -955,6 +999,7 @@ impl ProfileView {
             let _span = crate::perf::span("profile: ground");
             self.take_ground(ui.ctx(), model, depth);
         }
+        let sheets_span = crate::perf::span("profile: sheets");
         let (sheets, curves) = sheet_preview(
             ui,
             drawings,
@@ -962,6 +1007,7 @@ impl ProfileView {
             case,
             &self.drawing.as_ref().expect("built").1,
         );
+        drop(sheets_span);
         let (rect, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let width = f64::from(rect.width()).max(1.0);
@@ -994,13 +1040,22 @@ impl ProfileView {
             u64::from(rect.max.x.to_bits()),
             u64::from(rect.max.y.to_bits()),
         ];
-        self.paint_corridor(&painter, &fr, model, view_key);
+        {
+            let _s = crate::perf::span("profile: corridor painted");
+            self.paint_corridor(&painter, &fr, model, view_key);
+        }
         let span = crate::perf::span("profile: ground lines");
         self.paint_ground_lines(&painter, &fr, model);
         drop(span);
         self.paint_joints(&painter, &fr);
-        self.paint_structures(&painter, &fr, model, selection);
-        self.paint_wires(&painter, &fr, model, case, selection, view_key);
+        {
+            let _s = crate::perf::span("profile: structures painted");
+            self.paint_structures(&painter, &fr, model, selection);
+        }
+        {
+            let _s = crate::perf::span("profile: wires painted");
+            self.paint_wires(&painter, &fr, model, case, selection, view_key);
+        }
         self.paint_sheets(&painter, &fr, sheets, curves);
         self.paint_title(&painter, &fr, ratio);
         if let Some(note) = &self.points_note {
@@ -1118,7 +1173,12 @@ impl ProfileView {
                         self.placed.retain(|q| q.0 != p.0);
                         self.placed.push(p);
                     }
+                    // The line's drawings as they are (a change of the
+                    // line since forgot them; one waiting for a drag to
+                    // rest is made now).
+                    let made = self.made.take().filter(|_| self.outdated.is_none());
                     self.invalidate();
+                    self.made = made;
                 }
             }
         }
@@ -1141,31 +1201,47 @@ impl ProfileView {
             // The line looked up once for all of them (2026-12-17: each
             // alignment searched the whole line, 80 s on a country
             // network).
-            let made = ohl_line::lookups::indexed(&model.line, None, || {
-                let whole = ohl_drawing::Whole::of(
-                    &model.line,
-                    shapes,
-                    solved.map_or(&[][..], |s| &s.jumpers),
-                );
-                wanted
-                    .into_iter()
-                    .map(|k| {
-                        // (Without the ground: `take_ground`.)
-                        let mut d = whole
-                            .build(&routes[k], None, &[], &options)
-                            .map_err(|e| (k, e))?;
-                        crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
-                        Ok((k, d))
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-            });
+            let made_span = crate::perf::span("profile: drawn of the line");
+            let kept = self.made.take().filter(|(k, _)| *k == key);
+            let made = match kept {
+                Some((_, made)) => {
+                    #[cfg(test)]
+                    {
+                        self.made_kept += 1;
+                    }
+                    Ok(made)
+                }
+                None => ohl_line::lookups::indexed(&model.line, None, || {
+                    let whole = ohl_drawing::Whole::of(
+                        &model.line,
+                        shapes,
+                        solved.map_or(&[][..], |s| &s.jumpers),
+                    );
+                    wanted
+                        .into_iter()
+                        .map(|k| {
+                            // (Without the ground: `take_ground`.)
+                            let mut d = whole
+                                .build(&routes[k], None, &[], &options)
+                                .map_err(|e| (k, e))?;
+                            crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
+                            Ok((k, d))
+                        })
+                        .collect::<Result<Vec<_>, _>>()
+                }),
+            };
             let made = match made {
-                Ok(made) => made,
+                Ok(made) => {
+                    self.made = Some((key.clone(), made.clone()));
+                    made
+                }
                 Err((k, e)) => {
                     ui.label(format!("profile of {}: {e}", routes[k].id));
                     return None;
                 }
             };
+            drop(made_span);
+            let _rest = crate::perf::span("profile: corridors and joined");
             let mut parts = Vec::new();
             self.parts.clear();
             // The points read by place: those of every alignment drawn, the
@@ -1212,7 +1288,8 @@ impl ProfileView {
                 let mut b = match kept {
                     Some((.., b)) => b.clone(),
                     None => {
-                        let b = corridor(model, points, &d.centreline, d.length, depth);
+                        let within = placed.as_ref().map(|p| &p.within[..]);
+                        let b = corridor(model, points, within, &d.centreline, d.length, depth);
                         // One per route.
                         self.corridors.retain(|(r, ..)| r != route);
                         self.corridors.push((route.clone(), ck, b.clone()));
