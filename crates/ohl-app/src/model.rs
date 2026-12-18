@@ -788,6 +788,24 @@ impl OtherLine {
     }
 }
 
+/// The line's index, [`Model::line_index`].
+pub(crate) enum IndexOf<'a> {
+    /// The one kept between edits.
+    Kept(&'a ohl_line::index::LineIndex),
+    /// One made for this version.
+    Made(std::sync::Arc<ohl_line::index::LineIndex>),
+}
+
+impl std::ops::Deref for IndexOf<'_> {
+    type Target = ohl_line::index::LineIndex;
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Kept(i) => i,
+            Self::Made(i) => i,
+        }
+    }
+}
+
 /// What a background solve of a project line shown in one weather case
 /// hands back ([`Model::want_others`]): the case as it is drawn.
 #[derive(Debug)]
@@ -1869,6 +1887,9 @@ pub struct ModelKept {
     /// What Properties says of the object selected that takes the whole
     /// line to find, by the line's version ([`Model::panel_facts`]).
     panel_facts: crate::kept::Kept<u64, std::sync::Arc<PanelFacts>>,
+    /// The line's index when the one kept between edits is not in step,
+    /// by the line's version ([`Model::line_index`]).
+    line_index: crate::kept::Kept<u64, std::sync::Arc<ohl_line::index::LineIndex>>,
 }
 
 impl ModelKept {
@@ -2280,11 +2301,7 @@ impl Model {
                 let of = |index: &ohl_line::index::LineIndex| {
                     crate::worked_part::WorkedPart::of(&self.line, index, &scope)
                 };
-                match self.kept_index() {
-                    Some(index) => of(index),
-                    None => of(&ohl_line::index::LineIndex::of(&self.line)),
-                }
-                .map(std::sync::Arc::new)
+                of(&self.line_index()).map(std::sync::Arc::new)
             })
     }
 
@@ -2339,8 +2356,19 @@ impl Model {
         }
     }
 
+    /// The line's index: the one kept between edits when it is in step,
+    /// else one made for this version of the line and kept with it.
+    pub(crate) fn line_index(&self) -> IndexOf<'_> {
+        match self.kept_index() {
+            Some(i) => IndexOf::Kept(i),
+            None => IndexOf::Made(self.kept.line_index.get(self.line_version, || {
+                std::sync::Arc::new(ohl_line::index::LineIndex::of(&self.line))
+            })),
+        }
+    }
+
     /// The line's reference index kept between edits, when it is in step.
-    fn kept_index(&self) -> Option<&ohl_line::index::LineIndex> {
+    pub(crate) fn kept_index(&self) -> Option<&ohl_line::index::LineIndex> {
         self.in_step
             .as_ref()
             .filter(|s| s.version == self.line_version)

@@ -415,6 +415,9 @@ pub struct GallopingWire {
     /// Conductor diameter, m (0: unknown — its wire type is not in the
     /// library; a method using the diameter does not check its pairs).
     pub diameter: f64,
+    /// Read as a target only (a wire of a route not worked on): paired
+    /// with the others, not with another target.
+    pub target: bool,
 }
 
 /// The sag of a wire in its swung plane, m: the largest distance of its
@@ -458,20 +461,23 @@ pub fn galloping_wires(
     library: &ohl_cables::Library,
 ) -> Vec<GallopingWire> {
     let sags = shapes.iter().flat_map(|s| s.spans.iter().map(|x| x.sag));
+    let mut cables = std::collections::HashMap::new();
+    for s in &line.sections {
+        cables.entry(s.id.as_str()).or_insert(s.cable.as_str());
+    }
     wires_of(line, shapes, &[])
         .into_iter()
         .zip(sags)
         .map(|(wire, sag)| {
-            let diameter = line
-                .sections
-                .iter()
-                .find(|s| s.id == wire.section)
-                .and_then(|s| library.get(&s.cable))
+            let diameter = cables
+                .get(wire.section.as_str())
+                .and_then(|c| library.get(c))
                 .map_or(0.0, |c| c.diameter.si());
             GallopingWire {
                 sag: sag.max(swung_sag(&wire.points)),
                 wire,
                 diameter,
+                target: false,
             }
         })
         .collect()
@@ -661,14 +667,22 @@ fn uses_diameter(m: &Method) -> bool {
 }
 
 /// The pairs of wires hanging between the same two structures (each a
-/// span of a different section): (first, second) indices in `wires`.
+/// span of a different section; two targets are not paired,
+/// [`GallopingWire::target`]): (first, second) indices in `wires`, by the
+/// first, then the second.
 fn span_pairs(wires: &[GallopingWire]) -> Vec<(usize, usize)> {
     let keys: Vec<Option<[String; 2]>> = wires.iter().map(|w| span_key(&w.wire)).collect();
+    let mut between: std::collections::HashMap<&[String; 2], Vec<usize>> = Default::default();
+    for (k, key) in keys.iter().enumerate() {
+        if let Some(key) = key {
+            between.entry(key).or_default().push(k);
+        }
+    }
     let mut out = Vec::new();
-    for i in 0..wires.len() {
-        let Some(key) = &keys[i] else { continue };
-        for j in i + 1..wires.len() {
-            if keys[j].as_ref() == Some(key) && wires[j].wire.section != wires[i].wire.section {
+    for (i, key) in keys.iter().enumerate() {
+        for &j in key.iter().flat_map(|key| &between[key]).filter(|j| **j > i) {
+            let apart = wires[j].wire.section != wires[i].wire.section;
+            if apart && !(wires[i].target && wires[j].target) {
                 out.push((i, j));
             }
         }
@@ -934,6 +948,7 @@ mod tests {
                 other_shape: false,
             },
             sag,
+            target: false,
             diameter: 0.03,
         }
     }

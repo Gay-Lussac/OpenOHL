@@ -96,6 +96,7 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         &solved,
         &Default::default(),
         None,
+        None,
         &budget,
     )?;
     for n in &report.notes {

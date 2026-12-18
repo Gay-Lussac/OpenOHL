@@ -27,6 +27,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -392,7 +393,8 @@ pub fn group_study_note(groups: &[ohl_weather::CaseGroup]) -> Option<String> {
 
 /// The bodies of the line's structures at detail level 2 or 3, placed in
 /// project coordinates (`ohl_clearance::internal::structure_bodies`, the
-/// same as `ohl internal`).
+/// same as `ohl internal`; the tests' whole line).
+#[cfg(test)]
 pub fn structure_bodies(model: &Model) -> Vec<StructureBody> {
     ohl_clearance::internal::structure_bodies(&model.line, &model.bodies)
 }
@@ -437,6 +439,30 @@ fn views_of(solved: &SolvedCases) -> Vec<internal::SolvedCase<'_>> {
             jumpers: j,
         })
         .collect()
+}
+
+/// Of `report`, made with every wire at the structures of the sections
+/// checked: what is of the sections, jumpers and strings checked, and the
+/// structures not checked among theirs.
+fn keep_checked(
+    on: &RunOn,
+    line: &ohl_line::Line,
+    solved: &SolvedCases,
+    report: &mut internal::InternalReport,
+) {
+    use internal::Part;
+    let held: std::collections::HashSet<(String, String)> = solved
+        .iter()
+        .flat_map(|(_, shapes, _)| on.strings(line, shapes))
+        .collect();
+    report.rows.retain(|r| match &r.part {
+        Part::Conductor { section, .. } => on.checks(section),
+        Part::Jumper(id) | Part::JumperOther(id) => on.checks_jumper(id),
+        Part::StringEnd { label } | Part::Shape { label, .. } => {
+            held.contains(&(r.structure.clone(), label.clone()))
+        }
+    });
+    report.not_checked.retain(|(id, _)| on.checks_at(id));
 }
 
 impl InternalClearancesWindow {
@@ -519,10 +545,7 @@ impl InternalClearancesWindow {
     /// background (as the line is, with its jumpers), every structure with
     /// a body checked.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if let Some(why) = self
-            .why_not_run()
-            .or_else(|| self.scope.why_not(&model.line))
-        {
+        if let Some(why) = self.why_not_run().or_else(|| self.scope.why_not_on(model)) {
             self.job.result = Some(Err(format!("not run: {why}")));
             return;
         }
@@ -542,24 +565,32 @@ impl InternalClearancesWindow {
         // clearances).
         // The structures and their strings as drawn: the body is not
         // deflected in the check (a reference state set aside, said).
-        let drawn = model
-            .line
+        // On the structures of the scope's sections, with every wire there.
+        let on = RunOn::of(model, &self.scope, Reads::Structures);
+        let drawn = on
+            .line(&model.line)
             .as_drawn(crate::structure_reference::INTERNAL_AS_DRAWN);
         let local = crate::local_solve::prepare(&drawn, self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        let bodies = structure_bodies(model);
+        let mut bodies =
+            ohl_clearance::internal::structure_bodies(on.line(&model.line), &model.bodies);
+        if on.reads_targets() {
+            bodies.retain(|b| on.checks_at(&b.structure));
+        }
         // The volumes on the strings: the String library's, the strings'
         // own merged in.
         let empty = ohl_structures::InsulatorLibrary::default();
-        let fits =
-            internal::string_fits(&model.line, model.types.as_ref().map_or(&empty, |(_, i)| i));
+        let fits = internal::string_fits(
+            on.line(&model.line),
+            model.types.as_ref().map_or(&empty, |(_, i)| i),
+        );
         let filter = ohl_weather::CaseFilter::default();
-        // The scope's sections only (none: the whole line).
-        let keep = self.scope.keeps(&model.line);
-        let scoped = move |mut s: crate::model::Solved| {
-            if let Some(k) = &keep {
-                s.shapes.retain(|x| k.contains(&x.section));
+        let kept = on.clone();
+        let scoped = move |s: crate::model::Solved| {
+            let mut s = kept.exact_only(s);
+            if !kept.reads_targets() {
+                s.shapes.retain(|x| kept.checks(&x.section));
             }
             s
         };
@@ -569,7 +600,7 @@ impl InternalClearancesWindow {
         // factors for clearances).
         let check = self.rule_set().check.unwrap_or_default();
         let mut study = if self.local {
-            wind_study(&model.line, &bodies, &cases, &check)
+            wind_study(on.line(&model.line), &bodies, &cases, &check)
         } else {
             WindStudy::default()
         };
@@ -578,6 +609,7 @@ impl InternalClearancesWindow {
             .structures
             .iter()
             .filter(|s| s.local.wind_study.is_some())
+            .filter(|s| !on.reads_targets() || on.checks_at(&s.id))
             .count();
         if !self.local && studies > 0 {
             study.notes.push(format!(
@@ -587,12 +619,13 @@ impl InternalClearancesWindow {
         study
             .notes
             .extend(group_study_note(&crate::case_groups::groups(model)));
-        let base = (!study.at.is_empty()).then(|| model.line.clone());
+        let base = (!study.at.is_empty()).then(|| on.line(&model.line).clone());
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let mut solved = Vec::new();
-            let mut notes = local.with_reference();
+            let mut notes = on.notes();
+            notes.extend(local.with_reference());
             notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // Rigid at every calculation level until the structure body is
             // drawn deflected (plan of 2026-11-15, §6.2: a moved conductor
@@ -620,6 +653,9 @@ impl InternalClearancesWindow {
                 ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
             let mut report =
                 internal::check(line, &views, &bodies, &fits, &rules, &filter, &budget)?;
+            if on.reads_targets() {
+                keep_checked(&on, line, &solved, &mut report);
+            }
             // The views at its rows (O34 part 3) while the cases are solved.
             let mut drawn = ohl_clearance::internal_view::views(&report, &views, &bodies);
             // The wind study's structures: their rows of the study's cases
@@ -650,7 +686,11 @@ impl InternalClearancesWindow {
                     .filter(|b| ids.contains(&b.structure))
                     .cloned()
                     .collect();
-                let part = internal::check(line, &views, &these, &fits, &rules, &filter, &budget)?;
+                let mut part =
+                    internal::check(line, &views, &these, &fits, &rules, &filter, &budget)?;
+                if on.reads_targets() {
+                    keep_checked(&on, line, &solved, &mut part);
+                }
                 let rename = |case: &str| format!("{case} (wind study {pa} Pa)");
                 drawn.extend(
                     ohl_clearance::internal_view::views(&part, &views, &these)
@@ -755,9 +795,7 @@ impl InternalClearancesWindow {
             [860.0, 760.0],
             &mut open,
             |ui| {
-                let why = self
-                    .why_not_run()
-                    .or_else(|| self.scope.why_not(&model.line));
+                let why = self.why_not_run().or_else(|| self.scope.why_not_on(model));
                 let scope_words =
                     check_ui::run_words(ctx, "internal-clearances", model, &self.scope, true, true);
                 let rule_cases = model
@@ -878,7 +916,7 @@ impl InternalClearancesWindow {
                         why.clone(),
                         "Solve each weather case of the rules and check every structure with a body",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(&model.line, &self.scope, rule_cases)),
+                        Some(check_ui::scope_plan(model, &self.scope, rule_cases)),
                         |ui| {
                             changed |= crate::local_solve::switch(
                                 ui,
@@ -1299,7 +1337,8 @@ impl InternalClearancesWindow {
             out.go = Some(Selection::Structure(r.structure.clone()));
         }
         // Every note visible; those not on the safe side as warnings.
-        for n in &report.report.notes {
+        crate::run_on::line_over_results(ui, &report.report.notes);
+        for n in crate::run_on::beside_covered(&report.report.notes) {
             let text = egui::RichText::new(n).small();
             ui.label(if n.contains("NOT ") || n.contains("unsafe side") {
                 text.color(ui.visuals().warn_fg_color)

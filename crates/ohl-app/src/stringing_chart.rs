@@ -22,6 +22,7 @@ use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col};
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
@@ -114,6 +115,8 @@ pub struct StringingChartWindow {
     /// The two numbers of waves.
     pub waves: [u32; 2],
     pub(crate) job: Job<Chart>,
+    /// What the last run covered ([`RunOn::notes`]).
+    pub covers: Vec<String>,
     /// Sections done in the run under way.
     done: Arc<AtomicUsize>,
     /// Sections in the run under way.
@@ -136,6 +139,7 @@ impl Default for StringingChartWindow {
             states: [true, false, false, false],
             waves: [3, 5],
             job: Job::default(),
+            covers: Vec::new(),
             done: Arc::default(),
             total: 0,
             tab: Tab::default(),
@@ -167,8 +171,9 @@ impl StringingChartWindow {
     }
 
     /// The sections taken, in the line's order (or why none).
-    pub fn sections(&self, line: &ohl_line::Line) -> Result<Vec<String>, String> {
-        let ids = self.scope.sections_of(line);
+    pub fn sections(&self, model: &Model) -> Result<Vec<String>, String> {
+        let line = &model.line;
+        let ids = self.scope.sections_on(model);
         let range = match (self.range[0].trim(), self.range[1].trim()) {
             ("", "") => None,
             (a, b) if !a.is_empty() && !b.is_empty() => Some(
@@ -197,10 +202,12 @@ impl StringingChartWindow {
 
     /// Runs the chart of the model as it is now, in the background.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        let (Ok(options), Ok(ids)) = (self.options(), self.sections(&model.line)) else {
+        let (Ok(options), Ok(ids)) = (self.options(), self.sections(model)) else {
             return;
         };
-        let line = model.line.clone();
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        self.covers = on.notes();
+        let line = on.line(&model.line).clone();
         let library = model.library.clone();
         let done = Arc::new(AtomicUsize::new(0));
         self.done = done.clone();
@@ -263,7 +270,7 @@ impl StringingChartWindow {
         let mut open = true;
         let mut run = false;
         let options = self.options();
-        let sections = self.sections(&model.line);
+        let sections = self.sections(model);
         let why = match (&options, &sections) {
             (Err(e), _) | (_, Err(e)) => Some(e.clone()),
             _ => None,
@@ -504,6 +511,7 @@ impl StringingChartWindow {
                     .color(ui.visuals().warn_fg_color),
             );
         }
+        crate::run_on::line_over_results(ui, &self.covers);
         let mut notes = ohl_construction::report::chart_definitions(c);
         notes.extend(
             c.options
@@ -545,7 +553,7 @@ impl StringingChartWindow {
                 )
                 .clicked()
             {
-                self.status = save_html(c);
+                self.status = save_html(c, &self.covers);
             }
         });
         self.shown = self.shown.min(c.sections.len().saturating_sub(1));
@@ -620,12 +628,14 @@ impl StringingChartWindow {
 }
 
 /// Saves the chart's page where the user says.
-fn save_html(c: &Chart) -> Option<(String, bool)> {
+fn save_html(c: &Chart, covers: &[String]) -> Option<(String, bool)> {
     let path = rfd::FileDialog::new()
         .add_filter("HTML", &["html"])
         .set_file_name("stringing-chart.html")
         .save_file()?;
-    let html = ohl_construction::report::chart_html(c, "Stringing chart", &ohl_drawing::today());
+    // What it covers in its title, where that is not the whole line.
+    let title = format!("Stringing chart{}", crate::run_on::after_summary(covers));
+    let html = ohl_construction::report::chart_html(c, &title, &ohl_drawing::today());
     Some(match std::fs::write(&path, html) {
         Ok(()) => (format!("wrote {}", path.display()), false),
         Err(e) => (format!("{}: {e}", path.display()), true),
@@ -738,11 +748,11 @@ mod tests {
             temperatures: [0.0, 40.0, 20.0],
             ..Default::default()
         };
-        assert_eq!(w.sections(&model.line).unwrap().len(), 3);
+        assert_eq!(w.sections(&model).unwrap().len(), 3);
         w.range = ["T1".into(), String::new()];
-        assert!(w.sections(&model.line).is_err(), "one end only");
+        assert!(w.sections(&model).is_err(), "one end only");
         w.range = ["T1".into(), "T3".into()];
-        assert_eq!(w.sections(&model.line).unwrap(), ["S1", "S2"]);
+        assert_eq!(w.sections(&model).unwrap(), ["S1", "S2"]);
         let ctx = egui::Context::default();
         w.start(&model, &ctx);
         while w.job.running() {

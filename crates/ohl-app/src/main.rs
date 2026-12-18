@@ -143,6 +143,7 @@ mod route_parameters;
 mod rows_in_view;
 mod rule_editor;
 mod rule_table;
+mod run_on;
 mod safety_volume;
 mod sag_limits;
 mod sagging_panel;
@@ -211,6 +212,8 @@ mod bench;
 mod check_footer_tests;
 #[cfg(test)]
 mod country_bench;
+#[cfg(test)]
+mod country_checks_bench;
 #[cfg(test)]
 mod glyph_tests;
 #[cfg(test)]

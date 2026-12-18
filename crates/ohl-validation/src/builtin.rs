@@ -1567,6 +1567,7 @@ impl Calculation for GallopingSpan {
                     other_shape: false,
                 },
                 diameter: 0.03,
+                target: false,
             }
         };
         let wires = [wire("A", 0.0), wire("B", offset)];

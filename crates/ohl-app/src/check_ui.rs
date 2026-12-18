@@ -270,9 +270,94 @@ pub struct Scope {
     pub alignments: Vec<String>,
     /// The sections checked, by id; `None`: every section.
     pub sections: Option<Vec<String>>,
+    /// **Whole line** pressed while only some routes are worked on: an
+    /// untouched scope covers every route. For this session, never kept in
+    /// the project nor in a rule file (a later run on a whole country is
+    /// asked for again).
+    #[serde(skip)]
+    pub whole_line: bool,
 }
 
 impl Scope {
+    /// Whether the routes worked on narrow it (decided 2026-12-17: an
+    /// untouched scope covers the routes worked on): only some are worked
+    /// on, no route, alignment or section is ticked, **Whole line** is not
+    /// pressed. They, with their sections.
+    pub fn narrowed(&self, model: &Model) -> Option<std::sync::Arc<RouteOn>> {
+        let untouched =
+            self.sections.is_none() && self.routes.is_empty() && self.alignments.is_empty();
+        (untouched && !self.whole_line)
+            .then(|| RouteOn::of(model))
+            .flatten()
+    }
+
+    /// The sections a run takes of `model`'s line: those ticked; where
+    /// nothing but circuits is ticked while only some routes are worked
+    /// on, those of the routes worked on ([`Scope::narrowed`]), and of a
+    /// circuit ticked that is on none of them, its own. None: every
+    /// section.
+    pub fn keeps_on(&self, model: &Model) -> Option<BTreeSet<String>> {
+        let Some(on) = self.narrowed(model) else {
+            return self.keeps(&model.line);
+        };
+        let Some(circuits) = &self.circuits else {
+            return Some(on.sections.clone());
+        };
+        let ticked: std::collections::HashSet<&str> = circuits.iter().map(String::as_str).collect();
+        let here: std::collections::HashSet<&str> = model
+            .line
+            .sections
+            .iter()
+            .filter(|s| on.sections.contains(&s.id))
+            .map(|s| s.circuit_name.as_str())
+            .collect();
+        Some(
+            model
+                .line
+                .sections
+                .iter()
+                .filter(|s| {
+                    let c = s.circuit_name.as_str();
+                    ticked.contains(c) && (on.sections.contains(&s.id) || !here.contains(c))
+                })
+                .map(|s| s.id.clone())
+                .collect(),
+        )
+    }
+
+    /// [`Scope::keeps_on`], every section named.
+    pub fn sections_on(&self, model: &Model) -> BTreeSet<String> {
+        self.keeps_on(model)
+            .unwrap_or_else(|| model.line.sections.iter().map(|s| s.id.clone()).collect())
+    }
+
+    /// How many sections a run takes of `model`'s line, and their spans
+    /// (a window open says so in each frame: the untouched scope's
+    /// counted once per choice of routes).
+    pub fn counts_on(&self, model: &Model) -> (usize, usize) {
+        match self.narrowed(model) {
+            None => self.counts(&model.line),
+            Some(on) if self.circuits.is_none() => (on.sections.len(), on.spans),
+            Some(_) => {
+                let taken = self.sections_on(model);
+                let of = model.line.sections.iter().filter(|s| taken.contains(&s.id));
+                of.fold((0, 0), |(n, k), s| {
+                    (n + 1, k + s.points.len().saturating_sub(1))
+                })
+            }
+        }
+    }
+
+    /// [`Scope::why_not`] of a run on `model`.
+    pub fn why_not_on(&self, model: &Model) -> Option<String> {
+        self.why_not(&model.line).or_else(|| {
+            (self.circuits.is_some()
+                && self.narrowed(model).is_some()
+                && self.sections_on(model).is_empty())
+            .then(|| "the scope takes no section: tick a circuit (Scope)".to_owned())
+        })
+    }
+
     /// The sections of `line` it takes: of a circuit ticked, on a route
     /// or alignment ticked, ticked themselves.
     pub fn sections_of(&self, line: &ohl_line::Line) -> BTreeSet<String> {
@@ -348,6 +433,7 @@ impl Scope {
             routes: check.routes.clone(),
             alignments: check.alignments.clone(),
             sections: (!check.sections.is_empty()).then(|| check.sections.clone()),
+            whole_line: false,
         }
     }
 
@@ -619,6 +705,8 @@ pub struct RouteOn {
     pub routes: BTreeSet<String>,
     /// Their sections.
     pub sections: BTreeSet<String>,
+    /// How many spans those have.
+    pub spans: usize,
 }
 
 impl RouteOn {
@@ -631,9 +719,17 @@ impl RouteOn {
             .route_on
             .get((model.line_version, routes.clone()), || {
                 let scope = model.scope_kept()?;
+                let spans = model
+                    .line
+                    .sections
+                    .iter()
+                    .filter(|s| scope.sections.contains(&s.id))
+                    .map(|s| s.points.len().saturating_sub(1))
+                    .sum();
                 Some(std::sync::Arc::new(Self {
                     routes,
                     sections: scope.sections.clone(),
+                    spans,
                 }))
             })
     }
@@ -706,11 +802,21 @@ impl<'a> ScopePicker<'a> {
             on,
             others,
         } = self;
+        // What an untouched list covers: the routes worked on, where the
+        // window runs what is ticked and Whole line is not pressed.
+        let narrows = on.is_some() && others == Others::Ticked;
+        let untouched = if narrows && scope.as_ref().is_some_and(|s| !s.whole_line) {
+            tick_list::Untouched::Worked
+        } else {
+            tick_list::Untouched::Every
+        };
         let lists = Lists {
             id,
             line,
             model,
             note,
+            untouched,
+            narrows,
         };
         let mut changed = false;
         let mut summary: Vec<String> = Vec::new();
@@ -721,12 +827,25 @@ impl<'a> ScopePicker<'a> {
                 if sections {
                     changed |= sections_menu(ui, &lists, scope);
                 }
+                if narrows {
+                    let pressed = whole_line_button(ui, line, &mut scope.whole_line);
+                    if pressed && scope.whole_line {
+                        scope.routes.clear();
+                        scope.alignments.clear();
+                        scope.sections = None;
+                    }
+                    changed |= pressed;
+                }
                 summary.push(match model {
                     Some(m) => {
-                        let key = (scope.clone(), sections);
+                        let key = (scope.clone(), sections, narrows);
                         let id = egui::Id::new(("scope-words", id));
                         crate::object_list::kept_for(ui.ctx(), id, m, &key, || {
-                            scope_words(line, scope, sections)
+                            if narrows {
+                                scope_words_on(m, scope, sections)
+                            } else {
+                                scope_words(line, scope, sections)
+                            }
                         })
                         .to_string()
                     }
@@ -753,7 +872,8 @@ impl<'a> ScopePicker<'a> {
             );
             summary.push(match others {
                 Others::Ticked => format!(
-                    "working on {routes} ({of}; what is ticked on the other routes is run too)"
+                    "working on {routes} ({of}; nothing ticked: those; what is ticked on the \
+                     other routes is run too; Whole line: every route)"
                 ),
                 Others::Taken => format!(
                     "working on {routes} ({of}; the whole line is computed, the other routes too)"
@@ -794,6 +914,22 @@ pub fn scope_words(line: &ohl_line::Line, scope: &Scope, sections: bool) -> Stri
         out.push_str(&format!(", {n} of {} sections", line.sections.len()));
     }
     out
+}
+
+/// [`scope_words`] of a run on `model`: "every circuit, the routes worked
+/// on, 312 of 50936 sections" where nothing is ticked and only some routes
+/// are worked on ([`Scope::narrowed`]).
+pub fn scope_words_on(model: &Model, scope: &Scope, sections: bool) -> String {
+    if scope.narrowed(model).is_none() {
+        return scope_words(&model.line, scope, sections);
+    }
+    let words = scope_words(&model.line, scope, false);
+    let (n, _) = scope.counts_on(model);
+    format!(
+        "{}, {n} of {} sections",
+        words.replace(", the whole line", ", the routes worked on"),
+        model.line.sections.len()
+    )
 }
 
 /// A tick per item of `all`, `chosen` the ticked; whether one changed (the
@@ -918,6 +1054,39 @@ struct Lists<'a> {
     line: &'a ohl_line::Line,
     model: Option<&'a Model>,
     note: &'a str,
+    /// What a list nothing is ticked in covers.
+    untouched: tick_list::Untouched,
+    /// Only some routes are worked on and the window runs what is ticked.
+    narrows: bool,
+}
+
+/// **Whole line**: the run covers every route while only some are worked
+/// on; one click, pressed while it does. The circuits ticked stay.
+pub fn whole_line_button(ui: &mut egui::Ui, line: &ohl_line::Line, on: &mut bool) -> bool {
+    let words = if *on {
+        "The run covers every route of the line (of the circuits ticked), not only those worked \
+         on. Click: back to the routes worked on. For this session only."
+            .to_owned()
+    } else {
+        format!(
+            "Run this check on every route of the line once ({} sections), not only on those \
+             worked on: a longer run on a large line. The routes, alignments and sections ticked \
+             here are cleared; the circuits stay. For this session only.",
+            crate::object_list::thousands(line.sections.len())
+        )
+    };
+    let pressed = ui
+        .add(
+            egui::Button::new("Whole line")
+                .selected(*on)
+                .frame_when_inactive(true),
+        )
+        .on_hover_text(words)
+        .clicked();
+    if pressed {
+        *on = !*on;
+    }
+    pressed
 }
 
 impl Lists<'_> {
@@ -943,7 +1112,7 @@ impl Lists<'_> {
         rows: &Rows,
         chosen: &Option<Vec<String>>,
     ) -> (usize, usize) {
-        let (worked, others) = tick_list::counts(ctx, list, rows, chosen);
+        let (worked, others) = tick_list::counts(ctx, list, rows, chosen, self.untouched);
         (worked + others, rows.len())
     }
 
@@ -951,7 +1120,22 @@ impl Lists<'_> {
     fn how(&self) -> How<'_> {
         How {
             note: self.note,
+            untouched: self.untouched,
             ..How::default()
+        }
+    }
+}
+
+/// After a change of the routes or sections ticked, `n` of `rows` ticked
+/// now, where only some routes are worked on: every row (by **All**, or one
+/// by one) is the whole line, as its button; what is ticked one by one is
+/// not.
+fn whole_line_from(lists: &Lists<'_>, rows: &Rows, scope: &mut Scope, n: usize) {
+    if lists.narrows {
+        if n == rows.len() && rows.has_others() {
+            scope.whole_line = true;
+        } else if n > 0 {
+            scope.whole_line = false;
         }
     }
 }
@@ -973,16 +1157,22 @@ pub fn others_words(model: &Model, others: usize, one: &str, run: bool) -> Optio
     })
 }
 
-/// How many sections `scope` takes on routes `model` does not work on.
-pub fn others_in(model: &Model, scope: &Scope) -> usize {
+/// How many sections `scope` takes on routes `model` does not work on:
+/// of those it `run`s, else (a check that always keeps to the routes
+/// worked on) of those ticked.
+pub fn others_in(model: &Model, scope: &Scope, run: bool) -> usize {
     let Some(on) = RouteOn::of(model) else {
         return 0;
     };
-    if scope.whole() {
-        return model.line.sections.len().saturating_sub(on.sections.len());
+    let taken = if run {
+        scope.keeps_on(model)
+    } else {
+        scope.keeps(&model.line)
+    };
+    match taken {
+        None => model.line.sections.len().saturating_sub(on.sections.len()),
+        Some(taken) => taken.difference(&on.sections).count(),
     }
-    let taken = scope.taken(&model.line);
-    taken.filter(|s| !on.sections.contains(&s.id)).count()
 }
 
 /// How many sections `scope` takes on routes not worked on, beside Run of
@@ -997,7 +1187,7 @@ pub fn others_beside_run(
     model.working_on()?;
     let id = egui::Id::new(("others-beside-run", id, run));
     let words = crate::object_list::kept_for(ctx, id, model, scope, || {
-        others_words(model, others_in(model, scope), "section", run)
+        others_words(model, others_in(model, scope, run), "section", run)
     });
     (*words).clone()
 }
@@ -1014,8 +1204,12 @@ pub fn run_words(
 ) -> String {
     let id = egui::Id::new(("run-words", id, sections, run));
     crate::object_list::kept_for(ctx, id, model, scope, || {
-        let mut words = scope_words(&model.line, scope, sections);
-        if let Some(o) = others_words(model, others_in(model, scope), "section", run) {
+        let mut words = if run {
+            scope_words_on(model, scope, sections)
+        } else {
+            scope_words(&model.line, scope, sections)
+        };
+        if let Some(o) = others_words(model, others_in(model, scope, run), "section", run) {
             words.push_str(&format!("; {o}"));
         }
         words
@@ -1041,7 +1235,10 @@ fn circuits_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
     let list = (id, "circuit-list");
     tick_list::keep(ui, list);
     let title = match &scope.circuits {
-        None => "Circuits: every one".to_owned(),
+        None => match lists.untouched {
+            tick_list::Untouched::Every => "Circuits: every one".to_owned(),
+            tick_list::Untouched::Worked => "Circuits: of the routes worked on".to_owned(),
+        },
         c => {
             let (n, of) = lists.count(ui.ctx(), list, &rows, c);
             format!("Circuits: {n} of {of}")
@@ -1065,6 +1262,13 @@ fn circuits_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
     });
     if changed {
         known_only(&mut scope.circuits, &rows);
+        let (n, _) = lists.count(ui.ctx(), list, &rows, &scope.circuits);
+        if n == rows.len() && lists.narrows && rows.has_others() {
+            // Every circuit, those of the other routes too.
+            scope.whole_line |=
+                scope.routes.is_empty() && scope.alignments.is_empty() && scope.sections.is_none();
+            scope.circuits = None;
+        }
     }
     changed
 }
@@ -1087,7 +1291,10 @@ fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool 
                 .collect()
         });
     let title = match (scope.routes.len(), scope.alignments.len()) {
-        (0, 0) => "Routes: the whole line".to_owned(),
+        (0, 0) => match lists.untouched {
+            tick_list::Untouched::Every => "Routes: the whole line".to_owned(),
+            tick_list::Untouched::Worked => "Routes: those worked on".to_owned(),
+        },
         (1, 0) => format!("Routes: route {}", scope.routes[0]),
         (0, 1) => format!("Routes: alignment {}", scope.alignments[0]),
         (r, a) => format!("Routes: {r} route(s), {a} alignment(s)"),
@@ -1095,10 +1302,16 @@ fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool 
     let mut changed = false;
     tick_menu(ui, (id, "routes"), &title, |ui| {
         ui.label(
-            egui::RichText::new(
-                "None ticked (or all): the whole line. A route ticked takes all of it, an \
-                 alignment its own sections",
-            )
+            egui::RichText::new(match lists.untouched {
+                tick_list::Untouched::Every => {
+                    "None ticked (or all): the whole line. A route ticked takes all of it, an \
+                     alignment its own sections"
+                }
+                tick_list::Untouched::Worked => {
+                    "Nothing changed, or none ticked: the routes worked on; all: the whole line. \
+                     A route ticked takes all of it, an alignment its own sections"
+                }
+            })
             .small()
             .weak(),
         );
@@ -1111,8 +1324,9 @@ fn routes_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> bool 
         // refused by Run) goes once the routes are ticked again.
         known_only(&mut chosen, &rows);
         // Every one ticked is the whole line, as none.
-        let (n, others) = tick_list::counts(ui.ctx(), list, &rows, &chosen);
-        let all = n + others == rows.len();
+        let (n, _) = lists.count(ui.ctx(), list, &rows, &chosen);
+        let all = n == rows.len();
+        whole_line_from(lists, &rows, scope, n);
         let keys = if all {
             Vec::new()
         } else {
@@ -1137,7 +1351,10 @@ fn sections_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
     let list = (id, "section-list");
     tick_list::keep(ui, list);
     let title = match &scope.sections {
-        None => "Sections: every one".to_owned(),
+        None => match lists.untouched {
+            tick_list::Untouched::Every => "Sections: every one".to_owned(),
+            tick_list::Untouched::Worked => "Sections: of the routes worked on".to_owned(),
+        },
         c => {
             let (n, of) = lists.count(ui.ctx(), list, &rows, c);
             format!("Sections: {n} of {of}")
@@ -1161,6 +1378,11 @@ fn sections_menu(ui: &mut egui::Ui, lists: &Lists<'_>, scope: &mut Scope) -> boo
     });
     if changed {
         known_only(&mut scope.sections, &rows);
+        let (n, _) = lists.count(ui.ctx(), list, &rows, &scope.sections);
+        whole_line_from(lists, &rows, scope, n);
+        if n == rows.len() {
+            scope.sections = None;
+        }
     }
     changed
 }
@@ -2064,6 +2286,8 @@ pub const FOLDS_BELOW: f32 = 64.0;
 
 /// *Notes (n)* folded, the notes in a box of fixed height.
 pub fn notes_fold(ui: &mut egui::Ui, id: &str, notes: &[String]) {
+    // What the run covers is never folded.
+    crate::run_on::line_over_results(ui, notes);
     if notes.is_empty() {
         return;
     }
@@ -2272,16 +2496,19 @@ impl Plan {
 }
 
 /// The plan of a check run on `scope` in `cases` weather cases: "3
-/// sections (12 spans) in 2 cases". The line is solved whole in each case
-/// (a scope only narrows what is checked), so the time goes with the
-/// line's spans × the cases.
-pub fn scope_plan(line: &ohl_line::Line, scope: &Scope, cases: usize) -> Plan {
-    let (sections, spans) = scope_counts(line, scope);
-    let all: usize = line
-        .sections
-        .iter()
-        .map(|s| s.points.len().saturating_sub(1))
-        .sum();
+/// sections (12 spans) in 2 cases". Every route worked on: the line is
+/// solved whole in each case (a scope only narrows what is checked), so
+/// the time goes with the line's spans × the cases. Only some routes
+/// worked on: the sections checked are solved ([`crate::run_on`]), so it
+/// goes with theirs.
+pub fn scope_plan(model: &Model, scope: &Scope, cases: usize) -> Plan {
+    let (sections, spans) = scope.counts_on(model);
+    let all: usize = if model.working_on().is_some() {
+        spans
+    } else {
+        let spans = |s: &ohl_line::Section| s.points.len().saturating_sub(1);
+        model.line.sections.iter().map(spans).sum()
+    };
     Plan::new(
         format!(
             "{} ({}) in {}",
@@ -2291,11 +2518,6 @@ pub fn scope_plan(line: &ohl_line::Line, scope: &Scope, cases: usize) -> Plan {
         ),
         all.max(1) * cases,
     )
-}
-
-/// The sections and their spans `scope` takes of `line`.
-pub fn scope_counts(line: &ohl_line::Line, scope: &Scope) -> (usize, usize) {
-    scope.counts(line)
 }
 
 /// "about 12 s", "about 3.5 min".

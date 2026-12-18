@@ -239,10 +239,20 @@ pub fn conductors(
     shapes: &[SectionShape],
     library: &ohl_cables::Library,
 ) -> Vec<Conductor> {
+    // The first section of each id and the first shape of each section,
+    // looked up (searched for every wire before: hours on a country).
+    let mut sections = std::collections::HashMap::new();
+    for s in &line.sections {
+        sections.entry(s.id.as_str()).or_insert(s);
+    }
+    let mut solved_of = std::collections::HashMap::new();
+    for s in shapes {
+        solved_of.entry(s.section.as_str()).or_insert(s);
+    }
     wires_of(line, shapes, &[])
         .into_iter()
         .map(|wire| {
-            let section = line.sections.iter().find(|s| s.id == wire.section);
+            let section = sections.get(wire.section.as_str()).copied();
             let cable = section.and_then(|s| library.get(&s.cable));
             // A section's end is held by tension strings (a dead end), the
             // strings marked or not (decided 2026-11-12: "for tension strings
@@ -268,7 +278,7 @@ pub fn conductors(
                 _ => [0.0, 0.0],
             };
             // Its span points holding spacers, where solved.
-            let solved = shapes.iter().find(|s| s.section == wire.section);
+            let solved = solved_of.get(wire.section.as_str()).copied();
             let spacers = section
                 .into_iter()
                 .flat_map(|s| &s.span_points)

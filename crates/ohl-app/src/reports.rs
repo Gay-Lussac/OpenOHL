@@ -28,6 +28,7 @@ use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col};
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
@@ -240,6 +241,24 @@ pub struct Made {
     pub notes: Vec<String>,
 }
 
+impl Made {
+    /// With what it covers (`notes` of the run, [`crate::run_on::RunOn::notes`]),
+    /// where that is not the whole line: first in the document and among
+    /// the notes. The criteria are the line's whatever is worked on.
+    fn covering(mut self, notes: Vec<String>) -> Self {
+        if self.kind != Kind::Criteria
+            && let Some(said) = crate::run_on::covered(&notes)
+        {
+            self.document
+                .blocks
+                .insert(0, ohl_document::Block::List(vec![said.to_owned()]));
+            self.notes.retain(|n| n != said);
+            self.notes.insert(0, said.to_owned());
+        }
+        self
+    }
+}
+
 /// The Reports window.
 #[derive(Default)]
 pub struct ReportsWindow {
@@ -353,8 +372,9 @@ impl ReportsWindow {
     }
 
     /// The sections taken, in the line's order (or why none).
-    pub fn sections(&self, line: &ohl_line::Line) -> Result<Vec<String>, String> {
-        let ids = self.scope.sections_of(line);
+    pub fn sections(&self, model: &Model) -> Result<Vec<String>, String> {
+        let line = &model.line;
+        let ids = self.scope.sections_on(model);
         let out: Vec<String> = line
             .sections
             .iter()
@@ -415,7 +435,7 @@ impl ReportsWindow {
                 Some((Ok(_), _)) => None,
             };
         }
-        self.sections(&model.line).err()
+        self.sections(model).err()
     }
 
     /// Runs the report of the model as it is now, in the background.
@@ -433,8 +453,14 @@ impl ReportsWindow {
             _ => {}
         }
         let kind = self.kind;
-        let ids = self.sections(&model.line).unwrap_or_default();
-        let whole = self.scope.whole();
+        let ids = self.sections(model).unwrap_or_default();
+        // The scope's sections: solved alone, listed on the whole line.
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        let whole = on.checked().is_none();
+        // The whole line's shapes, or the routes' worked on as drawn.
+        let solved = |c: &'_ crate::model::Solved| -> Option<Vec<ohl_line::solve::SectionShape>> {
+            (c.ready || on.solved(c).is_some()).then(|| c.shapes.clone())
+        };
         let line = model.line.clone();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
@@ -455,12 +481,12 @@ impl ReportsWindow {
             .then(|| self.wire_case(model))
             .flatten()
             .and_then(|k| model.cases.get(k))
-            .map(|c| (c.case.clone(), c.ready.then(|| c.shapes.clone())));
+            .map(|c| (c.case.clone(), solved(c)));
         // The case of the points: as solved now, else solved here.
         let case = model
             .cases
             .get(self.case)
-            .map(|c| (c.case.clone(), c.ready.then(|| c.shapes.clone())));
+            .map(|c| (c.case.clone(), solved(c)));
         let weather: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         let weather_source = model
@@ -486,7 +512,7 @@ impl ReportsWindow {
                 words: &ground_words,
             });
             let crs = line.crs.clone();
-            match kind {
+            let made = match kind {
                 Kind::Criteria => {
                     let d = ohl_reports::criteria::document(
                         &ohl_reports::criteria::Inputs {
@@ -543,7 +569,12 @@ impl ReportsWindow {
                     );
                     if let (Some((c, shapes)), Some(g)) = (wire_case, g) {
                         let shapes = shapes.unwrap_or_else(|| {
-                            crate::model::Solved::new_memo(&line, &library, c.clone()).shapes
+                            on.exact_only(crate::model::Solved::new_memo(
+                                on.line(&line),
+                                &library,
+                                c.clone(),
+                            ))
+                            .shapes
                         });
                         ohl_reports::heights::add_wires(
                             &mut h,
@@ -573,7 +604,12 @@ impl ReportsWindow {
                 Kind::Summary => {
                     let solved = case.map(|(c, shapes)| {
                         let shapes = shapes.unwrap_or_else(|| {
-                            crate::model::Solved::new_memo(&line, &library, c.clone()).shapes
+                            on.exact_only(crate::model::Solved::new_memo(
+                                on.line(&line),
+                                &library,
+                                c.clone(),
+                            ))
+                            .shapes
                         });
                         (c, shapes)
                     });
@@ -646,7 +682,8 @@ impl ReportsWindow {
                         crs,
                     })
                 }
-            }
+            };
+            made.map(|m| m.covering(on.notes()))
         });
     }
 
@@ -805,7 +842,8 @@ impl ReportsWindow {
                 notes,
                 document,
                 crs: line.crs.clone(),
-            })
+            }
+            .covering(run.report.notes.clone()))
         });
     }
 
@@ -836,6 +874,9 @@ impl ReportsWindow {
             + f64::from(u8::from(self.options.sagging)) * SECONDS_PER_SECTION[1]
             + f64::from(u8::from(self.options.wire_lengths)) * SECONDS_PER_SECTION[2];
         let solve = match model.cases.get(self.case) {
+            Some(c) if !c.ready && model.working_on().is_some() => {
+                sections as f64 * SECONDS_PER_SOLVE
+            }
             Some(c) if !c.ready => model.line.sections.len() as f64 * SECONDS_PER_SOLVE,
             _ => 0.0,
         };
@@ -855,7 +896,7 @@ impl ReportsWindow {
         let mut open = true;
         let mut run = false;
         let why = self.why_not(model, checks);
-        let sections = self.sections(&model.line);
+        let sections = self.sections(model);
         let stale = self.job.out_of_date(model, USES);
         let mut guide: Option<&'static str> = None;
         help::window(

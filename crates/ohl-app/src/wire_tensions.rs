@@ -26,6 +26,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -220,10 +221,7 @@ impl WireTensionsWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every span checked.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if let Some(why) = self
-            .why_not_run()
-            .or_else(|| self.scope.why_not(&model.line))
-        {
+        if let Some(why) = self.why_not_run().or_else(|| self.scope.why_not_on(model)) {
             self.job.result = Some(Err(format!("not run: {why}")));
             return;
         }
@@ -250,15 +248,17 @@ impl WireTensionsWindow {
         };
         // The line with the local conditions when ticked (the wind for
         // strength).
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On the scope's sections; with the structures flexible on the
+        // whole line (each structure moves every wire at it).
+        let on = RunOn::of(model, &self.scope, Reads::Own).flexible(level.level);
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        // The scope's sections only (none: the whole line).
-        let keep = self.scope.keeps(&model.line);
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();
-            let mut notes = local.notes();
+            let mut notes = on.notes();
+            notes.extend(local.notes());
             notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // At level 3 or 4 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
@@ -289,23 +289,16 @@ impl WireTensionsWindow {
                 } else {
                     (local.sections(&line, &library, case), None)
                 };
-                let mut keep_shapes = |results: Vec<
-                    Result<ohl_line::solve::SectionShape, ohl_line::LineError>,
-                >,
-                                       what: &str| {
-                    let mut shapes = Vec::new();
-                    for (section, r) in line.sections.iter().zip(results) {
-                        match r {
-                            Ok(s) if keep.as_ref().is_some_and(|k| !k.contains(&s.section)) => {}
-                            Ok(s) => shapes.push(s),
-                            Err(e) => notes.push(format!(
-                                "\"{label}\"{what}: section {} not solved: {e}",
-                                section.id
-                            )),
-                        }
-                    }
-                    shapes
-                };
+                let mut keep_shapes =
+                    |results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+                     what: &str| {
+                        let (mut shapes, failed) = on.exact_of(&line, results);
+                        notes.extend(failed.into_iter().map(|(id, e)| {
+                            format!("\"{label}\"{what}: section {id} not solved: {e}")
+                        }));
+                        shapes.retain(|s| on.checks(&s.section));
+                        shapes
+                    };
                 solved.push((case.name.clone(), calc, keep_shapes(rigid, "")));
                 if let Some(f) = level3 {
                     at_level.push((case.name.clone(), calc, keep_shapes(f, &tag)));
@@ -402,9 +395,7 @@ impl WireTensionsWindow {
             [860.0, 760.0],
             &mut open,
             |ui| {
-                let why = self
-                    .why_not_run()
-                    .or_else(|| self.scope.why_not(&model.line));
+                let why = self.why_not_run().or_else(|| self.scope.why_not_on(model));
                 let scope_words =
                     check_ui::run_words(ctx, "wire-tensions", model, &self.scope, true, true);
                 let rule_cases = model
@@ -495,7 +486,7 @@ impl WireTensionsWindow {
                         why.clone(),
                         "Solve each weather case of the rules and check the tension of every span against its allowed tension",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(&model.line, &self.scope, rule_cases)),
+                        Some(check_ui::scope_plan(model, &self.scope, rule_cases)),
                         |ui| {
                             changed |= crate::local_solve::switch(
                                 ui,
@@ -769,7 +760,8 @@ impl WireTensionsWindow {
             });
             out.case = Some(r.case.clone());
         }
-        for n in &report.report.notes {
+        crate::run_on::line_over_results(ui, &report.report.notes);
+        for n in crate::run_on::beside_covered(&report.report.notes) {
             let text = egui::RichText::new(n).small();
             ui.label(if n.contains("NOT ON THE SAFE SIDE") {
                 text.color(ui.visuals().warn_fg_color)

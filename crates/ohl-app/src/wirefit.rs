@@ -16,6 +16,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -79,6 +80,8 @@ pub struct WireFitWindow {
     pub reference: bool,
     /// What the last run said of the reference state.
     pub reference_note: Option<String>,
+    /// What the last run covered ([`RunOn::notes`]).
+    pub covers: Vec<String>,
     /// The circuits, routes and sections fitted (decided 2026-10-28), kept
     /// in the project ([`SETTING`]).
     pub scope: check_ui::Scope,
@@ -112,6 +115,7 @@ impl Default for WireFitWindow {
             estimate: true,
             reference: true,
             reference_note: None,
+            covers: Vec::new(),
             scope: check_ui::Scope::default(),
             kept: check_ui::Kept::default(),
             job: Job::default(),
@@ -253,7 +257,7 @@ impl WireFitWindow {
             )));
             return;
         }
-        let keep = self.scope.keeps(&model.line);
+        let keep = self.scope.keeps_on(model);
         let margin = self.params.lateral + 2.0;
         let mut areas: Vec<[f64; 4]> = Vec::new();
         let mut of: Vec<usize> = Vec::new();
@@ -268,12 +272,16 @@ impl WireFitWindow {
             }
             sections.push(s.id.clone());
         }
+        let covers = crate::run_on::covers(model, &self.scope);
         self.scan.start(ctx, move || {
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
             let cloud = store.cloud(name).map_err(|e| e.to_string())?;
             let tiles = store.sources(&cloud).map_err(|e| e.to_string())?;
-            let mut out = ScanTimes::default();
+            let mut out = ScanTimes {
+                notes: covers,
+                ..ScanTimes::default()
+            };
             if tiles.is_empty() {
                 out.notes.push(
                     "the cloud names no files it was imported from (a COPC file or points \
@@ -334,7 +342,10 @@ impl WireFitWindow {
     pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
         // The structures as deflected in the reference case when current
         // (the switch ticked, the default), else as drawn — said.
-        let line = self.line_compared(model);
+        // On the scope's sections (each wire's points are its own).
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        let line = self.compared(on.line(&model.line));
+        self.covers = on.notes();
         self.reference_note = line.reference_note();
         // A reference state of each section's own case in use: each span
         // compared with the model in its own section's case (decided
@@ -373,8 +384,6 @@ impl WireFitWindow {
         let library = model.library.clone();
         let params = self.params.clone();
         let (t, estimate) = (self.temperature, self.estimate);
-        // The scope's sections only (none: the whole line).
-        let keep = self.scope.keeps(&model.line);
         self.job.start_at(ctx, model.revision(), move || {
             let case = ohl_weather::WeatherCase::still(
                 "model",
@@ -392,13 +401,13 @@ impl WireFitWindow {
             let shapes: Vec<_> = solved
                 .into_iter()
                 .filter_map(Result::ok)
-                .filter(|s| keep.as_ref().is_none_or(|k| k.contains(&s.section)))
+                .filter(|s| on.checks(&s.section))
                 .collect();
             let mut c = WireCollector::new(wires_of(&line, &shapes, &[]), &classes, params.clone());
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let source =
                 ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
-            let corridor = ohl_lidar::Corridor::along_spans(&line, params.lateral + 2.0);
+            let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), params.lateral + 2.0);
             // Exit clause: ~1 s per 10⁷ points decoded; 10 min is far beyond.
             let budget =
                 ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
@@ -449,15 +458,19 @@ impl WireFitWindow {
     /// set aside when the switch is unticked ([`WireFitWindow::reference`]).
     /// (With a reference state of each section's own case in use, each
     /// section is solved in its own case: [`own_line_cases`].)
-    pub(crate) fn line_compared(&self, model: &Model) -> ohl_line::Line {
+    fn compared(&self, line: &ohl_line::Line) -> ohl_line::Line {
         if self.reference {
-            model.line.clone()
+            line.clone()
         } else {
-            model
-                .line
-                .as_drawn(crate::structure_reference::LIDAR_AS_DRAWN)
+            line.as_drawn(crate::structure_reference::LIDAR_AS_DRAWN)
                 .into_owned()
         }
+    }
+
+    /// The whole line the fit compares with.
+    #[cfg(test)]
+    pub(crate) fn line_compared(&self, model: &Model) -> ohl_line::Line {
+        self.compared(&model.line)
     }
 
     /// What the last fit was computed from that changed since, in words
@@ -482,10 +495,10 @@ impl WireFitWindow {
             .cloud
             .is_none()
             .then(|| check_ui::NO_CLOUD.to_owned())
-            .or_else(|| self.scope.why_not(&model.line));
+            .or_else(|| self.scope.why_not_on(model));
         let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
         // About six section solves a span, each read against the cloud.
-        let (sections, spans) = check_ui::scope_counts(&model.line, &self.scope);
+        let (sections, spans) = self.scope.counts_on(model);
         let plan = check_ui::Plan::new(
             format!(
                 "{} ({}) fitted to the point cloud",
@@ -564,6 +577,7 @@ impl WireFitWindow {
                             }
                             Some(Ok(r)) => r,
                         };
+                        crate::run_on::line_over_results(ui, &self.covers);
                         if let Some(n) = &self.reference_note {
                             ui.label(egui::RichText::new(n).small());
                         }

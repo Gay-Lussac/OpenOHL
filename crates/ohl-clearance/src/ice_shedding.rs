@@ -65,7 +65,7 @@
 //! the structures are not measured (NOT ON THE SAFE SIDE, said in every
 //! result: [`NOT_MEASURED_NOTE`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use ohl_core::budget::Budget;
 use ohl_line::Line;
@@ -746,7 +746,30 @@ pub fn check_spans(
     others: &[Wire],
     run: &mut ohl_core::budget::Run<'_>,
 ) -> Result<Checked, String> {
+    check_pairs(rule, rule_def, jumping, others, &|_, _| true, run)
+}
+
+/// [`check_spans`] of the pairs `pairs` takes (the jumping section, the
+/// other's).
+fn check_pairs(
+    rule: usize,
+    rule_def: &IceSheddingRule,
+    jumping: &[JumpWire],
+    others: &[Wire],
+    pairs: &dyn Fn(&str, &str) -> bool,
+    run: &mut ohl_core::budget::Run<'_>,
+) -> Result<Checked, String> {
     let keys: Vec<Option<[String; 2]>> = others.iter().map(span_key).collect();
+    // The other wires by the structures they hang between.
+    let mut at: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (n, k) in keys.iter().enumerate() {
+        for s in k.iter().flatten() {
+            let ks = at.entry(s).or_default();
+            if ks.last() != Some(&n) {
+                ks.push(n);
+            }
+        }
+    }
     let mut rows = Vec::new();
     let mut drawn = Vec::new();
     let mut unchanged = [0, 0];
@@ -761,14 +784,20 @@ pub fn check_spans(
             ..j.wire.clone()
         };
         let mut short = false;
-        for (o, k) in others.iter().zip(&keys) {
+        // Those sharing a structure with it, in the order given.
+        let near: BTreeSet<usize> = key
+            .iter()
+            .flat_map(|s| at.get(s.as_str()).into_iter().flatten().copied())
+            .collect();
+        for (o, k) in near.iter().map(|&n| (&others[n], &keys[n])) {
             let Some(k) = k else {
                 continue;
             };
             // The same span, or a neighbouring one (one structure shared).
             let same = k == &key;
             let next = !same && k.iter().any(|s| key.contains(s));
-            if !(same || next) || o.section == j.wire.section {
+            if !(same || next) || o.section == j.wire.section || !pairs(&j.wire.section, &o.section)
+            {
                 continue;
             }
             run.step()
@@ -877,7 +906,10 @@ pub fn solves(
 /// solved (a case missing is noted), `cases` the weather cases (the first
 /// `checked` checked as iced cases, every one a bare case a rule may
 /// name), `filter` the structure and section overrides, `keep` the
-/// sections that may shed (none: all). Exit clause: `budget`.
+/// sections that may shed (none: all), `targets` those that shed too but
+/// are compared with the sections of `keep` only (the wires of routes not
+/// worked on: what happens between two of them is not asked). Exit
+/// clause: `budget`.
 #[allow(clippy::too_many_arguments)]
 pub fn check(
     line: &Line,
@@ -888,8 +920,11 @@ pub fn check(
     solved: &[Solved<'_>],
     filter: &ohl_weather::CaseFilter,
     keep: Option<&BTreeSet<String>>,
+    targets: Option<&BTreeSet<String>>,
     budget: &Budget,
 ) -> Result<IceSheddingReport, String> {
+    let kept = |id: &str| keep.is_none_or(|k| k.contains(id));
+    let target = |id: &str| targets.is_some_and(|t| t.contains(id));
     let mut report = IceSheddingReport::default();
     let mut run = budget.start();
     let find = |name: &str, calc: Calc| {
@@ -898,6 +933,10 @@ pub fn check(
             .find(|(c, k, _)| c.name == name && *k == calc)
             .map(|(c, _, s)| (*c, *s))
     };
+    let mut sections: HashMap<&str, &ohl_line::Section> = HashMap::new();
+    for s in &line.sections {
+        sections.entry(s.id.as_str()).or_insert(s);
+    }
     let mut noted = BTreeSet::new();
     report.notes.push(NOT_MEASURED_NOTE.to_owned());
     // The suspension strings the wire lifts (2026-12-17), one note.
@@ -953,10 +992,10 @@ pub fn check(
             let sags = iced.iter().flat_map(|s| s.spans.iter().map(|x| x.sag));
             let mut jumping = Vec::new();
             for (w, sag) in wires.iter().zip(sags) {
-                let Some(section) = line.sections.iter().find(|s| s.id == w.section) else {
+                let Some(&section) = sections.get(w.section.as_str()) else {
                     continue;
                 };
-                if !rule.targets.takes(section) || keep.is_some_and(|k| !k.contains(&section.id)) {
+                if !rule.targets.takes(section) || !(kept(&section.id) || target(&section.id)) {
                     continue;
                 }
                 let end = |j: usize| section.points.get(j).map_or("", |p| p.structure.as_str());
@@ -1011,8 +1050,17 @@ pub fn check(
                     bare_radius: cable.diameter.si() / 2.0,
                 });
             }
-            let (mut rows, mut drawn, unchanged) =
-                check_spans(k, rule, &jumping, &wires, &mut run)?;
+            let (mut rows, mut drawn, unchanged) = check_pairs(
+                k,
+                rule,
+                &jumping,
+                &wires,
+                &|jumps, other| kept(jumps) || kept(other),
+                &mut run,
+            )?;
+            // A target's jump is drawn where it comes too close to a wire
+            // kept.
+            drawn.retain(|d| d.short || kept(&d.section));
             if unchanged[0] > 0 {
                 report.notes.push(format!(
                     "\"{label}\": {} pair(s) with a wire of a neighbouring span not listed: the \
@@ -1422,6 +1470,7 @@ mod tests {
             cases.len(),
             &solved,
             &Default::default(),
+            None,
             None,
             &Budget::new(),
         )

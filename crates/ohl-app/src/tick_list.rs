@@ -50,6 +50,17 @@ pub fn ticked(chosen: &Option<Vec<String>>, key: &str) -> bool {
     chosen.as_ref().is_none_or(|c| c.iter().any(|x| x == key))
 }
 
+/// What a list nothing was ticked in yet (`None`) covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Untouched {
+    /// Every row, also rows added later.
+    #[default]
+    Every,
+    /// The rows of the routes worked on (a check's scope; decided
+    /// 2026-12-17).
+    Worked,
+}
+
 /// How a list of objects behaves.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct How<'a> {
@@ -58,13 +69,24 @@ pub struct How<'a> {
     /// Without All, None, Invert and the count (a list where none ticked
     /// means every one).
     pub bare: bool,
+    /// What the list covers while nothing was ticked in it.
+    pub untouched: Untouched,
 }
 
 /// Gives the rows `give` (indices) the state said; the others keep
-/// theirs: a list nothing was chosen in yet has every row ticked, those
-/// of the other routes too.
-fn set(rows: &Rows, chosen: &mut Option<Vec<String>>, give: &[(usize, bool)]) {
-    let list = chosen.get_or_insert_with(|| rows.iter().map(|r| r.key.clone()).collect());
+/// theirs: a list nothing was chosen in yet has those ticked it covers.
+fn set(
+    rows: &Rows,
+    chosen: &mut Option<Vec<String>>,
+    untouched: Untouched,
+    give: &[(usize, bool)],
+) {
+    let covered = match untouched {
+        Untouched::Every => rows.len(),
+        Untouched::Worked => rows.worked(),
+    };
+    let list =
+        chosen.get_or_insert_with(|| rows.iter().take(covered).map(|r| r.key.clone()).collect());
     let off: HashSet<&str> = give
         .iter()
         .filter(|g| !g.1)
@@ -87,18 +109,25 @@ fn set(rows: &Rows, chosen: &mut Option<Vec<String>>, give: &[(usize, bool)]) {
 
 /// What the buttons do to the rows `found` they are about: tick them all,
 /// none, or invert them; the rows not found keep their ticks. All with
-/// every such row found is `None` (every row, also rows added later).
-pub fn apply(rows: &Rows, found: &[usize], chosen: &mut Option<Vec<String>>, action: Action) {
-    if action == Action::All && found.len() == rows.len() {
+/// every such row found is `None` where that is every row (also rows added
+/// later).
+pub fn apply(
+    rows: &Rows,
+    found: &[usize],
+    chosen: &mut Option<Vec<String>>,
+    untouched: Untouched,
+    action: Action,
+) {
+    if action == Action::All && found.len() == rows.len() && untouched == Untouched::Every {
         *chosen = None;
         return;
     }
     let on: Option<HashSet<&str>> = chosen
         .as_ref()
         .map(|c| c.iter().map(String::as_str).collect());
-    let is_on = |k: usize| {
-        on.as_ref()
-            .is_none_or(|s| s.contains(rows.row(k).key.as_str()))
+    let is_on = |k: usize| match &on {
+        Some(s) => s.contains(rows.row(k).key.as_str()),
+        None => untouched == Untouched::Every || k < rows.worked(),
     };
     let give: Vec<(usize, bool)> = found
         .iter()
@@ -112,7 +141,7 @@ pub fn apply(rows: &Rows, found: &[usize], chosen: &mut Option<Vec<String>>, act
         })
         .collect();
     drop(on);
-    set(rows, chosen, &give);
+    set(rows, chosen, untouched, &give);
 }
 
 /// A button of the list.
@@ -253,8 +282,9 @@ pub fn counts(
     id: impl std::hash::Hash + std::fmt::Debug,
     rows: &Rows,
     chosen: &Option<Vec<String>>,
+    untouched: Untouched,
 ) -> (usize, usize) {
-    let t = object_list::ticked_kept(ctx, list_id(id), rows, chosen);
+    let t = object_list::ticked_kept(ctx, list_id(id), rows, chosen, untouched);
     (t.worked, t.others)
 }
 
@@ -299,7 +329,7 @@ pub fn object_ticks(
     });
     ui.data_mut(|d| d.insert_temp(key, q.clone()));
     let shown = object_list::shown_kept(ui.ctx(), id, rows, &q);
-    let ticks = object_list::ticked_kept(ui.ctx(), id, rows, chosen);
+    let ticks = object_list::ticked_kept(ui.ctx(), id, rows, chosen, how.untouched);
     let (n, total) = (ticks.worked + ticks.others, rows.len());
     if !how.bare {
         ui.horizontal(|ui| {
@@ -326,9 +356,22 @@ pub fn object_ticks(
                     .on_hover_text(format!("{tip}{others}"))
                     .clicked()
                 {
-                    apply(rows, &shown.found, chosen, action);
+                    apply(rows, &shown.found, chosen, how.untouched, action);
                     changed = true;
                 }
+            }
+            if how.untouched == Untouched::Worked
+                && rows.has_others()
+                && ui
+                    .small_button("Worked on")
+                    .on_hover_text(
+                        "Tick the rows of the routes worked on, as before anything was ticked \
+                         here (they change with Versions › Working on…)",
+                    )
+                    .clicked()
+            {
+                *chosen = None;
+                changed = true;
             }
             let mut count = format!("{n} of {total} ticked");
             if shown.searching && shown.found.len() < total {
@@ -438,7 +481,7 @@ pub fn object_ticks(
                 _ => None,
             })
             .collect();
-        set(rows, chosen, &give);
+        set(rows, chosen, how.untouched, &give);
         changed = true;
     }
     if changed {
@@ -558,19 +601,60 @@ mod tests {
         let rows = two_routes();
         let all: Vec<usize> = (0..rows.len()).collect();
         let mut c = None;
-        apply(&rows, &all, &mut c, Action::None);
+        apply(&rows, &all, &mut c, Untouched::Every, Action::None);
         assert_eq!(c, keys(&[]));
-        apply(&rows, &all, &mut c, Action::Invert);
+        apply(&rows, &all, &mut c, Untouched::Every, Action::Invert);
         assert_eq!(c.as_ref().map(Vec::len), Some(5));
-        apply(&rows, &all, &mut c, Action::All);
+        apply(&rows, &all, &mut c, Untouched::Every, Action::All);
         assert_eq!(c, None, "every row, also rows added later");
         // Some found by the search: the others keep their ticks.
         let mut c = keys(&["b1", "a3"]);
-        apply(&rows, &all[..2], &mut c, Action::Invert);
+        apply(&rows, &all[..2], &mut c, Untouched::Every, Action::Invert);
         assert_eq!(c, keys(&["a3", "b2"]));
         let mut c = None;
-        set(&rows, &mut c, &[(0, false)]);
+        set(&rows, &mut c, Untouched::Every, &[(0, false)]);
         assert_eq!(c.as_ref().map(Vec::len), Some(4));
+    }
+
+    /// A check's scope (decided 2026-12-17): nothing ticked in it yet is
+    /// the routes worked on; the first tick of another route's row is
+    /// added to them, All is every row by name, Worked on goes back.
+    #[test]
+    fn an_untouched_scope_is_the_routes_worked_on() {
+        let rows = two_routes();
+        let all: Vec<usize> = (0..rows.len()).collect();
+        let on = Untouched::Worked;
+        let mut c = None;
+        set(&rows, &mut c, on, &[(2, true)]);
+        assert_eq!(c, keys(&["b1", "b2", "a1"]));
+        let mut c = None;
+        set(&rows, &mut c, on, &[(0, false)]);
+        assert_eq!(c, keys(&["b2"]));
+        let mut c = None;
+        apply(&rows, &all, &mut c, on, Action::Invert);
+        assert_eq!(c, keys(&["a1", "a2", "a3"]));
+        let mut c = None;
+        apply(&rows, &all, &mut c, on, Action::All);
+        assert_eq!(c.as_ref().map(Vec::len), Some(5));
+        let how = How {
+            untouched: on,
+            ..How::default()
+        };
+        let mut h = Harness::new_ui_state(
+            move |ui, chosen: &mut Option<Vec<String>>| {
+                object_ticks(ui, "worked", &rows, how, chosen, 200.0);
+            },
+            None,
+        );
+        h.run();
+        h.get_by_label("2 of 5 ticked");
+        h.get_by_label("Other routes (3)");
+        h.get_by_label("B1").click();
+        h.run();
+        assert_eq!(*h.state(), keys(&["b2"]));
+        h.get_by_label("Worked on").click();
+        h.run();
+        assert_eq!(*h.state(), None);
     }
 
     /// The fold of a tick list: closed, its row counts the ticks inside;

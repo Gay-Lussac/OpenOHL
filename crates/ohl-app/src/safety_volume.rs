@@ -38,6 +38,7 @@ use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
 use crate::object_list::{self, Division, Entry, Rows};
+use crate::run_on::{Reads, RunOn};
 
 /// The window's own page of the user guide (decided 2026-11-12: every
 /// check window built like the vertical clearances, "and the safety
@@ -340,6 +341,48 @@ impl Settings {
         }
     }
 
+    /// What is ticked in the list of the scope chosen (none: nothing
+    /// changed there).
+    pub fn chosen(&self) -> Option<&Vec<String>> {
+        match self.scope {
+            Scope::Circuits => self.circuits.as_ref(),
+            Scope::Systems => self.systems.as_ref(),
+            Scope::Spans => self.spans.as_ref(),
+        }
+    }
+
+    /// The sections of what is ticked, as the other checks' scope (nothing
+    /// ticked: the routes worked on, or with `whole_line` every one).
+    pub fn sections(&self, line: &ohl_line::Line, whole_line: bool) -> check_ui::Scope {
+        let sections = self.chosen().map(|chosen| {
+            let keys: BTreeSet<&str> = chosen
+                .iter()
+                .map(|k| match self.scope {
+                    Scope::Spans => k.rsplit_once(':').map_or("", |x| x.0),
+                    _ => k.as_str(),
+                })
+                .collect();
+            let systems = (self.scope == Scope::Systems)
+                .then(|| ohl_clearance::safety_volume::system_map(line));
+            line.sections
+                .iter()
+                .filter(|s| {
+                    keys.contains(match (self.scope, &systems) {
+                        (Scope::Spans, _) => s.id.as_str(),
+                        (_, Some(map)) => map.get(&s.id).map_or(NO_SYSTEM, |m| m.id.as_str()),
+                        _ => s.circuit_name.as_str(),
+                    })
+                })
+                .map(|s| s.id.clone())
+                .collect()
+        });
+        check_ui::Scope {
+            sections,
+            whole_line,
+            ..Default::default()
+        }
+    }
+
     /// What keeps a run from starting: nothing ticked in the list chosen.
     pub fn scope_problem(&self) -> Option<String> {
         match self.scope {
@@ -487,6 +530,16 @@ pub struct Report {
     pub saved: Option<String>,
     /// Whether it holds the meshes (a saved run may not).
     pub meshes: bool,
+}
+
+/// What a list nothing is ticked in covers: the routes worked on, or with
+/// `whole_line` (or every route worked on) every row.
+fn untouched(model: &Model, whole_line: bool) -> crate::tick_list::Untouched {
+    if model.working_on().is_some() && !whole_line {
+        crate::tick_list::Untouched::Worked
+    } else {
+        crate::tick_list::Untouched::Every
+    }
 }
 
 /// The colour of each volume: its first section's (the circuit's wire
@@ -712,6 +765,9 @@ pub struct SafetyVolumeWindow {
     pub cases: Vec<usize>,
     /// The settings.
     pub settings: Settings,
+    /// **Whole line**: with nothing ticked, every route and not only those
+    /// worked on ([`check_ui::Scope::whole_line`]; for this session).
+    pub whole_line: bool,
     pub(crate) job: Job<Report>,
     /// Counts the reports taken (a new one is drawn).
     generation: u64,
@@ -742,6 +798,7 @@ impl Default for SafetyVolumeWindow {
         Self {
             open: false,
             local: false,
+            whole_line: false,
             cases: Vec::new(),
             settings: Settings::default(),
             job: Job::default(),
@@ -838,7 +895,7 @@ impl SafetyVolumeWindow {
             self.job.result = Some(Err(p));
             return;
         }
-        let params = self.settings.params();
+        let mut params = self.settings.params();
         if let Some(p) = params.problem() {
             self.job.result = Some(Err(p));
             return;
@@ -847,7 +904,22 @@ impl SafetyVolumeWindow {
         // The line with the local conditions when ticked (the wind for
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On what is ticked; nothing ticked: the routes worked on.
+        let on = RunOn::of(
+            model,
+            &self.settings.sections(&model.line, self.whole_line),
+            Reads::Own,
+        );
+        if on.reads_targets() && self.settings.chosen().is_none() {
+            params.spans = model
+                .line
+                .sections
+                .iter()
+                .filter(|s| on.checks(&s.id))
+                .flat_map(|s| (0..s.points.len().saturating_sub(1)).map(|k| (s.id.clone(), k)))
+                .collect();
+        }
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let line = ohl_clearance::calculation::line_for(local.line(), self.settings.calculation)
             .into_owned();
         let library = model.library.clone();
@@ -882,6 +954,8 @@ impl SafetyVolumeWindow {
             v.notes.splice(0..0, local.with_reference());
             v.notes
                 .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
+            on.exact_notes(&line, &mut v.notes);
+            v.notes.splice(0..0, on.notes());
             local.finish(LOCAL.1, started.elapsed());
             let colors = v
                 .volumes
@@ -983,7 +1057,7 @@ impl SafetyVolumeWindow {
                 report.settings.distance_text(),
                 report.settings.wind_text(),
                 triangles
-            ),
+            ) + &crate::run_on::after_summary(&report.volumes.notes),
             parameters,
             results: saved::results(&report.volumes, triangles <= MAX_SAVED_TRIANGLES)?,
         })
@@ -1181,7 +1255,9 @@ impl SafetyVolumeWindow {
                         Scope::Spans => &s.spans,
                     };
                     let id = ("safety-volume-scope", s.scope.as_str());
-                    let (n, others) = crate::tick_list::counts(ui.ctx(), id, &rows, chosen);
+                    let untouched = untouched(model, self.whole_line);
+                    let (n, others) =
+                        crate::tick_list::counts(ui.ctx(), id, &rows, chosen, untouched);
                     let n = n + others;
                     let one = match s.scope {
                         Scope::Systems => "system",
@@ -1314,6 +1390,7 @@ impl SafetyVolumeWindow {
             };
         let cases = &mut self.cases;
         let s = &mut self.settings;
+        let whole_line = &mut self.whole_line;
         // Wire positions: the wind (the cases in the scope).
         if part == Part::Positions {
             heading(ui, "Wire positions", "wire-positions", POSITIONS_HELP);
@@ -1562,12 +1639,26 @@ impl SafetyVolumeWindow {
                         Scope::Circuits => &mut s.circuits,
                         Scope::Spans => &mut s.spans,
                     };
+                    let untouched = untouched(model, *whole_line);
                     let how = crate::tick_list::How {
                         note: check_ui::RUN_TOO,
+                        untouched,
                         ..Default::default()
                     };
                     let id = ("safety-volume-scope", s.scope.as_str());
-                    crate::tick_list::object_ticks(ui, id, &rows, how, chosen, 130.0);
+                    let changed = crate::tick_list::object_ticks(ui, id, &rows, how, chosen, 130.0);
+                    if model.working_on().is_some() {
+                        if check_ui::whole_line_button(ui, &model.line, whole_line) && *whole_line {
+                            *chosen = None;
+                        }
+                        // Every row ticked: the whole line, as its button.
+                        if changed && chosen.as_ref().is_some_and(|c| c.len() == rows.len()) {
+                            *chosen = None;
+                            *whole_line = true;
+                        } else if changed && chosen.is_some() {
+                            *whole_line = false;
+                        }
+                    }
                     if let Some(p) = s.scope_problem() {
                         ui.colored_label(
                             ui.visuals().warn_fg_color,

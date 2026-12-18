@@ -262,10 +262,6 @@ fn worked_context(
         return Default::default();
     };
     let checked: BTreeSet<&str> = input.sections.iter().map(String::as_str).collect();
-    let by_id: std::collections::HashMap<&str, &ohl_line::Structure> =
-        line.structures.iter().map(|s| (s.id.as_str(), s)).collect();
-    let chords =
-        |s: &ohl_line::Section| ohl_scope::bound::chords_of(s, |id| by_id.get(id).copied());
     let mut read: BTreeSet<String> = BTreeSet::new();
     // A checked jumper is solved only with every section at its ends.
     let mut holding: std::collections::HashMap<&ohl_line::SectionPoint, Vec<&str>> =
@@ -306,46 +302,18 @@ fn worked_context(
     let mut reach = 0.0;
     let mut bounds: BTreeMap<String, Vec<ohl_scope::SpanChord>> = BTreeMap::new();
     if !wire_rules.is_empty() {
-        let mut grid = ohl_scope::bound::SegmentGrid::new(CHORD_CELL);
-        let mut margin: f64 = 0.0;
-        let mut top: f64 = 0.0;
-        for s in line
-            .sections
-            .iter()
-            .filter(|s| checked.contains(s.id.as_str()))
-        {
-            let cs = chords(s);
-            for c in &cs {
-                grid.add(c.a, c.b);
-                margin = margin.max(c.margin);
-                top = top.max(c.top);
-            }
-            bounds.insert(s.id.clone(), cs);
-        }
-        let others: Vec<(&ohl_line::Section, Vec<ohl_scope::SpanChord>)> = line
-            .sections
-            .iter()
-            .filter(|s| w.others.contains_key(&s.id))
-            .map(|s| (s, chords(s)))
-            .collect();
-        top = others
-            .iter()
-            .flat_map(|(_, cs)| cs.iter().map(|c| c.top))
-            .fold(top, f64::max);
+        let near = crate::run_on::Near::of(
+            line,
+            &|s: &ohl_line::Section| checked.contains(s.id.as_str()),
+            &|s: &ohl_line::Section| w.others.contains_key(&s.id),
+        );
         reach = wire_rules
             .iter()
-            .map(|r| r.reach_in_plan(voltages, voltages, top))
+            .map(|r| r.reach_in_plan(voltages, voltages, near.top))
             .fold(0.0, f64::max);
-        for (s, cs) in &others {
-            // Any point of either wire lies within its margin of its chord.
-            if cs
-                .iter()
-                .any(|c| grid.nearest(c.a, c.b, reach + c.margin + margin).is_some())
-            {
-                read.insert(s.id.clone());
-                bounds.insert(s.id.clone(), cs.clone());
-            }
-        }
+        let (found, b) = near.within(reach);
+        read.extend(found);
+        bounds = b;
     }
     let routes: BTreeSet<&str> = read
         .iter()
@@ -391,30 +359,6 @@ fn worked_context(
         )
     });
     (read.into_iter().collect(), bounds)
-}
-
-/// The first wire of `wires` outside its span's bound (`bounds`), in
-/// words: the candidates were picked by those bounds, so a wire farther
-/// away may have been left out (NOT ON THE SAFE SIDE, said).
-fn outside_bound(
-    wires: &[Vec<Wire>],
-    bounds: &BTreeMap<String, Vec<ohl_scope::SpanChord>>,
-) -> Option<String> {
-    wires.iter().flatten().find_map(|w| {
-        let c = bounds.get(&w.section)?.iter().find(|c| c.span == w.span)?;
-        (!c.holds(&w.points)).then(|| {
-            format!(
-                "NOT ON THE SAFE SIDE: section {} span {}: its wire lies outside its assumed \
-                 bound (a wire at most {} times its ends' distance), by which the other routes' \
-                 sections were picked as targets — a wire of another route farther away may have \
-                 been left out, so a distance can be smaller than shown. What makes it safe: \
-                 every route ticked (Versions › Working on… › All), the whole line checked.",
-                w.section,
-                w.span + 1,
-                ohl_scope::bound::WIRE_LENGTH_FACTOR
-            )
-        })
-    })
 }
 
 impl Input {
@@ -1474,7 +1418,9 @@ fn run_one(input: &Input) -> Result<Report, String> {
             .collect();
         // The bounds the other routes' sections were picked by, checked on
         // what was solved (said once).
-        if !bound_said && let Some(note) = outside_bound(&wires, &bounds) {
+        if !bound_said
+            && let Some(note) = crate::run_on::outside_bound(wires.iter().flatten(), &bounds)
+        {
             report.not_all_checked.push(note);
             bound_said = true;
         }

@@ -33,6 +33,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -180,7 +181,7 @@ impl IceSheddingWindow {
                 r.name
             ));
         }
-        self.scope.why_not(&model.line)
+        self.scope.why_not_on(model)
     }
 
     /// The rules as a rule file.
@@ -230,29 +231,27 @@ impl IceSheddingWindow {
         let cases: Vec<ohl_weather::WeatherCase> =
             model.cases.iter().map(|c| c.case.clone()).collect();
         // The line with the local conditions when ticked.
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On the scope's sections, and those hanging beside them.
+        let on = RunOn::of(model, &self.scope, Reads::Structures);
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        let keep = self.scope.keeps(&model.line);
+        let targets = on.targets(&model.line);
         self.saving.stale = None;
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let (plan, mut notes) = engine::solves(&rules, &cases, cases.len());
-            notes.splice(0..0, local.rigid_notes());
+            notes.splice(0..0, on.notes().into_iter().chain(local.rigid_notes()));
             let mut shapes = Vec::new();
             for (case, calc) in &plan {
                 let l = ohl_clearance::calculation::line_for(line, *calc);
-                let mut solved = Vec::new();
-                for (section, r) in l.sections.iter().zip(local.sections(&l, &library, case)) {
-                    match r {
-                        Ok(s) => solved.push(s),
-                        Err(e) => notes.push(format!(
-                            "\"{}\": section {} not solved: {e}",
-                            ohl_clearance::calculation::label(&case.name, *calc),
-                            section.id
-                        )),
-                    }
+                let (solved, failed) = on.exact_of(&l, local.sections(&l, &library, case));
+                for (id, e) in failed {
+                    notes.push(format!(
+                        "\"{}\": section {id} not solved: {e}",
+                        ohl_clearance::calculation::label(&case.name, *calc),
+                    ));
                 }
                 shapes.push(solved);
             }
@@ -272,7 +271,8 @@ impl IceSheddingWindow {
                 cases.len(),
                 &solved,
                 &Default::default(),
-                keep.as_ref(),
+                on.checked(),
+                targets.as_ref(),
                 &budget,
             )?;
             report.notes.splice(0..0, notes);
@@ -352,7 +352,7 @@ impl IceSheddingWindow {
             "{} pair{} × case × rule, {failed} below the required clearance after the jump",
             a.report.rows.len(),
             if a.report.rows.len() == 1 { "" } else { "s" }
-        );
+        ) + &crate::run_on::after_summary(&a.report.notes);
         let rules = RuleSet {
             name: "Ice shedding".into(),
             checks: vec![PresetCheck::IceShedding],
@@ -487,7 +487,7 @@ impl IceSheddingWindow {
                         "Solve each iced case of the rules and check every span's jump against \
                          the other wires of its span and of the neighbouring spans",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(&model.line, &self.scope, work)),
+                        Some(check_ui::scope_plan(model, &self.scope, work)),
                         |ui| {
                             changed |= crate::local_solve::switch(
                                 ui,

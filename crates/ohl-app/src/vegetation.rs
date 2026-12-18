@@ -52,6 +52,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::{Job, save_csv};
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// The id of a saved vegetation run in the library of performed checks.
@@ -1014,7 +1015,7 @@ impl VegetationWindow {
         })
     }
 
-    fn start(&mut self, model: &Model, ctx: &egui::Context) {
+    pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
         if self.job.waits_for_ground(model) {
             return;
         }
@@ -1056,7 +1057,9 @@ impl VegetationWindow {
         // The line with the local conditions when ticked (the wind for
         // clearances), by the calculation chosen (2026-11-01; none: each
         // section's own).
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On the scope's sections (each span's vegetation is its own).
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let line = ohl_clearance::calculation::line_for(local.line(), self.settings.calculation)
             .into_owned();
         let library = model.library.clone();
@@ -1083,10 +1086,8 @@ impl VegetationWindow {
         let iso = settings.iso.0.then_some(settings.iso.1);
         let origin = model.origin;
         let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
-        // The wires in scope (decided 2026-10-27): the line solved whole
-        // (sections solved together stay together), the others' spans
-        // left out of the check.
-        let keep = (!self.scope.whole()).then(|| self.scope.sections_of(&model.line));
+        // The wires in scope (decided 2026-10-27): solved with everything
+        // their solution reads, the others' spans left out of the check.
         let scope_note = (!self.scope.whole()).then(|| {
             format!(
                 "scope: {}",
@@ -1108,9 +1109,11 @@ impl VegetationWindow {
             let mut positions = ohl_clearance::positions::solve_positions(
                 &line, &library, &cases, options, &budget,
             )?;
-            if let Some(keep) = &keep {
+            if let Some(keep) = on.checked() {
                 keep_sections(&mut positions, keep);
             }
+            on.exact_notes(&line, &mut positions.notes);
+            let covered = on.along(&line);
             // The points, as whole millimetres from the model's origin.
             let (file, name) = ohl_lidar::cloud_spec(&spec);
             let source =
@@ -1120,7 +1123,7 @@ impl VegetationWindow {
             } else {
                 0.0
             });
-            let corridor = ohl_lidar::Corridor::along_spans(&line, reach.max(corridor_width));
+            let corridor = ohl_lidar::Corridor::along_spans(&covered, reach.max(corridor_width));
             let mm = |v: f64, k: usize| ((v - origin[k]) * 1000.0).round() as i32;
             let mut points: Vec<([i32; 3], u8)> = Vec::new();
             ohl_pointcloud::PointSource::visit(
@@ -1131,7 +1134,8 @@ impl VegetationWindow {
                 &mut |x, y, z, c| points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c)),
             )?;
             let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
-            let mut notes = local.with_reference();
+            let mut notes = on.notes();
+            notes.extend(local.with_reference());
             // Withheld points (O41): said, never gone silently.
             notes.extend(crate::lidar_edit::withheld_note(
                 &crate::lidar_edit::withheld_of(&spec),
@@ -1188,7 +1192,7 @@ impl VegetationWindow {
             }
             let lines = match (iso, ground.as_deref()) {
                 (Some(iso), Some(g)) => {
-                    let area = ohl_lidar::Corridor::along_spans(&line, corridor_width);
+                    let area = ohl_lidar::Corridor::along_spans(&covered, corridor_width);
                     let bounds = area.bounds().ok_or("no span to draw the lines along")?;
                     let found = ohl_clearance::isoclearance::isoclearance(
                         &positions,
@@ -1340,7 +1344,7 @@ impl VegetationWindow {
                 report.points,
                 report.grow.len(),
                 report.fall.len()
-            ),
+            ) + &crate::run_on::after_summary(&report.notes),
             parameters,
             results: saved::results(report)?,
         })
@@ -1536,7 +1540,7 @@ impl VegetationWindow {
                     let scope =
                         check_ui::run_words(ui.ctx(), PANEL, model, &self.scope, true, true);
                     let local = &mut self.local;
-                    let plan = check_ui::scope_plan(&model.line, &self.scope, self.cases.len());
+                    let plan = check_ui::scope_plan(model, &self.scope, self.cases.len());
                     check_ui::job_footer(
                         ui,
                         &mut self.job,
@@ -1593,7 +1597,7 @@ impl VegetationWindow {
         if !self.cases.iter().any(|&k| k < model.cases.len()) {
             return Some("tick a weather case (2 Scope)".into());
         }
-        self.scope.why_not(&model.line)
+        self.scope.why_not_on(model)
     }
 
     /// The setup as kept in the project: the settings, the cases (by

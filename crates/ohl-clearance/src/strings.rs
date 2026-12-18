@@ -591,6 +591,11 @@ pub fn envelope(
     (StringReport { rows, notes }, change)
 }
 
+/// What is said of hinged post `post` at `structure`, holding nothing.
+pub fn free_post_note(structure: &str, post: &str) -> String {
+    format!("hinged post {post} at {structure}: nothing holds it (free to pivot): not checked")
+}
+
 /// The result of a check.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StringReport {
@@ -755,9 +760,7 @@ pub fn check(
     report.notes.extend(
         ohl_line::post::free_hinged_posts(line)
             .into_iter()
-            .map(|(s, p)| {
-                format!("hinged post {p} at {s}: nothing holds it (free to pivot): not checked")
-            }),
+            .map(|(s, p)| free_post_note(&s, &p)),
     );
     // The suspension strings the wire lifts in the cases checked
     // (2026-12-17), one note.

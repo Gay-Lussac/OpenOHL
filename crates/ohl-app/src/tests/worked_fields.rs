@@ -31,7 +31,7 @@ enum Ask {
 /// The example's main route, a route beside it (14 m off, the same towers
 /// and wires) and its branch, nothing joining them: working on one, the
 /// display solves that one alone.
-fn three_routes() -> ohl_line::Line {
+pub(super) fn three_routes() -> ohl_line::Line {
     let mut line =
         ohl_line::Line::load(&root().join("examples/synthetic-line/synthetic-line.ohl.json"))
             .unwrap();
@@ -42,7 +42,7 @@ fn three_routes() -> ohl_line::Line {
 }
 
 /// Waits for a run: its answer.
-fn wait<T: Send + 'static>(job: &mut crate::job::Job<T>) {
+pub(super) fn wait<T: Send + 'static>(job: &mut crate::job::Job<T>) {
     let started = std::time::Instant::now();
     while job.result.is_none() {
         job.poll();
@@ -274,8 +274,9 @@ fn a_wire_without_a_solution_is_said_first() {
 }
 
 /// Beside Run stands how many sections are ticked on routes not worked on,
-/// and whether they are run: the first untick leaves those of the other
-/// routes ticked.
+/// and whether they are run. An untouched scope of a check that runs what
+/// is ticked has none: it covers the routes worked on; Whole line has them
+/// all.
 #[test]
 fn ticks_on_other_routes_are_said_beside_run() {
     use crate::check_ui::{Scope, others_in, others_words, run_words};
@@ -283,28 +284,38 @@ fn ticks_on_other_routes_are_said_beside_run() {
     let mut m = opened("beside-run", &line);
     let ctx = egui::Context::default();
     let mut scope = Scope::default();
-    assert_eq!(others_in(&m, &scope), 0, "every route worked on");
+    assert_eq!(others_in(&m, &scope, true), 0, "every route worked on");
     assert_eq!(others_words(&m, 3, "section", true), None);
     m.set_work_routes(routes(&["twin"]));
     let on = crate::check_ui::RouteOn::of(&m).unwrap().sections.len();
-    let others = m.line.sections.len() - on;
-    assert!(on >= 2 && others >= 1, "{on} and {others}");
+    let all = m.line.sections.len();
+    assert!(on >= 2 && all - on >= 2, "{on} of {all}");
     let said = |m: &Model, scope: &Scope, run| run_words(&ctx, "t", m, scope, true, run);
+    let words = said(&m, &scope, true);
+    assert_eq!(others_in(&m, &scope, true), 0);
+    assert!(
+        words.ends_with(&format!("the routes worked on, {on} of {all} sections")),
+        "{words}"
+    );
+    scope.whole_line = true;
     let words = said(&m, &scope, true);
     assert!(
         words.ends_with(&format!(
-            "section{} ticked on routes not worked on: run too",
-            if others == 1 { "" } else { "s" }
+            "{} sections ticked on routes not worked on: run too",
+            all - on
         )),
         "{words}"
     );
+    scope.whole_line = false;
+    // A check that keeps to the routes worked on whatever is ticked.
+    assert_eq!(others_in(&m, &scope, false), all - on);
     assert!(said(&m, &scope, false).ends_with("not worked on: kept, not run"));
     // Only one of the route worked on ticked: nothing more to say.
     scope.sections = Some(vec!["U-S1".into()]);
-    assert_eq!(others_in(&m, &scope), 0);
+    assert_eq!(others_in(&m, &scope, true), 0);
     assert!(!said(&m, &scope, true).contains("not worked on"));
     scope.sections = Some(vec!["U-S1".into(), "S1".into()]);
-    assert_eq!(others_in(&m, &scope), 1);
+    assert_eq!(others_in(&m, &scope, true), 1);
     assert!(said(&m, &scope, true).contains("1 section ticked on routes not worked on"));
 }
 

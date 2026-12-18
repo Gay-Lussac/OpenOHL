@@ -22,6 +22,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -222,7 +223,7 @@ impl GallopingWindow {
         v.to_string()
     }
 
-    fn start(&mut self, model: &Model, ctx: &egui::Context) {
+    pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
         let Some(path) = self.file.clone() else {
             self.job.result = Some(Err("choose a galloping parameter file (.ohlg)".into()));
             return;
@@ -232,30 +233,37 @@ impl GallopingWindow {
         };
         // The line with the local conditions when ticked: the case
         // solved again on it (else the model's solution).
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // The scope's sections, and what hangs beside them.
+        let run = RunOn::of(model, &self.scope, Reads::Structures);
+        let local = crate::local_solve::prepare(run.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
         // A case not solved yet (solved when needed, decided 2026-11-29):
         // solved in the run first, as the model would solve it.
-        let unsolved = !solved.solved_as_shown();
-        let shapes = solved.shapes.clone();
+        let drawn = run.solved(solved).map(|s| {
+            let mut shapes = s.shapes.clone();
+            run.keep_exact(&mut shapes);
+            (shapes, run.failed(s))
+        });
         let weather = solved.case.clone();
         let case = solved.case.name.clone();
-        let failed = solved.failed.clone();
-        // The scope's sections only (none: the whole line).
-        let keep = self.scope.keeps(&model.line);
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();
             let params = GallopingParams::load(&path)?;
-            let mut notes = local.rigid_notes();
-            let (mut shapes, failed) = if local.applied() && params.calculation.is_none() {
-                let s = local.solved(&library, weather.clone());
-                (s.shapes, s.failed)
-            } else if unsolved {
-                let s = crate::model::Solved::as_shown(line, &library, weather.clone());
-                (s.shapes, s.failed)
-            } else {
-                (shapes, failed)
+            let mut notes = run.notes();
+            notes.extend(local.rigid_notes());
+            let (mut shapes, failed) = match drawn {
+                _ if local.applied() && params.calculation.is_none() => {
+                    let s = local.solved(&library, weather.clone());
+                    let failed = run.failed(&s);
+                    (s.shapes, failed)
+                }
+                Some(drawn) => drawn,
+                None => {
+                    let s = crate::model::Solved::as_shown(line, &library, weather.clone());
+                    let failed = run.failed(&s);
+                    (s.shapes, failed)
+                }
             };
             notes.extend(failed.iter().map(|f| format!("not solved: {f}")));
             if !params.applies(&case) {
@@ -269,11 +277,15 @@ impl GallopingWindow {
             if params.calculation.is_some() {
                 let l = ohl_clearance::calculation::line_for(line, params.calculation);
                 let s = crate::model::Solved::as_shown(&l, &library, weather);
-                notes.extend(s.failed.iter().map(|f| format!("not solved: {f}")));
+                notes.extend(run.failed(&s).iter().map(|f| format!("not solved: {f}")));
                 shapes = s.shapes;
             }
+            run.keep_exact(&mut shapes);
             let mut wires = galloping::galloping_wires(line, &shapes, &library);
-            wires.retain(|w| keep.as_ref().is_none_or(|k| k.contains(&w.wire.section)));
+            wires.retain(|w| run.takes(&w.wire.section));
+            for w in &mut wires {
+                w.target = !run.checks(&w.wire.section);
+            }
             notes.extend(ohl_line::solve::lifted_notes([(
                 case.as_str(),
                 &shapes[..],
@@ -342,7 +354,7 @@ impl GallopingWindow {
             .then_some(())
             .map_or(Some("the model has no weather case".to_owned()), |_| None)
             .or(file_why)
-            .or_else(|| self.scope.why_not(&model.line));
+            .or_else(|| self.scope.why_not_on(model));
         // The case chosen not among the file's (the command line runs
         // only those): said before Run.
         let case_name = model.cases.get(self.case).map(|c| c.case.name.clone());
@@ -357,7 +369,7 @@ impl GallopingWindow {
         let mut guide = None;
         let scope_words = check_ui::run_words(ctx, WINDOW, model, &self.scope, true, true);
         // The case is solved already: the time goes with the spans checked.
-        let (sections, spans) = check_ui::scope_counts(&model.line, &self.scope);
+        let (sections, spans) = self.scope.counts_on(model);
         let plan = check_ui::Plan::new(
             format!(
                 "{} ({}), the ellipses of each span",

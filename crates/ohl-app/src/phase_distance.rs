@@ -36,7 +36,33 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
+
+/// The structures at the ends of each span of a line, by section (the
+/// first of an id, as [`ohl_line::Line::span_structures`] finds it): looked
+/// up, not searched for every pair (a country's pairs took hours).
+struct SpanEnds<'a>(std::collections::HashMap<&'a str, &'a ohl_line::Section>);
+
+impl<'a> SpanEnds<'a> {
+    fn of(line: &'a ohl_line::Line) -> Self {
+        let mut by = std::collections::HashMap::new();
+        for s in &line.sections {
+            by.entry(s.id.as_str()).or_insert(s);
+        }
+        Self(by)
+    }
+
+    /// [`ohl_line::Line::span_structures`].
+    fn of_span(&self, section: &str, span: usize) -> [String; 2] {
+        self.0
+            .get(section)
+            .and_then(|s| Some([s.points.get(span)?, s.points.get(span + 1)?]))
+            .map_or_else(Default::default, |[a, b]| {
+                [a.structure.clone(), b.structure.clone()]
+            })
+    }
+}
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
@@ -1327,7 +1353,15 @@ impl PhaseDistanceWindow {
         // The line with the local conditions when ticked (the wind for
         // clearances), by the calculation chosen (2026-11-01): every case
         // solved anew when either is taken.
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On the scope's sections, with every wire that can be paired with
+        // one of theirs.
+        let reads = if self.settings.nearby {
+            Reads::Within(self.settings.max_distance)
+        } else {
+            Reads::Structures
+        };
+        let on = RunOn::of(model, &self.scope, reads);
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let line =
             ohl_clearance::calculation::line_for(local.line(), self.calculation).into_owned();
         let library = model.library.clone();
@@ -1336,7 +1370,7 @@ impl PhaseDistanceWindow {
             .cases
             .iter()
             .filter_map(|k| model.cases.get(*k))
-            .map(|c| (c.clone(), own && c.solved_as_shown()))
+            .map(|c| (c.clone(), own && on.solved(c).is_some()))
             .collect();
         let mut settings = self.settings.clone();
         settings.circuits = self.circuits.clone();
@@ -1366,8 +1400,6 @@ impl PhaseDistanceWindow {
             })
         });
         self.progress = progress.clone();
-        // The routes chosen: the pairs with a span on them only.
-        let keep = self.scope.keeps(&model.line);
         // On a network's working set (phase 10): the plugin's reach (its
         // manifest's `[reach]`; none: the most conservative default) not
         // pulled in here — said, never passing on that account.
@@ -1393,10 +1425,13 @@ impl PhaseDistanceWindow {
         };
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
-            let mut notes = local.rigid_notes();
+            let mut notes = on.notes();
+            notes.extend(local.rigid_notes());
             notes.extend(crate::local_solve::low_wind_notes(local.line()));
             notes.extend(replica_note);
+            let mut outside = None;
             let mut rows = Vec::new();
+            let ends = SpanEnds::of(&line);
             if kind == Kind::UnequalWind
                 && let Some((solved, _)) = cases.first()
             {
@@ -1409,6 +1444,7 @@ impl PhaseDistanceWindow {
                     unequal.low_share,
                     |c| {
                         let s = crate::model::Solved::new_memo(&line, &library, c.clone());
+                        let s = on.exact_only(s);
                         if let Some(p) = &progress {
                             p.solved.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         }
@@ -1419,6 +1455,9 @@ impl PhaseDistanceWindow {
                     *p.pairs_from.lock().expect("not poisoned") = Some(std::time::Instant::now());
                 }
                 notes.extend(n.into_iter().map(|n| format!("\"{}\" {n}", case.name)));
+                outside = levels
+                    .iter()
+                    .find_map(|l| on.outside(l.conductors.iter().map(|c| &c.wire)));
                 // Exit clause: the pairs of a 25 km line at about 20
                 // levels in seconds.
                 let budget =
@@ -1450,8 +1489,8 @@ impl PhaseDistanceWindow {
                             (b.wire.section.clone(), b.wire.span),
                         ],
                         structures: [
-                            line.span_structures(&a.wire.section, a.wire.span),
-                            line.span_structures(&b.wire.section, b.wire.span),
+                            ends.of_span(&a.wire.section, a.wire.span),
+                            ends.of_span(&b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1496,6 +1535,7 @@ impl PhaseDistanceWindow {
                 } else {
                     crate::model::Solved::as_shown(&line, &library, solved.case.clone())
                 };
+                let solved = on.exact_only(solved);
                 let name = solved.case.name.clone();
                 notes.extend(
                     solved
@@ -1508,6 +1548,7 @@ impl PhaseDistanceWindow {
                     &solved.shapes[..],
                 )]));
                 let cs = conductors(&line, &solved.shapes, &library);
+                outside = outside.or_else(|| on.outside(cs.iter().map(|c| &c.wire)));
                 // Exit clause: about a second for a 25 km line.
                 let budget =
                     ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(300));
@@ -1555,8 +1596,8 @@ impl PhaseDistanceWindow {
                             (b.wire.section.clone(), b.wire.span),
                         ],
                         structures: [
-                            line.span_structures(&a.wire.section, a.wire.span),
-                            line.span_structures(&b.wire.section, b.wire.span),
+                            ends.of_span(&a.wire.section, a.wire.span),
+                            ends.of_span(&b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1582,9 +1623,9 @@ impl PhaseDistanceWindow {
                     });
                 }
             }
-            if let Some(k) = &keep {
-                rows.retain(|r| r.span.iter().any(|(s, _)| k.contains(s)));
-            }
+            // The pairs with a span of the scope only.
+            rows.retain(|r| r.span.iter().any(|(s, _)| on.checks(s)));
+            notes.extend(outside);
             rows.sort_by(|a, b| a.margin().total_cmp(&b.margin()));
             params.diagram_name = diagram_name.clone();
             local.finish(LOCAL.1, started.elapsed());
@@ -1742,7 +1783,7 @@ impl PhaseDistanceWindow {
                     "{} pairs, {below} below z ({length:.0} m of conductor)",
                     r.pairs
                 )
-            },
+            } + &crate::run_on::after_summary(&r.notes),
             parameters: serde_json::to_value(&r.params).map_err(|e| e.to_string())?,
             results: serde_json::to_value(&saved).map_err(|e| e.to_string())?,
         })
@@ -1848,10 +1889,11 @@ impl PhaseDistanceWindow {
                 });
             }
         }
-        // The whole line solved in each case ticked; the pairs of the
-        // scope's sections measured.
+        // The line (with some routes worked on: the scope's sections and
+        // those they can be paired with) solved in each case ticked; the
+        // pairs of the scope's sections measured.
         let scope_words = check_ui::run_words(ui.ctx(), page, model, &self.scope, false, true);
-        let plan = check_ui::scope_plan(&model.line, &self.scope, self.cases.len());
+        let plan = check_ui::scope_plan(model, &self.scope, self.cases.len());
         help::footer(ui, page, |ui| {
             // Under unequal wind: its two steps counted, Stop beside them.
             if let (Some(elapsed), Some(p)) = (self.job.elapsed(), &self.progress) {
@@ -1903,7 +1945,7 @@ impl PhaseDistanceWindow {
         if self.circuits.as_ref().is_some_and(|c| c.is_empty()) {
             return Some("tick a circuit (2 Scope)".into());
         }
-        if let Some(w) = self.scope.why_not(&model.line) {
+        if let Some(w) = self.scope.why_not_on(model) {
             return Some(w);
         }
         None
@@ -2487,7 +2529,7 @@ impl PhaseDistanceWindow {
             );
         });
         if check_ui::ScopePicker::new(self.kind.page(), &model.line)
-            .lists_of(model, check_ui::RUN_TOO)
+            .route_of(model, check_ui::Others::Ticked)
             .wires(&mut self.scope, false)
             .ui(ui)
         {

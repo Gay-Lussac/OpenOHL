@@ -42,6 +42,7 @@ use ohl_thermal::{AmbientCases, Conductor, Method};
 use crate::check_help as help;
 use crate::check_ui::{self, Cell, Col};
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::ALL;
@@ -288,6 +289,8 @@ pub struct ThermalWindow {
     /// theirs ([`crate::check_ground::notes`]; decided 2026-12-07): set
     /// when a run starts, shown above its results.
     pub ground_notes: Vec<String>,
+    /// What the last clearance run covered ([`RunOn::notes`]).
+    pub covers: Vec<String>,
     /// The checks' surface last asked to be read for the Clearance page
     /// (read once per surface, not every frame when it cannot be).
     pub ground_read: Option<String>,
@@ -347,6 +350,7 @@ impl Default for ThermalWindow {
             steps: Default::default(),
             rows: Default::default(),
             ground_notes: Vec::new(),
+            covers: Vec::new(),
             ground_read: None,
         }
     }
@@ -595,7 +599,7 @@ impl ThermalWindow {
         let Some(base) = model.cases.get(self.base_case).map(|c| c.case.clone()) else {
             return;
         };
-        let only = self.scope.keeps(&model.line);
+        let only = self.scope.keeps_on(model);
         let mode = self.mode;
         // The ground of the ground rules, named with the results as the
         // clearance checks name theirs (decided 2026-12-07).
@@ -645,7 +649,10 @@ impl ThermalWindow {
             self.stamp.started(model.revision());
             self.limits = None;
         }
-        let line = model.line.clone();
+        // On the scope's sections (each section on its own).
+        let on = RunOn::of(model, &self.scope, Reads::Own);
+        self.covers = on.notes();
+        let line = on.line(&model.line).clone();
         let library = model.library.clone();
         let ground = model.ground_for_checks();
         // The surfaces the ground rules name (read on the run's thread).
@@ -736,7 +743,7 @@ impl ThermalWindow {
                     let (file, name) = ohl_lidar::cloud_spec(spec);
                     let source =
                         ohl_pointcloud::CloudSource::open(file, name).map_err(|e| e.to_string())?;
-                    let corridor = ohl_lidar::Corridor::along_spans(&line, corridor);
+                    let corridor = ohl_lidar::Corridor::along_spans(&on.along(&line), corridor);
                     // Exit clause: ~1 s per 10⁷ points decoded.
                     let budget = ohl_core::budget::Budget::new()
                         .time_limit(Duration::from_secs(600))
@@ -785,7 +792,7 @@ impl ThermalWindow {
         &self,
         model: &'a Model,
     ) -> Vec<(&'a ohl_line::Section, Result<Conductor, String>)> {
-        let ids = self.scope.sections_of(&model.line);
+        let ids = self.scope.sections_on(model);
         // C3's question 24: each section's wire as its route's library set
         // reads it.
         let wires = model.line.route_wires();
@@ -808,7 +815,7 @@ impl ThermalWindow {
         &self,
         model: &Model,
     ) -> std::cell::Ref<'_, Option<(u64, Vec<SectionHeat>, Duration)>> {
-        let only = self.scope.keeps(&model.line);
+        let only = self.scope.keeps_on(model);
         let key = key_of(&[
             &model.line_version,
             &self.method,
@@ -848,7 +855,7 @@ impl ThermalWindow {
         &self,
         model: &Model,
     ) -> std::cell::Ref<'_, Option<(u64, Vec<StepCurve>, Duration)>> {
-        let only = self.scope.keeps(&model.line);
+        let only = self.scope.keeps_on(model);
         let step = self.time_step_of(model);
         let ambient = self.cases().get(self.step_case).cloned();
         let key = key_of(&[
@@ -1673,7 +1680,7 @@ fn run_ui(
         p.text = format!("section {done} of {}; {}", job.sections, p.text);
         p
     });
-    let (sections, _) = check_ui::scope_counts(&model.line, &w.scope);
+    let (sections, _) = w.scope.counts_on(model);
     let solves = match w.mode {
         ClearanceMode::Limit => sections as u64 * w.options.solves_per_section(),
         ClearanceMode::AtCurrent => sections as u64,
@@ -1698,7 +1705,7 @@ fn run_ui(
     let why = usable
         .is_none()
         .then(|| "choose a rule file: Checks › Wire clearances › Rule file".to_owned())
-        .or_else(|| w.scope.why_not(&model.line))
+        .or_else(|| w.scope.why_not_on(model))
         .or_else(|| {
             model
                 .cases
@@ -1784,6 +1791,14 @@ fn results(
                 .color(egui::Color32::from_rgb(r, g, b)),
         );
     }
+    if w.page != Page::Clearance {
+        // Made as the scope is now (no run of their own).
+        let id = egui::Id::new("thermal-covers");
+        let covers = crate::object_list::kept_for(ui.ctx(), id, model, &w.scope, || {
+            crate::run_on::covers(model, &w.scope)
+        });
+        crate::run_on::line_over_results(ui, &covers);
+    }
     let section = match w.page {
         Page::Ampacity => ampacity_table(ui, w, model),
         Page::Temperature => temperature_table(ui, w, model),
@@ -1798,6 +1813,7 @@ fn results(
             {
                 w.start(model, r.clone(), ui.ctx());
             }
+            crate::run_on::line_over_results(ui, &w.covers);
             // The ground measured to (decided 2026-12-07).
             crate::check_ground::show(ui, &w.ground_notes);
             match w.mode {

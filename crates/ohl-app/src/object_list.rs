@@ -38,6 +38,7 @@ use std::sync::{Arc, Mutex};
 use eframe::egui;
 
 use crate::model::Model;
+use crate::tick_list::Untouched;
 
 /// An object to list.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -574,8 +575,12 @@ impl Ticked {
         }
     }
 
-    /// Of `rows` with `chosen` ticked (none: every one).
-    fn of(rows: &Rows, chosen: &Option<Vec<String>>) -> Self {
+    /// Of `rows` with `chosen` ticked (none: every one, or those of the
+    /// routes worked on).
+    fn of(rows: &Rows, chosen: &Option<Vec<String>>, untouched: Untouched) -> Self {
+        if chosen.is_none() && untouched == Untouched::Worked {
+            return Self::by(rows, |k| k < rows.worked);
+        }
         let set: Option<std::collections::HashSet<&str>> = chosen
             .as_ref()
             .map(|c| c.iter().map(String::as_str).collect());
@@ -595,17 +600,19 @@ pub(crate) fn ticked_kept(
     id: egui::Id,
     rows: &Rows,
     chosen: &Option<Vec<String>>,
+    untouched: Untouched,
 ) -> Arc<Ticked> {
-    type Kept = Arc<(u64, Option<Vec<String>>, Arc<Ticked>)>;
+    type Kept = Arc<(u64, Option<Vec<String>>, Untouched, Arc<Ticked>)>;
     let key = id.with("ticked");
     if let Some(k) = ctx.data(|d| d.get_temp::<Kept>(key))
         && k.0 == rows.serial
         && k.1 == *chosen
+        && k.2 == untouched
     {
-        return k.2.clone();
+        return k.3.clone();
     }
-    let t = Arc::new(Ticked::of(rows, chosen));
-    let kept: Kept = Arc::new((rows.serial, chosen.clone(), t.clone()));
+    let t = Arc::new(Ticked::of(rows, chosen, untouched));
+    let kept: Kept = Arc::new((rows.serial, chosen.clone(), untouched, t.clone()));
     ctx.data_mut(|d| d.insert_temp(key, kept));
     t
 }
@@ -1522,7 +1529,8 @@ mod tests {
             "Other routes (12 of 900 found, 1 ticked)"
         );
         let r = rows(Some(&["north"]));
-        let t = Ticked::of(&r, &Some(vec!["1".into(), "2".into(), "6".into()]));
+        let chosen = Some(vec!["1".into(), "2".into(), "6".into()]);
+        let t = Ticked::of(&r, &chosen, Untouched::Every);
         assert_eq!((t.worked, t.others), (1, 2));
         assert_eq!(t.groups, [1, 0, 1]);
     }

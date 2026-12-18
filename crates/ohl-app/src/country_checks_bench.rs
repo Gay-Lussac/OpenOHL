@@ -1,0 +1,258 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! How long each check takes on a whole country with one route worked on
+//! and with every route (docs/development/performance.md, "The checks with
+//! one route of a country worked on"): each run started as its window
+//! starts it, on a synthetic country, every list untouched, invented
+//! rules. Each check is run on the model opened anew for it, no weather
+//! case solved before.
+//!
+//! ```bash
+//! ohl synth country --lidar-density 0 --out DIR
+//! OHL_BENCH_FILE=DIR/country.ohl cargo test --profile bench-fast -p ohl-app country_checks_benchmark -- --ignored --nocapture
+//! # OHL_BENCH_ROUTES=all|one   the routes worked on (default one)
+//! # OHL_BENCH_ROUTE=ID         the one (default: the one of middle size)
+//! # OHL_BENCH_ONLY=TEXT        the checks whose name holds it, or run-on:
+//! #                            what a run prepares at Run, ten times
+//! ```
+
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+
+use crate::job::Job;
+use crate::model::{self, Model, Sources, ViewPrefs};
+
+/// Waits for a run: how long its start held the window up, how long it
+/// took in all, and what it answered.
+fn answer<T: Send + 'static>(
+    started: Instant,
+    held: Duration,
+    job: &mut Job<T>,
+    words: impl Fn(&T) -> String,
+) -> String {
+    while job.result.is_none() {
+        job.poll();
+        if started.elapsed() > Duration::from_secs(1800) {
+            job.stop();
+            return "stopped after 30 min".into();
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let took = started.elapsed().as_secs_f64();
+    let said = match &job.result {
+        Some(Ok(a)) => words(a),
+        Some(Err(e)) => e.lines().next().unwrap_or_default().to_owned(),
+        None => String::new(),
+    };
+    format!(
+        "{took:>8.2} s (the window held {:.0} ms): {said}",
+        held.as_secs_f64() * 1e3
+    )
+}
+
+/// The route with the middle number of sections.
+fn middle_route(m: &Model) -> String {
+    let of = m.routes_of();
+    let mut n: Vec<(usize, String)> = m
+        .line
+        .routes
+        .iter()
+        .map(|r| {
+            let n = of.sections.values().filter(|s| s.contains(&r.id)).count();
+            (n, r.id.clone())
+        })
+        .collect();
+    n.sort();
+    n[n.len() / 2].1.clone()
+}
+
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture and OHL_BENCH_FILE"]
+fn country_checks_benchmark() {
+    use ohl_clearance::rules::Requirement;
+    let var = |n: &str| ohl_core::env::var(n).ok();
+    let Some(file) = ohl_core::env::var_os("OHL_BENCH_FILE") else {
+        eprintln!("OHL_BENCH_FILE not set");
+        return;
+    };
+    let all = var("OHL_BENCH_ROUTES").as_deref() == Some("all");
+    let only = var("OHL_BENCH_ONLY").unwrap_or_default();
+    let mut m = model::load(
+        Sources {
+            file: file.into(),
+            library: Some(crate::tests::root().join("libraries/cables")),
+            weather: Some(crate::tests::root().join("examples/synthetic-line/weather-cases.ohlwc")),
+            point_budget: 0,
+            corridor: 60.0,
+            view: Some(ViewPrefs {
+                work_routes: ["none of them".to_owned()].into(),
+                ..ViewPrefs::default()
+            }),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    m.set_check_plugins(vec![
+        crate::tests::root().join("plugins/tests/check-distance"),
+    ]);
+    if !all {
+        let route = var("OHL_BENCH_ROUTE").unwrap_or_else(|| middle_route(&m));
+        m.set_work_routes([route].into());
+    } else {
+        m.set_work_routes(Default::default());
+    }
+    println!(
+        "{} of {} sections of {} routes worked on ({}), {} cases",
+        m.scope()
+            .map_or(m.line.sections.len(), |s| s.sections.len()),
+        m.line.sections.len(),
+        m.line.routes.len(),
+        m.work_routes_words()
+            .unwrap_or_else(|| "every route".into()),
+        m.cases.len()
+    );
+    let names: Vec<String> = m.cases.iter().map(|c| c.case.name.clone()).collect();
+    println!("cases: {}", names.join("; "));
+    let windy = m
+        .cases
+        .iter()
+        .position(|c| c.case.wind_pressure.si() > 0.0 && !c.case.has_ice())
+        .unwrap_or(0);
+    let iced = m.cases.iter().position(|c| c.case.has_ice()).unwrap_or(0);
+    let ctx = egui::Context::default();
+    let ex = crate::tests::root().join("examples/synthetic-line");
+    let case = |k: usize| vec![names[k].clone()];
+    // Each check on a model with no case solved, its cases a thousandth of a
+    // degree warmer than the last check's, so that none profits from
+    // another's solves (they are remembered).
+    let mut run = |name: &str, f: &mut dyn FnMut(&Model) -> String| {
+        if !name.contains(&only) {
+            return;
+        }
+        for c in &mut m.cases {
+            let mut case = c.case.clone();
+            case.temperature =
+                ohl_core::units::Temperature::from_celsius(case.temperature.celsius() + 1e-3);
+            *c = model::Solved::pending(case);
+        }
+        println!("{name:<32} {}", f(&m));
+    };
+    // What a run of each kind prepares before it starts (on the window's
+    // thread), ten times.
+    if only == "run-on" {
+        use crate::run_on::{Reads, RunOn};
+        for reads in [Reads::Own, Reads::Structures, Reads::Within(20.0)] {
+            let t = Instant::now();
+            for _ in 0..10 {
+                std::hint::black_box(RunOn::of(&m, &Default::default(), reads));
+            }
+            println!(
+                "{reads:?}: {:.0} ms each",
+                t.elapsed().as_secs_f64() * 100.0
+            );
+        }
+        return;
+    }
+    macro_rules! timed {
+        ($w:ident, $m:expr, $words:expr) => {{
+            let t = Instant::now();
+            $w.start($m, &ctx);
+            let held = t.elapsed();
+            answer(t, held, &mut $w.job, $words)
+        }};
+    }
+    run("galloping", &mut |m| {
+        let mut w = crate::galloping::GallopingWindow::default();
+        w.file = Some(ex.join("galloping-example.ohlg"));
+        w.case = iced;
+        timed!(w, m, |r| format!("{} pairs", r.rows.len()))
+    });
+    run("ice shedding", &mut |m| {
+        let mut rules =
+            ohl_clearance::rules::RuleSet::load(&ex.join("ice-shedding-rules.ohlr")).unwrap();
+        for r in &mut rules.ice_shedding_rules {
+            r.cases = case(iced);
+            r.bare = None;
+        }
+        let mut w = crate::ice_shedding::IceSheddingWindow::default();
+        w.rules = rules.ice_shedding_rules;
+        timed!(w, m, |r| format!("{} pairs", r.report.rows.len()))
+    });
+    run("wire tensions", &mut |m| {
+        let mut w = crate::wire_tensions::WireTensionsWindow::default();
+        w.rules = vec![ohl_clearance::tension::TensionRule {
+            factor: 0.5,
+            cases: case(windy),
+            ..ohl_clearance::tension::TensionRule::blank("invented")
+        }];
+        timed!(w, m, |r| format!("{} rows", r.report.rows.len()))
+    });
+    run("strings", &mut |m| {
+        let mut w = crate::string_checks::StringChecksWindow::default();
+        w.rules = vec![ohl_clearance::strings::StringRule {
+            cases: case(windy),
+            max_swing_deg: Some(50.0),
+            ..ohl_clearance::strings::StringRule::blank("invented")
+        }];
+        timed!(w, m, |r| format!("{} rows", r.report.rows.len()))
+    });
+    run("internal clearances", &mut |m| {
+        let mut w = crate::internal_clearances::InternalClearancesWindow::default();
+        w.rules = vec![ohl_clearance::internal::InternalRule {
+            cases: case(windy),
+            distance: Requirement::Fixed(1.0),
+            ..ohl_clearance::internal::InternalRule::blank("invented")
+        }];
+        timed!(w, m, |r| format!(
+            "{} rows, {} structures not checked",
+            r.report.rows.len(),
+            r.report.not_checked.len()
+        ))
+    });
+    // The distance between conductors by the test plugin (an invented fixed
+    // distance), when it is built.
+    let plugin = crate::tests::root().join("plugins/tests/check-distance");
+    if plugin
+        .join("target/wasm32-wasip2/release/check_distance.wasm")
+        .exists()
+    {
+        for (name, nearby) in [
+            ("conductor distances", false),
+            ("conductor distances, nearby", true),
+        ] {
+            run(name, &mut |m| {
+                let mut w = crate::phase_distance::PhaseDistanceWindow::default();
+                w.cases = [windy].into();
+                w.settings.nearby = nearby;
+                timed!(w, m, |r| format!("{} pairs", r.pairs))
+            });
+        }
+    }
+    run("safety volumes", &mut |m| {
+        let mut w = crate::safety_volume::SafetyVolumeWindow::default();
+        w.cases = vec![windy];
+        w.settings.distance = Requirement::Fixed(3.0);
+        timed!(w, m, |r| format!("{} volumes", r.volumes.volumes.len()))
+    });
+    run("stringing charts", &mut |m| {
+        let mut w = crate::stringing_chart::StringingChartWindow::default();
+        timed!(w, m, |r| format!("{} sections", r.sections.len()))
+    });
+    for (name, kind) in [
+        ("report: line summary", crate::reports::Kind::Summary),
+        ("report: heights", crate::reports::Kind::Heights),
+    ] {
+        run(name, &mut |m| {
+            let mut w = crate::reports::ReportsWindow::default();
+            w.kind = kind;
+            let t = Instant::now();
+            w.start(m, &ctx, &Default::default());
+            let held = t.elapsed();
+            answer(t, held, &mut w.job, |r| r.verdict.clone())
+        });
+    }
+}

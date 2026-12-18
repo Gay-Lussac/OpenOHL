@@ -26,6 +26,7 @@ use crate::check_help as help;
 use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
+use crate::run_on::{Reads, RunOn};
 use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
@@ -173,10 +174,7 @@ impl StringChecksWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every string checked.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if let Some(why) = self
-            .why_not_run()
-            .or_else(|| self.scope.why_not(&model.line))
-        {
+        if let Some(why) = self.why_not_run().or_else(|| self.scope.why_not_on(model)) {
             self.job.result = Some(Err(format!("not run: {why}")));
             return;
         }
@@ -202,15 +200,18 @@ impl StringChecksWindow {
             }
         };
         // The line with the local conditions when ticked.
-        let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
+        // On the scope's sections and those hanging beside them (a post
+        // holding wires of two routes is loaded by both); with the
+        // structures flexible on the whole line.
+        let on = RunOn::of(model, &self.scope, Reads::Structures).flexible(level.level);
+        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
         let library = model.library.clone();
         let rules = self.rules.clone();
-        // The scope's sections only (none: the whole line).
-        let keep = self.scope.keeps(&model.line);
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();
-            let mut notes = local.notes();
+            let mut notes = on.notes();
+            notes.extend(local.notes());
             notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // At level 3 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
@@ -246,24 +247,28 @@ impl StringChecksWindow {
                 } else {
                     (local.sections(&line, &library, case), None)
                 };
-                let mut keep_shapes = |results: Vec<
-                    Result<ohl_line::solve::SectionShape, ohl_line::LineError>,
-                >,
-                                       what: &str| {
-                    let mut shapes = Vec::new();
-                    for (section, r) in line.sections.iter().zip(results) {
-                        match r {
-                            Ok(s) if keep.as_ref().is_some_and(|k| !k.contains(&s.section)) => {}
-                            Ok(s) => shapes.push(s),
-                            Err(e) => notes.push(format!(
-                                "\"{label}\"{what}: section {} not solved: {e}",
-                                section.id
-                            )),
+                let mut keep_shapes =
+                    |results: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+                     what: &str| {
+                        let (mut shapes, failed) = on.exact_of(&line, results);
+                        notes.extend(failed.into_iter().map(|(id, e)| {
+                            format!("\"{label}\"{what}: section {id} not solved: {e}")
+                        }));
+                        if !on.reads_targets() {
+                            shapes.retain(|s| on.checks(&s.section));
                         }
-                    }
-                    let posts = ohl_line::post::post_loads(&line, &library, case, &shapes);
-                    (case.name.clone(), calc, shapes, posts)
-                };
+                        let mut posts = ohl_line::post::post_loads(&line, &library, case, &shapes);
+                        if on.reads_targets() {
+                            // The strings and posts of the sections checked,
+                            // with what the others put on them.
+                            let held = on.strings(&line, &shapes);
+                            for s in &mut shapes {
+                                on.keep_strings(&line, s, &held);
+                            }
+                            posts.retain(|p| on.checks_post(&line, p));
+                        }
+                        (case.name.clone(), calc, shapes, posts)
+                    };
                 solved.push(keep_shapes(rigid, ""));
                 if let Some(f) = level3 {
                     at_level.push(keep_shapes(f, &format!(" (level {})", at.level.number())));
@@ -285,9 +290,12 @@ impl StringChecksWindow {
                 strings::check(line, &views, &post_views, &rules, &Default::default())
             };
             let mut report = check(&solved);
+            on.drop_free_posts(line, &mut report.notes);
             let mut change = None;
             if flexible {
-                (report, change) = strings::envelope(report, check(&at_level), at.level.number());
+                let mut flexible = check(&at_level);
+                on.drop_free_posts(line, &mut flexible.notes);
+                (report, change) = strings::envelope(report, flexible, at.level.number());
             }
             notes.extend(at.notes(&tally, change.clone()));
             report.notes.splice(0..0, notes);
@@ -359,9 +367,7 @@ impl StringChecksWindow {
             [860.0, 760.0],
             &mut open,
             |ui| {
-                let why = self
-                    .why_not_run()
-                    .or_else(|| self.scope.why_not(&model.line));
+                let why = self.why_not_run().or_else(|| self.scope.why_not_on(model));
                 let scope_words =
                     check_ui::run_words(ctx, "string-checks", model, &self.scope, true, true);
                 let rule_cases = model
@@ -453,7 +459,7 @@ impl StringChecksWindow {
                         why.clone(),
                         "Solve each weather case of the rules and check every string",
                         Some(scope_words),
-                        Some(check_ui::scope_plan(&model.line, &self.scope, rule_cases)),
+                        Some(check_ui::scope_plan(model, &self.scope, rule_cases)),
                         |ui| {
                             changed |= crate::local_solve::switch(
                                 ui,
