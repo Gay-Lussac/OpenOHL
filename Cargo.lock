@@ -4897,6 +4897,7 @@ dependencies = [
  "ohl-bom",
  "ohl-core",
  "ohl-sections",
+ "ohl-structure-edit",
  "ohl-structure-link",
  "ohl-structure-loads",
  "ohl-structures",

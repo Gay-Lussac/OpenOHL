@@ -1358,10 +1358,7 @@ pub fn create(
         .filter(|(_, m)| class_of(m).is_none())
         .map(|(k, m)| (m.id.clone(), roles[k].0.class()))
         .collect();
-    let doc: DocumentMut = input
-        .text
-        .parse()
-        .map_err(|e| format!("the structure file does not read: {e}"))?;
+    let doc = sizing::structure_doc(input.text)?;
     let with_first = |firsts: &[First], first_order: bool| -> String {
         let mut doc = doc.clone();
         ohl_structure_edit::edits::raise_version(&mut doc, DESIGN_VERSION);
@@ -1980,9 +1977,7 @@ pub fn create(
 /// none, its class; a group given by hand and sized its new section; the
 /// sizer's bolt proposals with them. One edit.
 pub fn apply(text: &str, creation: &Creation, accepted: &[String]) -> Result<String, String> {
-    let mut doc: DocumentMut = text
-        .parse()
-        .map_err(|e| format!("the structure file does not read: {e}"))?;
+    let mut doc = sizing::structure_doc(text)?;
     let mut wrote_design = false;
     for (c, g) in creation.sizing.groups.iter().zip(&creation.groups) {
         if !g.takeable || !accepted.contains(&g.name) {

@@ -687,6 +687,18 @@ pub fn sizing_groups(t: &StructureType, model: &Model, split: &[String]) -> Vec<
 /// the sizer changes it: they would describe the old one).
 pub const SECTION_FIELDS: [&str; 2] = ["thickness", "width_thickness"];
 
+/// The structure file `text` to edit, its joints and members one table
+/// each however they are written ([`ohl_structure_edit::edits::tables_form`]:
+/// `member = [{…}]` read as `[[member]]`, the one form the edits find
+/// members in).
+pub(crate) fn structure_doc(text: &str) -> Result<DocumentMut, String> {
+    let mut doc: DocumentMut = text
+        .parse()
+        .map_err(|e| format!("the structure file does not read: {e}"))?;
+    ohl_structure_edit::edits::tables_form(&mut doc);
+    Ok(doc)
+}
+
 /// The `[[member]]` table of `id` in `doc`.
 pub(crate) fn member_table<'a>(
     doc: &'a mut DocumentMut,
@@ -1731,10 +1743,7 @@ pub(crate) fn size_from(
              a structure whose members are in its own file"
         ));
     }
-    let doc: DocumentMut = input
-        .text
-        .parse()
-        .map_err(|e| format!("the structure file does not read: {e}"))?;
+    let doc = structure_doc(input.text)?;
     progress("the detailing practice in force");
     let rules = FitRules::for_structure(input.structure, input.text, input.dir);
     let mut cache = FitCache::default();
@@ -2950,9 +2959,7 @@ pub(crate) fn heavier(lib: &SectionLibrary, choices: &[Vec<String>]) -> Vec<Stri
 /// named in `accepted` taken (each member's section; the design data fields
 /// describing the old section removed): one edit.
 pub fn apply(text: &str, sizing: &Sizing, accepted: &[String]) -> Result<String, String> {
-    let mut doc: DocumentMut = text
-        .parse()
-        .map_err(|e| format!("the structure file does not read: {e}"))?;
+    let mut doc = structure_doc(text)?;
     for c in &sizing.groups {
         if !c.changed() || !accepted.contains(&c.group.name) {
             continue;

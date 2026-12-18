@@ -261,6 +261,13 @@ said with the family.
   said in the group's row.
 - A group with some members given a section by hand and others not: the
   others take **the group's own section** (said in the row).
+- **Joints and members written inline** (`node = [{…}, …]`,
+  `member = [{…}, …]`, as a program writing outlines may write them) are
+  read as the tables `[[node]]` and `[[member]]` are — the same data —
+  and written one table each with Apply, `-o` or any edit (2026-12-18;
+  before, `--create` stopped with "missing field `section`": the
+  sections were written into `[[member]]` tables only, so a member
+  written inline got none).
 - Height extensions' own members are not created here.
 - No bolt library beside the structure: a created member has no bolt to
   check its joint fit with — every group is then shown with joint-fit

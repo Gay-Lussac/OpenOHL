@@ -992,6 +992,70 @@ pub fn limit_fields(
     ]
 }
 
+/// The structure's table arrays at the top of the file that may be written
+/// inline (`member = [{…}, …]`) as well as one table each (`[[member]]`).
+pub const TABLE_ARRAYS: [&str; 4] = ["node", "member", "point", "extension"];
+
+/// The table arrays of an `[[extension]]`, as [`TABLE_ARRAYS`].
+pub const EXTENSION_TABLE_ARRAYS: [&str; 3] = ["node", "member", "leg"];
+
+/// `doc` with the structure's table arrays written inline (`node = [{…}]`,
+/// `member = [{…}]`, [`TABLE_ARRAYS`], and those of each extension,
+/// [`EXTENSION_TABLE_ARRAYS`]) turned into one table each (`[[node]]`,
+/// `[[member]]`): the same data (TOML reads both alike), in the one form
+/// every edit of the structure finds and changes its joints and members
+/// in. True when something was turned. An array that is not all tables is
+/// left as it is (the structure's reading says what is wrong with it).
+pub fn tables_form(doc: &mut DocumentMut) -> bool {
+    fn turn(table: &mut Table, keys: &[&str]) -> bool {
+        let mut turned = false;
+        for key in keys {
+            let Some(item) = table.get_mut(key) else {
+                continue;
+            };
+            if !item.is_array() {
+                continue;
+            }
+            match std::mem::take(item).into_array_of_tables() {
+                Ok(a) => {
+                    *item = Item::ArrayOfTables(a);
+                    // The key's spaces were those of `member = `: a
+                    // table's header has none.
+                    if let Some(mut k) = table.key_mut(key) {
+                        k.fmt();
+                    }
+                    turned = true;
+                }
+                Err(back) => *item = back,
+            }
+        }
+        turned
+    }
+    let mut turned = turn(doc.as_table_mut(), &TABLE_ARRAYS);
+    if let Some(a) = doc
+        .get_mut("extension")
+        .and_then(Item::as_array_of_tables_mut)
+    {
+        for e in a.iter_mut() {
+            turned |= turn(e, &EXTENSION_TABLE_ARRAYS);
+        }
+    }
+    turned
+}
+
+/// `text` with [`tables_form`] (a text that is not TOML as it is: its
+/// reading says why).
+pub fn in_tables_form(text: &str) -> String {
+    let Ok(mut doc) = text.parse::<DocumentMut>() else {
+        return text.to_owned();
+    };
+    if tables_form(&mut doc) {
+        doc.to_string()
+    } else {
+        text.to_owned()
+    }
+}
+
 /// Raises the file's `version` to `version` (a file without a version
 /// stays without: it reads as the newest).
 pub fn raise_version(doc: &mut DocumentMut, version: i64) {
@@ -1926,5 +1990,38 @@ mod tests {
         assert_eq!(format!("{}", round3(-0.0004)), "0");
         assert_eq!(format!("{}", round3(0.0004)), "0");
         assert_eq!(format!("{}", round3(-1.2344)), "-1.234");
+    }
+}
+
+#[cfg(test)]
+mod tables_form_tests {
+    use super::*;
+
+    /// Joints, members and an extension's written inline: one table each,
+    /// the same data.
+    #[test]
+    fn inline_arrays_become_tables() {
+        let text = "id = \"t\"\nnode = [{id = \"A\", point = [\"0 m\", \"0 m\", \"0 m\"]}, \
+                    {id = \"B\", point = [\"0 m\", \"0 m\", \"1 m\"]}]\n\
+                    member = [{id = \"m\", nodes = [\"A\", \"B\"], design = {class = \"leg\"}}]\n\
+                    [[extension]]\nname = \"+1\"\ndz = \"1 m\"\n\
+                    member = [{id = \"x\", nodes = [\"A\", \"B\"]}]\n";
+        let mut doc: DocumentMut = text.parse().unwrap();
+        assert!(tables_form(&mut doc));
+        let out = doc.to_string();
+        assert!(!out.contains(" ]]"), "{out}");
+        assert!(
+            out.contains("[[node]]") && out.contains("[[member]]"),
+            "{out}"
+        );
+        assert!(out.contains("[[extension.member]]"), "{out}");
+        assert!(!out.contains("= [{"), "{out}");
+        let before: toml::Table = text.parse().unwrap();
+        let after: toml::Table = out.parse().unwrap();
+        assert_eq!(before, after);
+        // Already tables: nothing turned, the text as it was.
+        let mut again: DocumentMut = out.parse().unwrap();
+        assert!(!tables_form(&mut again));
+        assert_eq!(again.to_string(), out);
     }
 }

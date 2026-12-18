@@ -472,6 +472,9 @@ fn run(a: &RunArgs) -> Result<(), String> {
     ohl_structure_link::set_layout_threads(a.threads);
     let text =
         std::fs::read_to_string(&a.file).map_err(|e| format!("{}: {e}", a.file.display()))?;
+    // Joints and members written inline (`member = [{…}]`) as one table
+    // each: the form every step finds them in (the same data).
+    let text = ohl_structure_edit::edits::in_tables_form(&text);
     let (library, left_out) = ohl_structure_export::load_sections(&a.sections)?;
     for id in left_out {
         eprintln!("note: section library: \"{id}\" given twice, the first one kept");

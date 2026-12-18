@@ -421,14 +421,7 @@ pub fn short_by(
 /// and shear capacity (a capacity or hole given for the old bolt removed).
 /// False: no such member or bolts.
 pub fn set_bolts(doc: &mut DocumentMut, id: &str, pick: &BoltPick) -> bool {
-    let Some(t) = doc
-        .get_mut("member")
-        .and_then(|m| m.as_array_of_tables_mut())
-        .and_then(|a| {
-            a.iter_mut()
-                .find(|t| t.get("id").and_then(|v| v.as_str()) == Some(id))
-        })
-    else {
+    let Some(t) = crate::sizing::member_table(doc, id) else {
         return false;
     };
     let Some(design) = t.get_mut("design") else {

@@ -253,6 +253,9 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
 fn run(args: &Args) -> Result<bool, String> {
     let file = &args.file;
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    // Joints and members written inline (`member = [{…}]`) as one table
+    // each: the form every step finds them in (the same data).
+    let text = ohl_structure_edit::edits::in_tables_form(&text);
     let dir = file.parent();
     let paths: Vec<PathBuf> = if args.sections.is_empty() {
         dir.map(|d| d.join("Sections"))

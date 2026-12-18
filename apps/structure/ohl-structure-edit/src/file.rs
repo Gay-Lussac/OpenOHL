@@ -106,13 +106,18 @@ impl StructureFile {
     /// From `text` (a file `path` or none: not saved yet). Points the file
     /// places along a member (written before 2026-10-21) are put on a
     /// joint inserted there, as the structure reads them
-    /// ([`crate::links::insert_joints_on_members`]): the file shows
-    /// changes not saved yet.
+    /// ([`crate::links::insert_joints_on_members`]), and joints and members
+    /// written inline (`member = [{…}]`) are written one table each
+    /// ([`crate::edits::tables_form`]): the file shows changes not saved
+    /// yet.
     pub fn parse(text: &str, path: Option<&Path>) -> Result<Self, String> {
         let mut doc: DocumentMut = text.parse().map_err(|e| format!("not TOML: {e}"))?;
         let name = path.unwrap_or(Path::new("structure.ohls"));
         let mut read = StructureType::parse(name, text).map_err(|e| e.to_string())?;
-        if crate::links::insert_joints_on_members(&mut doc)? {
+        // Joints and members written inline (`member = [{…}]`): one table
+        // each, the form every edit finds them in (the same data).
+        let turned = crate::edits::tables_form(&mut doc);
+        if crate::links::insert_joints_on_members(&mut doc)? || turned {
             read = StructureType::parse(name, &doc.to_string()).map_err(|e| e.to_string())?;
         }
         crate::body::check(&read)?;

@@ -30,6 +30,8 @@ ohl-core.workspace = true
 ohl-bom.workspace = true
 ohl-sections.workspace = true
 ohl-structure-link.workspace = true
+# Joints and members written inline read as one table each (tables_form).
+ohl-structure-edit.workspace = true
 ohl-structure-loads.workspace = true
 ohl-structures.workspace = true
 clap.workspace = true
