@@ -74,6 +74,12 @@ fn shipped_types_keep_their_points() {
         let t = StructureType::parse(&path, &text).unwrap();
         assert_eq!(t.detail(), level, "{file}");
         let joints = t.joints();
+        // Each joint found alone (2026-12-18) as among all of them.
+        for j in &joints {
+            let first = joints.iter().find(|x| x.id == j.id);
+            assert_eq!(t.joint(&j.id).as_ref(), first, "{file} {}", j.id);
+        }
+        assert_eq!(t.joint("no such joint"), None);
         for p in &t.points {
             let j = joints
                 .iter()

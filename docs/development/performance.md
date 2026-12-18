@@ -4707,6 +4707,27 @@ list of the streamed view's nodes is looked at whole in each frame (2 849
 squares of 256 m here, some 45 000 on the country: about 1 ms, not
 measured there yet).
 
+### The structures placed by their types at the opening, on a country (2026-12-18)
+
+The country network with the masts' outlines (12 321 structures of 1 417
+types) and its ground, no LiDAR, load 6 to 9 on 10 cores; seconds, first
+opening / again:
+
+| | Before | After |
+|---|---|---|
+| The structures placed by their types (`the structure library from the project`) | 18.2 / 18.2 | 7.7 / 7.7 |
+| The model | 28.2 / 26.9 | 16.0 / 14.8 |
+| The first picture | 33.0 / 29.4 | 20.2 / 17.2 |
+
+Where it went (a sample of the opening): each point of each structure
+linked to its joint made every joint of the structure's type to find
+that one (60 %), and the stick drawing of each structure looked up both
+ends of each member among all the nodes (26 %). Now the joint is found
+alone and the nodes by a table: the same joints and the same drawing
+(test: each joint of the shipped types found alone as among all). What
+remains: the type's body copied with its extension for each structure
+(8 %), then the rest of placing them; not looked at yet.
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then

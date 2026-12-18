@@ -2198,9 +2198,33 @@ impl StructureType {
         out
     }
 
-    /// The joint `id` ([`StructureType::joints`]).
+    /// The joint `id` ([`StructureType::joints`]), found alone: the
+    /// same joint, without making all of them (2026-12-18: each point of
+    /// each structure linked to its joint made every joint of its type,
+    /// 18 s of opening a country network with the masts' outlines).
     pub fn joint(&self, id: &str) -> Option<Joint> {
-        self.joints().into_iter().find(|j| j.id == id)
+        let linked = || self.points.iter().any(|p| !p.unlinked && p.joint == id);
+        if let Some(n) = self.nodes.iter().find(|n| n.id == id) {
+            return Some(Joint {
+                id: n.id.clone(),
+                position: n.point.map(|v| v.si()),
+                kind: n.kind.or(if n.attachment.is_some() || linked() {
+                    Some(JointKind::Attach)
+                } else if n.support.is_some() {
+                    Some(JointKind::Support)
+                } else {
+                    None
+                }),
+                source: JointSource::Node,
+            });
+        }
+        let p = self.points.iter().find(|p| !p.unlinked && p.joint == id)?;
+        Some(Joint {
+            id: p.joint.clone(),
+            position: p.position().map(|v| v.si()),
+            kind: Some(JointKind::Attach),
+            source: JointSource::Point,
+        })
     }
 
     /// The joints an attachment point may be linked to: every joint but
@@ -2977,13 +3001,15 @@ impl StructureType {
                     if z > foot || whole { z + dz } else { z - foot },
                 ]
             };
-            let joint = |id: &str| {
-                extended
-                    .nodes
-                    .iter()
-                    .find(|n| n.id == id)
-                    .map(|n| up(&n.point))
-            };
+            // The nodes by id, the first of an id (2026-12-18: searched
+            // for each end of each member, a quarter of opening a country
+            // network with the masts' outlines).
+            let mut by_id: std::collections::HashMap<&str, &[Length; 3]> =
+                std::collections::HashMap::with_capacity(extended.nodes.len());
+            for n in &extended.nodes {
+                by_id.entry(n.id.as_str()).or_insert(&n.point);
+            }
+            let joint = |id: &str| by_id.get(id).map(|p| up(p));
             return Ok(extended
                 .members
                 .iter()
