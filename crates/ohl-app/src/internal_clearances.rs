@@ -401,7 +401,7 @@ pub fn structure_bodies(model: &Model) -> Vec<StructureBody> {
 
 /// How many of the line's structures have a body (detail level 2 or 3:
 /// their type drawn with members or a pole), of how many: the same test
-/// as [`structure_bodies`], without placing them.
+/// as `ohl_clearance::internal::structure_bodies`, without placing them.
 pub fn bodies_count(model: &Model) -> (usize, usize) {
     let with = model
         .line
