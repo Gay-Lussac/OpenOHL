@@ -248,7 +248,7 @@ impl StructureApp {
         if t.members.is_empty() {
             return Some("No member yet: build the outline first".into());
         }
-        if t.members.iter().all(|m| m.section.is_some()) {
+        if outline::bare_members(t) == 0 {
             return Some(
                 "Every member has a section already: Design › Choose the members… sizes them"
                     .into(),
@@ -592,13 +592,10 @@ impl StructureApp {
                             },
                         );
                     }
-                    let left = self.file.as_ref().map_or(0, |f| {
-                        f.structure()
-                            .members
-                            .iter()
-                            .filter(|m| m.section.is_none())
-                            .count()
-                    });
+                    let left = self
+                        .file
+                        .as_ref()
+                        .map_or(0, |f| outline::bare_members(f.structure()));
                     self.message = Some((
                         format!(
                             "{members} member(s) created in {n} group(s) (one undo step){}; run \

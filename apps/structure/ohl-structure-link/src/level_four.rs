@@ -722,6 +722,7 @@ fn size_once(
             table: input.table,
             recipes: input.recipes,
             cases: input.cases,
+            extension: None,
             settings: s,
         },
         budget,

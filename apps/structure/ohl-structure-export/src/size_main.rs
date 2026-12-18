@@ -406,6 +406,7 @@ fn run(args: &Args) -> Result<bool, String> {
             table: &table,
             recipes: &recipes,
             cases: &cases,
+            extension: None,
             settings: &settings,
         },
         &ohl_core::budget::Budget::new(),

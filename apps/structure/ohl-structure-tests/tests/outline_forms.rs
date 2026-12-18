@@ -5,7 +5,9 @@
 //! Create the members from the outline (O49 stage 2) on outlines written
 //! as a program writes them (made from scanned towers, 2026-12-18): joints
 //! and members written inline (`member = [{…}]`) read as the tables
-//! (`[[member]]`) do. An invented two-panel square tower, 6 m high.
+//! (`[[member]]`) do; the members of height extensions are created with
+//! the structure standing on each, and the body is sized on each. An
+//! invented two-panel square tower, 6 m high.
 
 use std::path::{Path, PathBuf};
 
@@ -241,4 +243,238 @@ fn the_editor_reads_inline_members_as_tables() {
     // A value that is not a table: left for the reading to refuse.
     let odd = format!("{HEAD}member = [1, 2]\n");
     assert_eq!(ohl_structure_edit::edits::in_tables_form(&odd), odd);
+}
+
+/// An extension `name` with a piece `dz` deep whose feet stand at half
+/// width `w`: a leg from each foot to the body's foot above it, two
+/// diagonals on each face and the horizontal between the body's feet (as
+/// a program writes the piece of a scanned tower), the same ids on every
+/// extension (an id is one member on the body and on each extension).
+fn extension_text(name: &str, dz: f64, w: f64) -> String {
+    let mut s = format!("[[extension]]\nname = \"{name}\"\ndz = \"{dz} m\"\n");
+    for (k, (sx, sy)) in CORNERS.iter().enumerate() {
+        s.push_str(&format!(
+            "[[extension.node]]\nid = \"X{k}\"\npoint = {}\nsupport = \"pinned\"\n",
+            point_text([sx * w, sy * w, -dz])
+        ));
+    }
+    for k in 0..4 {
+        let n = (k + 1) % 4;
+        for (id, a, b, g) in [
+            (format!("xleg{k}"), format!("X{k}"), format!("A{k}"), "leg"),
+            (
+                format!("xd{k}"),
+                format!("X{k}"),
+                format!("A{n}"),
+                "diagonal",
+            ),
+            (
+                format!("xe{k}"),
+                format!("X{n}"),
+                format!("A{k}"),
+                "diagonal",
+            ),
+            (
+                format!("xh{k}"),
+                format!("A{k}"),
+                format!("A{n}"),
+                "horizontal",
+            ),
+        ] {
+            s.push_str(&format!(
+                "[[extension.member]]\nid = \"{id}\"\nnodes = [\"{a}\", \"{b}\"]\n\
+                 group = \"{g}\"\n"
+            ));
+        }
+    }
+    s
+}
+
+/// Every member's usage in a full run of `text` on `extension` (none: as
+/// written), by member id.
+fn usages(
+    text: &str,
+    lib: &SectionLibrary,
+    d: &Path,
+    extension: Option<&str>,
+) -> Vec<(String, Option<f64>)> {
+    let t = StructureType::parse(Path::new("t.ohls"), text).unwrap();
+    let (table, recipes) = ohl_structure_export::own_load_table(text, lib).unwrap();
+    let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+    let run = ohl_structure_link::analyse_structure(
+        &ohl_structure_link::RunInput {
+            structure: &t,
+            text,
+            dir: Some(d),
+            sections: lib,
+            table: &table,
+            recipes: &recipes,
+            cases: &cases,
+            extension,
+            bolts: None,
+            feet: None,
+            legs: None,
+        },
+        &ohl_structures_fe::default_budget(),
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    for c in &run.cases {
+        let Some(Ok(r)) = &c.fe else {
+            panic!("{}: not solved", c.name);
+        };
+        out.extend(r.members.iter().map(|m| (m.id.clone(), m.usage)));
+    }
+    out
+}
+
+/// The mass per metre of section `id`, kg/m.
+fn mass(lib: &SectionLibrary, id: &str) -> f64 {
+    let s = lib.section(id).unwrap();
+    s.properties().area * lib.material_of(s).unwrap().density
+}
+
+/// The members of a height extension are created as the body's, with the
+/// structure standing on it, and the body is sized on it too (before:
+/// left to give by hand, the body sized as written only, said NOT ON THE
+/// SAFE SIDE).
+#[test]
+fn an_extensions_members_are_created_on_it() {
+    let lib = library();
+    let d = dir();
+    let body = outline_text(false);
+    let text = format!("{body}{}", extension_text("+3", 3.0, 1.2));
+    let c = created(&text, &lib, &d).unwrap();
+    let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
+    assert_eq!(bare, 48, "{:#?}", c.groups);
+    assert_eq!(c.left_bare(), 0);
+    assert!(
+        c.groups
+            .iter()
+            .any(|g| g.extension.as_deref() == Some("+3") && g.name.ends_with("· extension +3"))
+    );
+    let all_notes: Vec<&String> = c.notes.iter().chain(&c.sizing.notes).collect();
+    assert!(
+        !all_notes
+            .iter()
+            .any(|n| n.starts_with(ohl_structure_link::sizing::NOT_ON_EXTENSIONS)),
+        "{all_notes:#?}"
+    );
+    assert!(
+        all_notes
+            .iter()
+            .any(|n| n.starts_with("created on every form")),
+        "{all_notes:#?}"
+    );
+    assert!(
+        c.sizing.over_target.is_empty(),
+        "{:?}",
+        c.sizing.over_target
+    );
+    // Applied: every member, the extension's too, has its section and
+    // class; the body's groups and the extension's members of one group
+    // one section.
+    let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
+    let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
+    let e = t.extension("+3").unwrap();
+    assert!(
+        t.members
+            .iter()
+            .chain(&e.members)
+            .all(|m| m.section.is_some())
+    );
+    assert!(
+        t.members
+            .iter()
+            .chain(&e.members)
+            .all(|m| m.design.is_some())
+    );
+    for g in ["leg", "diagonal", "horizontal"] {
+        let secs: std::collections::BTreeSet<&str> = t
+            .members
+            .iter()
+            .chain(&e.members)
+            .filter(|m| m.group.as_deref() == Some(g))
+            .filter_map(|m| m.section.as_deref())
+            .collect();
+        assert_eq!(secs.len(), 1, "group {g}: {secs:?}");
+    }
+    assert_eq!(outline::bare_members(&t), 0);
+    // Every member passes as written and on the extension.
+    for form in [None, Some("+3")] {
+        for (id, u) in usages(&applied, &lib, &d, form) {
+            assert!(u.is_some_and(|u| u <= 1.0), "{form:?} {id}: {u:?}");
+        }
+    }
+    // The body no lighter than created as written alone.
+    let alone = created(&body, &lib, &d).unwrap();
+    for (x, g) in alone.sizing.groups.iter().zip(&alone.groups) {
+        let k = c.groups.iter().position(|h| h.name == g.name).unwrap();
+        let to = &c.sizing.groups[k].to;
+        assert!(
+            mass(&lib, to) >= mass(&lib, &x.to) - 1e-9,
+            "{}: {to} < {}",
+            g.name,
+            x.to
+        );
+    }
+}
+
+/// Several extensions (the same member ids on each) and one making a leg
+/// longer only: each extension's own members written into its own tables,
+/// the body sized on every one.
+#[test]
+fn each_extension_is_created_on_its_own() {
+    let lib = library();
+    let d = dir();
+    let text = format!(
+        "{}{}{}[[extension]]\nname = \"A longer\"\ndz = \"0 m\"\n\
+         [[extension.leg]]\nleg = \"A\"\ndz = \"0.5 m\"\n",
+        outline_text(true),
+        extension_text("+2", 2.0, 1.15),
+        extension_text("+4", 4.0, 1.3)
+    );
+    let c = created(&text, &lib, &d).unwrap();
+    assert_eq!(c.left_bare(), 0);
+    let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
+    assert_eq!(bare, 32 + 16 + 16, "{:#?}", c.groups);
+    assert!(
+        c.notes
+            .iter()
+            .any(|n| n.starts_with("created on every form") && n.contains("+2, +4, A longer")),
+        "{:#?}",
+        c.notes
+    );
+    let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
+    let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
+    assert_eq!(outline::bare_members(&t), 0);
+    for form in [None, Some("+2"), Some("+4"), Some("A longer")] {
+        for (id, u) in usages(&applied, &lib, &d, form) {
+            assert!(u.is_some_and(|u| u <= 1.0), "{form:?} {id}: {u:?}");
+        }
+    }
+}
+
+/// Only the extension's members without a section: the body given by hand
+/// is kept, the extension's members created on it.
+#[test]
+fn an_extension_alone_is_created_on_the_body_given() {
+    let lib = library();
+    let d = dir();
+    let body = outline_text(false);
+    let all = created(&body, &lib, &d).unwrap();
+    let given_text = outline::apply(&body, &all, &all.takeable()).unwrap();
+    let text = format!("{given_text}{}", extension_text("+3", 3.0, 1.2));
+    let c = created(&text, &lib, &d).unwrap();
+    assert!(
+        c.groups
+            .iter()
+            .filter(|g| !g.bare.is_empty())
+            .all(|g| g.extension.is_some())
+    );
+    let bare: usize = c.groups.iter().map(|g| g.bare.len()).sum();
+    assert_eq!(bare, 16);
+    let applied = outline::apply(&text, &c, &c.takeable()).unwrap();
+    let t = StructureType::parse(Path::new("t.ohls"), &applied).unwrap();
+    assert_eq!(outline::bare_members(&t), 0);
 }

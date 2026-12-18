@@ -150,7 +150,9 @@ it.
     `sia263` give them;
   - **height extensions**: the structure is sized as written; an
     extension changes the forces in the body, so a member can be
-    overloaded on one — run Results on each extension after Apply.
+    overloaded on one — run Results on each extension after Apply
+    ([Create the members from the outline](outline-members.md) creates
+    and sizes on each extension changing the model, 2026-12-18).
 - The conservative assumptions (a member without a class held to the
   stricter slenderness, a crossing diagonal's longer length, the heavier
   choice of a cycle, a choice that does not solve taken back) are listed

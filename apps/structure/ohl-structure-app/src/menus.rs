@@ -690,9 +690,11 @@ impl StructureApp {
                 ) {
                     self.open_sizing_window();
                 }
+                // A member without a section, the body's or a height
+                // extension's own (created on the extension, 2026-12-18).
                 let bare = t
                     .as_ref()
-                    .is_some_and(|t| t.members.iter().any(|m| m.section.is_none()));
+                    .is_some_and(|t| ohl_structure_link::outline_members::bare_members(t) > 0);
                 if entry(
                     ui,
                     None,

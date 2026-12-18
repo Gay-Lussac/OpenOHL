@@ -239,6 +239,51 @@ without bolts is checked for its joint fit with OpenOHL's default bolt
 (the largest of the structure's bolt library its leg takes); without a
 bolt library it cannot be checked, said.
 
+## 5. Height extensions (2026-12-18)
+
+An outline whose height extensions change its model — a piece of its own
+below the feet (`[[extension.node]]`, `[[extension.member]]`), or a leg
+made longer (`[[extension.leg]]`) — is created on **each form** of it:
+
+1. **As written**: steps 1 to 4 on the body, as above.
+2. **On each such extension**, the body's members with the sections of
+   step 1 (in memory, nothing written) and the structure standing on the
+   extension — its piece's joints and members with the body's, the body's
+   joints the piece reaches no longer supported, its legs lowered, the
+   piece's own loads (a pressure on every member, the case's wind, snow
+   and ice on its members) as a run on that extension puts them: the
+   extension's own members without a section go through steps 1 to 4
+   **as the body's do** (their roles from the shape, a bracing as a
+   bracing; their groups — a member in a group of the file with the
+   body's members takes that group's section and is sized with it; the
+   first choice; the sizer), and the **groups created as written are
+   sized again** on it. An extension with no member without a section
+   (a longer leg only) has the body's created groups sized on it alone.
+   The other extensions are not part of that structure (an id is one
+   member on the body and on each extension).
+3. **Per group the heaviest** section of the forms it is sized on is
+   taken (a group of the file spanning the body and an extension's piece
+   one section, as the file says).
+4. **The check**: every form — as written and on each such extension —
+   is run with the sections taken (OHL-Structure's full run); a group
+   with a member above the target goes **one section heavier** in its
+   family and every form is run again, at most 6 rounds (the program's
+   bound on the work). A member still above the target is listed ABOVE
+   THE TARGET with its form, said.
+
+An extension's own members are shown as groups of their own
+(`diagonal · extension +3`) and written into their extension's tables
+with Apply. A height extension with neither a piece nor legs is the
+structure as written standing higher: no force changes, said.
+
+**Before** (until 2026-12-18): an extension's own members were not
+created (to give by hand) and the body was sized as written only — NOT ON
+THE SAFE SIDE, since an extension changes the forces in the body.
+
+**Cost**: steps 1 to 4 once per form, then a full run of every form per
+round of the check — on the invented two-panel tower with one extension,
+1.3 s as written alone, 1.9 s with the extension.
+
 **No section passes**: a group that ends above the target, or for which
 no section meets the code's limits, is **not created** — Apply does not
 write it, whatever is ticked; its members stay without a section and the
@@ -269,12 +314,21 @@ member with a section). Said per group, with the sizer's reason.
 - **Redundants not known from the shape** (above, step 1): class them
   `redundant` and create again.
 - **Everything the member sizer says** where it applies: the core's
-  simple check, no code limits known, height extensions
+  simple check, no code limits known
   ([there](member-sizing.md#not-on-the-safe-side-and-what-makes-it-safe)).
+  Height extensions changing the model are sized on (section 5), so the
+  sizer's note on them is not given here.
+- **Legs chosen one by one** (`[[leg_extension]]`, the lengths any leg of
+  a placed structure may take): (1) not sized on — the forms are the
+  structure as written and its extensions; (2) a longer leg changes the
+  forces at its foot and in the members meeting there, so one can be
+  overloaded on a placed structure; (3) run Results on the structure as
+  the line places it (its legs) after Apply and give a member above the
+  target a heavier section. Said when the structure has such lengths.
 
 Said, not a safety question: no bolt library (the joint fit of created
 members not checked); a created angle's roll (Orient angles, then Lay
-out joints); height extensions' own members not created.
+out joints).
 
 ## Settings: effect and time
 
@@ -403,6 +457,15 @@ questions in the roadmap).
   taking it; no groups proposed; a family per role; the refusals in
   words; the legs spliced by a longest piece (none, 3 m and 12 m: one
   group; 2 m: two; 1 m: every leg member too long on its own, said).
+- Integration tests (`outline_forms.rs`, an invented two-panel square
+  tower, the bundled ASCE 10-97 plugin): joints and members written inline
+  give the same proposal as tables; one extension's 16 members created
+  with the body's 32, every member of the applied file passing as written
+  and on the extension, each group of the file one section, the body no
+  lighter than created as written alone; two extensions with the same
+  member ids and one with a longer leg only, every member created and
+  passing on every form; an extension's members created on a body given
+  by hand.
 - OHL-Structure's window (`create_ui_tests`): the run on the invented
   outline tower, the proposal (one group of legs, four of diagonals, four
   of horizontals), Apply as one undo step making it level 3, Escape,

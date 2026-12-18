@@ -579,6 +579,37 @@ fn pressures_on_all(recipes: &[LoadCaseRecipe], name: &str) -> Vec<(f64, [f64; 3
         .collect()
 }
 
+/// The loads of case `name` on the extension's own members of `model`
+/// (`ids`, none: no loads): the surface loads on members `"all"`
+/// ([`piece_loads`]) and the case's own loads on the structure
+/// ([`piece_part_loads`]), as on the body — the run on an extension's and
+/// the member sizer's on it (`crate::sizing::forces`) alike.
+pub(crate) fn piece_extra(
+    model: &Model,
+    ids: &[String],
+    recipes: &[LoadCaseRecipe],
+    name: &str,
+    sections: &SectionLibrary,
+    extension: &str,
+    notes: &mut Vec<String>,
+) -> ohl_structures_fe::Loads {
+    if ids.is_empty() {
+        return Default::default();
+    }
+    let mut l = piece_loads(model, ids, recipes, name, extension, notes);
+    let more = piece_part_loads(
+        model,
+        ids,
+        recipes.iter().find(|r| r.name == name),
+        sections,
+        extension,
+        notes,
+    );
+    l.nodal.extend(more.nodal);
+    l.member.extend(more.member);
+    l
+}
+
 /// The surface loads of case `name` on members `"all"` put on the
 /// extension's own members of `model` (`ids`): half to each joint, with a
 /// note per load.
@@ -1349,21 +1380,16 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
         let c = &cases[k];
         let mut notes = Vec::new();
         let extra = match input.extension {
-            Some(e) if !x.piece.is_empty() => {
-                let mut l = piece_loads(m, x.piece, input.recipes, &c.name, e, &mut notes);
-                let more = piece_part_loads(
-                    m,
-                    x.piece,
-                    input.recipes.iter().find(|r| r.name == c.name),
-                    input.sections,
-                    e,
-                    &mut notes,
-                );
-                l.nodal.extend(more.nodal);
-                l.member.extend(more.member);
-                l
-            }
-            _ => Default::default(),
+            Some(e) => piece_extra(
+                m,
+                x.piece,
+                input.recipes,
+                &c.name,
+                input.sections,
+                e,
+                &mut notes,
+            ),
+            None => Default::default(),
         };
         let extra = ohl_structures_fe::Loads {
             prescribed: x.feet.to_vec(),

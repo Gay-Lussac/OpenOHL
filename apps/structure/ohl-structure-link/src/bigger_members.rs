@@ -321,6 +321,7 @@ pub fn after_run(
                 table,
                 recipes,
                 cases: &cases,
+                extension: None,
                 settings: &sizing_settings,
             },
             &ohl_structures_fe::default_budget(),

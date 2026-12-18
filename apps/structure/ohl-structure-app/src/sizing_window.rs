@@ -155,6 +155,7 @@ impl StructureApp {
                     table: &table,
                     recipes: &recipes,
                     cases: &cases,
+                    extension: None,
                     settings: &set2,
                 },
                 &Budget::new().cancel_token(c2),

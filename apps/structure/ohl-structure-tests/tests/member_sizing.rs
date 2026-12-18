@@ -73,6 +73,7 @@ fn sized(text: &str, lib: &SectionLibrary) -> Result<sizing::Sizing, String> {
             table: &table,
             recipes: &recipes,
             cases: &cases,
+            extension: None,
             settings: &Settings::default(),
         },
         &ohl_core::budget::Budget::new(),

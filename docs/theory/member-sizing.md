@@ -498,7 +498,10 @@ what is left out, why that can be unsafe and what makes it safe:
   its extensions; (2) an extension changes the forces in the body (a
   taller one larger at the legs), so a member can be overloaded on one;
   (3) run Results on each extension after Apply, and size again where a
-  member is above the target.
+  member is above the target. (Create the members from the outline sizes
+  on every extension changing the model since 2026-12-18 —
+  [there](outline-members.md#5-height-extensions-2026-12-18) — and does
+  not give this note.)
 
 Said, not a safety question: the joint-fit limits off (a chosen member may
 not be connectable); groups whose joints fit no section (to detail by

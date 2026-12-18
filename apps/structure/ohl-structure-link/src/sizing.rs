@@ -234,6 +234,13 @@ pub const MAX_REPAIRS: usize = 20;
 /// standard's.
 pub const HALF_WAY_TRIES: usize = 2;
 
+/// The start of the sizer's note that it sized the structure on one form
+/// only (as written, or on one extension), not on its other height
+/// extensions — NOT ON THE SAFE SIDE (Create the members from the outline
+/// sizes on each and leaves it out where it did,
+/// [`crate::outline_members::create`]).
+pub const NOT_ON_EXTENSIONS: &str = "NOT ON THE SAFE SIDE: sized on the structure";
+
 /// The most solves of one round's release ([`Settings::release`]): the
 /// groups taken back tried at their lighter choice again by halves of the
 /// set; past it the rest stay taken back (on the safe side), said.
@@ -258,6 +265,12 @@ pub struct SizingInput<'a> {
     pub recipes: &'a [LoadCaseRecipe],
     /// The cases.
     pub cases: &'a [CaseToRun],
+    /// The height extension the structure stands on (none: as written):
+    /// its piece's members sized with the body's, the forces those of the
+    /// structure on it (its piece's own loads with them, as a run on it).
+    /// Create the members from the outline sizes on each extension so
+    /// ([`crate::outline_members::create`]).
+    pub extension: Option<&'a str>,
     /// The settings.
     pub settings: &'a Settings,
 }
@@ -471,7 +484,7 @@ pub(crate) fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String
 /// The sections of the library in the family of section `id`, the
 /// lightest first (then the smaller area, then the id). None: `id` is not
 /// in the library, or its mass is not known.
-fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
+pub(crate) fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
     let s = lib.section(id)?;
     mass_per_metre(lib, s)?;
     Some(family_list(lib, &family(lib, s), Some(id)).0)
@@ -699,23 +712,88 @@ pub(crate) fn structure_doc(text: &str) -> Result<DocumentMut, String> {
     Ok(doc)
 }
 
-/// The `[[member]]` table of `id` in `doc`.
+/// The `[[member]]` table of `id` in `doc`: the body's, else the first
+/// extension's own (`[[extension.member]]`) with that id (an id is one
+/// member on the structure as written and on each extension).
 pub(crate) fn member_table<'a>(
     doc: &'a mut DocumentMut,
     id: &str,
 ) -> Option<&'a mut toml_edit::Table> {
-    doc.get_mut("member")?
+    let is = |t: &toml_edit::Table| t.get("id").and_then(|v| v.as_str()) == Some(id);
+    let in_body = doc
+        .get("member")
+        .and_then(toml_edit::Item::as_array_of_tables)
+        .is_some_and(|a| a.iter().any(is));
+    if in_body {
+        return doc
+            .get_mut("member")?
+            .as_array_of_tables_mut()?
+            .iter_mut()
+            .find(|t| is(t));
+    }
+    doc.get_mut("extension")?
         .as_array_of_tables_mut()?
         .iter_mut()
-        .find(|t| t.get("id").and_then(|v| v.as_str()) == Some(id))
+        .filter_map(|e| e.get_mut("member")?.as_array_of_tables_mut())
+        .flat_map(|a| a.iter_mut())
+        .find(|t| is(t))
+}
+
+/// The table of member `id` of extension `extension` in `doc` (none: the
+/// body's): an extension's own member there, else the body's.
+pub(crate) fn member_table_on<'a>(
+    doc: &'a mut DocumentMut,
+    id: &str,
+    extension: Option<&str>,
+) -> Option<&'a mut toml_edit::Table> {
+    let is = |t: &toml_edit::Table| t.get("id").and_then(|v| v.as_str()) == Some(id);
+    let Some(e) = extension else {
+        return doc
+            .get_mut("member")?
+            .as_array_of_tables_mut()?
+            .iter_mut()
+            .find(|t| is(t));
+    };
+    let own = doc
+        .get("extension")
+        .and_then(toml_edit::Item::as_array_of_tables)
+        .and_then(|a| {
+            a.iter()
+                .position(|x| x.get("name").and_then(|v| v.as_str()) == Some(e))
+        })
+        .filter(|&k| {
+            doc["extension"]
+                .as_array_of_tables()
+                .and_then(|a| a.get(k))
+                .and_then(|x| x.get("member"))
+                .and_then(toml_edit::Item::as_array_of_tables)
+                .is_some_and(|a| a.iter().any(is))
+        });
+    match own {
+        Some(k) => doc
+            .get_mut("extension")?
+            .as_array_of_tables_mut()?
+            .get_mut(k)?
+            .get_mut("member")?
+            .as_array_of_tables_mut()?
+            .iter_mut()
+            .find(|t| is(t)),
+        None => member_table_on(doc, id, None),
+    }
 }
 
 /// Member `id`'s section set to `section` in `doc`, the design data fields
 /// describing the old section removed; the fields removed.
 pub(crate) fn set_section(doc: &mut DocumentMut, id: &str, section: &str) -> Vec<&'static str> {
-    let Some(t) = member_table(doc, id) else {
-        return Vec::new();
-    };
+    match member_table(doc, id) {
+        Some(t) => set_section_in(t, section),
+        None => Vec::new(),
+    }
+}
+
+/// Member table `t`'s section set to `section`, the design data fields
+/// describing the old section removed; the fields removed.
+pub(crate) fn set_section_in(t: &mut toml_edit::Table, section: &str) -> Vec<&'static str> {
     t.insert("section", toml_edit::value(section));
     let mut removed = Vec::new();
     match t.get_mut("design") {
@@ -787,7 +865,7 @@ pub(crate) struct Forces {
 }
 
 /// A fresh budget for one case: 200 iterations, 30 s, `budget`'s cancel.
-fn case_budget(budget: &Budget) -> Budget {
+pub(crate) fn case_budget(budget: &Budget) -> Budget {
     let b = Budget::new()
         .max_iterations(200)
         .time_limit(Duration::from_secs(30));
@@ -989,6 +1067,30 @@ fn members_at(model: &Model, joints: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The ids of the own members of extension `extension` of `t` (none, or a
+/// separate model file: none).
+fn piece_of(t: &StructureType, extension: Option<&str>) -> Vec<String> {
+    match (extension.and_then(|e| t.extension(e)), &t.model) {
+        (Some(e), None) => e.members.iter().map(|m| m.id.clone()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `t` standing on extension `extension` as one structure: its joints and
+/// members those of [`StructureType::extended`] (the body's and the
+/// piece's), no extension left (none: `t` as it is) — the structure the
+/// sizer's groups, mirror images and joints are taken from on it.
+pub fn on_extension(t: &StructureType, extension: Option<&str>) -> Result<StructureType, String> {
+    let mut out = t.clone();
+    if let Some(e) = extension {
+        let x = t.extended(Some(e))?;
+        out.nodes = x.nodes;
+        out.members = x.members;
+        out.extensions.clear();
+    }
+    Ok(out)
+}
+
 /// The structure of `text` (its model, the counted self-weight as the run
 /// takes it) with every case solved. Err: the model does not build, or a
 /// case does not solve (named, with the members its buckling mode names).
@@ -999,9 +1101,12 @@ pub(crate) fn forces(
 ) -> Result<Forces, NotSolved> {
     use ohl_structures::LibraryItem as _;
     let t = StructureType::parse(Path::new("structure.ohls"), text).map_err(|e| e.message)?;
-    let mut model = crate::model_of(&t, text, input.dir, input.sections)?;
+    let mut model =
+        crate::model_on_extension(&t, text, input.dir, input.sections, input.extension)?;
     let bolts = bolt_library(input);
-    let sw = crate::counted_self_weight(&t, text, input.sections, &bolts, None, &model);
+    let sw = crate::counted_self_weight(&t, text, input.sections, &bolts, input.extension, &model);
+    // The extension's own members: their loads as a run on it puts them.
+    let piece = piece_of(&t, input.extension);
     if let Some(f) = sw.factor {
         crate::apply_counted(&mut model, f);
     }
@@ -1017,8 +1122,21 @@ pub(crate) fn forces(
         } else {
             0.0
         };
-        let loads =
+        let mut loads =
             crate::fe_loads(&model, input.table, &c.name, self_weight).map_err(NotSolved::from)?;
+        if let Some(e) = input.extension {
+            let extra = crate::run::piece_extra(
+                &model,
+                &piece,
+                input.recipes,
+                &c.name,
+                input.sections,
+                e,
+                &mut Vec::new(),
+            );
+            loads.nodal.extend(extra.nodal);
+            loads.member.extend(extra.member);
+        }
         ohl_structures_fe::analyse(&model, &loads, c.strength, &case_budget(budget))
             .map(|(s, _)| s)
             .map_err(|e| {
@@ -1333,7 +1451,8 @@ fn pick(
             use ohl_structures::LibraryItem as _;
             StructureType::parse(Path::new("structure.ohls"), &text).map_err(|e| e.message)?
         };
-        let model = crate::model_of(&t, &text, input.dir, input.sections)?;
+        let model =
+            crate::model_on_extension(&t, &text, input.dir, input.sections, input.extension)?;
         let (usage, caps) = trial_usage(&model, f)?;
         let limits = ohl_member_check::limits::limits(&model)?;
         if let Limits::Unknown(why) = &limits {
@@ -1610,8 +1729,8 @@ impl BoltPlan {
     }
 }
 
-/// A full run of the structure of `text` (as OHL-Structure's run, no
-/// extension).
+/// A full run of the structure of `text` (as OHL-Structure's run, on the
+/// input's extension).
 fn full_run(
     input: &SizingInput,
     text: &str,
@@ -1628,7 +1747,7 @@ fn full_run(
             table: input.table,
             recipes: input.recipes,
             cases: input.cases,
-            extension: None,
+            extension: input.extension,
             bolts: None,
             feet: None,
             legs: None,
@@ -1640,11 +1759,11 @@ fn full_run(
 
 /// Per member id its largest usage (none: not checked), the case and
 /// what governs.
-type Usages = HashMap<String, (Option<f64>, String, String)>;
+pub(crate) type Usages = HashMap<String, (Option<f64>, String, String)>;
 
 /// Per member id its largest usage in `run` over the cases, with the case
 /// and what governs; a case that did not solve: refused.
-fn usages(run: &crate::StructureRun) -> Result<Usages, String> {
+pub(crate) fn usages(run: &crate::StructureRun) -> Result<Usages, String> {
     let mut out: Usages = HashMap::new();
     for c in &run.cases {
         let r = match &c.fe {
@@ -1754,7 +1873,10 @@ pub(crate) fn size_from(
             forces(input, input.text, budget).map_err(|e| e.words)?
         }
     };
-    let groups = sizing_groups(input.structure, &f0.model, &s.split);
+    // The structure as one, standing on its extension (its piece's members
+    // the body's): the groups, mirror images and joints from it.
+    let whole = on_extension(input.structure, input.extension)?;
+    let groups = sizing_groups(&whole, &f0.model, &s.split);
     if groups.is_empty() {
         return Err("no member with a section to size (a level 3 structure is needed)".into());
     }
@@ -1902,7 +2024,7 @@ pub(crate) fn size_from(
         }
     };
     let ids: Vec<String> = f0.model.members.iter().map(|m| m.id.clone()).collect();
-    let joint_sizes = sizing_bolts::JointSizes::of(&f0.model, input.structure, &bolt_lib);
+    let joint_sizes = sizing_bolts::JointSizes::of(&f0.model, &whole, &bolt_lib);
     let mut bolts_govern: Vec<Option<String>> = vec![None; groups.len()];
     let mut choice = current0.clone();
     let mut history: Vec<Vec<String>> = vec![choice.clone()];
@@ -2294,7 +2416,8 @@ pub(crate) fn size_from(
             use ohl_structures::LibraryItem as _;
             StructureType::parse(Path::new("structure.ohls"), &text).map_err(|e| e.message)?
         };
-        let model = crate::model_of(&t, &text, input.dir, input.sections)?;
+        let model =
+            crate::model_on_extension(&t, &text, input.dir, input.sections, input.extension)?;
         let members: Vec<usize> = taken.keys().copied().collect();
         let (fit, _) = joint_fit_cached(
             &model,
@@ -2805,21 +2928,42 @@ pub(crate) fn size_from(
             }
         ));
     }
-    notes.push(
-        "the choice is made with the forces of the structure as written (no extension, no foot \
-         movements, the session's end releases and bolt slip off); the proposal's usage is \
-         OHL-Structure's full run with the chosen sections, as written (the file's own options \
-         in it)"
-            .to_owned(),
-    );
-    if !input.structure.extensions.is_empty() {
+    match input.extension {
+        None => notes.push(
+            "the choice is made with the forces of the structure as written (no extension, no \
+             foot movements, the session's end releases and bolt slip off); the proposal's usage \
+             is OHL-Structure's full run with the chosen sections, as written (the file's own \
+             options in it)"
+                .to_owned(),
+        ),
+        Some(e) => notes.push(format!(
+            "the choice is made with the forces of the structure standing on extension {e} (its \
+             piece's members with the body's, their own loads as a run on it puts them; no foot \
+             movements, the session's end releases and bolt slip off); the proposal's usage is \
+             OHL-Structure's full run on extension {e} with the chosen sections (the file's own \
+             options in it)"
+        )),
+    }
+    let others = input
+        .structure
+        .extensions
+        .iter()
+        .filter(|x| Some(x.name.as_str()) != input.extension)
+        .count();
+    let left_out = match (input.extension, others) {
+        (None, 0) => None,
+        (None, n) => Some(format!("as written, not on its {n} height extension(s)")),
+        (Some(e), 0) => Some(format!("on extension {e}, not as written")),
+        (Some(e), n) => Some(format!(
+            "on extension {e}, not as written nor on its {n} other height extension(s)"
+        )),
+    };
+    if let Some(w) = left_out {
         notes.push(format!(
-            "NOT ON THE SAFE SIDE: sized on the structure as written, not on its {} height \
-             extension(s) — an extension changes the forces in the body (a taller one larger at \
-             the legs), so a member can be overloaded on one; run Results on each extension \
-             after Apply (and size the members again where one is above the target) to make it \
-             safe",
-            input.structure.extensions.len()
+            "{NOT_ON_EXTENSIONS} {w} — an extension changes the forces in the body (a taller one \
+             larger at the legs), so a member can be overloaded on another form; run Results on \
+             each form after Apply (and size the members again where one is above the target) to \
+             make it safe"
         ));
     }
     if input.structure.detail() == ohl_structures::Detail::Joints {

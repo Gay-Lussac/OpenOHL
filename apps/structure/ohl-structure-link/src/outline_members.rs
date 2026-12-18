@@ -1066,6 +1066,19 @@ pub struct Created {
     pub takeable: bool,
     /// Why it cannot be taken, or what is kept, in words.
     pub said: Option<String>,
+    /// The height extension whose own members these are (none: the
+    /// body's): created with the structure standing on it.
+    pub extension: Option<String>,
+}
+
+/// What Apply writes on a height extension's own members besides their
+/// sections (by member id).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExtensionWrites {
+    /// Per member without a class its class to write.
+    pub classes: BTreeMap<String, &'static str>,
+    /// Per member its proposed group.
+    pub proposed: BTreeMap<String, String>,
 }
 
 /// The answer: the proposal of a level 3 structure.
@@ -1078,10 +1091,14 @@ pub struct Creation {
     pub groups: Vec<Created>,
     /// What applies to the whole creation (before the sizer's own notes).
     pub notes: Vec<String>,
-    /// Per member without a class its class to write (by member id).
+    /// Per member without a class its class to write (by member id; the
+    /// body's, or those of the extension the creation stood on).
     pub classes: BTreeMap<String, &'static str>,
-    /// Per member its proposed group (by member id).
+    /// Per member its proposed group (by member id, as `classes`).
     pub proposed: BTreeMap<String, String>,
+    /// Per height extension its own members' classes and proposed groups
+    /// (as `classes` and `proposed`; empty: none created on one).
+    pub on_extensions: BTreeMap<String, ExtensionWrites>,
     /// The first choice's effect in words (masses, groups ending at it,
     /// its time).
     pub start_effect: String,
@@ -1140,16 +1157,18 @@ fn set_class(t: &mut toml_edit::Table, class: &str) {
 /// The file version a member's design data need.
 const DESIGN_VERSION: i64 = 8;
 
-/// `doc` with member `id` given `section`, its proposed group and its
-/// class (each where given).
+/// `doc` with member `id` (an own member of extension `extension`, else
+/// the body's) given `section`, its proposed group and its class (each
+/// where given).
 fn write_member(
     doc: &mut DocumentMut,
     id: &str,
+    extension: Option<&str>,
     section: Option<&str>,
     group: Option<&str>,
     class: Option<&str>,
 ) -> bool {
-    let Some(t) = sizing::member_table(doc, id) else {
+    let Some(t) = sizing::member_table_on(doc, id, extension) else {
         return false;
     };
     if let Some(s) = section {
@@ -1170,17 +1189,767 @@ fn write_member(
 /// outline not solving with its first sections, a failing plugin, or
 /// cancelled.
 ///
+/// **Height extensions** (2026-12-18): an outline whose extensions change
+/// its model (a piece of its own below the feet, legs made longer) is
+/// created on each form of it — as written, then standing on each such
+/// extension ([`only_extension`]): an extension's own members without a
+/// section are created as the body's are (their roles, groups, first
+/// choice and sizing, with the body's members in the same model), and the
+/// body's groups created as written are sized on it again. Per group the
+/// heaviest section of the forms is taken; then every form is run with the
+/// sections taken, and a group with a member above the target goes one
+/// section heavier until none is ([`MAX_RAISES`] rounds at most; said).
+/// Before, an extension's own members were left to give by hand and the
+/// body was sized as written only (said NOT ON THE SAFE SIDE).
+///
 /// Expected cost: one solve of every case for the first choice, then the
 /// member sizer's ([`sizing::size`]): seconds for a small outline, minutes
-/// for a tower of a few thousand members.
+/// for a tower of a few thousand members — once per form (as written and
+/// each extension changing the model), then a full run of every form per
+/// round of the check.
 pub fn create(
     input: &Input,
     budget: &Budget,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<Creation, String> {
     use ohl_structures::LibraryItem as _;
+    let t = input.structure;
+    let forms: Vec<&ohl_structures::Extension> = if t.model.is_some() {
+        Vec::new()
+    } else {
+        t.extensions.iter().filter(|e| e.changes_model()).collect()
+    };
+    if forms.is_empty() {
+        let mut c = create_on(input, None, budget, progress)?;
+        c.notes.extend(leg_lengths_note(t));
+        return Ok(c);
+    }
     let started = Instant::now();
-    let (t, s) = (input.structure, input.settings);
+    let s = input.settings;
+    // 1. As written.
+    let base = if t.members.iter().any(|m| m.section.is_none()) {
+        Some(create_on(input, None, budget, &|w: &str| {
+            progress(&format!("as written: {w}"))
+        })?)
+    } else {
+        None
+    };
+    let text_a = match &base {
+        Some(c) => apply(input.text, c, &c.takeable())?,
+        None => sizing::structure_doc(input.text)?.to_string(),
+    };
+    // The groups created as written (and those asked) sized again on each
+    // extension.
+    let mut again = s.replace.clone();
+    if let Some(c) = &base {
+        for g in c.groups.iter().filter(|g| g.takeable && !g.bare.is_empty()) {
+            if !again.contains(&g.name) {
+                again.push(g.name.clone());
+            }
+        }
+    }
+    let set_e = Settings {
+        replace: again.clone(),
+        ..s.clone()
+    };
+    // 2. On each extension changing the model.
+    let mut on: Vec<(String, Form)> = Vec::new();
+    for e in &forms {
+        if budget.token().is_some_and(|x| x.is_cancelled()) {
+            return Err("cancelled".into());
+        }
+        let text_e = only_extension(&text_a, &e.name)?;
+        let t_e =
+            StructureType::parse(Path::new("structure.ohls"), &text_e).map_err(|x| x.message)?;
+        let input_e = Input {
+            structure: &t_e,
+            text: &text_e,
+            dir: input.dir,
+            sections: input.sections,
+            table: input.table,
+            recipes: input.recipes,
+            cases: input.cases,
+            settings: &set_e,
+        };
+        let say = |w: &str| progress(&format!("on extension {}: {w}", e.name));
+        let whole = sizing::on_extension(&t_e, Some(&e.name))?;
+        let form = if whole.members.iter().any(|m| m.section.is_none()) {
+            Form::Created(Box::new(create_on(&input_e, Some(&e.name), budget, &say)?))
+        } else {
+            Form::Sized(Box::new(size_on(&input_e, &e.name, &again, budget, &say)?))
+        };
+        on.push((e.name.clone(), form));
+    }
+    if base.is_none() && on.iter().all(|(_, f)| matches!(f, Form::Sized(_))) {
+        return Err(
+            "every member has a section already: nothing to create (Design › Choose the \
+             members… sizes them)"
+                .into(),
+        );
+    }
+    merged(input, base, on, budget, progress, started)
+}
+
+/// The members of `t` without a section: the body's and its height
+/// extensions' own (each extension's counted: [`create`] creates them).
+pub fn bare_members(t: &StructureType) -> usize {
+    t.members
+        .iter()
+        .chain(t.extensions.iter().flat_map(|e| e.members.iter()))
+        .filter(|m| m.section.is_none())
+        .count()
+}
+
+/// The most rounds of the check after the forms are merged in which a
+/// group with a member above the target goes one section heavier
+/// ([`create`]): the program's bound on the work, not a standard's (each
+/// round a full run of every form).
+pub const MAX_RAISES: usize = 6;
+
+/// The structure file `text` with extension `name` its only one (the
+/// others left out: the structure standing on `name` holds no other; an
+/// id is one member on the body and on each extension).
+pub fn only_extension(text: &str, name: &str) -> Result<String, String> {
+    let mut doc = sizing::structure_doc(text)?;
+    if let Some(a) = doc
+        .get_mut("extension")
+        .and_then(toml_edit::Item::as_array_of_tables_mut)
+    {
+        a.retain(|x| x.get("name").and_then(|v| v.as_str()) == Some(name));
+    }
+    Ok(doc.to_string())
+}
+
+/// The note on a set of leg extensions (`[[leg_extension]]`): the legs a
+/// placed structure chooses one by one are not sized on (none: no set).
+fn leg_lengths_note(t: &StructureType) -> Option<String> {
+    (!t.leg_extensions.is_empty()).then(|| {
+        format!(
+            "NOT ON THE SAFE SIDE: not sized with the legs chosen one by one ([[leg_extension]], \
+             {} length(s) any leg may take) — a longer leg changes the forces at its foot and in \
+             the members meeting there, so one can be overloaded on a placed structure; run \
+             Results on the structure as the line places it (its legs) after Apply, and give a \
+             member above the target a heavier section, to make it safe",
+            t.leg_extensions.len()
+        )
+    })
+}
+
+/// What one form of the structure gave: members created on it, or (no
+/// member without a section on it) the groups sized on it.
+enum Form {
+    Created(Box<Creation>),
+    Sized(Box<Sizing>),
+}
+
+impl Form {
+    fn groups(&self) -> &[sizing::GroupChange] {
+        match self {
+            Form::Created(c) => &c.sizing.groups,
+            Form::Sized(s) => &s.groups,
+        }
+    }
+
+    fn sizing(&self) -> &Sizing {
+        match self {
+            Form::Created(c) => &c.sizing,
+            Form::Sized(s) => s,
+        }
+    }
+}
+
+/// The member sizer on the structure of `input` standing on extension
+/// `extension`, every member with a section: the groups named in `again`
+/// sized, the others kept.
+fn size_on(
+    input: &Input,
+    extension: &str,
+    again: &[String],
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<Sizing, String> {
+    fn sizing_input<'a>(
+        input: &'a Input,
+        extension: &'a str,
+        settings: &'a sizing::Settings,
+    ) -> SizingInput<'a> {
+        SizingInput {
+            structure: input.structure,
+            text: input.text,
+            dir: input.dir,
+            bolts: None,
+            sections: input.sections,
+            table: input.table,
+            recipes: input.recipes,
+            cases: input.cases,
+            extension: Some(extension),
+            settings,
+        }
+    }
+    let mut set = input.settings.sizing.clone();
+    let f = sizing::forces(&sizing_input(input, extension, &set), input.text, budget)
+        .map_err(|e| e.words)?;
+    let whole = sizing::on_extension(input.structure, Some(extension))?;
+    for g in sizing::sizing_groups(&whole, &f.model, &set.split) {
+        if !again.contains(&g.name) && !set.keep.contains(&g.name) {
+            set.keep.push(g.name);
+        }
+    }
+    sizing::size_from(
+        &sizing_input(input, extension, &set),
+        budget,
+        progress,
+        Some(f),
+        TAKE_BACK,
+    )
+}
+
+/// A form in words: "as written", "on extension +3".
+fn form_words(form: Option<&str>) -> String {
+    match form {
+        None => "as written".into(),
+        Some(e) => format!("on extension {e}"),
+    }
+}
+
+/// The group's choice can be taken: it passes (or is kept as it is).
+fn group_passes(x: &sizing::GroupChange) -> bool {
+    !x.over_target && (x.not_sized || matches!(x.basis, Basis::Passes | Basis::FitNotMet))
+}
+
+/// The lengths of the members of `t` (as one structure, on its
+/// extension), m.
+fn member_lengths(t: &StructureType) -> HashMap<String, f64> {
+    let at = places(t);
+    t.members
+        .iter()
+        .filter_map(|m| ends(&at, m).map(|(_, _, l)| (m.id.clone(), l)))
+        .collect()
+}
+
+/// The proposal of [`create`] from the creations on each form: the body's
+/// groups (as written; none created there: those sized on the
+/// extensions), each extension's own members as groups of their own
+/// (`· extension <name>`), per group the heaviest section of the forms,
+/// then every form run and a group with a member above the target one
+/// section heavier, at most [`MAX_RAISES`] times.
+fn merged(
+    input: &Input,
+    base: Option<Creation>,
+    on: Vec<(String, Form)>,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+    started: Instant,
+) -> Result<Creation, String> {
+    use ohl_structures::LibraryItem as _;
+    let (t, s, lib) = (input.structure, input.settings, input.sections);
+    let mpm = |id: &str| {
+        lib.section(id)
+            .and_then(|x| sizing::mass_per_metre(lib, x))
+            .unwrap_or(0.0)
+    };
+    let own: BTreeMap<&str, BTreeSet<&str>> = t
+        .extensions
+        .iter()
+        .map(|e| {
+            (
+                e.name.as_str(),
+                e.members.iter().map(|m| m.id.as_str()).collect(),
+            )
+        })
+        .collect();
+    // Per group (by the sizer's name) the heaviest passing section of the
+    // forms, and the form needing it; the forms where none passes.
+    let mut forms: Vec<(Option<&str>, &[sizing::GroupChange])> = Vec::new();
+    if let Some(c) = &base {
+        forms.push((None, &c.sizing.groups));
+    }
+    for (e, f) in &on {
+        forms.push((Some(e.as_str()), f.groups()));
+    }
+    let mut best: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut refused: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (form, groups) in &forms {
+        for x in groups.iter().filter(|x| !x.not_sized) {
+            let name = &x.group.name;
+            if !group_passes(x) {
+                refused
+                    .entry(name.clone())
+                    .or_default()
+                    .push(form_words(*form));
+                continue;
+            }
+            if best
+                .get(name)
+                .is_none_or(|(sec, _)| mpm(&x.to) > mpm(sec) + 1e-12)
+            {
+                best.insert(name.clone(), (x.to.clone(), form_words(*form)));
+            }
+        }
+    }
+    // The entries: per group its proposal, the key it is merged by.
+    let mut entries: Vec<(String, sizing::GroupChange, Created)> = Vec::new();
+    let lengths_on = |e: Option<&str>| -> Result<HashMap<String, f64>, String> {
+        Ok(member_lengths(&sizing::on_extension(t, e)?))
+    };
+    match &base {
+        Some(c) => {
+            for (x, g) in c.sizing.groups.iter().zip(&c.groups) {
+                entries.push((x.group.name.clone(), x.clone(), g.clone()));
+            }
+        }
+        None => {
+            // The body's groups sized on the extensions (asked): once
+            // each, their body members.
+            let mut seen: BTreeSet<String> = BTreeSet::new();
+            for (e, f) in &on {
+                let mine = own.get(e.as_str()).cloned().unwrap_or_default();
+                let lengths = lengths_on(Some(e))?;
+                for x in f.groups().iter().filter(|x| !x.not_sized) {
+                    let body: Vec<String> = x
+                        .group
+                        .members
+                        .iter()
+                        .filter(|m| !mine.contains(m.as_str()))
+                        .cloned()
+                        .collect();
+                    if body.is_empty() || !seen.insert(x.group.name.clone()) {
+                        continue;
+                    }
+                    let mut x = x.clone();
+                    x.group.members = body;
+                    x.length = x.group.members.iter().filter_map(|m| lengths.get(m)).sum();
+                    x.mass = [mpm(&x.from) * x.length, mpm(&x.to) * x.length];
+                    let g = Created {
+                        name: x.group.name.clone(),
+                        role: Role::Diagonal,
+                        role_from: RoleFrom::Class,
+                        proposed: false,
+                        bare: Vec::new(),
+                        longest: 0.0,
+                        first: x.from.clone(),
+                        first_why: "given by hand".into(),
+                        takeable: x.changed(),
+                        said: None,
+                        extension: None,
+                    };
+                    entries.push((x.group.name.clone(), x, g));
+                }
+            }
+        }
+    }
+    // The groups created as written (an extension's members of one of
+    // them start at its section).
+    let created_as_written: BTreeSet<String> = base
+        .as_ref()
+        .map(|b| {
+            b.groups
+                .iter()
+                .filter(|g| g.takeable && !g.bare.is_empty())
+                .map(|g| g.name.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut on_extensions: BTreeMap<String, ExtensionWrites> = BTreeMap::new();
+    for (e, f) in &on {
+        let Form::Created(c) = f else {
+            continue;
+        };
+        let mine = own.get(e.as_str()).cloned().unwrap_or_default();
+        let lengths = lengths_on(Some(e))?;
+        for (x, g) in c.sizing.groups.iter().zip(&c.groups) {
+            let members: Vec<String> = x
+                .group
+                .members
+                .iter()
+                .filter(|m| mine.contains(m.as_str()))
+                .cloned()
+                .collect();
+            let bare: Vec<String> = g
+                .bare
+                .iter()
+                .filter(|m| mine.contains(m.as_str()))
+                .cloned()
+                .collect();
+            if members.is_empty() || (bare.is_empty() && x.not_sized) {
+                continue;
+            }
+            let key = x.group.name.clone();
+            let name = format!("{key} · extension {e}");
+            let mut x = x.clone();
+            x.group.name = name.clone();
+            x.group.members = members;
+            x.length = x.group.members.iter().filter_map(|m| lengths.get(m)).sum();
+            x.mass = [mpm(&x.from) * x.length, mpm(&x.to) * x.length];
+            // Its members carry no bolts of their own (outline members).
+            x.bolts.clear();
+            let mut g = g.clone();
+            g.name = name;
+            g.extension = Some(e.clone());
+            if created_as_written.contains(&key) {
+                g.first_why = format!(
+                    "the section of group {key} as created as written ({}): one group with the \
+                     body's members",
+                    x.from
+                );
+                g.said = Some(format!(
+                    "its {} member(s) without a section are of group {key} with the body's: one \
+                     section for the group, sized with the structure standing on extension {e}",
+                    bare.len()
+                ));
+            }
+            g.bare = bare;
+            entries.push((key, x, g));
+        }
+        on_extensions.insert(
+            e.clone(),
+            ExtensionWrites {
+                classes: c
+                    .classes
+                    .iter()
+                    .filter(|(id, _)| mine.contains(id.as_str()))
+                    .map(|(id, k)| (id.clone(), *k))
+                    .collect(),
+                proposed: c
+                    .proposed
+                    .iter()
+                    .filter(|(id, _)| mine.contains(id.as_str()))
+                    .map(|(id, p)| (id.clone(), p.clone()))
+                    .collect(),
+            },
+        );
+    }
+    // Each entry at the heaviest section of the forms; refused where a
+    // form has none passing.
+    let mut heavier_than_own = 0;
+    for (key, x, g) in &mut entries {
+        if let Some(where_) = refused.get(key.as_str()) {
+            if !g.bare.is_empty() {
+                g.takeable = false;
+                g.said = Some(format!(
+                    "no section of the library passes for it {}: its {} member(s) stay outline \
+                     members — the structure stays level 2 there",
+                    where_.join(", "),
+                    g.bare.len()
+                ));
+            }
+            continue;
+        }
+        if let Some((sec, form)) = best.get(key.as_str())
+            && *sec != x.to
+        {
+            heavier_than_own += 1;
+            x.why = format!(
+                "{}; {sec} taken: the heaviest of the forms the group is sized on (needed {form})",
+                x.why
+            );
+            x.to = sec.clone();
+            x.bolts.clear();
+            x.mass[1] = mpm(&x.to) * x.length;
+        }
+    }
+    // The check: every form run with the sections taken; a group with a
+    // member above the target one section heavier, at most MAX_RAISES
+    // times.
+    let skeleton: Creation = match &base {
+        Some(c) => c.clone(),
+        None => match on.iter().find_map(|(_, f)| match f {
+            Form::Created(c) => Some(c),
+            Form::Sized(_) => None,
+        }) {
+            Some(c) => Creation::clone(c),
+            None => return Err("nothing created".into()),
+        },
+    };
+    let names: Vec<Option<&str>> = std::iter::once(None)
+        .chain(on.iter().map(|(e, _)| Some(e.as_str())))
+        .collect();
+    let target = s.sizing.target;
+    let mut raised: BTreeMap<String, usize> = BTreeMap::new();
+    let mut stuck: BTreeMap<String, String> = BTreeMap::new();
+    let mut rounds = 0;
+    let (per_entry, over) = loop {
+        progress(&format!(
+            "the sections taken: every form run (as written and on {} extension(s))",
+            on.len()
+        ));
+        let mut c = skeleton.clone();
+        c.sizing.groups = entries.iter().map(|x| x.1.clone()).collect();
+        c.groups = entries.iter().map(|x| x.2.clone()).collect();
+        c.on_extensions = on_extensions.clone();
+        let text_v = apply(input.text, &c, &c.takeable())?;
+        let t_v =
+            StructureType::parse(Path::new("structure.ohls"), &text_v).map_err(|x| x.message)?;
+        // Per entry its largest usage, the case and what governs; the
+        // members above the target.
+        let mut per_entry: Vec<Option<(f64, String, String)>> = vec![None; entries.len()];
+        let mut over: Vec<sizing::OverTarget> = Vec::new();
+        let mut over_keys: BTreeSet<String> = BTreeSet::new();
+        for form in &names {
+            if budget.token().is_some_and(|x| x.is_cancelled()) {
+                return Err("cancelled".into());
+            }
+            let run = crate::analyse_structure(
+                &crate::RunInput {
+                    structure: &t_v,
+                    text: &text_v,
+                    dir: input.dir,
+                    sections: lib,
+                    table: input.table,
+                    recipes: input.recipes,
+                    cases: input.cases,
+                    extension: *form,
+                    bolts: None,
+                    feet: None,
+                    legs: None,
+                },
+                &sizing::case_budget(budget),
+            )?;
+            let u = sizing::usages(&run).map_err(|w| {
+                format!(
+                    "with the sections taken from every form, the structure {} does not solve: \
+                     {w}",
+                    form_words(*form)
+                )
+            })?;
+            let mine = form.and_then(|e| own.get(e));
+            for (id, (usage, case, governs)) in &u {
+                let is_own = mine.is_some_and(|m| m.contains(id.as_str()));
+                let k = entries.iter().position(|(_, x, g)| {
+                    (if is_own {
+                        g.extension.as_deref() == *form
+                    } else {
+                        g.extension.is_none()
+                    }) && x.group.members.contains(id)
+                });
+                let Some(usage) = usage else {
+                    continue;
+                };
+                let case = format!("{case}, {}", form_words(*form));
+                if let Some(k) = k
+                    && per_entry[k].as_ref().is_none_or(|p| *usage > p.0)
+                {
+                    per_entry[k] = Some((*usage, case.clone(), format!("{id}: {governs}")));
+                }
+                if *usage > target * (1.0 + 1e-12) {
+                    over.push(sizing::OverTarget {
+                        member: id.clone(),
+                        usage: *usage,
+                        case,
+                        governs: governs.clone(),
+                    });
+                    if let Some(k) = k
+                        && entries[k].2.takeable
+                    {
+                        over_keys.insert(entries[k].0.clone());
+                    }
+                }
+            }
+        }
+        over_keys.retain(|k| !stuck.contains_key(k));
+        if over_keys.is_empty() || rounds >= MAX_RAISES {
+            break (per_entry, over);
+        }
+        rounds += 1;
+        for key in &over_keys {
+            let Some((now, _)) = best.get(key).cloned().or_else(|| {
+                entries
+                    .iter()
+                    .find(|(k, _, _)| k == key)
+                    .map(|(_, x, _)| (x.to.clone(), String::new()))
+            }) else {
+                continue;
+            };
+            let next = sizing::candidates(lib, &now)
+                .and_then(|l| l.into_iter().find(|c| c.mass > mpm(&now) + 1e-12));
+            let Some(next) = next else {
+                stuck.insert(
+                    key.clone(),
+                    format!("no heavier section of its family than {now}"),
+                );
+                continue;
+            };
+            *raised.entry(key.clone()).or_default() += 1;
+            best.insert(key.clone(), (next.id.clone(), "the check".into()));
+            for (k, x, _) in entries.iter_mut().filter(|(k, _, _)| k == key) {
+                let _ = k;
+                x.to = next.id.clone();
+                x.bolts.clear();
+                x.mass[1] = mpm(&x.to) * x.length;
+            }
+        }
+    };
+    for (k, (key, x, _)) in entries.iter_mut().enumerate() {
+        if let Some(n) = raised.get(key.as_str()) {
+            x.why = format!(
+                "{}; {n} section(s) heavier after the forms were merged: a member above the target \
+                 in a form's run with the sections taken",
+                x.why
+            );
+        }
+        if let Some((u, case, governs)) = &per_entry[k] {
+            x.usage[1] = Some(*u);
+            x.case[1] = case.clone();
+            x.governs = governs.clone();
+            x.over_target = *u > target * (1.0 + 1e-12);
+        }
+    }
+    // The proposal: the skeleton's, with the entries and the notes of
+    // every form.
+    let mut c = skeleton;
+    c.sizing.groups = entries.iter().map(|x| x.1.clone()).collect();
+    c.groups = entries.iter().map(|x| x.2.clone()).collect();
+    c.on_extensions = on_extensions;
+    c.classes = base.as_ref().map(|b| b.classes.clone()).unwrap_or_default();
+    c.proposed = base
+        .as_ref()
+        .map(|b| b.proposed.clone())
+        .unwrap_or_default();
+    let sized: Vec<&sizing::GroupChange> =
+        c.sizing.groups.iter().filter(|x| !x.not_sized).collect();
+    c.sizing.mass = [
+        sized.iter().map(|x| x.mass[0]).sum(),
+        sized.iter().map(|x| x.mass[1]).sum(),
+    ];
+    c.sizing.usage[1] = per_entry
+        .iter()
+        .flatten()
+        .map(|p| p.0)
+        .fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b))));
+    c.sizing.over_target = over;
+    let not_on = |n: &&String| !n.starts_with(sizing::NOT_ON_EXTENSIONS);
+    let mut sizing_notes: Vec<String> = c.sizing.notes.iter().filter(not_on).cloned().collect();
+    let mut notes: Vec<String> = c.notes.clone();
+    for (e, f) in &on {
+        let (n_own, n_bare) = match f {
+            Form::Created(x) => (
+                x.groups
+                    .iter()
+                    .map(|g| {
+                        g.bare
+                            .iter()
+                            .filter(|m| own.get(e.as_str()).is_some_and(|o| o.contains(m.as_str())))
+                            .count()
+                    })
+                    .sum::<usize>(),
+                x.groups.iter().map(|g| g.bare.len()).sum::<usize>(),
+            ),
+            Form::Sized(_) => (0, 0),
+        };
+        notes.push(format!(
+            "on extension {e}: {n_own} of its own member(s) without a section created with the \
+             structure standing on it ({} member(s) without a section there in all), the body's \
+             created groups sized on it too; {:.1} s",
+            n_bare,
+            f.sizing().took.as_secs_f64()
+        ));
+        if let Form::Created(x) = f {
+            for n in &x.notes {
+                if !notes.contains(n) && !c.notes.contains(n) {
+                    notes.push(format!("on extension {e}: {n}"));
+                }
+            }
+        }
+        for n in f.sizing().notes.iter().filter(not_on) {
+            if !sizing_notes.contains(n) {
+                sizing_notes.push(format!("on extension {e}: {n}"));
+            }
+        }
+    }
+    c.sizing.notes = sizing_notes;
+    notes.push(format!(
+        "created on every form changing the structure's model — as written and on extension(s) \
+         {}: per group the heaviest section of the forms it is sized on ({heavier_than_own} \
+         group(s) heavier than their own form's choice), then each form run with the sections \
+         taken{}",
+        on.iter()
+            .map(|x| x.0.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
+        if raised.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} group(s) one section heavier at a time where a member was above the \
+                 target ({rounds} round(s) of at most {MAX_RAISES})",
+                raised.len()
+            )
+        }
+    ));
+    for (key, why) in &stuck {
+        notes.push(format!(
+            "group {key}: a member above the target in a form's run and {why} — it stays above \
+             the target (see ABOVE THE TARGET); give it another family or rearrange the bracing"
+        ));
+    }
+    if rounds >= MAX_RAISES && !c.sizing.over_target.is_empty() {
+        notes.push(format!(
+            "the check stopped after {MAX_RAISES} round(s) with members above the target (see \
+             ABOVE THE TARGET): size them again (Choose the members) on the form named"
+        ));
+    }
+    let plain: Vec<&str> = t
+        .extensions
+        .iter()
+        .filter(|e| !e.changes_model())
+        .map(|e| e.name.as_str())
+        .collect();
+    if !plain.is_empty() {
+        notes.push(format!(
+            "extension(s) {}: no piece and no legs — the structure as written, standing higher \
+             (no force changes)",
+            plain.join(", ")
+        ));
+    }
+    notes.extend(leg_lengths_note(t));
+    c.notes = notes;
+    c.took = started.elapsed();
+    // The first choice's effect over the groups created on every form.
+    let made: Vec<&sizing::GroupChange> = c
+        .sizing
+        .groups
+        .iter()
+        .zip(&c.groups)
+        .filter(|(_, g)| !g.bare.is_empty())
+        .map(|(x, _)| x)
+        .collect();
+    let (mut same, mut lighter, mut heavier) = (0, 0, 0);
+    for x in &made {
+        if x.from == x.to {
+            same += 1;
+        } else if x.mass[1] < x.mass[0] {
+            lighter += 1;
+        } else {
+            heavier += 1;
+        }
+    }
+    c.start_effect = format!(
+        "first choice {:.0} kg, final choice {:.0} kg (every form); of {} group(s) created \
+         {same} end at their first choice, {lighter} lighter, {heavier} heavier; the first \
+         choice as written took {:.1} s of {:.1} s",
+        made.iter().map(|x| x.mass[0]).sum::<f64>(),
+        made.iter().map(|x| x.mass[1]).sum::<f64>(),
+        made.len(),
+        c.first_took.as_secs_f64(),
+        c.took.as_secs_f64()
+    );
+    Ok(c)
+}
+
+/// [`create`] on one form of the structure: as written (`extension`
+/// none), or standing on extension `extension` (its piece's members with
+/// the body's: their roles, groups, first choice and sizing as the body's;
+/// `input` holds that extension alone, [`only_extension`]).
+fn create_on(
+    input: &Input,
+    extension: Option<&str>,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<Creation, String> {
+    use ohl_structures::LibraryItem as _;
+    let started = Instant::now();
+    let whole = sizing::on_extension(input.structure, extension)?;
+    let (t, s) = (&whole, input.settings);
     if let Some(file) = &t.model {
         return Err(format!(
             "this structure's members are analysed from its own finite-element model file \
@@ -1374,6 +2143,7 @@ pub fn create(
                 write_member(
                     &mut doc,
                     id,
+                    extension,
                     f.section.as_deref(),
                     g.proposed.as_deref(),
                     classes.get(id).copied(),
@@ -1382,7 +2152,14 @@ pub fn create(
         }
         for (k, sec) in &own_section {
             let id = &t.members[*k].id;
-            write_member(&mut doc, id, Some(sec), None, classes.get(id).copied());
+            write_member(
+                &mut doc,
+                id,
+                extension,
+                Some(sec),
+                None,
+                classes.get(id).copied(),
+            );
         }
         doc.to_string()
     };
@@ -1401,7 +2178,7 @@ pub fn create(
         let text0 = with_first(&lightest, true);
         let t0 =
             StructureType::parse(Path::new("structure.ohls"), &text0).map_err(|e| e.message)?;
-        let model = crate::model_of(&t0, &text0, input.dir, input.sections)?;
+        let model = crate::model_on_extension(&t0, &text0, input.dir, input.sections, extension)?;
         buckling_lengths(t, &model)
     };
     progress("the first choice: by slenderness");
@@ -1438,6 +2215,7 @@ pub fn create(
             table: input.table,
             recipes: input.recipes,
             cases: input.cases,
+            extension,
             settings: &s.sizing,
         },
         &text1,
@@ -1540,6 +2318,7 @@ pub fn create(
                 table: input.table,
                 recipes: input.recipes,
                 cases: input.cases,
+                extension,
                 settings: &s.sizing,
             },
             &text2,
@@ -1660,6 +2439,7 @@ pub fn create(
             table: input.table,
             recipes: input.recipes,
             cases: input.cases,
+            extension,
             settings: &set,
         },
         budget,
@@ -1765,6 +2545,7 @@ pub fn create(
             },
             takeable,
             said,
+            extension: extension.map(str::to_owned),
         });
     }
     // The notes and the settings' effects.
@@ -1870,16 +2651,6 @@ pub fn create(
             left.iter().map(|g| g.bare.len()).sum::<usize>()
         ));
     }
-    if t.extensions
-        .iter()
-        .any(|e| e.has_body() && e.members.iter().any(|m| m.section.is_none()))
-    {
-        notes.push(
-            "the height extensions' own members without a section are not created here (the \
-             structure is created as written): give them sections by hand"
-                .to_owned(),
-        );
-    }
     let no_bolts = input.dir.is_none_or(|d| {
         ohl_structures::bolts::BoltLibrary::beside(d)
             .0
@@ -1963,6 +2734,7 @@ pub fn create(
         notes,
         classes,
         proposed,
+        on_extensions: BTreeMap::new(),
         start_effect,
         groups_effect,
         families_effect,
@@ -1975,40 +2747,59 @@ pub fn create(
 /// groups named in `accepted` taken (only those that can be): each member
 /// without a section its section, its proposed group and, where it has
 /// none, its class; a group given by hand and sized its new section; the
-/// sizer's bolt proposals with them. One edit.
+/// sizer's bolt proposals with them; a height extension's own members in
+/// its own tables (`[[extension.member]]`, [`Created::extension`]). One
+/// edit.
 pub fn apply(text: &str, creation: &Creation, accepted: &[String]) -> Result<String, String> {
     let mut doc = sizing::structure_doc(text)?;
     let mut wrote_design = false;
+    let none = ExtensionWrites::default();
     for (c, g) in creation.sizing.groups.iter().zip(&creation.groups) {
         if !g.takeable || !accepted.contains(&g.name) {
             continue;
         }
+        // An extension's own members in its tables, the body's in theirs.
+        let on = g.extension.as_deref();
+        let (classes, proposed) = match on {
+            Some(e) => {
+                let w = creation.on_extensions.get(e).unwrap_or(&none);
+                (&w.classes, &w.proposed)
+            }
+            None => (&creation.classes, &creation.proposed),
+        };
         for id in &c.group.members {
             let bare = g.bare.contains(id);
-            let class = creation.classes.get(id).copied();
+            let class = classes.get(id).copied();
             let ok = if bare {
                 wrote_design |= class.is_some();
                 write_member(
                     &mut doc,
                     id,
+                    on,
                     Some(&c.to),
-                    creation.proposed.get(id).map(String::as_str),
+                    proposed.get(id).map(String::as_str),
                     class,
                 )
             } else {
-                let found = sizing::member_table(&mut doc, id).is_some();
-                if found && c.from != c.to {
-                    sizing::set_section(&mut doc, id, &c.to);
+                match sizing::member_table_on(&mut doc, id, on) {
+                    Some(t) => {
+                        if c.from != c.to {
+                            sizing::set_section_in(t, &c.to);
+                        }
+                        true
+                    }
+                    None => false,
                 }
-                found
             };
             if !ok {
                 return Err(format!(
                     "member {id} is no longer in the file: create the members again"
                 ));
             }
-            for b in c.bolts.iter().filter(|b| b.members.contains(id)) {
-                crate::sizing_bolts::set_bolts(&mut doc, id, &b.pick);
+            if on.is_none() {
+                for b in c.bolts.iter().filter(|b| b.members.contains(id)) {
+                    crate::sizing_bolts::set_bolts(&mut doc, id, &b.pick);
+                }
             }
         }
     }

@@ -146,8 +146,13 @@ members on the result.
     too weak to hold the member it braces — give those members the class
     `redundant` (their design data) and create again;
   - everything [Choose the members](member-sizing.md#what-is-and-is-not-on-the-safe-side)
-    says: the core's simple check, no code limits known, height
-    extensions.
+    says: the core's simple check, no code limits known (height
+    extensions changing the model are created and sized on here, so
+    that note is not given);
+  - **legs chosen one by one** (`[[leg_extension]]`): not sized on — a
+    longer leg changes the forces at its foot, so a member there can be
+    overloaded on a placed structure; run Results on the structure as the
+    line places it after Apply.
 - A role worked out from the shape is written as the member's class:
   read the **Role** column before Apply. A member taken as a leg is held
   to the code's stricter slenderness (conservative); a leg the shape does
@@ -268,7 +273,19 @@ said with the family.
   before, `--create` stopped with "missing field `section`": the
   sections were written into `[[member]]` tables only, so a member
   written inline got none).
-- Height extensions' own members are not created here.
+- **Height extensions** (2026-12-18): an extension with a piece of its
+  own below the feet, or a leg made longer, is created on too — its own
+  members without a section as the body's are (roles, groups, first
+  choice, sizer), with the structure standing on it, and the body's
+  created groups sized on it again; per group the heaviest section of the
+  forms is taken, and every form is run with it (a group with a member
+  above the target one section heavier, at most 6 times). The
+  extension's members are listed as their own groups
+  (`diagonal · extension +3`) and written into the extension with Apply;
+  the progress says which form is being worked on. It takes about as
+  long again per extension. Before, an extension's own members were left
+  to give by hand and the body was sized as written only (said NOT ON THE
+  SAFE SIDE) ([theory](../theory/outline-members.md#5-height-extensions-2026-12-18)).
 - No bolt library beside the structure: a created member has no bolt to
   check its joint fit with — every group is then shown with joint-fit
   problems, said in the notes.

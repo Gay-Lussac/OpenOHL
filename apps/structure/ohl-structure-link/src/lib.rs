@@ -1675,13 +1675,29 @@ pub(crate) fn model_of(
     dir: Option<&Path>,
     sections: &SectionLibrary,
 ) -> Result<Model, String> {
+    model_on_extension(structure, text, dir, sections, None)
+}
+
+/// [`model_of`] standing on height extension `extension` (none: as
+/// written): its piece's joints and members with the body's, the body's
+/// joints it reaches no longer supported, its legs lowered
+/// ([`ohl_structures::StructureType::extended`]) — as a run on that
+/// extension models it. A separate model file has no extensions (as
+/// written).
+pub(crate) fn model_on_extension(
+    structure: &StructureType,
+    text: &str,
+    dir: Option<&Path>,
+    sections: &SectionLibrary,
+    extension: Option<&str>,
+) -> Result<Model, String> {
     match &structure.model {
         Some(file) => Model::load_with(&dir.unwrap_or(Path::new(".")).join(file), sections),
         None => {
             let bolts = dir
                 .map(|d| ohl_structures::bolts::BoltLibrary::beside(d).0)
                 .unwrap_or_default();
-            Model::from_structure_type_with_bolts(text, sections, &bolts, None).map(|mut m| {
+            Model::from_structure_type_with_bolts(text, sections, &bolts, extension).map(|mut m| {
                 // Ends seated on a splice's outer cover (level 4,
                 // 2026-11-25): its thickness an offset in their checks.
                 eccentricities::cover_offsets(&mut m, text, sections, &bolts);
