@@ -20,7 +20,7 @@
 //!   is none of the whole. The test is exact (Shewchuk's predicates).
 //! - **Four points and more on one circle**, with none inside, can be
 //!   joined in several ways, all of them Delaunay. The points themselves
-//!   decide which, not the order they come in ([`joined`]): the way that
+//!   decide which, not the order they come in (`joined`): the way that
 //!   lies highest. For the distance to something above the ground that is
 //!   the safe side.
 //! - **The corners of a triangle** begin with the first by x, then y, and
