@@ -428,8 +428,6 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
     }
 }
 
-/// What a leg's leg extension is called in Properties: its name, or "as
-/// the extension" when none is chosen.
 /// A structure's legs as Properties lists them, by the line's version,
 /// the bodies, the structure, the ground and the reveals
 /// ([`crate::model::ModelKept::legs`]).
@@ -438,6 +436,8 @@ pub type KeptLegs = crate::kept::Kept<
     std::sync::Arc<Result<Vec<ohl_construction::legs::FootChoice>, String>>,
 >;
 
+/// What a leg's leg extension is called in Properties: its name, or "as
+/// the extension" when none is chosen.
 fn leg_extension_name(name: Option<&str>) -> String {
     name.map_or_else(|| "as the extension".to_owned(), str::to_owned)
 }
