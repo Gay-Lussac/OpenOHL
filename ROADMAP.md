@@ -15642,6 +15642,10 @@ Built 2026-12-17, in active development (not approved yet):
   on are made first, the others when something asks for them. A check waits
   for its own pieces only and gives the same numbers whatever was worked on
   before.
+- **The profile and the cross-sections from the points read for their
+  place**, where those held in memory are a thinned share: all points near
+  them where they are few, else the finest level of detail that holds them;
+  the view says which share it shows.
 
 Planned, nothing of it built:
 

@@ -2638,6 +2638,18 @@ impl Model {
         self.ground_wait.as_ref().map(GroundWait::words)
     }
 
+    /// The cloud to read the LiDAR points of a place from, where those
+    /// loaded ([`Model::points`]) are a thinned share of it (fewer than
+    /// half): the profile and the cross-sections read theirs by place
+    /// ([`crate::profile`]); none: those loaded are all, or nearly, or
+    /// the cloud's file is not there (none is made by asking).
+    pub fn points_by_place(&self) -> Option<&str> {
+        let all: u64 = self.class_counts.iter().map(|c| c.1).sum();
+        self.cloud.as_deref().filter(|spec| {
+            all > 2 * self.points.len() as u64 && ohl_lidar::cloud_spec(spec).0.is_file()
+        })
+    }
+
     /// What of the ground is there to be drawn: of one made from the LiDAR
     /// points in pieces those made so far, near the routes worked on
     /// ([`crate::lidar_edit::frame`]), else the ground. For drawing only:

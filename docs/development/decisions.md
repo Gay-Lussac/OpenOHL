@@ -330,6 +330,11 @@ changes.
   when it is asked about, so that nothing is worked out where a piece is
   missing (test: the same numbers whatever was worked on before). The view
   draws the pieces made so far.
+- **The profile and the cross-sections read their LiDAR points by place**
+  where those held in memory are a thinned share (before: that share, some
+  1 in 175 for a line of 175 million points): every point where there are at
+  most 800 000 near the line (a million in a cut), else the finest level of
+  detail that holds them; the view says which.
 
 The times before and after, and what still costs time:
 [performance](performance.md#a-countrys-network-on-the-screen-2026-12-17); the

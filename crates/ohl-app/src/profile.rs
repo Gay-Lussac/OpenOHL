@@ -47,12 +47,24 @@ pub struct ProfileView {
     ground_in: Option<GroundIn>,
     /// Those being made on a thread.
     ground_job: Option<std::sync::mpsc::Receiver<Vec<Made>>>,
+    /// The LiDAR points of each alignment's corridor read from the cloud
+    /// by place, where those loaded are a thinned share
+    /// ([`Model::points_by_place`]), by alignment id;
+    placed: PlacedRead,
+    /// those being read on a thread.
+    placed_job: Option<std::sync::mpsc::Receiver<PlacedRead>>,
+    /// What is said of the LiDAR points drawn: being read, a share.
+    pub(crate) points_note: Option<String>,
     /// The drawing and the surface whose ground is all in it: nothing to
     /// look at until either changes.
     ground_done: Option<(u64, std::sync::Weak<ohl_terrain::Terrain>)>,
     /// How many times a thread was started for them (tests).
     #[cfg(test)]
     pub(crate) ground_threads: usize,
+    /// How many times a thread was started to read points by place, and
+    /// whether the drawing said so meanwhile (tests).
+    #[cfg(test)]
+    pub(crate) placed_threads: (usize, bool),
     /// The ground drawn is not the one of now (being made).
     pub(crate) ground_waits: bool,
     /// Visible stations.
@@ -478,13 +490,18 @@ impl PartialEq for CorridorKey {
 }
 
 /// What `corridor` would be made from now.
-fn corridor_key(model: &Model, centre: &[[f64; 3]], depth: f64) -> CorridorKey {
+fn corridor_key(
+    model: &Model,
+    points: &[crate::model::LidarPoint],
+    centre: &[[f64; 3]],
+    depth: f64,
+) -> CorridorKey {
     CorridorKey {
         centre: centre.iter().flatten().map(|v| v.to_bits()).collect(),
         depth: depth.to_bits(),
         points: (
-            model.points.as_ptr() as usize,
-            model.points.len(),
+            points.as_ptr() as usize,
+            points.len(),
             model.revisions.points,
         ),
         drawings: model
@@ -536,6 +553,56 @@ pub(crate) const OFF_GREY: egui::Color32 = egui::Color32::from_gray(120);
 /// Most survey points drawn (more are thinned evenly).
 const MAX_SURVEY: usize = 200_000;
 
+/// The LiDAR points of a corridor read by place: those of the finest level
+/// of detail of at most 4 × [`MAX_SURVEY`] points, and the share of the
+/// cloud's points that is (1: all).
+pub(crate) struct Placed {
+    points: Vec<crate::model::LidarPoint>,
+    share: f64,
+}
+
+/// What the points of a corridor read by place are of: the centreline
+/// (bits), the line width (bits), the cloud and the points' revision.
+type PlacedKey = (Vec<u64>, u64, String, u64);
+
+/// The points read by place of each route: its id, what they were read
+/// for, the points.
+type PlacedRead = Vec<(String, PlacedKey, std::sync::Arc<Placed>)>;
+
+/// Reads the points of the corridor `depth` m beside `centre` of the cloud
+/// `spec`, in mm from `origin`.
+///
+/// Cost: a look at the list of blocks, then decoding at most 4 ×
+/// [`MAX_SURVEY`] points (~50 ns each) and those of the blocks beside.
+fn read_placed(spec: &str, origin: [f64; 3], centre: &[[f64; 3]], depth: f64) -> Placed {
+    let read = || -> Result<Placed, String> {
+        let source = ohl_pointcloud::open_source(spec)?;
+        let line: Vec<[f64; 2]> = centre.iter().map(|p| [p[0], p[1]]).collect();
+        // (A metre wider: a point on its edge is not lost to rounding;
+        // the corridor drawn takes its own.)
+        let area = ohl_lidar::Corridor::new(&[line], depth + 1.0);
+        let mm = |v: f64, i: usize| ((v - origin[i]) * 1000.0).round() as i32;
+        let mut points = Vec::new();
+        let budget =
+            ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(120));
+        let (_, share) =
+            source.visit_share(&area, 4 * MAX_SURVEY as u64, &budget, &mut |x, y, z, c| {
+                points.push(([mm(x, 0), mm(y, 1), mm(z, 2)], c));
+            })?;
+        Ok(Placed { points, share })
+    };
+    read().unwrap_or_else(|e| {
+        log::warn!("the LiDAR points along the profile not read: {e}");
+        Placed {
+            points: Vec::new(),
+            share: 0.0,
+        }
+    })
+}
+
+/// Said in the profile while the LiDAR points near the line are read.
+pub(crate) const POINTS_READ: &str = "the LiDAR points near the line are being read: a thinned share of the cloud is shown meanwhile";
+
 /// Said in the profile while its ground is being made: none drawn yet, or
 /// the one before.
 const GROUND_WAITS: [&str; 2] = [
@@ -567,7 +634,13 @@ fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sy
 /// What lies within `depth` (the line width) of the centreline `centre`
 /// (`length` long): the LiDAR points loaded, the 3D lines and points of
 /// the drawings (the ground's: [`Along`]).
-fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Built {
+fn corridor(
+    model: &Model,
+    points: &[crate::model::LidarPoint],
+    centre: &[[f64; 3]],
+    length: f64,
+    depth: f64,
+) -> Built {
     let mut out = Built {
         drawing: RouteDrawing {
             route: String::new(),
@@ -601,8 +674,7 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
     let (lo, hi) = (within.lo, within.hi);
     // The LiDAR points loaded (thinned to the point budget), each class
     // as in the other views.
-    let near_lidar: Vec<&crate::model::LidarPoint> = model
-        .points
+    let near_lidar: Vec<&crate::model::LidarPoint> = points
         .iter()
         .filter(|(q, _)| {
             let (x, y) = (
@@ -853,6 +925,7 @@ impl ProfileView {
         drawings: &mut crate::drawings::Drawings,
         buttons: (egui::PointerButton, egui::PointerButton),
     ) -> Option<crate::selection::Use> {
+        let _span = crate::perf::span("profile");
         self.sheets_drawn.clear();
         let routes = model.alignment_views();
         if routes.is_empty() {
@@ -874,8 +947,14 @@ impl ProfileView {
         self.header_ui(ui, model, &routes, &show, drawings);
         // The line width: the drawings' (one setting).
         let depth = drawings.line_width();
-        self.build(ui, model, case, &routes, &show, depth)?;
-        self.take_ground(ui.ctx(), model, depth);
+        {
+            let _span = crate::perf::span("profile: build");
+            self.build(ui, model, case, &routes, &show, depth)?;
+        }
+        {
+            let _span = crate::perf::span("profile: ground");
+            self.take_ground(ui.ctx(), model, depth);
+        }
         let (sheets, curves) = sheet_preview(
             ui,
             drawings,
@@ -916,12 +995,23 @@ impl ProfileView {
             u64::from(rect.max.y.to_bits()),
         ];
         self.paint_corridor(&painter, &fr, model, view_key);
+        let span = crate::perf::span("profile: ground lines");
         self.paint_ground_lines(&painter, &fr, model);
+        drop(span);
         self.paint_joints(&painter, &fr);
         self.paint_structures(&painter, &fr, model, selection);
         self.paint_wires(&painter, &fr, model, case, selection, view_key);
         self.paint_sheets(&painter, &fr, sheets, curves);
         self.paint_title(&painter, &fr, ratio);
+        if let Some(note) = &self.points_note {
+            painter.text(
+                rect.center_top() + egui::vec2(0.0, 40.0),
+                egui::Align2::CENTER_TOP,
+                note,
+                egui::FontId::proportional(11.0),
+                ui.visuals().weak_text_color(),
+            );
+        }
         if self.ground_waits {
             let before = &self.drawing.as_ref().expect("built").1.drawing.ground;
             painter.text(
@@ -1017,6 +1107,21 @@ impl ProfileView {
                 _ => self.invalidate(),
             }
         }
+        // The points read by place came: drawn with them.
+        if let Some(job) = &self.placed_job {
+            match job.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.placed_job = None,
+                Ok(read) => {
+                    self.placed_job = None;
+                    for p in read {
+                        self.placed.retain(|q| q.0 != p.0);
+                        self.placed.push(p);
+                    }
+                    self.invalidate();
+                }
+            }
+        }
         if self.drawing.as_ref().is_none_or(|(k, _)| *k != key) {
             self.outdated = None;
             let started = std::time::Instant::now();
@@ -1063,6 +1168,11 @@ impl ProfileView {
             };
             let mut parts = Vec::new();
             self.parts.clear();
+            // The points read by place: those of every alignment drawn, the
+            // missing ones read on a thread (meanwhile those loaded).
+            let by_place = model.points_by_place();
+            let mut missing: Vec<(String, PlacedKey, Vec<[f64; 3]>)> = Vec::new();
+            let mut shares: Vec<f64> = Vec::new();
             let mut at = 0.0;
             for (k, d) in made {
                 self.parts.push(Part {
@@ -1071,7 +1181,29 @@ impl ProfileView {
                     at,
                 });
                 at += d.length;
-                let ck = corridor_key(model, &d.centreline, depth);
+                let placed = by_place.and_then(|spec| {
+                    let key: PlacedKey = (
+                        d.centreline.iter().flatten().map(|v| v.to_bits()).collect(),
+                        depth.to_bits(),
+                        spec.to_owned(),
+                        model.revisions.points,
+                    );
+                    let held = self
+                        .placed
+                        .iter()
+                        .find(|(id, at, _)| *id == routes[k].id && *at == key)
+                        .map(|p| p.2.clone());
+                    if held.is_none() {
+                        missing.push((routes[k].id.clone(), key, d.centreline.clone()));
+                    }
+                    held
+                });
+                if let Some(p) = &placed {
+                    shares.push(p.share);
+                }
+                let points: &[crate::model::LidarPoint] =
+                    placed.as_ref().map_or(&model.points, |p| &p.points);
+                let ck = corridor_key(model, points, &d.centreline, depth);
                 let route = &routes[k].id;
                 let kept = self
                     .corridors
@@ -1080,7 +1212,7 @@ impl ProfileView {
                 let mut b = match kept {
                     Some((.., b)) => b.clone(),
                     None => {
-                        let b = corridor(model, &d.centreline, d.length, depth);
+                        let b = corridor(model, points, &d.centreline, d.length, depth);
                         // One per route.
                         self.corridors.retain(|(r, ..)| r != route);
                         self.corridors.push((route.clone(), ck, b.clone()));
@@ -1091,6 +1223,44 @@ impl ProfileView {
                 // connection beside it only within the width.
                 b.drawing = d.shown(depth);
                 parts.push((format!("alignment {}", routes[k].id), b));
+            }
+            self.points_note = if !missing.is_empty() {
+                Some(POINTS_READ.into())
+            } else {
+                shares
+                    .iter()
+                    .copied()
+                    .fold(None, |m: Option<f64>, s| Some(m.map_or(s, |m| m.min(s))))
+                    .filter(|s| *s < 1.0)
+                    .map(|s| {
+                        format!(
+                            "LiDAR points near the line: about 1 in {:.0} of the cloud's (a \
+                             level of detail), at most {MAX_SURVEY} drawn",
+                            1.0 / s.max(1e-9)
+                        )
+                    })
+            };
+            if !missing.is_empty() && self.placed_job.is_none() {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let ctx = ui.ctx().clone();
+                let origin = model.origin;
+                std::thread::spawn(move || {
+                    let read = missing
+                        .into_iter()
+                        .map(|(id, key, centre)| {
+                            let p = read_placed(&key.2, origin, &centre, depth);
+                            (id, key, std::sync::Arc::new(p))
+                        })
+                        .collect();
+                    let _ = tx.send(read);
+                    ctx.request_repaint();
+                });
+                self.placed_job = Some(rx);
+                #[cfg(test)]
+                {
+                    self.placed_threads.0 += 1;
+                    self.placed_threads.1 |= self.points_note.as_deref() == Some(POINTS_READ);
+                }
             }
             let mut built = joined(parts)?;
             // By station: those of the view found by bisection.

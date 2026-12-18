@@ -217,6 +217,29 @@ pub trait PointSource {
         })
     }
 
+    /// Calls `visit(x, y, z, class)` for the points inside `area`: all of
+    /// them where they are `most` or fewer, else a share of them spread
+    /// over the area, of at least `most` / 16 points where the source has
+    /// levels of detail (a stored cloud: whole levels of 1 / 4^k),
+    /// otherwise every n-th point read. Gives the share, about (1: all).
+    fn visit_share(
+        &self,
+        area: &Corridor,
+        most: u64,
+        budget: &Budget,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(Stats, f64), String> {
+        let mut all: Vec<([f64; 3], u8)> = Vec::new();
+        let stats = self.visit(Some(area), None, budget, &mut |x, y, z, c| {
+            all.push(([x, y, z], c));
+        })?;
+        let every = all.len().div_ceil(most.max(1) as usize).max(1);
+        for (p, c) in all.into_iter().step_by(every) {
+            visit(p[0], p[1], p[2], c);
+        }
+        Ok((stats, 1.0 / every as f64))
+    }
+
     /// The points inside `area` of `classes` by square, to be read a few
     /// squares at a time on several threads; none where the source has no
     /// squares (a COPC file, tiles).
@@ -1675,6 +1698,65 @@ impl Store {
         Ok(stats)
     }
 
+    /// [`PointSource::visit_share`] of a stored cloud: the finest level of
+    /// detail of the blocks the area reaches whose points are `most` or
+    /// fewer (counted from the list of blocks), those of it in the area.
+    ///
+    /// Cost: a look at the list of blocks, then decoding the level read
+    /// (~50 ns a point).
+    pub fn visit_share(
+        &self,
+        cloud: &CloudInfo,
+        area: &Corridor,
+        most: u64,
+        budget: &Budget,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(Stats, f64), StoreError> {
+        let run = budget.start();
+        let (selected, total) = self.blocks_in(cloud, Some(area), &[true; 256])?;
+        let n: u64 = selected.iter().map(|s| s.4 as u64).sum();
+        let level = (0..=LOD_LEVELS)
+            .find(|k| n >> (2 * u32::from(*k)) <= most)
+            .unwrap_or(LOD_LEVELS);
+        let mut read = Vec::with_capacity(selected.len());
+        if level == 0 {
+            read.extend(selected.into_iter().map(|s| (s, Read::Whole)));
+        } else {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT count FROM pointcloud_lod WHERE block = ?1 AND level = ?2")?;
+            for s in selected {
+                let stored: Option<i64> = stmt
+                    .query_row(params![s.0, i64::from(level)], |r| r.get(0))
+                    .optional()?;
+                let how = match stored {
+                    Some(c) => Read::Stored(level, codec::block_count(c).map_err(err)?),
+                    None => Read::Pick(level),
+                };
+                read.push((s, how));
+            }
+        }
+        let mut stats = Stats {
+            skipped: total - read.len(),
+            ..Stats::default()
+        };
+        self.decode_levels(
+            cloud,
+            &read,
+            &run,
+            &mut stats,
+            None,
+            Some(area),
+            &mut |p, class, local| {
+                local.is_none_or(|a| a.contains(p[0], p[1])) && {
+                    visit(p[0], p[1], p[2], class);
+                    true
+                }
+            },
+        )?;
+        Ok((stats, 0.25f64.powi(i32::from(level))))
+    }
+
     /// Recomputes a cloud's point count and bounds from its blocks.
     fn update_summary(&self, cloud: &CloudInfo) -> Result<(), StoreError> {
         update_summary(&self.conn, cloud)
@@ -2309,6 +2391,18 @@ impl PointSource for CloudSource {
 
     fn class_counts(&self) -> Option<Vec<(u8, u64)>> {
         self.store.class_counts(&self.cloud).ok()
+    }
+
+    fn visit_share(
+        &self,
+        area: &Corridor,
+        most: u64,
+        budget: &Budget,
+        visit: &mut dyn FnMut(f64, f64, f64, u8),
+    ) -> Result<(Stats, f64), String> {
+        self.store
+            .visit_share(&self.cloud, area, most, budget, visit)
+            .map_err(|e| e.to_string())
     }
 
     /// The level of detail holding the share (level k: 1 / 4^k), every

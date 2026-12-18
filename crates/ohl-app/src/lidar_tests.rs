@@ -728,6 +728,76 @@ fn a_check_waits_for_its_own_pieces_of_the_ground() {
     }
 }
 
+/// A cloud loaded thinned: the profile draws the points near the line read
+/// from the cloud by place, all of them where they are few: the very
+/// points of a project with every point loaded; it says so while they are
+/// read.
+#[test]
+fn the_profile_reads_its_points_by_place() {
+    let (file, _) = project_with_cloud("lidar-by-place", 400);
+    let drawn = |m: Model| {
+        let mut h = harness(m, false);
+        let t = Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let (threads, said) = r.profile.placed_threads;
+            if let Some((_, b)) = &r.profile.drawing
+                && r.profile.points_note.is_none()
+                && !b.lidar.is_empty()
+            {
+                let mut l: Vec<_> = b.lidar.iter().map(|p| (p.2, p.1)).collect();
+                l.sort_unstable();
+                return (l, (threads, said));
+            }
+            assert!(t.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let all = load(&file);
+    assert!(all.points_by_place().is_none());
+    let thin = load_budget(&file, None, 5_000);
+    assert!(thin.points_by_place().is_some(), "{}", thin.points.len());
+    let few = thin
+        .points
+        .iter()
+        .filter(|(q, _)| q[0].abs() < 50_000 && q[1].abs() < 50_000)
+        .count();
+    let (want, _) = drawn(all);
+    let (got, (threads, said)) = drawn(thin);
+    assert!(
+        threads > 0 && said,
+        "read on a thread ({threads}), said meanwhile ({said})"
+    );
+    assert!(got.len() > 3 * few, "{} {few}", got.len());
+    assert_eq!(got, want);
+}
+
+/// A cut's points read by place are those the index of the points loaded
+/// finds when every point is loaded, to the millimetre.
+#[test]
+fn a_cut_reads_its_points_by_place() {
+    let (file, o) = project_with_cloud("lidar-cut-place", 100);
+    let m = load(&file);
+    assert!(m.points_by_place().is_none());
+    let plane = ohl_line::route::Plane {
+        origin: [o[0] + 3.0, o[1] - 2.0],
+        ahead: [0.6, 0.8],
+    };
+    let grid = crate::xsection::PointGrid::new(&m);
+    let sorted = |mut v: Vec<crate::xsection::SlabPoint>| {
+        v.sort_by_key(|p| p.2);
+        v.into_iter().map(|p| (p.2, p.1)).collect::<Vec<_>>()
+    };
+    let loaded = crate::xsection::slab(&m, &grid, &plane, 3.0, 20.0);
+    let spec = file.display().to_string();
+    let (read, tested, share) =
+        crate::xsection::read_slab(&spec, m.origin, &plane, 3.0, 20.0).unwrap();
+    assert_eq!(share, 1.0);
+    assert!(tested >= read.len() && read.len() > 50, "{}", read.len());
+    assert_eq!(sorted(read), sorted(loaded.lidar));
+}
+
 /// The window opens before the ground of a large cloud is made; what needs
 /// it waits: the clearance check asked for before runs once the ground is
 /// there and gives the very numbers of a project opened with its ground;

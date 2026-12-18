@@ -806,6 +806,17 @@ for it, with the reason. Where the pieces of the routes worked on would take
 more than half of the computer's memory, the ground is refused with the
 amount; ticking fewer routes makes it.
 
+### LiDAR points by place
+
+Where a line has more LiDAR points than are held in memory (a thinned share
+of them is, for the views; built 2026-12-17, in active development, not
+approved yet), the profile and the cross-sections read the points near them
+from the project file: every point where they are few, else the finest
+level of detail that holds them (a quarter, a sixteenth, … of the points),
+spread over the place. The view says which share it shows, and while they
+are read the thinned share is shown, said too. The checks never take the
+points held for the views: they read theirs from the file.
+
 ## The terrain surface
 
 The points are triangulated (constrained Delaunay, the

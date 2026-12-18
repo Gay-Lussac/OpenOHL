@@ -473,6 +473,10 @@ pub struct Slab {
     /// How many points the query looked at (those of the cells meeting
     /// the slab).
     pub tested: usize,
+    /// The points were read from the cloud by place
+    /// ([`Model::points_by_place`]): the share of its points they are (1:
+    /// all); none: those loaded.
+    pub share: Option<f64>,
 }
 
 fn grid_key(model: &Model) -> GridKey {
@@ -564,7 +568,51 @@ impl PointGrid {
 /// the ground surface cut by the plane, else the lowest LiDAR ground
 /// point of every half metre across.
 pub fn slab(model: &Model, grid: &PointGrid, plane: &Plane, depth: f64, width: f64) -> Slab {
-    let (lidar, tested) = grid.slab(model, plane, depth, width);
+    slab_with(model, grid.slab(model, plane, depth, width), plane, width)
+}
+
+/// The LiDAR points of the slab of `plane` read from the cloud `spec` by
+/// place: of the finest level of detail of at most a million points, in
+/// mm from `origin`; and how many were looked at, and their share of the
+/// cloud's.
+///
+/// Cost: a look at the list of blocks, decoding those near the slab
+/// (~50 ns a point).
+pub(crate) fn read_slab(
+    spec: &str,
+    origin: [f64; 3],
+    plane: &Plane,
+    depth: f64,
+    width: f64,
+) -> Result<(Vec<SlabPoint>, usize, f64), String> {
+    let source = ohl_pointcloud::open_source(spec)?;
+    // (A metre wider: a point on its edge is not lost to rounding; the
+    // slab's own bounds follow.)
+    let (a, b) = (plane.at(-width - 1.0), plane.at(width + 1.0));
+    let area = ohl_lidar::Corridor::new(&[vec![a, b]], depth + 1.0);
+    let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(60));
+    let (mut out, mut tested) = (Vec::new(), 0);
+    let (_, share) = source.visit_share(&area, 1_000_000, &budget, &mut |x, y, z, c| {
+        tested += 1;
+        let p = [x, y, z];
+        if plane.along(p).abs() <= depth {
+            let off = plane.offset(p);
+            if off.abs() <= width {
+                let q = [0, 1, 2].map(|k| ((p[k] - origin[k]) * 1000.0).round() as i32);
+                out.push(([off, z], c, q));
+            }
+        }
+    })?;
+    Ok((out, tested, share))
+}
+
+/// [`slab`] of the LiDAR points `lidar`, `tested` of them looked at.
+fn slab_with(
+    model: &Model,
+    (lidar, tested): (Vec<SlabPoint>, usize),
+    plane: &Plane,
+    width: f64,
+) -> Slab {
     let mut out = Slab {
         lidar,
         tested,
@@ -703,6 +751,12 @@ pub fn readout_hover(lidar: bool) -> String {
 /// index, the ground surface, a serial counted up when it is forgotten.
 type SlabKey = ([u64; 6], GridKey, usize, u64);
 
+/// The points of a slab being read by place: for which slab, the answer.
+type SlabRead = (
+    SlabKey,
+    std::sync::mpsc::Receiver<Result<(Vec<SlabPoint>, usize, f64), String>>,
+);
+
 /// The vertical field of view of a cut's camera (the main view's).
 const FOV_Y_DEG: f64 = 45.0;
 
@@ -801,6 +855,8 @@ pub struct CutView {
     /// Whether the front view set up was the one on the wires.
     fitted_wires: bool,
     slab: Option<(SlabKey, Arc<Slab>)>,
+    /// Its points being read by place, for the slab of that key.
+    points_job: Option<SlabRead>,
     /// The wires and structures of the last frame.
     pub contents: Contents,
     /// The heights from the ground to the top of what the slab holds
@@ -845,6 +901,7 @@ impl CutView {
             on_wires: None,
             fitted_wires: false,
             slab: None,
+            points_job: None,
             contents: Contents::default(),
             heights: None,
             rect: None,
@@ -1339,6 +1396,32 @@ fn panel_ui(
     );
     if view.slab.as_ref().is_none_or(|(k, _)| *k != key) {
         view.slab = Some((key, Arc::new(slab(model, grid, &plane, depth, width))));
+        // A cloud loaded thinned: its points here read by place, those
+        // loaded meanwhile.
+        view.points_job = model.points_by_place().map(|spec| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (spec, origin, ctx) = (spec.to_owned(), model.origin, ui.ctx().clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(read_slab(&spec, origin, &plane, depth, width));
+                ctx.request_repaint();
+            });
+            (key, rx)
+        });
+    }
+    if let Some((k, rx)) = &view.points_job
+        && let Ok(read) = rx.try_recv()
+    {
+        if *k == key {
+            match read {
+                Ok((lidar, tested, share)) => {
+                    let mut s = slab_with(model, (lidar, tested), &plane, width);
+                    s.share = Some(share);
+                    view.slab = Some((key, Arc::new(s)));
+                }
+                Err(e) => log::warn!("the cut's LiDAR points not read by place: {e}"),
+            }
+        }
+        view.points_job = None;
     }
     let slab = view.slab.as_ref().expect("made above").1.clone();
     view.contents = contents(model, case, &plane, depth, width);
@@ -1495,7 +1578,19 @@ fn panel_ui(
     };
     text(
         rect.left_top() + egui::vec2(8.0, 24.0),
-        format!("{how}; ground: {}", slab.ground_from),
+        format!(
+            "{how}; ground: {}{}",
+            slab.ground_from,
+            match (slab.share, view.points_job.is_some()) {
+                (_, true) =>
+                    "; LiDAR points being read: a thinned share shown meanwhile".to_owned(),
+                (Some(s), _) if s < 1.0 => format!(
+                    "; LiDAR points: about 1 in {:.0} of the cloud's (a level of detail)",
+                    1.0 / s.max(1e-9)
+                ),
+                _ => String::new(),
+            }
+        ),
         10.5,
         170,
     );
