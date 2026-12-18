@@ -1335,26 +1335,65 @@ fn paint_labels(
 /// Dots that would lie on one drawn already: of those of one colour with
 /// their middles in the same square of 2 pixels, themselves 6 px wide and
 /// more, only the first is drawn (2026-12-17: a whole country has dozens
-/// in a pixel).
+/// in a pixel). Of translucent ones, one as dense as all of them on each
+/// other ([`Dots::faint`]), so that they look as before.
 #[derive(Default)]
-struct Dots(std::collections::HashSet<(i32, i32, egui::Color32)>);
+struct Dots {
+    seen: std::collections::HashSet<(i32, i32, egui::Color32)>,
+    /// The translucent ones: where the first lies, how many, in the order
+    /// they came.
+    faint: Vec<(egui::Pos2, u32, egui::Color32)>,
+    faint_at: std::collections::HashMap<(i32, i32, egui::Color32), usize>,
+}
 
 impl Dots {
-    /// Whether the dot at `p` is to be drawn.
+    /// Whether the dot at `p` is to be drawn now: an opaque one first in
+    /// its square; a translucent one is kept for [`Dots::faint`].
     fn shows(&mut self, p: egui::Pos2, color: egui::Color32) -> bool {
         let square = |v: f32| (v / 2.0).floor() as i32;
-        self.0.insert((square(p.x), square(p.y), color))
+        let key = (square(p.x), square(p.y), color);
+        if color.a() == 255 {
+            return self.seen.insert(key);
+        }
+        let next = self.faint.len();
+        let k = *self.faint_at.entry(key).or_insert(next);
+        if k == next {
+            self.faint.push((p, 0, color));
+        }
+        self.faint[k].1 += 1;
+        false
+    }
+
+    /// The translucent dots, `radius` px: one for those of a square, as
+    /// dense as they are on each other (1 − (1 − a)ⁿ).
+    fn faint(self, radius: f32) -> Vec<egui::Shape> {
+        self.faint
+            .into_iter()
+            .map(|(p, n, c)| {
+                let [r, g, b, a] = c.to_srgba_unmultiplied();
+                let clear = (1.0 - f32::from(a) / 255.0).powi(n.min(64) as i32);
+                let a = (255.0 * (1.0 - clear)).round() as u8;
+                egui::Shape::circle_filled(
+                    p,
+                    radius,
+                    egui::Color32::from_rgba_unmultiplied(r, g, b, a),
+                )
+            })
+            .collect()
     }
 }
 
 /// The structures: a dot each (white when selected, faded off the route
-/// worked on, coloured by usage), of those on each other one ([`Dots`]).
+/// worked on and under the others, coloured by usage), of those on each
+/// other one ([`Dots`]).
 fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], off: &[bool]) {
     let Frame { model, rect, .. } = *fr;
     let to_screen = fr.to_screen();
     let room = rect.expand(20.0);
     let faded = crate::plan_net::faded();
     let mut dots = Dots::default();
+    // (The faded ones under the others.)
+    let below = painter.add(egui::Shape::Noop);
     for (n, s) in model.line.structures.iter().enumerate() {
         let p = to_screen(s.position);
         if !room.contains(p) {
@@ -1381,6 +1420,7 @@ fn paint_structures(painter: &egui::Painter, fr: &Frame<'_>, chosen: &[String], 
         }
         painter.circle_filled(p, if selected { 6.0 } else { 3.5 }, color);
     }
+    painter.set(below, egui::Shape::Vec(dots.faint(3.5)));
 }
 
 /// The scale bar, north, and the cursor's project coordinates.
@@ -1431,5 +1471,42 @@ fn paint_scale_bar(painter: &egui::Painter, fr: &Frame<'_>, response: &egui::Res
             egui::FontId::monospace(11.0),
             egui::Color32::from_gray(200),
         );
+    }
+}
+
+#[cfg(test)]
+mod dots_tests {
+    use super::Dots;
+    use eframe::egui;
+
+    /// Opaque dots in one square of 2 px: the first only. Translucent
+    /// ones: one, as dense as all of them on each other, so that the
+    /// network of routes not worked on looks as when each was drawn.
+    #[test]
+    fn dots_on_each_other_are_drawn_once_as_dense_as_all() {
+        let mut d = Dots::default();
+        let grey = egui::Color32::from_gray(215);
+        assert!(d.shows(egui::pos2(10.2, 10.2), grey));
+        assert!(!d.shows(egui::pos2(11.9, 10.4), grey), "the same square");
+        assert!(d.shows(egui::pos2(12.0, 10.4), grey));
+        let faded = crate::plan_net::faded();
+        for k in 0..10 {
+            assert!(!d.shows(egui::pos2(20.0 + 0.1 * k as f32, 20.0), faded));
+        }
+        assert!(!d.shows(egui::pos2(40.0, 20.0), faded));
+        let shapes = d.faint(3.5);
+        assert_eq!(shapes.len(), 2);
+        let alpha = |s: &egui::Shape| match s {
+            egui::Shape::Circle(c) => c.fill.to_srgba_unmultiplied()[3],
+            _ => panic!("a circle"),
+        };
+        let one = f64::from(faded.to_srgba_unmultiplied()[3]) / 255.0;
+        let ten = 255.0 * (1.0 - (1.0 - one).powi(10));
+        assert!(
+            (f64::from(alpha(&shapes[0])) - ten).abs() <= 1.0,
+            "{}",
+            alpha(&shapes[0])
+        );
+        assert!(alpha(&shapes[1]).abs_diff(faded.to_srgba_unmultiplied()[3]) <= 1);
     }
 }
