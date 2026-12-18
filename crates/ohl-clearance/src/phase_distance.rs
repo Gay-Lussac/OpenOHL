@@ -187,7 +187,7 @@ pub struct PhaseDistancePair {
 /// l_k at the end of a conductor at `key` (`structure:set`): the height
 /// that lets the conductor swing across the line there (decided
 /// 2026-12-18), found from the conductor's wire point up through the
-/// strings holding it ([`swinging_height`]): a suspension I-string its
+/// strings holding it (`swinging_height`): a suspension I-string its
 /// length; a V across the line holds it (0 from there up); a V along the
 /// line swings as one piece, its height seen along the line; a tension
 /// string adds nothing but what holds its other end may swing (a TAK:
