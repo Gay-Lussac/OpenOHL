@@ -430,7 +430,7 @@ pub fn not_calculated(
     not_calculated_from(line, || index, library, exact, None)
 }
 
-/// [`not_calculated`], each section taken from `made` where it is there:
+/// `not_calculated`, each section taken from `made` where it is there:
 /// those drawn for other routes worked on, of the same line and libraries
 /// (a section is drawn from its own stringing data and where its
 /// structures stand, whatever the routes; 2026-12-18: all drawn again at
