@@ -286,14 +286,24 @@ impl Fine {
 impl Corridor {
     /// Corridor around the chords of a line's spans (attachment to
     /// attachment, in plan).
+    ///
+    /// Cost: one look per span point at a table of the structures made
+    /// once (2026-12-18: each point looked for among every structure took
+    /// 2.6 s on a country of 12 000 structures and 31 000 sections).
     pub fn along_spans(line: &ohl_line::Line, half_width: f64) -> Self {
+        // The first of an id, as [`ohl_line::Line::wire_point`] finds it.
+        let mut by_id: HashMap<&str, &ohl_line::Structure> =
+            HashMap::with_capacity(line.structures.len());
+        for s in &line.structures {
+            by_id.entry(s.id.as_str()).or_insert(s);
+        }
         let polylines: Vec<Vec<[f64; 2]>> = line
             .sections
             .iter()
             .map(|s| {
                 s.points
                     .iter()
-                    .filter_map(|p| line.wire_point(p))
+                    .filter_map(|p| by_id.get(p.structure.as_str())?.wire_at_set(p.set))
                     .map(|w| [w.position[0], w.position[1]])
                     .collect()
             })

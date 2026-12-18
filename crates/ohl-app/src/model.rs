@@ -64,6 +64,12 @@ pub struct Sources {
     /// than this is made after the opening, in the background
     /// ([`Model::ground_wait`]); none: at the opening.
     pub ground_later: Option<u64>,
+    /// Opened in the window: of a project's point cloud of more points
+    /// than this none is read at the opening; the 3D view reads its nodes
+    /// by the camera's place and distance ([`crate::octree`]), the profile,
+    /// the cuts and the checks read theirs by place. None: a sample of
+    /// the whole cloud is read into [`Model::points`], as before.
+    pub streamed_above: Option<u64>,
 }
 
 /// The ground from the LiDAR points that is not there yet
@@ -4143,6 +4149,25 @@ pub fn read_cloud(
         scheme = s;
     }
     if let Some(spec) = cloud.clone() {
+        // A project's cloud of an earlier build: the index of its blocks
+        // made once, so that what follows looks up its blocks from it.
+        let (file, _) = ohl_lidar::cloud_spec(&spec);
+        if !ohl_pointcloud::copc::is_copc(file)
+            && let Ok(store) = ohl_pointcloud::Store::open(file)
+            && store.has_index().is_ok_and(|has| !has)
+        {
+            let t = Instant::now();
+            match store.index_blocks() {
+                Ok(_) => step(format!(
+                    "the point cloud's index of blocks made in {:.1?} (once)",
+                    t.elapsed()
+                )),
+                Err(e) => step(format!(
+                    "the point cloud's blocks are looked up without their index ({e}): \
+                     slower on a large cloud"
+                )),
+            }
+        }
         let t = Instant::now();
         // A project's cloud or a COPC file.
         let source = ohl_pointcloud::open_source(&spec)?;
@@ -4196,7 +4221,29 @@ pub fn read_cloud(
         // Exit clause: decoding is ~1 s per 10⁷ points; 10 min is far beyond.
         let budget =
             ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(600));
-        let stats = if total <= SAMPLED_ABOVE && known.is_some() {
+        // A large cloud of a project, its classes counted: none read here
+        // (the sample of the whole cloud grew with it: 15 million points
+        // decoded of 945 million, 10 to 20 s; some 4 minutes for a country
+        // of 15 billion). What is drawn and worked out reads it by place.
+        let streamed = known.is_some()
+            && !ohl_pointcloud::copc::is_copc(ohl_lidar::cloud_spec(&spec).0)
+            && sources.streamed_above.is_some_and(|most| total > most);
+        let stats = if streamed {
+            if need_ground && !ground_classes.is_empty() {
+                ground = crate::lidar_edit::ground_of(
+                    source.as_ref(),
+                    &ground_classes,
+                    &corridor,
+                    ohl_io::ground_file::in_use(),
+                    step,
+                )?;
+            }
+            need_ground = false;
+            step(format!(
+                "points: {total} in the cloud, read by place as they are drawn or worked out"
+            ));
+            ohl_pointcloud::Stats::default()
+        } else if total <= SAMPLED_ABOVE && known.is_some() {
             // One pass over every point.
             source.visit(None, None, &budget, &mut |x, y, z, c| {
                 if thinning.keep(c) {
@@ -4242,13 +4289,15 @@ pub fn read_cloud(
             }
             sample
         };
-        step(format!(
-            "points: {} decoded of {} in {:.1?}; {} shown",
-            stats.points_read,
-            total,
-            t.elapsed(),
-            points.len(),
-        ));
+        if !streamed {
+            step(format!(
+                "points: {} decoded of {} in {:.1?}; {} shown",
+                stats.points_read,
+                total,
+                t.elapsed(),
+                points.len(),
+            ));
+        }
         if need_ground && ground_points.points().len() >= 3 {
             let t = Instant::now();
             let g = ground_points

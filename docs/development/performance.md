@@ -4668,6 +4668,45 @@ profile drawn for it.
 Measured with `country_view_benchmark`, `country_work_benchmark` and
 `country_opening_benchmark` (`crates/ohl-app/src/country_bench.rs`).
 
+### Opening a country's LiDAR without reading its points (2026-12-18)
+
+The same country network with the LiDAR of ten routes (945 million points,
+59 930 blocks), one route worked on, then another ticked; the folder of kept
+ground pieces empty; "before" and "after" one after the other on fresh
+copies of the file, load 3 to 10 on 10 cores
+([decision log](decisions.md#2026-12-18-built-a-countrys-lidar-is-read-by-place-from-the-opening)).
+Seconds from the start of the opening, first opening / again:
+
+| | Before | After |
+|---|---|---|
+| The model | 13.3 / 5.7 | 9.7 (of which 5.5 the index of the blocks, once) / 3.1 |
+| of which the points read for the view | 9.1 / 2.7 (15 million decoded, 2.1 million held) | 0 |
+| of which the class counts and the corridor of every span | 5.1 / 2.1 | 0.1 / 0.1 |
+| The first picture | 14.4 / 6.7 | 10.7 / 4.0 |
+| The LiDAR points 600 m from the route drawn | | 10.8 / 4.2 (565 000 points, 46 nodes) |
+| The ground near the route | 28.5 / 11.9 | 23.2 / 7.4 |
+| Memory with the model, MB | 1 660 / 2 780 | 1 450 / 2 720 |
+
+What grew with the points at each opening: a sample of the whole cloud read
+for the view (level 3 of every block, 1/64 of the points: on 15 billion
+points some 240 million decoded, minutes) though the 3D view streams its
+nodes by place and the profile and the cuts read theirs by place; the class
+counts and the streamed view's list of nodes read every block's row, which
+lies beside the start of its points (a page of the file per block: 5 s
+from the disk for these 945 million points, 0.3 s from memory); the corridor
+of every span found each span point's structure among all of them (2.6 s).
+Now nothing is read for the view at the opening, the blocks are looked up
+in an index of them (5 MB here), and the corridor by a table of the
+structures. Flying along the route 600 m / 3 km above it with the points
+streamed: 15.7 / 9.7 ms a frame (median; 932 000 / 127 000 points drawn).
+
+Not changed here: the ground near the route (12 s of making its 112 pieces
+the first time); the frame in which the profile takes the points read for
+it (0.5–0.6 s, the line's drawing made again: part of the next step); the
+list of the streamed view's nodes is looked at whole in each frame (2 849
+squares of 256 m here, some 45 000 on the country: about 1 ms, not
+measured there yet).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

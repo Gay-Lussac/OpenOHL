@@ -13,6 +13,7 @@
 //! ```bash
 //! OHL_BENCH_FILE=/path/to/copy.ohl cargo test --profile bench-fast -p ohl-app country_view_benchmark -- --ignored --nocapture
 //! # OHL_BENCH_ROUTES=all|one|most  the routes ticked (default all; most: all but one)
+//! # OHL_BENCH_ROUTE=ID             with one: that route (default: the longest)
 //! # OHL_BENCH_VIEW=large|small     3000 × 1900 pixels at two per point, or 1600 × 1000 (default large)
 //! # OHL_BENCH_FAR=KM               the render distance of every layer (default: the table's)
 //! # OHL_BENCH_BARS=N               every structure with an outline of about N bars
@@ -379,6 +380,10 @@ fn country_view_benchmark() {
                 point_budget: 0,
                 corridor: 60.0,
                 view: Some(view),
+                // As the window: a large cloud's ground made after the
+                // opening, its points read by place.
+                ground_later: Some(model::SAMPLED_ABOVE),
+                streamed_above: Some(model::SAMPLED_ABOVE),
                 ..Sources::default()
             },
             &|_| {},
@@ -391,7 +396,8 @@ fn country_view_benchmark() {
     };
     let mut m = match ticked.as_str() {
         "one" => {
-            let id = longest_route(&open(some(["none of them".to_owned()].into())));
+            let id = var("OHL_BENCH_ROUTE")
+                .unwrap_or_else(|| longest_route(&open(some(["none of them".to_owned()].into()))));
             open(some([id].into()))
         }
         "most" => {
@@ -1325,6 +1331,11 @@ fn country_opening_benchmark() {
     // As the window: a large cloud's ground made after the opening.
     let ground_later =
         (var("OHL_BENCH_GROUND").as_deref() != Some("first")).then_some(model::SAMPLED_ABOVE);
+    // As the window: a large cloud's points read by place
+    // (`OHL_BENCH_STREAM=no`: a sample of the whole cloud read at the
+    // opening, as before 2026-12-18).
+    let streamed_above =
+        (var("OHL_BENCH_STREAM").as_deref() != Some("no")).then_some(model::SAMPLED_ABOVE);
     let every = var("OHL_BENCH_ROUTES").is_some_and(|v| v == "all");
     let budget = var("OHL_BENCH_POINTS")
         .and_then(|p| p.parse().ok())
@@ -1339,6 +1350,7 @@ fn country_opening_benchmark() {
                 point_budget: budget,
                 corridor: 60.0,
                 ground_later,
+                streamed_above,
                 view: Some(ViewPrefs {
                     work_routes: var("OHL_BENCH_ROUTE").into_iter().collect(),
                     every_route: every,
@@ -1377,6 +1389,30 @@ fn country_opening_benchmark() {
             t.elapsed().as_secs_f64(),
             memory()
         );
+        // The LiDAR points near the route worked on: the 3D view 600 m
+        // from the middle of its longest alignment, until every node it
+        // asks for is drawn.
+        if h.state_mut()
+            .ready()
+            .is_some_and(|r| r.model.cloud.is_some())
+        {
+            h.state_mut().show_tab(Tab::View3d);
+            let at = {
+                let w = way(&h.state_mut().ready().unwrap().model);
+                w.get(w.len() / 2).copied()
+            };
+            if let Some(at) = at {
+                h.state_mut().ready().unwrap().view3d.camera = Some(camera(at, 600.0));
+                let (n, _, worst) = settle(&mut h, 300.0);
+                let s = h.state_mut().ready().unwrap().view3d.stream_stats();
+                println!(
+                    "  the points 600 m from the route drawn after {:.2} s ({n} frames, the \
+                     slowest {worst:.0} ms), memory {:.0} MB: {s:?}",
+                    t.elapsed().as_secs_f64(),
+                    memory()
+                );
+            }
+        }
         // The ground of the points arriving: how long after the opening,
         // and the longest frame meanwhile (the one that takes it).
         let (mut frames, mut worst) = (0, 0.0f64);
@@ -1403,7 +1439,8 @@ fn country_opening_benchmark() {
             phases.sort_by_key(|p| std::cmp::Reverse(p.1));
             phases
                 .iter()
-                .take(6)
+                .filter(|p| p.1.as_millis() >= 10)
+                .take(16)
                 .map(|(n, d, _)| format!("{n} {:.0}", d.as_secs_f64() * 1e3))
                 .collect::<Vec<_>>()
                 .join(", ")

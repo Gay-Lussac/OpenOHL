@@ -110,6 +110,20 @@ pub fn lod_level(i: usize) -> u8 {
     }
     level
 }
+/// The index of the blocks (2026-12-18): what the views and the checks
+/// look up of every block in an area (its place, class, points, lowest
+/// point; of its levels their points and highest point) read from the
+/// index alone. Without it each look read every block's row, which lies
+/// beside the start of its points: a page of the file per block (on a
+/// country of 15 billion points some 16 GB read from the disk, one to two
+/// minutes; with it some 100 MB). Optional: files without it read as
+/// before ([`Store::index_blocks`] makes it), and the schema number stays
+/// 2.
+pub const BLOCK_INDEX: &str = "CREATE INDEX IF NOT EXISTS pointcloud_block_place
+         ON pointcloud_block (cloud, cx, cy, class, count, z0);
+     CREATE INDEX IF NOT EXISTS pointcloud_lod_count
+         ON pointcloud_lod (block, level, count, z1);";
+
 /// Default chunk size, m: 64 m, a quarter of the default grid tile
 /// (ADR-0008), so blocks nest in the tiles of the project's chunk grid.
 pub const DEFAULT_CHUNK: f64 = 64.0;
@@ -548,7 +562,46 @@ impl Store {
                 )));
             }
         }
-        Ok(Self { conn })
+        let store = Self { conn };
+        // A store without blocks yet gets the index of its blocks now (at
+        // no cost; SQLite keeps it as blocks come).
+        if !store.has_index()? {
+            let empty: bool = store.conn.query_row(
+                "SELECT NOT EXISTS (SELECT 1 FROM pointcloud_block)",
+                [],
+                |r| r.get(0),
+            )?;
+            if empty {
+                store.conn.execute_batch(BLOCK_INDEX)?;
+            }
+        }
+        Ok(store)
+    }
+
+    /// Whether the file has the index of its blocks ([`BLOCK_INDEX`]).
+    pub fn has_index(&self) -> Result<bool, StoreError> {
+        let n: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index'
+             AND name IN ('pointcloud_block_place', 'pointcloud_lod_count')",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok(n == 2)
+    }
+
+    /// Makes the index of the blocks ([`BLOCK_INDEX`]) where the file has
+    /// none (a file of a build before 2026-12-18); whether it was made now.
+    ///
+    /// Cost: one read of every block's row, as one look over the list of
+    /// blocks without it took (some 5 s for 10⁹ points read from the disk,
+    /// 0.3 s from memory); the index is some 5 MB per 10⁹ points. It
+    /// writes to the file: refused on one that cannot be written.
+    pub fn index_blocks(&self) -> Result<bool, StoreError> {
+        if self.has_index()? {
+            return Ok(false);
+        }
+        self.conn.execute_batch(BLOCK_INDEX)?;
+        Ok(true)
     }
 
     /// The point clouds in the project.

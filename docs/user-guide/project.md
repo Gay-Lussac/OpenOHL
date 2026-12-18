@@ -344,8 +344,18 @@ time; each level holds the coarser ones. They cost a third more coordinate
 data (intensities and returns are stored once). A view far away reads a
 level instead of the whole block — the 3D view streams by them under a
 point budget (see the desktop app's [Level of detail](desktop-app.md#level-of-detail)),
-and opening a cloud of more than 20 million points takes the points shown
-from them (the terrain surface still from every ground point in the corridor).
+and opening a cloud of more than 20 million points in OHL-Design reads none
+of them: the 3D view reads the nodes near the camera as it moves, and the
+profile, the cross-sections and the checks read the points they need by
+place, every one of them (before 2026-12-18 a sample of the whole cloud was
+read at each opening: 15 million points of a billion, 10 to 20 s). The
+ground is made from every ground point near the routes worked on.
+
+The file also holds an **index of the blocks** (their place, class, points
+and heights, without the points): what a view or a check looks up of the
+blocks in an area is read from it alone. A project from before 2026-12-18
+gets it at its first opening in OHL-Design (some 5 s per billion points,
+once; a file that cannot be written is read without it, slower).
 
 Imports build the levels. Projects from before (point-cloud schema 1) are
 read as they are — the levels are then picked from the whole blocks while

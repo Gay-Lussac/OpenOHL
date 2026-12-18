@@ -288,6 +288,17 @@ fn load_with(file: &Path, ground_later: Option<u64>) -> Model {
 
 /// [`load_with`] with `budget` points loaded at most.
 fn load_budget(file: &Path, ground_later: Option<u64>, budget: usize) -> Model {
+    load_sources(file, ground_later, budget, None)
+}
+
+/// [`load_budget`], none of a cloud of more points than `streamed_above`
+/// read at the opening ([`Sources::streamed_above`]).
+fn load_sources(
+    file: &Path,
+    ground_later: Option<u64>,
+    budget: usize,
+    streamed_above: Option<u64>,
+) -> Model {
     let root = crate::tests::root();
     let ex = root.join("examples/synthetic-line");
     let mut m = model::load(
@@ -299,6 +310,7 @@ fn load_budget(file: &Path, ground_later: Option<u64>, budget: usize) -> Model {
             corridor: 60.0,
             user: Some("tester".into()),
             ground_later,
+            streamed_above,
             ..Sources::default()
         },
         &|_| {},
@@ -771,6 +783,113 @@ fn the_profile_reads_its_points_by_place() {
     );
     assert!(got.len() > 3 * few, "{} {few}", got.len());
     assert_eq!(got, want);
+}
+
+/// A large cloud is not read at the opening (2026-12-18): no point is held
+/// in memory, its classes are counted all the same; the profile draws the
+/// very points of a project with every point loaded, read by place; a
+/// clearance check of its points finds what it finds with every point
+/// loaded (the checks read the cloud, whatever the views hold); the 3D
+/// view streams it.
+#[test]
+fn a_cloud_not_read_at_the_opening_is_read_by_place() {
+    let (file, o) = project_with_cloud("lidar-streamed", 400);
+    let all = load(&file);
+    let by_place = load_sources(&file, None, 1_000_000, Some(1_000));
+    assert!(all.points.len() == 160_000 && all.points_by_place().is_none());
+    assert!(by_place.points.is_empty());
+    assert_eq!(by_place.class_counts, all.class_counts);
+    assert_eq!(by_place.cloud, all.cloud);
+    assert!(by_place.points_by_place().is_some());
+    // A clearance check of the points of class 5, every one of them.
+    let check = |m: &Model| {
+        let rules = ohl_clearance::RuleSet::parse(
+            "[[rule]]\nname = \"points\"\ntarget = \"points\"\nclasses = [5]\n\
+             vertical = \"40 m\"\n",
+        )
+        .unwrap()
+        .rules;
+        let case = m.cases[0].case.clone();
+        // Solved by the check, every section.
+        let input = crate::clearance::Input {
+            solved: None,
+            sections: m.line.sections.iter().map(|s| s.id.clone()).collect(),
+            ..crate::clearance::Input::one_case(m, &case, Vec::new(), Vec::new(), rules)
+        };
+        let report = crate::clearance::run(&input).unwrap();
+        report
+            .findings
+            .iter()
+            .map(|f| format!("{f:?}"))
+            .collect::<Vec<_>>()
+    };
+    let want = check(&all);
+    assert!(!want.is_empty(), "the rule finds points");
+    assert_eq!(check(&by_place), want);
+    // The profile: the points near the line, read by place, those of
+    // every point loaded.
+    let drawn = |m: Model| {
+        let mut h = harness(m, false);
+        let t = Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            if let Some((_, b)) = &r.profile.drawing
+                && r.profile.points_note.is_none()
+                && !b.lidar.is_empty()
+            {
+                let mut l: Vec<_> = b.lidar.iter().map(|p| (p.2, p.1)).collect();
+                l.sort_unstable();
+                return l;
+            }
+            assert!(t.elapsed() < Duration::from_secs(60));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let (want, got) = (drawn(load(&file)), drawn(by_place));
+    assert!(!want.is_empty());
+    assert_eq!(got, want);
+    // The 3D view: streamed, every point drawn there.
+    if ohl_render::headless_device().is_err() {
+        return;
+    }
+    let mut h = harness(load_sources(&file, None, 1_000_000, Some(1_000)), true);
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    h.step();
+    h.state_mut().ready().unwrap().view3d.camera = Some(above([o[0], o[1], o[2] + 2.0], 45.0));
+    streamed(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    let visible: HashSet<Layer> = r.visible.clone();
+    assert!(r.view3d.drawn_lidar(&r.model, &visible).len() > 1_000);
+}
+
+/// The corridor along a line's spans found by a table of the structures
+/// (2026-12-18) is the one found by looking for each span point's
+/// structure in the line, on a country of routes.
+#[test]
+fn the_corridor_along_the_spans_is_found_by_a_table() {
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons: 600,
+        ..Default::default()
+    })
+    .unwrap();
+    let line = &country.line;
+    let polylines: Vec<Vec<[f64; 2]>> = line
+        .sections
+        .iter()
+        .map(|s| {
+            s.points
+                .iter()
+                .filter_map(|p| line.wire_point(p))
+                .map(|w| [w.position[0], w.position[1]])
+                .collect()
+        })
+        .collect();
+    assert!(polylines.iter().map(Vec::len).sum::<usize>() > 1_000);
+    assert_eq!(
+        ohl_lidar::Corridor::along_spans(line, 60.0),
+        ohl_lidar::Corridor::new(&polylines, 60.0)
+    );
 }
 
 /// A cut's points read by place are those the index of the points loaded

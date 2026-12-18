@@ -4265,7 +4265,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 | `ohl_background::height::HeightStore::open` | `height_model`, `height_tile` (2026-12-15); `height_tile_import` only while an import runs | none (tables only added) |
 
@@ -4479,6 +4479,9 @@ pointcloud_block  (id INTEGER PRIMARY KEY,
 pointcloud_lod    (block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DELETE CASCADE,
                    level INTEGER NOT NULL, count INTEGER NOT NULL, z1 INTEGER NOT NULL,
                    xyz BLOB NOT NULL, PRIMARY KEY (block, level))
+-- optional (2026-12-18): the index of the blocks
+INDEX pointcloud_block_place ON pointcloud_block (cloud, cx, cy, class, count, z0)
+INDEX pointcloud_lod_count   ON pointcloud_lod (block, level, count, z1)
 pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
 pointcloud_withheld (id INTEGER PRIMARY KEY,           -- optional (2026-12-13, O41)
@@ -4631,6 +4634,19 @@ height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT N
   imported (since 2026-12-13, O41 phase 3: the first imported first, the
   one duplicate removal keeps; no format change — blocks written before
   keep their order, read as before).
+  **The index of the blocks** (2026-12-18, optional, `ohl_pointcloud::BLOCK_INDEX`):
+  `pointcloud_block_place` and `pointcloud_lod_count` hold every column of
+  a block and of its levels but the points, so that the list of blocks in
+  an area (`blocks_in`, `visit_level`), the class counts and the streamed
+  view's nodes (`lod_blocks`) are read from the index alone. Without it
+  each lookup read every block's row, which lies beside the start of its
+  points: a page of the file per block (a billion points: 1 GB read, some
+  5 s from the disk; it grows with the points). `Store::open` makes it in a
+  store without blocks; OHL-Design makes it at the first opening of an
+  older file (`Store::index_blocks`, one read of the blocks' rows, some 5 MB
+  per billion points), and reads a file that cannot be written without it.
+  SQLite keeps it as blocks are written, by any build; no format change,
+  the schema number stays 2.
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first
   point withheld, so files without it read as before and the schema
   number stays 2): the **withheld** points (deleted as withheld, the LAS

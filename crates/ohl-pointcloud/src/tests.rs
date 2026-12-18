@@ -912,6 +912,102 @@ fn nodes_read_by_level_of_detail() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// The index of the blocks (2026-12-18): a new store has it; a file of an
+/// earlier build without it reads the same (class counts, blocks in an
+/// area, the nodes and their points) and gets it from
+/// [`Store::index_blocks`], once; the lookups then read the index alone.
+#[test]
+fn the_index_of_the_blocks_is_made_and_read_the_same() {
+    use crate::octree::LodReader;
+    let dir = scratch("index");
+    let db = dir.join("p.ohl");
+    let points = synthetic(2_600_000.0, 300, 120);
+    let mut store = Store::open(&db).unwrap();
+    assert!(store.has_index().unwrap(), "made with the store");
+    store
+        .import_points(
+            "s",
+            "",
+            None,
+            DEFAULT_CHUNK,
+            0.001,
+            points.iter().copied(),
+            &Budget::new(),
+        )
+        .unwrap();
+    let cloud = store.cloud(None).unwrap();
+    store.build_lod(&cloud, &Budget::new(), |_, _| {}).unwrap();
+    assert!(!store.index_blocks().unwrap(), "there already");
+    let read = |db: &Path| {
+        let store = Store::open(db).unwrap();
+        let cloud = store.cloud(None).unwrap();
+        let counts = store.class_counts(&cloud).unwrap();
+        let blocks: Vec<String> = store
+            .lod_blocks(&cloud)
+            .unwrap()
+            .iter()
+            .map(|b| format!("{b:?}"))
+            .collect();
+        let source = CloudSource::open(db, None).unwrap();
+        let area = Corridor::new(
+            &[vec![[2_600_050.0, 1_200_010.0], [2_600_200.0, 1_200_090.0]]],
+            20.0,
+        );
+        let near = collect(&source, Some(&area), None);
+        let mut reader = octree::open_lod(&db.display().to_string()).unwrap();
+        let h = reader.hierarchy().clone();
+        let mut nodes = Vec::new();
+        for i in 0..h.nodes.len() {
+            let mut n = 0u64;
+            reader
+                .load(i, None, &[], &Budget::new(), &mut |_, _, _, _| n += 1)
+                .unwrap();
+            nodes.push((format!("{:?}", h.nodes[i]), n));
+        }
+        (counts, blocks, near, nodes)
+    };
+    let with = read(&db);
+    assert!(!with.2.is_empty() && !with.3.is_empty());
+    // As a file of an earlier build: without the index.
+    store
+        .conn
+        .execute_batch("DROP INDEX pointcloud_block_place; DROP INDEX pointcloud_lod_count;")
+        .unwrap();
+    drop(store);
+    // (Opened: not made for a store with blocks.)
+    assert!(!Store::open(&db).unwrap().has_index().unwrap());
+    assert_eq!(read(&db), with);
+    let store = Store::open(&db).unwrap();
+    assert!(store.index_blocks().unwrap(), "made now");
+    assert!(store.has_index().unwrap());
+    for q in [
+        "SELECT class, SUM(count) FROM pointcloud_block WHERE cloud = 1 GROUP BY class",
+        "SELECT b.id, b.cx, b.cy, b.class, b.count, b.z0, l.level, l.count, l.z1
+         FROM pointcloud_block b LEFT JOIN pointcloud_lod l ON l.block = b.id
+         WHERE b.cloud = 1 ORDER BY b.id",
+        "SELECT id, cx, cy, class, count, z0 FROM pointcloud_block
+         WHERE cloud = 1 AND cx BETWEEN 0 AND 9 AND cy BETWEEN 0 AND 9",
+    ] {
+        let plan: Vec<String> = store
+            .conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {q}"))
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            plan.iter()
+                .filter(|p| p.starts_with("SEARCH") || p.starts_with("SCAN"))
+                .all(|p| p.contains("COVERING INDEX")),
+            "{q}: {plan:?}"
+        );
+    }
+    drop(store);
+    assert_eq!(read(&db), with);
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// Loading speed of a large synthetic cloud (release: `cargo test
 /// --release -p ohl-pointcloud -- --ignored --nocapture lod_speed`):
 /// 25 million points imported, levels built, then one view's selection

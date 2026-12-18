@@ -950,6 +950,8 @@ impl App {
         sources.first_routes = true;
         // The window does not wait for the ground of a large point cloud.
         sources.ground_later = Some(crate::model::SAMPLED_ABOVE);
+        // Nor for the points of one: drawn and worked out by place.
+        sources.streamed_above = Some(crate::model::SAMPLED_ABOVE);
         // The class scheme: given, else this project's choice (an empty
         // path: the point cloud's own), else the one for every project.
         if sources.class_scheme.is_none() {

@@ -348,6 +348,7 @@ fn main() -> std::process::ExitCode {
         parts: None,
         first_routes: false,
         ground_later: None,
+        streamed_above: None,
     };
     if let Some(path) = args.screenshot {
         if !open {

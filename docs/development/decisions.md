@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-18 (built: a country's LiDAR is read by place from the opening)
+
+**Decision (2026-12-18):** "CAN you work on streaming the points from the
+database based on the LOD and position of the user?"; "we might need to find
+a way to make it load faster for the first start with lidar and ground".
+Display and reading only: no computed number changes, and every check reads
+every point it needs from the file as before (test: a clearance check of a
+cloud not read at the opening finds what it finds with every point loaded;
+the profile draws the very points of a project with every point loaded).
+[Measured](performance.md#opening-a-countrys-lidar-without-reading-its-points-2026-12-18).
+
+- **No point is read for the view at the opening** of a project's cloud of
+  more than 20 million points in OHL-Design (`Sources::streamed_above`):
+  the 3D view already streamed its nodes by the camera's place and distance
+  under a point budget, on threads, drawing a coarser node where one is not
+  read yet; the profile and the cuts read theirs by place. The sample of
+  the whole cloud read before (15 million points of 945 million, 3–9 s)
+  grew with the country. The command line's pictures read it as before.
+- **An index of the blocks** in the project file (optional, no format
+  change): the class counts, the blocks in an area and the streamed view's
+  nodes are looked up from it, not from the blocks' rows beside their
+  points. Made at the first opening of an older file (5.5 s for 945
+  million points, once), with every new store, kept by SQLite.
+- **The corridor along the spans** finds each span point's structure in a
+  table (2.6 s before on the country network, every LiDAR read and check
+  that builds it).
+
 ## 2026-12-18 (built: turning the 3D view of a country stays fluid)
 
 **Decision (2026-12-18):** "Also the fps were dropping on the full country";
