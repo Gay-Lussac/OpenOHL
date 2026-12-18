@@ -77,8 +77,19 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
     };
     let first = m.line.routes[0].id.clone();
     let mut found = BTreeSet::new();
-    for routes in [vec![], vec![first]] {
+    for (routes, hide) in [
+        (vec![], false),
+        (vec![first.clone()], false),
+        (vec![first], true),
+    ] {
         m.set_work_routes(routes.into_iter().collect());
+        m.hide_other_routes = hide;
+        // Every segment, for the pick among all of them, one after the
+        // other (structures' and spans' segments are made only when the
+        // pointer comes near them, 2026-12-18); those of the routes shown.
+        let scope = m.hide_other_routes.then(|| m.scope()).flatten();
+        let mut every = selection::candidates(&m, 0, &snaps);
+        every.retain(|c| scope.as_ref().is_none_or(|s| s.holds(&m.line, &c.0)));
         for bounds in [all, near(5_000.0), near(400.0), near(40.0)] {
             let mut cam = ohl_render::Camera::fit(&bounds);
             for turn in 0..3 {
@@ -128,6 +139,15 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
                         )
                     });
                     assert_eq!(format!("{a:?}"), format!("{b:?}"), "{bounds:?} {at:?}");
+                    if turn == 0 {
+                        let project = |p| project(p).map(|(q, _)| q);
+                        let c = selection::pick_among_all(&every, at, 14.0, &project);
+                        // (Inside a pole's outline with no line near: its
+                        // structure, which no segment gives.)
+                        if c != selection::Selection::None || a.0 == selection::Selection::None {
+                            assert_eq!(a.0, c, "{bounds:?} {at:?}");
+                        }
+                    }
                     if a.0 != selection::Selection::None {
                         found.insert(format!("{:?}", a.0));
                     }

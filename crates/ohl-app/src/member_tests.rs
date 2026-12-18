@@ -548,3 +548,74 @@ fn elevation_settings_are_kept_and_the_preview_shows_them() {
     assert!(t2.lines.iter().flat_map(|(l, _)| l).all(|q| q[1] < 0.0));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// What can be clicked holds a structure's segments only when the
+/// pointer comes near it (2026-12-18: a country of lattice towers held
+/// 12 million segments, made in 1.3 s at the first hover), and a pick is
+/// the same as among every segment: towers at level 2 turned every way,
+/// towers at level 1, seen from above and obliquely, all over the view.
+#[test]
+fn a_pick_among_towers_is_the_same_with_their_segments_made_when_near() {
+    let dir = scratch("members-lazy-pick");
+    let mut m = typed_in(&dir, false);
+    let (t1, t2) = (
+        m.line.structure("T1").unwrap().clone(),
+        m.line.structure("T2").unwrap().clone(),
+    );
+    let mut line = m.line.clone();
+    line.structures.clear();
+    line.sections.clear();
+    line.jumpers.clear();
+    for k in 0..24 {
+        let mut s = if k % 3 == 0 { t1.clone() } else { t2.clone() };
+        s = s.moved_to([60.0 * f64::from(k % 6), 45.0 * f64::from(k / 6), 500.0]);
+        s.orientation_deg = 17.0 * f64::from(k);
+        s.id = format!("X{k}");
+        line.structures.push(s);
+    }
+    m.line = line;
+    m.cases.clear();
+    let snaps = crate::selection::Snaps::default();
+    let all = crate::selection::candidates(&m, 0, &snaps);
+    let set = crate::selection::pick_set(&m, 0, &snaps);
+    // Only the strings, wire points and the like are held; the towers'
+    // members and the spans' points are not.
+    assert!(
+        set.counts()[0] * 4 < all.len(),
+        "{:?} of {}",
+        set.counts(),
+        all.len()
+    );
+    let mut picked = std::collections::BTreeSet::new();
+    for (k, view) in [
+        [1.0, 0.0, 0.0, 1.0],
+        [0.8, 0.6, -0.3, 0.9],
+        [0.5, -0.7, 0.6, 0.4],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // Metres to pixels ×8, x and y turned, z up (k > 0: oblique).
+        let project = move |p: [f64; 3]| {
+            let (x, y) = (
+                p[0] * view[0] + p[1] * view[1],
+                p[0] * view[2] + p[1] * view[3],
+            );
+            let up = if k == 0 { 0.0 } else { p[2] - 500.0 };
+            Some([8.0 * x + 50.0, 8.0 * (y - up) + 400.0])
+        };
+        for i in 0..100 {
+            for j in 0..100 {
+                let at = [f64::from(i) * 25.0 + 1.5, f64::from(j) * 25.0 - 300.5];
+                let a = crate::selection::pick_in_model(&m, 0, &snaps, at, 6.0, project);
+                let b = crate::selection::pick_among_all(&all, at, 6.0, &project);
+                assert_eq!(a, b, "view {k} at {at:?}");
+                if a != crate::selection::Selection::None {
+                    picked.insert(format!("{a:?}"));
+                }
+            }
+        }
+    }
+    assert!(picked.len() > 20, "{} picked: {picked:?}", picked.len());
+    let _ = std::fs::remove_dir_all(&dir);
+}

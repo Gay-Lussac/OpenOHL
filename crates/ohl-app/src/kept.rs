@@ -86,6 +86,12 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
         }
     }
 
+    /// The value kept, whatever its key (the benchmarks).
+    #[cfg(test)]
+    pub fn peek(&self) -> Option<V> {
+        self.lock().as_ref().map(|(_, v)| v.clone())
+    }
+
     /// Nothing kept any more: made again when next asked.
     pub fn forget(&self) {
         *self.lock() = None;

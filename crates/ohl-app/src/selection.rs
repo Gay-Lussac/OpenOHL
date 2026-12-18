@@ -563,6 +563,9 @@ pub type Candidate = (Selection, [f64; 3], [f64; 3]);
 /// Strings as drawn: (top, bottom) pieces by (structure, label).
 pub type StringPieces = std::collections::HashMap<(String, String), Vec<([f64; 3], [f64; 3])>>;
 
+/// A segment: its two ends.
+type Seg = ([f64; 3], [f64; 3]);
+
 /// Where each string is drawn in weather case `case` (as it is given:
 /// the case shown): (top, bottom) by (structure, label) — a
 /// section's strings as solved, a jumper's helping strings to their
@@ -770,13 +773,13 @@ fn sections_by_id(model: &Model) -> SectionsById<'_> {
     out
 }
 
-/// Solved sections by their ids (the first of an id).
-fn shapes_by_id(
+/// The places of solved sections by their ids (the first of an id).
+fn shape_places(
     shapes: &[ohl_line::solve::SectionShape],
-) -> std::collections::HashMap<&str, &ohl_line::solve::SectionShape> {
+) -> std::collections::HashMap<&str, usize> {
     let mut out = std::collections::HashMap::new();
-    for s in shapes {
-        out.entry(s.section.as_str()).or_insert(s);
+    for (n, s) in shapes.iter().enumerate() {
+        out.entry(s.section.as_str()).or_insert(n);
     }
     out
 }
@@ -822,10 +825,202 @@ fn span_object_candidates(
 /// piece), strings (all along them, where they are drawn: as solved in
 /// the case shown) and attachment points (string tops and
 /// clamps, where drawn), alignment points. LiDAR points are picked
-/// separately ([`pick_shown_at`]).
+/// separately ([`pick_shown_at`]). (What [`pick_set`] holds, with the
+/// segments of structures and spans made only where looked at.)
+#[cfg(test)]
 pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
-    use crate::scene::Part;
     let mut out = Vec::new();
+    let mut segs = Vec::new();
+    for p in pieces(model, case, snaps) {
+        match p {
+            Piece::Seg(c) => out.push(c),
+            Piece::Structure(n) => {
+                let s = &model.line.structures[n];
+                let sel = Selection::Structure(s.id.clone());
+                segs.clear();
+                structure_segments(model, s, &mut segs);
+                out.extend(segs.iter().map(|&(a, b)| (sel.clone(), a, b)));
+            }
+            Piece::Span(at) => {
+                let (shape, points) = span_of(model, at);
+                let sel = Selection::Span {
+                    section: shape.section.clone(),
+                    span: at.span as usize,
+                };
+                for w in points.windows(2) {
+                    out.push((sel.clone(), w[0], w[1]));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One thing that can be clicked ([`pieces`]): a segment, or every segment of a structure
+/// (the `n`-th of the line: [`structure_segments`]), made when the
+/// pointer comes near it ([`PickSet`]).
+enum Piece {
+    Seg(Candidate),
+    Structure(usize),
+    /// A span's pieces ([`span_of`]).
+    Span(SpanAt),
+}
+
+/// A span as solved: the case it is drawn in, its section's place among
+/// that case's shapes, its number.
+#[derive(Debug, Clone, Copy)]
+pub struct SpanAt {
+    case: usize,
+    shape: u32,
+    span: u32,
+}
+
+/// The shape and the points of span `at`.
+fn span_of(model: &Model, at: SpanAt) -> (&ohl_line::solve::SectionShape, &[[f64; 3]]) {
+    let shape = &model
+        .solved(at.case)
+        .expect("a case kept with what can be clicked")
+        .shapes[at.shape as usize];
+    (shape, &shape.spans[at.span as usize].points)
+}
+
+/// What a [`PickRun`] makes when looked at, with no segments (nor
+/// selection) of its own.
+#[derive(Debug, Clone, Copy)]
+enum Lazy {
+    /// The line's `n`-th structure ([`structure_segments`]).
+    Structure(u32),
+    /// A span ([`span_of`]).
+    Span(SpanAt),
+}
+
+impl Lazy {
+    /// What its segments select.
+    fn selection(self, model: &Model) -> Selection {
+        match self {
+            Self::Structure(n) => {
+                Selection::Structure(model.line.structures[n as usize].id.clone())
+            }
+            Self::Span(at) => Selection::Span {
+                section: span_of(model, at).0.section.clone(),
+                span: at.span as usize,
+            },
+        }
+    }
+
+    /// Its kind's [`bonus`].
+    fn bonus(self) -> f64 {
+        bonus(&match self {
+            Self::Structure(_) => Selection::Structure(String::new()),
+            Self::Span(_) => Selection::Span {
+                section: String::new(),
+                span: 0,
+            },
+        })
+    }
+}
+
+impl PickRun {
+    /// What its segments select.
+    fn selection(&self, model: &Model) -> Selection {
+        self.lazy
+            .map_or_else(|| self.sel.clone(), |l| l.selection(model))
+    }
+}
+
+/// The segments structure `s` is clicked by, in [`pieces`]' order:
+/// its place, then every line it is drawn with but its strings
+/// ([`crate::scene::structure_lines`], the same points).
+fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>) {
+    out.push((s.position, s.position));
+    // (As `structure_lines` places them, without a list per member.)
+    if let Some(b) = crate::scene::drawn_body(&model.bodies, s).filter(|b| !b.members.is_empty()) {
+        let at = crate::scene::type_origin(s);
+        let place = |p: [f64; 3]| ohl_structures::structures::to_global(at, s.orientation_deg, p);
+        for m in &b.members {
+            for w in m.points.windows(2) {
+                out.push((place(w[0]), place(w[1])));
+            }
+        }
+        return;
+    }
+    use crate::scene::Part;
+    for (part, pts) in crate::scene::structure_lines(&model.bodies, s) {
+        if part == Part::Insulator {
+            continue;
+        }
+        for w in pts.windows(2) {
+            out.push((w[0], w[1]));
+        }
+    }
+}
+
+/// A box holding every segment of [`structure_segments`] of `s`, without
+/// making them: the members' box in the structure's axes (kept by body in
+/// `bodies`) turned and moved as they are, a millimetre wider (rounding).
+fn structure_box(
+    model: &Model,
+    s: &ohl_line::Structure,
+    bodies: &mut std::collections::HashMap<usize, Option<Seg>>,
+) -> Seg {
+    let (mut lo, mut hi) = (s.position, s.position);
+    let mut add = |p: [f64; 3]| widen(&mut lo, &mut hi, p, p);
+    match crate::scene::drawn_body(&model.bodies, s).filter(|b| !b.members.is_empty()) {
+        Some(b) => {
+            let local = *bodies
+                .entry(std::ptr::from_ref(b) as usize)
+                .or_insert_with(|| {
+                    let mut it = b.members.iter().flat_map(|m| m.points.iter());
+                    let first = *it.next()?;
+                    let (mut l, mut h) = (first, first);
+                    for p in it {
+                        widen(&mut l, &mut h, *p, *p);
+                    }
+                    Some((l, h))
+                });
+            if let Some((l, h)) = local {
+                let at = crate::scene::type_origin(s);
+                for k in 0..8 {
+                    let c = [
+                        if k & 1 == 0 { l[0] } else { h[0] },
+                        if k & 2 == 0 { l[1] } else { h[1] },
+                        if k & 4 == 0 { l[2] } else { h[2] },
+                    ];
+                    add(ohl_structures::structures::to_global(
+                        at,
+                        s.orientation_deg,
+                        c,
+                    ));
+                }
+            }
+        }
+        None if s.members.is_empty() => {
+            // The stick drawing: a mast up to the highest point, arms out
+            // to the points.
+            let top = s
+                .points
+                .iter()
+                .map(|p| p.position[2])
+                .fold(s.position[2], f64::max);
+            add([s.position[0], s.position[1], top]);
+            for p in &s.points {
+                add(p.position);
+            }
+        }
+        None => {
+            for p in s.members.iter().flatten() {
+                add(*p);
+            }
+        }
+    }
+    let m = 1e-3;
+    (lo.map(|v| v - m), hi.map(|v| v + m))
+}
+
+/// What can be clicked (the segments the tests' `candidates` lists), a
+/// structure's segments and a span's as one [`Piece`].
+fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
+    let mut out: Vec<Piece> = Vec::new();
     // Strings are clicked with the structures or the attachment points.
     let strings = snaps.on(Snap::Attachment) || snaps.on(Snap::Structure) || snaps.on(Snap::Point);
     let pieces = if strings {
@@ -833,18 +1028,9 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
     } else {
         Default::default()
     };
-    for s in &model.line.structures {
+    for (n, s) in model.line.structures.iter().enumerate() {
         if snaps.on(Snap::Structure) {
-            let sel = Selection::Structure(s.id.clone());
-            out.push((sel.clone(), s.position, s.position));
-            for (part, pts) in crate::scene::structure_lines(&model.bodies, s) {
-                if part == Part::Insulator {
-                    continue;
-                }
-                for w in pts.windows(2) {
-                    out.push((sel.clone(), w[0], w[1]));
-                }
-            }
+            out.push(Piece::Structure(n));
         }
         if strings {
             // Every string all along it, where drawn (as given when not
@@ -857,24 +1043,28 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                 match pieces.get(&(s.id.clone(), x.label.clone())) {
                     Some(drawn) => {
                         for (a, b) in drawn {
-                            out.push((sel.clone(), *a, *b));
+                            out.push(Piece::Seg((sel.clone(), *a, *b)));
                         }
                     }
                     None => {
                         if let (Some(top), Some(w)) = (s.node(&x.top), s.wire(&x.wire)) {
-                            out.push((sel.clone(), top.position(), w.position));
+                            out.push(Piece::Seg((sel.clone(), top.position(), w.position)));
                         }
                     }
                 }
             }
         }
     }
-    out.extend(wire_point_candidates(model, &pieces, snaps, true));
+    out.extend(
+        wire_point_candidates(model, &pieces, snaps, true)
+            .into_iter()
+            .map(Piece::Seg),
+    );
     // A rigid link: its attachment point (drawn once per structure, not
     // per weather case).
     if snaps.on(Snap::RigidLink) {
         for (structure, label, a, b) in crate::link_tool::drawn_links(model) {
-            out.push((Selection::Point { structure, label }, a, b));
+            out.push(Piece::Seg((Selection::Point { structure, label }, a, b)));
         }
     }
     if let Some(c) = model.cases.get(case) {
@@ -890,26 +1080,29 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                 .copied()
                 .collect::<BTreeSet<usize>>()
                 .into_iter()
-                .filter_map(|k| Some((k, shapes_by_id(&model.solved(k)?.shapes))))
+                .filter_map(|k| Some((k, shape_places(&model.solved(k)?.shapes))))
                 .collect();
-            for &shape in model
+            for (k, n) in model
                 .line
                 .sections
                 .iter()
                 .zip(&drawn.first)
-                .filter_map(|(s, k)| shapes.get(k)?.get(s.id.as_str()))
+                .filter_map(|(s, k)| Some((*k, *shapes.get(k)?.get(s.id.as_str())?)))
             {
-                for (k, span) in shape.spans.iter().enumerate() {
-                    let sel = Selection::Span {
-                        section: shape.section.clone(),
-                        span: k,
-                    };
-                    for w in span.points.windows(2) {
-                        out.push((sel.clone(), w[0], w[1]));
-                    }
+                let shape = &model.solved(k).expect("listed above").shapes[n];
+                for span in 0..shape.spans.len() {
+                    out.push(Piece::Span(SpanAt {
+                        case: k,
+                        shape: n as u32,
+                        span: span as u32,
+                    }));
                 }
                 // Its span points and the spacers it holds.
-                out.extend(span_object_candidates(model, &sections, shape));
+                out.extend(
+                    span_object_candidates(model, &sections, shape)
+                        .into_iter()
+                        .map(Piece::Seg),
+                );
             }
             // Those not calculated (not worked on), where they are drawn:
             // their properties say so.
@@ -920,14 +1113,14 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                         span: k,
                     };
                     for w in points.windows(2) {
-                        out.push((sel.clone(), w[0], w[1]));
+                        out.push(Piece::Seg((sel.clone(), w[0], w[1])));
                     }
                 }
             }
         }
         if snaps.on(Snap::Jumper) {
             for j in &c.jumpers {
-                out.extend(jumper_candidates(j));
+                out.extend(jumper_candidates(j).into_iter().map(Piece::Seg));
             }
         }
     }
@@ -935,7 +1128,11 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
         let g = model.ground_drawn();
         for a in &model.line.alignment_points {
             let p = draped_on(g.as_deref(), a.position);
-            out.push((Selection::AlignmentPoint { id: a.id.clone() }, p, p));
+            out.push(Piece::Seg((
+                Selection::AlignmentPoint { id: a.id.clone() },
+                p,
+                p,
+            )));
         }
     }
     out
@@ -982,7 +1179,7 @@ pub fn drawn_cases(model: &Model, case: usize) -> std::collections::BTreeSet<usi
 }
 
 /// The copies of spans, jumpers and strings drawn in the other weather
-/// cases (and their wind's other side) than [`candidates`] has, each with
+/// cases (and their wind's other side) than [`pieces`] has, each with
 /// its case: a click on any of them picks the object.
 fn other_case_candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<(Candidate, usize)> {
     let mut out = Vec::new();
@@ -1318,7 +1515,7 @@ pub fn lidar_in_area(
     (out, total)
 }
 
-/// Picks among everything switched on in `snaps`: the [`candidates`], and
+/// Picks among everything switched on in `snaps`: the [`pieces`], and
 /// the LiDAR points straight from the model (millions of them: not made
 /// into candidates), all loaded (tests; the views pick what they draw:
 /// [`pick_shown`]).
@@ -1425,7 +1622,7 @@ pub fn pick_in_model_case(
 }
 
 /// What a click at `at` picks among everything switched on in `snaps`:
-/// the [`candidates`] (in the case shown), the copies in every other
+/// the [`pieces`] (in the case shown), the copies in every other
 /// weather case drawn ([`other_case_candidates`]; the case of the copy
 /// clicked where it is not the one shown, else `None`), poles by their
 /// outline, survey points, and the LiDAR points the view draws, `lidar`:
@@ -1492,14 +1689,21 @@ pub fn pick_seen_at(
     // snaps stay the same (decided 2026-11-14: made again at every pointer
     // move, the snap marker made the 3D view of a long line lag).
     let set = pick_set(model, case, snaps);
+    let _searching = crate::perf::span("pick search");
+    let structure = |l: Lazy, out: &mut Vec<Seg>| match l {
+        Lazy::Structure(n) => structure_segments(model, &model.line.structures[n as usize], out),
+        Lazy::Span(at) => {
+            out.extend(span_of(model, at).1.windows(2).map(|w| (w[0], w[1])));
+        }
+    };
     let mut best = set
-        .best(false, at, radius, &project, sees)
-        .map(|(score, r, on)| (score, r.sel.clone(), on));
+        .best(false, at, radius, &project, sees, &structure)
+        .map(|(score, r, on)| (score, r.selection(model), on));
     let mut picked_case = None;
-    if let Some((score, r, on)) = set.best(true, at, radius, &project, sees)
+    if let Some((score, r, on)) = set.best(true, at, radius, &project, sees, &structure)
         && best.as_ref().is_none_or(|b| score < b.0)
     {
-        best = Some((score, r.sel.clone(), on));
+        best = Some((score, r.selection(model), on));
         picked_case = Some(r.case);
     }
     // Inside a pole's outline on the screen (a pole at level 2 or 3 drawn
@@ -1582,14 +1786,18 @@ pub struct PickRun {
     lo: [f64; 3],
     hi: [f64; 3],
     segs: std::ops::Range<usize>,
+    /// Its segments made when looked at (`segs` empty): a lattice of a
+    /// thousand bars, the points of a span, are not held for every mast
+    /// and wire of a country.
+    lazy: Option<Lazy>,
 }
 
-/// What can be clicked of a model ([`candidates`], and the copies drawn in
+/// What can be clicked of a model ([`pieces`], and the copies drawn in
 /// other cases), in runs with their boxes ([`pick_set`]).
 #[derive(Debug, Default)]
 pub struct PickSet {
     segs: Vec<([f64; 3], [f64; 3])>,
-    /// The case picked in ([`candidates`]).
+    /// The case picked in ([`pieces`]).
     here: Vec<PickRun>,
     /// The copies drawn in the other cases ([`other_case_candidates`]).
     others: Vec<PickRun>,
@@ -1737,25 +1945,37 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
         worked: model.work_routes.clone(),
     };
     model.kept.pick_set.get(key, || {
+        let _made = crate::perf::span("pick set made");
         #[cfg(test)]
         PICK_SETS_MADE.with(|n| n.set(n.get() + 1));
         let mut set = PickSet::default();
         // The other routes hidden: not clicked either.
         let scope = model.hide_other_routes.then(|| model.scope()).flatten();
-        let shown = |c: &Candidate| scope.as_ref().is_none_or(|s| s.holds(&model.line, &c.0));
-        set.here = set.runs(
-            candidates(model, case, snaps)
-                .into_iter()
-                .filter(|c| shown(c))
-                .map(|c| (c, case)),
+        let holds = |sel: &Selection| scope.as_ref().is_none_or(|s| s.holds(&model.line, sel));
+        let shown = |c: &Candidate| holds(&c.0);
+        let t = crate::perf::span("pick set: candidates");
+        let here = pieces(model, case, snaps);
+        drop(t);
+        let t = crate::perf::span("pick set: runs");
+        set.here = set.runs_of(
+            model,
+            here,
+            case,
+            &shown,
+            scope
+                .is_some()
+                .then_some(&holds as &dyn Fn(&Selection) -> bool),
         );
-        set.others = set.runs(
-            other_case_candidates(model, case, snaps)
-                .into_iter()
-                .filter(|(c, _)| shown(c)),
-        );
+        drop(t);
+        let t = crate::perf::span("pick set: other cases");
+        let others = other_case_candidates(model, case, snaps);
+        drop(t);
+        set.others = set.runs(others.into_iter().filter(|(c, _)| shown(c)));
+        let t = crate::perf::span("pick set: places, poles");
         set.places = [places(&set.here), places(&set.others)];
         set.poles = poles(model);
+        drop(t);
+
         std::sync::Arc::new(set)
     })
 }
@@ -1768,6 +1988,85 @@ thread_local! {
 }
 
 impl PickSet {
+    /// [`Self::runs`] of [`pieces`] in `case`, those `shown` says;
+    /// each structure one run, its segments made when looked at.
+    fn runs_of(
+        &mut self,
+        model: &Model,
+        list: Vec<Piece>,
+        case: usize,
+        shown: &dyn Fn(&Candidate) -> bool,
+        holds: Option<&dyn Fn(&Selection) -> bool>,
+    ) -> Vec<PickRun> {
+        let mut out = Vec::new();
+        let mut bodies = std::collections::HashMap::new();
+        let mut segs: Vec<(Candidate, usize)> = Vec::new();
+        let mut list = list.into_iter().peekable();
+        while list.peek().is_some() {
+            // The segments up to the next structure, as before.
+            while let Some(Piece::Seg(_)) = list.peek() {
+                if let Some(Piece::Seg(c)) = list.next()
+                    && shown(&c)
+                {
+                    segs.push((c, case));
+                }
+            }
+            out.extend(self.runs(segs.drain(..)));
+            if let Some(&Piece::Span(at)) = list.peek() {
+                list.next();
+                let (_, points) = span_of(model, at);
+                let lazy = Lazy::Span(at);
+                if points.len() < 2 || holds.is_some_and(|h| !h(&lazy.selection(model))) {
+                    continue;
+                }
+                let (mut lo, mut hi) = (points[0], points[0]);
+                for p in points {
+                    widen(&mut lo, &mut hi, *p, *p);
+                }
+                let k = self.segs.len();
+                out.push(PickRun {
+                    sel: Selection::None,
+                    case,
+                    lo,
+                    hi,
+                    segs: k..k,
+                    lazy: Some(lazy),
+                });
+                continue;
+            }
+            if let Some(Piece::Structure(n)) = list.next() {
+                let st = &model.line.structures[n];
+                let lazy = Lazy::Structure(n as u32);
+                if holds.is_some_and(|h| !h(&lazy.selection(model))) {
+                    continue;
+                }
+                let (lo, hi) = structure_box(model, st, &mut bodies);
+                let k = self.segs.len();
+                out.push(PickRun {
+                    sel: Selection::None,
+                    case,
+                    lo,
+                    hi,
+                    segs: k..k,
+                    lazy: Some(lazy),
+                });
+            }
+        }
+        out
+    }
+
+    /// Its segments, runs (of the case picked in, of the others) and
+    /// poles (the benchmarks).
+    #[cfg(test)]
+    pub fn counts(&self) -> [usize; 4] {
+        [
+            self.segs.len(),
+            self.here.len(),
+            self.others.len(),
+            self.poles.len(),
+        ]
+    }
+
     /// `list` in runs (its segments added to the set's).
     fn runs(&mut self, list: impl Iterator<Item = (Candidate, usize)>) -> Vec<PickRun> {
         let mut out: Vec<PickRun> = Vec::new();
@@ -1775,6 +2074,7 @@ impl PickSet {
             let k = self.segs.len();
             self.segs.push((a, b));
             if let Some(r) = out.last_mut()
+                && r.lazy.is_none()
                 && r.case == case
                 && r.segs.len() < RUN_LEN
                 && r.sel == sel
@@ -1792,6 +2092,7 @@ impl PickSet {
                 lo: [0, 1, 2].map(|i| a[i].min(b[i])),
                 hi: [0, 1, 2].map(|i| a[i].max(b[i])),
                 segs: k..k + 1,
+                lazy: None,
             });
         }
         out
@@ -1814,8 +2115,10 @@ impl PickSet {
         radius: f64,
         project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
         sees: &dyn Fn([f64; 3], [f64; 3]) -> bool,
+        lazy: &dyn Fn(Lazy, &mut Vec<Seg>),
     ) -> Option<(f64, &PickRun, [f64; 2])> {
         let runs = if others { &self.others } else { &self.here };
+        let mut made = Vec::new();
         // (A little wider than a run is looked at with: the same segment
         // is never lost to rounding.)
         let away = |lo: [f64; 3], hi: [f64; 3]| {
@@ -1843,11 +2146,32 @@ impl PickSet {
         near.sort_unstable();
         let mut best: Option<(f64, &PickRun, [f64; 2])> = None;
         for r in near.into_iter().map(|n| &runs[n as usize]) {
-            if box_far(r.lo, r.hi, at, radius, project) {
+            let rect = box_rect(r.lo, r.hi, project);
+            if rect.is_some_and(|(a, b)| {
+                (0..2).any(|i| at[i] < a[i] - radius || at[i] > b[i] + radius)
+            }) {
                 continue;
             }
-            let bonus = bonus(&r.sel);
-            for &(a, b) in &self.segs[r.segs.clone()] {
+            let bonus = r.lazy.map_or_else(|| bonus(&r.sel), Lazy::bonus);
+            // None of its segments nearer than its box: not better than
+            // the best so far (the first of equals is kept).
+            if let (Some((a, b)), Some(x)) = (rect, &best) {
+                let gap = (0..2)
+                    .map(|i| (a[i] - at[i]).max(at[i] - b[i]).max(0.0))
+                    .fold(0.0, f64::hypot);
+                if gap - bonus >= x.0 {
+                    continue;
+                }
+            }
+            let segs = match r.lazy {
+                Some(l) => {
+                    made.clear();
+                    lazy(l, &mut made);
+                    &made[..]
+                }
+                None => &self.segs[r.segs.clone()],
+            };
+            for &(a, b) in segs {
                 let (Some(pa), Some(pb)) = (project(a), project(b)) else {
                     continue;
                 };
@@ -1870,6 +2194,17 @@ fn box_far(
     radius: f64,
     project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
 ) -> bool {
+    box_rect(lo, hi, project)
+        .is_some_and(|(a, b)| (0..2).any(|i| at[i] < a[i] - radius || at[i] > b[i] + radius))
+}
+
+/// The rectangle on the screen the box `lo`–`hi` projects within (its
+/// corners'); none when a corner does not project.
+fn box_rect(
+    lo: [f64; 3],
+    hi: [f64; 3],
+    project: &impl Fn([f64; 3]) -> Option<[f64; 2]>,
+) -> Option<([f64; 2], [f64; 2])> {
     let (mut a, mut b) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     for k in 0..8 {
         let p = [
@@ -1877,15 +2212,13 @@ fn box_far(
             if k & 2 == 0 { lo[1] } else { hi[1] },
             if k & 4 == 0 { lo[2] } else { hi[2] },
         ];
-        let Some(q) = project(p) else {
-            return false;
-        };
+        let q = project(p)?;
         for i in 0..2 {
             a[i] = a[i].min(q[i]);
             b[i] = b[i].max(q[i]);
         }
     }
-    (0..2).any(|i| at[i] < a[i] - radius || at[i] > b[i] + radius)
+    Some((a, b))
 }
 
 /// The candidate nearest to `at` on screen within `radius` pixels, given a
@@ -1899,11 +2232,53 @@ pub fn pick(
     radius: f64,
     project: impl Fn([f64; 3]) -> Option<[f64; 2]>,
 ) -> Selection {
+    held(candidates).pick(at, radius, project)
+}
+
+/// The pick among `candidates` looked at one after the other, nothing
+/// left out: the first nearest within `radius`, less its kind's
+/// [`bonus`] (tests: the reference of [`PickSet`]'s pick).
+#[cfg(test)]
+pub fn pick_among_all(
+    candidates: &[Candidate],
+    at: [f64; 2],
+    radius: f64,
+    project: &dyn Fn([f64; 3]) -> Option<[f64; 2]>,
+) -> Selection {
+    let mut best: Option<(f64, &Selection)> = None;
+    for (sel, a, b) in candidates {
+        let (Some(pa), Some(pb)) = (project(*a), project(*b)) else {
+            continue;
+        };
+        let d = ohl_core::geometry::distance_to_segment(at, pa, pb);
+        if d <= radius && best.is_none_or(|x| d - bonus(sel) < x.0) {
+            best = Some((d - bonus(sel), sel));
+        }
+    }
+    best.map_or(Selection::None, |b| b.1.clone())
+}
+
+/// Every segment of `candidates` held, as before 2026-12-18 (tests).
+#[cfg(test)]
+pub fn held(candidates: &[Candidate]) -> PickSet {
     let mut set = PickSet::default();
     set.here = set.runs(candidates.iter().map(|c| (c.clone(), 0)));
     set.places = [places(&set.here), places(&[])];
-    set.best(false, at, radius, &project, &|_, _| true)
-        .map_or(Selection::None, |(_, r, _)| r.sel.clone())
+    set
+}
+
+#[cfg(test)]
+impl PickSet {
+    /// [`pick`] among its runs of the case picked in.
+    pub fn pick(
+        &self,
+        at: [f64; 2],
+        radius: f64,
+        project: impl Fn([f64; 3]) -> Option<[f64; 2]>,
+    ) -> Selection {
+        self.best(false, at, radius, &project, &|_, _| true, &|_, _| {})
+            .map_or(Selection::None, |(_, r, _)| r.sel.clone())
+    }
 }
 
 #[cfg(test)]
