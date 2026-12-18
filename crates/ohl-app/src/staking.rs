@@ -150,6 +150,21 @@ impl StakingWindow {
         self.stamp.started(model.revision());
         std::thread::spawn(move || {
             let t0 = Instant::now();
+            let failed = ohl_terrain::pieces::failures().0;
+            // The ground round every structure, on every core (the table is
+            // of the whole line).
+            if let Some(g) = &ground {
+                let at: Vec<_> = line
+                    .structures
+                    .iter()
+                    .map(|s| {
+                        let reach = |by: f64| [s.position[0] + by, s.position[1] + by];
+                        (reach(-30.0), reach(30.0))
+                    })
+                    .collect();
+                // (What could not be made is asked for again, and said.)
+                let _ = g.prepare(&g.keys_near(&at), &|| t0.elapsed().as_secs() < 600);
+            }
             let height = |x: f64, y: f64| ground.as_ref().and_then(|g| g.height(x, y));
             let mut table = ohl_line::staking::staking(&line, types.as_ref(), &height);
             if ground.is_none() {
@@ -178,13 +193,18 @@ impl StakingWindow {
                 stake_options,
                 &height,
             );
-            let _ = tx.send(Ok(Staked {
-                paths: report::alignment_paths(&line),
-                table,
-                stakes,
-                legs,
-                seconds: t0.elapsed().as_secs_f64(),
-            }));
+            let (now, why) = ohl_terrain::pieces::failures();
+            let _ = tx.send(if now > failed {
+                Err(format!("the ground could not be made: {why}"))
+            } else {
+                Ok(Staked {
+                    paths: report::alignment_paths(&line),
+                    table,
+                    stakes,
+                    legs,
+                    seconds: t0.elapsed().as_secs_f64(),
+                })
+            });
             c.request_repaint();
         });
         self.running = Some(Running {

@@ -521,7 +521,7 @@ pub fn spacer_state<'a>(
 pub fn position(model: &Model, s: &Selection) -> Option<[f64; 3]> {
     match s {
         Selection::LidarPoint((q, _)) => Some(lidar_xyz(model, q)),
-        Selection::SurveyPoint(k) => model.ground.as_ref()?.point(*k),
+        Selection::SurveyPoint(k) => model.ground_drawn()?.point(*k),
         _ => None,
     }
 }
@@ -1504,7 +1504,7 @@ pub fn pick_seen_at(
     }
     let found = best.as_ref().map(|b| b.1.clone());
     if snaps.on(Snap::SurveyPoint)
-        && let Some(g) = model.ground.as_ref()
+        && let Some(g) = model.ground_drawn()
     {
         let bonus = Snap::SurveyPoint.priority();
         for (k, p) in g.point_parts().into_iter().flatten().enumerate() {

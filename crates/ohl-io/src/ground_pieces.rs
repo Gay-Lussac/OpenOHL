@@ -244,6 +244,13 @@ impl Maker {
         Ok(out)
     }
 
+    /// The ground, each piece made when it is first asked about; none
+    /// without a point.
+    pub fn asked(self) -> Option<Terrain> {
+        let (keys, max_edge) = (self.pieces(), self.max_edge);
+        (!keys.is_empty()).then(|| Terrain::asked(keys, max_edge, Arc::new(self), Vec::new()))
+    }
+
     /// The ground of every piece; none without a triangle. `goes_on` is
     /// asked after every piece: stopped when it gives false.
     pub fn ground(
@@ -255,6 +262,19 @@ impl Maker {
             return Ok(None);
         }
         Terrain::of_pieces(all).map(Some)
+    }
+}
+
+impl pieces::Make for Maker {
+    fn make(&self, key: Key) -> Result<Arc<Piece>, String> {
+        let mut reader = self.source.reader()?;
+        self.piece(reader.as_mut(), key).map_err(|e| e.to_string())
+    }
+
+    fn made(&self) {
+        if let Some(folder) = &self.folder {
+            ground_file::tidy(folder);
+        }
     }
 }
 

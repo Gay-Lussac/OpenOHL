@@ -356,7 +356,7 @@ impl Along {
         let mut survey = Vec::new();
         if let Some(c) = Corridor::of(centre, depth) {
             let near: Vec<[f64; 3]> = g
-                .point_parts()
+                .points_near(&c.boxes())
                 .into_iter()
                 .flat_map(|part| on_every_core(part, |p| c.may_hold(p).then_some(*p)))
                 .collect();
@@ -417,6 +417,19 @@ impl<'a> Corridor<'a> {
             lo,
             hi,
         })
+    }
+
+    /// The box of each piece of it.
+    fn boxes(&self) -> Vec<([f64; 2], [f64; 2])> {
+        self.centre
+            .windows(2)
+            .map(|w| {
+                (
+                    [0, 1].map(|k| w[0][k].min(w[1][k]) - self.depth),
+                    [0, 1].map(|k| w[0][k].max(w[1][k]) + self.depth),
+                )
+            })
+            .collect()
     }
 
     /// Whether `p` is in its box (a point outside is not within).
@@ -1154,7 +1167,7 @@ impl ProfileView {
                     })
                     .collect()
             };
-            if !missing.is_empty() && g.num_points() <= SMALL_GROUND {
+            if !missing.is_empty() && !g.is_part() && g.num_points() <= SMALL_GROUND {
                 for m in make(missing) {
                     self.grounds.retain(|g| g.0 != m.0);
                     self.grounds.push(m);

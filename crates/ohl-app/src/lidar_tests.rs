@@ -283,6 +283,11 @@ pub(crate) fn load(file: &Path) -> Model {
 /// [`load`], the ground of a cloud of more points than `ground_later` left
 /// to be made after the opening.
 fn load_with(file: &Path, ground_later: Option<u64>) -> Model {
+    load_budget(file, ground_later, 1_000_000)
+}
+
+/// [`load_with`] with `budget` points loaded at most.
+fn load_budget(file: &Path, ground_later: Option<u64>, budget: usize) -> Model {
     let root = crate::tests::root();
     let ex = root.join("examples/synthetic-line");
     let mut m = model::load(
@@ -290,7 +295,7 @@ fn load_with(file: &Path, ground_later: Option<u64>) -> Model {
             file: file.to_path_buf(),
             library: Some(root.join("libraries/cables")),
             weather: Some(ex.join("weather-cases.ohlwc")),
-            point_budget: 1_000_000,
+            point_budget: budget,
             corridor: 60.0,
             user: Some("tester".into()),
             ground_later,
@@ -531,7 +536,11 @@ fn a_ground_made_before_is_taken_to_the_last_bit() {
     for (a, b) in lower.pieces().iter().zip(plain.pieces()) {
         let (lo, hi) = ohl_terrain::pieces::reach(a.key, 50.0 + 64.0 / 1.2);
         let near = (0..2).all(|k| p[k] >= lo[k] && p[k] <= hi[k]);
-        assert!(near || a == b, "{:?}: far from the point, the same", a.key);
+        assert!(
+            near || **a == *b,
+            "{:?}: far from the point, the same",
+            a.key
+        );
     }
 }
 
@@ -566,6 +575,157 @@ fn the_ground_of_fixed_points_is_that_of_its_method() {
         g.num_points(),
         g.num_triangles()
     );
+}
+
+/// LiDAR ground points beside every span of the synthetic project.
+fn project_with_cloud_along(name: &str) -> PathBuf {
+    let first = crate::tests::synthetic_project(name);
+    let file = first.sources.file.clone();
+    let along = ohl_lidar::Corridor::along_spans(&first.line, 30.0);
+    let at: Vec<[f64; 3]> = first.line.structures.iter().map(|s| s.position).collect();
+    drop(first);
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in &at {
+        for k in 0..2 {
+            lo[k] = lo[k].min(p[k] - 40.0);
+            hi[k] = hi[k].max(p[k] + 40.0);
+        }
+    }
+    let steps = |k: usize| ((hi[k] - lo[k]) / 4.0) as u32;
+    let mut points = Vec::new();
+    for i in 0..steps(0) {
+        for j in 0..steps(1) {
+            let (x, y) = (
+                (lo[0] + 4.0 * f64::from(i)).round(),
+                (lo[1] + 4.0 * f64::from(j)).round(),
+            );
+            if along.contains(x, y) {
+                points.push(ohl_lidar::LidarPoint {
+                    x,
+                    y,
+                    z: at[0][2] + 3.0 * (x / 90.0).sin() + 2.0 * (y / 70.0).cos(),
+                    class: 2,
+                    intensity: 0,
+                    return_number: 1,
+                    number_of_returns: 1,
+                });
+            }
+        }
+    }
+    ohl_pointcloud::Store::open(&file)
+        .unwrap()
+        .import_points(
+            "c",
+            "",
+            None,
+            64.0,
+            0.001,
+            points,
+            &ohl_core::budget::Budget::new(),
+        )
+        .unwrap();
+    file
+}
+
+/// The ground of a large cloud is made near the routes worked on, and near
+/// others when they are worked on: what needs it waits for its pieces. A
+/// check gives the same numbers, to the last digit, as with the whole
+/// ground made at the opening — whichever routes were worked on before,
+/// whatever the camera looked at.
+#[test]
+fn a_check_waits_for_its_own_pieces_of_the_ground() {
+    use std::collections::BTreeSet;
+    let file = project_with_cloud_along("lidar-ground-pieces");
+    let routes = |r: &[&str]| -> BTreeSet<String> { r.iter().map(|r| (*r).to_owned()).collect() };
+    let main = {
+        let m = load(&file);
+        let r = m.line.routes.iter().find(|r| r.id != "branch").unwrap();
+        r.id.clone()
+    };
+    let until = |h: &mut Harness<'_, App>, what: &str, done: &dyn Fn(&mut Ready) -> bool| {
+        let t = Instant::now();
+        while !done(h.state_mut().ready().unwrap()) {
+            assert!(t.elapsed() < Duration::from_secs(120), "{what}");
+            h.step();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let check = |h: &mut Harness<'_, App>| {
+        until(h, "the ground", &|r| r.model.ground_waits().is_none());
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.clearances.rules = Some(Ok(ohl_clearance::RuleSet::ground(100.0).rules));
+        r.clearances.report = None;
+        crate::app::start_clearance_check(&ctx, r);
+        until(h, "the check", &|r| r.clearances.report.is_some());
+        let r = h.state_mut().ready().unwrap();
+        let report = r.clearances.report.as_ref().unwrap().as_ref().unwrap();
+        assert!(!report.findings.is_empty());
+        format!("{:?}", report.findings)
+    };
+    let there = |h: &mut Harness<'_, App>| {
+        let g = h.state_mut().ready().unwrap().model.ground.clone().unwrap();
+        (g.pieces().len(), g.num_parts())
+    };
+    // With the whole ground: the numbers to have.
+    let want = |on: &[&str]| {
+        let mut m = load(&file);
+        assert!(!m.ground.as_ref().unwrap().is_part());
+        m.set_work_routes(routes(on));
+        let mut h = harness(m, false);
+        h.run_steps(3);
+        check(&mut h)
+    };
+    let (of_branch, of_main) = (want(&["branch"]), want(&[&main]));
+    // One after the other, in both orders, the camera elsewhere each time.
+    for (k, order) in [["branch", &main], [&main, "branch"]]
+        .into_iter()
+        .enumerate()
+    {
+        let mut m = load_with(&file, Some(0));
+        assert!(m.ground.is_none());
+        m.set_work_routes(routes(&order[..1]));
+        let mut h = harness(m, false);
+        h.step();
+        for (i, on) in order.iter().enumerate() {
+            let r = h.state_mut().ready().unwrap();
+            if i > 0 {
+                r.model.set_work_routes(routes(&[on]));
+                h.step();
+            }
+            let r = h.state_mut().ready().unwrap();
+            if let Some(c) = &mut r.view3d.camera {
+                c.target[0] += 400.0 * (k + i) as f64;
+            }
+            // Before the check: the pieces near the routes worked on.
+            until(&mut h, "the ground", &|r| r.model.ground_waits().is_none());
+            // Those near the spans of the routes worked on are there (on
+            // this small line they are all of them).
+            let r = h.state_mut().ready().unwrap();
+            let g = r.model.ground.clone().unwrap();
+            let scope = r.model.scope_kept();
+            let boxes =
+                crate::lidar_edit::span_boxes(&r.model.line, scope.as_deref().map(|s| &s.sections));
+            let near = g.keys_near(&boxes);
+            assert!(!near.is_empty() && g.missing(&near).is_empty());
+            let (n, all) = there(&mut h);
+            println!(
+                "{order:?} {on}: {n} of {all} pieces before the check, {} near",
+                near.len()
+            );
+            let got = check(&mut h);
+            assert_eq!(
+                got,
+                if *on == "branch" {
+                    &of_branch
+                } else {
+                    &of_main
+                }[..]
+            );
+            let (n, all) = there(&mut h);
+            println!("{order:?} {on}: {n} of {all} pieces after it");
+        }
+    }
 }
 
 /// The window opens before the ground of a large cloud is made; what needs

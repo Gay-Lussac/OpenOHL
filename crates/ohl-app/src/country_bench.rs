@@ -1294,5 +1294,37 @@ fn country_opening_benchmark() {
                 memory()
             );
         }
+        let pieces = |h: &mut Harness<'_, App>| {
+            let r = h.state_mut().ready().unwrap();
+            r.model
+                .ground
+                .as_ref()
+                .map(|g| (g.pieces().len(), g.num_parts()))
+        };
+        println!("  pieces of the ground there: {:?}", pieces(&mut h));
+        // Other routes worked on: how long what needs the ground waits.
+        if let Some(then) = var("OHL_BENCH_THEN") {
+            let routes = then.split(',').map(str::to_owned).collect();
+            let at = Instant::now();
+            h.state_mut().ready().unwrap().model.set_work_routes(routes);
+            let mut worst = 0.0f64;
+            loop {
+                let step = Instant::now();
+                h.step();
+                worst = worst.max(step.elapsed().as_secs_f64() * 1e3);
+                let r = h.state_mut().ready().unwrap();
+                if r.model.ground_waits().is_none() || at.elapsed().as_secs() > 1_200 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            println!(
+                "  routes {then}: the ground there after {:.2} s (the slowest frame {worst:.0} \
+                 ms), pieces {:?}, memory {:.0} MB",
+                at.elapsed().as_secs_f64(),
+                pieces(&mut h),
+                memory()
+            );
+        }
     }
 }

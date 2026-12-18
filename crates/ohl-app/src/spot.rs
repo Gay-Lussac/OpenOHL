@@ -394,7 +394,7 @@ impl SpotWindow {
         };
         let (tx, rx) = channel();
         std::thread::spawn(move || {
-            let r = (|| {
+            let r = crate::job::on_ground(|| {
                 let cost = ohl_bom::CostData::load(&inputs.cost_path)?;
                 let rp = ohl_spotting::route::route_problem(
                     &inputs.line,
@@ -411,7 +411,7 @@ impl SpotWindow {
                     .round_seconds(SAMPLE.0, SAMPLE.1)
                     .map_err(|e| e.to_string())?;
                 Ok((size, t))
-            })();
+            });
             let _ = tx.send(r);
         });
         self.estimate.pending = Some((key, rx));
@@ -566,7 +566,7 @@ impl SpotWindow {
         };
         let obstacles = rules_path.clone().map(|p| (p, cloud.clone()));
         std::thread::spawn(move || {
-            let r = (|| {
+            let r = crate::job::on_ground(|| {
                 let cost = ohl_bom::CostData::load(&cost_path)?;
                 let mut rp = ohl_spotting::route::route_problem(
                     &line,
@@ -610,7 +610,7 @@ impl SpotWindow {
                     &options,
                 )?;
                 Ok((rp, run, spotted))
-            })();
+            });
             let _ = tx.send(r);
             c.request_repaint();
         });

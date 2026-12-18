@@ -70,8 +70,8 @@ pub struct Sources {
 /// ([`Model::ground_wait`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroundWait {
-    /// Being made in the background since the opening
-    /// ([`crate::lidar_edit::frame`]).
+    /// Being made in the background since the opening, or since other
+    /// routes are worked on ([`crate::lidar_edit::frame`]).
     Making,
     /// It could not be made: why.
     Failed(String),
@@ -2636,6 +2636,25 @@ impl Model {
     /// they would take the project for one without a ground.
     pub fn ground_waits(&self) -> Option<String> {
         self.ground_wait.as_ref().map(GroundWait::words)
+    }
+
+    /// What of the ground is there to be drawn: of one made from the LiDAR
+    /// points in pieces those made so far, near the routes worked on
+    /// ([`crate::lidar_edit::frame`]), else the ground. For drawing only:
+    /// what is worked out asks [`Model::ground`], which makes the pieces it
+    /// is asked about.
+    pub fn ground_drawn(&self) -> Option<std::sync::Arc<Terrain>> {
+        let ground = self.ground.as_ref()?;
+        if let Some(t) = &self.ground_tiles
+            && std::sync::Arc::ptr_eq(&t.whole, ground)
+        {
+            return Some(t.of.clone());
+        }
+        Some(if ground.is_part() {
+            std::sync::Arc::new(ground.there())
+        } else {
+            ground.clone()
+        })
     }
 
     /// The ground the checks use: the project's surface for them, else

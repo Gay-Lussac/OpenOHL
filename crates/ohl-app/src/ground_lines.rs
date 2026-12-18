@@ -427,7 +427,7 @@ impl Ground {
     /// surface loaded as the ground, else the ground built from the
     /// LiDAR, else none.
     pub fn of(model: &Model) -> Self {
-        match model.ground.as_deref() {
+        match model.ground_drawn().as_deref() {
             None => Self::Alignment,
             Some(g) if model.ground_from_lidar && model.ground_source.is_empty() => {
                 Self::Lidar(g.num_points())
@@ -1084,11 +1084,14 @@ fn key(
             s.serial.hash(&mut h);
         }
     }
+    // (The pieces of the ground made so far: counting all would make
+    // them.)
     model
         .ground
         .as_ref()
-        .map(|g| (Arc::as_ptr(g) as usize, g.num_triangles()))
+        .map(|g| Arc::as_ptr(g) as usize)
         .hash(&mut h);
+    model.ground_drawn().map(|g| g.num_triangles()).hash(&mut h);
     // What the menu says of the ground (and why there is none).
     (&model.ground_source, model.ground_from_lidar).hash(&mut h);
     model.cloud.hash(&mut h);
@@ -1209,12 +1212,13 @@ pub fn compute_on(
     wide: Option<(&Terrain, f64)>,
 ) -> Drawn {
     let line = &model.line;
+    let held = model.ground_drawn();
     let (ground, corridor) = match wide {
         Some((g, w)) => (Some(g), Some(w)),
         None => {
             let ground = Ground::of(model);
             let w = matches!(ground, Ground::Lidar(_)).then_some(model.sources.corridor);
-            (model.ground.as_deref(), w)
+            (held.as_deref(), w)
         }
     };
     let mut out = Drawn {

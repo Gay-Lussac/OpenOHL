@@ -235,11 +235,11 @@ impl ChunkIndex {
                 let Some(g) = &model.ground else {
                     return Self::empty(grid);
                 };
-                mesh = Some(g.clone());
                 let tiles = match &model.ground_tiles {
-                    Some(t) if Arc::ptr_eq(&t.of, g) => t.clone(),
+                    Some(t) if Arc::ptr_eq(&t.whole, g) => t.clone(),
                     _ => Arc::new(GroundTiles::of(g.clone())),
                 };
+                mesh = Some(tiles.of.clone());
                 bounds.extend(tiles.by.iter().map(|(k, (_, b))| (*k, *b)));
                 tiles
                     .by
@@ -698,7 +698,7 @@ impl ChunkIndex {
             }
             Content::Triangles(_) => {
                 debug_assert_eq!(DetailKind::of(layer), DetailKind::Spacing);
-                if let Some(g) = &model.ground {
+                if let Some(g) = &self.mesh {
                     let area = self.grid.bounds(tile);
                     let step = detail(level).max(0.5);
                     grid_surface(&mut s, g, area, step, scene::ground_color);
@@ -714,7 +714,10 @@ impl ChunkIndex {
 /// ([`crate::model::Model::ground_tiles`]).
 #[derive(Debug)]
 pub struct GroundTiles {
-    /// The ground.
+    /// The ground ([`crate::model::Model::ground`]).
+    pub whole: Arc<ohl_terrain::Terrain>,
+    /// What of it was there when the tiles were made: what is drawn
+    /// ([`crate::model::Model::ground_drawn`]).
     pub of: Arc<ohl_terrain::Terrain>,
     /// Per tile the triangles whose centre lies in it, in their order, and
     /// their bounds.
@@ -724,7 +727,12 @@ pub struct GroundTiles {
 impl GroundTiles {
     /// The tiles of `ground`, on every core (some 0.1 µs per triangle on
     /// one).
-    pub fn of(ground: Arc<ohl_terrain::Terrain>) -> Self {
+    pub fn of(whole: Arc<ohl_terrain::Terrain>) -> Self {
+        let ground = if whole.is_part() {
+            Arc::new(whole.there())
+        } else {
+            whole.clone()
+        };
         type Tiles = HashMap<Tile, (Vec<u32>, Option<Bounds>)>;
         let grid = Grid::default();
         // Each thread some parts of the ground, or a share of its one part.
@@ -763,7 +771,11 @@ impl GroundTiles {
             .into_iter()
             .map(|(k, (list, b))| (k, (Arc::new(list), b)))
             .collect();
-        Self { of: ground, by }
+        Self {
+            whole,
+            of: ground,
+            by,
+        }
     }
 }
 

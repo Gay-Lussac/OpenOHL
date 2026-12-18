@@ -29,8 +29,8 @@
 //!   pieces were made, and when.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use robust::{Coord, incircle, orient2d};
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
@@ -269,6 +269,18 @@ impl Piece {
             own,
             far,
         })
+    }
+
+    /// How far its triangles reach beyond it, m.
+    fn beyond(&self) -> f64 {
+        let (lo, hi) = self.part.extent;
+        let from = [self.key.0 as f64 * SIDE, self.key.1 as f64 * SIDE];
+        if lo[0] > hi[0] {
+            return 0.0;
+        }
+        (0..2)
+            .map(|k| (from[k] - lo[k]).max(hi[k] - from[k] - SIDE))
+            .fold(0.0, f64::max)
     }
 
     /// Its points, those lying in it first.
@@ -728,26 +740,324 @@ pub fn on_every_core<T: Sync, U: Send, E: Send>(
     all.into_iter().map(|a| a.1).collect()
 }
 
+/// Makes a piece when it is asked for.
+pub trait Make: Send + Sync {
+    /// The piece `key`, the same whenever it is made.
+    fn make(&self, key: Key) -> Result<Arc<Piece>, String>;
+    /// Several were made: what is to be done after that.
+    fn made(&self) {}
+}
+
+/// How often a piece asked for could not be made, in this program, and why
+/// the last time.
+static FAILED: Mutex<(usize, String)> = Mutex::new((0, String::new()));
+
+/// How often a piece of a ground asked for could not be made (the project
+/// file gone, say), and why the last time. What was worked out meanwhile
+/// took the piece for a place without ground: it is to be refused.
+pub fn failures() -> (usize, String) {
+    FAILED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The pieces of a ground, those made and those to be made when asked.
+pub struct Set {
+    /// In order.
+    keys: Vec<Key>,
+    at: HashMap<Key, u32>,
+    /// The number of its first triangle, and the piece.
+    slots: Vec<OnceLock<(usize, Arc<Piece>)>>,
+    /// Held while a piece is made, so that it is made once.
+    making: Vec<Mutex<()>>,
+    /// Why no more pieces may be made ([`Terrain::close`]).
+    closed: OnceLock<String>,
+    /// The number the next piece's triangles begin with.
+    next: AtomicUsize,
+    /// How far its triangles reach beyond a piece at most, m.
+    beyond: f64,
+    make: Option<Arc<dyn Make>>,
+}
+
+impl std::fmt::Debug for Set {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} pieces, {} there", self.len(), self.there().count())
+    }
+}
+
+impl Set {
+    fn new(mut keys: Vec<Key>, beyond: f64, make: Option<Arc<dyn Make>>) -> Self {
+        keys.sort_unstable();
+        keys.dedup();
+        Self {
+            at: (0..).zip(&keys).map(|(i, k)| (*k, i)).collect(),
+            slots: keys.iter().map(|_| OnceLock::new()).collect(),
+            making: keys.iter().map(|_| Mutex::new(())).collect(),
+            closed: OnceLock::new(),
+            keys,
+            next: AtomicUsize::new(0),
+            beyond,
+            make,
+        }
+    }
+
+    fn put(&self, i: usize, piece: Arc<Piece>) -> &(usize, Arc<Piece>) {
+        self.slots[i].get_or_init(|| {
+            let n = piece.part.triangles.len();
+            (self.next.fetch_add(n, Ordering::Relaxed), piece)
+        })
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.keys.len()
+    }
+
+    /// The pieces there, in order.
+    pub(crate) fn there(&self) -> impl Iterator<Item = &Arc<Piece>> {
+        self.slots.iter().filter_map(|s| s.get().map(|p| &p.1))
+    }
+
+    /// Piece `i` and the number of its first triangle: made where it is
+    /// not there; where it cannot be made, empty, and [`failures`] says it.
+    pub(crate) fn part(&self, i: usize) -> (usize, &Part) {
+        static NONE: OnceLock<Part> = OnceLock::new();
+        let held = self.slots[i].get().or_else(|| {
+            let e = match self.made(i)? {
+                Ok(p) => return Some(p),
+                Err(e) => e,
+            };
+            let mut f = FAILED.lock().unwrap_or_else(|e| e.into_inner());
+            *f = (f.0 + 1, e);
+            None
+        });
+        match held {
+            Some((first, p)) => (*first, &p.part),
+            None => (0, NONE.get_or_init(|| Part::new(Vec::new(), Vec::new()))),
+        }
+    }
+
+    /// Piece `i`, made where it is not there; none where nothing makes it.
+    fn made(&self, i: usize) -> Option<Result<&(usize, Arc<Piece>), String>> {
+        let make = self.make.as_ref()?;
+        let _one = self.making[i].lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(p) = self.slots[i].get() {
+            return Some(Ok(p));
+        }
+        if let Some(why) = self.closed.get() {
+            return Some(Err(why.clone()));
+        }
+        Some(make.make(self.keys[i]).map(|p| self.put(i, p)))
+    }
+
+    /// Makes every piece not there, on every core.
+    pub(crate) fn make_all(&self) {
+        if self.make.is_some() && self.slots.iter().any(|s| s.get().is_none()) {
+            let _ = self.make_these(&self.keys, &|| true);
+        }
+    }
+
+    fn make_these(&self, keys: &[Key], goes_on: &(dyn Fn() -> bool + Sync)) -> Result<(), String> {
+        let Some(make) = &self.make else {
+            return Ok(());
+        };
+        let missing: Vec<usize> = keys
+            .iter()
+            .filter_map(|k| self.at.get(k))
+            .map(|i| *i as usize)
+            .filter(|i| self.slots[*i].get().is_none())
+            .collect();
+        on_every_core(&missing, |i| {
+            if !goes_on() {
+                return Err(crate::progress::STOPPED.to_owned());
+            }
+            self.made(*i).map_or(Ok(()), |p| p.map(|_| ()))
+        })?;
+        if !missing.is_empty() {
+            make.made();
+        }
+        Ok(())
+    }
+
+    /// The pieces whose triangles may come within the box `lo`–`hi`, in
+    /// order.
+    pub(crate) fn near(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {
+        let b = self.beyond;
+        let (from, to) = (key_of(lo[0] - b, lo[1] - b), key_of(hi[0] + b, hi[1] + b));
+        let steps = |a: i64, b: i64| b.saturating_sub(a).saturating_add(1) as usize;
+        let mut out: Vec<usize> =
+            if steps(from.0, to.0).saturating_mul(steps(from.1, to.1)) > self.len() {
+                (0..self.len())
+                    .filter(|&i| {
+                        let k = self.keys[i];
+                        (from.0..=to.0).contains(&k.0) && (from.1..=to.1).contains(&k.1)
+                    })
+                    .collect()
+            } else {
+                // (In the order of the keys: by the first, then the second.)
+                (from.0..=to.0)
+                    .flat_map(|x| (from.1..=to.1).map(move |y| (x, y)))
+                    .filter_map(|k| self.at.get(&k).map(|i| *i as usize))
+                    .collect()
+            };
+        out.shrink_to_fit();
+        out
+    }
+
+    /// The piece with the triangle numbered `k`, and the number of its
+    /// first.
+    ///
+    /// # Panics
+    /// Where there is none.
+    pub(crate) fn holding(&self, k: usize) -> (usize, &Part) {
+        let holds = |s: &OnceLock<(usize, Arc<Piece>)>| {
+            s.get()
+                .is_some_and(|(f, p)| *f <= k && k < f + p.part.triangles.len())
+        };
+        // (Numbered in order where all were there at once.)
+        let i = self
+            .slots
+            .partition_point(|s| s.get().is_none_or(|(f, _)| *f <= k))
+            .saturating_sub(1);
+        let s = self
+            .slots
+            .get(i)
+            .filter(|s| holds(s))
+            .or_else(|| self.slots.iter().find(|s| holds(s)))
+            .and_then(OnceLock::get)
+            .expect("a triangle of this ground");
+        (s.0, &s.1.part)
+    }
+}
+
 impl Terrain {
     /// The ground of `pieces` (those of one ground; in any order).
-    pub fn of_pieces(mut pieces: Vec<Arc<Piece>>) -> Result<Self, TerrainError> {
-        pieces.sort_by_key(|p| p.key);
-        pieces.dedup_by_key(|p| p.key);
+    pub fn of_pieces(pieces: Vec<Arc<Piece>>) -> Result<Self, TerrainError> {
         if pieces.iter().all(|p| p.part.triangles.is_empty()) {
             let n: usize = pieces.iter().map(|p| p.own).sum();
             return Err(TerrainError::Degenerate(format!(
                 "{n} distinct points do not span a surface (need three not on a line)"
             )));
         }
-        Ok(Self::of(crate::Parts::Pieces(pieces)))
+        Ok(Self::with(pieces, None))
     }
 
-    /// Its pieces, in the order of their places (none for a surface made
-    /// otherwise).
-    pub fn pieces(&self) -> &[Arc<Piece>] {
+    /// The ground of the pieces `keys` with sides up to `max_edge` m, each
+    /// made by `make` when it is first asked about; `held`: those of it
+    /// there already.
+    pub fn asked(
+        keys: Vec<Key>,
+        max_edge: f64,
+        make: Arc<dyn Make>,
+        held: Vec<Arc<Piece>>,
+    ) -> Self {
+        Self::with(held, Some((keys, max_edge, make)))
+    }
+
+    fn with(mut held: Vec<Arc<Piece>>, asked: Option<(Vec<Key>, f64, Arc<dyn Make>)>) -> Self {
+        held.sort_by_key(|p| p.key);
+        let set = match asked {
+            // (A corner lies within 0.58 of the longest side from the
+            // centre, which lies in the piece.)
+            Some((keys, e, make)) => Set::new(keys, 0.6 * e + crate::BESIDE, Some(make)),
+            None => {
+                let beyond = held.iter().map(|p| p.beyond()).fold(0.0, f64::max);
+                let keys = held.iter().map(|p| p.key).collect();
+                Set::new(keys, beyond + crate::BESIDE, None)
+            }
+        };
+        for p in held {
+            if let Some(i) = set.at.get(&p.key) {
+                set.put(*i as usize, p);
+            }
+        }
+        Self::of(crate::Parts::Pieces(Arc::new(set)))
+    }
+
+    /// Makes those of the pieces `keys` that are not there, on every core;
+    /// `goes_on` is asked before each: stopped when it gives false.
+    pub fn prepare(&self, keys: &[Key], goes_on: &(dyn Fn() -> bool + Sync)) -> Result<(), String> {
         match &self.parts {
-            crate::Parts::Pieces(p) => p,
-            crate::Parts::One(_) => &[],
+            crate::Parts::One(_) => Ok(()),
+            crate::Parts::Pieces(s) => s.make_these(keys, goes_on),
+        }
+    }
+
+    /// The pieces, there or not, whose triangles may come within one of the
+    /// boxes (lowest and highest corner), each once, in order (none for a
+    /// surface made otherwise).
+    pub fn keys_near(&self, boxes: &[([f64; 2], [f64; 2])]) -> Vec<Key> {
+        let crate::Parts::Pieces(s) = &self.parts else {
+            return Vec::new();
+        };
+        let near: std::collections::BTreeSet<usize> =
+            boxes.iter().flat_map(|b| s.near(b.0, b.1)).collect();
+        near.into_iter().map(|i| s.keys[i]).collect()
+    }
+
+    /// Those of the pieces `keys` that are still to be made.
+    pub fn missing(&self, keys: &[Key]) -> Vec<Key> {
+        let crate::Parts::Pieces(s) = &self.parts else {
+            return Vec::new();
+        };
+        keys.iter()
+            .filter(|k| {
+                s.at.get(k)
+                    .is_some_and(|i| s.slots[*i as usize].get().is_none())
+            })
+            .copied()
+            .collect()
+    }
+
+    /// The points of the parts near the boxes, part by part, each once:
+    /// more than lie in them.
+    pub fn points_near(&self, boxes: &[([f64; 2], [f64; 2])]) -> Vec<&[[f64; 3]]> {
+        match &self.parts {
+            crate::Parts::One(p) => vec![&p.points],
+            crate::Parts::Pieces(s) => self
+                .keys_near(boxes)
+                .iter()
+                .filter_map(|k| {
+                    let i = s.at[k] as usize;
+                    s.part(i);
+                    s.slots[i].get().map(|(_, p)| &p.points()[..p.own()])
+                })
+                .collect(),
+        }
+    }
+
+    /// No piece is made any more, for the reason `why`: what it would be
+    /// made from is no longer that of the others. A piece asked for and
+    /// not there counts as failed ([`failures`]).
+    pub fn close(&self, why: &str) {
+        if let crate::Parts::Pieces(s) = &self.parts {
+            let _ = s.closed.set(why.to_owned());
+        }
+    }
+
+    /// Its pieces that are there, in the order of their places (none for a
+    /// surface made otherwise).
+    pub fn pieces(&self) -> Vec<Arc<Piece>> {
+        match &self.parts {
+            crate::Parts::One(_) => Vec::new(),
+            crate::Parts::Pieces(s) => s.there().cloned().collect(),
+        }
+    }
+
+    /// Whether a piece may still have to be made.
+    pub fn is_part(&self) -> bool {
+        match &self.parts {
+            crate::Parts::One(_) => false,
+            crate::Parts::Pieces(s) => {
+                s.make.is_some() && s.slots.iter().any(|p| p.get().is_none())
+            }
+        }
+    }
+
+    /// What of the ground is there now, for drawing: it makes no piece, and
+    /// where one is missing it has no ground. Never for a result.
+    pub fn there(&self) -> Self {
+        match &self.parts {
+            crate::Parts::One(_) => self.clone(),
+            crate::Parts::Pieces(s) if s.make.is_none() => self.clone(),
+            crate::Parts::Pieces(_) => Self::with(self.pieces(), None),
         }
     }
 }
@@ -994,6 +1304,92 @@ mod tests {
         let side = |t: Vec<[usize; 3]>| t.iter().any(|t| t.contains(&0) && t.contains(&2));
         assert!(!side(joined(&r, f64::INFINITY)), "the higher");
         assert!(side(joined(&r, 81.0)), "the one without a side of 10 m");
+    }
+
+    /// Makes the pieces of a ground held whole; which it made, and how
+    /// often.
+    struct Counted(HashMap<Key, Arc<Piece>>, Mutex<HashMap<Key, usize>>);
+
+    impl Make for Counted {
+        fn make(&self, key: Key) -> Result<Arc<Piece>, String> {
+            *self.1.lock().unwrap().entry(key).or_default() += 1;
+            self.0.get(&key).cloned().ok_or("not there".to_owned())
+        }
+    }
+
+    /// A ground that makes its pieces when they are asked about answers as
+    /// the whole one, whatever was asked before; it makes those near the
+    /// question only, each once, and draws what is there.
+    #[test]
+    fn a_piece_is_made_when_it_is_asked_about() {
+        let mut n = noise(21);
+        let points: Vec<P> = (0..60_000)
+            .map(|_| [4000.0 * n(), 3000.0 * n(), 10.0 * n()])
+            .collect();
+        let all = of_points(&points, 50.0).unwrap();
+        let whole = Terrain::of_pieces(all.clone()).unwrap();
+        let keys: Vec<Key> = all.iter().map(|p| p.key).collect();
+        let by: HashMap<Key, Arc<Piece>> = all.iter().map(|p| (p.key, p.clone())).collect();
+        let asked = || {
+            let make = Arc::new(Counted(by.clone(), Mutex::default()));
+            let g = Terrain::asked(keys.clone(), 50.0, make.clone(), Vec::new());
+            (g, make)
+        };
+        let near = |g: &Terrain, x: f64, y: f64| {
+            let mut out: Corners = Vec::new();
+            g.triangles_near(x, y, 30.0, |c| out.push(c.map(|p| p.map(f64::to_bits))));
+            out.sort_unstable();
+            out
+        };
+        let places: Vec<[f64; 2]> = (0..40).map(|_| [4000.0 * n(), 3000.0 * n()]).collect();
+        for backwards in [false, true] {
+            let (g, make) = asked();
+            assert!(g.is_part() && g.there().num_triangles() == 0);
+            let mut places = places.clone();
+            if backwards {
+                places.reverse();
+            }
+            for (k, [x, y]) in places.iter().copied().enumerate() {
+                let height = |g: &Terrain| g.height(x, y).map(f64::to_bits);
+                assert_eq!(height(&g), height(&whole));
+                assert_eq!(near(&g, x, y), near(&whole, x, y));
+                if k == 0 {
+                    assert!(g.pieces().len() <= 4, "{}", g.pieces().len());
+                }
+                let to = places[(k + 1) % places.len()];
+                let (a, b) = (g.profile([x, y], to), whole.profile([x, y], to));
+                assert_eq!(a, b);
+            }
+            assert!(make.1.lock().unwrap().values().all(|n| *n == 1));
+        }
+        // What is there for drawing: no piece made for it.
+        let (g, make) = asked();
+        let some = g.keys_near(&[([100.0, 100.0], [900.0, 900.0])]);
+        assert_eq!(some, [(0, 0)]);
+        assert_eq!(g.missing(&some), some);
+        g.prepare(&some, &|| true).unwrap();
+        assert!(g.missing(&some).is_empty());
+        let drawn = g.there();
+        assert!(!drawn.is_part() && drawn.height(500.0, 500.0).is_some());
+        assert_eq!(drawn.height(3500.0, 2500.0), None);
+        assert_eq!(make.1.lock().unwrap().len(), 1);
+        // The whole, asked for: all of it, in its order.
+        assert_eq!(g.num_triangles(), whole.num_triangles());
+        assert_eq!(g.points(), whole.points());
+        assert_eq!(g.triangles(), whole.triangles());
+        let mut k = 0;
+        g.each_triangle(|i, c| {
+            assert_eq!(g.corners(i), c);
+            k += 1;
+        });
+        assert_eq!(k, whole.num_triangles());
+        // One that can no longer be made is said, not taken for a hole.
+        let (g, _) = asked();
+        let before = failures().0;
+        g.close("the points changed");
+        assert_eq!(g.height(500.0, 500.0), None);
+        assert!(failures().0 > before);
+        assert!(g.prepare(&some, &|| true).is_err());
     }
 
     /// Too few points, or all on a line: no surface, said.

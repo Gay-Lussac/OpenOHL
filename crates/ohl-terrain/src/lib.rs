@@ -22,6 +22,7 @@
 //! made in [`pieces`], together the same surface.
 
 use std::fmt;
+use std::sync::Arc;
 
 pub mod contours;
 pub mod formats;
@@ -480,9 +481,9 @@ const BESIDE: f64 = 1.0e-3;
 #[derive(Debug, Clone)]
 pub(crate) enum Parts {
     /// One mesh.
-    One(Box<Part>),
+    One(Arc<Part>),
     /// Pieces of a ground ([`pieces`]), in the order of their places.
-    Pieces(Vec<std::sync::Arc<pieces::Piece>>),
+    Pieces(Arc<pieces::Set>),
 }
 
 /// Points and triangles (indices into them).
@@ -494,26 +495,30 @@ type Mesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 /// plugins). The surface may have holes (triangles removed, e.g. longer
 /// than a maximum side): there is no ground there.
 ///
-/// The ground of many points is held in [`pieces`]: shared between
-/// surfaces, so that one more piece does not copy the others.
+/// The ground of many points is held in [`pieces`]. It may be there only
+/// in part ([`Terrain::asked`]): a piece asked about and not there is made
+/// then, so that no answer is ever that of a ground with a piece missing.
+/// What needs the whole (the number of points, all triangles) makes the
+/// whole; [`Terrain::there`] is the part that is there.
+///
+/// A clone shares everything with the surface it is of.
+#[derive(Clone)]
 pub struct Terrain {
     parts: Parts,
-    /// Where each piece's triangles begin among all ([`Terrain::triangles`]),
-    /// and how many there are.
-    first: Vec<usize>,
-    /// The pieces reaching into each square of [`pieces::SIDE`] m.
-    by_place: std::collections::HashMap<pieces::Key, Vec<u32>>,
     /// All points and triangles in one, made when asked.
-    all: std::sync::OnceLock<Mesh>,
+    all: Arc<std::sync::OnceLock<Mesh>>,
     skipped_breaklines: usize,
 }
 
 impl fmt::Debug for Terrain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Terrain")
-            .field("points", &self.num_points())
-            .field("triangles", &self.num_triangles())
-            .finish()
+        // (Of a ground in pieces those there: none is made for this.)
+        let mut f = f.debug_struct("Terrain");
+        match &self.parts {
+            Parts::One(p) => f.field("triangles", &p.triangles.len()),
+            Parts::Pieces(s) => f.field("pieces", &s.there().count()),
+        };
+        f.finish()
     }
 }
 
@@ -631,72 +636,50 @@ impl Terrain {
     }
 
     fn of(parts: Parts) -> Self {
-        let mut out = Self {
+        Self {
             parts,
-            first: Vec::new(),
-            by_place: Default::default(),
-            all: std::sync::OnceLock::new(),
+            all: Arc::default(),
             skipped_breaklines: 0,
-        };
-        let mut n = 0;
-        let mut by_place: std::collections::HashMap<pieces::Key, Vec<u32>> = Default::default();
-        for i in 0..out.len() {
-            let (here, (lo, hi)) = (out.part(i).triangles.len(), out.part(i).extent);
-            out.first.push(n);
-            n += here;
-            if matches!(out.parts, Parts::Pieces(_)) && here > 0 {
-                let from = pieces::key_of(lo[0] - BESIDE, lo[1] - BESIDE);
-                let to = pieces::key_of(hi[0] + BESIDE, hi[1] + BESIDE);
-                for x in from.0..=to.0 {
-                    for y in from.1..=to.1 {
-                        by_place.entry((x, y)).or_default().push(i as u32);
-                    }
-                }
-            }
         }
-        out.first.push(n);
-        out.by_place = by_place;
-        out
     }
 
-    /// How many parts.
+    /// How many parts, those not there too.
     fn len(&self) -> usize {
         match &self.parts {
             Parts::One(_) => 1,
-            Parts::Pieces(p) => p.len(),
+            Parts::Pieces(s) => s.len(),
         }
     }
 
-    fn part(&self, i: usize) -> &Part {
+    /// Part `i` and the number of its first triangle; made where it is not
+    /// there.
+    fn part(&self, i: usize) -> (usize, &Part) {
         match &self.parts {
-            Parts::One(p) => p,
-            Parts::Pieces(p) => &p[i].part,
+            Parts::One(p) => (0, p),
+            Parts::Pieces(s) => s.part(i),
         }
+    }
+
+    /// Every part, in order, those not there made first, on every core.
+    fn each_part(&self) -> impl Iterator<Item = (usize, &Part)> {
+        if let Parts::Pieces(s) = &self.parts {
+            s.make_all();
+        }
+        (0..self.len()).map(|i| self.part(i))
     }
 
     /// The parts whose triangles may come within the box `lo`–`hi`, in
     /// order.
-    fn parts_near(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {
-        if let Parts::One(_) = self.parts {
-            return vec![0];
+    fn parts_near(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<(usize, &Part)> {
+        match &self.parts {
+            Parts::One(p) => vec![(0, p)],
+            Parts::Pieces(s) => s
+                .near(lo, hi)
+                .into_iter()
+                .map(|i| s.part(i))
+                .filter(|p| p.1.meets(lo, hi))
+                .collect(),
         }
-        let (from, to) = (pieces::key_of(lo[0], lo[1]), pieces::key_of(hi[0], hi[1]));
-        let squares = (to.0.saturating_sub(from.0).saturating_add(1) as usize)
-            .saturating_mul(to.1.saturating_sub(from.1).saturating_add(1) as usize);
-        let mut out: Vec<usize> = if squares > self.len() {
-            (0..self.len()).collect()
-        } else {
-            (from.0..=to.0)
-                .flat_map(|x| (from.1..=to.1).map(move |y| (x, y)))
-                .filter_map(|k| self.by_place.get(&k))
-                .flatten()
-                .map(|&i| i as usize)
-                .collect()
-        };
-        out.sort_unstable();
-        out.dedup();
-        out.retain(|&i| self.part(i).meets(lo, hi));
-        out
     }
 
     fn from_triangulation(
@@ -762,7 +745,7 @@ impl Terrain {
         if triangles.is_empty() {
             return Err(TerrainError::Degenerate("no triangle with an area".into()));
         }
-        Ok(Self::of(Parts::One(Box::new(Part::new(points, triangles)))))
+        Ok(Self::of(Parts::One(Arc::new(Part::new(points, triangles)))))
     }
 
     /// Reads and triangulates a survey file (no maximum side).
@@ -778,13 +761,16 @@ impl Terrain {
     pub fn num_points(&self) -> usize {
         match &self.parts {
             Parts::One(p) => p.points.len(),
-            Parts::Pieces(p) => p.iter().map(|p| p.own()).sum(),
+            Parts::Pieces(s) => {
+                s.make_all();
+                s.there().map(|p| p.own()).sum()
+            }
         }
     }
 
     /// Number of triangles.
     pub fn num_triangles(&self) -> usize {
-        self.first.last().copied().unwrap_or(0)
+        self.each_part().map(|p| p.1.triangles.len()).sum()
     }
 
     /// Breakline edges skipped because they crossed earlier breaklines.
@@ -792,24 +778,33 @@ impl Terrain {
         self.skipped_breaklines
     }
 
-    /// The part triangle `k` is in and its place there.
-    fn place(&self, k: usize) -> (&Part, u32) {
-        let i = self.first.partition_point(|f| *f <= k) - 1;
-        (self.part(i), (k - self.first[i]) as u32)
-    }
-
-    /// The corners of triangle `k` (into [`Terrain::triangles`]).
+    /// The corners of the triangle numbered `k`
+    /// ([`Terrain::part_triangles`], [`Terrain::triangles_near_indexed`]).
     ///
     /// # Panics
     /// Where there is no such triangle.
     pub fn corners(&self, k: usize) -> [[f64; 3]; 3] {
-        let (p, k) = self.place(k);
-        p.corners(k)
+        match &self.parts {
+            Parts::One(p) => p.corners(k as u32),
+            Parts::Pieces(s) => {
+                let (first, p) = s.holding(k);
+                p.corners((k - first) as u32)
+            }
+        }
     }
 
     /// How many parts the triangles are in ([`Terrain::part_triangles`]).
     pub fn num_parts(&self) -> usize {
         self.len()
+    }
+
+    /// The parts whose triangles may come within the box `lo`–`hi`, in
+    /// order; none is made for the answer.
+    pub fn parts_at(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<usize> {
+        match &self.parts {
+            Parts::One(_) => vec![0],
+            Parts::Pieces(s) => s.near(lo, hi),
+        }
     }
 
     /// The triangles of part `i`: the number of the first, then each
@@ -818,17 +813,17 @@ impl Terrain {
         &self,
         i: usize,
     ) -> (usize, impl ExactSizeIterator<Item = [[f64; 3]; 3]> + '_) {
-        let p = self.part(i);
+        let (first, p) = self.part(i);
         let n = p.triangles.len() as u32;
-        (self.first[i], (0..n).map(move |k| p.corners(k)))
+        (first, (0..n).map(move |k| p.corners(k)))
     }
 
-    /// Calls `visit` with the corners of every triangle, in order.
+    /// Calls `visit` with the number and the corners of every triangle, in
+    /// order.
     pub fn each_triangle(&self, mut visit: impl FnMut(usize, [[f64; 3]; 3])) {
-        for i in 0..self.len() {
-            let p = self.part(i);
+        for (first, p) in self.each_part() {
             for k in 0..p.triangles.len() {
-                visit(self.first[i] + k, p.corners(k as u32));
+                visit(first + k, p.corners(k as u32));
             }
         }
     }
@@ -837,7 +832,10 @@ impl Terrain {
     pub fn point_parts(&self) -> Vec<&[[f64; 3]]> {
         match &self.parts {
             Parts::One(p) => vec![&p.points],
-            Parts::Pieces(p) => p.iter().map(|p| &p.points()[..p.own()]).collect(),
+            Parts::Pieces(s) => {
+                s.make_all();
+                s.there().map(|p| &p.points()[..p.own()]).collect()
+            }
         }
     }
 
@@ -859,20 +857,18 @@ impl Terrain {
     pub fn height(&self, x: f64, y: f64) -> Option<f64> {
         match &self.parts {
             Parts::One(p) => p.height(x, y),
-            Parts::Pieces(p) => self
-                .by_place
-                .get(&pieces::key_of(x, y))?
-                .iter()
-                .map(|&i| &p[i as usize].part)
+            Parts::Pieces(s) => s
+                .near([x, y], [x, y])
+                .into_iter()
+                .map(|i| s.part(i).1)
                 .filter(|p| p.meets([x, y], [x, y]))
                 .find_map(|p| p.height(x, y)),
         }
     }
 
-    /// Part of the segment a + t·(b − a), t ∈ [0, 1], inside triangle `k`
-    /// in plan (Cyrus–Beck clipping against its three edges).
-    fn clip(&self, k: usize, a: [f64; 2], d: [f64; 2]) -> Option<(f64, f64)> {
-        let corners = self.corners(k);
+    /// Part of the segment a + t·(b − a), t ∈ [0, 1], inside a triangle in
+    /// plan (Cyrus–Beck clipping against its three edges).
+    fn clip(corners: [[f64; 3]; 3], a: [f64; 2], d: [f64; 2]) -> Option<(f64, f64)> {
         let s = area2(corners[0], corners[1], corners[2]).signum();
         let (mut lo, mut hi) = (0.0f64, 1.0f64);
         for e in 0..3 {
@@ -900,15 +896,15 @@ impl Terrain {
         Some((lo.clamp(0.0, 1.0), hi.clamp(0.0, 1.0)))
     }
 
-    /// The triangles the segment a–b may meet, in order, each once.
-    fn along(&self, a: [f64; 2], b: [f64; 2]) -> Vec<usize> {
+    /// The corners of the triangles the segment a–b may meet, in order, each
+    /// once.
+    fn along(&self, a: [f64; 2], b: [f64; 2]) -> Vec<[[f64; 3]; 3]> {
         let (lo, hi) = (
             [a[0].min(b[0]), a[1].min(b[1])],
             [a[0].max(b[0]), a[1].max(b[1])],
         );
         let mut out = Vec::new();
-        for i in self.parts_near(lo, hi) {
-            let p = self.part(i);
+        for (_, p) in self.parts_near(lo, hi) {
             // (Of a long segment the part near it, so that its length is
             // not stepped along for every piece.)
             let near = match &self.parts {
@@ -916,12 +912,7 @@ impl Terrain {
                 Parts::Pieces(_) => within(a, b, p.extent),
             };
             if let Some((a, b)) = near {
-                out.extend(
-                    p.grid
-                        .along(a, b)
-                        .into_iter()
-                        .map(|k| self.first[i] + k as usize),
-                );
+                out.extend(p.grid.along(a, b).into_iter().map(|k| p.corners(k)));
             }
         }
         out
@@ -945,17 +936,16 @@ impl Terrain {
                 })
                 .unwrap_or_default();
         }
-        let mut pieces: Vec<(f64, f64, usize)> = self
+        let mut pieces: Vec<(f64, f64, [[f64; 3]; 3])> = self
             .along(a, b)
             .into_iter()
-            .filter_map(|k| self.clip(k, a, d).map(|(t0, t1)| (t0, t1, k)))
+            .filter_map(|c| Self::clip(c, a, d).map(|(t0, t1)| (t0, t1, c)))
             .collect();
         pieces.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
-        let at = |t: f64, k: usize| -> GroundPoint {
+        let at = |t: f64, [p, q, r]: [[f64; 3]; 3]| -> GroundPoint {
             let (x, y) = (a[0] + d[0] * t, a[1] + d[1] * t);
             // On the triangle's plane (no inside test: t is on its boundary
             // or inside by construction).
-            let [p, q, r] = self.corners(k);
             let den = area2(p, q, r);
             let s = [x, y, 0.0];
             let z = (area2(s, q, r) * p[2] + area2(p, s, r) * q[2] + area2(p, q, s) * r[2]) / den;
@@ -996,9 +986,10 @@ impl Terrain {
         self.triangles_near_indexed(x, y, radius, |_, corners| visit(corners));
     }
 
-    /// [`Terrain::triangles_near`] with each triangle's index (into
-    /// [`Terrain::triangles`]), e.g. to pass over a triangle visited
-    /// before.
+    /// [`Terrain::triangles_near`] with each triangle's number
+    /// ([`Terrain::corners`]), e.g. to pass over a triangle visited before.
+    /// (With pieces made as they are asked, a number may lie above those
+    /// seen so far.)
     pub fn triangles_near_indexed(
         &self,
         x: f64,
@@ -1007,11 +998,8 @@ impl Terrain {
         mut visit: impl FnMut(usize, [[f64; 3]; 3]),
     ) {
         let (lo, hi) = ([x - radius, y - radius], [x + radius, y + radius]);
-        for i in self.parts_near(lo, hi) {
-            let p = self.part(i);
-            p.near(lo, hi, |k| {
-                visit(self.first[i] + k as usize, p.corners(k));
-            });
+        for (first, p) in self.parts_near(lo, hi) {
+            p.near(lo, hi, |k| visit(first + k as usize, p.corners(k)));
         }
     }
 
@@ -1019,13 +1007,14 @@ impl Terrain {
     fn all(&self) -> (&[[f64; 3]], &[[u32; 3]]) {
         let held = match &self.parts {
             Parts::One(p) => return (&p.points, &p.triangles),
-            Parts::Pieces(p) => p,
+            Parts::Pieces(s) => s,
         };
         let (points, triangles) = self.all.get_or_init(|| {
+            held.make_all();
             let mut points: Vec<[f64; 3]> = Vec::with_capacity(self.num_points());
             // Where each piece's own points begin.
             let mut first = std::collections::HashMap::new();
-            for p in held {
+            for p in held.there() {
                 first.insert(p.key, (points.len(), p));
                 points.extend(&p.points()[..p.own()]);
             }
@@ -1033,7 +1022,7 @@ impl Terrain {
             // is none of these, one more point.
             let mut beside = std::collections::HashMap::new();
             let mut triangles = Vec::with_capacity(self.num_triangles());
-            for p in held {
+            for p in held.there() {
                 let own = p.own();
                 let places: Vec<u32> = p.points()[own..]
                     .iter()
@@ -1136,7 +1125,7 @@ mod tests {
             }
         }
         let t = Terrain::from_points(&points, Some(60.0)).unwrap();
-        let g = &t.part(0).grid;
+        let g = &t.part(0).1.grid;
         // Far fewer stored cells than the bounding box holds.
         assert!(
             g.start.len() * 20 < g.nx * g.ny,

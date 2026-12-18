@@ -425,7 +425,10 @@ pub struct Ready {
     pub wirefit: crate::wirefit::WireFitWindow,
     /// The ground built again from the LiDAR ground classes after their
     /// points changed ([`crate::lidar_edit::frame`]).
-    pub lidar_ground: crate::job::Job<Option<std::sync::Arc<crate::chunks::GroundTiles>>>,
+    pub lidar_ground: crate::job::Job<crate::lidar_edit::GroundMade>,
+    /// The routes the ground's pieces are there for, and the pieces that
+    /// could not be made by then ([`crate::lidar_edit::frame`]).
+    pub lidar_ground_for: crate::lidar_edit::GroundFor,
     /// The point cloud read again after a LiDAR import
     /// ([`crate::cloud_reload`]).
     pub cloud_reload: crate::job::Job<crate::cloud_reload::Read>,
@@ -671,6 +674,7 @@ impl Ready {
             safety_volume: Default::default(),
             wirefit: Default::default(),
             lidar_ground: Default::default(),
+            lidar_ground_for: Default::default(),
             cloud_reload: Default::default(),
             lidar_ground_again: false,
             points_run: None,

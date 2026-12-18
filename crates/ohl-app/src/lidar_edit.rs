@@ -1011,6 +1011,153 @@ pub fn lidar_ground(
     })
 }
 
+/// What making the ground in the background gave.
+pub struct GroundMade {
+    /// The ground by the tiles it is drawn in; none without ground points.
+    pub tiles: Option<std::sync::Arc<crate::chunks::GroundTiles>>,
+    /// Why the pieces near the routes worked on are not there.
+    pub refused: Option<String>,
+    /// The routes its pieces are there for (none: every one).
+    routes: BTreeSet<String>,
+    /// How many pieces are there, and of how many.
+    pieces: (usize, usize),
+}
+
+/// What the ground's pieces were last made for.
+#[derive(Default)]
+pub struct GroundFor {
+    /// The ground, and the routes worked on then.
+    of: Option<(std::sync::Weak<Terrain>, BTreeSet<String>)>,
+    /// Pieces that could not be made, seen ([`ohl_terrain::pieces::failures`]).
+    failed: usize,
+}
+
+/// How far from a span the ground is made before what needs it may run, m:
+/// more than the checks look for it. What lies beyond is made when it is
+/// asked for.
+const GROUND_REACH: f64 = 100.0;
+
+/// A box in plan: its lowest and highest corner.
+pub(crate) type Box2 = ([f64; 2], [f64; 2]);
+
+/// The boxes of the spans of `line` whose section `on` holds (every one
+/// without), [`GROUND_REACH`] around.
+pub(crate) fn span_boxes(line: &ohl_line::Line, on: Option<&BTreeSet<String>>) -> Vec<Box2> {
+    let index = ohl_line::index::LineIndex::of(line);
+    line.sections
+        .iter()
+        .filter(|s| on.is_none_or(|on| on.contains(&s.id)))
+        .flat_map(|s| {
+            let at: Vec<[f64; 3]> = s
+                .points
+                .iter()
+                .filter_map(|p| index.wire_point(line, p))
+                .map(|w| w.position)
+                .collect();
+            at.windows(2)
+                .map(|w| {
+                    (
+                        [0, 1].map(|k| w[0][k].min(w[1][k]) - GROUND_REACH),
+                        [0, 1].map(|k| w[0][k].max(w[1][k]) + GROUND_REACH),
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// About what a piece takes in memory, with what is drawn of it, bytes.
+const PIECE_BYTES: u64 = 7_000_000;
+
+/// The pieces of `ground` near the spans `boxes` made and what is to be
+/// drawn of them; refused where they would take more than half of this
+/// computer's memory.
+///
+/// Cost: about 0.4 s a piece on one core, 0.05 s taken from the folder.
+/// Exit clause: 10 minutes.
+fn ground_there(
+    ground: std::sync::Arc<Terrain>,
+    boxes: &[Box2],
+    routes: BTreeSet<String>,
+) -> Result<GroundMade, String> {
+    let t = std::time::Instant::now();
+    let keys = ground.keys_near(boxes);
+    let missing = ground.missing(&keys).len();
+    let there = ground.pieces().len();
+    let need = (there + missing) as u64 * PIECE_BYTES;
+    let has = ohl_core::memory::system_bytes().unwrap_or(8 << 30);
+    let refused = (missing > 0 && need > has / 2).then(|| {
+        format!(
+            "it would take about {:.0} GB of memory for the routes worked on, more than half of \
+             the {:.0} GB this computer has. Tick fewer routes in Versions › Working on…",
+            need as f64 / 1e9,
+            has as f64 / 1e9
+        )
+    });
+    if refused.is_none() {
+        ground.prepare(&keys, &|| t.elapsed() < GROUND_MOST)?;
+        log::info!(
+            "ground: {missing} pieces made or taken in {:.1?}, {there} there before",
+            t.elapsed()
+        );
+    }
+    let pieces = (ground.pieces().len(), ground.num_parts());
+    Ok(GroundMade {
+        tiles: Some(std::sync::Arc::new(crate::chunks::GroundTiles::of(ground))),
+        refused,
+        routes,
+        pieces,
+    })
+}
+
+/// Exit clause of a ground made from the LiDAR points.
+const GROUND_MOST: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// [`lidar_ground`] made in the background: of a stored cloud the pieces
+/// near the spans `boxes`, the others when they are asked about; of
+/// another the whole.
+fn ground_asked(
+    spec: &str,
+    classes: &[u8],
+    line: &ohl_line::Line,
+    corridor: f64,
+    boxes: &[Box2],
+    routes: BTreeSet<String>,
+) -> Result<GroundMade, String> {
+    let source = ohl_pointcloud::open_source(spec)?;
+    let corridor = ohl_lidar::Corridor::along_spans(line, corridor);
+    let kept = ohl_io::ground_file::in_use();
+    let build = crate::surfaces::LidarBuild::default();
+    let by = (build.cell, build.max_edge);
+    let none = |routes| GroundMade {
+        tiles: None,
+        refused: None,
+        routes,
+        pieces: (0, 0),
+    };
+    if let Some(m) =
+        ohl_io::ground_pieces::Maker::new(source.as_ref(), &corridor, classes, by, kept)?
+    {
+        let Some(ground) = m.asked() else {
+            return Ok(none(routes));
+        };
+        let made = ground_there(std::sync::Arc::new(ground), boxes, routes)?;
+        // (All of it there, and no triangle: no ground.)
+        let empty = made
+            .tiles
+            .as_ref()
+            .is_some_and(|t| !t.whole.is_part() && t.of.num_triangles() == 0);
+        return Ok(if empty { none(made.routes) } else { made });
+    }
+    let ground = ground_of(source.as_ref(), classes, &corridor, kept, &mut |m| {
+        log::info!("{m}");
+    })?;
+    Ok(GroundMade {
+        tiles: ground.map(|g| std::sync::Arc::new(crate::chunks::GroundTiles::of(g))),
+        ..none(routes)
+    })
+}
+
 /// The ground from the points of `classes` of `source` inside `corridor`:
 /// the lowest point per cell, triangulated
 /// ([`crate::surfaces::LidarBuild`]); none with fewer than three cells. Of
@@ -1028,7 +1175,7 @@ pub fn ground_of(
     kept: Option<&std::path::Path>,
     step: &mut dyn FnMut(String),
 ) -> Result<Option<std::sync::Arc<Terrain>>, String> {
-    const MOST: std::time::Duration = std::time::Duration::from_secs(600);
+    const MOST: std::time::Duration = GROUND_MOST;
     let build = crate::surfaces::LidarBuild::default();
     let t = std::time::Instant::now();
     let by = (build.cell, build.max_edge);
@@ -1180,6 +1327,10 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             && classes.iter().any(|c| ground.contains(c))
         {
             r.lidar_ground_again = true;
+            if let Some(g) = &r.model.ground {
+                // (What is there stays until the new one comes.)
+                g.close("the LiDAR points changed, and their ground is being made again");
+            }
         }
     }
     // No ground at all (the active surface deleted, a class scheme with
@@ -1208,16 +1359,19 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
         let ground: Vec<u8> = r.model.scheme.codes_with_role("ground");
         let line = r.model.line.clone();
         let corridor = r.model.sources.corridor;
+        let on = r.model.scope_kept();
+        let routes = r.model.work_routes.clone();
         // The ground it gives: that of the ground points now.
         r.lidar_ground_rev = r.model.revisions.ground_points;
         r.lidar_ground.start(ctx, move || {
-            Ok(lidar_ground(&spec, &ground, &line, corridor)?
-                .map(|g| std::sync::Arc::new(crate::chunks::GroundTiles::of(g))))
+            let boxes = span_boxes(&line, on.as_deref().map(|s| &s.sections));
+            ground_asked(&spec, &ground, &line, corridor, &boxes, routes)
         });
     }
     // A surface became the ground, or the points' ground is there: nothing
     // waits any more.
-    if r.model.ground.is_some() || !r.model.ground_source.is_empty() {
+    // (One in pieces: when those near the routes worked on are there.)
+    if r.model.ground.as_ref().is_some_and(|g| !g.is_part()) || !r.model.ground_source.is_empty() {
         r.model.ground_wait = None;
     }
     // The tiles of a ground no longer there hold its memory: let go.
@@ -1226,7 +1380,7 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             .model
             .ground
             .as_ref()
-            .is_some_and(|g| std::sync::Arc::ptr_eq(g, &t.of))
+            .is_some_and(|g| std::sync::Arc::ptr_eq(g, &t.whole))
     {
         r.model.ground_tiles = None;
     }
@@ -1235,30 +1389,99 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
     if running && !r.lidar_ground.running() {
         match r.lidar_ground.result.take() {
             // Taken unless a surface became the ground meanwhile.
-            Some(Ok(Some(tiles))) if r.model.ground_source.is_empty() => {
-                r.model.ground = Some(tiles.of.clone());
+            Some(Ok(GroundMade {
+                tiles: Some(tiles),
+                refused,
+                routes,
+                pieces: (there, all),
+            })) if r.model.ground_source.is_empty() => {
+                let whole = tiles.whole.clone();
+                // The ground that was there, with more pieces: what was
+                // worked out on it stays.
+                let same = r
+                    .model
+                    .ground
+                    .as_ref()
+                    .is_some_and(|g| std::sync::Arc::ptr_eq(g, &whole));
+                r.lidar_ground_for.of = Some((std::sync::Arc::downgrade(&whole), routes));
+                r.model.ground = Some(whole);
                 r.model.ground_tiles = Some(tiles);
-                r.model.ground_wait = None;
+                r.model.ground_wait = refused.clone().map(crate::model::GroundWait::Failed);
                 r.model.ground_from_lidar = true;
-                r.model.revisions.ground = r.lidar_ground_rev;
+                // (Its points are numbered as its pieces come.)
+                if matches!(r.selection, Selection::SurveyPoint(_)) {
+                    r.selection = Selection::None;
+                }
                 // What is drawn from the ground (the line's own drawing is
                 // not: the profile takes the ground on its own).
                 r.view3d.dirty.extend([Layer::Ground, Layer::GroundLines]);
                 r.xsections.invalidate();
-                r.clearances.stale = true;
-                r.drawings.invalidate_preview();
-                r.status = Some((
-                    "the ground was built from the LiDAR ground classes".into(),
-                    false,
-                ));
+                if !same {
+                    r.model.revisions.ground = r.lidar_ground_rev;
+                    r.clearances.stale = true;
+                    r.drawings.invalidate_preview();
+                }
+                r.status = Some(match refused {
+                    Some(e) => (format!("ground from LiDAR not built: {e}"), true),
+                    None if there < all => (
+                        format!(
+                            "the ground near the routes worked on was built from the LiDAR \
+                             ground classes ({there} of {all} pieces of 1 km; drawn there only)"
+                        ),
+                        false,
+                    ),
+                    None => (
+                        "the ground was built from the LiDAR ground classes".into(),
+                        false,
+                    ),
+                });
             }
-            Some(Ok(Some(_))) => {}
+            Some(Ok(GroundMade { tiles: Some(_), .. })) => {}
             // Fewer than three cells: a project without a ground.
-            Some(Ok(None)) => r.model.ground_wait = None,
+            Some(Ok(GroundMade { tiles: None, .. })) => r.model.ground_wait = None,
             // What waits for it stays refused, with the reason.
             Some(Err(e)) => not_built(r, e),
             None => not_built(r, "the work stopped".into()),
         }
     }
+    pieces_for_the_routes(ctx, r);
     crate::check_ui::tell_ground_waits(ctx, r.model.ground_waits());
+}
+
+/// Other routes are worked on than the ground's pieces were made for: those
+/// near their spans are made, in the background; what needs the ground
+/// waits for them. And a piece that could not be made when it was asked
+/// for: what needs the ground is refused, with the reason.
+fn pieces_for_the_routes(ctx: &egui::Context, r: &mut crate::app::Ready) {
+    let (failed, why) = ohl_terrain::pieces::failures();
+    let new = failed > r.lidar_ground_for.failed;
+    r.lidar_ground_for.failed = failed;
+    let Some(ground) = r.model.ground.clone().filter(|g| g.is_part()) else {
+        return;
+    };
+    if r.lidar_ground.running() || r.lidar_ground_again {
+        return;
+    }
+    if new {
+        r.model.ground_wait = Some(crate::model::GroundWait::Failed(why));
+        r.clearances.stale = true;
+    }
+    let of = std::sync::Arc::downgrade(&ground);
+    if r.lidar_ground_for
+        .of
+        .as_ref()
+        .is_some_and(|(g, routes)| g.ptr_eq(&of) && *routes == r.model.work_routes)
+    {
+        return;
+    }
+    let routes = r.model.work_routes.clone();
+    let on = r.model.scope_kept();
+    let boxes = span_boxes(&r.model.line, on.as_deref().map(|s| &s.sections));
+    if r.model.ground_wait.is_none() && ground.missing(&ground.keys_near(&boxes)).is_empty() {
+        r.lidar_ground_for.of = Some((of, routes));
+        return;
+    }
+    r.model.ground_wait = Some(crate::model::GroundWait::Making);
+    r.lidar_ground
+        .start(ctx, move || ground_there(ground, &boxes, routes));
 }

@@ -188,6 +188,13 @@ triangle; the cut into squares does not show in any height:
   the heights are the same to the last bit whichever pieces were made, when
   and in what order.
 
+**Made when asked.** Not every piece needs to be there: what asks for the
+height at a place, the triangles near it or the ground along a line gets the
+pieces that may reach it, each made first where it is not there yet, from
+the same points. So a result never comes from a ground with a piece
+missing, and it is the same whichever pieces were made before. Where a
+piece cannot be made, the answer is refused, not given without it.
+
 **Four points and more on one circle.** With no other point inside, such
 points can be joined in several ways, and each is a Delaunay triangulation:
 the four corners of a cell of a regular grid along either diagonal. Which way

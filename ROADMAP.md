@@ -15633,28 +15633,28 @@ Built 2026-12-17, in active development (not approved yet):
   ([user guide](docs/user-guide/terrain.md#the-ground-made-after-the-opening)).
 - The list of the points' nodes that the 3D view draws from is read in the
   background, and so is the ground along the profile of a large surface.
+- **The ground in pieces of 1 km**
+  ([theory](docs/theory/terrain.md#the-ground-in-pieces)): the same ground,
+  triangle by triangle, as made at once; where four points and more lie on
+  one circle, the highest way to join them. **Decision (2026-12-17):** "Okay
+  with the suggestion go ahead it's on the safe side for the ground". Each
+  piece is kept on the computer by itself; the pieces near the routes worked
+  on are made first, the others when something asks for them. A check waits
+  for its own pieces only and gives the same numbers whatever was worked on
+  before.
 
-Planned, one after the other, nothing of it built:
+Planned, nothing of it built:
 
 1. **What else the opening reads of every point's block** (the points per
    class, the share held in memory) read in the background too, so that the
    opening does not grow with the points.
-2. **Points sampled and ground made only for the routes worked on.**
-3. **The plan and the profile from the points read for their place**, as the
-   3D view does, and no longer from the share held in memory.
-4. **The ground in pieces of 1 km**, each kept on the computer and made when
-   it is needed. Measured on a line of 175 million points: of 18.5 million
-   triangles 56 differ, only where four points lie on one circle.
-5. **A memory limit** of one's own for points and ground, by default from the
+2. **A memory limit** of one's own for points and ground, by default from the
    computer's memory; the view says when it shows a coarser share for it.
+   (Now: the ground of the routes worked on is refused, with the reason,
+   where it would take more than half of the computer's memory.)
 
-In every step a check reads its points by place and never takes those loaded
-for the view: the same check with another camera gives the same numbers.
-
-Open question, for step 4: which of two equal diagonals is taken where four
-points lie on one circle; the ground changes by 0.26 m at most there, at some
-80 places of that line. Recommended: the higher one, so that no clearance to
-the ground becomes larger by it.
+A check reads its points by place and never takes those loaded for the
+view: the same check with another camera gives the same numbers.
 
 ## Proposed stages (to discuss)
 

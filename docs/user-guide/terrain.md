@@ -791,6 +791,21 @@ reason on hover, and the checks stay refused. The next opening takes the
 ground kept on this computer
 ([The grounds made from LiDAR points kept](calculation-options.md#the-grounds-made-from-lidar-points-kept)).
 
+**Near the routes worked on first.** The ground is made in pieces of 1 km
+([The ground in pieces](../theory/terrain.md#the-ground-in-pieces)). At the
+opening, and whenever other routes are ticked in **Versions › Working on…**,
+the pieces within 100 m of the spans of the routes worked on are made, and
+what needs the ground waits for those only (a few seconds; the status bar
+says so). A piece anywhere else is made when something asks for it — a
+height looked up, a check reaching beyond, the staking table of the whole
+line —, so that no result is ever worked out where a piece is missing. The
+3D view, the plan's contours and the lines on the ground show the pieces
+made so far: the ground of routes not worked on may not be drawn. A piece
+that cannot be made (the project file moved away, say) refuses what asked
+for it, with the reason. Where the pieces of the routes worked on would take
+more than half of the computer's memory, the ground is refused with the
+amount; ticking fewer routes makes it.
+
 ## The terrain surface
 
 The points are triangulated (constrained Delaunay, the

@@ -1413,42 +1413,58 @@ const TILE: i64 = 64;
 /// upper bound of the ground surface over any area (the cells it
 /// touches), for the lower bounds of the ground checks. Kept in tiles of
 /// 64 × 64 cells, only where there is ground.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct GroundMax {
-    tiles: HashMap<(i64, i64), Box<[f64]>>,
+    terrain: Terrain,
+    /// Each part's tiles, made when first asked.
+    parts: Vec<std::sync::OnceLock<Tops>>,
 }
+
+type Tops = HashMap<(i64, i64), Box<[f64]>>;
 
 fn ground_cell(v: f64) -> i64 {
     (v / GROUND_CELL).floor() as i64
 }
 
 impl GroundMax {
-    /// The raster of `terrain`.
+    /// The raster of `terrain`: of each of its parts when it is first
+    /// asked about, so that a ground in pieces makes those needed only.
     pub fn new(terrain: &Terrain) -> Self {
-        let mut tiles: HashMap<(i64, i64), Box<[f64]>> = HashMap::new();
-        terrain.each_triangle(|_, c| {
-            let top = c[0][2].max(c[1][2]).max(c[2][2]);
-            let (x0, x1) = (
-                c[0][0].min(c[1][0]).min(c[2][0]),
-                c[0][0].max(c[1][0]).max(c[2][0]),
-            );
-            let (y0, y1) = (
-                c[0][1].min(c[1][1]).min(c[2][1]),
-                c[0][1].max(c[1][1]).max(c[2][1]),
-            );
-            for i in ground_cell(x0)..=ground_cell(x1) {
-                for j in ground_cell(y0)..=ground_cell(y1) {
-                    let tile = tiles
-                        .entry((i.div_euclid(TILE), j.div_euclid(TILE)))
-                        .or_insert_with(|| {
-                            vec![f64::NEG_INFINITY; (TILE * TILE) as usize].into_boxed_slice()
-                        });
-                    let k = (j.rem_euclid(TILE) * TILE + i.rem_euclid(TILE)) as usize;
-                    tile[k] = tile[k].max(top);
+        Self {
+            terrain: terrain.clone(),
+            parts: (0..terrain.num_parts())
+                .map(|_| Default::default())
+                .collect(),
+        }
+    }
+
+    fn tops(&self, part: usize) -> &Tops {
+        self.parts[part].get_or_init(|| {
+            let mut tiles = Tops::new();
+            for c in self.terrain.part_triangles(part).1 {
+                let top = c[0][2].max(c[1][2]).max(c[2][2]);
+                let (x0, x1) = (
+                    c[0][0].min(c[1][0]).min(c[2][0]),
+                    c[0][0].max(c[1][0]).max(c[2][0]),
+                );
+                let (y0, y1) = (
+                    c[0][1].min(c[1][1]).min(c[2][1]),
+                    c[0][1].max(c[1][1]).max(c[2][1]),
+                );
+                for i in ground_cell(x0)..=ground_cell(x1) {
+                    for j in ground_cell(y0)..=ground_cell(y1) {
+                        let tile = tiles
+                            .entry((i.div_euclid(TILE), j.div_euclid(TILE)))
+                            .or_insert_with(|| {
+                                vec![f64::NEG_INFINITY; (TILE * TILE) as usize].into_boxed_slice()
+                            });
+                        let k = (j.rem_euclid(TILE) * TILE + i.rem_euclid(TILE)) as usize;
+                        tile[k] = tile[k].max(top);
+                    }
                 }
             }
-        });
-        Self { tiles }
+            tiles
+        })
     }
 
     /// The highest ground over the plan box `x0`–`x1`, `y0`–`y1` (at
@@ -1457,17 +1473,24 @@ impl GroundMax {
         let mut m = f64::NEG_INFINITY;
         let (i0, i1) = (ground_cell(x0), ground_cell(x1));
         let (j0, j1) = (ground_cell(y0), ground_cell(y1));
-        for tj in j0.div_euclid(TILE)..=j1.div_euclid(TILE) {
-            for ti in i0.div_euclid(TILE)..=i1.div_euclid(TILE) {
-                let Some(tile) = self.tiles.get(&(ti, tj)) else {
-                    continue;
-                };
-                let (a0, a1) = ((i0 - ti * TILE).max(0), (i1 - ti * TILE).min(TILE - 1));
-                let (b0, b1) = ((j0 - tj * TILE).max(0), (j1 - tj * TILE).min(TILE - 1));
-                for b in b0..=b1 {
-                    let row = &tile[(b * TILE + a0) as usize..=(b * TILE + a1) as usize];
-                    for z in row {
-                        m = m.max(*z);
+        let (lo, hi) = (
+            [i0 as f64 * GROUND_CELL, j0 as f64 * GROUND_CELL],
+            [(i1 + 1) as f64 * GROUND_CELL, (j1 + 1) as f64 * GROUND_CELL],
+        );
+        for part in self.terrain.parts_at(lo, hi) {
+            let tiles = self.tops(part);
+            for tj in j0.div_euclid(TILE)..=j1.div_euclid(TILE) {
+                for ti in i0.div_euclid(TILE)..=i1.div_euclid(TILE) {
+                    let Some(tile) = tiles.get(&(ti, tj)) else {
+                        continue;
+                    };
+                    let (a0, a1) = ((i0 - ti * TILE).max(0), (i1 - ti * TILE).min(TILE - 1));
+                    let (b0, b1) = ((j0 - tj * TILE).max(0), (j1 - tj * TILE).min(TILE - 1));
+                    for b in b0..=b1 {
+                        let row = &tile[(b * TILE + a0) as usize..=(b * TILE + a1) as usize];
+                        for z in row {
+                            m = m.max(*z);
+                        }
                     }
                 }
             }

@@ -2156,7 +2156,7 @@ impl Clearances {
         let ctx = ctx.clone();
         let ground = std::mem::take(&mut self.ground_notes);
         std::thread::spawn(move || {
-            let _ = tx.send(run(&input).map(|mut rep| {
+            let _ = tx.send(crate::job::on_ground(|| run(&input)).map(|mut rep| {
                 rep.notes.splice(0..0, ground);
                 rep
             }));

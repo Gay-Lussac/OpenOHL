@@ -128,12 +128,14 @@ impl Drawn {
 /// The surface `settings` name in `model`: the ground, or a surface shown.
 pub fn surface_of(model: &Model, settings: &Settings) -> Option<(Arc<Terrain>, String)> {
     if settings.surface.is_empty() {
-        let label = if model.ground_source.is_empty() {
+        let label = if model.ground.as_ref().is_some_and(|g| g.is_part()) {
+            "the ground near the routes worked on".to_owned()
+        } else if model.ground_source.is_empty() {
             "the ground".to_owned()
         } else {
             format!("the ground ({})", model.ground_source)
         };
-        return model.ground.clone().map(|g| (g, label));
+        return model.ground_drawn().map(|g| (g, label));
     }
     model
         .other_surfaces

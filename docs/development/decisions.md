@@ -325,7 +325,11 @@ changes.
   what not: [theory](../theory/terrain.md#the-ground-in-pieces). Each piece
   is kept on disk by itself: a point changed makes the pieces near it again
   (before: the whole ground). The folder of them holds up to 10 GB (before:
-  3 GB).
+  3 GB). The pieces near the routes worked on are made when they are ticked;
+  what needs the ground waits for those only, and any other piece is made
+  when it is asked about, so that nothing is worked out where a piece is
+  missing (test: the same numbers whatever was worked on before). The view
+  draws the pieces made so far.
 
 The times before and after, and what still costs time:
 [performance](performance.md#a-countrys-network-on-the-screen-2026-12-17); the

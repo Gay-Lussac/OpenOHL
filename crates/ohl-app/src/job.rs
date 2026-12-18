@@ -146,7 +146,7 @@ impl<T: Send + 'static> Job<T> {
         let (tx, rx) = channel();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(work());
+            let _ = tx.send(on_ground(work));
             ctx.request_repaint();
         });
         self.running = Some((Instant::now(), rx));
@@ -173,6 +173,19 @@ impl<T: Send + 'static> Job<T> {
         self.cancel = None;
         self.generation += 1;
     }
+}
+
+/// What `work` gives, refused where a piece of the ground it asked about
+/// could not be made ([`ohl_terrain::pieces::failures`]): that is no place
+/// without ground.
+pub fn on_ground<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let before = ohl_terrain::pieces::failures().0;
+    let answer = work()?;
+    let (failed, why) = ohl_terrain::pieces::failures();
+    if failed > before {
+        return Err(format!("the ground could not be made: {why}"));
+    }
+    Ok(answer)
 }
 
 /// Text for a value in a table, `-` without one.

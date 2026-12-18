@@ -2481,7 +2481,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
     let mut s = Scene::new(model.origin);
     match layer {
         Layer::Ground => {
-            if let Some(g) = &model.ground {
+            if let Some(g) = &model.ground_drawn() {
                 g.each_triangle(|_, [a, b, c]| {
                     s.triangle([a, b, c], [ground_color(a, b, c); 3]);
                 });
