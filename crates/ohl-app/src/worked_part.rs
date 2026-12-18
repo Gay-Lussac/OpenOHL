@@ -419,7 +419,8 @@ fn parabola(a: [f64; 3], b: [f64; 3], c: f64) -> Vec<[f64; 3]> {
 pub type NotCalculatedById = BTreeMap<String, std::sync::Arc<NotCalculated>>;
 
 /// The sections of `line` not among `exact`, drawn from their stringing
-/// data, by id.
+/// data, by id (the tests: what [`not_calculated_from`] must give).
+#[cfg(test)]
 pub fn not_calculated(
     line: &Line,
     index: &LineIndex,

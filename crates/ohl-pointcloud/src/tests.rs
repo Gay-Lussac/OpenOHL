@@ -918,7 +918,6 @@ fn nodes_read_by_level_of_detail() {
 /// [`Store::index_blocks`], once; the lookups then read the index alone.
 #[test]
 fn the_index_of_the_blocks_is_made_and_read_the_same() {
-    use crate::octree::LodReader;
     let dir = scratch("index");
     let db = dir.join("p.ohl");
     let points = synthetic(2_600_000.0, 300, 120);
