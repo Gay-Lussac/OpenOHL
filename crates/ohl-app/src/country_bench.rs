@@ -18,6 +18,7 @@
 //! # OHL_BENCH_BARS=N               every structure with an outline of about N bars
 //! # OHL_BENCH_ONLY=TEXT            the runs whose name holds it
 //! # OHL_BENCH_SHOTS=DIR            a picture of each view, as PNG
+//! # OHL_BENCH_PROFILE=closed       the profile's page closed
 //! ```
 
 use std::collections::BTreeSet;
@@ -146,7 +147,7 @@ impl Run {
         let over = |ms: f64| self.frames.iter().filter(|f| f.total() > ms).count();
         let mut s = format!(
             "{:<44} {:>3} frames: median {:>7.1} ms (app {:.1}, tess {:.1}, gpu {:.1}), worst \
-             {:>7.1} (app {:.1}, tess {:.1}, gpu {:.1}); over 16 ms {}, over 50 ms {}; {} shapes, \
+             {:>7.1} (app {:.1}, tess {:.1}, gpu {:.1}); over 16 ms {}, over 33 ms {}, over 50 ms {}; {} shapes, \
              {} vertices; 3D {} seg {} pts {} tri in {} draws\n",
             self.name,
             self.frames.len(),
@@ -159,6 +160,7 @@ impl Run {
             worst.tess,
             worst.gpu,
             over(16.0),
+            over(33.0),
             over(50.0),
             self.shapes,
             self.vertices,
@@ -183,6 +185,28 @@ impl Run {
             let (m, w) = (median(self.frames.iter().map(|f| of(f, n))), of(&worst, n));
             if m >= 0.3 || w >= 1.0 {
                 s += &format!("    {n:<28} median {m:>7.2}  in the worst {w:>7.2}\n");
+            }
+        }
+        // Each frame over 33 ms (two at 60 a second), with its three
+        // longest phases: what dropped the frame.
+        for (k, f) in self.frames.iter().enumerate() {
+            if f.total() > 33.0 {
+                let mut p = f.phases.clone();
+                p.sort_by(|a, b| b.1.total_cmp(&a.1));
+                let p: Vec<String> = p
+                    .iter()
+                    .filter(|p| p.0 != "app ui")
+                    .take(4)
+                    .map(|(n, d)| format!("{n} {d:.0}"))
+                    .collect();
+                s += &format!(
+                    "    over 33 ms: frame {k} {:.0} ms (app {:.0}, tess {:.0}, gpu {:.0}): {}\n",
+                    f.total(),
+                    f.app,
+                    f.tess,
+                    f.gpu,
+                    p.join(", ")
+                );
             }
         }
         s.pop();
@@ -430,6 +454,10 @@ fn country_view_benchmark() {
         }
     }
     let device = state.take().expect("a GPU").device.clone();
+    if var("OHL_BENCH_PROFILE").is_some_and(|v| v == "closed") {
+        h.state_mut().close_tab(Tab::Profile);
+        println!("the profile closed");
+    }
     crate::perf::enable(true);
     let (n, s, worst) = settle(&mut h, 300.0);
     println!(
@@ -440,6 +468,21 @@ fn country_view_benchmark() {
     for (n, d, k) in crate::perf::take() {
         if d.as_millis() >= 20 {
             println!("    {n:<28} {:>8.0} ms in {k}", d.as_secs_f64() * 1e3);
+        }
+    }
+    // What can be clicked made again and again (for a profiler).
+    if let Some(n) = var("OHL_BENCH_PICKSETS").and_then(|v| v.parse::<usize>().ok()) {
+        let r = h.state_mut().ready().unwrap();
+        let snaps = r.snaps.clone();
+        for _ in 0..n {
+            r.model.kept.pick_set.forget();
+            let t = Instant::now();
+            let set = crate::selection::pick_set(&r.model, r.case, &snaps);
+            println!(
+                "what can be clicked made in {:.0} ms: {:?}",
+                t.elapsed().as_secs_f64() * 1e3,
+                set.counts()
+            );
         }
     }
     let (way, whole, mid) = {
@@ -515,7 +558,68 @@ fn country_view_benchmark() {
             40,
             turn,
         );
+        // Turning on, one way (the views back and forth above show what
+        // was built already): slowly (0.6° a frame), fast (3°), and by the
+        // mouse, its button held and the pointer moving over the view.
+        for (how, step) in [("slowly", 0.01), ("fast", 0.05)] {
+            run(
+                &mut h,
+                &device,
+                &format!("{name}, turning on {how}"),
+                90,
+                |h, _| {
+                    let r = h.state_mut().ready().unwrap();
+                    r.view3d.camera.as_mut().unwrap().orbit(step, 0.0);
+                },
+            );
+        }
+        let yaw = h.state_mut().ready().unwrap().view3d.camera.unwrap().yaw;
+        let from = rect.center() - egui::vec2(200.0, 0.0);
+        h.drag_at(from);
+        h.step();
+        run(
+            &mut h,
+            &device,
+            &format!("{name}, turning by the mouse"),
+            90,
+            |h, k| {
+                // Back and forth over 400 points, 5 a frame.
+                let x = (k as f32 * 5.0) % 800.0;
+                let x = if x > 400.0 { 800.0 - x } else { x };
+                h.hover_at(from + egui::vec2(x, 0.1 * x));
+            },
+        );
+        h.drop_at(from);
+        h.step();
+        println!(
+            "    turned by the mouse: yaw {:.1}° -> {:.1}°",
+            yaw.to_degrees(),
+            h.state_mut()
+                .ready()
+                .unwrap()
+                .view3d
+                .camera
+                .unwrap()
+                .yaw
+                .to_degrees()
+        );
+        h.state_mut().ready().unwrap().view3d.camera = Some(cam);
+        settle(&mut h, 120.0);
         run(&mut h, &device, &format!("{name}, idle"), 5, |_, _| {});
+        // The pointer comes to rest over the view with what can be clicked
+        // to be made (as after an edit or another case).
+        h.state_mut().ready().unwrap().model.kept.pick_set.forget();
+        run(
+            &mut h,
+            &device,
+            &format!("{name}, the pointer comes over it, what can be clicked made"),
+            4,
+            |h, k| {
+                if k == 0 {
+                    h.hover_at(rect.center() + egui::vec2(3.0, 2.0));
+                }
+            },
+        );
         // The mouse over the view, its place another each frame.
         run(
             &mut h,
@@ -530,6 +634,12 @@ fn country_view_benchmark() {
         h.hover_at(egui::pos2(1.0, 1.0));
         h.step();
         let r = h.state_mut().ready().unwrap();
+        if let Some(set) = r.model.kept.pick_set.peek() {
+            println!(
+                "    what can be clicked (segments, runs, runs of other cases, poles): {:?}",
+                set.counts()
+            );
+        }
         let held = r.view3d.held_counts();
         println!(
             "    on the graphics card: {} seg {} pts {} tri ({:.0} MB); memory {:.0} MB",

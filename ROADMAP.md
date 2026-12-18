@@ -15646,6 +15646,11 @@ Built 2026-12-17, in active development (not approved yet):
   place**, where those held in memory are a thinned share: all points near
   them where they are few, else the finest level of detail that holds them;
   the view says which share it shows.
+- **Turning the 3D view of a whole country stays fluid** (2026-12-18): the
+  snap marker is looked for when the view rests, what can be clicked holds
+  structures and spans as boxes, a selected structure's legs are kept;
+  [measured](docs/development/performance.md#turning-a-countrys-3d-view-2026-12-18).
+  Not reached: the frame of a tick in Versions › Working on… (0.3–1.4 s).
 
 Planned, nothing of it built:
 

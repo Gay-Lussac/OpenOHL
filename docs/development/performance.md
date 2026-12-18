@@ -4668,6 +4668,85 @@ profile drawn for it.
 Measured with `country_view_benchmark`, `country_work_benchmark` and
 `country_opening_benchmark` (`crates/ohl-app/src/country_bench.rs`).
 
+## Turning a country's 3D view (2026-12-18)
+
+The country network above (154 routes, 12 321 structures, 31 029 sections),
+in OHL-Design with the profile beside the 3D view (3 000 × 1 900 pixels), as
+a user has it; also with a terrain surface and with 10 226 masts at outline
+level 2 drawn with their members ([decision
+log](decisions.md#2026-12-18-built-turning-the-3d-view-of-a-country-stays-fluid)).
+Each frame of a turn timed by phase: slowly (0.6° a frame), fast (2.9° a
+frame) and by a mouse drag (5 points a frame), the pointer over the view, the
+whole network and 30 km, 3 km and 600 m in view. The machine was busy with
+other work in every run (10 cores; the load average beside each column):
+"before" and "after" ran one after the other. A frame of 16 ms is 60 pictures
+a second; the frames over 33 ms are counted.
+
+**Which frames dropped, and why (before).**
+
+| Frames | When | What took the time |
+|---|---|---|
+| Every frame of a turn, 16–32 ms of it | The pointer over the 3D view, the outlines drawn | The snap marker looked for anew in each frame (`pick search`), the camera having moved; among 11.9 million segments |
+| One frame of 0.6–2.7 s | The first frame with the pointer over the view after the line or what is drawn changed, also in the middle of a turn | What can be clicked made for the whole country (`pick set made`): every member of every tower and every piece of wire |
+| Every frame, 9 ms of it | A tower with outlines selected (Properties beside) | Its legs and their reveals worked out again (`properties: legs`) |
+| Single frames of 25–80 ms | Under load, any view | The graphics card (`gpu`) or cutting the window's shapes into triangles (`tess`, 5 ms a frame: the profile's 9 000 shapes and 240 000 vertices drawn again in each frame while the 3D view turns) |
+| One frame of 0.3–1.4 s | Versions › Working on…, Apply | The part solved for the routes (`worked part made`), the network's chunks planned anew (`3d layers rebuilt`), the profile of the route |
+
+**Turning, every route worked on**, median ms (frames over 33 ms of those
+timed):
+
+| | Before | After |
+|---|---|---|
+| No terrain (load 39–65) | | |
+| The whole network, the pointer over it: turning slowly / fast / by the mouse | 18.5 (18 of 90) / 22.7 (20) / 18.5 (12) | 9.9 (6 of 90) / 10.7 (0) / 10.8 (0) |
+| 3 km in view: slowly / fast / by the mouse | 14.7 (23) / 12.3 (14) / 11.4 (7) | 9.0 (0) / 8.9 (0) / 8.6 (0) |
+| Flying at 3 km; zooming in from the whole network | 11.5 (29 of 150); 10.3 (14) | 9.7 (0); 8.6 (0) |
+| A structure selected, turning | 11.3 (5 of 40) | 8.9 (0) |
+| The first frame with the pointer over the view | 1.1 s | 0.37 s |
+| Terrain (load 35–52) | | |
+| The whole network: slowly / fast / by the mouse | 27.3 (30 of 90) / 29.9 (32) / 19.4 (13) | 14.9 (8) / 14.7 (6) / 15.9 (6) |
+| Flying at 3 km; zooming in | 19.2 (34 of 150); 21.4 (40) | 14.3 (2); 15.9 (4) |
+| The first frame with the pointer over the view | 1.5 s | 0.38 s |
+| Masts with outlines (before load 34–103, after 14–35) | | |
+| The whole network: slowly / fast / by the mouse | 18.2 (2) / 22.1 (6) / 15.0 (0) | 6.5 (0) / 6.5 (0) / 6.6 (0) |
+| 3 km in view, by the mouse | 11.9 (7 of 90) | 5.1 (0) |
+| The first frame with the pointer over the view | 2.7 s | 0.49 s |
+
+**One route worked on, masts with outlines** (before load 30–46, after
+43–57): the whole network, turning slowly / fast, 16.1 (31 of 90) / 17.4
+(29) ms before, 9.5 (8) / 9.5 (8) ms after; with a tower selected 50 (28 of
+40) ms before, 9.3 (4) after; the first frame with the pointer over the view
+2.7 s before, 1.2 s after.
+
+What can be clicked: 11.9 million segments before (outlines), 1.2 million
+after, the structures and spans as boxes whose segments are made when the
+pointer comes within them on the screen; made in 0.4–0.5 s at load 15–40 (of
+which finding the pieces 0.2–0.3 s, the runs 0.1–0.2 s). Not built: a
+background thread (the model is not shared between threads), points held in
+`f32` (the segments are 1.2 million now, some 60 MB in `f64`; precision
+kept).
+
+**What the outlines cost.** At the opening 106–182 s and 7.3–9.5 GB against
+89–100 s and 4.3–5.1 GB without (the loads differ; the memory includes what
+the system compressed). Turning, nothing more once the marker waits: the
+members are drawn within 2 km only (chunk level 0) and the rest as the shaft
+line. What can be clicked was 2.7 s and 0.6 GB of segments; now 0.5 s.
+
+**The profile beside the 3D view** costs 5–7 ms of each frame while the 3D
+view turns: with it closed (one route, load 35–48), turning the whole network
+takes 3.4–3.8 ms a frame against 8–11 ms with it open; its 9 000 shapes are
+cut into triangles again in every frame, though they do not change.
+
+Not reached: frames over 33 ms remain under load, from the graphics card and
+from cutting the window's shapes into triangles; with terrain the median
+stays at 15 ms (the terrain 5–6 ms on the graphics card); the first frame
+with the pointer over the view after a change takes 0.4–0.5 s; the frame of
+Apply in Versions › Working on… (0.3–1.4 s).
+
+Measured with `country_view_benchmark` (`crates/ohl-app/src/country_bench.rs`:
+the turns, the pointer coming over the view, `OHL_BENCH_PROFILE=closed`,
+`OHL_BENCH_PICKSETS`).
+
 ## Lists of a whole country (2026-12-17)
 
 The lists to choose from, with the routes worked on first and the rest folded

@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-18 (built: turning the 3D view of a country stays fluid)
+
+**Decision (2026-12-18):** "Also the fps were dropping on the full country";
+"Moving around generally but probably it's more felt while turning". Measured
+first on a country network of 154 routes (12 321 structures, 31 029
+sections), also with a terrain surface and with 10 226 masts drawn with their
+outlines; [the frames that dropped, and why, before and
+after](performance.md#turning-a-countrys-3d-view-2026-12-18). Display only:
+what a click picks is the same, and no computed number changes.
+
+- **The snap marker waits while the view moves.** With the pointer over the
+  3D view, each frame of a turn, a pan or a zoom looked for the marker anew:
+  16–32 ms of every frame with the outlines (more than half a frame), and the
+  first of them made what can be clicked of the whole country (0.6 s, 2.7 s
+  with the outlines). While the camera moves the marker is hidden; the first
+  frame at rest looks for it (50 ms later when nothing else draws a frame).
+  The same in the plan. Tested: no search while the view turns, the marker
+  back at rest where it was, a click picking the same.
+- **What can be clicked holds a structure and a span as a box.** It held
+  every member and piece of wire of the network (11.9 million segments with
+  the outlines, 0.6 GB, made in 2.7 s); a structure's members and a span's
+  points are now made when the pointer comes within its box on the screen
+  (1.2 million segments, made in 0.3–0.5 s). Precision unchanged (the boxes
+  hold the points exactly, a millimetre wider): the pick is the same as
+  searching every segment, tested over grids of pointer positions with
+  turned level-2 towers and on the country.
+- **A selected structure's legs** (Properties) were worked out again in every
+  frame: 9 ms of each with a lattice tower selected. They are kept until the
+  line, the ground or the reveals change; the rows follow an edit and its
+  undoing (test).
+
+Not reached: the first frame with the pointer over the view after a change
+of the line still makes what can be clicked (0.3–0.5 s on the whole
+country); applying another route in Versions › Working on… still takes one
+frame of 0.3–1.4 s (the part solved, the network's chunks planned anew, the
+profile); the terrain drawn costs 5–6 ms on the graphics card in each frame.
+
 ## 2026-12-18 (built: l_k is the height that swings across the line)
 
 **Decision (2026-12-18):** "pretty much it's the suspended height that can move
