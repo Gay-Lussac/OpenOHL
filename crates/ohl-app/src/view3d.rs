@@ -1547,10 +1547,14 @@ impl View3d {
         // the cursor (CAD scheme); none: the target.
         let model = fr.model;
         let clip = fr.clip;
+        // (On the ground drawn: turning makes no piece of it.)
+        let drawn_ground = model.ground_drawn();
         let under = |camera: &Camera, pos: egui::Pos2| {
             camera
                 .ray(local(pos), size)
-                .and_then(|(a, d)| model.ground_hit(a, d, camera.target[2]))
+                .and_then(|(a, d)| {
+                    crate::edit::ground_hit_on(drawn_ground.as_deref(), a, d, camera.target[2])
+                })
                 .filter(|p| clip.is_none_or(|c| c.contains(*p)))
         };
         let mouse = self.controls.mouse;

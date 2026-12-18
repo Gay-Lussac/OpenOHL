@@ -1270,22 +1270,39 @@ fn country_opening_benchmark() {
         // The ground of the points arriving: how long after the opening,
         // and the longest frame meanwhile (the one that takes it).
         let (mut frames, mut worst) = (0, 0.0f64);
+        crate::perf::enable(true);
+        let mut phases = Vec::new();
         while h
             .state_mut()
             .ready()
             .is_some_and(|r| r.model.ground_wait == Some(model::GroundWait::Making))
             && t.elapsed().as_secs() < 1_200
         {
+            let _ = crate::perf::take();
             let at = Instant::now();
             h.step();
-            worst = worst.max(at.elapsed().as_secs_f64() * 1e3);
+            let ms = at.elapsed().as_secs_f64() * 1e3;
+            if ms > worst {
+                worst = ms;
+                phases = crate::perf::take();
+            }
             frames += 1;
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+        let said = |phases: &mut Vec<(&str, std::time::Duration, u32)>| {
+            phases.sort_by_key(|p| std::cmp::Reverse(p.1));
+            phases
+                .iter()
+                .take(6)
+                .map(|(n, d, _)| format!("{n} {:.0}", d.as_secs_f64() * 1e3))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         if frames > 0 {
             println!(
-                "  the ground there after {:.2} s ({frames} frames, the slowest {worst:.0} ms)",
-                t.elapsed().as_secs_f64()
+                "  the ground there after {:.2} s ({frames} frames, the slowest {worst:.0} ms: {})",
+                t.elapsed().as_secs_f64(),
+                said(&mut phases)
             );
             let (n, _, worst) = settle(&mut h, 300.0);
             println!(
@@ -1309,9 +1326,14 @@ fn country_opening_benchmark() {
             h.state_mut().ready().unwrap().model.set_work_routes(routes);
             let mut worst = 0.0f64;
             loop {
+                let _ = crate::perf::take();
                 let step = Instant::now();
                 h.step();
-                worst = worst.max(step.elapsed().as_secs_f64() * 1e3);
+                let ms = step.elapsed().as_secs_f64() * 1e3;
+                if ms > worst {
+                    worst = ms;
+                    phases = crate::perf::take();
+                }
                 let r = h.state_mut().ready().unwrap();
                 if r.model.ground_waits().is_none() || at.elapsed().as_secs() > 1_200 {
                     break;
@@ -1320,8 +1342,9 @@ fn country_opening_benchmark() {
             }
             println!(
                 "  routes {then}: the ground there after {:.2} s (the slowest frame {worst:.0} \
-                 ms), pieces {:?}, memory {:.0} MB",
+                 ms: {}), pieces {:?}, memory {:.0} MB",
                 at.elapsed().as_secs_f64(),
+                said(&mut phases),
                 pieces(&mut h),
                 memory()
             );

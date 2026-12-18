@@ -800,7 +800,10 @@ says so). A piece anywhere else is made when something asks for it — a
 height looked up, a check reaching beyond, the staking table of the whole
 line —, so that no result is ever worked out where a piece is missing. The
 3D view, the plan's contours and the lines on the ground show the pieces
-made so far: the ground of routes not worked on may not be drawn. A piece
+made so far: the ground of routes not worked on may not be drawn. The
+alignments and their points are draped on those pieces, and the 3D view
+turns about the ground drawn under the cursor: where no piece is there yet,
+an alignment is drawn at the heights of its points. A piece
 that cannot be made (the project file moved away, say) refuses what asked
 for it, with the reason. Where the pieces of the routes worked on would take
 more than half of the computer's memory, the ground is refused with the

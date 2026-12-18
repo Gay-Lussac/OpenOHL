@@ -535,12 +535,19 @@ pub fn alignment_point(model: &Model, id: &str) -> Option<[f64; 3]> {
 }
 
 /// An alignment point as drawn: on the ground where there is ground.
+///
+/// Draped on the ground drawn ([`Model::ground_drawn`]): of a ground made
+/// in pieces those there, so that nothing drawn or clicked makes a piece
+/// (before: every piece under the network's alignments was made on the
+/// first frame that drew them, minutes for a country with LiDAR,
+/// 2026-12-18).
 pub fn draped(model: &Model, p: [f64; 3]) -> [f64; 3] {
-    let z = model
-        .ground
-        .as_ref()
-        .and_then(|g| g.height(p[0], p[1]))
-        .unwrap_or(p[2]);
+    draped_on(model.ground_drawn().as_deref(), p)
+}
+
+/// [`draped`] on the ground `g` (from [`Model::ground_drawn`]).
+pub fn draped_on(g: Option<&ohl_terrain::Terrain>, p: [f64; 3]) -> [f64; 3] {
+    let z = g.and_then(|g| g.height(p[0], p[1])).unwrap_or(p[2]);
     [p[0], p[1], z + 0.3]
 }
 
@@ -925,8 +932,9 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
         }
     }
     if snaps.on(Snap::AlignmentPoint) {
+        let g = model.ground_drawn();
         for a in &model.line.alignment_points {
-            let p = draped(model, a.position);
+            let p = draped_on(g.as_deref(), a.position);
             out.push((Selection::AlignmentPoint { id: a.id.clone() }, p, p));
         }
     }
@@ -1720,10 +1728,8 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
             .collect(),
         sections,
         bodies: std::sync::Arc::as_ptr(&model.bodies) as usize,
-        ground: model
-            .ground
-            .as_ref()
-            .map_or(0, |g| std::sync::Arc::as_ptr(g) as usize),
+        // (What is drawn of it: the alignment points are draped on it.)
+        ground: model.ground_drawn_key(),
         hidden: model
             .hide_other_routes
             .then(|| model.work_routes.clone())

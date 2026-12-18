@@ -1203,3 +1203,62 @@ fn a_viewer_sees_the_lidar_point_read_only() {
     h.run();
     assert!(h.state_mut().ready().unwrap().editor.is_none());
 }
+
+/// What is drawn and clicked of the alignments, and turning about the
+/// cursor, is draped on the pieces of the ground there: none is made for
+/// it (2026-12-18: drawing the alignments of a country with the LiDAR of
+/// ten routes made every piece under them, one frame of minutes), while a
+/// height asked for by a calculation makes its piece.
+#[test]
+fn drawing_on_the_ground_makes_no_piece_of_it() {
+    use ohl_terrain::pieces::{Make, Piece};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Counting(AtomicUsize);
+    impl Make for Counting {
+        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            // (Empty: none fails, which other tests would see.)
+            Ok(std::sync::Arc::new(
+                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
+            ))
+        }
+    }
+    let file = project_with_cloud_along("lidar-drawn-no-piece");
+    let mut m = load(&file);
+    assert!(!m.line.alignment_points.is_empty());
+    let made = std::sync::Arc::new(Counting(AtomicUsize::new(0)));
+    // A ground in pieces over the line, none of them there.
+    let k = |v: f64| (v / ohl_terrain::pieces::SIDE).floor() as i64;
+    let at = m.line.structures.iter().map(|s| s.position);
+    let at = at.chain(m.line.alignment_points.iter().map(|p| p.position));
+    let (lo, hi) = at.fold(([i64::MAX; 2], [i64::MIN; 2]), |(lo, hi), p| {
+        (
+            [0, 1].map(|i| lo[i].min(k(p[i]) - 1)),
+            [0, 1].map(|i| hi[i].max(k(p[i]) + 1)),
+        )
+    });
+    let keys = (lo[0]..=hi[0])
+        .flat_map(|x| (lo[1]..=hi[1]).map(move |y| (x, y)))
+        .collect();
+    m.ground = Some(std::sync::Arc::new(ohl_terrain::Terrain::asked(
+        keys,
+        60.0,
+        made.clone(),
+        Vec::new(),
+    )));
+    m.ground_tiles = None;
+    let _ = crate::scene::layer(&m, Layer::Alignment, 0, &Selection::None);
+    let snaps = Snaps([Snap::AlignmentPoint].into_iter().collect());
+    assert!(!crate::selection::candidates(&m, 0, &snaps).is_empty());
+    let _ = crate::selection::pick_set(&m, 0, &snaps);
+    let id = m.line.alignment_points[0].id.clone();
+    assert!(crate::selection::alignment_point(&m, &id).is_some());
+    let p = m.line.alignment_points[0].position;
+    let eye = [p[0], p[1], p[2] + 500.0];
+    let drawn = m.ground_drawn();
+    let _ = crate::edit::ground_hit_on(drawn.as_deref(), eye, [0.0, 0.6, -0.8], p[2]);
+    assert_eq!(made.0.load(Ordering::SeqCst), 0, "pieces made for drawing");
+    // A calculation's height makes its piece (here: an empty one).
+    assert!(m.ground_at(p[0], p[1]).is_none());
+    assert!(made.0.load(Ordering::SeqCst) > 0);
+}

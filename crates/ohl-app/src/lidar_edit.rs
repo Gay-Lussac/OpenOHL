@@ -1284,6 +1284,7 @@ fn not_built(r: &mut crate::app::Ready, why: String) {
 /// first).
 pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) {
     use crate::scene::Layer;
+    let _span = crate::perf::span("lidar and ground");
     run_frame(ctx, r);
     crate::lidar_window::frame(ctx, r, editor_open);
     // A box or lasso drawn in a view: its points in the Edit window.
@@ -1414,7 +1415,10 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 }
                 // What is drawn from the ground (the line's own drawing is
                 // not: the profile takes the ground on its own).
-                r.view3d.dirty.extend([Layer::Ground, Layer::GroundLines]);
+                // (The alignments are draped on the pieces there.)
+                r.view3d
+                    .dirty
+                    .extend([Layer::Ground, Layer::GroundLines, Layer::Alignment]);
                 r.xsections.invalidate();
                 if !same {
                     r.model.revisions.ground = r.lidar_ground_rev;

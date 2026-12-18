@@ -4630,6 +4630,41 @@ OHL_BENCH_FILE=/path/to/copy.ohl OHL_GROUND_FOLDER=/path/to/empty/folder \
   cargo test --profile bench-fast -p ohl-app country_opening_benchmark -- --ignored --nocapture
 ```
 
+### A country network with the LiDAR of ten routes (2026-12-18)
+
+The country network above with the LiDAR of ten of its routes (945 million
+points), no terrain surface: the ground is made from the points, in pieces
+of 1 km (560 of them). One route is worked on at the opening, then another
+is ticked in its place. Seconds from the start of the opening, the folder of
+kept pieces empty at first:
+
+| | Every piece made by the view (load 88, then 65) | The view drawing only the pieces there (load 49–68) |
+|---|---|---|
+| The model, the first time / again | 25.1 / 11.2 | 32.3–35.7 / 22.6–26.3 |
+| The pieces near the route worked on there, the first time / again | 120.6 / 27.3 | 83–96 / 42–51 |
+| Pieces made | 560 of 560 | 112 of 560 |
+| The slowest frame meanwhile, the first time / again | 63 s / 4.9 s | 0.06–1.3 s / 0.14–1.7 s |
+| Another route ticked: the ground there | 1.9 s (all made already) | 26 s made, 6.9–9.3 s read from the kept pieces |
+| Pieces then | 560 | 192 |
+| Its slowest frame | | 4.8–8.8 s |
+| Memory after the ground, MB | 6 500 / 4 400 | 1 750–3 650 / 3 290–3 430 |
+
+The machine was busier during the second column: the opening's own steps,
+which this work did not change (reading the line), took 6–7.6 s there
+against 3.6–5.7 s in the first. What made every piece: the profile counted
+the ground's points to choose between following it at once or on a thread,
+and the alignments were draped on the ground, both on the screen's thread.
+Now the profile follows only the pieces along its own line, on a thread, and
+the alignments, their points and the point the 3D view turns about are
+draped on the pieces there (test: drawing makes no piece). Not reached:
+single frames of 1–9 s while the pieces arrive and when another route is
+ticked, and the opening itself (the points of the corridor read for the
+view: 15 million of 945 million in 10–20 s). Timed by phase at load 90–100:
+the frame in which the pieces arrive is the profile's (2.7–3.2 s); the frame
+of the tick (6.7–8.4 s) is the 3D view's chunks planned anew for the routes
+worked on (2.5–3.4 s), the new route's sections solved (1.9–2.4 s) and the
+profile drawn for it.
+
 Measured with `country_view_benchmark`, `country_work_benchmark` and
 `country_opening_benchmark` (`crates/ohl-app/src/country_bench.rs`).
 

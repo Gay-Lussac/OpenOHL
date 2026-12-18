@@ -2508,12 +2508,14 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
             }
         }
         Layer::Alignment => {
+            // (On the ground drawn: no piece is made for it.)
+            let ground = model.ground_drawn();
             for r in model.alignment_views().iter() {
                 // Draped on the ground, sampled every 5 m (a straight line
                 // where there is none).
                 let c = r.centreline(line);
                 let mut pts: Vec<[f64; 3]> = Vec::new();
-                if model.ground.is_none() {
+                if ground.is_none() {
                     pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
                     s.polyline(&pts, [90, 200, 220, 200], 1.5);
                     continue;
@@ -2527,8 +2529,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                             w[0][0] + (w[1][0] - w[0][0]) * t,
                             w[0][1] + (w[1][1] - w[0][1]) * t,
                         );
-                        let z = model
-                            .ground
+                        let z = ground
                             .as_ref()
                             .and_then(|g| g.height(x, y))
                             .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
@@ -2540,7 +2541,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
             // Every alignment point (those on no alignment too).
             for p in &line.alignment_points {
                 s.point(
-                    crate::selection::draped(model, p.position),
+                    crate::selection::draped_on(ground.as_deref(), p.position),
                     [90, 200, 220, 255],
                     8.0,
                 );

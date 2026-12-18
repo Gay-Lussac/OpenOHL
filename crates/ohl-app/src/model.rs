@@ -2669,6 +2669,17 @@ impl Model {
         })
     }
 
+    /// What [`Model::ground_drawn`] is, for keys: the same while the same
+    /// is drawn.
+    pub fn ground_drawn_key(&self) -> usize {
+        match (&self.ground, &self.ground_tiles) {
+            (Some(g), Some(t)) if std::sync::Arc::ptr_eq(&t.whole, g) => {
+                std::sync::Arc::as_ptr(&t.of) as usize
+            }
+            (g, _) => g.as_ref().map_or(0, |g| std::sync::Arc::as_ptr(g) as usize),
+        }
+    }
+
     /// The ground the checks use: the project's surface for them, else
     /// this user's ground.
     pub fn ground_for_checks(&self) -> Option<std::sync::Arc<Terrain>> {

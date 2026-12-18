@@ -329,7 +329,9 @@ changes.
   what needs the ground waits for those only, and any other piece is made
   when it is asked about, so that nothing is worked out where a piece is
   missing (test: the same numbers whatever was worked on before). The view
-  draws the pieces made so far.
+  draws the pieces made so far; the alignments, the alignment points and
+  the point turned about are draped on those, so that drawing makes no
+  piece (test).
 - **The profile and the cross-sections read their LiDAR points by place**
   where those held in memory are a thinned share (before: that share, some
   1 in 175 for a line of 175 million points): every point where there are at

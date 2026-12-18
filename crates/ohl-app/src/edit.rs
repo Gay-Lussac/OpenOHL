@@ -724,40 +724,54 @@ impl Model {
     /// ground (within 20 km), else the horizontal plane through
     /// `fallback_z` (when the ray goes down to it).
     pub fn ground_hit(&self, a: [f64; 3], d: [f64; 3], fallback_z: f64) -> Option<[f64; 3]> {
-        let at = |t: f64| [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
-        let below = |t: f64| {
-            let p = at(t);
-            self.ground_at(p[0], p[1]).map(|z| p[2] <= z)
-        };
-        if self.ground.is_some() {
-            // Steps growing with the distance (1 % of it, at least 0.5 m),
-            // then halving to 1 cm.
-            let (mut t0, mut t) = (0.0, 0.5);
-            while t < 20_000.0 {
-                if below(t) == Some(true) {
-                    let mut t1 = t;
-                    while t1 - t0 > 0.01 {
-                        let m = 0.5 * (t0 + t1);
-                        if below(m) == Some(true) {
-                            t1 = m;
-                        } else {
-                            t0 = m;
-                        }
-                    }
-                    let p = at(t1);
-                    return Some([p[0], p[1], self.ground_at(p[0], p[1]).unwrap_or(p[2])]);
-                }
-                t0 = t;
-                t += (0.01 * t).max(0.5);
-            }
-        }
-        (d[2] < -1e-9).then(|| at((fallback_z - a[2]) / d[2]))
+        ground_hit_on(self.ground.as_deref(), a, d, fallback_z)
     }
 
-    /// The ground height under (x, y), if there is ground there.
+    /// The ground under (x, y), if there is ground there.
     pub fn ground_at(&self, x: f64, y: f64) -> Option<f64> {
         self.ground.as_ref().and_then(|g| g.height(x, y))
     }
+}
+
+/// [`Model::ground_hit`] on the ground `g`: for the view's own use (turning
+/// about the cursor) the ground drawn ([`Model::ground_drawn`]), so that no
+/// piece of a ground made in pieces is made on the way (before: every one
+/// the ray crossed, at a move of the mouse, 2026-12-18).
+pub fn ground_hit_on(
+    g: Option<&ohl_terrain::Terrain>,
+    a: [f64; 3],
+    d: [f64; 3],
+    fallback_z: f64,
+) -> Option<[f64; 3]> {
+    let ground_at = |x: f64, y: f64| g.and_then(|g| g.height(x, y));
+    let at = |t: f64| [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]];
+    let below = |t: f64| {
+        let p = at(t);
+        ground_at(p[0], p[1]).map(|z| p[2] <= z)
+    };
+    if g.is_some() {
+        // Steps growing with the distance (1 % of it, at least 0.5 m),
+        // then halving to 1 cm.
+        let (mut t0, mut t) = (0.0, 0.5);
+        while t < 20_000.0 {
+            if below(t) == Some(true) {
+                let mut t1 = t;
+                while t1 - t0 > 0.01 {
+                    let m = 0.5 * (t0 + t1);
+                    if below(m) == Some(true) {
+                        t1 = m;
+                    } else {
+                        t0 = m;
+                    }
+                }
+                let p = at(t1);
+                return Some([p[0], p[1], ground_at(p[0], p[1]).unwrap_or(p[2])]);
+            }
+            t0 = t;
+            t += (0.01 * t).max(0.5);
+        }
+    }
+    (d[2] < -1e-9).then(|| at((fallback_z - a[2]) / d[2]))
 }
 
 /// An edit asked for by a view or panel; the application performs it.

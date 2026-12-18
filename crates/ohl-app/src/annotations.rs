@@ -592,6 +592,7 @@ fn object_notes_of(
     }
     if alignment {
         // Where they are drawn: on the ground.
+        let g = model.ground_drawn();
         for p in model
             .line
             .alignment_points
@@ -599,7 +600,7 @@ fn object_notes_of(
             .filter(|p| close(p.position))
         {
             out.push(note(
-                crate::selection::draped(model, p.position),
+                crate::selection::draped_on(g.as_deref(), p.position),
                 with_description(p.id.clone(), &p.description, show),
                 [90, 200, 220],
             ));
