@@ -1841,6 +1841,9 @@ pub struct ModelKept {
     /// structure, the ground and the reveals (2026-12-18: worked out in
     /// every frame, 9 ms of each with a lattice tower selected).
     pub legs: crate::properties::KeptLegs,
+    /// What solves the line's sections together, by the line's version
+    /// ([`crate::worked_part::Joined`]).
+    pub worked_joined: crate::kept::Kept<u64, std::sync::Arc<crate::worked_part::Joined>>,
     /// An offline working set's neighbours, by the file's path
     /// ([`Model::offline_neighbours`]: read once, they never change in the
     /// file).
@@ -2303,11 +2306,20 @@ impl Model {
             .worked_part
             .get((self.line_version, self.work_routes.clone()), || {
                 let _made = crate::perf::span("worked part made");
-                let scope = self.scope()?;
-                let of = |index: &ohl_line::index::LineIndex| {
-                    crate::worked_part::WorkedPart::of(&self.line, index, &scope)
+                let scope = {
+                    let _s = crate::perf::span("worked part: scope");
+                    self.scope()?
                 };
-                of(&self.line_index()).map(std::sync::Arc::new)
+                let index = {
+                    let _s = crate::perf::span("worked part: line index");
+                    self.line_index()
+                };
+                // What solves sections together, kept over the ticks.
+                let joined = self.kept.worked_joined.get(self.line_version, || {
+                    std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, &index))
+                });
+                crate::worked_part::WorkedPart::of_joined(&self.line, &index, &scope, &joined)
+                    .map(std::sync::Arc::new)
             })
     }
 

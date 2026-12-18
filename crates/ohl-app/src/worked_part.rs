@@ -68,7 +68,107 @@ impl WorkedPart {
     /// Expected cost: one pass over the line's sections and jumpers, and a
     /// copy of the part (no solve).
     pub fn of(line: &Line, index: &LineIndex, scope: &Scope) -> Option<Self> {
+        Self::of_joined(line, index, scope, &Joined::of(line, index))
+    }
+
+    /// [`WorkedPart::of`], with what is solved together in `line` known
+    /// (`joined`, of the same line).
+    pub fn of_joined(
+        line: &Line,
+        index: &LineIndex,
+        scope: &Scope,
+        joined: &Joined,
+    ) -> Option<Self> {
         let n = line.sections.len();
+        let Joined {
+            ends,
+            root,
+            pulled,
+            taut,
+        } = joined;
+        let _exact = crate::perf::span("worked part: the exact sections");
+        let start = line
+            .sections
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| scope.sections.contains(&s.id))
+            .map(|(k, _)| k)
+            .chain(
+                line.jumpers
+                    .iter()
+                    .zip(ends)
+                    .filter(|(j, _)| scope.jumpers.contains(&j.id))
+                    .flat_map(|(_, at)| at.iter().copied()),
+            );
+        let mut roots: BTreeSet<usize> = start.map(|k| root[k]).collect();
+        let touched = roots.iter().any(|r| pulled.contains(r));
+        if touched && *taut {
+            roots.extend(pulled);
+        }
+        let exact: BTreeSet<usize> = (0..n).filter(|&k| roots.contains(&root[k])).collect();
+        let jumpers: BTreeSet<String> = line
+            .jumpers
+            .iter()
+            .zip(ends)
+            .filter(|(_, at)| !at.is_empty() && at.iter().all(|k| exact.contains(k)))
+            .map(|(j, _)| j.id.clone())
+            .collect();
+        let part = {
+            let _copy = crate::perf::span("worked part: the part copied");
+            ohl_line::parameters::SetPart::from_exact(line, index, exact)?
+        };
+        // Every jumper at an exact section is in the part (it loads the
+        // section), else the whole line.
+        let held: std::collections::HashSet<&str> =
+            part.line.jumpers.iter().map(|j| j.id.as_str()).collect();
+        if line.jumpers.iter().zip(ends).any(|(j, at)| {
+            at.iter().any(|k| part.exact.contains(k)) && !held.contains(j.id.as_str())
+        }) {
+            return None;
+        }
+        Some(Self {
+            sections: part
+                .exact
+                .iter()
+                .map(|&k| line.sections[k].id.clone())
+                .collect(),
+            line: part.line,
+            jumpers,
+            pulled: touched,
+        })
+    }
+
+    /// Whether this part's exact sections and jumpers are all among
+    /// `other`'s.
+    pub fn within(&self, other: &Self) -> bool {
+        self.sections.is_subset(&other.sections) && self.jumpers.is_subset(&other.jumpers)
+    }
+}
+
+/// What solves a line's sections together, whatever routes are worked on
+/// ([`WorkedPart::of_joined`]): kept by the line's version, so that ticking
+/// routes looks only at what they hold (2026-12-18: worked out again at
+/// each Apply in Versions › Working on…, 0.15 s of it on a country
+/// network).
+#[derive(Debug)]
+pub struct Joined {
+    /// Each jumper's sections: at its clamps, its taps' hosts.
+    ends: Vec<Vec<usize>>,
+    /// Each section's group: the first section of it.
+    root: Vec<usize>,
+    /// The groups a jumper's own pull may be put on.
+    pulled: BTreeSet<usize>,
+    /// Whether some jumper may be taut.
+    taut: bool,
+}
+
+impl Joined {
+    /// What solves the sections of `line` (indexed by `index`) together.
+    ///
+    /// Expected cost: one pass over the line's sections and jumpers.
+    pub fn of(line: &Line, index: &LineIndex) -> Self {
+        let n = line.sections.len();
+        let _joined = crate::perf::span("worked part: what is solved together");
         let mut holding: HashMap<&SectionPoint, Vec<usize>> = HashMap::new();
         for (k, s) in line.sections.iter().enumerate() {
             for p in &s.points {
@@ -139,61 +239,14 @@ impl WorkedPart {
                 pulling.extend(at.iter().copied());
             }
         }
-        let start = line
-            .sections
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| scope.sections.contains(&s.id))
-            .map(|(k, _)| k)
-            .chain(
-                line.jumpers
-                    .iter()
-                    .zip(&ends)
-                    .filter(|(j, _)| scope.jumpers.contains(&j.id))
-                    .flat_map(|(_, at)| at.iter().copied()),
-            );
-        let mut roots: BTreeSet<usize> = start.map(|k| groups.root(k)).collect();
-        let pulled: BTreeSet<usize> = pulling.iter().map(|&k| groups.root(k)).collect();
-        let touched = roots.iter().any(|r| pulled.contains(r));
-        if touched && line.jumpers.iter().any(taut) {
-            roots.extend(pulled);
+        let root = (0..n).map(|k| groups.root(k)).collect();
+        let pulled = pulling.iter().map(|&k| groups.root(k)).collect();
+        Self {
+            ends,
+            root,
+            pulled,
+            taut: line.jumpers.iter().any(taut),
         }
-        let exact: BTreeSet<usize> = (0..n)
-            .filter(|&k| roots.contains(&groups.root(k)))
-            .collect();
-        let jumpers: BTreeSet<String> = line
-            .jumpers
-            .iter()
-            .zip(&ends)
-            .filter(|(_, at)| !at.is_empty() && at.iter().all(|k| exact.contains(k)))
-            .map(|(j, _)| j.id.clone())
-            .collect();
-        let part = ohl_line::parameters::SetPart::from_exact(line, index, exact)?;
-        // Every jumper at an exact section is in the part (it loads the
-        // section), else the whole line.
-        let held: std::collections::HashSet<&str> =
-            part.line.jumpers.iter().map(|j| j.id.as_str()).collect();
-        if line.jumpers.iter().zip(&ends).any(|(j, at)| {
-            at.iter().any(|k| part.exact.contains(k)) && !held.contains(j.id.as_str())
-        }) {
-            return None;
-        }
-        Some(Self {
-            sections: part
-                .exact
-                .iter()
-                .map(|&k| line.sections[k].id.clone())
-                .collect(),
-            line: part.line,
-            jumpers,
-            pulled: touched,
-        })
-    }
-
-    /// Whether this part's exact sections and jumpers are all among
-    /// `other`'s.
-    pub fn within(&self, other: &Self) -> bool {
-        self.sections.is_subset(&other.sections) && self.jumpers.is_subset(&other.jumpers)
     }
 }
 

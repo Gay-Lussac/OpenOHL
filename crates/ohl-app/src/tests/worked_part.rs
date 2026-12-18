@@ -319,6 +319,11 @@ fn a_country_is_solved_by_its_routes() {
         if m.worked_part().is_none() {
             continue;
         }
+        // What solves sections together kept from the first route
+        // (2026-12-18): the part is the one found anew.
+        let index = ohl_line::index::LineIndex::of(&m.line);
+        let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
+        assert!(anew.as_ref() == m.worked_part().as_deref(), "{id}");
         m.ensure_drawn(0);
         compared += assert_equal_to(&m, id, |_| whole.clone());
     }

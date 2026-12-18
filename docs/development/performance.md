@@ -4732,10 +4732,22 @@ the system compressed). Turning, nothing more once the marker waits: the
 members are drawn within 2 km only (chunk level 0) and the rest as the shaft
 line. What can be clicked was 2.7 s and 0.6 GB of segments; now 0.5 s.
 
-**The profile beside the 3D view** costs 5–7 ms of each frame while the 3D
+**The profile beside the 3D view** costs 2–7 ms of each frame while the 3D
 view turns: with it closed (one route, load 35–48), turning the whole network
-takes 3.4–3.8 ms a frame against 8–11 ms with it open; its 9 000 shapes are
-cut into triangles again in every frame, though they do not change.
+takes 3.4–3.8 ms a frame against 5–11 ms with it open; its 217 000 vertices
+are cut into triangles again in every frame (`tess`), though they do not
+change. Tried and given up: keeping its lines cut into triangles between
+frames (the same vertices, tested): 8 300 shapes became 4 600, but each frame
+still copies the 217 000 vertices, and no gain could be told from the
+scatter of the runs. What would help: the profile drawn into an image kept on
+the graphics card while it does not change. Proposed, not built.
+
+**The scatter.** The same program on the same view gives frames of 4.6 or
+8.5 ms from one run to the next on this machine under load (egui's cutting
+into triangles 2.0 or 4.5 ms for the same 217 000 vertices: the cores it runs
+on); only differences larger than that are counted above. The pictures of
+the five 3D views (3 000 × 1 900, the profile beside) are the same as before
+to the pixel.
 
 Not reached: frames over 33 ms remain under load, from the graphics card and
 from cutting the window's shapes into triangles; with terrain the median
@@ -4746,6 +4758,41 @@ Apply in Versions › Working on… (0.3–1.4 s).
 Measured with `country_view_benchmark` (`crates/ohl-app/src/country_bench.rs`:
 the turns, the pointer coming over the view, `OHL_BENCH_PROFILE=closed`,
 `OHL_BENCH_PICKSETS`).
+
+### Applying routes in Versions › Working on… (2026-12-18)
+
+The frame of Apply, timed by phase (one route of the country network
+worked on, then another; then half the routes; load 35–144, so the totals
+scatter by two):
+
+| Phase | One route | Half the routes | Every route |
+|---|---|---|---|
+| The part solved for the routes (`worked part made`) | 0.36–0.70 s | 0.76–1.1 s | – |
+| of which: the line's index (once, then kept) | 0.17–0.35 s | – | – |
+| of which: what solves sections together | 0.14–0.26 s | 0.15 s before, 0 after | – |
+| of which: the part copied | 0.03–0.08 s | 0.58–0.87 s | – |
+| The network's chunks planned anew (`3d chunk index made`) | 0.37–0.68 s | 0.46–0.65 s | 0.08–0.25 s |
+| The profile of the route (`profile: build`) | 0.15–0.26 s | 0.26–0.50 s | 0.16–0.45 s |
+| The whole frame | 0.9–1.7 s | 1.6–2.2 s | 0.35–0.8 s |
+
+Built: what solves sections together (assemblies, spacers, jumpers' pulls)
+does not depend on the routes; it is kept by the line's version, so a second
+Apply on the same line skips it (test: the part the same as found anew, for
+every route of a synthetic country). Not built, proposed:
+
+- **The chunks planned for the routes changed only.** Each Apply makes the
+  index of every layer of the network again (the structures and the wires of
+  all 154 routes), though only the routes ticked or unticked change (their
+  wires solved or drawn from their stringing data, faded or not). Keeping the
+  index by route and remaking those of the routes changed would take the
+  0.4–0.7 s to some tens of ms for one route. A change to `chunks.rs`
+  (ohl-app).
+- **The profile made on a thread.** 0.15–0.5 s on the screen's thread; the
+  model is not shared between threads, so the line's pieces the profile reads
+  would have to be copied for it first.
+- **The part copied** grows with the routes ticked (0.9 s for half a
+  country); it is what is solved, so it stays, but it could be made on a
+  thread while the view shows the routes as not calculated yet.
 
 ## Lists of a whole country (2026-12-17)
 
