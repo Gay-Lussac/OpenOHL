@@ -32,6 +32,10 @@ pub struct PlanView {
     /// Where a click under the pointer would pick (the snap marker): the
     /// click's own search, again only when the pointer or the view moved.
     pub snap_hover: ohl_ui::snap_marker::Hover,
+    /// The view (centre, scale, middle on the screen) of the last frame
+    /// the snap marker was looked at in: while it pans or zooms the
+    /// marker is not looked for, found again when it rests.
+    marker_view: Option<[u64; 5]>,
     /// Project coordinates at the centre of the view.
     centre: Option<[f64; 2]>,
     /// Pixels per metre.
@@ -652,7 +656,21 @@ impl PlanView {
         // The snap marker: the click's own search, again when the pointer
         // or the view moved.
         let marker = ohl_ui::snap_marker::Settings::get(ui.ctx());
+        // The view panning or zooming: no marker until it rests, the
+        // frame after looks for it (as in the 3D view).
+        let view = [
+            fr.c[0].to_bits(),
+            fr.c[1].to_bits(),
+            fr.scale.to_bits(),
+            u64::from(fr.mid.x.to_bits()),
+            u64::from(fr.mid.y.to_bits()),
+        ];
+        let view_moving = self.marker_view.replace(view) != Some(view);
         match response.hover_pos() {
+            Some(_) if marker.show && view_moving => {
+                self.snap_hover.clear();
+                ui.ctx().request_repaint_after(crate::view3d::MARKER_AFTER);
+            }
             Some(pos) if marker.show => {
                 let key = view_key(fr, marker.distance);
                 if self.snap_hover.stale(pos, key) {

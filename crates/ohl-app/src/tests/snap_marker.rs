@@ -189,3 +189,73 @@ fn the_snap_marker_shows_what_a_click_picks_in_3d() {
     hover(&mut h, near);
     assert!(marker(&mut h).is_none_or(|m| m.distance(at) > 0.5));
 }
+
+/// While the 3D view turns under the pointer nothing is looked for under
+/// it, nor what can be clicked made (decided 2026-12-18: a search in every
+/// frame of a turn, the first making what can be clicked of a whole
+/// country, 2.7 s with lattice towers); the dot comes back where the view
+/// rests, and a click picks as before.
+#[test]
+fn the_snap_marker_waits_while_the_3d_view_turns() {
+    if ohl_render::headless_device().is_err() {
+        assert!(
+            ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+            "no GPU"
+        );
+        return;
+    }
+    let model = synthetic_project("snap-marker-turn");
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_max_steps(64)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
+    h.run();
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    h.run();
+    let (target, p) = {
+        let r = h.state_mut().ready().unwrap();
+        r.snaps.0.insert(crate::selection::Snap::AlignmentPoint);
+        let (target, p, _) = crate::selection::candidates(&r.model, r.case, &r.snaps)
+            .into_iter()
+            .find(|(s, _, _)| matches!(s, Selection::AlignmentPoint { .. }))
+            .expect("an alignment point");
+        let cam = r.view3d.camera.as_mut().unwrap();
+        cam.target = p;
+        cam.distance = 40.0;
+        (target, p)
+    };
+    h.run();
+    let screen = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let rect = r.view3d.rect.unwrap();
+        let size = [f64::from(rect.width()), f64::from(rect.height())];
+        let (q, _) = r.view3d.camera.unwrap().project(p, size).unwrap();
+        rect.min + egui::vec2(q[0] as f32, q[1] as f32)
+    };
+    let at = screen(&mut h);
+    let near = at + egui::vec2(2.0, -1.5);
+    hover(&mut h, near);
+    let marker = |h: &mut Harness<'_, App>| h.state_mut().ready().unwrap().view3d.snap_hover.at;
+    assert!(marker(&mut h).is_some_and(|m| m.distance(at) < 0.5));
+    // What can be clicked to be made again (another version of the line),
+    // the view turned back and forth under the pointer: not made.
+    let made = || crate::selection::PICK_SETS_MADE.with(std::cell::Cell::get);
+    h.state_mut().ready().unwrap().model.line_version += 1;
+    let before = made();
+    for k in 0..12 {
+        let s = if k % 2 == 0 { 0.01 } else { -0.01 };
+        let r = h.state_mut().ready().unwrap();
+        r.view3d.camera.as_mut().unwrap().orbit(s, 0.0);
+        h.step();
+        assert_eq!(marker(&mut h), None, "frame {k}");
+    }
+    assert_eq!(made(), before, "made while the view turned");
+    // At rest: found again, once.
+    h.run();
+    assert_eq!(made(), before + 1);
+    let m = marker(&mut h).expect("the dot back");
+    assert!(m.distance(screen(&mut h)) < 0.5, "{m:?}");
+    click_at(&mut h, near, egui::PointerButton::Primary);
+    assert_eq!(h.state_mut().ready().unwrap().selection, target);
+}

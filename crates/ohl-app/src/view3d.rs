@@ -187,6 +187,11 @@ pub struct View3d {
     /// [`ohl_ui::snap_marker`]): found with the click's own search, again
     /// only when the pointer, the view or the model changed.
     pub snap_hover: ohl_ui::snap_marker::Hover,
+    /// The camera of the last frame the snap marker was looked at in:
+    /// while the view turns, pans or zooms the marker is not looked for
+    /// (a search under the pointer in every frame), found again when the
+    /// camera rests.
+    marker_camera: Option<Camera>,
 }
 
 /// A cut's slab outlined in the main 3D view: its tab's number, its
@@ -222,6 +227,11 @@ thread_local! {
     /// views): an index made at one count is current until the next.
     static CHANGES: RefCell<HashMap<Layer, u64>> = RefCell::new(HashMap::new());
 }
+
+/// How soon after the view rests the snap marker is looked for again
+/// when nothing else draws a frame (2026-12-18: not looked for while the
+/// view turns, pans or zooms).
+pub const MARKER_AFTER: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// How often `layer` was marked for rebuilding.
 fn changes(layer: Layer) -> u64 {
@@ -1008,7 +1018,10 @@ impl View3d {
         {
             return index.clone();
         }
-        let index = Arc::new(crate::chunks::ChunkIndex::new(model, layer, case));
+        let index = {
+            let _made = crate::perf::span("3d chunk index made");
+            Arc::new(crate::chunks::ChunkIndex::new(model, layer, case))
+        };
         indexes
             .borrow_mut()
             .insert(layer, (now, case, index.clone()));
@@ -1777,7 +1790,17 @@ impl View3d {
         let rect_min = fr.rect.min;
         let to_pos = move |q: [f64; 2]| rect_min + egui::vec2(q[0] as f32, q[1] as f32);
         let hover_pos = hover_at.map(to_pos);
-        let marker_stale = marker.show && hover_pos.is_some_and(|p| self.snap_hover.stale(p, key));
+        // The view turning, panning or zooming (the camera another than
+        // in the last frame; not with the mouse captured, where the
+        // crosshair aims): no marker until it rests, and the frame after
+        // looks for it (decided 2026-12-18: a search in every frame of a
+        // turn, the first making what can be clicked of a whole country).
+        let view_moving = !self.captured && self.marker_camera.replace(*camera) != Some(*camera);
+        if view_moving && hover_pos.is_some() && marker.show {
+            ui.ctx().request_repaint_after(MARKER_AFTER);
+        }
+        let marker_stale =
+            marker.show && !view_moving && hover_pos.is_some_and(|p| self.snap_hover.stale(p, key));
         let mut hover_found = None;
         self.hover_use = match hover_at {
             Some(at) if self.measuring && (moved || self.hover_use.is_none() || marker_stale) => {
@@ -1791,6 +1814,7 @@ impl View3d {
             _ => None,
         };
         match (hover_at, hover_pos) {
+            (Some(_), Some(_)) if marker.show && view_moving => self.snap_hover.clear(),
             (Some(at), Some(p)) if marker.show => {
                 if marker_stale {
                     // One search for the marker and the measuring hover.
