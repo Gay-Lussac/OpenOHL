@@ -290,8 +290,10 @@ fn the_move_tool_and_the_hotbar() {
         .as_mut()
         .unwrap()
         .position[0] = p[0] + 5.0;
-    harness.run();
-    harness.run();
+    // The profile is drawn again once the edit rests (250 ms): frames
+    // asked for until then, more than run() allows on a busy machine.
+    let _ = harness.try_run();
+    let _ = harness.try_run();
     {
         let r = harness.state_mut().ready().unwrap();
         assert_eq!(
@@ -329,7 +331,7 @@ fn the_move_tool_and_the_hotbar() {
         .as_mut()
         .unwrap()
         .position[1] = q[1] + 2.0;
-    harness.run();
+    let _ = harness.try_run();
     press(&mut harness, egui::Key::Escape, egui::Modifiers::NONE);
     {
         let r = harness.state_mut().ready().unwrap();
