@@ -121,17 +121,22 @@ z is the plugin's term without the sag
 
 ### 6. The string length l_k
 
-Each conductor's **l_k** at its point: the length of the suspension
-string that lets it swing, taken at each end of its span and **linear
-between the two ends**. At an end:
+Each conductor's **l_k** at its point: the height that lets it swing
+across the line, taken at each end of its span and **linear between the
+two ends**. At an end it is found from the conductor's clamp up through
+the strings holding it, each piece free to swing across adding its
+length (decided 2026-12-18):
 
 | At the end | l_k there |
 |---|---|
 | a suspension string alone | its length |
-| a string below two others | that string's length |
-| two tension strings hanging from one string's wire point | that string's length |
-| two strings to one wire point, a tension string, a wire clamped straight to the structure | 0 |
-| **a section's first or last point** | **0, always** — a dead end is held by tension strings even when an import marked none as such |
+| two strings to one point, their legs ahead and behind (a V along the line) | its height, seen along the line |
+| two strings to one point, their legs left and right (a V across the line, opening by 10° or more seen along the line) | 0 — it holds the conductor across |
+| a string below a V across the line | that string's length |
+| a tension string | nothing of its own; what holds its other end is followed |
+| two tension strings hanging from a suspension piece (a TAK) | the suspension piece: an I-string's length, a V along the line's height, 0 on a V across; pieces in a row added |
+| a post insulator, a wire clamped straight to the structure | 0 |
+| **a section's first or last point** | the strings holding the conductor count as **tension strings**, whatever an import marked; a TAK there still counts its suspension piece |
 
 Theory: [The string length l_k](../theory/distance-between-conductors.md#the-string-length-l_k).
 
@@ -403,11 +408,15 @@ each explained in [theory › Distance between conductors](../theory/distance-be
 - **On the safe side:** d is between the axes **less** both wires' error
   bounds (a few millimetres), never above the true distance between the
   axes.
-- **The value at a dead end:** l_k is **0 at every section end**,
-  whatever the strings there are marked (tension strings hold a section's
-  ends and do not let it swing); at a suspension string its full length.
-  Not a conservative choice: a longer string usually asks for a larger
-  distance, so 0 is right only where the conductor is held.
+- **The value at a dead end:** at every section end the strings holding
+  the conductor count as tension strings, whatever they are marked
+  (tension strings hold a section's ends and do not let it swing across);
+  a TAK there counts its suspension piece; at a suspension string its
+  full length. Not a conservative choice: a longer l_k asks for a larger
+  distance, so 0 is right only where the conductor is held across.
+- **A V along or across:** its legs, seen along the line, opening by less
+  than 10° swing across as one piece (its height counts), from 10° they
+  hold the conductor (0).
 - **Exact:** under unequal wind, the closest approach between the two
   wires at the levels measured (segment against segment).
 - **NOT ON THE SAFE SIDE (a simplification), in the span:** the distance

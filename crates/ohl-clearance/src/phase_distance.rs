@@ -184,13 +184,23 @@ pub struct PhaseDistancePair {
     pub length_below: f64,
 }
 
-/// l_k at the end of a conductor at `key` (`structure:set`): the length
-/// of a pure suspension I-string; a V, a tension string or a wire clamped
-/// to the structure: 0 (and at a section's end, whatever its strings are
-/// marked: [`conductors`]); a string below a V: its length; a TAK (tension
-/// strings from a node on a suspension string): that suspension string's
-/// length.
+/// l_k at the end of a conductor at `key` (`structure:set`): the height
+/// that lets the conductor swing across the line there (decided
+/// 2026-12-18), found from the conductor's wire point up through the
+/// strings holding it ([`swinging_height`]): a suspension I-string its
+/// length; a V across the line holds it (0 from there up); a V along the
+/// line swings as one piece, its height seen along the line; a tension
+/// string adds nothing but what holds its other end may swing (a TAK:
+/// the suspension piece above it); a post insulator or a wire clamped to
+/// the structure: 0.
 pub fn lk_at(line: &Line, key: &str) -> f64 {
+    lk_at_point(line, key, false)
+}
+
+/// [`lk_at`], the strings holding the conductor's wire point taken as
+/// tension strings when `end` (a section's first or last point: held by
+/// tension strings, the strings marked or not).
+fn lk_at_point(line: &Line, key: &str, end: bool) -> f64 {
     let Some((structure, set)) = key.rsplit_once(':') else {
         return 0.0;
     };
@@ -200,35 +210,74 @@ pub fn lk_at(line: &Line, key: &str) -> f64 {
     let Some(w) = s.wire_at_set(set) else {
         return 0.0;
     };
-    lk_of(s, &w.label)
+    swinging_height(s, &w.label, end, 0)
 }
 
-fn lk_of(s: &Structure, wire: &str) -> f64 {
-    let holding: Vec<_> = s.strings_to(wire).collect();
-    let [x] = holding.as_slice() else {
-        // None (clamped to the structure) or a V.
+/// Seen along the line, the legs of a V opening by less than this hang
+/// as one piece swinging across the line (a V along the line); from it,
+/// they hold their wire point across (a V across the line).
+pub const HELD_ACROSS_DEG: f64 = 10.0;
+
+/// The height below which wire point `node` of `s` swings across the
+/// line, m: up through the strings holding it, each piece free to swing
+/// across adding its length (an I-string's whole length; a V along the
+/// line its height seen along the line), until a structure point, a V
+/// across the line (it holds the point: 0 from there), a post insulator
+/// or nothing. Tension strings add nothing (they run along the line);
+/// what holds their other end is followed (a TAK). `tension`: the strings
+/// holding `node` are tension strings whatever they are marked.
+fn swinging_height(s: &Structure, node: &str, tension: bool, depth: usize) -> f64 {
+    // A loop of strings is no model; 16 pieces are more than any holds.
+    if depth > 16 {
+        return 0.0;
+    }
+    let holding: Vec<_> = s.strings_to(node).collect();
+    // A post insulator holds its wire point rigidly: nothing swings.
+    if holding.is_empty() || holding.iter().any(|x| x.post) {
+        return 0.0;
+    }
+    let above = |x: &ohl_line::InsulatorString| {
+        if s.point(&x.top).is_none() && s.wire(&x.top).is_some() {
+            swinging_height(s, &x.top, false, depth + 1)
+        } else {
+            0.0
+        }
+    };
+    let hanging: Vec<_> = holding.iter().filter(|x| !tension && !x.strain).collect();
+    if hanging.is_empty() {
+        // Tension strings only: what holds their other ends.
+        return holding.iter().map(|x| above(x)).fold(0.0, f64::max);
+    }
+    if let [x] = hanging.as_slice() {
+        return s.string_length(x).unwrap_or(0.0) + above(x);
+    }
+    // Two strings or more: seen along the line (across, up), each leg's
+    // angle from straight up and length.
+    let Some(at) = s.node(node).map(|n| n.position()) else {
         return 0.0;
     };
-    let length = s.string_length(x).unwrap_or(0.0);
-    // A post insulator holds its wire point rigidly: nothing swings.
-    if x.post {
+    let o = s.orientation_deg.to_radians();
+    let legs: Vec<(f64, f64)> = hanging
+        .iter()
+        .filter_map(|x| s.node(&x.top).map(|n| n.position()))
+        .map(|p| {
+            let across = (p[0] - at[0]) * o.cos() + (p[1] - at[1]) * o.sin();
+            let up = p[2] - at[2];
+            (across.atan2(up).to_degrees(), across.hypot(up))
+        })
+        .collect();
+    let (lo, hi) = legs
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), l| {
+            (lo.min(l.0), hi.max(l.0))
+        });
+    if legs.len() < hanging.len() || hi - lo >= HELD_ACROSS_DEG {
+        // A V across the line holds its wire point.
         return 0.0;
     }
-    if !x.strain {
-        // An I-string, or the string below a V.
-        return length;
-    }
-    // A tension string: from a node (a TAK) hanging on one suspension
-    // string, that string's length; else 0.
-    if s.point(&x.top).is_none() && s.wire(&x.top).is_some() {
-        let above: Vec<_> = s.strings_to(&x.top).collect();
-        if let [y] = above.as_slice()
-            && !y.strain
-        {
-            return s.string_length(y).unwrap_or(0.0);
-        }
-    }
-    0.0
+    // A V along the line: one piece, its longest leg seen along the line.
+    let piece = legs.iter().map(|l| l.1).fold(0.0, f64::max);
+    piece + hanging.iter().map(|x| above(x)).fold(0.0, f64::max)
 }
 
 /// The conductors of a solved line: every section span (not jumpers),
@@ -257,7 +306,9 @@ pub fn conductors(
             // A section's end is held by tension strings (a dead end), the
             // strings marked or not (decided 2026-11-12: "for tension strings
             // the l_k should be 0"; an import without tension insulators
-            // marks none): l_k 0 there.
+            // marks none): those strings add nothing to l_k; what holds
+            // their other end may (a TAK: its suspension piece, decided
+            // 2026-12-18).
             let section_end = |key: &str| {
                 section.is_some_and(|s| {
                     [s.points.first(), s.points.last()]
@@ -266,13 +317,7 @@ pub fn conductors(
                         .any(|p| format!("{}:{}", p.structure, p.set) == key)
                 })
             };
-            let lk_end = |key: &str| {
-                if section_end(key) {
-                    0.0
-                } else {
-                    lk_at(line, key)
-                }
-            };
+            let lk_end = |key: &str| lk_at_point(line, key, section_end(key));
             let lk = match wire.ends.as_slice() {
                 [a, b] => [lk_end(a), lk_end(b)],
                 _ => [0.0, 0.0],
@@ -1138,9 +1183,13 @@ pub(crate) mod tests {
         assert!(run(&[a, b], &s).is_empty());
     }
 
-    /// The string kinds: an I-string its length; a V, a tension string,
-    /// a wire clamped to the structure 0; the string below a V its
-    /// length; a TAK its suspension string's length.
+    /// The string kinds: an I-string its length; a V across the line, a
+    /// tension string, a wire clamped to the structure 0; the string
+    /// below a V across its length; a V along the line its height seen
+    /// along the line; a TAK its suspension piece (an I-string's length, a
+    /// V along the line's height, 0 on a V across), also at a section's
+    /// end where the strings holding the conductor count as tension
+    /// strings.
     #[test]
     fn lk_by_string_kind() {
         let p = |label: &str, z: f64| StructurePoint {
@@ -1170,7 +1219,7 @@ pub(crate) mod tests {
             legs: Default::default(),
             description: String::new(),
             height_adjust: 0.0,
-            points: vec![p("A", 30.0), p("B", 30.0)],
+            points: vec![p("A", 30.0), p("B", 30.0), p("C", 30.0), p("D", 30.0)],
             strings: vec![
                 s("I", "A", "WI", false),
                 s("Va", "A", "WV", false),
@@ -1181,6 +1230,14 @@ pub(crate) mod tests {
                 s("Below", "N", "WB", false),
                 s("Sus", "A", "K", false),
                 s("Ta", "K", "WK", true),
+                s("La", "C", "WL", false),
+                s("Lb", "D", "WL", false),
+                s("Ca", "C", "KV", false),
+                s("Cb", "D", "KV", false),
+                s("Tb", "KV", "WKV", true),
+                s("Xa", "A", "KX", false),
+                s("Xb", "B", "KX", false),
+                s("Tc", "KX", "WKX", true),
             ],
             wires: vec![
                 w("WI", 27.0),
@@ -1191,6 +1248,11 @@ pub(crate) mod tests {
                 w("K", 28.0),
                 w("WK", 28.0),
                 w("WC", 20.0),
+                w("WL", 28.0),
+                w("KV", 28.5),
+                w("WKV", 28.5),
+                w("KX", 28.0),
+                w("WKX", 28.0),
             ],
             omit: Vec::new(),
             omit_sets: Vec::new(),
@@ -1209,12 +1271,51 @@ pub(crate) mod tests {
         // The tension string runs along: its wire point 3 m away.
         st.wires[2].position = [3.0, 0.0, 30.0];
         st.wires[6].position = [3.0, 0.0, 28.0];
-        assert!((lk_of(&st, "WI") - 3.0).abs() < 1e-9);
-        assert_eq!(lk_of(&st, "WV"), 0.0);
-        assert_eq!(lk_of(&st, "WT"), 0.0);
-        assert!((lk_of(&st, "WB") - 1.5).abs() < 1e-9);
-        assert!((lk_of(&st, "WK") - 2.0).abs() < 1e-9);
-        assert_eq!(lk_of(&st, "WC"), 0.0);
+        // B 2 m across from A (local x: the structure is turned 0°): the
+        // Vs from A and B are across the line; C and D 1.5 m behind and
+        // ahead: the Vs from them are along it.
+        st.points[1].position = [2.0, 0.0, 30.0];
+        st.points[2].position = [0.0, -1.5, 30.0];
+        st.points[3].position = [0.0, 1.5, 30.0];
+        st.wires[10].position = [0.0, 3.0, 28.5];
+        st.wires[12].position = [0.0, 3.0, 28.0];
+        let lk = |w: &str| swinging_height(&st, w, false, 0);
+        let at_end = |w: &str| swinging_height(&st, w, true, 0);
+        assert!((lk("WI") - 3.0).abs() < 1e-9);
+        assert_eq!(lk("WV"), 0.0);
+        assert_eq!(lk("WT"), 0.0);
+        assert!((lk("WB") - 1.5).abs() < 1e-9);
+        assert!((lk("WK") - 2.0).abs() < 1e-9);
+        assert_eq!(lk("WC"), 0.0);
+        // A V along the line: 2 m high (its legs 2.5 m).
+        assert!((lk("WL") - 2.0).abs() < 1e-9);
+        // TAKs: on a V along the line its height, on a V across 0.
+        assert!((lk("WKV") - 1.5).abs() < 1e-9);
+        assert_eq!(lk("WKX"), 0.0);
+        // At a section's end: the strings holding the conductor are
+        // tension strings; a TAK's suspension piece still counts.
+        assert_eq!(at_end("WI"), 0.0);
+        assert!((at_end("WK") - 2.0).abs() < 1e-9);
+        assert!((at_end("WKV") - 1.5).abs() < 1e-9);
+        // The structure turned: the same along and across, in its axes.
+        let mut turned = st.clone();
+        let r = 70f64.to_radians();
+        turned.orientation_deg = 70.0;
+        for p in turned
+            .points
+            .iter_mut()
+            .map(|p| &mut p.position)
+            .chain(turned.wires.iter_mut().map(|w| &mut w.position))
+        {
+            let [x, y, z] = *p;
+            *p = [x * r.cos() - y * r.sin(), x * r.sin() + y * r.cos(), z];
+        }
+        for w in ["WI", "WV", "WB", "WK", "WL", "WKV", "WKX"] {
+            assert!(
+                (swinging_height(&turned, w, false, 0) - lk(w)).abs() < 1e-9,
+                "{w}"
+            );
+        }
     }
 
     /// Two conductors joined by a spacer at mid-span: each one's largest

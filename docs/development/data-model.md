@@ -1899,8 +1899,7 @@ the repository defines one). OpenOHL only measures
 a library file of kind `phase-distance`. The check pairs conductors
 between the same two structures (and, when asked, nearby conductors
 elsewhere within a distance) and takes l_k from the strings at their
-ends (one string: its length; two strings to one wire point, tension, clamped: 0; a string below two: its
-length; two tension strings from a string: that string's), and the plugin columns of
+ends (the height that lets the conductor swing across the line, 2026-12-18: up from its wire point, an I-string its length, a V along the line its height seen along the line, a V across (legs opening 10° or more seen along the line) 0 from there up, a tension string nothing of its own with what holds its other end followed — a TAK its suspension piece, also at a section's end, where the strings holding the conductor count as tension strings —, post or clamped 0), and the plugin columns of
 their sections; the settings (the plugin's choices, station spacing,
 circuits ticked, nearby pairs and their distance) are not in the file.
 Results per pair: the worst station (points on the axes, where along

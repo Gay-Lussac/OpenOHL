@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-18 (built: l_k is the height that swings across the line)
+
+**Decision (2026-12-18):** "pretty much it's the suspended height that can move
+left and right along the line with wind. so 2 strings together to form a V are
+not counted but a piece verticaly free to move should be counted. and if a V is
+along the line (90° from the usual V) then it should also be accounted in the
+length". Built, in active development (not approved yet); [user
+guide](../user-guide/distance-between-conductors.md#6-the-string-length-l_k),
+[theory](../theory/distance-between-conductors.md#the-string-length-l_k).
+
+- **l_k at a conductor's end is found up through the strings holding it**,
+  each piece free to swing across the line adding its length: an I-string its
+  length; a V along the line (legs ahead and behind) its height seen along the
+  line; a V across the line holds the point (0 from there up); a tension
+  string adds nothing and what holds its other end is followed; pieces in a row
+  are added.
+- **A TAK** (two tension strings hanging from a suspension piece) **counts its
+  suspension piece also at a section's end** (before: 0 at every section end,
+  so a TAK, which always ends sections, gave 0 there). On the test line the
+  two TAKs give 1.5 m and 1.0 m (before 0); every other end is unchanged.
+- **Along or across:** two strings or more whose legs, seen along the line,
+  open by less than 10° swing as one piece; from 10° they hold the point. A
+  choice of the model: below it the legs give little hold across, and taking
+  the height is on the safe side (a larger l_k asks for a larger distance).
+- At a section's end the strings holding the conductor still count as tension
+  strings whatever they are marked (2026-11-12).
+
 ## 2026-12-17 (built: every check keeps to the routes worked on)
 
 **Decision (2026-12-17):** "picking a line to work on limits modifications to

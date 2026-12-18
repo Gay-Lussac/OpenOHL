@@ -33,14 +33,21 @@ case checked on its own, both conductors always from the same case):
 4. **Local sag** of each conductor at its point: the vertical distance
    from its chord (the straight line between its clamps) down to the
    conductor — 0 at the clamps.
-5. **l_k** of each conductor at its point: the length of the suspension
-   string, linear along its span between its two ends. At an end: a
-   suspension string alone, its length; two strings to one wire point, a
-   tension string or a wire clamped straight to the structure, 0; a
-   string below two, that string's length; two tension strings from a
-   string's wire point, that string's length. **At a section's end
-   always 0** (2026-11-12): a dead end is held by tension strings even
-   when an import marked none as such.
+5. **l_k** of each conductor at its point: the height that lets it swing
+   across the line, linear along its span between its two ends
+   (`phase_distance::lk_at`, `swinging_height`, 2026-12-18). At an end,
+   from the conductor's wire point up through the strings holding it,
+   each piece free to swing across adding its length: a suspension
+   string alone, its length; two strings or more to one point whose legs,
+   seen along the line, open by `HELD_ACROSS_DEG` (10°) or more (a V
+   across): 0 from there up; less (a V along the line): its height seen
+   along the line; a tension string adds nothing and what holds its other
+   end is followed (a TAK: its suspension piece, pieces in a row added);
+   a post or a wire clamped straight to the structure, 0. **At a
+   section's end** the strings holding the conductor count as tension
+   strings (2026-11-12: a dead end is held by tension strings even when
+   an import marked none as such); a TAK there counts its suspension
+   piece (2026-12-18; before, 0 at every section end).
 6. **β**: the angle of PQ from the vertical.
 7. With **phase spacers** joining the two conductors in the span, each
    one's largest sag between its spacer clamps (each spacer taken as an

@@ -99,23 +99,43 @@ say.
 
 ## The string length l_k
 
-Each conductor's \\( l_k \\) at its point: the length of the suspension
-string that lets it swing, taken at each end of its span and linear
-along the span between them:
+Each conductor's \\( l_k \\) at its point: the height that lets it swing
+across the line, taken at each end of its span and linear along the span
+between them:
 
 \\[ l_k(s) = l_{k,a} + \frac{s}{L}\,(l_{k,b} - l_{k,a}) . \\]
 
-At an end: a suspension string alone, its length; a string below two
-others, that string's; two tension strings from one string's wire point,
-that string's; two strings to one wire point, a tension string or a wire
-clamped straight to the structure, 0. At a section's first or last
-point always 0, whatever the strings there are marked: a section ends
-where tension strings hold it, and they do not let the conductor swing
-(an import may mark none there). This is the value at a dead end, not a
-conservative one: in the approximation methods a longer string lets the
-conductor swing more and asks for a larger distance, so 0 is right only
-where the conductor is held. **A model, not a measure:** linear between
-the ends; whether a code's rule takes it so is the plugin's to say.
+At an end (decided 2026-12-18) the wind swings the conductor across the
+line, so what counts is the height below which it is free to move across.
+It is found from the conductor's clamp up through the strings holding
+it, each piece adding its length:
+
+- a suspension string alone: its length (it may swing across about its
+  top);
+- two strings or more to one point: seen along the line, their legs'
+  angles from the vertical. Opening by **10° or more** (a V across the
+  line, the usual V): the point is held across, and nothing above it
+  counts (0 from there). Opening by less (a V along the line, legs ahead
+  and behind): the V swings across as one piece about the line through
+  its tops, and its height seen along the line counts (its longest leg's
+  length seen so);
+- a tension string runs along the line: it adds nothing of its own, and
+  what holds its other end is followed. Two tension strings hanging from
+  a suspension piece (a TAK) so take that piece: an I-string's length, a
+  V along the line's height, 0 on a V across; pieces in a row are added;
+- a post insulator or a wire clamped straight to the structure: 0.
+
+At a section's first or last point the strings holding the conductor
+count as tension strings, whatever they are marked: a section ends where
+tension strings hold it (an import may mark none). A TAK there still
+counts its suspension piece. This is the value at a dead end, not a
+conservative one: in the approximation methods a longer \\( l_k \\) lets
+the conductor swing more and asks for a larger distance, so 0 is right
+only where the conductor is held across. The 10° bound between a V along
+and across is a choice of the model: below it the legs give the point
+little hold across, and taking its height is on the safe side (a larger
+\\( l_k \\)). **A model, not a measure:** linear between the ends; whether
+a code's rule takes it so is the plugin's to say.
 
 ## Under unequal wind: the levels and the share
 
