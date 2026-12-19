@@ -1055,28 +1055,66 @@ fn the_blocks_digests_are_kept_and_forgotten_when_written() {
     let sql = |store: &Store, q: &str, id: i64| {
         store.conn.execute(q, [id]).unwrap();
     };
-    assert_eq!(kept(&store), -1, "no table before the first digest");
+    let blocks = |store: &Store| -> i64 {
+        store
+            .conn
+            .query_row("SELECT COUNT(*) FROM pointcloud_block", [], |r| r.get(0))
+            .unwrap()
+    };
+    // Each the SHA-256 of the block's points.
+    let right = |store: &Store| {
+        let rows: Vec<(Vec<u8>, Vec<u8>)> = store
+            .conn
+            .prepare(
+                "SELECT d.sha, b.xyz FROM pointcloud_digest d
+                 JOIN pointcloud_block b ON b.id = d.block",
+            )
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for (sha, xyz) in &rows {
+            assert_eq!(sha[..], Sha256::digest(xyz)[..]);
+        }
+        rows.len() as i64
+    };
+    // Kept by the import, each block's, and the index made.
+    assert!(store.has_index().unwrap());
+    assert_eq!(kept(&store), blocks(&store));
+    assert_eq!(right(&store), blocks(&store));
+    let imported = digests(&store);
+    // As a file of before: none; worked out from the points and kept.
+    store
+        .conn
+        .execute("DELETE FROM pointcloud_digest", [])
+        .unwrap();
     let worked_out = digests(&store);
+    assert_eq!(worked_out, imported);
     assert!(worked_out.len() > 1);
     let n = kept(&store);
-    assert!(n > 1, "{n}");
-    // Each the SHA-256 of the block's points.
-    let rows: Vec<(Vec<u8>, Vec<u8>)> = store
-        .conn
-        .prepare(
-            "SELECT d.sha, b.xyz FROM pointcloud_digest d
-             JOIN pointcloud_block b ON b.id = d.block",
-        )
-        .unwrap()
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
-    assert_eq!(rows.len() as i64, n);
-    for (sha, xyz) in &rows {
-        assert_eq!(sha[..], Sha256::digest(xyz)[..]);
-    }
+    assert!(n > 1 && n < blocks(&store), "those near only: {n}");
+    assert_eq!(right(&store), n);
     assert_eq!(digests(&store), worked_out, "the same from those kept");
+    // Those of every block without one kept (`ohl pointcloud index`).
+    let all = store
+        .digest_blocks(&cloud, &Budget::new(), |_, _| {})
+        .unwrap();
+    assert_eq!(all as i64, blocks(&store) - n);
+    assert_eq!(right(&store), blocks(&store));
+    assert_eq!(
+        store
+            .digest_blocks(&cloud, &Budget::new(), |_, _| {})
+            .unwrap(),
+        0
+    );
+    // Again those near only.
+    store
+        .conn
+        .execute("DELETE FROM pointcloud_digest", [])
+        .unwrap();
+    assert_eq!(digests(&store), worked_out);
+    assert_eq!(kept(&store), n);
     // Read from the table: a false one changes its square's digest.
     let some: i64 = store
         .conn

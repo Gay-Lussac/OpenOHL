@@ -127,6 +127,11 @@ impl BySquare for StoredSquares {
     }
 }
 
+/// The SHA-256 of a block's encoded points (`xyz`): its digest.
+pub(crate) fn sha(xyz: &[u8]) -> [u8; 32] {
+    Sha256::digest(xyz).into()
+}
+
 struct Reader<'a> {
     of: &'a StoredSquares,
     store: Store,
@@ -190,7 +195,7 @@ impl Reader<'_> {
                 Some(s) => s,
                 None => {
                     let xyz = self.xyz(b)?;
-                    let s: [u8; 32] = Sha256::digest(&xyz).into();
+                    let s = sha(&xyz);
                     new.push((b.0, s, xyz));
                     s
                 }

@@ -4655,7 +4655,10 @@ height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT N
   (`SquareReader::digest`) is made of; a ground piece kept in its folder
   is taken only when the digests of the squares it was made from are the
   same, and worked out they read every point there again. Made with the
-  first digest kept, by the reader that works them out, only where the
+  first digest kept: by `Store::build_lod` for the blocks it builds the
+  levels of (an import's, from the points it reads for them), by
+  `Store::digest_blocks` for those without one (`ohl pointcloud index`), and
+  by the reader that works them out, only where the
   block still holds the points it was worked out from (SQLite compares
   them as it writes; not kept when the file is being written for more
   than 0.2 s, or cannot be written). Three triggers on `pointcloud_block`

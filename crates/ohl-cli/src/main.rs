@@ -1330,6 +1330,17 @@ enum PointcloudCommand {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Make what a project's point clouds are opened with where it is
+    /// missing (files written before 2026-12-19; an import makes it): the
+    /// index of the blocks and each block's digest. Its first opening is
+    /// then as quick as an opening after it.
+    Index {
+        /// Project file (.ohl).
+        file: PathBuf,
+        /// Point cloud (default: all).
+        #[arg(long)]
+        name: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -2126,6 +2137,45 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     }
                     println!(
                         "\"{}\": levels of detail of {n} blocks built in {:.1?}{}",
+                        cloud.name,
+                        started.elapsed(),
+                        if n == 0 { " (all there already)" } else { "" }
+                    );
+                }
+            }
+            PointcloudCommand::Index { file, name } => {
+                let mut store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
+                let clouds: Vec<_> = store
+                    .clouds()
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .filter(|c| name.as_ref().is_none_or(|n| &c.name == n))
+                    .collect();
+                if clouds.is_empty() {
+                    return Err(format!("{}: no such point cloud", file.display()));
+                }
+                let started = std::time::Instant::now();
+                let made = store.index_blocks().map_err(|e| e.to_string())?;
+                println!(
+                    "index of the blocks {} in {:.1?}",
+                    if made { "made" } else { "there already" },
+                    started.elapsed()
+                );
+                // Exit clause: ~0.3 ns per byte of points; 2 h is far beyond.
+                let budget = ohl_core::budget::Budget::new()
+                    .time_limit(std::time::Duration::from_secs(7200));
+                for cloud in clouds {
+                    let started = std::time::Instant::now();
+                    let n = store
+                        .digest_blocks(&cloud, &budget, |done, all| {
+                            eprint!("\r  \"{}\": {done}/{all} blocks", cloud.name);
+                        })
+                        .map_err(|e| e.to_string())?;
+                    if n > 0 {
+                        eprintln!();
+                    }
+                    println!(
+                        "\"{}\": digests of {n} blocks kept in {:.1?}{}",
                         cloud.name,
                         started.elapsed(),
                         if n == 0 { " (all there already)" } else { "" }

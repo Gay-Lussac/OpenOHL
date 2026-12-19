@@ -1151,6 +1151,10 @@ impl Store {
         }
         self.update_summary(&cloud)?;
         self.build_lod(&cloud, budget, |_, _| {})?;
+        // A file imported into opens as one opened before: the index of
+        // its blocks there (of a file of a build before 2026-12-18 made
+        // now, once).
+        self.index_blocks()?;
         Ok((self.cloud(Some(name))?, stats, done))
     }
 
@@ -1193,6 +1197,10 @@ impl Store {
         stats.read += 1;
         self.update_summary(&cloud)?;
         self.build_lod(&cloud, budget, |_, _| {})?;
+        // A file imported into opens as one opened before: the index of
+        // its blocks there (of a file of a build before 2026-12-18 made
+        // now, once).
+        self.index_blocks()?;
         Ok((self.cloud(Some(name))?, stats))
     }
 
@@ -1501,6 +1509,8 @@ impl Store {
     /// level k of 1 to [`LOD_LEVELS`], the coordinates of the block's points
     /// of [`lod_level`] ≥ k (about 1 / 4^k of them; together a third of the
     /// block's coordinates more). `progress(blocks done, blocks to do)`.
+    /// With them each block's digest ([`squares::BLOCK_DIGESTS`]), from the
+    /// points read for them.
     ///
     /// Cost: decoding and encoding the blocks, in parallel (~30 ns per
     /// point on 10 cores: 10⁹ points in about half a minute, plus the
@@ -1530,6 +1540,9 @@ impl Store {
             "UPDATE ols_meta SET value = ?1 WHERE key = 'pointcloud_schema'",
             params![SCHEMA_VERSION.to_string()],
         )?;
+        // The blocks' digests kept with their levels, from the points read
+        // for them (2026-12-19).
+        self.conn.execute_batch(squares::BLOCK_DIGESTS)?;
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
         let mut start = 0;
         while start < todo.len() {
@@ -1552,7 +1565,7 @@ impl Store {
                     .collect::<Result<_, _>>()?
             };
             let per = batch.len().div_ceil(threads);
-            type Levels = Result<(i64, Vec<(u64, Vec<u8>)>), String>;
+            type Levels = Result<(i64, Vec<(u64, Vec<u8>)>, [u8; 32]), String>;
             let built: Vec<Levels> = std::thread::scope(|scope| {
                 let handles: Vec<_> = batch
                     .chunks(per)
@@ -1581,7 +1594,7 @@ impl Store {
                                             codec::encode_xyz(&sx, &sy, &sz)?,
                                         ));
                                     }
-                                    Ok((top, levels))
+                                    Ok((top, levels, squares::sha(blob)))
                                 })
                                 .collect::<Vec<_>>()
                         })
@@ -1594,7 +1607,11 @@ impl Store {
             });
             let tx = self.conn.transaction()?;
             for ((id, _), levels) in batch.iter().zip(built) {
-                let (top, levels) = levels.map_err(err)?;
+                let (top, levels, sha) = levels.map_err(err)?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO pointcloud_digest (block, sha) VALUES (?1, ?2)",
+                    params![id, &sha[..]],
+                )?;
                 for (k, (count, xyz)) in levels.into_iter().enumerate() {
                     tx.execute(
                         "INSERT OR REPLACE INTO pointcloud_lod (block, level, count, z1, xyz)
@@ -1609,6 +1626,109 @@ impl Store {
         }
         // The top of the cloud, now known.
         update_top(&self.conn, cloud)?;
+        Ok(todo.len())
+    }
+
+    /// Keeps the digest of each block of `cloud` that has none
+    /// ([`squares::BLOCK_DIGESTS`]: those of a file written before
+    /// 2026-12-19; an import keeps those of the blocks it writes);
+    /// `progress(blocks done, blocks to do)`. The number of digests kept.
+    ///
+    /// Cost: every such block's points read and hashed on every core. Exit clause: `budget`, checked per batch; the
+    /// digests kept so far stay (each batch is a transaction).
+    pub fn digest_blocks(
+        &mut self,
+        cloud: &CloudInfo,
+        budget: &Budget,
+        mut progress: impl FnMut(usize, usize),
+    ) -> Result<usize, StoreError> {
+        let run = budget.start();
+        self.conn.execute_batch(squares::BLOCK_DIGESTS)?;
+        let todo: Vec<(i64, usize)> = {
+            let mut stmt = self.conn.prepare(
+                "SELECT b.id, b.count FROM pointcloud_block b WHERE b.cloud = ?1
+                 AND NOT EXISTS (SELECT 1 FROM pointcloud_digest d WHERE d.block = b.id)
+                 ORDER BY b.id",
+            )?;
+            stmt.query_map(params![cloud.id], |r| Ok((r.get(0)?, count_at(r, 1)?)))?
+                .collect::<Result<_, _>>()?
+        };
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let file = self
+            .conn
+            .path()
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from);
+        let mut start = 0;
+        while start < todo.len() {
+            run.check()
+                .map_err(|stop| err(format!("stopped: {stop}")))?;
+            let mut end = start;
+            let mut points = 0;
+            while end < todo.len() && (points < 20_000_000 || end == start) {
+                points += todo[end].1;
+                end += 1;
+            }
+            let batch = &todo[start..end];
+            // Kept of the points read: no other write meanwhile (the file
+            // held for writing from before they are read).
+            let tx = self
+                .conn
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            let read = |conn: &Connection,
+                        ids: &[(i64, usize)]|
+             -> rusqlite::Result<Vec<[u8; 32]>> {
+                let mut stmt = conn.prepare("SELECT xyz FROM pointcloud_block WHERE id = ?1")?;
+                ids.iter()
+                    .map(|b| {
+                        stmt.query_row(params![b.0], |r| {
+                            r.get_ref(0)?.as_blob().map(squares::sha).map_err(|e| {
+                                rusqlite::Error::FromSqlConversionFailure(
+                                    0,
+                                    rusqlite::types::Type::Blob,
+                                    Box::new(e),
+                                )
+                            })
+                        })
+                    })
+                    .collect()
+            };
+            let per = batch.len().div_ceil(threads);
+            let shas: Vec<[u8; 32]> = match file.as_deref() {
+                // Read and hashed on every core, each its own connection.
+                Some(file) => std::thread::scope(|scope| {
+                    let handles: Vec<_> = batch
+                        .chunks(per)
+                        .map(|ids| {
+                            scope.spawn(move || {
+                                let conn = Connection::open_with_flags(
+                                    file,
+                                    rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+                                )?;
+                                read(&conn, ids)
+                            })
+                        })
+                        .collect();
+                    let mut out = Vec::with_capacity(batch.len());
+                    for h in handles {
+                        out.extend(h.join().expect("digest thread")?);
+                    }
+                    Ok::<_, rusqlite::Error>(out)
+                })?,
+                None => read(&tx, batch)?,
+            };
+            {
+                let mut put = tx.prepare(
+                    "INSERT OR REPLACE INTO pointcloud_digest (block, sha) VALUES (?1, ?2)",
+                )?;
+                for ((id, _), sha) in batch.iter().zip(&shas) {
+                    put.execute(params![id, &sha[..]])?;
+                }
+            }
+            tx.commit()?;
+            start = end;
+            progress(start, todo.len());
+        }
         Ok(todo.len())
     }
 

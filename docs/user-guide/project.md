@@ -271,6 +271,7 @@ ohl pointcloud export project.ohl --out survey.copc.laz     # COPC
 ohl pointcloud info survey.copc.laz                         # its octree
 ohl pointcloud import survey.copc.laz --into other.ohl      # COPC in
 ohl pointcloud octree old-project.ohl                       # levels of detail
+ohl pointcloud index old-project.ohl                        # index and digests
 ohl line project.ohl --pointcloud project.ohl --rules rules.ohlr
 ohl line project.ohl --pointcloud survey.copc.laz --rules rules.ohlr
 ```
@@ -355,7 +356,14 @@ The file also holds an **index of the blocks** (their place, class, points
 and heights, without the points): what a view or a check looks up of the
 blocks in an area is read from it alone. A project from before 2026-12-18
 gets it at its first opening in OHL-Design (some 5 s per billion points,
-once; a file that cannot be written is read without it, slower).
+once; a file that cannot be written is read without it, slower). With it the
+file keeps a **digest of each block's points** (2026-12-19): the ground made
+from the points near the routes worked on, kept in its folder, is taken from
+there at the next opening when the digests of the points it was made from
+are the same, without reading the points again. An import makes both for
+what it writes; `ohl pointcloud index FILE` makes them for a file written
+before, without opening it in OHL-Design (on a country of 14 billion points
+the index took a minute at its first opening).
 
 Imports build the levels. Projects from before (point-cloud schema 1) are
 read as they are — the levels are then picked from the whole blocks while

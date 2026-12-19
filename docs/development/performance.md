@@ -4707,6 +4707,32 @@ list of the streamed view's nodes is looked at whole in each frame (2 849
 squares of 256 m here, some 45 000 on the country: about 1 ms, not
 measured there yet).
 
+### The first opening of a whole country's LiDAR (2026-12-19)
+
+The country network with LiDAR on all its 154 routes (13.85 billion
+points, a 95 GB file), one route worked on, no ground kept from before,
+load 2 to 6 on 10 cores; seconds after the start:
+
+| | A file of before | Prepared by `ohl pointcloud index` (or imported) |
+|---|---|---|
+| Made at the opening: the index of the blocks | 63 | 0 (there) |
+| The model | 80 | 16.5 |
+| The first picture | 85 | 21.9 |
+| The ground near the route (its 112 pieces made) | 210 | 27.3 |
+
+An import now makes the index of the blocks (when the file has none) and
+keeps each block's digest with its levels of detail, from the points it
+reads for them; `ohl pointcloud index FILE` makes both for a file written
+before, without opening it: on this file 65 s for the index and 78 s for
+the digests of its 601 755 blocks (their points read and hashed on every
+core, each its own connection to the file; read on one, 175 s), 64 MB of
+memory. The first opening then has nothing to make but the ground near
+the routes worked on (112 of the corridor's 4 771 pieces; the benchmark's
+"pieces of the ground there" are those made and those of the whole
+corridor), and makes it without hashing its points again. (The file's
+pages were in memory here, read by the command just before; read from
+the disk the 112 pieces take longer.)
+
 ### The ground near the route from its kept pieces, on a country (2026-12-19)
 
 The country network with LiDAR on 50 routes (4.76 billion points, a
