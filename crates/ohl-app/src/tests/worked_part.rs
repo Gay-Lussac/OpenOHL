@@ -863,3 +863,61 @@ fn worked_part_timing() {
     step("the others' drawing");
     println!("{n} sections drawn as not calculated");
 }
+
+/// A country opened on a route worked on keeps what solves its sections
+/// together with the part it solved (2026-12-19: before, worked out again
+/// at the first route ticked, 0.1 s on a country network): the same as
+/// worked out anew, and each other route's part made with it is the one
+/// made anew.
+#[test]
+fn what_is_solved_together_is_kept_from_the_opening() {
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons: 240,
+        extent_scale: 0.15,
+        ..Default::default()
+    })
+    .unwrap();
+    let ids: Vec<String> = country.line.routes.iter().map(|r| r.id.clone()).collect();
+    let ex = root().join("examples/synthetic-line");
+    let dir = crate::temp_dirs::removed_at_end(std::env::temp_dir().join(format!(
+        "ohl-worked-part-{}-joined-kept",
+        std::process::id()
+    )));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("line.ohl.json");
+    std::fs::write(&file, serde_json::to_string(&country.line).unwrap()).unwrap();
+    let view: crate::model::ViewPrefs =
+        serde_json::from_value(serde_json::json!({ "work_routes": [ids[0]] })).unwrap();
+    let mut m = model::load(
+        Sources {
+            file,
+            library: Some(root().join("libraries/cables")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            point_budget: 0,
+            corridor: 60.0,
+            view: Some(view),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(m.work_routes, routes(&[&ids[0]]));
+    assert!(m.worked_part().is_some());
+    let index = ohl_line::index::LineIndex::of(&m.line);
+    let kept = m
+        .kept
+        .worked_joined
+        .get(m.line_version, || panic!("not kept from the opening"));
+    let anew = crate::worked_part::Joined::of(&m.line, &index);
+    assert_eq!(format!("{kept:?}"), format!("{anew:?}"));
+    let mut compared = 0;
+    for id in &ids[1..] {
+        m.set_work_routes(routes(&[id]));
+        if let Some(part) = m.worked_part() {
+            let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
+            assert!(anew.as_ref() == Some(&*part), "{id}");
+            compared += 1;
+        }
+    }
+    assert!(compared > 0);
+}

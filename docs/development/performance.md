@@ -4929,6 +4929,38 @@ The tick's slowest frame is now the one the routes are applied in: the
 profile made and painted again (500–700 ms) and the 3D layers that are
 not chunked made again whole (about 320 ms).
 
+### What is solved together and the wires' items at a route ticked, on a country (2026-12-19)
+
+The same network and LiDAR, its ground kept, one route worked on, then
+another ticked (`OHL_BENCH_THEN`), load 2 to 9; the slowest frame of the
+tick, ms, first opening / again, two runs each:
+
+| | Before | After |
+|---|---|---|
+| The slowest frame | 595 / 459, 643 / 521 | 320 / 403, 366 / 319 |
+| of which the routes' part made (`worked part made`) | 132–140 | 21–56 |
+| of which the wires' items (`chunks: wire items`) | 49–263 | below 12 |
+
+What solves the sections together (the jumpers, coupled and spacer
+groups of the whole network) is kept by the line's version for the
+routes ticked, but the part solved at the opening was made without
+keeping it, so the first route ticked worked it out again (about 105
+ms): it is now kept from the opening (test: the one kept from the
+opening is the one worked out anew, and each other route's part made
+with it is the one made anew). The wires' items found each solved
+shape's section by the lookups opened for them, which gathered the ids
+of all the network's sections again at each route ticked (65–250 ms);
+they are now found by the line's index kept by its version, the first
+section of an id as before (test: the items of the example line, with
+its span points, and of a country with a route worked on are those of
+the same line looked up).
+
+What remains in the tick's frames: the structures' items, how far each
+structure's strings as solved reach (about 20 ms, up to 290 ms in some
+runs); the sections not worked on drawn again for the routes left (up to
+140 ms), each made in a frame of its own or together; the profile made
+again (about 160–200 ms, in the frame the routes are applied in).
+
 ### The profile and the 3D layers when routes are applied, on a country (2026-12-19)
 
 The same network and benchmark as above (another route worked on in place

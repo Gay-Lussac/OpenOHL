@@ -1390,6 +1390,18 @@ impl<'a> WireMaker<'a> {
             .rev()
             .map(|(k, j)| (j.id.as_str(), k as u32))
             .collect();
+        // Each shape's section by the line's index kept by its version (the
+        // working line; 2026-12-19: looked up by the lookups opened for
+        // these items, all the sections' ids gathered again at each route
+        // ticked, 65-150 ms on a country network): the same section, the
+        // first of its id.
+        let index = std::ptr::eq(line, &model.line).then(|| model.line_index());
+        let section = |id: &str| match &index {
+            Some(i) => i
+                .position(ohl_line::index::Of::Section, id)
+                .and_then(|k| line.sections.get(k)),
+            None => line.section_by_id(id),
+        };
         drop(faded_span);
         let _cases_span = crate::perf::span("wire items: cases");
         let hidden = self.scope.as_ref().filter(|_| model.hide_other_routes);
@@ -1433,7 +1445,7 @@ impl<'a> WireMaker<'a> {
                     });
                 }
                 let mut made = Vec::new();
-                self.on_section(&mut made, shape);
+                self.on_section(&mut made, shape, section(&shape.section));
                 out.extend(made.into_iter().map(WireItem::Made));
             }
             drop(_shapes);
@@ -1759,16 +1771,20 @@ impl<'a> WireMaker<'a> {
 
     /// What is on the wires of section `shape`: its spread objects, span
     /// points, bodies and spacers.
-    fn on_section(&self, out: &mut Vec<Prim>, shape: &ohl_line::solve::SectionShape) {
+    /// (`section`: the shape's section of the line.)
+    fn on_section(
+        &self,
+        out: &mut Vec<Prim>,
+        shape: &ohl_line::solve::SectionShape,
+        section: Option<&ohl_line::Section>,
+    ) {
         let (line, tint, alpha) = (self.line, self.tint, self.alpha);
         // Marker balls and other bodies with a size, on the wire
         // (the bundle's centre) where they hang.
         // (Places by station as fractions, by distance from the
         // span's plan length.)
         let ball = tint.unwrap_or(BALL_COLOR);
-        let def = line
-            .section_by_id(&shape.section)
-            .map(|sec| line.section_with_fractions(sec));
+        let def = section.map(|sec| line.section_with_fractions(sec));
         let place = |span: usize, at: ohl_line::SpanPlace| {
             let points = &shape.spans.get(span)?.points;
             at_fraction(points, at.fraction_of(plan_length(points)))

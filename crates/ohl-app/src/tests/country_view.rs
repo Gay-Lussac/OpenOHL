@@ -447,3 +447,34 @@ fn what_can_be_clicked_with_the_bodies_boxes_kept_is_made_anew() {
         &m.kept.body_boxes.peek().unwrap()
     ));
 }
+
+/// The wires' items of the working line, each shape's section found by the
+/// line's index kept by its version (2026-12-19), are those of the same
+/// line found by its lookups (another line than the model's): on the
+/// example line with its span points and on a country with routes worked
+/// on.
+#[test]
+fn the_wire_items_with_the_kept_index_are_those_looked_up() {
+    let same = |m: &model::Model, what: &str| {
+        let items = |line: &ohl_line::Line| {
+            let maker = crate::scene::WireMaker::new(m, line, &m.cases, 0, true, None);
+            format!("{:?}", maker.items(0, true))
+        };
+        let kept = items(&m.line);
+        let line = m.line.clone();
+        assert!(kept.len() > 100, "{what}");
+        assert_eq!(kept, items(&line), "{what}");
+    };
+    let m = crate::tests::synthetic();
+    assert!(m.line.sections.iter().any(|s| !s.span_points.is_empty()));
+    same(&m, "the example line");
+    let mut m = country("country-wire-items", 300);
+    same(&m, "the country");
+    let lib = m.library.clone();
+    let dirty: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
+    let route = m.line.routes[1].id.clone();
+    m.set_work_routes([route].into());
+    let part = m.worked_part();
+    m.cases[0].update_on(&m.line, &lib, &dirty, part);
+    same(&m, "a route worked on");
+}

@@ -4544,13 +4544,18 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .as_ref()
         .map(|v| v.ground_lines.clone())
         .unwrap_or_default();
-    let part = (!opening.routes.is_empty() && !ground_lines.reads_wires())
-        .then(|| {
-            let scope = RoutesOf::of(&line).scope(&opening.routes);
-            let index = ohl_line::index::LineIndex::of(&line);
-            crate::worked_part::WorkedPart::of(&line, &index, &scope).map(std::sync::Arc::new)
-        })
-        .flatten();
+    // (What is solved together kept with it for the next routes ticked:
+    // 2026-12-19, 101 ms of the first tick on a country network.)
+    let (part, joined) = if !opening.routes.is_empty() && !ground_lines.reads_wires() {
+        let scope = RoutesOf::of(&line).scope(&opening.routes);
+        let index = ohl_line::index::LineIndex::of(&line);
+        let joined = std::sync::Arc::new(crate::worked_part::Joined::of(&line, &index));
+        let part = crate::worked_part::WorkedPart::of_joined(&line, &index, &scope, &joined)
+            .map(std::sync::Arc::new);
+        (part, Some(joined))
+    } else {
+        (None, None)
+    };
     // Only the weather case shown first is solved now; the others when
     // they are shown or a check needs them (Model::want).
     let mut solved = Vec::new();
@@ -4913,6 +4918,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .kept
         .worked_part
         .get((model.line_version, model.work_routes.clone()), || part);
+    if let Some(joined) = joined {
+        model.kept.worked_joined.get(model.line_version, || joined);
+    }
     // The sections' display cases of a reference state of each section's
     // own case kept by a project of before 2026-12-06 (not saved with the
     // line then): written into the sections once (one logged command).
