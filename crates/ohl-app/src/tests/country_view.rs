@@ -85,8 +85,9 @@ fn a_pick_near_the_pointer_is_the_pick_among_all() {
         m.set_work_routes(routes.into_iter().collect());
         m.hide_other_routes = hide;
         // Every segment, for the pick among all of them, one after the
-        // other (structures' and spans' segments are made only when the
-        // pointer comes near them, 2026-12-18); those of the routes shown.
+        // other (structures' and spans' segments, those not calculated
+        // too, are made only when the pointer comes near them,
+        // 2026-12-18); those of the routes shown.
         let scope = m.hide_other_routes.then(|| m.scope()).flatten();
         let mut every = selection::candidates(&m, 0, &snaps);
         every.retain(|c| scope.as_ref().is_none_or(|s| s.holds(&m.line, &c.0)));

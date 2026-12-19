@@ -851,6 +851,17 @@ pub fn candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<Candidate> {
                     out.push((sel.clone(), w[0], w[1]));
                 }
             }
+            Piece::Faded(n, span) => {
+                let faded = model.not_calculated_shown(case);
+                let (section, points) = faded_of(&faded, n, span);
+                let sel = Selection::Span {
+                    section: section.to_owned(),
+                    span: span as usize,
+                };
+                for w in points.windows(2) {
+                    out.push((sel.clone(), w[0], w[1]));
+                }
+            }
         }
     }
     out
@@ -864,6 +875,18 @@ enum Piece {
     Structure(usize),
     /// A span's pieces ([`span_of`]).
     Span(SpanAt),
+    /// Span `span` of the `n`-th section drawn as not calculated
+    /// ([`Model::not_calculated_shown`]).
+    Faded(u32, u32),
+}
+
+/// The sections drawn as not calculated, as a [`PickSet`] was made with.
+type FadedDrawn = std::sync::Arc<Vec<std::sync::Arc<crate::worked_part::NotCalculated>>>;
+
+/// The points of span `span` of the `n`-th of `faded`.
+fn faded_of(faded: &FadedDrawn, n: u32, span: u32) -> (&str, &[[f64; 3]]) {
+    let d = &faded[n as usize];
+    (d.section.as_str(), &d.spans[span as usize])
 }
 
 /// A span as solved: the case it is drawn in, its section's place among
@@ -892,12 +915,21 @@ enum Lazy {
     Structure(u32),
     /// A span ([`span_of`]).
     Span(SpanAt),
+    /// A span not calculated ([`faded_of`]; 2026-12-18: each of its
+    /// segments listed apart, 0.3 s on a country network the first time
+    /// the pointer came over the 3D view).
+    Faded(u32, u32),
 }
 
 impl Lazy {
-    /// What its segments select.
-    fn selection(self, model: &Model) -> Selection {
+    /// What its segments select (`faded`: the set's sections not
+    /// calculated).
+    fn selection(self, model: &Model, faded: &FadedDrawn) -> Selection {
         match self {
+            Self::Faded(n, span) => Selection::Span {
+                section: faded_of(faded, n, span).0.to_owned(),
+                span: span as usize,
+            },
             Self::Structure(n) => {
                 Selection::Structure(model.line.structures[n as usize].id.clone())
             }
@@ -912,7 +944,7 @@ impl Lazy {
     fn bonus(self) -> f64 {
         bonus(&match self {
             Self::Structure(_) => Selection::Structure(String::new()),
-            Self::Span(_) => Selection::Span {
+            Self::Span(_) | Self::Faded(..) => Selection::Span {
                 section: String::new(),
                 span: 0,
             },
@@ -922,9 +954,9 @@ impl Lazy {
 
 impl PickRun {
     /// What its segments select.
-    fn selection(&self, model: &Model) -> Selection {
+    fn selection(&self, model: &Model, faded: &FadedDrawn) -> Selection {
         self.lazy
-            .map_or_else(|| self.sel.clone(), |l| l.selection(model))
+            .map_or_else(|| self.sel.clone(), |l| l.selection(model, faded))
     }
 }
 
@@ -1023,11 +1055,14 @@ fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
     let mut out: Vec<Piece> = Vec::new();
     // Strings are clicked with the structures or the attachment points.
     let strings = snaps.on(Snap::Attachment) || snaps.on(Snap::Structure) || snaps.on(Snap::Point);
+    let t = crate::perf::span("candidates: strings drawn");
     let pieces = if strings {
         string_pieces(model, case)
     } else {
         Default::default()
     };
+    drop(t);
+    let t = crate::perf::span("candidates: structures and strings");
     for (n, s) in model.line.structures.iter().enumerate() {
         if snaps.on(Snap::Structure) {
             out.push(Piece::Structure(n));
@@ -1055,6 +1090,8 @@ fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
             }
         }
     }
+    drop(t);
+    let t = crate::perf::span("candidates: wire points");
     out.extend(
         wire_point_candidates(model, &pieces, snaps, true)
             .into_iter()
@@ -1067,6 +1104,8 @@ fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
             out.push(Piece::Seg((Selection::Point { structure, label }, a, b)));
         }
     }
+    drop(t);
+    let t = crate::perf::span("candidates: spans");
     if let Some(c) = model.cases.get(case) {
         if snaps.on(Snap::Span) {
             // (Each section's shape found by its id, once for all of them:
@@ -1106,24 +1145,22 @@ fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
             }
             // Those not calculated (not worked on), where they are drawn:
             // their properties say so.
-            for drawn in model.not_calculated_shown(case).iter() {
+            for (n, drawn) in model.not_calculated_shown(case).iter().enumerate() {
                 for (k, points) in drawn.spans.iter().enumerate() {
-                    let sel = Selection::Span {
-                        section: drawn.section.clone(),
-                        span: k,
-                    };
-                    for w in points.windows(2) {
-                        out.push(Piece::Seg((sel.clone(), w[0], w[1])));
+                    if points.len() > 1 {
+                        out.push(Piece::Faded(n as u32, k as u32));
                     }
                 }
             }
         }
+        let _j = crate::perf::span("candidates: jumpers");
         if snaps.on(Snap::Jumper) {
             for j in &c.jumpers {
                 out.extend(jumper_candidates(j).into_iter().map(Piece::Seg));
             }
         }
     }
+    drop(t);
     if snaps.on(Snap::AlignmentPoint) {
         let g = model.ground_drawn();
         for a in &model.line.alignment_points {
@@ -1695,15 +1732,19 @@ pub fn pick_seen_at(
         Lazy::Span(at) => {
             out.extend(span_of(model, at).1.windows(2).map(|w| (w[0], w[1])));
         }
+        Lazy::Faded(n, span) => {
+            let points = faded_of(&set.faded, n, span).1;
+            out.extend(points.windows(2).map(|w| (w[0], w[1])));
+        }
     };
     let mut best = set
         .best(false, at, radius, &project, sees, &structure)
-        .map(|(score, r, on)| (score, r.selection(model), on));
+        .map(|(score, r, on)| (score, r.selection(model, &set.faded), on));
     let mut picked_case = None;
     if let Some((score, r, on)) = set.best(true, at, radius, &project, sees, &structure)
         && best.as_ref().is_none_or(|b| score < b.0)
     {
-        best = Some((score, r.selection(model), on));
+        best = Some((score, r.selection(model, &set.faded), on));
         picked_case = Some(r.case);
     }
     // Inside a pole's outline on the screen (a pole at level 2 or 3 drawn
@@ -1807,6 +1848,9 @@ pub struct PickSet {
     /// The structures drawn as a pole (their place in the line) and the
     /// box of its outlines.
     poles: Vec<(usize, [f64; 3], [f64; 3])>,
+    /// The sections drawn as not calculated: their spans' segments made
+    /// when looked at ([`Lazy::Faded`]).
+    faded: FadedDrawn,
 }
 
 /// The sides of the squares of the plan the runs of a [`PickSet`] are
@@ -1948,7 +1992,10 @@ pub fn pick_set(model: &Model, case: usize, snaps: &Snaps) -> std::sync::Arc<Pic
         let _made = crate::perf::span("pick set made");
         #[cfg(test)]
         PICK_SETS_MADE.with(|n| n.set(n.get() + 1));
-        let mut set = PickSet::default();
+        let mut set = PickSet {
+            faded: model.not_calculated_shown(case),
+            ..PickSet::default()
+        };
         // The other routes hidden: not clicked either.
         let scope = model.hide_other_routes.then(|| model.scope()).flatten();
         let holds = |sel: &Selection| scope.as_ref().is_none_or(|s| s.holds(&model.line, sel));
@@ -2016,7 +2063,36 @@ impl PickSet {
                 list.next();
                 let (_, points) = span_of(model, at);
                 let lazy = Lazy::Span(at);
-                if points.len() < 2 || holds.is_some_and(|h| !h(&lazy.selection(model))) {
+                if points.len() < 2
+                    || holds.is_some_and(|h| !h(&lazy.selection(model, &self.faded)))
+                {
+                    continue;
+                }
+                let (mut lo, mut hi) = (points[0], points[0]);
+                for p in points {
+                    widen(&mut lo, &mut hi, *p, *p);
+                }
+                let k = self.segs.len();
+                out.push(PickRun {
+                    sel: Selection::None,
+                    case,
+                    lo,
+                    hi,
+                    segs: k..k,
+                    lazy: Some(lazy),
+                });
+                continue;
+            }
+            if let Some(&Piece::Faded(n, span)) = list.peek() {
+                list.next();
+                let lazy = Lazy::Faded(n, span);
+                let points = faded_of(&self.faded, n, span).1;
+                let sel = lazy.selection(model, &self.faded);
+                // (As its segments were: those `shown` says.)
+                if points.len() < 2
+                    || !shown(&(sel.clone(), points[0], points[1]))
+                    || holds.is_some_and(|h| !h(&sel))
+                {
                     continue;
                 }
                 let (mut lo, mut hi) = (points[0], points[0]);
@@ -2037,7 +2113,7 @@ impl PickSet {
             if let Some(Piece::Structure(n)) = list.next() {
                 let st = &model.line.structures[n];
                 let lazy = Lazy::Structure(n as u32);
-                if holds.is_some_and(|h| !h(&lazy.selection(model))) {
+                if holds.is_some_and(|h| !h(&lazy.selection(model, &self.faded))) {
                     continue;
                 }
                 let (lo, hi) = structure_box(model, st, &mut bodies);

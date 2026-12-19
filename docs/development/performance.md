@@ -4736,6 +4736,24 @@ Not changed: the first opening of a file with neither pieces nor digests
 (the pieces made from the points, 87 s until the ground near the route,
 with the index of the blocks made once, 25 s).
 
+### The pointer over a country's 3D view, the first time (2026-12-19)
+
+The country network with the masts' outlines, one route worked on, the
+3D view 3 km above it, load 3 to 9 on 10 cores; the frame in which the
+pointer first comes over the view and what can be clicked is made, ms:
+
+| | Before | After |
+|---|---|---|
+| The frame | 406 / 417 | 356 / 356 |
+| of which the candidates | 286 / 287 | 263 / 263 |
+
+The sections not calculated (30 500) are a piece each of their spans,
+their segments made only when the pointer comes near them (as the
+structures and the spans worked on since 2026-12-18); the same pick
+(test: the pick near the pointer is the pick among all segments). What
+remains: the wire points and structure points, listed one by one for the
+whole network (231 ms), the runs (61 ms), the places (22 ms).
+
 ### The structures placed by their types at the opening, on a country (2026-12-18)
 
 The country network with the masts' outlines (12 321 structures of 1 417
