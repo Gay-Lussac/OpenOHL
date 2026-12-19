@@ -4889,6 +4889,28 @@ the polylines as places in it, shared by both copies. The time: the
 drawing placed per joint, not per member end, and the leg check (7 977
 structures choose their legs) no longer copies the type's members.
 
+The structure library parsed (the 1 417 type files on every core), the
+same network, load 5 to 12, three runs each:
+
+| | Before | After |
+|---|---|---|
+| Memory, MB | 1 321 | 369 |
+| — in allocations | 6.9 million | 4.5 million |
+| Seconds | 1.56–1.77 | 1.93–2.26 |
+
+The types are the same (their debug text, hashed, the same before and
+after). Where the memory went: each of the 857 008 members (two fifths
+of them in the extensions) held nine TOML values inline, 32 bytes each,
+none given but one: `design = {class = 'bracing'}`, a table of its own
+for each member (about 0.6 GB); and the lists of members and joints had a
+third of their room unused. Now a member holds a pointer for each value,
+the values the same to the last bit are held once in a type (0 and −0,
+or a table with another value, each their own), and the lists have no
+room to spare. Parsing takes 0.3 to 0.5 s longer on the 10 cores: each
+member's table is still made by the parser, then dropped for the one
+held (freeing them most of the added time); placing the structures
+saves about 2 s (above).
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then

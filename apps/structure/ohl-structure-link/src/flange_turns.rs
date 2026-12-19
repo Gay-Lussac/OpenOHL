@@ -109,7 +109,7 @@ impl FlangeTurnRow {
         let Some(x) = t.members.iter().find(|x| x.id == m) else {
             return false;
         };
-        let now = roll_text(x.roll.as_ref());
+        let now = roll_text(x.roll.as_deref());
         if self.applied() {
             now == self.with
         } else {
@@ -331,12 +331,12 @@ fn candidates(
             .rolled
             .get(&m)
             .cloned()
-            .unwrap_or_else(|| roll_text(x.roll.as_ref()));
+            .unwrap_or_else(|| roll_text(x.roll.as_deref()));
         let written = t0
             .members
             .iter()
             .find(|y| y.id == m)
-            .map_or(0.0, |y| roll_radians(&roll_text(y.roll.as_ref())));
+            .map_or(0.0, |y| roll_radians(&roll_text(y.roll.as_deref())));
         out.push(Candidate {
             member: m,
             at: joints,

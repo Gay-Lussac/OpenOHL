@@ -214,7 +214,7 @@ pub fn candidates_of(t: &StructureType) -> Vec<TurnCandidate> {
             .members
             .iter()
             .find(|x| &x.id == m)
-            .map(|x| roll_text(x.roll.as_ref()));
+            .map(|x| roll_text(x.roll.as_deref()));
         if now.as_deref() != Some(row.with.as_str()) {
             bad.insert(row.run.as_str());
             continue;

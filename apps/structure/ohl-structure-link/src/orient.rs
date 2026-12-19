@@ -415,7 +415,7 @@ fn by_planes(
                 tt.members
                     .iter()
                     .find(|x| x.id == m)
-                    .and_then(|x| x.roll.as_ref()),
+                    .and_then(|x| x.roll.as_deref()),
             )
         };
         for r in run.planes.iter().filter(|r| r.turns()) {
@@ -447,10 +447,10 @@ fn by_planes(
             let Some(x) = t1.members.iter().find(|x| &x.id == m) else {
                 continue;
             };
-            let roll = round_deg(x.roll.as_ref().map_or(0.0, roll_deg));
+            let roll = round_deg(x.roll.as_deref().map_or(0.0, roll_deg));
             let orig = member(m);
-            let before = roll_text(orig.and_then(|o| o.roll.as_ref()));
-            let now = orig.and_then(|o| o.roll.as_ref()).map_or(0.0, roll_deg);
+            let before = roll_text(orig.and_then(|o| o.roll.as_deref()));
+            let now = orig.and_then(|o| o.roll.as_deref()).map_or(0.0, roll_deg);
             let turn = round_deg(roll - now);
             let pos = run
                 .turned
@@ -981,8 +981,8 @@ fn orient_outline(
             continue;
         }
         let m = t.members.iter().find(|m| m.id == l.id).expect("listed");
-        let before = roll_text(m.roll.as_ref());
-        let now = m.roll.as_ref().map_or(0.0, roll_deg);
+        let before = roll_text(m.roll.as_deref());
+        let now = m.roll.as_deref().map_or(0.0, roll_deg);
         let deg = round_deg(roll.to_degrees());
         let auto = rec.oriented.contains_key(&l.id) || rec.rolled.contains_key(&l.id);
         let by_hand =

@@ -51,7 +51,14 @@ fn parse(text: &str) -> StructureType {
 
 fn roll(text: &str, m: &str) -> String {
     let t = parse(text);
-    crate::weighed_turns::roll_text(t.members.iter().find(|x| x.id == m).unwrap().roll.as_ref())
+    crate::weighed_turns::roll_text(
+        t.members
+            .iter()
+            .find(|x| x.id == m)
+            .unwrap()
+            .roll
+            .as_deref(),
+    )
 }
 
 /// An invented body tapering in steps: bracing ends off their flanges,

@@ -58,7 +58,14 @@ fn body() -> String {
 
 fn roll(text: &str, m: &str) -> String {
     let t = parse(text);
-    crate::weighed_turns::roll_text(t.members.iter().find(|x| x.id == m).unwrap().roll.as_ref())
+    crate::weighed_turns::roll_text(
+        t.members
+            .iter()
+            .find(|x| x.id == m)
+            .unwrap()
+            .roll
+            .as_deref(),
+    )
 }
 
 /// Each member with an end whose outstanding leg points into the flange

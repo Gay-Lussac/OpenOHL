@@ -24,6 +24,12 @@ drawing the same to the bit; the files unchanged).
   points to the last bit (tests).
 - **The legs a structure chooses** are checked without copying its
   type's members (`StructureType::check_legs`).
+- **A structure type's joints and members** hold their TOML values
+  (`design`, `roll`, `support`…) as `Shared` pointers, a value the same
+  to the last bit held once in the type, and their lists without room to
+  spare. Read as before (`as_deref()`); the files unchanged; the types
+  parsed the same (tests, and the debug text of a country's 1 417 types
+  the same).
 
 ## 2026-12-18 (built: a route ticked on a country takes a third of a frame before)
 

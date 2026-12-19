@@ -2081,7 +2081,7 @@ fn lay_out_once(
     let roll_text = |m: &str| -> String {
         restored.get(m).cloned().unwrap_or_else(|| {
             member(m)
-                .and_then(|x| x.roll.as_ref())
+                .and_then(|x| x.roll.as_deref())
                 .map(|v| match v {
                     toml::Value::String(s) => s.clone(),
                     other => other.to_string(),

@@ -841,6 +841,107 @@ pub fn point_joints(
         .collect()
 }
 
+/// A TOML value of a type's joint or member (`support`, `design`…), held
+/// once and shared by every joint or member of the type giving the same
+/// value to the last bit (2026-12-19: `design = {class = 'bracing'}` on
+/// each member of a country network's masts' outlines took 0.6 GB); read
+/// as the value ([`std::ops::Deref`]).
+pub type Shared = std::sync::Arc<toml::Value>;
+
+/// Reads an optional [`Shared`] value.
+fn shared<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Shared>, D::Error> {
+    Ok(Option::<toml::Value>::deserialize(d)?.map(Shared::new))
+}
+
+/// Whether `a` and `b` are the same value to the last bit: of the same
+/// kind, numbers by their bits (0 and −0 two, a NaN the same as itself),
+/// arrays and tables item for item in their order.
+fn same_value(a: &toml::Value, b: &toml::Value) -> bool {
+    use toml::Value as V;
+    match (a, b) {
+        (V::Float(x), V::Float(y)) => x.to_bits() == y.to_bits(),
+        (V::Array(x), V::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same_value(x, y))
+        }
+        (V::Table(x), V::Table(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .zip(y)
+                    .all(|((k, x), (l, y))| k == l && same_value(x, y))
+        }
+        (V::String(_), V::String(_))
+        | (V::Integer(_), V::Integer(_))
+        | (V::Boolean(_), V::Boolean(_))
+        | (V::Datetime(_), V::Datetime(_)) => a == b,
+        _ => false,
+    }
+}
+
+/// The values of a type's joints and members, each held once
+/// ([`Shared`]).
+#[derive(Default)]
+struct SharedValues(Vec<Shared>);
+
+impl SharedValues {
+    /// The most values kept to share: a type with more different ones
+    /// holds the others each on its own (the search stays short).
+    const MOST: usize = 64;
+
+    /// `v` held once: the one kept that is the same to the last bit.
+    fn share(&mut self, v: &mut Option<Shared>) {
+        let Some(x) = v else { return };
+        if let Some(k) = self.0.iter().find(|k| same_value(k, x)) {
+            *x = k.clone();
+        } else if self.0.len() < Self::MOST {
+            self.0.push(x.clone());
+        }
+    }
+
+    fn node(&mut self, n: &mut TypeNode) {
+        self.share(&mut n.support);
+        self.share(&mut n.spring);
+        self.share(&mut n.attachment);
+    }
+
+    fn member(&mut self, m: &mut TypeMember) {
+        for v in [
+            &mut m.reference,
+            &mut m.roll,
+            &mut m.pretension,
+            &mut m.orientation,
+            &mut m.lk,
+            &mut m.capacity_tension,
+            &mut m.capacity_compression,
+            &mut m.dead_load_factor,
+            &mut m.design,
+        ] {
+            self.share(v);
+        }
+    }
+}
+
+impl StructureType {
+    /// Its joints' and members' values each held once ([`Shared`]) and
+    /// its lists without room to spare (2026-12-19: a third of the room
+    /// for the members of a country network's masts' outlines unused).
+    fn hold_lightly(&mut self) {
+        let mut pool = SharedValues::default();
+        let extensions = self.extensions.iter_mut();
+        for (nodes, members) in std::iter::once((&mut self.nodes, &mut self.members))
+            .chain(extensions.map(|e| (&mut e.nodes, &mut e.members)))
+        {
+            for n in nodes.iter_mut() {
+                pool.node(n);
+            }
+            for m in members.iter_mut() {
+                pool.member(m);
+            }
+            nodes.shrink_to_fit();
+            members.shrink_to_fit();
+        }
+    }
+}
+
 /// A joint of the pylon (levels 2 and 3), in local axes. The fields for
 /// the finite-element check (`support`, `spring`, `attachment`) are read
 /// by `ohl_structures_fe`.
@@ -852,14 +953,14 @@ pub struct TypeNode {
     /// Position in local axes.
     pub point: [Length; 3],
     /// Support: `"fixed"`, `"pinned"` or the fixed directions.
-    #[serde(default)]
-    pub support: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub support: Option<Shared>,
     /// Spring stiffnesses at a support.
-    #[serde(default)]
-    pub spring: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub spring: Option<Shared>,
     /// The point of the type it carries (also set by a point's `node`).
-    #[serde(default)]
-    pub attachment: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub attachment: Option<Shared>,
     /// What it is for (version 6): `attach` or `support`; none: worked
     /// out ([`Joint::kind`]).
     #[serde(default)]
@@ -901,34 +1002,34 @@ pub struct TypeMember {
     #[serde(default)]
     pub kind: Option<String>,
     /// Frame: a direction in the local x–y plane.
-    #[serde(default)]
-    pub reference: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub reference: Option<Shared>,
     /// Frame: turns the local y, z about x.
-    #[serde(default)]
-    pub roll: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub roll: Option<Shared>,
     /// Effective length factor (buckling).
     #[serde(default)]
     pub k: Option<f64>,
     /// Cable: pretension.
-    #[serde(default)]
-    pub pretension: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub pretension: Option<Shared>,
     /// An angle's legs (local y, z) towards two structure directions
     /// (`"x+y-"`), instead of `reference` and `roll`.
-    #[serde(default)]
-    pub orientation: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub orientation: Option<Shared>,
     /// Effective length for buckling instead of k × length.
-    #[serde(default)]
-    pub lk: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub lk: Option<Shared>,
     /// Tension capacity instead of the section's.
-    #[serde(default)]
-    pub capacity_tension: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub capacity_tension: Option<Shared>,
     /// Compression capacity instead of the section's and the Euler load.
-    #[serde(default)]
-    pub capacity_compression: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub capacity_compression: Option<Shared>,
     /// Factor on its self-weight, instead of `[analysis]
     /// dead_load_factor`.
-    #[serde(default)]
-    pub dead_load_factor: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub dead_load_factor: Option<Shared>,
     /// Version 6: a `tension` member that also bends and twists, as a
     /// frame, while it is in the model (a tower program's tension-only
     /// beam).
@@ -942,8 +1043,8 @@ pub struct TypeMember {
     /// effective length ratios, end eccentricity and restraint, leg
     /// slenderness, bolts, class, crossing partner — read by
     /// `ohl_structures_fe::design`).
-    #[serde(default)]
-    pub design: Option<toml::Value>,
+    #[serde(default, deserialize_with = "shared")]
+    pub design: Option<Shared>,
     /// Its member group (`"body-leg"`, `"body-bracing-3"`…): sections set
     /// and results reported per group.
     #[serde(default)]
@@ -1661,7 +1762,7 @@ impl LibraryItem for StructureType {
                     (
                         n.id.as_str(),
                         n.point.map(|v| v.si()),
-                        n.attachment.as_ref().and_then(toml::Value::as_str),
+                        n.attachment.as_deref().and_then(toml::Value::as_str),
                     )
                 })
                 .collect::<Vec<_>>(),
@@ -1680,6 +1781,7 @@ impl LibraryItem for StructureType {
                 ids.next().unwrap_or_default()
             };
         }
+        self.hold_lightly();
         Ok(())
     }
 
@@ -2855,7 +2957,7 @@ impl StructureType {
                 continue;
             };
             if let Some(lk) = s.lk {
-                m.lk = Some(crate::on_members::lk_value(lk));
+                m.lk = Some(Shared::new(crate::on_members::lk_value(lk)));
             }
             for (k, piece) in s.pieces.iter().enumerate() {
                 if k == 0 {

@@ -331,7 +331,7 @@ fn roll_of(text: &str, m: &str) -> Option<toml::Value> {
         .members
         .into_iter()
         .find(|x| x.id == m)
-        .and_then(|x| x.roll)
+        .and_then(|x| x.roll.as_deref().cloned())
 }
 
 #[test]

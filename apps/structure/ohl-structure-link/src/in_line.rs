@@ -183,8 +183,7 @@ pub fn in_line_pieces(t: &StructureType, joints: Option<&BTreeSet<String>>) -> V
 fn roll_of(m: &ohl_structures::structures::TypeMember) -> f64 {
     match &m.roll {
         None => 0.0,
-        Some(v) => v
-            .clone()
+        Some(v) => toml::Value::clone(v)
             .try_into::<ohl_core::units::Angle>()
             .map_or(0.0, |a| a.radians()),
     }

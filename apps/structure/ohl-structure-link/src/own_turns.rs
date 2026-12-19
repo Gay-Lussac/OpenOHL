@@ -106,7 +106,7 @@ impl OwnTurnRow {
         t.members
             .iter()
             .find(|x| x.id == m)
-            .is_some_and(|x| roll_text(x.roll.as_ref()) == self.kept())
+            .is_some_and(|x| roll_text(x.roll.as_deref()) == self.kept())
     }
 }
 
@@ -256,7 +256,7 @@ fn candidates(
         t.members
             .iter()
             .find(|x| x.id == m)
-            .map(|x| roll_text(x.roll.as_ref()))
+            .map(|x| roll_text(x.roll.as_deref()))
             .unwrap_or_default()
     };
     // The part of `m`: every member one part with it, in the file's order.

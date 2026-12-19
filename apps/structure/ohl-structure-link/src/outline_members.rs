@@ -403,7 +403,7 @@ pub fn roles(t: &StructureType) -> Vec<(Role, RoleFrom)> {
     let supported: BTreeSet<&str> = t
         .nodes
         .iter()
-        .filter(|n| n.support.as_ref().is_some_and(is_foot))
+        .filter(|n| n.support.as_deref().is_some_and(is_foot))
         .map(|n| n.id.as_str())
         .collect();
     let mut by_joint: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -802,7 +802,7 @@ pub(crate) fn returning(
 /// A member's buckling length for the first choice, m: its `lk`, else its
 /// `k` × its length between its joints, else that length.
 fn buckling_length(m: &ohl_structures::structures::TypeMember, length: f64) -> f64 {
-    m.lk.as_ref()
+    m.lk.as_deref()
         .and_then(|v| v.clone().try_into::<ohl_core::units::Length>().ok())
         .map(|l| l.si())
         .filter(|l| *l > 0.0)

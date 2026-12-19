@@ -626,7 +626,8 @@ pub fn set_member_kind(doc: &mut DocumentMut, id: &str, kind: &str) {
 /// number in radians), radians; none or unreadable: 0.
 pub fn member_roll(m: &ohl_structures::structures::TypeMember) -> f64 {
     m.roll
-        .clone()
+        .as_deref()
+        .cloned()
         .and_then(|v| v.try_into::<ohl_core::units::Angle>().ok())
         .map_or(0.0, |a| a.radians())
 }

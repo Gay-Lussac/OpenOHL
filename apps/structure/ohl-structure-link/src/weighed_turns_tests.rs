@@ -73,7 +73,7 @@ fn roll(t: &StructureType, m: &str) -> String {
         t.members
             .iter()
             .find(|x| x.id == m)
-            .and_then(|x| x.roll.as_ref()),
+            .and_then(|x| x.roll.as_deref()),
     )
 }
 

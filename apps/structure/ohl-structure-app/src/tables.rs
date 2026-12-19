@@ -162,11 +162,11 @@ pub(crate) fn member_field<'a>(
     field: &str,
 ) -> Option<&'a toml::Value> {
     match field {
-        "lk" => m.lk.as_ref(),
-        "orientation" => m.orientation.as_ref(),
-        "capacity_tension" => m.capacity_tension.as_ref(),
-        "capacity_compression" => m.capacity_compression.as_ref(),
-        "dead_load_factor" => m.dead_load_factor.as_ref(),
+        "lk" => m.lk.as_deref(),
+        "orientation" => m.orientation.as_deref(),
+        "capacity_tension" => m.capacity_tension.as_deref(),
+        "capacity_compression" => m.capacity_compression.as_deref(),
+        "dead_load_factor" => m.dead_load_factor.as_deref(),
         _ => None,
     }
 }

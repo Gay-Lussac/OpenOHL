@@ -766,3 +766,117 @@ fn a_library_read_on_every_core_is_the_library_read_on_one() {
     assert!(e.message.contains("duplicate"), "{e}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A type's joints and members hold each TOML value the same to the last
+/// bit once (2026-12-19): the values as written, shared; other values, 0
+/// and −0, and values of another kind each their own; the lists
+/// without room to spare, the extension's too.
+#[test]
+fn values_the_same_are_held_once() {
+    let mut text = String::from("id = \"T\"\nname = \"t\"\nkind = \"lattice\"\n");
+    for (id, z, support) in [
+        ("A", 0, "\"fixed\""),
+        ("B", 10, "\"fixed\""),
+        ("C", 20, "\"pinned\""),
+        ("D", 30, "\"pinned\""),
+    ] {
+        text.push_str(&format!(
+            "[[node]]\nid = \"{id}\"\npoint = [\"0 m\", \"0 m\", \"{z} m\"]\nsupport = {support}\n"
+        ));
+    }
+    for (id, nodes, rest) in [
+        (
+            "m1",
+            "\"A\", \"B\"",
+            "design = {class = 'bracing', thickness = 0.0}\nroll = 0.0\n",
+        ),
+        (
+            "m2",
+            "\"B\", \"C\"",
+            "design = {class = 'bracing', thickness = 0.0}\nroll = -0.0\n",
+        ),
+        (
+            "m3",
+            "\"A\", \"C\"",
+            "design = {class = 'leg', thickness = 0.0}\nroll = 0\n",
+        ),
+        (
+            "m4",
+            "\"C\", \"D\"",
+            "design = {class = 'bracing', thickness = -0.0}\nlk = \"2 m\"\n",
+        ),
+    ] {
+        text.push_str(&format!(
+            "[[member]]\nid = \"{id}\"\nnodes = [{nodes}]\n{rest}"
+        ));
+    }
+    text.push_str("[[extension]]\nname = \"+3\"\ndz = \"3 m\"\n");
+    text.push_str("[[extension.node]]\nid = \"E\"\npoint = [\"1 m\", \"0 m\", \"-3 m\"]\nsupport = \"fixed\"\n");
+    text.push_str("[[extension.member]]\nid = \"e1\"\nnodes = [\"E\", \"A\"]\ndesign = {class = 'bracing', thickness = 0.0}\n");
+    let t = StructureType::parse(Path::new("t.ohls"), &text).unwrap();
+    let m = |id: &str| {
+        t.members
+            .iter()
+            .chain(&t.extensions[0].members)
+            .find(|m| m.id == id)
+            .unwrap()
+    };
+    let same = |a: &Option<Shared>, b: &Option<Shared>| {
+        std::sync::Arc::ptr_eq(a.as_ref().unwrap(), b.as_ref().unwrap())
+    };
+    // As written.
+    let d = m("m1").design.as_deref().unwrap();
+    assert_eq!(
+        d.get("class").and_then(toml::Value::as_str),
+        Some("bracing")
+    );
+    assert_eq!(m("m3").roll.as_deref(), Some(&toml::Value::Integer(0)));
+    assert_eq!(
+        m("m2")
+            .roll
+            .as_deref()
+            .and_then(toml::Value::as_float)
+            .map(f64::to_bits),
+        Some((-0.0f64).to_bits())
+    );
+    assert_eq!(
+        m("m4").lk.as_deref().and_then(toml::Value::as_str),
+        Some("2 m")
+    );
+    // Shared where the same to the last bit, the extension's too.
+    assert!(same(&m("m1").design, &m("m2").design));
+    assert!(same(&m("m1").design, &m("e1").design));
+    assert!(same(&t.nodes[0].support, &t.nodes[1].support));
+    assert!(same(&t.nodes[0].support, &t.extensions[0].nodes[0].support));
+    // Not shared: another value, −0, another kind.
+    assert!(!same(&m("m1").design, &m("m3").design));
+    assert!(!same(&m("m1").design, &m("m4").design));
+    assert!(!same(&m("m1").roll, &m("m2").roll));
+    assert!(!same(&m("m1").roll, &m("m3").roll));
+    assert!(!same(&t.nodes[0].support, &t.nodes[2].support));
+    // The same values as numbers are still equal (as before).
+    assert_eq!(m("m1").design, m("m4").design);
+    // No room to spare.
+    assert_eq!(t.members.capacity(), t.members.len());
+    assert_eq!(t.nodes.capacity(), t.nodes.len());
+    assert_eq!(t.extensions[0].members.capacity(), 1);
+}
+
+/// At most [`SharedValues::MOST`] values are kept to share: the others
+/// each held on their own, as written.
+#[test]
+fn many_values_each_held_as_written() {
+    let mut text = String::from(
+        "id = \"T\"\nname = \"t\"\nkind = \"lattice\"\n[[node]]\nid = \"A\"\npoint = [\"0 m\", \"0 m\", \"0 m\"]\n[[node]]\nid = \"B\"\npoint = [\"0 m\", \"0 m\", \"1 m\"]\n",
+    );
+    let n = SharedValues::MOST + 10;
+    for k in 0..n {
+        text.push_str(&format!(
+            "[[member]]\nid = \"m{k}\"\nnodes = [\"A\", \"B\"]\nroll = {k}\n"
+        ));
+    }
+    let t = StructureType::parse(Path::new("t.ohls"), &text).unwrap();
+    for (k, m) in t.members.iter().enumerate() {
+        assert_eq!(m.roll.as_deref(), Some(&toml::Value::Integer(k as i64)));
+    }
+}

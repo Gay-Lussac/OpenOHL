@@ -358,7 +358,7 @@ fn refusal(
         let Some(m1) = t1.members.iter().find(|x| x.id == m0.id) else {
             return Some(format!("{} is gone", m0.id));
         };
-        if roll_text(m0.roll.as_ref()) == roll_text(m1.roll.as_ref()) {
+        if roll_text(m0.roll.as_deref()) == roll_text(m1.roll.as_deref()) {
             continue;
         }
         let m = &m0.id;
@@ -445,8 +445,8 @@ fn recorded(
         let Some(m1) = t1.members.iter().find(|x| x.id == m0.id) else {
             continue;
         };
-        let r0 = roll_text(m0.roll.as_ref());
-        if r0 != roll_text(m1.roll.as_ref()) && !rec.rolled.contains_key(&m0.id) {
+        let r0 = roll_text(m0.roll.as_deref());
+        if r0 != roll_text(m1.roll.as_deref()) && !rec.rolled.contains_key(&m0.id) {
             rec.rolled.insert(
                 m0.id.clone(),
                 rec0.rolled.get(&m0.id).cloned().unwrap_or(r0),
