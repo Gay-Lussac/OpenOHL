@@ -399,6 +399,41 @@ fn a_leg_extension_per_leg() {
         .unwrap();
     assert!(near(at(&y, "E1"), [2.5, 2.5, -2.5]), "{:?}", at(&y, "E1"));
     assert!(near(at(&y, "E2"), [-2.6, 2.6, -3.0]), "{:?}", at(&y, "E2"));
+    // The stick drawing (its body borrowed from the type, 2026-12-19):
+    // a line for each member of the extended body, in its order, between
+    // its ends across.
+    for (e, c) in [
+        (None, choice(&[])),
+        (Some("+2"), choice(&[])),
+        (Some("legs"), choice(&[])),
+        (None, choice(&[("C", "+0.5"), ("A", "0")])),
+        (Some("+2"), choice(&[("A", "+0.5"), ("E2", "+1")])),
+    ] {
+        let x = t.extended_legs(e, &c).unwrap();
+        let lines = t.stick_parts_legs(e, &c).unwrap();
+        let to = [2_612_345.678, 1_187_654.321, 512.3];
+        let moved: Vec<Vec<[f64; 3]>> = lines
+            .iter()
+            .map(|(_, l)| {
+                l.iter()
+                    .map(|p| crate::structures::to_global(to, -71.5, *p))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(t.place_stick_legs(to, -71.5, e, &c).unwrap(), moved);
+        let members: Vec<_> = lines
+            .iter()
+            .filter_map(|(m, l)| Some((m.clone()?, l)))
+            .collect();
+        assert_eq!(members.len(), x.members.len());
+        for ((id, l), m) in members.iter().zip(&x.members) {
+            assert_eq!(*id, m.id);
+            for (p, n) in l.iter().zip(&m.nodes) {
+                let q = at(&x, n);
+                assert_eq!([p[0], p[1]], [q[0], q[1]], "{e:?} {id}");
+            }
+        }
+    }
     // Drawn: the lowered leg below the ground by its dz.
     let lines = t.stick_parts_legs(None, &choice(&[("C", "+1")])).unwrap();
     assert!(lines.iter().any(|(_, l)| near(l[0], [-2.2, -2.2, -1.0])));

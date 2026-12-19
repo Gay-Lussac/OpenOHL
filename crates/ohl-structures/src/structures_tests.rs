@@ -530,6 +530,19 @@ fn stick_drawing() {
     // Placed: rotated and moved like the attachments.
     let placed = t.place_stick([100.0, 50.0, 500.0], 90.0, None).unwrap();
     assert_eq!(placed[0][1], [100.0, 50.0, 550.0]);
+    // Placed as made (2026-12-19): each line of the drawing in the type's
+    // axes moved, to the last bit, with or without a body.
+    for (t, e) in [(&t, None), (&t, Some("+3")), (&body, Some("+3"))] {
+        let at = [2_612_345.678, 1_187_654.321, 512.3];
+        let placed = t.place_stick(at, 37.25, e).unwrap();
+        let moved: Vec<Vec<[f64; 3]>> = t
+            .stick(e)
+            .unwrap()
+            .into_iter()
+            .map(|l| l.into_iter().map(|p| to_global(at, 37.25, p)).collect())
+            .collect();
+        assert_eq!(placed, moved);
+    }
 }
 
 #[test]
@@ -702,4 +715,53 @@ fn strings_hang_from_strings_in_a_type() {
             .unwrap_err()
             .contains("no position and no string")
     );
+}
+
+/// A library's files read on every core are the library read one file
+/// after another: the same items from the same files, and of two bad
+/// files (or a duplicate id) the error of the first by name.
+#[test]
+fn a_library_read_on_every_core_is_the_library_read_on_one() {
+    let dir = std::env::temp_dir().join(format!("ohl-structures-load-dir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = |id: &str| {
+        format!(
+            "version = 3\nid = \"{id}\"\nname = \"{id}\"\nkind = \"pole\"\nheight = \"{} m\"\n",
+            10 + id.len()
+        )
+    };
+    let path = |k: usize| dir.join(format!("t{k:03}.{}", StructureType::EXTENSION));
+    let n = 60;
+    for k in 0..n {
+        std::fs::write(path(k), text(&format!("T{}", n - k))).unwrap();
+    }
+    let one = |dir: &Path| -> Result<Library<StructureType>, crate::LibraryError> {
+        let mut l = Library::default();
+        for p in ohl_core::files::files_with_extension(dir, StructureType::EXTENSION) {
+            let t = std::fs::read_to_string(&p).unwrap();
+            l.insert(&p, StructureType::parse(&p, &t)?)?;
+        }
+        Ok(l)
+    };
+    let all = Library::<StructureType>::load_dir(&dir).unwrap();
+    let serial = one(&dir).unwrap();
+    assert_eq!(all.len(), n);
+    assert!(all.iter().eq(serial.iter()));
+    for t in serial.iter() {
+        assert_eq!(all.path(&t.id), serial.path(&t.id));
+    }
+    // Two bad files: the first by name is said.
+    std::fs::write(path(41), "version = 3\nid = ").unwrap();
+    std::fs::write(path(12), "not a type").unwrap();
+    let e = Library::<StructureType>::load_dir(&dir).unwrap_err();
+    assert_eq!(e, one(&dir).unwrap_err());
+    assert_eq!(e.path, path(12));
+    // A duplicate id: said at the later file.
+    std::fs::write(path(12), text("T1")).unwrap();
+    std::fs::write(path(41), text("T19")).unwrap();
+    let e = Library::<StructureType>::load_dir(&dir).unwrap_err();
+    assert_eq!(e, one(&dir).unwrap_err());
+    assert!(e.message.contains("duplicate"), "{e}");
+    std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -4812,6 +4812,37 @@ alone and the nodes by a table: the same joints and the same drawing
 remains: the type's body copied with its extension for each structure
 (8 %), then the rest of placing them; not looked at yet.
 
+### The opening of a country: the types read, the bodies drawn (2026-12-19)
+
+The same network without LiDAR, its ground kept, one route worked on,
+load 3 to 4 on 10 cores; seconds, first opening / again:
+
+| | Before | After |
+|---|---|---|
+| The structures placed by their types (`the structure library from the project`) | 7.8 / 7.7 | 4.5 / 4.4 |
+| After `ready` | 3.9 / 3.8 | 0.01 / 0.01 |
+| The model | 15.8 / 14.7 | 8.6 / 7.6 |
+| The first picture | 17.9 / 16.8 | 10.7 / 9.7 |
+| Memory with the model, MB | 5 590 / 6 207 | 5 526 / 6 076 |
+
+Where it went (a sample of the opening): the types' bodies drawn after
+everything else (3.9 s), the 1 417 type files read and parsed one after
+another (1.8 s), and the stick drawing of each structure, which copied
+its type's members with their fields, gave each line its member's id and
+copied the drawing again to place it (a third of placing the
+structures). Now the bodies are drawn on a thread while the structures
+are placed (with those choosing their legs one by one, as before at the
+end); the type files are read and parsed on every core and taken in name
+order (the same library and, of two bad files, the error of the first);
+the stick drawing borrows its type's members and is placed as it is made,
+without the ids. Tests: the library read on every core is the one read
+on one (bad files and a duplicate id too); the placed drawing is the
+drawing moved, to the last bit, with and without a body, with extensions
+and legs chosen; the bodies made while opening are those made after.
+What remains in placing the structures: the check of the legs each
+structure chooses copies its type's members with their fields (a third
+of it, in the line's library code), then the rest of placing them.
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then

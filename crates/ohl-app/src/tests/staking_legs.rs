@@ -22,6 +22,11 @@ const SET: &str = "[[leg_extension]]\nname = \"+0.1\"\ndz = \"0.1 m\"\n\n\
 /// given a set of leg extensions ([`SET`]) and its towers on foundations
 /// 0.3 m high.
 fn legs_project(name: &str) -> model::Model {
+    legs_project_with(name, |_| {})
+}
+
+/// [`legs_project`] with its line changed first (`edit`).
+fn legs_project_with(name: &str, edit: impl FnOnce(&mut ohl_line::Line)) -> model::Model {
     let ex = root().join("examples/synthetic-line");
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id())),
@@ -51,6 +56,7 @@ fn legs_project(name: &str) -> model::Model {
             s.height_adjust = 0.3;
         }
     }
+    edit(&mut line);
     ohl_session::Session::open(&file)
         .unwrap()
         .import(&line, "tester")
@@ -248,4 +254,25 @@ fn properties_show_and_change_the_legs() {
     assert_eq!(r.model.stored_line().unwrap().to_json(), before);
     harness.run_steps(2);
     assert_eq!(harness.query_all_by_value("as the extension").count(), 4);
+}
+
+/// The bodies drawn, made on their thread while the project opens, are
+/// those made after it (2026-12-19): the types' bodies, with those of the
+/// structures choosing their legs one by one.
+#[test]
+fn the_bodies_made_while_opening_are_those_made_after() {
+    let model = legs_project_with("bodies-opening", |line| {
+        let t4 = line.structures.iter_mut().find(|s| s.id == "T4").unwrap();
+        t4.legs = [("C".to_owned(), "+0.2".to_owned())].into_iter().collect();
+    });
+    let types = model.types.as_ref().unwrap();
+    let wanted = model::leg_keys(&model.line);
+    assert_eq!(wanted.len(), 1);
+    let plain = model::drawn_bodies(Some(types), &model.sections_folder());
+    assert!(!plain.has_legs_of(&wanted));
+    let library = ohl_sections::SectionLibrary::load(&model.sections_folder()).unwrap();
+    let made = plain.with_legs(&types.0, &library, &wanted);
+    assert!(made.has_legs_of(&wanted));
+    assert_eq!(*model.bodies, made);
+    assert_ne!(*model.bodies, *plain);
 }

@@ -1250,9 +1250,34 @@ pub fn drawn_bodies(
     std::sync::Arc::new(ohl_structures_fe::drawn::Bodies::load(structures, &library))
 }
 
+/// The types' bodies as drawn ([`drawn_bodies`], their profiles from the
+/// section library in `sections`), with those of the structures choosing
+/// their legs one by one (`wanted`, [`leg_keys`]) as
+/// [`Model::bodies_with_legs`] makes them.
+fn bodies_made(
+    types: &(
+        ohl_structures::StructureLibrary,
+        ohl_structures::InsulatorLibrary,
+    ),
+    sections: &Path,
+    wanted: &std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey>,
+) -> std::sync::Arc<ohl_structures_fe::drawn::Bodies> {
+    let bodies = drawn_bodies(Some(types), sections);
+    if bodies.has_legs_of(wanted) {
+        return bodies;
+    }
+    let library = ohl_sections::SectionLibrary::load(sections).unwrap_or_else(|e| {
+        log::warn!("cross-section library not read for the drawn members: {e}");
+        Default::default()
+    });
+    std::sync::Arc::new(bodies.with_legs(&types.0, &library, wanted))
+}
+
 /// What the structures of `line` choosing their legs one by one are drawn
 /// with: their type, extension and legs (O30.4, decided 2026-12-13).
-fn leg_keys(line: &ohl_line::Line) -> std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> {
+pub(crate) fn leg_keys(
+    line: &ohl_line::Line,
+) -> std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey> {
     line.structures
         .iter()
         .filter(|s| !s.legs.is_empty())
@@ -4393,10 +4418,24 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         })?),
         None => None,
     };
-    let types = load_types(&sources, &line)?;
+    let types = load_types(&sources, &line)?.map(std::sync::Arc::new);
+    // The types' bodies as drawn, their profiles from the section library
+    // the structure models read ([`Model::sections_folder`]), made on a
+    // thread meanwhile (2026-12-19: 3.9 s after the rest on a country
+    // network with the masts' outlines), those of the structures choosing
+    // their legs one by one with them ([`Model::bodies_with_legs`]).
+    let bodies_job = types.clone().map(|types| {
+        let folder = library_dir
+            .as_ref()
+            .map(|w| w.join(library_folder("sections")))
+            .filter(|d| d.is_dir())
+            .unwrap_or_else(|| sections_dir(&sources));
+        let wanted = leg_keys(&line);
+        std::thread::spawn(move || bodies_made(&types, &folder, &wanted))
+    });
     // The structures merged with their types kept for the first edits.
     let resolve_cache = ohl_line::library::ResolveCache::default();
-    if let Some((structures, insulators)) = &types {
+    if let Some((structures, insulators)) = types.as_deref() {
         line = line
             .resolve_with(structures, insulators, Some(&resolve_cache))
             .map_err(|e| e.to_string())?;
@@ -4457,7 +4496,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         crate::structure_reference::check_with(
             &mut line,
             &library,
-            types.as_ref().map(|(t, _)| t),
+            types.as_deref().map(|(t, _)| t),
             &folder,
             &shown,
         );
@@ -4781,16 +4820,12 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .as_ref()
         .map(|v| v.shown_lines.clone())
         .unwrap_or_default();
-    // The types' bodies as drawn, their profiles from the section library
-    // the structure models read ([`Model::sections_folder`]).
-    let bodies = drawn_bodies(
-        types.as_ref(),
-        &library_dir
-            .as_ref()
-            .map(|w| w.join(library_folder("sections")))
-            .filter(|d| d.is_dir())
-            .unwrap_or_else(|| sections_dir(&sources)),
-    );
+    // The types' bodies as drawn (made on their thread).
+    let bodies = match bodies_job {
+        Some(job) => job.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
+        None => Default::default(),
+    };
+    let types = types.map(|t| std::sync::Arc::try_unwrap(t).unwrap_or_else(|t| (*t).clone()));
     let mut model = Model {
         plugin_columns: Vec::new(),
         check_plugins: Vec::new(),

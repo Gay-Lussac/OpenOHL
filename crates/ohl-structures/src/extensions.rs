@@ -203,10 +203,33 @@ impl StructureType {
         extension: Option<&str>,
         legs: &LegChoice,
     ) -> Result<ExtendedBody, String> {
-        let mut out = ExtendedBody {
+        let e = self.extended_borrowed(extension, legs)?;
+        Ok(ExtendedBody {
+            nodes: e.nodes,
+            members: e.members.into_iter().cloned().collect(),
+            added: e.added,
+            unsupported: e.unsupported,
+            lowered: e.lowered,
+            chosen: e.chosen,
+        })
+    }
+
+    /// [`StructureType::extended_legs`] with its members borrowed (none of
+    /// them is changed): what the stick drawing takes of it without
+    /// copying every member (2026-12-19: the copies a third of placing the
+    /// structures of a country network with the masts' outlines).
+    pub(crate) fn extended_borrowed(
+        &self,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Result<Extended<'_>, String> {
+        let mut out = Extended {
             nodes: self.nodes.clone(),
-            members: self.members.clone(),
-            ..ExtendedBody::default()
+            members: self.members.iter().collect(),
+            added: BTreeSet::new(),
+            unsupported: Vec::new(),
+            lowered: Vec::new(),
+            chosen: Vec::new(),
         };
         let e =
             match extension {
@@ -231,7 +254,7 @@ impl StructureType {
             out.added.extend(e.nodes.iter().map(|n| n.id.clone()));
             out.added.extend(e.members.iter().map(|m| m.id.clone()));
             out.nodes.extend(e.nodes.iter().cloned());
-            out.members.extend(e.members.iter().cloned());
+            out.members.extend(e.members.iter());
         }
         // The legs chosen one by one first: the extension's own legs do
         // not lower their joints again.
@@ -356,10 +379,22 @@ impl StructureType {
     }
 }
 
+/// [`ExtendedBody`] with its members borrowed from the type and its
+/// extension ([`StructureType::extended_borrowed`]).
+#[derive(Debug)]
+pub(crate) struct Extended<'a> {
+    pub(crate) nodes: Vec<TypeNode>,
+    pub(crate) members: Vec<&'a TypeMember>,
+    added: BTreeSet<String>,
+    unsupported: Vec<String>,
+    lowered: Vec<(String, String)>,
+    chosen: Vec<(String, String, String, f64)>,
+}
+
 /// Lowers joint `k` of `out` by `drop`, m, along its leg member (of the
 /// members ending at it, the one rising most steeply to a joint above), or
 /// straight down with none.
-fn lower_leg(out: &mut ExtendedBody, k: usize, drop: f64) {
+fn lower_leg(out: &mut Extended<'_>, k: usize, drop: f64) {
     let at = out.nodes[k].point.map(|v| v.si());
     let id = out.nodes[k].id.clone();
     let pos = |j: &str| {

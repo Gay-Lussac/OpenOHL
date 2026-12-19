@@ -1763,6 +1763,10 @@ pub fn to_global(position: [f64; 3], rotation_deg: f64, local: [f64; 3]) -> [f64
 /// its points in the structure's axes.
 pub type StickPart = (Option<String>, Vec<[f64; 3]>);
 
+/// A line of a stick drawing and what it is drawn for ([`StickPart`]: the
+/// member's id, if any).
+type Line<I> = (I, Vec<[f64; 3]>);
+
 /// Global → local (inverse of [`to_global`]).
 pub fn to_local(position: [f64; 3], rotation_deg: f64, global: [f64; 3]) -> [f64; 3] {
     let (s, c) = rotation_deg.to_radians().sin_cos();
@@ -2980,6 +2984,19 @@ impl StructureType {
         extension: Option<&str>,
         legs: &crate::extensions::LegChoice,
     ) -> Result<Vec<StickPart>, String> {
+        self.stick_made(extension, legs, |m| m.map(str::to_owned), |p| p)
+    }
+
+    /// [`StructureType::stick_parts_legs`] with each line's member id as
+    /// `id` gives it and each point as `at` moves it (the placed stick
+    /// drawing: no ids, each point placed as it is made, 2026-12-19).
+    fn stick_made<I>(
+        &self,
+        extension: Option<&str>,
+        legs: &crate::extensions::LegChoice,
+        id: impl Fn(Option<&str>) -> I,
+        at: impl Fn([f64; 3]) -> [f64; 3],
+    ) -> Result<Vec<Line<I>>, String> {
         let dz = self.lift(extension)?;
         if !self.body.is_empty() || !self.members.is_empty() {
             let foot = self.foot_level();
@@ -2987,19 +3004,24 @@ impl StructureType {
                 .and_then(|n| self.extension(n))
                 .filter(|e| e.changes_model());
             let whole = with.is_some_and(|e| e.has_body());
+            // (Its members borrowed, not copied: 2026-12-19.)
+            let no_legs = crate::extensions::LegChoice::new();
             let extended = if legs.is_empty() {
-                with.and_then(|e| self.extended(Some(&e.name)).ok())
-                    .unwrap_or_else(|| self.extended(None).expect("no extension"))
+                with.and_then(|e| self.extended_borrowed(Some(&e.name), &no_legs).ok())
+                    .unwrap_or_else(|| {
+                        self.extended_borrowed(None, &no_legs)
+                            .expect("no extension")
+                    })
             } else {
-                self.extended_legs(with.map(|e| e.name.as_str()), legs)?
+                self.extended_borrowed(with.map(|e| e.name.as_str()), legs)?
             };
             let up = |p: &[Length; 3]| {
                 let z = p[2].si();
-                [
+                at([
                     p[0].si(),
                     p[1].si(),
                     if z > foot || whole { z + dz } else { z - foot },
-                ]
+                ])
             };
             // The nodes by id, the first of an id (2026-12-18: searched
             // for each end of each member, a quarter of opening a country
@@ -3015,14 +3037,14 @@ impl StructureType {
                 .iter()
                 .filter_map(|m| {
                     Some((
-                        Some(m.id.clone()),
+                        id(Some(&m.id)),
                         vec![joint(&m.nodes[0])?, joint(&m.nodes[1])?],
                     ))
                 })
                 .chain(
                     self.body
                         .iter()
-                        .map(|o| (None, o.points.iter().map(up).collect())),
+                        .map(|o| (id(None), o.points.iter().map(up).collect())),
                 )
                 .collect());
         }
@@ -3035,11 +3057,13 @@ impl StructureType {
             .collect();
         let highest = points.iter().map(|p| p[2]).fold(0.0, f64::max);
         let top = self.height.map_or(highest, |h| (h.si() + dz).max(highest));
-        let mut lines = vec![(None, vec![[0.0, 0.0, 0.0], [0.0, 0.0, top]])];
+        let mut lines = vec![(id(None), vec![at([0.0, 0.0, 0.0]), at([0.0, 0.0, top])])];
+        // (An arm given twice drawn once, found in the type's axes.)
+        let mut arms: Vec<[f64; 3]> = Vec::new();
         for p in points {
-            let arm = (None, vec![[0.0, 0.0, p[2]], p]);
-            if p[0].hypot(p[1]) > 1e-9 && !lines.contains(&arm) {
-                lines.push(arm);
+            if p[0].hypot(p[1]) > 1e-9 && !arms.contains(&p) {
+                arms.push(p);
+                lines.push((id(None), vec![at([0.0, 0.0, p[2]]), at(p)]));
             }
         }
         Ok(lines)
@@ -3069,15 +3093,17 @@ impl StructureType {
         extension: Option<&str>,
         legs: &crate::extensions::LegChoice,
     ) -> Result<Vec<Vec<[f64; 3]>>, String> {
+        // Placed as made, without the members' ids (2026-12-19: half of
+        // placing the structures of a country network).
         Ok(self
-            .stick_parts_legs(extension, legs)?
+            .stick_made(
+                extension,
+                legs,
+                |_| (),
+                |p| to_global(position, rotation_deg, p),
+            )?
             .into_iter()
-            .map(|(_, l)| l)
-            .map(|l| {
-                l.into_iter()
-                    .map(|p| to_global(position, rotation_deg, p))
-                    .collect()
-            })
+            .map(|((), l)| l)
             .collect())
     }
 }
