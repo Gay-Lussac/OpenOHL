@@ -1843,6 +1843,16 @@ pub struct ModelKept {
         crate::kept::Same<ohl_structures_fe::drawn::Bodies>,
         std::sync::Arc<std::sync::Mutex<crate::scene::BodyReach>>,
     >,
+    /// The alignments draped on the ground drawn, by the line's version
+    /// and the ground drawn ([`crate::scene::Draped`]).
+    pub alignments_draped: crate::kept::Kept<(u64, usize), std::sync::Arc<crate::scene::Draped>>,
+    /// The rigid links drawn, by the line's version and the libraries'
+    /// revision ([`crate::link_tool::drawn_links`]).
+    pub rigid_links: crate::kept::Kept<(u64, u64), std::sync::Arc<[crate::link_tool::DrawnLink]>>,
+    /// The line's systems and circuits as the profile draws them, by the
+    /// line's version ([`crate::profile`]; 2026-12-19: worked out from the
+    /// whole line for every drawing of a route).
+    pub profile_electrical: crate::kept::Kept<u64, std::sync::Arc<ohl_drawing::Electrical>>,
     /// Where the strings are drawn, by weather case
     /// ([`crate::selection::string_pieces`]).
     pub string_pieces: crate::selection::KeptPieces,

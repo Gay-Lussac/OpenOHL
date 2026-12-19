@@ -96,7 +96,7 @@ pub use layout::{
 pub use side_lines::{ProfileLines, SideLine};
 pub use table::{profile_csv, profile_xml};
 pub use template::{Revision, SheetFields, SheetTemplate};
-pub use whole::Whole;
+pub use whole::{Electrical, Whole};
 
 use std::sync::Arc;
 
@@ -1669,11 +1669,14 @@ impl RouteDrawing {
     /// Gives each structure the members `of` it returns (polylines in
     /// project coordinates, as the structure is placed; none: a type at
     /// level 1, drawn with its symbol), along the route.
-    pub fn set_members(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>>) {
+    pub fn set_members(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>> + Sync) {
         let centre = along::Centre::of(&self.centreline);
-        for m in &mut self.structures {
-            let lines = of(&m.id).unwrap_or_default();
-            (m.members, m.members_xy) = along(&centre, &lines);
+        // Side by side.
+        let made = par_map(&self.structures, |m| {
+            along(&centre, &of(&m.id).unwrap_or_default())
+        });
+        for (m, (members, xy)) in self.structures.iter_mut().zip(made) {
+            (m.members, m.members_xy) = (members, xy);
         }
     }
 
@@ -1683,13 +1686,61 @@ impl RouteDrawing {
     /// level 2 or 3), along the route. Drawn on the members' layer instead
     /// of the symbol: the silhouette by height in the profile, the outline
     /// at the ground line and at the top in the plan.
-    pub fn set_poles(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>>) {
+    pub fn set_poles(&mut self, of: impl Fn(&str) -> Option<Vec<Vec<Point>>> + Sync) {
         let centre = along::Centre::of(&self.centreline);
-        for m in &mut self.structures {
-            let rings = of(&m.id).unwrap_or_default();
-            (m.pole, m.pole_xy) = along(&centre, &rings);
+        // Side by side.
+        let made = par_map(&self.structures, |m| {
+            along(&centre, &of(&m.id).unwrap_or_default())
+        });
+        for (m, (pole, xy)) in self.structures.iter_mut().zip(made) {
+            (m.pole, m.pole_xy) = (pole, xy);
         }
     }
+}
+
+/// A centreline to project many points on: the answers of
+/// [`ohl_line::route::project`], bit for bit, without going through every
+/// piece of it for each point.
+#[derive(Debug)]
+pub struct Projector(along::Centre);
+
+impl Projector {
+    /// Of the centreline `polyline`.
+    pub fn of(polyline: &[Point]) -> Self {
+        Self(along::Centre::of(polyline))
+    }
+
+    /// [`ohl_line::route::project`] of `p`: (station, signed offset).
+    pub fn project(&self, p: Point) -> (f64, f64) {
+        self.0.project(p)
+    }
+}
+
+/// `f` of each of `items`, in their order: on the cores side by side
+/// when there are many (2026-12-19: the points of a route's structures
+/// projected on its centreline, a third of its drawing on a country
+/// network). Each answer is the one `f` gives alone.
+pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    /// Fewer items than this: one after another.
+    const FEW: usize = 32;
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    if items.len() < FEW || threads < 2 {
+        return items.iter().map(f).collect();
+    }
+    let per = items
+        .len()
+        .div_ceil(threads.min(items.len() / (FEW / 2)).max(1));
+    let f = &f;
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = items
+            .chunks(per)
+            .map(|part| scope.spawn(move || part.iter().map(f).collect::<Vec<R>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|p| p.join().expect("a part of the items"))
+            .collect()
+    })
 }
 
 /// Polylines in project coordinates along route `centre`: (station,

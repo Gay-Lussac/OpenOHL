@@ -320,18 +320,83 @@ pub fn set_drawn_members(
     line: &ohl_line::Line,
     bodies: &ohl_structures_fe::drawn::Bodies,
 ) {
+    // The structures looked up here (the line's lookups are this
+    // thread's), their members placed and projected side by side.
+    let by_id: std::collections::HashMap<String, &ohl_line::Structure> = d
+        .structures
+        .iter()
+        .filter_map(|m| Some((m.id.clone(), line.structure(&m.id)?)))
+        .collect();
     d.set_members(|id| {
-        let st = line.structure(id)?;
+        let st = *by_id.get(id)?;
         drawn_body(bodies, st)
             .map(|b| b.placed_lines(type_origin(st), st.orientation_deg))
             .filter(|l| !l.is_empty())
     });
     d.set_poles(|id| {
-        let st = line.structure(id)?;
+        let st = *by_id.get(id)?;
         drawn_body(bodies, st)
             .map(|b| b.placed_pole_rings(type_origin(st), st.orientation_deg))
             .filter(|r| !r.is_empty())
     });
+}
+
+/// The alignments draped on the ground drawn, and every alignment point
+/// (those on no alignment too) on it: kept by the line's version and the
+/// ground drawn (2026-12-19: 70 ms at every change of the line's views on
+/// a country network, the ground's height asked every 5 m of 154
+/// routes).
+pub type Draped = (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>);
+
+fn alignments_draped(model: &Model) -> std::sync::Arc<Draped> {
+    model
+        .kept
+        .alignments_draped
+        .get((model.line_version, model.ground_drawn_key()), || {
+            std::sync::Arc::new(alignments_draped_made(model))
+        })
+}
+
+/// [`alignments_draped`] made.
+pub(crate) fn alignments_draped_made(model: &Model) -> Draped {
+    let line = &model.line;
+    // (On the ground drawn: no piece is made for it.)
+    let ground = model.ground_drawn();
+    let mut runs = Vec::new();
+    for r in model.alignment_views().iter() {
+        // Draped on the ground, sampled every 5 m (a straight line
+        // where there is none).
+        let c = r.centreline(line);
+        let mut pts: Vec<[f64; 3]> = Vec::new();
+        if ground.is_none() {
+            pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
+            runs.push(pts);
+            continue;
+        }
+        for w in c.windows(2) {
+            let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+            let n = ((len / 5.0).ceil() as usize).max(1);
+            for i in 0..=n {
+                let t = i as f64 / n as f64;
+                let (x, y) = (
+                    w[0][0] + (w[1][0] - w[0][0]) * t,
+                    w[0][1] + (w[1][1] - w[0][1]) * t,
+                );
+                let z = ground
+                    .as_ref()
+                    .and_then(|g| g.height(x, y))
+                    .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
+                pts.push([x, y, z + 0.3]);
+            }
+        }
+        runs.push(pts);
+    }
+    let points = line
+        .alignment_points
+        .iter()
+        .map(|p| crate::selection::draped_on(ground.as_deref(), p.position))
+        .collect();
+    (runs, points)
 }
 
 /// The pole of a structure at level 2 or 3 as placed: its outer outline
@@ -2557,49 +2622,18 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
             }
         }
         Layer::Alignment => {
-            // (On the ground drawn: no piece is made for it.)
-            let ground = model.ground_drawn();
-            for r in model.alignment_views().iter() {
-                // Draped on the ground, sampled every 5 m (a straight line
-                // where there is none).
-                let c = r.centreline(line);
-                let mut pts: Vec<[f64; 3]> = Vec::new();
-                if ground.is_none() {
-                    pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
-                    s.polyline(&pts, [90, 200, 220, 200], 1.5);
-                    continue;
-                }
-                for w in c.windows(2) {
-                    let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
-                    let n = ((len / 5.0).ceil() as usize).max(1);
-                    for i in 0..=n {
-                        let t = i as f64 / n as f64;
-                        let (x, y) = (
-                            w[0][0] + (w[1][0] - w[0][0]) * t,
-                            w[0][1] + (w[1][1] - w[0][1]) * t,
-                        );
-                        let z = ground
-                            .as_ref()
-                            .and_then(|g| g.height(x, y))
-                            .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
-                        pts.push([x, y, z + 0.3]);
-                    }
-                }
-                s.polyline(&pts, [90, 200, 220, 200], 1.5);
+            let (runs, points) = &*alignments_draped(model);
+            for pts in runs {
+                s.polyline(pts, [90, 200, 220, 200], 1.5);
             }
-            // Every alignment point (those on no alignment too).
-            for p in &line.alignment_points {
-                s.point(
-                    crate::selection::draped_on(ground.as_deref(), p.position),
-                    [90, 200, 220, 255],
-                    8.0,
-                );
+            for p in points {
+                s.point(*p, [90, 200, 220, 255], 8.0);
             }
         }
         // The rigid links: solid rods from the joints to the points.
         Layer::RigidLinks => {
-            for (_, _, a, b) in crate::link_tool::drawn_links(model) {
-                s.polyline(&[a, b], crate::link_tool::RIGID, 4.0);
+            for (_, _, a, b) in crate::link_tool::drawn_links(model).iter() {
+                s.polyline(&[*a, *b], crate::link_tool::RIGID, 4.0);
             }
         }
         // Full detail (the chunks draw these by level: crate::chunks).
@@ -2802,11 +2836,11 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                     Selection::Point { structure, label } => {
                         // Its rigid link (an attachment point at an offset).
                         for (_, _, a, b) in crate::link_tool::drawn_links(model)
-                            .into_iter()
+                            .iter()
                             .filter(|l| &l.0 == structure && &l.1 == label)
                         {
-                            s.polyline(&[a, b], hi, 5.0);
-                            s.point(a, hi, 9.0);
+                            s.polyline(&[*a, *b], hi, 5.0);
+                            s.point(*a, hi, 9.0);
                         }
                         // A wire point: where it hangs in every case drawn.
                         let strong = model.selection_case.unwrap_or(case);

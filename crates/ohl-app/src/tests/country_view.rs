@@ -396,3 +396,27 @@ fn the_bodies_reach_kept_is_the_reach_made_anew() {
     let after = m.kept.body_reach.peek().expect("kept");
     assert!(!std::sync::Arc::ptr_eq(&before, &after));
 }
+
+/// The alignments draped on the ground kept are those draped anew, kept
+/// while the line and the ground drawn are the same, made again after a
+/// change of the line (2026-12-19).
+#[test]
+fn the_alignments_draped_kept_are_those_draped_anew() {
+    let mut m = country("country-draped", 120);
+    let s = crate::scene::layer(&m, Layer::Alignment, 0, &selection::Selection::None);
+    let kept = m.kept.alignments_draped.peek().expect("kept");
+    assert!(!kept.0.is_empty() && s.counts().0 > 0);
+    assert_eq!(*kept, crate::scene::alignments_draped_made(&m));
+    crate::scene::layer(&m, Layer::Alignment, 0, &selection::Selection::None);
+    assert!(std::sync::Arc::ptr_eq(
+        &kept,
+        &m.kept.alignments_draped.peek().unwrap()
+    ));
+    let id = m.line.structures[3].id.clone();
+    let at = m.line.structures[3].position;
+    m.preview_move(0, &id, [at[0] + 25.0, at[1], at[2]]);
+    crate::scene::layer(&m, Layer::Alignment, 0, &selection::Selection::None);
+    let again = m.kept.alignments_draped.peek().unwrap();
+    assert!(!std::sync::Arc::ptr_eq(&kept, &again));
+    assert_eq!(*again, crate::scene::alignments_draped_made(&m));
+}

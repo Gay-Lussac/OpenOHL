@@ -1912,3 +1912,15 @@ fn stations_format() {
     assert_eq!(format_station(1250.58), "1+250.6");
     assert_eq!(nice_step(1300.0, 13.0), 100.0);
 }
+
+/// Items worked side by side come out as one after another, in their
+/// order, at every count around the parts' sizes (2026-12-19).
+#[test]
+fn items_worked_side_by_side_are_those_worked_one_after_another() {
+    for n in [0, 1, 15, 31, 32, 33, 64, 257, 1_000, 12_345] {
+        let items: Vec<u64> = (0..n).map(|k| k * 7_919 % 1_013).collect();
+        let f = |v: &u64| (*v as f64).sqrt().to_bits() ^ v;
+        let one: Vec<u64> = items.iter().map(f).collect();
+        assert_eq!(crate::par_map(&items, f), one, "{n} items");
+    }
+}

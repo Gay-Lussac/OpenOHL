@@ -1100,8 +1100,15 @@ fn pieces(model: &Model, case: usize, snaps: &Snaps) -> Vec<Piece> {
     // A rigid link: its attachment point (drawn once per structure, not
     // per weather case).
     if snaps.on(Snap::RigidLink) {
-        for (structure, label, a, b) in crate::link_tool::drawn_links(model) {
-            out.push(Piece::Seg((Selection::Point { structure, label }, a, b)));
+        for (structure, label, a, b) in crate::link_tool::drawn_links(model).iter() {
+            out.push(Piece::Seg((
+                Selection::Point {
+                    structure: structure.clone(),
+                    label: label.clone(),
+                },
+                *a,
+                *b,
+            )));
         }
     }
     drop(t);

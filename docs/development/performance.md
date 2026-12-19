@@ -4864,6 +4864,49 @@ The tick's slowest frame is now the one the routes are applied in: the
 profile made and painted again (500–700 ms) and the 3D layers that are
 not chunked made again whole (about 320 ms).
 
+### The profile and the 3D layers when routes are applied, on a country (2026-12-19)
+
+The same network and benchmark as above (another route worked on in place
+of the first), load 4 to 12 on 10 cores; the frame the routes are applied
+in, ms, first opening / again, two runs each:
+
+| | Before | After |
+|---|---|---|
+| The slowest frame of the change | 1 157 / 954, 1 119 / 960 | 659 / 620, 364 / 698 |
+| The profile made and painted again | 498–702 | 193–200 |
+| of which the route's drawing (`profile: drawn of the line`) | 220–430 | 96–102 |
+| of which the corridor's points painted | 146–152 | 31–42 |
+| of which the spans not calculated along it | 44 | 13 |
+| of which the corridor's points sorted by station | 54–58 | 23–25 |
+| The 3D layers drawn whole made again | about 330 | about 40 |
+| of which the rigid links | 230–239 | below 10 (kept) |
+| of which the alignments draped on the ground | 69–70 | 18 (kept; made again when the ground drawn changes) |
+
+What was worked out again for each change: the potentials and circuits of
+every section of the network for the profile's styles (now kept by the
+line's version); each structure's members placed and projected on the
+route's centreline one after another (now side by side on every core, the
+structures looked up first); the spans not calculated along the route
+projected on every piece of its centreline (now as the profile's other
+projections, which leave out the pieces far from the point: the same
+stations to the last bit); the corridor's LiDAR points sorted on one core
+and painted one after another (now sorted in parts on every core and
+merged, of those equal the first first; and each part's first point on
+each pixel found on every core, then the first of all of them on each:
+the same dots); the rigid links of every structure, each placing all its
+type's joints (now kept by the line's version and the libraries'
+revision); the 154 alignments draped on the ground, its height asked every
+5 m (now kept by the line's version and the ground drawn). Tests: each kept
+or parallel result compared with the one made as before.
+
+The slowest frame of a change of the routes is now the one that marks the
+routes (the 3D view's chunks planned again, 200–550 ms, of which the wires'
+items 50–170 ms and, when it falls there, the structures' index made the
+first time, 240–260 ms for the 8 851 bodies drawn; the part worked on made,
+130 ms) or the one that applies them (the profile, 200 ms, and the 3D
+layers' index of the wires, 75 ms). The load of the machine moves these
+by ±150 ms from run to run.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

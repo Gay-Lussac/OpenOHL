@@ -1465,7 +1465,7 @@ fn country_opening_benchmark() {
             phases
                 .iter()
                 .filter(|p| p.1.as_millis() >= 10)
-                .take(16)
+                .take(30)
                 .map(|(n, d, _)| format!("{n} {:.0}", d.as_secs_f64() * 1e3))
                 .collect::<Vec<_>>()
                 .join(", ")

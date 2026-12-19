@@ -626,9 +626,25 @@ pub fn unlink_command(model: &Model, id: &str, label: &str) -> Result<(String, C
     ))
 }
 
-/// The rigid links of every typed structure of the line: (structure,
-/// label, from the joint, to the point).
-pub fn drawn_links(model: &Model) -> Vec<(String, String, [f64; 3], [f64; 3])> {
+/// A rigid link drawn: (structure, label, from the joint, to the point).
+pub type DrawnLink = (String, String, [f64; 3], [f64; 3]);
+
+/// The rigid links of every typed structure of the line
+/// ([`DrawnLink`]): kept by the line's version and the libraries'
+/// revision (2026-12-19: each structure with a link placed all its
+/// type's joints, 230 ms at every change on a country network with the
+/// masts' outlines).
+pub fn drawn_links(model: &Model) -> std::sync::Arc<[DrawnLink]> {
+    model
+        .kept
+        .rigid_links
+        .get((model.line_version, model.revisions.libraries), || {
+            links_made(model).into()
+        })
+}
+
+/// [`drawn_links`] made.
+pub(crate) fn links_made(model: &Model) -> Vec<DrawnLink> {
     let Some((types, _)) = &model.types else {
         return Vec::new();
     };

@@ -138,8 +138,7 @@ struct Jumped<'a> {
 #[derive(Debug)]
 pub struct Whole<'a> {
     line: &'a Line,
-    potentials: BTreeMap<String, Option<ohl_line::electrical::Potential>>,
-    circuits: Vec<CircuitInfo>,
+    electrical: Arc<Electrical>,
     span: Vec<Span<'a>>,
     jumper: Vec<Jumped<'a>>,
     /// The spans ending at each structure.
@@ -151,6 +150,28 @@ pub struct Whole<'a> {
     jumpers: Cells,
 }
 
+/// What the drawings take of a line's systems and circuits: the potential
+/// of each section and the circuits. Worked out from the whole line (a
+/// fifth of a route's drawing on a country network): kept by a caller
+/// while the line is the same ([`Whole::with`]).
+#[derive(Debug, Default)]
+pub struct Electrical {
+    potentials: BTreeMap<String, Option<ohl_line::electrical::Potential>>,
+    circuits: Vec<CircuitInfo>,
+}
+
+impl Electrical {
+    /// Those of `line`.
+    pub fn of(line: &Line) -> Self {
+        ohl_line::lookups::indexed(line, None, || Self {
+            // (Voltages are for the styles only: a line whose systems do
+            // not read is drawn without them.)
+            potentials: line.potentials().unwrap_or_default(),
+            circuits: circuits(line),
+        })
+    }
+}
+
 impl<'a> Whole<'a> {
     /// `line` with its solved `shapes` and `jumpers`.
     pub fn of(
@@ -158,20 +179,31 @@ impl<'a> Whole<'a> {
         shapes: impl IntoIterator<Item = &'a SectionShape>,
         jumpers: &'a [JumperShape],
     ) -> Self {
-        ohl_line::lookups::indexed(line, None, || Self::made(line, shapes, jumpers))
+        ohl_line::lookups::indexed(line, None, || {
+            Self::with(line, shapes, jumpers, Arc::new(Electrical::of(line)))
+        })
+    }
+
+    /// [`Whole::of`] with the line's [`Electrical`] (`electrical`: those of
+    /// `line`, kept).
+    pub fn with(
+        line: &'a Line,
+        shapes: impl IntoIterator<Item = &'a SectionShape>,
+        jumpers: &'a [JumperShape],
+        electrical: Arc<Electrical>,
+    ) -> Self {
+        ohl_line::lookups::indexed(line, None, || Self::made(line, shapes, jumpers, electrical))
     }
 
     fn made(
         line: &'a Line,
         shapes: impl IntoIterator<Item = &'a SectionShape>,
         jumpers: &'a [JumperShape],
+        electrical: Arc<Electrical>,
     ) -> Self {
         let mut out = Self {
             line,
-            // (Voltages are for the styles only: a line whose systems do
-            // not read is drawn without them.)
-            potentials: line.potentials().unwrap_or_default(),
-            circuits: circuits(line),
+            electrical,
             span: Vec::new(),
             jumper: Vec::new(),
             spans_at: HashMap::new(),
@@ -253,12 +285,15 @@ impl<'a> Whole<'a> {
         // Where something within the line width can be: around each piece of
         // the centreline (a little wider than `within` takes).
         let reach = 1.02 * width.max(0.0) + 1.0;
-        let mut structures: Vec<Mark> = route
+        // (Looked up on this thread, projected side by side.)
+        let own_structures: Vec<(&ohl_line::Structure, bool)> = route
             .structures
             .iter()
             .filter_map(|id| line.structure(id))
-            .map(|s| mark_of(s, &on_centre, route.is_away(&s.id)))
+            .map(|s| (s, route.is_away(&s.id)))
             .collect();
+        let mut structures: Vec<Mark> =
+            crate::par_map(&own_structures, |(s, away)| mark_of(s, &on_centre, *away));
         // The line's other structures within the line width: drawn too.
         let own: HashSet<&str> = route.structures.iter().map(String::as_str).collect();
         structures.extend(
@@ -298,7 +333,7 @@ impl<'a> Whole<'a> {
             if consecutive(a, b) || span.points.iter().any(within) {
                 wires.push(trace_of(
                     Some(section),
-                    &self.potentials,
+                    &self.electrical.potentials,
                     format!(
                         "{} span {k} ({} {})",
                         section.id, section.circuit_name, section.phase_label
@@ -326,7 +361,7 @@ impl<'a> Whole<'a> {
                 });
                 wires.push(trace_of(
                     section,
-                    &self.potentials,
+                    &self.electrical.potentials,
                     format!("jumper {}", j.jumper),
                     color,
                     &j.points,
@@ -393,7 +428,7 @@ impl<'a> Whole<'a> {
             ground,
             sides,
             wires,
-            circuits: self.circuits.clone(),
+            circuits: self.electrical.circuits.clone(),
             isoclearance: Vec::new(),
             markers,
             versions: Vec::new(),
@@ -502,5 +537,22 @@ mod tests {
         }
         // (The cases differ: none drawn, some, every wire.)
         assert!(drawn.contains(&0) && drawn.iter().max() > drawn.iter().min());
+    }
+
+    /// The line's systems and circuits kept and given give the drawing
+    /// worked out with them anew (2026-12-19).
+    #[test]
+    fn the_systems_and_circuits_kept_draw_the_same() {
+        let (line, shapes, jumpers, terrain) = crate::tests::solved();
+        let kept = Arc::new(Electrical::of(&line));
+        let anew = Whole::of(&line, &shapes, &jumpers);
+        let with = Whole::with(&line, &shapes, &jumpers, kept);
+        assert!(!with.electrical.circuits.is_empty());
+        for r in &line.alignment_views() {
+            let options = Options::default();
+            let a = anew.build(r, Some(&terrain), &[], &options).unwrap();
+            let b = with.build(r, Some(&terrain), &[], &options).unwrap();
+            assert_eq!(a, b, "{}", r.id);
+        }
     }
 }

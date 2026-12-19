@@ -651,6 +651,65 @@ fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sy
     })
 }
 
+/// `items` sorted as `sort_by(cmp)` sorts them (stable: of those equal,
+/// the first first), parts sorted on every core and merged (2026-12-19:
+/// the LiDAR points of a corridor, 50 ms on one).
+fn stable_sort_on_every_core<T: Send + Clone>(
+    items: &mut Vec<T>,
+    cmp: impl Fn(&T, &T) -> std::cmp::Ordering + Sync,
+) {
+    /// Fewer than this: sorted on one core.
+    const FEW: usize = 50_000;
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    if items.len() < FEW || threads < 2 {
+        items.sort_by(cmp);
+        return;
+    }
+    let per = items.len().div_ceil(threads);
+    let cmp = &cmp;
+    std::thread::scope(|s| {
+        for part in items.chunks_mut(per) {
+            s.spawn(move || part.sort_by(cmp));
+        }
+    });
+    // The sorted parts merged pairwise, the earlier part's first when
+    // equal (as the sort of the whole keeps them).
+    let mut runs: Vec<std::ops::Range<usize>> = (0..items.len())
+        .step_by(per)
+        .map(|a| a..(a + per).min(items.len()))
+        .collect();
+    let mut from = std::mem::take(items);
+    while runs.len() > 1 {
+        let mut to = Vec::with_capacity(from.len());
+        let mut merged = Vec::with_capacity(runs.len().div_ceil(2));
+        for pair in runs.chunks(2) {
+            let start = to.len();
+            match pair {
+                [a, b] => {
+                    let (mut i, mut j) = (a.start, b.start);
+                    while i < a.end && j < b.end {
+                        if cmp(&from[j], &from[i]) == std::cmp::Ordering::Less {
+                            to.push(from[j].clone());
+                            j += 1;
+                        } else {
+                            to.push(from[i].clone());
+                            i += 1;
+                        }
+                    }
+                    to.extend_from_slice(&from[i..a.end]);
+                    to.extend_from_slice(&from[j..b.end]);
+                }
+                [a] => to.extend_from_slice(&from[a.clone()]),
+                _ => unreachable!("pairs"),
+            }
+            merged.push(start..to.len());
+        }
+        from = to;
+        runs = merged;
+    }
+    *items = from;
+}
+
 /// The LiDAR points of `points` (in mm from `origin`) within the corridor,
 /// thinned to [`MAX_SURVEY`], as (station, offset), class, point.
 fn lidar_within(
@@ -1212,18 +1271,32 @@ impl ProfileView {
                     Ok(made)
                 }
                 None => ohl_line::lookups::indexed(&model.line, None, || {
-                    let whole = ohl_drawing::Whole::of(
-                        &model.line,
-                        shapes,
-                        solved.map_or(&[][..], |s| &s.jumpers),
-                    );
+                    // The line's systems and circuits: kept while the line
+                    // is the same.
+                    let electrical = model.kept.profile_electrical.get(model.line_version, || {
+                        let _s = crate::perf::span("profile: systems and circuits");
+                        std::sync::Arc::new(ohl_drawing::Electrical::of(&model.line))
+                    });
+                    let whole = {
+                        let _s = crate::perf::span("profile: the line looked up");
+                        ohl_drawing::Whole::with(
+                            &model.line,
+                            shapes,
+                            solved.map_or(&[][..], |s| &s.jumpers),
+                            electrical,
+                        )
+                    };
                     wanted
                         .into_iter()
                         .map(|k| {
                             // (Without the ground: `take_ground`.)
-                            let mut d = whole
-                                .build(&routes[k], None, &[], &options)
-                                .map_err(|e| (k, e))?;
+                            let mut d = {
+                                let _s = crate::perf::span("profile: route drawn");
+                                whole
+                                    .build(&routes[k], None, &[], &options)
+                                    .map_err(|e| (k, e))?
+                            };
+                            let _s = crate::perf::span("profile: members along");
                             crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
                             Ok((k, d))
                         })
@@ -1288,6 +1361,7 @@ impl ProfileView {
                 let mut b = match kept {
                     Some((.., b)) => b.clone(),
                     None => {
+                        let _s = crate::perf::span("profile: corridor found");
                         let within = placed.as_ref().map(|p| &p.within[..]);
                         let b = corridor(model, points, within, &d.centreline, d.length, depth);
                         // One per route.
@@ -1298,7 +1372,10 @@ impl ProfileView {
                 };
                 // What the drawings show along the line: a
                 // connection beside it only within the width.
-                b.drawing = d.shown(depth);
+                b.drawing = {
+                    let _s = crate::perf::span("profile: shown of the drawing");
+                    d.shown(depth)
+                };
                 parts.push((format!("alignment {}", routes[k].id), b));
             }
             self.points_note = if !missing.is_empty() {
@@ -1339,12 +1416,17 @@ impl ProfileView {
                     self.placed_threads.1 |= self.points_note.as_deref() == Some(POINTS_READ);
                 }
             }
+            let joining = crate::perf::span("profile: joined");
             let mut built = joined(parts)?;
             // By station: those of the view found by bisection.
-            built.lidar.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+            stable_sort_on_every_core(&mut built.lidar, |a, b| a.0[0].total_cmp(&b.0[0]));
             built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
             built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
-            self.not_calculated = not_calculated_along(model, case, &built.drawing);
+            drop(joining);
+            self.not_calculated = {
+                let _s = crate::perf::span("profile: not calculated along");
+                not_calculated_along(model, case, &built.drawing)
+            };
             self.drawing = Some((key, built));
             self.drawing_serial += 1;
             self.took = started.elapsed();
@@ -1757,15 +1839,20 @@ impl ProfileView {
             let to = lidar.partition_point(|p| p.0[0] <= s1);
             let mut dotted = PixelSet::new(rect);
             self.lidar_dots.clear();
-            for (p, c, at) in &lidar[from..to.max(from)] {
-                if model.hidden_classes.contains(c) {
-                    continue;
+            // Each part's first point on each pixel found on every core,
+            // then the first of all of them on each (the same dots as
+            // going through them all one after another).
+            let (off_classes, scheme) = (&model.hidden_classes, &model.scheme);
+            let firsts = first_on_each_pixel(&lidar[from..to.max(from)], rect, |(p, c, _)| {
+                if off_classes.contains(c) {
+                    return None;
                 }
-                let Some(col) = crate::scene::class_color(&model.scheme, *c) else {
-                    continue;
-                };
-                let q = to_screen(p[0], p[1]);
+                crate::scene::class_color(scheme, *c)?;
+                Some(to_screen(p[0], p[1]))
+            });
+            for (q, (_, c, at)) in firsts {
                 if dotted.insert(q) {
+                    let col = crate::scene::class_color(&model.scheme, *c).expect("coloured above");
                     dot(q, 1.0, egui::Color32::from_rgb(col[0], col[1], col[2]));
                     self.lidar_dots.push((q, (*at, *c)));
                 }
@@ -2660,6 +2747,8 @@ fn not_calculated_along(
         .map(|s| (s.id.as_str(), s))
         .collect();
     let mut out = Vec::new();
+    // (The same stations as `ohl_line::route::project`, found faster.)
+    let centre = ohl_drawing::Projector::of(&d.centreline);
     for drawn in shown.iter() {
         let Some(sec) = sections.get(drawn.section.as_str()) else {
             continue;
@@ -2669,7 +2758,7 @@ fn not_calculated_along(
                 out.push(
                     points
                         .iter()
-                        .map(|p| [ohl_line::route::project(&d.centreline, *p).0, p[2]])
+                        .map(|p| [centre.project(*p).0, p[2]])
                         .collect(),
                 );
             }
@@ -2873,6 +2962,47 @@ impl LabelRoom {
         self.0
             .insert(((q.x / 60.0).floor() as i32, (q.y / 14.0).floor() as i32))
     }
+}
+
+/// The items of `items` that `at` puts first on a pixel of `rect` (none:
+/// not drawn), in their order, with where: each part's found on every core
+/// (2026-12-19: the LiDAR points of a corridor painted, 150 ms on one).
+/// Some are on a pixel an earlier part has: whoever dots them marks the
+/// pixels again in order ([`PixelSet`]), and so dots what going through
+/// all of them on one core does.
+fn first_on_each_pixel<'a, T: Sync>(
+    items: &'a [T],
+    rect: egui::Rect,
+    at: impl Fn(&T) -> Option<egui::Pos2> + Sync,
+) -> Vec<(egui::Pos2, &'a T)> {
+    /// Fewer than this: on one core.
+    const FEW: usize = 20_000;
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let part = |items: &'a [T]| {
+        let mut dotted = PixelSet::new(rect);
+        items
+            .iter()
+            .filter_map(|x| {
+                let q = at(x)?;
+                dotted.insert(q).then_some((q, x))
+            })
+            .collect::<Vec<_>>()
+    };
+    if items.len() < FEW || threads < 2 {
+        return part(items);
+    }
+    let per = items.len().div_ceil(threads);
+    let part = &part;
+    std::thread::scope(|s| {
+        let parts: Vec<_> = items
+            .chunks(per)
+            .map(|items| s.spawn(move || part(items)))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|p| p.join().expect("a part of the points"))
+            .collect()
+    })
 }
 
 pub(crate) struct PixelSet {
@@ -3311,5 +3441,65 @@ mod tests {
         // The order of those kept is the order before.
         let order: Vec<_> = all.iter().filter(|n| kept.contains(n)).cloned().collect();
         assert_eq!(kept, order);
+    }
+
+    /// Sorted in parts on every core and merged: as sorted on one, of
+    /// those equal the first first, at every count around the parts'
+    /// sizes (2026-12-19).
+    #[test]
+    fn sorted_on_every_core_as_on_one() {
+        for n in [0, 1, 49_999, 50_000, 50_001, 123_457, 400_000] {
+            // Few keys: many equal, told apart by where they were.
+            let items: Vec<(f64, usize)> = (0..n)
+                .map(|k| (((k * 7_919) % 1_009) as f64 * 0.5 - 100.0, k))
+                .collect();
+            let mut one = items.clone();
+            one.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut every = items;
+            super::stable_sort_on_every_core(&mut every, |a, b| a.0.total_cmp(&b.0));
+            assert_eq!(every, one, "{n} items");
+        }
+    }
+
+    /// The points dotted with each part's first on each pixel found on
+    /// every core are those dotted going through them all on one: the
+    /// same points, pixels and order, some off the view and some left
+    /// out (2026-12-19).
+    #[test]
+    fn the_first_on_each_pixel_found_on_every_core_as_on_one() {
+        let rect = eframe::egui::Rect::from_min_size(
+            eframe::egui::pos2(10.0, 20.0),
+            eframe::egui::vec2(300.0, 200.0),
+        );
+        for n in [0, 5, 19_999, 20_000, 100_003] {
+            let items: Vec<(f32, f32, usize)> = (0..n)
+                .map(|k| {
+                    let t = k as f32;
+                    (
+                        (t * 0.37).sin() * 170.0 + 160.0,
+                        (t * 0.011).cos() * 120.0 + 120.0,
+                        k,
+                    )
+                })
+                .collect();
+            let at = |x: &(f32, f32, usize)| (x.2 % 7 != 3).then(|| eframe::egui::pos2(x.0, x.1));
+            let mut one = super::PixelSet::new(rect);
+            let alone: Vec<(eframe::egui::Pos2, usize)> = items
+                .iter()
+                .filter_map(|x| {
+                    let q = at(x)?;
+                    one.insert(q).then_some((q, x.2))
+                })
+                .collect();
+            let mut dotted = super::PixelSet::new(rect);
+            let every: Vec<(eframe::egui::Pos2, usize)> =
+                super::first_on_each_pixel(&items, rect, at)
+                    .into_iter()
+                    .filter(|(q, _)| dotted.insert(*q))
+                    .map(|(q, x)| (q, x.2))
+                    .collect();
+            assert!(n < 20_000 || alone.len() > 1_000, "{} dots", alone.len());
+            assert_eq!(every, alone, "{n} points");
+        }
     }
 }

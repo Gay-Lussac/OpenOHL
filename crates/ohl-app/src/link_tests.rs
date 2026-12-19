@@ -347,6 +347,12 @@ fn the_rigid_link_is_drawn_and_picked() {
         let r = h.state_mut().ready().unwrap();
         let links = crate::link_tool::drawn_links(&r.model);
         assert_eq!(links.len(), 1, "{links:?}");
+        // Kept (2026-12-19): the same list asked again, as made anew.
+        assert!(std::sync::Arc::ptr_eq(
+            &links,
+            &crate::link_tool::drawn_links(&r.model)
+        ));
+        assert_eq!(&links[..], &crate::link_tool::links_made(&r.model)[..]);
         assert_eq!((links[0].0.as_str(), links[0].1.as_str()), ("T2", "A1"));
         let s = crate::scene::layer(&r.model, Layer::RigidLinks, 0, &Selection::None);
         assert!(s.counts().0 > 0, "drawn");

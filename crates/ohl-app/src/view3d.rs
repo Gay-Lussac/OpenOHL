@@ -1939,6 +1939,8 @@ impl View3d {
                 self.unseen.insert(layer);
                 continue;
             }
+            // (Each layer's time by its name in the layer panel.)
+            let _layer = crate::perf::span(layer.name());
             self.generation += 1;
             if layer == Layer::Points
                 && let Some(spec) = &model.cloud
