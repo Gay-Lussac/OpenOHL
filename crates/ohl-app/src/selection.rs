@@ -987,14 +987,14 @@ fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>
     }
 }
 
+/// The members' box of each body of the model's bodies in its structure's
+/// axes, by its place in them ([`structure_box`]).
+pub type BodyBoxes = std::collections::HashMap<usize, Option<([f64; 3], [f64; 3])>>;
+
 /// A box holding every segment of [`structure_segments`] of `s`, without
 /// making them: the members' box in the structure's axes (kept by body in
 /// `bodies`) turned and moved as they are, a millimetre wider (rounding).
-fn structure_box(
-    model: &Model,
-    s: &ohl_line::Structure,
-    bodies: &mut std::collections::HashMap<usize, Option<Seg>>,
-) -> Seg {
+fn structure_box(model: &Model, s: &ohl_line::Structure, bodies: &mut BodyBoxes) -> Seg {
     let (mut lo, mut hi) = (s.position, s.position);
     let mut add = |p: [f64; 3]| widen(&mut lo, &mut hi, p, p);
     match crate::scene::drawn_body(&model.bodies, s).filter(|b| !b.members.is_empty()) {
@@ -2053,7 +2053,15 @@ impl PickSet {
         holds: Option<&dyn Fn(&Selection) -> bool>,
     ) -> Vec<PickRun> {
         let mut out = Vec::new();
-        let mut bodies = std::collections::HashMap::new();
+        // The members' box of each body: kept while the bodies drawn are
+        // the same.
+        let bodies = model
+            .kept
+            .body_boxes
+            .get(crate::kept::Same::of(&model.bodies), Default::default);
+        let mut bodies = bodies
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut segs: Vec<(Candidate, usize)> = Vec::new();
         let mut list = list.into_iter().peekable();
         while list.peek().is_some() {

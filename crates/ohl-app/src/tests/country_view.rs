@@ -420,3 +420,30 @@ fn the_alignments_draped_kept_are_those_draped_anew() {
     assert!(!std::sync::Arc::ptr_eq(&kept, &again));
     assert_eq!(*again, crate::scene::alignments_draped_made(&m));
 }
+
+/// What can be clicked made with the bodies' boxes kept is what is made
+/// with them worked out anew, and other bodies drawn have theirs made
+/// again (2026-12-19).
+#[test]
+fn what_can_be_clicked_with_the_bodies_boxes_kept_is_made_anew() {
+    let mut m = typed_project("pick-boxes");
+    m.ensure_solved(0);
+    let mut snaps = Snaps::default();
+    snaps.0.insert(Snap::Structure);
+    let made = |m: &model::Model| {
+        m.kept.pick_set.forget();
+        format!("{:?}", selection::pick_set(m, 0, &snaps))
+    };
+    let first = made(&m);
+    let boxes = m.kept.body_boxes.peek().expect("kept");
+    assert!(!boxes.lock().unwrap().is_empty());
+    assert_eq!(made(&m), first);
+    m.kept.body_boxes.forget();
+    assert_eq!(made(&m), first);
+    m.bodies = std::sync::Arc::new((*m.bodies).clone());
+    assert_eq!(made(&m), first);
+    assert!(!std::sync::Arc::ptr_eq(
+        &boxes,
+        &m.kept.body_boxes.peek().unwrap()
+    ));
+}

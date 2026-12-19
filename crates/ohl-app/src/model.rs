@@ -1846,6 +1846,13 @@ pub struct ModelKept {
     /// The alignments draped on the ground drawn, by the line's version
     /// and the ground drawn ([`crate::scene::Draped`]).
     pub alignments_draped: crate::kept::Kept<(u64, usize), std::sync::Arc<crate::scene::Draped>>,
+    /// The members' box of each drawn body for what can be clicked, by
+    /// the bodies drawn ([`crate::selection::BodyBoxes`]; 2026-12-19: each
+    /// of the types' bodies gone through again whenever it was made).
+    pub body_boxes: crate::kept::Kept<
+        crate::kept::Same<ohl_structures_fe::drawn::Bodies>,
+        std::sync::Arc<std::sync::Mutex<crate::selection::BodyBoxes>>,
+    >,
     /// The rigid links drawn, by the line's version and the libraries'
     /// revision ([`crate::link_tool::drawn_links`]).
     pub rigid_links: crate::kept::Kept<(u64, u64), std::sync::Arc<[crate::link_tool::DrawnLink]>>,

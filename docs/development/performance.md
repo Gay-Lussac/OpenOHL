@@ -4780,6 +4780,17 @@ structures and the spans worked on since 2026-12-18); the same pick
 remains: the wire points and structure points, listed one by one for the
 whole network (231 ms), the runs (61 ms), the places (22 ms).
 
+Later the same day (load 7 to 9): the frame 354 ms before, 97 / 97 ms
+after; the wire points 231 ms before, 3 ms after (what took the time was
+the rigid links among them, each structure with a link placing all its
+type's joints: now kept by the line's version and the libraries'
+revision, see the profile and the 3D layers when routes are applied); the
+runs 60 ms before, 31 ms after (the members' box of each of the 8 851
+bodies drawn now kept while the bodies drawn are the same; test: what can
+be clicked made with them kept, forgotten and with other bodies is the
+same). What remains: the structures and strings listed (26 ms), the places
+and poles (22 ms).
+
 ### The structures placed by their types at the opening, on a country (2026-12-18)
 
 The country network with the masts' outlines (12 321 structures of 1 417
