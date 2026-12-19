@@ -259,19 +259,72 @@ pub fn indexed<R>(line: &Line, library: Option<&ohl_cables::Library>, f: impl Fn
     if open {
         return f();
     }
-    let look = Arc::new(Lookups {
-        line: at,
-        library: lib,
-        ids: OnceLock::new(),
-        views: OnceLock::new(),
-        route_grid: OnceLock::new(),
-        holding: OnceLock::new(),
-        local_wind: OnceLock::new(),
-        end_loads: Mutex::new(Vec::new()),
-        end_loads_on: Mutex::new(Vec::new()),
-        jumper_reach: OnceLock::new(),
-    });
-    within(vec![Open::Line(look)], f)
+    within(vec![Open::Line(Arc::new(Lookups::of(line, lib)))], f)
+}
+
+impl Lookups {
+    /// None made yet, for `line` solved with the wire library at address
+    /// `library` (0: none).
+    fn of(line: &Line, library: usize) -> Self {
+        Self {
+            line: std::ptr::from_ref(line) as usize,
+            library,
+            ids: OnceLock::new(),
+            views: OnceLock::new(),
+            route_grid: OnceLock::new(),
+            holding: OnceLock::new(),
+            local_wind: OnceLock::new(),
+            end_loads: Mutex::new(Vec::new()),
+            end_loads_on: Mutex::new(Vec::new()),
+            jumper_reach: OnceLock::new(),
+        }
+    }
+}
+
+/// A line's lookups kept by a caller between its [`indexed_kept`] scopes
+/// (2026-12-19: each scope of a country network's display gathered the ids
+/// of its 31 029 sections again, 65-250 ms at each route ticked): made for
+/// one line — its address — at one of the caller's versions of it, the
+/// pieces made when first asked for as in [`indexed`]. Without a wire
+/// library (no jumpers' loads kept for one).
+#[derive(Debug, Clone)]
+pub struct KeptLookups {
+    look: Arc<Lookups>,
+    version: u64,
+}
+
+impl KeptLookups {
+    /// Empty lookups for `line` at the caller's version `version` of it
+    /// (the caller steps its version at every change of the line).
+    pub fn new(line: &Line, version: u64) -> Self {
+        Self {
+            look: Arc::new(Lookups::of(line, 0)),
+            version,
+        }
+    }
+
+    /// Whether these are of `line` (the same address) at `version`.
+    pub fn of(&self, line: &Line, version: u64) -> bool {
+        self.version == version && self.look.line == std::ptr::from_ref(line) as usize
+    }
+}
+
+/// [`indexed`] (without a wire library) with the lookups `kept` when they
+/// are of `line` at the caller's version `version` of it ([`KeptLookups::of`]):
+/// what an earlier scope found is found again, not made again. Else, or
+/// already open for `line` on this thread: as [`indexed`]. The answers are
+/// the same as those of fresh lookups, bit for bit, as long as the caller
+/// steps `version` at every change of the line.
+pub fn indexed_kept<R>(line: &Line, kept: &KeptLookups, version: u64, f: impl FnOnce() -> R) -> R {
+    if !kept.of(line, version) || with(line, |_| ()).is_some() || is_off() {
+        return indexed(line, None, f);
+    }
+    within(vec![Open::Line(kept.look.clone())], f)
+}
+
+/// Whether lookups are not to be opened on this thread ([`searched`]).
+fn is_off() -> bool {
+    OPEN.with(|o| o.borrow().iter().any(|l| matches!(l, Open::Off)))
 }
 
 /// Where each section's solved shape is in a list of solved shapes (the
@@ -522,5 +575,44 @@ mod tests {
         });
         assert!(with(&line, |_| ()).is_none(), "closed after");
         assert_eq!(looked, searched);
+    }
+
+    /// Kept lookups answer as the searches at their version, again in a
+    /// later scope; at another version or of another line they are not
+    /// used: a line changed in place and its version stepped answers as
+    /// searched, not from what was kept.
+    #[test]
+    fn kept_lookups_answer_as_the_searches_at_their_version_only() {
+        let mut line = crate::tests::example();
+        let kept = KeptLookups::new(&line, 1);
+        assert!(kept.of(&line, 1) && !kept.of(&line, 2));
+        let first = indexed_kept(&line, &kept, 1, || {
+            assert!(with(&line, |l| std::ptr::eq(l, &*kept.look)).unwrap());
+            answers(&line)
+        });
+        assert_eq!(first, answers(&line));
+        // Made once: a later scope finds the ids made before.
+        assert!(kept.look.ids.get().is_some());
+        assert_eq!(indexed_kept(&line, &kept, 1, || answers(&line)), first);
+        // Changed in place (the second section given the first's id: its
+        // id now finds the first), the version stepped: not the kept ones.
+        line.sections[1].id = line.sections[0].id.clone();
+        let now = indexed_kept(&line, &kept, 2, || {
+            assert!(!with(&line, |l| std::ptr::eq(l, &*kept.look)).unwrap());
+            answers(&line)
+        });
+        assert_eq!(now, answers(&line));
+        assert_ne!(now, first);
+        // Another line (a copy): not the kept ones.
+        let copy = line.clone();
+        indexed_kept(&copy, &kept, 1, || {
+            assert!(!with(&copy, |l| std::ptr::eq(l, &*kept.look)).unwrap());
+        });
+        // Within `searched`: none opened.
+        super::searched(|| {
+            indexed_kept(&line, &KeptLookups::new(&line, 3), 3, || {
+                assert!(with(&line, |_| ()).is_none());
+            });
+        });
     }
 }

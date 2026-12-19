@@ -31,6 +31,27 @@ drawing the same to the bit; the files unchanged).
   parsed the same (tests, and the debug text of a country's 1 417 types
   the same).
 
+## 2026-12-19 (built: a line's lookups kept between scopes, a change in the core)
+
+**Decision (2026-12-19):** "Go ahead with the next points and keep going
+without me unless it's critical" (the next points: a route ticked and
+applied under 100 ms on a whole country). A change in the core
+(`ohl_line::lookups`), additive only: what the existing callers get is
+unchanged.
+
+- **`KeptLookups`** and **`indexed_kept`**: a caller may keep a line's
+  lookups (its objects by id, its route views and their grid, …) between
+  the scopes it opens, made for one line at one version of the caller's.
+  They are used only for that very line (its address) at that version;
+  else, or when lookups are not to be opened (`searched`), fresh lookups as
+  `indexed` makes them. Each scope of a country network's display gathered
+  the ids of its 31 029 sections again (65-250 ms at a route ticked).
+- The answers are the same as fresh lookups, bit for bit, as long as the
+  caller steps its version at every change of the line (tests: the kept
+  lookups answer as the searches at their version, again in a later scope;
+  a line changed in place at a later version, or a copy, is answered as
+  searched, not from what was kept).
+
 ## 2026-12-18 (built: a route ticked on a country takes a third of a frame before)
 
 **Decision (2026-12-18):** "The most important is that the view when moving
