@@ -1673,7 +1673,7 @@ impl<'a> WireMaker<'a> {
         self.placer().place(item)
     }
 
-    /// What [`WireMaker::place`] needs, to be shared among threads (the
+    /// What `WireMaker::place` needs, to be shared among threads (the
     /// model is not).
     pub fn placer(&self) -> Placer<'_> {
         Placer {
