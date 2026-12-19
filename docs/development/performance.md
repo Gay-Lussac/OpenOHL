@@ -4918,6 +4918,16 @@ first time, 240–260 ms for the 8 851 bodies drawn; the part worked on made,
 layers' index of the wires, 75 ms). The load of the machine moves these
 by ±150 ms from run to run.
 
+The view benchmark's Working on window on the same network
+(`OHL_BENCH_ONLY="Working on"`, load 3 to 7), the slowest frame of each
+Apply, ms, before / after: one route 1 042 / 404, every route 1 189 /
+504, half the routes 1 739 / 964, every route again 1 158 / 407. Its
+memory (the process's footprint, sampled every 3 s) is the same before
+and after: about 8 GB once opened, at most 11 GB with every route worked
+on (8.2 GB of it small allocations, 2.7 GB large ones), growing while the
+ground near all the routes comes in (74 s). The 21 GB once seen with the
+LiDAR of 50 routes, under a load of 60, did not come again.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),
