@@ -362,41 +362,206 @@ pub(crate) fn alignments_draped_made(model: &Model) -> Draped {
     let line = &model.line;
     // (On the ground drawn: no piece is made for it.)
     let ground = model.ground_drawn();
-    let mut runs = Vec::new();
-    for r in model.alignment_views().iter() {
-        // Draped on the ground, sampled every 5 m (a straight line
-        // where there is none).
-        let c = r.centreline(line);
-        let mut pts: Vec<[f64; 3]> = Vec::new();
-        if ground.is_none() {
-            pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
-            runs.push(pts);
-            continue;
-        }
-        for w in c.windows(2) {
-            let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
-            let n = ((len / 5.0).ceil() as usize).max(1);
-            for i in 0..=n {
-                let t = i as f64 / n as f64;
-                let (x, y) = (
-                    w[0][0] + (w[1][0] - w[0][0]) * t,
-                    w[0][1] + (w[1][1] - w[0][1]) * t,
-                );
-                let z = ground
-                    .as_ref()
-                    .and_then(|g| g.height(x, y))
-                    .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
-                pts.push([x, y, z + 0.3]);
-            }
-        }
-        runs.push(pts);
-    }
+    // Each alignment draped on its own, side by side on every core
+    // (2026-12-19: 90 ms on one for the 154 routes of a country network,
+    // at each piece of the ground drawn).
+    let views = model.alignment_views();
+    let centrelines: Vec<Vec<[f64; 3]>> = views.iter().map(|r| r.centreline(line)).collect();
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let runs = if centrelines.len() < 4 || threads < 2 {
+        centrelines
+            .iter()
+            .map(|c| drape_alignment(c, ground.as_deref()))
+            .collect()
+    } else {
+        draped_by_parts(
+            &centrelines,
+            ground.as_deref(),
+            centrelines.len().div_ceil(threads),
+        )
+    };
     let points = line
         .alignment_points
         .iter()
         .map(|p| crate::selection::draped_on(ground.as_deref(), p.position))
         .collect();
     (runs, points)
+}
+
+/// Each of `centrelines` draped on `ground` ([`drape_alignment`]), in
+/// their order, by parts of `per` on threads.
+pub(crate) fn draped_by_parts(
+    centrelines: &[Vec<[f64; 3]>],
+    ground: Option<&ohl_terrain::Terrain>,
+    per: usize,
+) -> Vec<Vec<[f64; 3]>> {
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = centrelines
+            .chunks(per.max(1))
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|c| drape_alignment(c, ground))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
+}
+
+/// Centreline `c` draped on `ground` (none: as it is), 0.3 m above it,
+/// sampled every 5 m ([`alignments_draped_made`]).
+pub(crate) fn drape_alignment(
+    c: &[[f64; 3]],
+    ground: Option<&ohl_terrain::Terrain>,
+) -> Vec<[f64; 3]> {
+    // Draped on the ground, sampled every 5 m (a straight line
+    // where there is none).
+    let mut pts: Vec<[f64; 3]> = Vec::new();
+    if ground.is_none() {
+        pts.extend(c.iter().map(|p| [p[0], p[1], p[2] + 0.3]));
+        return pts;
+    }
+    for w in c.windows(2) {
+        let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+        let n = ((len / 5.0).ceil() as usize).max(1);
+        for i in 0..=n {
+            let t = i as f64 / n as f64;
+            let (x, y) = (
+                w[0][0] + (w[1][0] - w[0][0]) * t,
+                w[0][1] + (w[1][1] - w[0][1]) * t,
+            );
+            let z = ground
+                .as_ref()
+                .and_then(|g| g.height(x, y))
+                .unwrap_or(w[0][2] + (w[1][2] - w[0][2]) * t);
+            pts.push([x, y, z + 0.3]);
+        }
+    }
+    pts
+}
+
+/// Where a wire item lies, for placing it in the tiles: shared among
+/// threads ([`WireMaker::placer`]).
+#[derive(Clone, Copy)]
+pub struct Placer<'a> {
+    cases: &'a [crate::model::Solved],
+    own: &'a crate::model::Solved,
+    faded: &'a [std::sync::Arc<crate::worked_part::NotCalculated>],
+}
+
+impl<'a> Placer<'a> {
+    fn solved(&self, k: usize) -> Option<&'a crate::model::Solved> {
+        if k == crate::own_case::OWN_CASE {
+            Some(self.own)
+        } else {
+            self.cases.get(k)
+        }
+    }
+
+    /// Where `item` is in plan (its chunk) and what it is drawn with lies
+    /// within; none: it is not drawn.
+    pub fn place(&self, item: &WireItem) -> Option<([f64; 2], ohl_render::Bounds)> {
+        let mut b = None;
+        let at = match item {
+            WireItem::Made(p) => {
+                p.points.iter().for_each(|q| grow(&mut b, *q));
+                p.anchor
+            }
+            WireItem::Yoke { case, yoke } => {
+                let y = self.solved(*case)?.bundles.yokes.get(*yoke as usize)?;
+                y.iter().for_each(|q| grow(&mut b, *q));
+                let a = y.first()?;
+                [a[0], a[1]]
+            }
+            _ => {
+                let points = self.points(item).filter(|p| p.len() > 1)?;
+                points.iter().for_each(|q| grow(&mut b, *q));
+                if let WireItem::Jumper { case, jumper, .. } = item {
+                    let j = self.solved(*case)?.jumpers.get(*jumper as usize)?;
+                    j.point_positions.iter().for_each(|p| grow(&mut b, p.1));
+                    j.supports.iter().for_each(|s| grow(&mut b, s.clamp));
+                }
+                // (Subconductors, bodies and clamps reach beyond the
+                // wire.)
+                if let Some(b) = &mut b {
+                    for k in 0..3 {
+                        b.min[k] -= 0.5;
+                        b.max[k] += 0.5;
+                    }
+                }
+                let m = middle(points);
+                [m[0], m[1]]
+            }
+        };
+        Some((at, b?))
+    }
+
+    /// The points of a wire (its bundle's centre).
+    fn points(&self, item: &WireItem) -> Option<&'a [[f64; 3]]> {
+        match item {
+            WireItem::Span {
+                case, shape, span, ..
+            } => Some(
+                &self
+                    .solved(*case)?
+                    .shapes
+                    .get(*shape as usize)?
+                    .spans
+                    .get(*span as usize)?
+                    .points,
+            ),
+            WireItem::Jumper { case, jumper, .. } => {
+                Some(&self.solved(*case)?.jumpers.get(*jumper as usize)?.points)
+            }
+            WireItem::Faded { section, span } => Some(
+                self.faded
+                    .get(*section as usize)?
+                    .spans
+                    .get(*span as usize)?,
+            ),
+            WireItem::Yoke { .. } | WireItem::Made(_) => None,
+        }
+    }
+}
+
+/// [`Placer::place`] of each of `items`, in their order, found on every
+/// core (each as found on one).
+pub fn placed_on_every_core(
+    placer: Placer<'_>,
+    items: &[WireItem],
+) -> Vec<Option<([f64; 2], ohl_render::Bounds)>> {
+    /// Fewer items than this: placed on one core.
+    const FEW: usize = 20_000;
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    if items.len() < FEW || threads < 2 {
+        return items.iter().map(|w| placer.place(w)).collect();
+    }
+    placed_by_parts(placer, items, items.len().div_ceil(threads))
+}
+
+/// [`placed_on_every_core`] by parts of `per` items, each on a thread.
+pub(crate) fn placed_by_parts(
+    placer: Placer<'_>,
+    items: &[WireItem],
+    per: usize,
+) -> Vec<Option<([f64; 2], ohl_render::Bounds)>> {
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = items
+            .chunks(per.max(1))
+            .map(|part| {
+                scope.spawn(move || part.iter().map(|w| placer.place(w)).collect::<Vec<_>>())
+            })
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
 }
 
 /// The pole of a structure at level 2 or 3 as placed: its outer outline
@@ -1359,7 +1524,11 @@ impl<'a> WireMaker<'a> {
         // section and bundle, looked up rather than searched through the
         // whole line for every wire drawn — the same objects, so the same
         // wires.
-        ohl_line::lookups::indexed(self.line, None, || self.items_in(case, shown))
+        if std::ptr::eq(self.line, &self.model.line) {
+            self.model.line_indexed(|| self.items_in(case, shown))
+        } else {
+            ohl_line::lookups::indexed(self.line, None, || self.items_in(case, shown))
+        }
     }
 
     /// [`WireMaker::items`] within the line's lookups.
@@ -1497,68 +1666,26 @@ impl<'a> WireMaker<'a> {
     }
 
     /// Where `item` is in plan (its chunk) and what it is drawn with lies
-    /// within; none: it is not drawn.
+    /// within; none: it is not drawn (the tests: the index places them by
+    /// [`placed_on_every_core`]).
+    #[cfg(test)]
     pub fn place(&self, item: &WireItem) -> Option<([f64; 2], ohl_render::Bounds)> {
-        let mut b = None;
-        let at = match item {
-            WireItem::Made(p) => {
-                p.points.iter().for_each(|q| grow(&mut b, *q));
-                p.anchor
-            }
-            WireItem::Yoke { case, yoke } => {
-                let y = self.solved(*case)?.bundles.yokes.get(*yoke as usize)?;
-                y.iter().for_each(|q| grow(&mut b, *q));
-                let a = y.first()?;
-                [a[0], a[1]]
-            }
-            _ => {
-                let points = self.points(item).filter(|p| p.len() > 1)?;
-                points.iter().for_each(|q| grow(&mut b, *q));
-                if let WireItem::Jumper { case, jumper, .. } = item {
-                    let j = self.solved(*case)?.jumpers.get(*jumper as usize)?;
-                    j.point_positions.iter().for_each(|p| grow(&mut b, p.1));
-                    j.supports.iter().for_each(|s| grow(&mut b, s.clamp));
-                }
-                // (Subconductors, bodies and clamps reach beyond the
-                // wire.)
-                if let Some(b) = &mut b {
-                    for k in 0..3 {
-                        b.min[k] -= 0.5;
-                        b.max[k] += 0.5;
-                    }
-                }
-                let m = middle(points);
-                [m[0], m[1]]
-            }
-        };
-        Some((at, b?))
+        self.placer().place(item)
+    }
+
+    /// What [`WireMaker::place`] needs, to be shared among threads (the
+    /// model is not).
+    pub fn placer(&self) -> Placer<'_> {
+        Placer {
+            cases: self.cases,
+            own: &self.model.own.solved,
+            faded: &self.faded,
+        }
     }
 
     /// The points of a wire (its bundle's centre).
     fn points(&self, item: &WireItem) -> Option<&[[f64; 3]]> {
-        match item {
-            WireItem::Span {
-                case, shape, span, ..
-            } => Some(
-                &self
-                    .solved(*case)?
-                    .shapes
-                    .get(*shape as usize)?
-                    .spans
-                    .get(*span as usize)?
-                    .points,
-            ),
-            WireItem::Jumper { case, jumper, .. } => {
-                Some(&self.solved(*case)?.jumpers.get(*jumper as usize)?.points)
-            }
-            WireItem::Faded { section, span } => Some(
-                self.faded
-                    .get(*section as usize)?
-                    .spans
-                    .get(*span as usize)?,
-            ),
-            WireItem::Yoke { .. } | WireItem::Made(_) => None,
-        }
+        self.placer().points(item)
     }
 
     /// `item` as the overview draws it (level 3): a span as one straight

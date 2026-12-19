@@ -443,21 +443,56 @@ pub fn not_calculated_from<'i>(
     exact: &BTreeSet<String>,
     made: Option<&NotCalculatedById>,
 ) -> NotCalculatedById {
-    let mut index = Some(index);
-    let mut found: Option<&LineIndex> = None;
-    line.sections
+    /// Fewer sections to draw than this: drawn on one core.
+    const FEW: usize = 32;
+    let shown: Vec<(&Section, Option<&std::sync::Arc<NotCalculated>>)> = line
+        .sections
         .iter()
         .filter(|s| !exact.contains(&s.id))
-        .map(|s| {
-            let drawn = match made.and_then(|m| m.get(&s.id)) {
+        .map(|s| (s, made.and_then(|m| m.get(&s.id))))
+        .collect();
+    // Those not drawn before, drawn side by side on every core (2026-12-19:
+    // the sections of the route left, 126 ms on one on a country network),
+    // each as on one.
+    let todo: Vec<&Section> = shown
+        .iter()
+        .filter(|(_, d)| d.is_none())
+        .map(|(s, _)| *s)
+        .collect();
+    let mut drawn = if todo.is_empty() {
+        Vec::new()
+    } else {
+        let index = index();
+        let draw = |s: &&Section| std::sync::Arc::new(NotCalculated::of(line, index, library, s));
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        if todo.len() < FEW || threads < 2 {
+            todo.iter().map(draw).collect()
+        } else {
+            let per = todo.len().div_ceil(threads);
+            std::thread::scope(|scope| {
+                let parts: Vec<_> = todo
+                    .chunks(per)
+                    .map(|part| {
+                        let draw = &draw;
+                        scope.spawn(move || part.iter().map(draw).collect::<Vec<_>>())
+                    })
+                    .collect();
+                parts
+                    .into_iter()
+                    .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+                    .collect()
+            })
+        }
+    }
+    .into_iter();
+    shown
+        .into_iter()
+        .map(|(s, d)| {
+            let d = match d {
                 Some(d) => d.clone(),
-                None => {
-                    let index = *found
-                        .get_or_insert_with(|| (index.take().expect("the index asked once"))());
-                    std::sync::Arc::new(NotCalculated::of(line, index, library, s))
-                }
+                None => drawn.next().expect("one drawn for each section not there"),
             };
-            (s.id.clone(), drawn)
+            (s.id.clone(), d)
         })
         .collect()
 }
@@ -469,4 +504,53 @@ pub fn why_no_value(model: &Model, id: &str, k: usize) -> Option<String> {
     model
         .not_worked(id, k)
         .then(|| format!("{NOT_CALCULATED} ({HOW_TO_CALCULATE})"))
+}
+
+#[cfg(test)]
+mod drawn_tests {
+    use super::*;
+
+    /// The sections not calculated of a country, drawn side by side on
+    /// every core (none drawn before, and a few kept from before), are
+    /// those drawn one after another, in the same order.
+    #[test]
+    fn the_sections_drawn_on_every_core_are_those_drawn_on_one() {
+        let line = ohl_synth::country(&ohl_synth::Settings {
+            pylons: 240,
+            extent_scale: 0.15,
+            ..Default::default()
+        })
+        .unwrap()
+        .line;
+        let library =
+            ohl_cables::Library::load(&crate::tests::root().join("libraries/cables")).unwrap();
+        let index = LineIndex::of(&line);
+        let exact: BTreeSet<String> = line.sections.iter().take(3).map(|s| s.id.clone()).collect();
+        let one: Vec<(String, NotCalculated)> = line
+            .sections
+            .iter()
+            .filter(|s| !exact.contains(&s.id))
+            .map(|s| (s.id.clone(), NotCalculated::of(&line, &index, &library, s)))
+            .collect();
+        assert!(one.len() > 64, "{}", one.len());
+        let same = |made: &NotCalculatedById| {
+            assert_eq!(made.len(), one.len());
+            for (id, d) in &one {
+                assert_eq!(**made.get(id).unwrap(), *d, "{id}");
+            }
+        };
+        let all = not_calculated_from(&line, || &index, &library, &exact, None);
+        same(&all);
+        // A few kept from before (the very ones), the rest drawn.
+        let before: NotCalculatedById = all
+            .iter()
+            .take(5)
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let again = not_calculated_from(&line, || &index, &library, &exact, Some(&before));
+        same(&again);
+        for (k, v) in &before {
+            assert!(std::sync::Arc::ptr_eq(v, &again[k]));
+        }
+    }
 }

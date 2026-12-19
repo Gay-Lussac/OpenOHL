@@ -5088,6 +5088,43 @@ on (8.2 GB of it small allocations, 2.7 GB large ones), growing while the
 ground near all the routes comes in (74 s). The 21 GB once seen with the
 LiDAR of 50 routes, under a load of 60, did not come again.
 
+### A route ticked, its work spread over the frames, on a country (2026-12-19)
+
+The same network and LiDAR, its ground kept, one route worked on, then
+another ticked (`OHL_BENCH_THEN`), `bench-fast` build, load 7 to 25 on 10
+cores (another build running); the slowest frame of the tick, ms, first
+opening / again, two runs each, the build before and after taken in turns:
+
+| | Before | After |
+|---|---|---|
+| The slowest frame | 285 / 484, 526 / 305 | 353 / 225, 304 / 353 |
+
+On a network of more than 2 000 sections the heavy pieces of a change
+wait for a frame of their own: a 3D layer made again, the 3D view's
+chunks planned again, the chunks built, the profile's drawing and its
+painting each start only in a frame that has spent less than 30 ms (the
+first in a frame always starts); the view keeps showing what it had
+until then. The profile's drawing of the line is made in one frame and
+shown with its corridor in the next. The sections not worked on are
+drawn on every core (each in its own part, in their order), the wires
+placed in the 3D view's tiles on every core in parts, and the
+alignments draped on the ground on every core. The line's lookups (each
+section, structure and route by its id) are kept by the line's version
+for the display's scopes and the lists (before, gathered again for each).
+
+Tests: with every piece waiting for a frame of its own the 3D view and
+the profile settle to the pictures made at once, to the bit; the
+sections drawn, the wires placed and the alignments draped on every core
+are those made on one; the kept lookups answer as the searches through
+the line after every change.
+
+What remains in a tick's slowest frames, each one piece that does not
+split (load 7 to 25): the structures' items (60–200 ms), the wires'
+items of the selected case (100–150 ms), the wires placed in the tiles
+(70–130 ms), the profile's corridor and joined drawing (170–210 ms). Under
+100 ms needs these made off the window's thread, the model being shared
+with it (not done).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

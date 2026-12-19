@@ -1502,17 +1502,34 @@ fn country_opening_benchmark() {
             let at = Instant::now();
             h.state_mut().ready().unwrap().model.set_work_routes(routes);
             let mut worst = 0.0f64;
+            // Every frame slower than OHL_BENCH_FRAMES ms said with its
+            // parts; the frames counted until the ground is there and
+            // everything is drawn and solved.
+            let over: Option<f64> = var("OHL_BENCH_FRAMES").and_then(|v| v.parse().ok());
+            let mut n = 0;
             loop {
                 let _ = crate::perf::take();
                 let step = Instant::now();
                 h.step();
+                n += 1;
                 let ms = step.elapsed().as_secs_f64() * 1e3;
+                let parts = crate::perf::take();
+                if over.is_some_and(|o| ms > o) {
+                    println!(
+                        "    frame {n} at {:.2} s: {ms:.0} ms: {}",
+                        at.elapsed().as_secs_f64(),
+                        said(&mut parts.clone())
+                    );
+                }
                 if ms > worst {
                     worst = ms;
-                    phases = crate::perf::take();
+                    phases = parts;
                 }
                 let r = h.state_mut().ready().unwrap();
-                if r.model.ground_waits().is_none() || at.elapsed().as_secs() > 1_200 {
+                let settled = r.view3d.pending() + r.model.solving.len() == 0;
+                if (r.model.ground_waits().is_none() && (over.is_none() || settled))
+                    || at.elapsed().as_secs() > 1_200
+                {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));

@@ -159,6 +159,10 @@ pub struct View3d {
     /// Changes of what is on the GPU (layers rebuilt, chunks built, the
     /// point cloud's settings): part of [`View3d::image_key`].
     generation: u64,
+    /// Layers made again and chunked layers' indexes waiting for a frame
+    /// with time for them ([`crate::frame_work`]), counted in the last
+    /// frame the view was drawn.
+    deferred: usize,
     /// The height model, by levels of detail ([`crate::height_view`]).
     pub height: crate::height_view::Terrain3d,
     /// What the image shown was drawn from: drawn again only when that
@@ -584,6 +588,7 @@ impl View3d {
             .sum::<usize>()
             + self.stream_stats().map_or(0, |s| s.pending)
             + self.height.stats.pending
+            + self.deferred
     }
 
     /// The LiDAR points drawn in the last frame, for picking:
@@ -1924,6 +1929,7 @@ impl View3d {
         // Upload changed layers, render, show.
         let device = &rs.device;
         let rebuild = crate::perf::span("3d layers rebuilt");
+        self.deferred = 0;
         let mut dirty: HashSet<Layer> = self.dirty.drain().collect();
         self.unseen.retain(|l| {
             let shown = fr.visible.contains(l);
@@ -1937,6 +1943,14 @@ impl View3d {
             if crate::lod::of_the_network(layer) && !fr.visible.contains(&layer) {
                 self.chunks.remove(&layer);
                 self.unseen.insert(layer);
+                continue;
+            }
+            // The frame took its time (a large line): made in the next,
+            // what is drawn of it kept until then.
+            if !crate::frame_work::may_start() {
+                self.dirty.insert(layer);
+                self.deferred += 1;
+                ui.ctx().request_repaint();
                 continue;
             }
             // (Each layer's time by its name in the layer panel.)
@@ -2058,9 +2072,20 @@ impl View3d {
                 continue;
             }
             if !c.index.current(model) {
+                // The frame took its time (a large line): in the next,
+                // its chunks drawn kept until then.
+                if !crate::frame_work::may_start() {
+                    self.deferred += 1;
+                    ui.ctx().request_repaint();
+                    continue;
+                }
                 // The solutions it refers to were made again without a
                 // word: made again too.
-                c.index = Arc::new(crate::chunks::ChunkIndex::new(model, layer, fr.case));
+                c.index = {
+                    let _s = crate::perf::span("3d chunk index made");
+                    Arc::new(crate::chunks::ChunkIndex::new(model, layer, fr.case))
+                };
+                let _s = crate::perf::span("chunks: tiles reset");
                 c.set.reset(&c.index);
                 c.near.reset(c.index.near_keys());
                 self.generation += 1;
@@ -2071,6 +2096,7 @@ impl View3d {
                 c.set.reset(&c.index);
             }
             c.row = row;
+            let _s = crate::perf::span("chunks: planned");
             for w in c.set.plan(&frustum, &row) {
                 wanted.push((layer, false, w));
             }
@@ -2087,7 +2113,14 @@ impl View3d {
         let started = std::time::Instant::now();
         let mut built = HashSet::new();
         let mut n_built = 0;
-        for (layer, near, w) in &wanted {
+        // The frame took its time (a large line): built in the next, what
+        // is drawn kept until then (the first chunk of a layer made again
+        // draws the sections not calculated, 50-130 ms on a country).
+        let waits = !wanted.is_empty() && !crate::frame_work::may_start();
+        if waits {
+            self.deferred += 1;
+        }
+        for (layer, near, w) in wanted.iter().filter(|_| !waits) {
             if n_built > 0 && started.elapsed() > BUILD_BUDGET {
                 break;
             }

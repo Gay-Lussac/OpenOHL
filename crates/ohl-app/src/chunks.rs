@@ -372,11 +372,14 @@ impl ChunkIndex {
             }
             _ => {}
         }
-        let maker = {
+        // (The structures' layer holds no wires: no wire maker for it.)
+        let maker = (layer != Layer::Structures).then(|| {
             let _s = crate::perf::span("chunks: wire maker");
             WireMaker::new(model, &model.line, &model.cases, case, shown, None)
-        };
-        if matches!(layer, Layer::Wires | Layer::OtherCases) {
+        });
+        if let Some(maker) = &maker
+            && matches!(layer, Layer::Wires | Layer::OtherCases)
+        {
             let _s = crate::perf::span("chunks: wire items");
             wires = maker.items(case, shown);
         }
@@ -385,8 +388,15 @@ impl ChunkIndex {
         for (k, s) in structures.items.iter().enumerate() {
             put(s.anchor, s.bounds, 0, k, s.near);
         }
-        for (k, w) in wires.iter().enumerate() {
-            if let Some((at, b)) = maker.place(w) {
+        // Where each wire lies, found on every core (2026-12-19: 74 ms on
+        // one for the wires of a country network), put in the tiles in
+        // their order as before.
+        let placed = maker
+            .as_ref()
+            .map(|m| crate::scene::placed_on_every_core(m.placer(), &wires))
+            .unwrap_or_default();
+        for (k, (w, p)) in wires.iter().zip(&placed).enumerate() {
+            if let Some((at, b)) = *p {
                 put(
                     at,
                     b,
@@ -397,6 +407,8 @@ impl ChunkIndex {
             }
         }
         drop(maker);
+        drop(_span);
+        let _span = crate::perf::span("chunks: coarser tiles");
         // The tiles of the coarser levels.
         let mut tiles: HashMap<Tile, (Bounds, Vec<Tile>)> = HashMap::new();
         let mut under: Vec<(Tile, Bounds)> = by.iter().map(|(t, c)| (*t, c.0)).collect();

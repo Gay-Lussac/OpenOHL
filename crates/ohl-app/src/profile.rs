@@ -136,6 +136,14 @@ pub struct ProfileView {
     /// made again once the drag rests for [`RESTED`], counted from the
     /// first frame shown after its last step (none yet).
     outdated: Option<Option<std::time::Instant>>,
+    /// The line or its solves changed: made again in frames with time
+    /// for it ([`crate::frame_work`]), the drawing of before shown until
+    /// then: the line's drawings first (`made`), then
+    /// the rest (`rest_waits`).
+    stale: bool,
+    /// The line's drawings made again after a change, the rest waiting for
+    /// a frame with time for it.
+    rest_waits: bool,
     /// A box or lasso being drawn to select LiDAR points
     /// ([`crate::area`]).
     pub area: Option<crate::area::AreaDrag>,
@@ -630,6 +638,65 @@ const GROUND_WAITS: [&str; 2] = [
     "the ground along the line is being drawn again: the one shown is from before the change",
 ];
 
+/// The routes of `show` drawn from the line solved in `case` (without the
+/// ground): the drawings of the profile, before the corridors.
+fn line_drawn(
+    model: &Model,
+    case: usize,
+    routes: &[ohl_line::route::AlignmentView],
+    show: &Show,
+    depth: f64,
+) -> Result<Vec<(usize, ohl_drawing::RouteDrawing)>, (usize, String)> {
+    let solved = model.cases.get(case);
+    let shapes = model.shapes_shown_ref(case);
+    let options = ohl_drawing::Options {
+        side_offsets: side_offsets(depth),
+        ..ohl_drawing::Options::default()
+    };
+    let wanted: Vec<usize> = (0..routes.len())
+        .filter(|&k| match show {
+            Show::Route(r) => &routes[k].route == r,
+            Show::Alignment(a) => &routes[k].id == a,
+            Show::All => true,
+        })
+        .collect();
+    // The line looked up once for all of them (2026-12-17: each
+    // alignment searched the whole line, 80 s on a country
+    // network).
+    model.line_indexed(|| {
+        // The line's systems and circuits: kept while the line
+        // is the same.
+        let electrical = model.kept.profile_electrical.get(model.line_version, || {
+            let _s = crate::perf::span("profile: systems and circuits");
+            std::sync::Arc::new(ohl_drawing::Electrical::of(&model.line))
+        });
+        let whole = {
+            let _s = crate::perf::span("profile: the line looked up");
+            ohl_drawing::Whole::with(
+                &model.line,
+                shapes,
+                solved.map_or(&[][..], |s| &s.jumpers),
+                electrical,
+            )
+        };
+        wanted
+            .into_iter()
+            .map(|k| {
+                // (Without the ground: `take_ground`.)
+                let mut d = {
+                    let _s = crate::perf::span("profile: route drawn");
+                    whole
+                        .build(&routes[k], None, &[], &options)
+                        .map_err(|e| (k, e))?
+                };
+                let _s = crate::perf::span("profile: members along");
+                crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
+                Ok((k, d))
+            })
+            .collect::<Result<Vec<_>, _>>()
+    })
+}
+
 /// What `f` gives for each of `items`, in their order, worked out on every
 /// core (a point is projected on every stretch of the centreline: 2026-12-17,
 /// a second and more for a long line on one).
@@ -1000,8 +1067,23 @@ impl ProfileView {
         }
     }
 
+    /// The line or its solves changed (not by a drag): the drawing made
+    /// again, in a frame with time for it where it takes long (a large
+    /// line, [`crate::frame_work`]), the one of before shown until then.
+    pub fn changed(&mut self) {
+        if self.drawing.is_some() && self.took > QUICK {
+            self.stale = true;
+            self.rest_waits = false;
+            self.made = None;
+        } else {
+            self.invalidate();
+        }
+    }
+
     /// Forgets the drawing (after the model or case changed).
     pub fn invalidate(&mut self) {
+        self.stale = false;
+        self.rest_waits = false;
         self.made = None;
         self.outdated = None;
         self.drawing = None;
@@ -1214,6 +1296,30 @@ impl ProfileView {
         depth: f64,
     ) -> Option<()> {
         let key = (show.clone(), case, depth.to_bits());
+        // After a change (a large line): the line's drawings in a frame,
+        // the rest in another, the drawing of before shown until then.
+        if self.stale {
+            if crate::frame_work::may_start() {
+                self.stale = false;
+                match line_drawn(model, case, routes, show, depth) {
+                    Ok(made) if self.drawing.is_some() => {
+                        self.made = Some((key.clone(), made));
+                        self.rest_waits = true;
+                    }
+                    _ => self.invalidate(),
+                }
+            }
+            ui.ctx().request_repaint();
+        }
+        if self.rest_waits {
+            if crate::frame_work::may_start() {
+                let made = self.made.take();
+                self.invalidate();
+                self.made = made;
+            } else {
+                ui.ctx().request_repaint();
+            }
+        }
         if let Some(at) = &mut self.outdated {
             let at = at.get_or_insert_with(std::time::Instant::now);
             match RESTED.checked_sub(at.elapsed()) {
@@ -1244,22 +1350,6 @@ impl ProfileView {
         if self.drawing.as_ref().is_none_or(|(k, _)| *k != key) {
             self.outdated = None;
             let started = std::time::Instant::now();
-            let solved = model.cases.get(case);
-            let shapes = model.shapes_shown_ref(case);
-            let options = ohl_drawing::Options {
-                side_offsets: side_offsets(depth),
-                ..ohl_drawing::Options::default()
-            };
-            let wanted: Vec<usize> = (0..routes.len())
-                .filter(|&k| match &show {
-                    Show::Route(r) => &routes[k].route == r,
-                    Show::Alignment(a) => &routes[k].id == a,
-                    Show::All => true,
-                })
-                .collect();
-            // The line looked up once for all of them (2026-12-17: each
-            // alignment searched the whole line, 80 s on a country
-            // network).
             let made_span = crate::perf::span("profile: drawn of the line");
             let kept = self.made.take().filter(|(k, _)| *k == key);
             let made = match kept {
@@ -1270,38 +1360,7 @@ impl ProfileView {
                     }
                     Ok(made)
                 }
-                None => ohl_line::lookups::indexed(&model.line, None, || {
-                    // The line's systems and circuits: kept while the line
-                    // is the same.
-                    let electrical = model.kept.profile_electrical.get(model.line_version, || {
-                        let _s = crate::perf::span("profile: systems and circuits");
-                        std::sync::Arc::new(ohl_drawing::Electrical::of(&model.line))
-                    });
-                    let whole = {
-                        let _s = crate::perf::span("profile: the line looked up");
-                        ohl_drawing::Whole::with(
-                            &model.line,
-                            shapes,
-                            solved.map_or(&[][..], |s| &s.jumpers),
-                            electrical,
-                        )
-                    };
-                    wanted
-                        .into_iter()
-                        .map(|k| {
-                            // (Without the ground: `take_ground`.)
-                            let mut d = {
-                                let _s = crate::perf::span("profile: route drawn");
-                                whole
-                                    .build(&routes[k], None, &[], &options)
-                                    .map_err(|e| (k, e))?
-                            };
-                            let _s = crate::perf::span("profile: members along");
-                            crate::scene::set_drawn_members(&mut d, &model.line, &model.bodies);
-                            Ok((k, d))
-                        })
-                        .collect::<Result<Vec<_>, _>>()
-                }),
+                None => line_drawn(model, case, routes, show, depth),
             };
             let made = match made {
                 Ok(made) => {

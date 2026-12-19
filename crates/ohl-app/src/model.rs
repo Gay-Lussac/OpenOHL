@@ -1904,6 +1904,9 @@ pub struct ModelKept {
     /// What solves the line's sections together, by the line's version
     /// ([`crate::worked_part::Joined`]).
     pub worked_joined: crate::kept::Kept<u64, std::sync::Arc<crate::worked_part::Joined>>,
+    /// The line's lookups kept between the display's scopes, by the
+    /// line's version and address ([`Model::line_indexed`]).
+    pub lookups: crate::kept::Kept<(u64, usize), ohl_line::lookups::KeptLookups>,
     /// An offline working set's neighbours, by the file's path
     /// ([`Model::offline_neighbours`]: read once, they never change in the
     /// file).
@@ -2432,6 +2435,19 @@ impl Model {
                 .not_calculated
                 .carry(&drawn(before), drawn(now), |d| d);
         }
+    }
+
+    /// Runs `f` with the line's lookups open ([`ohl_line::lookups`]),
+    /// those of earlier scopes at this version of the line kept
+    /// (2026-12-19: each scope of a country network's display gathered
+    /// the ids of all its sections again): the same answers as fresh
+    /// lookups, the line's version being stepped at every change of it.
+    pub(crate) fn line_indexed<R>(&self, f: impl FnOnce() -> R) -> R {
+        let at = std::ptr::from_ref(&self.line) as usize;
+        let kept = self.kept.lookups.get((self.line_version, at), || {
+            ohl_line::lookups::KeptLookups::new(&self.line, self.line_version)
+        });
+        ohl_line::lookups::indexed_kept(&self.line, &kept, self.line_version, f)
     }
 
     /// The line's index: the one kept between edits when it is in step,

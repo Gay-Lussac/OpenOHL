@@ -419,6 +419,38 @@ fn the_alignments_draped_kept_are_those_draped_anew() {
     let again = m.kept.alignments_draped.peek().unwrap();
     assert!(!std::sync::Arc::ptr_eq(&kept, &again));
     assert_eq!(*again, crate::scene::alignments_draped_made(&m));
+    // Draped on every core: each alignment as draped on its own, in their
+    // order.
+    let ground = m.ground_drawn();
+    let one: Vec<Vec<[f64; 3]>> = m
+        .alignment_views()
+        .iter()
+        .map(|r| crate::scene::drape_alignment(&r.centreline(&m.line), ground.as_deref()))
+        .collect();
+    assert_eq!(again.0, one);
+    // By parts on threads: each as on its own, in their order.
+    let centrelines: Vec<Vec<[f64; 3]>> = m
+        .alignment_views()
+        .iter()
+        .map(|r| r.centreline(&m.line))
+        .collect();
+    let many: Vec<Vec<[f64; 3]>> = (0..9u32)
+        .flat_map(|k| {
+            centrelines.iter().map(move |c| {
+                let mut c = c.clone();
+                c.iter_mut().for_each(|p| p[0] += f64::from(k) * 3.0);
+                c
+            })
+        })
+        .collect();
+    let alone: Vec<Vec<[f64; 3]>> = many
+        .iter()
+        .map(|c| crate::scene::drape_alignment(c, ground.as_deref()))
+        .collect();
+    assert_eq!(
+        crate::scene::draped_by_parts(&many, ground.as_deref(), 2),
+        alone
+    );
 }
 
 /// What can be clicked made with the bodies' boxes kept is what is made
@@ -477,4 +509,91 @@ fn the_wire_items_with_the_kept_index_are_those_looked_up() {
     let part = m.worked_part();
     m.cases[0].update_on(&m.line, &lib, &dirty, part);
     same(&m, "a route worked on");
+}
+
+/// A structure moved on a line whose heavy work is spread over the frames
+/// (one piece in each: the profile, each 3D layer, each chunked layer's
+/// index): the frames meanwhile show what was drawn before, and once
+/// settled the 3D view and the profile are drawn to the bit as when all is
+/// made again in one frame (2026-12-19).
+#[test]
+fn work_spread_over_frames_settles_to_the_same_pictures() {
+    if !crate::tests::gpu() {
+        return;
+    }
+    let m = country("country-spread", 120);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1200.0, 800.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    let settle = |h: &mut Harness<'_, App>| -> usize {
+        let t = std::time::Instant::now();
+        let mut waited = 0;
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let left = r.view3d.pending() + r.model.solving.len();
+            if left == 0 {
+                break;
+            }
+            waited += 1;
+            assert!(t.elapsed().as_secs() < 120, "not settled: {left}");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        h.run_steps(3);
+        waited
+    };
+    let shot = |h: &mut Harness<'_, App>, tab: crate::app::Tab| {
+        h.state_mut().show_tab(tab);
+        h.run_steps(3);
+        let image = h.render().expect("renders");
+        image.into_raw()
+    };
+    let pictures = |h: &mut Harness<'_, App>| {
+        settle(h);
+        let profile = shot(h, crate::app::Tab::Profile);
+        let view = shot(h, crate::app::Tab::View3d);
+        (view, profile)
+    };
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    settle(&mut h);
+    // Moved with the work spread: some frames wait for it.
+    crate::frame_work::one_a_frame(true);
+    // (The line changed as an edit changes it, then the views told.)
+    let r = h.state_mut().ready().unwrap();
+    let id = r.model.line.structures[4].id.clone();
+    let p = r.model.line.structure(&id).unwrap().position;
+    r.model.preview_move(0, &id, [p[0] + 20.0, p[1], p[2]]);
+    r.refresh_views();
+    let waited = settle(&mut h);
+    assert!(waited > 1, "{waited}");
+    let spread = pictures(&mut h);
+    crate::frame_work::one_a_frame(false);
+    // All made again in one frame.
+    let r = h.state_mut().ready().unwrap();
+    r.view3d.rebuild_all();
+    r.profile.invalidate();
+    let whole = pictures(&mut h);
+    assert!(spread.0 == whole.0, "the 3D view");
+    assert!(spread.1 == whole.1, "the profile");
+}
+
+/// The wires placed in the tiles by parts on threads are placed as one
+/// after another, in their order (2026-12-19).
+#[test]
+fn the_wires_placed_on_every_core_are_those_placed_on_one() {
+    let m = country("country-placed", 120);
+    let maker = crate::scene::WireMaker::new(&m, &m.line, &m.cases, 0, true, None);
+    let items = maker.items(0, true);
+    assert!(items.len() > 100, "{}", items.len());
+    let one: Vec<_> = items.iter().map(|w| maker.place(w)).collect();
+    assert!(one.iter().filter(|p| p.is_some()).count() > 100);
+    let same = |a: &[Option<([f64; 2], ohl_render::Bounds)>]| {
+        assert_eq!(a.len(), one.len());
+        for (x, y) in a.iter().zip(&one) {
+            assert_eq!(format!("{x:?}"), format!("{y:?}"));
+        }
+    };
+    same(&crate::scene::placed_by_parts(maker.placer(), &items, 7));
+    same(&crate::scene::placed_on_every_core(maker.placer(), &items));
 }

@@ -921,3 +921,77 @@ fn what_is_solved_together_is_kept_from_the_opening() {
     }
     assert!(compared > 0);
 }
+
+/// The line's lookups kept between the display's scopes
+/// ([`Model::line_indexed`], 2026-12-19) answer as the searches through
+/// the line after an edit (a section renamed), a structure dragged, an
+/// undo and a redo; those of an older version are never used.
+#[test]
+fn the_kept_lookups_answer_as_the_searches_after_every_change() {
+    let mut m = synthetic_project_with("kept-lookups", |_| {});
+    // What the line's lookups answer, the objects by their place.
+    let answers = |m: &Model| {
+        let l = &m.line;
+        let place = |p: Option<*const u8>| p.map(|p| p as usize);
+        let mut out = String::new();
+        for s in &l.structures {
+            out += &format!(
+                "{:?} {:?}\n",
+                place(l.structure(&s.id).map(|x| std::ptr::from_ref(x).cast())),
+                l.sections_through(&s.id)
+                    .map(|x| std::ptr::from_ref(x) as usize)
+                    .collect::<Vec<_>>(),
+            );
+        }
+        for s in &l.sections {
+            out += &format!(
+                "{:?} {:?}\n",
+                place(l.section_by_id(&s.id).map(|x| std::ptr::from_ref(x).cast())),
+                s.points
+                    .iter()
+                    .map(|p| place(l.first_section_at(p).map(|x| std::ptr::from_ref(x).cast())))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        for j in &l.jumpers {
+            out += &format!(
+                "{:?} {:?}\n",
+                place(l.jumper_by_id(&j.id).map(|x| std::ptr::from_ref(x).cast())),
+                place(l.jumper_section(j).map(|x| std::ptr::from_ref(x).cast())),
+            );
+        }
+        out + &format!("{:?}\n", l.alignment_views())
+    };
+    let same = |m: &Model, what: &str| {
+        let searched = ohl_line::lookups::searched(|| answers(m));
+        assert_eq!(m.line_indexed(|| answers(m)), searched, "{what}");
+        // Again: from those kept, made at this very version.
+        assert_eq!(m.line_indexed(|| answers(m)), searched, "{what} again");
+        let (key, kept) = m.kept.lookups.last().unwrap();
+        assert_eq!(key.0, m.line_version, "{what}");
+        assert!(kept.of(&m.line, m.line_version), "{what}");
+        key.0
+    };
+    let mut versions = vec![same(&m, "opened")];
+    let id = m.line.sections[0].id.clone();
+    m.apply(
+        "renamed",
+        ohl_session::Command::Rename {
+            kind: ohl_session::Kind::Section,
+            new_id: format!("{id}-renamed"),
+            id,
+        },
+    )
+    .unwrap();
+    versions.push(same(&m, "renamed"));
+    let st = m.line.structures[2].id.clone();
+    let p = m.line.structure(&st).unwrap().position;
+    m.preview_move(0, &st, [p[0] + 30.0, p[1] - 4.0, p[2]]);
+    versions.push(same(&m, "dragged"));
+    m.undo().unwrap();
+    versions.push(same(&m, "undone"));
+    m.redo().unwrap();
+    versions.push(same(&m, "redone"));
+    // A new version at every change: none kept from before is used.
+    assert!(versions.windows(2).all(|w| w[1] > w[0]), "{versions:?}");
+}

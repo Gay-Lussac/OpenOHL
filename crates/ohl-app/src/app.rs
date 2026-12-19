@@ -2540,6 +2540,11 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let _timed = crate::perf::span("app ui");
+        // A large line's heavy work spread over the frames.
+        crate::frame_work::begin(matches!(
+            &self.state,
+            State::Ready(r) if r.model.line.sections.len() > crate::frame_work::SPREAD_ABOVE
+        ));
         // The look (once) and the UI scale (when chosen).
         if self.applied_scale != Some(self.ui_scale) {
             if self.applied_scale.is_none() {

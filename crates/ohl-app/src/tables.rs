@@ -719,7 +719,7 @@ impl TableKind {
     /// whole line for each row — the same objects, the first of an id as
     /// a search finds it, so the same rows in the same order.
     pub fn rows_counted(self, model: &Model, case: usize) -> (Vec<Row>, usize) {
-        ohl_line::lookups::indexed(&model.line, None, || match model.stored_line() {
+        model.line_indexed(|| match model.stored_line() {
             Some(stored) => {
                 ohl_line::lookups::indexed(stored, None, || self.rows_counted_in(model, case))
             }

@@ -431,7 +431,7 @@ impl Ready {
         if dragged {
             self.profile.dragged();
         } else {
-            self.profile.invalidate();
+            self.profile.changed();
         }
         self.drawings.invalidate_preview();
     }
