@@ -4900,6 +4900,32 @@ Measured with `country_view_benchmark` (`crates/ohl-app/src/country_bench.rs`:
 the turns, the pointer coming over the view, `OHL_BENCH_PROFILE=closed`,
 `OHL_BENCH_PICKSETS`).
 
+### The graphics card's time with dense LiDAR points (2026-12-19)
+
+The country network with LiDAR on 50 routes, one route worked on, the 3D
+view 600 m above it (some 600 000 points and 870 000 segments drawn),
+load 7 to 12 on 10 cores; a frame, ms (median / the slowest; frames over
+16 ms of 90):
+
+| | Before | After |
+|---|---|---|
+| Turning, fast | 16.2 / 32.2 (47) | 12.2–12.4 / 18.7–18.8 (2–5) |
+| Turning, slowly | 13.4 / 23.7 (29) | 11.0–11.1 / 14.6–15.0 (0) |
+| Turning by the mouse | 14.7 / 26.6 (33) | 10.5–11.5 / 15.5–16.8 (0–1) |
+| of which the graphics card, turning fast | 12.3 / 23.0 | 8.6–9.0 / 10.4–10.5 |
+
+The app's own work was 1.5–1.7 ms of these; the rest the graphics card's.
+Each point and each segment is a square of a width in pixels made from
+one instance: now as a strip of 4 corners, not a list of 6 (the same two
+triangles, split along the same diagonal); points all opaque (the
+LiDAR's) are drawn without blending (the same colours), and without a cut
+view's box no fragment is discarded, so the graphics card draws only
+what is in front. The same picture to the bit (test: a scene of 400 dots
+and 200 segments of many widths, some translucent, rendered by the
+renderer before and after; with the other diagonal 8 of its 76 800
+pixels differed, where two segments cross at one depth). The points are
+not fewer: nothing thinned.
+
 ### Applying routes in Versions › Working on… (2026-12-18)
 
 The frame of Apply, timed by phase (one route of the country network

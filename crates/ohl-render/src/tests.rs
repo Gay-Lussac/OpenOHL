@@ -325,3 +325,92 @@ fn turning_and_zooming_about_a_point_keep_it_in_place() {
     assert!((after[0] - zoomed[0]).hypot(after[1] - zoomed[1]) < 1e-3);
     assert!((d(&cam) - 0.5 * far).abs() < 1e-6 * far);
 }
+
+/// A scene of dots of many sizes and segments of many widths at places
+/// between pixels, some translucent, over a surface.
+fn speckled() -> Scene {
+    let mut s = Scene::new(O);
+    let mut seed = 12_345u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    s.triangle(
+        [
+            at(-60.0, -60.0, 0.0),
+            at(60.0, -60.0, 0.0),
+            at(0.0, 60.0, 0.0),
+        ],
+        [[90, 110, 80, 255]; 3],
+    );
+    for k in 0..400 {
+        let p = at(120.0 * next() - 60.0, 120.0 * next() - 60.0, 20.0 * next());
+        let c = [(255.0 * next()) as u8, (255.0 * next()) as u8, 200, 255];
+        s.point(p, c, 1.0 + (k % 12) as f32);
+    }
+    for k in 0..200 {
+        let a = at(120.0 * next() - 60.0, 120.0 * next() - 60.0, 20.0 * next());
+        let b = at(120.0 * next() - 60.0, 120.0 * next() - 60.0, 20.0 * next());
+        let alpha = if k % 3 == 0 { 120 } else { 255 };
+        s.polyline(
+            &[a, b],
+            [230, (k % 255) as u8, 40, alpha],
+            1.0 + (k % 6) as f32,
+        );
+    }
+    s
+}
+
+/// Without a clip box no fragment is discarded and points all opaque
+/// are drawn without blending (2026-12-19, the GPU's time with dense
+/// LiDAR points): the same picture as with a clip box holding all and as
+/// with the points blended.
+#[test]
+fn the_picture_is_the_same_without_the_clip_box_and_blending() {
+    let s = speckled();
+    let mut cam = Camera::fit(&s.bounds().unwrap());
+    cam.pitch = 0.6;
+    let (w, h) = (320, 240);
+    let render = |scenes: &[&Scene], clip| render_rgba_clipped(scenes, &cam, w, h, clip);
+    let plain = match render(&[&s], None) {
+        Ok(i) => i,
+        Err(e) => {
+            assert!(
+                ohl_core::env::var_os("OHL_REQUIRE_GPU_TESTS").is_none(),
+                "no GPU: {e}"
+            );
+            eprintln!("skipping: {e}");
+            return;
+        }
+    };
+    assert!(plain.chunks(4).filter(|p| p[..3] != BACKGROUND).count() > 10_000);
+    let all = Clip {
+        origin: at(0.0, 0.0, 0.0),
+        ahead: [1.0, 0.0],
+        depth: 1e4,
+        width: 1e4,
+    };
+    assert!(
+        plain == render(&[&s], Some(all)).unwrap(),
+        "with the clip box"
+    );
+    // One translucent point more, out of the view: the points blended.
+    let mut blended = s.clone();
+    blended.point(at(5_000.0, 0.0, 0.0), [255, 255, 255, 100], 2.0);
+    assert!(!GpuScene::new(&headless_device().unwrap().0, &blended).opaque);
+    assert!(plain == render(&[&blended], None).unwrap(), "blended");
+    // (The points and segments drawn as strips of two triangles, not as
+    // lists of six corners: the same picture to the bit, checked once
+    // with this scene against the renderer before, 2026-12-19; with the
+    // other diagonal 8 pixels of 76 800 differed, where two segments
+    // cross at one depth.)
+    eprintln!("picture {:016x}", picture_hash(&plain));
+}
+
+/// A hash of a picture's bytes.
+fn picture_hash(image: &[u8]) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    image.hash(&mut h);
+    h.finish()
+}

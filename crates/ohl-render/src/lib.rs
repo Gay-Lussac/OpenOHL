@@ -599,6 +599,9 @@ pub struct GpuScene {
     points: Vec<(wgpu::Buffer, u32)>,
     triangles: Vec<(wgpu::Buffer, u32)>,
     glass: Vec<(wgpu::Buffer, u32)>,
+    /// Whether every point is opaque (drawn without blending: the same
+    /// colours).
+    opaque: bool,
 }
 
 impl GpuScene {
@@ -636,6 +639,7 @@ impl GpuScene {
             points: buffer_pieces(device, &scene.points, "points", 1, max),
             triangles: buffer_pieces(device, &scene.triangles, "triangles", 3, max),
             glass: buffer_pieces(device, &scene.glass, "glass", 3, max),
+            opaque: scene.points.iter().all(|p| p.color[3] == 255),
         }
     }
 }
@@ -674,7 +678,9 @@ fn buffer_pieces<T: bytemuck::Pod>(
 
 /// Draws scenes into an offscreen colour texture.
 pub struct Renderer {
-    pipelines: [wgpu::RenderPipeline; 4],
+    /// Without the clip box and with it: surfaces, points, segments,
+    /// translucent triangles, points all opaque.
+    pipelines: [[wgpu::RenderPipeline; 5]; 2],
     uniform: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     targets: Option<Targets>,
@@ -733,8 +739,16 @@ impl Renderer {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline =
-            |entry: &str, layout: wgpu::VertexBufferLayout<'_>, bias: i32, write: bool| {
+        // Two sets: without the clip box (no fragment discarded, which
+        // keeps the GPU's early depth test) and with it.
+        let set = |clipped: bool| {
+            let pipeline = |entry: &str,
+                            layout: wgpu::VertexBufferLayout<'_>,
+                            bias: i32,
+                            write: bool,
+                            blend: bool| {
+                // Points and segments: a quad per instance, as a strip.
+                let quad = entry == "vs_point" || entry == "vs_line";
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some("ohl-render"),
                     layout: Some(&pipeline_layout),
@@ -746,15 +760,22 @@ impl Renderer {
                     },
                     fragment: Some(wgpu::FragmentState {
                         module: &shader,
-                        entry_point: Some("fs_main"),
+                        entry_point: Some(if clipped { "fs_main" } else { "fs_plain" }),
                         compilation_options: Default::default(),
                         targets: &[Some(wgpu::ColorTargetState {
                             format: COLOR_FORMAT,
-                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                            blend: blend.then_some(wgpu::BlendState::ALPHA_BLENDING),
                             write_mask: wgpu::ColorWrites::ALL,
                         })],
                     }),
-                    primitive: wgpu::PrimitiveState::default(),
+                    primitive: wgpu::PrimitiveState {
+                        topology: if quad {
+                            wgpu::PrimitiveTopology::TriangleStrip
+                        } else {
+                            wgpu::PrimitiveTopology::TriangleList
+                        },
+                        ..Default::default()
+                    },
                     depth_stencil: Some(wgpu::DepthStencilState {
                         format: DEPTH_FORMAT,
                         depth_write_enabled: Some(write),
@@ -775,51 +796,44 @@ impl Renderer {
                     cache: None,
                 })
             };
-        let surface = pipeline(
-            "vs_surface",
-            wgpu::VertexBufferLayout {
+            const VERTEX: [wgpu::VertexAttribute; 2] =
+                wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4];
+            const DOT: [wgpu::VertexAttribute; 3] =
+                wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4, 2 => Float32];
+            let vertices = || wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4],
-            },
-            2,
-            true,
-        );
-        // Translucent triangles: tested against the depth, never writing it.
-        let glass = pipeline(
-            "vs_surface",
-            wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<Vertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4],
-            },
-            2,
-            false,
-        );
-        let points = pipeline(
-            "vs_point",
-            wgpu::VertexBufferLayout {
+                attributes: &VERTEX,
+            };
+            let dots = || wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<Dot>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4, 2 => Float32],
-            },
-            0,
-            true,
-        );
-        let lines = pipeline(
-            "vs_line",
-            wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<Segment>() as u64,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &wgpu::vertex_attr_array![
-                    0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Float32
-                ],
-            },
-            0,
-            true,
-        );
+                attributes: &DOT,
+            };
+            let surface = pipeline("vs_surface", vertices(), 2, true, true);
+            // Translucent triangles: tested against the depth, never writing it.
+            let glass = pipeline("vs_surface", vertices(), 2, false, true);
+            let points = pipeline("vs_point", dots(), 0, true, true);
+            let lines = pipeline(
+                "vs_line",
+                wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Segment>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Float32
+                    ],
+                },
+                0,
+                true,
+                true,
+            );
+            // Points all opaque: not blended (the same colours), so the GPU
+            // draws only those in front.
+            let opaque = pipeline("vs_point", dots(), 0, true, false);
+            [surface, points, lines, glass, opaque]
+        };
         Self {
-            pipelines: [surface, points, lines, glass],
+            pipelines: [set(false), set(true)],
             uniform,
             bind_group,
             targets: None,
@@ -964,22 +978,31 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, bind_group, &[]);
-            for (k, pipeline) in pipelines.iter().enumerate() {
-                pass.set_pipeline(pipeline);
+            let set = &pipelines[usize::from(self.clip.is_some())];
+            for k in 0..4 {
+                let mut current = None;
                 for layer in layers {
-                    let part = match k {
-                        0 => &layer.triangles,
-                        1 => &layer.points,
-                        2 => &layer.lines,
-                        _ => &layer.glass,
+                    let (part, p) = match k {
+                        0 => (&layer.triangles, 0),
+                        1 => (&layer.points, if layer.opaque { 4 } else { 1 }),
+                        2 => (&layer.lines, 2),
+                        _ => (&layer.glass, 3),
                     };
+                    if part.is_empty() {
+                        continue;
+                    }
+                    if current != Some(p) {
+                        pass.set_pipeline(&set[p]);
+                        current = Some(p);
+                    }
                     for (buffer, n) in part {
                         pass.set_vertex_buffer(0, buffer.slice(..));
                         if k == 0 || k == 3 {
                             pass.draw(0..*n, 0..1);
                         } else {
-                            // A quad per point or segment instance.
-                            pass.draw(0..6, 0..*n);
+                            // A quad per point or segment instance: a strip
+                            // of two triangles.
+                            pass.draw(0..4, 0..*n);
                         }
                     }
                 }
