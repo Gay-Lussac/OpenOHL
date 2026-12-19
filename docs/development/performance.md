@@ -4843,6 +4843,29 @@ What remains in placing the structures: the check of the legs each
 structure chooses copies its type's members with their fields (a third
 of it, in the line's library code), then the rest of placing them.
 
+With the LiDAR of all its 154 routes (the file prepared by `ohl pointcloud
+index`), no ground kept from before, load 2 to 4; seconds after the
+start, the first opening read from the disk / opened again (the same
+process, its ground kept by the first):
+
+| | 2026-12-19, before | First, from the disk | Again |
+|---|---|---|---|
+| The model | 16.5 | 9.1 | 7.9 |
+| The first picture | 21.9 | 14.0 | 10.5 |
+| The points 600 m from the route drawn | | 14.2 | 12.9 |
+| The ground near the route (its 112 pieces made / kept) | 27.3 | 19.7 | 12.9 |
+| Memory then, MB | | 7 749 | 8 513 |
+
+"From the disk": none of the file's pages were in memory before the
+first opening (a fresh clone of the file, its pages asked with `mincore`:
+0.00 % of 88.7 GB; emptying the system's file cache needs an
+administrator's password, not asked). The opening read 1.67 GB of it
+(1.9 %), most of it while the first picture was drawn: the first picture
+comes 4.9 s after the model from the disk, 2.6 s when the pages are in
+memory. The earlier "before" column had the file's pages in memory.
+While the ground near the route comes in, the profile is made again with
+each piece: its slowest frame 148 ms, the rest of the 511 frames below.
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then
