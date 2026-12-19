@@ -216,7 +216,7 @@ impl Run {
 }
 
 /// The process's memory, MB (resident).
-fn memory() -> f64 {
+pub(crate) fn memory() -> f64 {
     let out = std::process::Command::new("ps")
         .args(["-o", "rss=", "-p", &std::process::id().to_string()])
         .output()
@@ -228,7 +228,7 @@ fn memory() -> f64 {
         / 1024.0
 }
 
-fn load() -> String {
+pub(crate) fn load() -> String {
     let out = std::process::Command::new("uptime").output().unwrap();
     let t = String::from_utf8_lossy(&out.stdout).into_owned();
     t.rsplit("load averages:")
@@ -240,7 +240,7 @@ fn load() -> String {
 
 /// Frames until nothing is left to build or solve, at most `s` seconds:
 /// how many, how long, the slowest.
-fn settle(h: &mut Harness<'static, App>, s: f64) -> (usize, f64, f64) {
+pub(crate) fn settle(h: &mut Harness<'static, App>, s: f64) -> (usize, f64, f64) {
     let t = Instant::now();
     let (mut n, mut worst) = (0, 0f64);
     loop {

@@ -76,33 +76,46 @@ pub struct Local {
 /// gives local conditions — no other solve), else localized for
 /// `purpose`.
 pub fn prepare(line: &Line, ticked: bool, purpose: Purpose) -> Local {
+    prepare_from(std::borrow::Cow::Borrowed(line), ticked, purpose)
+}
+
+/// [`prepare`] on a line of the check's own, taken as it is where it is
+/// not localized (2026-12-19: a country network's line copied once more
+/// for the ground clearances, 200 ms).
+pub fn prepare_owned(line: Line, ticked: bool, purpose: Purpose) -> Local {
+    prepare_from(std::borrow::Cow::Owned(line), ticked, purpose)
+}
+
+fn prepare_from(line: std::borrow::Cow<'_, Line>, ticked: bool, purpose: Purpose) -> Local {
     let structures = line
         .structures
         .iter()
         .filter(|s| !s.local.is_empty())
         .count();
     let applied = ticked && structures > 0;
+    let rule = line.solver.local_spans;
+    let groups = (
+        line.structures
+            .iter()
+            .filter(|s| !s.weather_groups.is_empty())
+            .count(),
+        line.sections
+            .iter()
+            .filter(|s| !s.weather_groups.is_empty())
+            .count(),
+    );
     Local {
         line: if applied {
-            ohl_line::local::localized(line, purpose)
+            ohl_line::local::localized(&line, purpose)
         } else {
-            line.clone()
+            line.into_owned()
         },
         ticked,
         applied,
         purpose,
         structures,
-        rule: line.solver.local_spans,
-        groups: (
-            line.structures
-                .iter()
-                .filter(|s| !s.weather_groups.is_empty())
-                .count(),
-            line.sections
-                .iter()
-                .filter(|s| !s.weather_groups.is_empty())
-                .count(),
-        ),
+        rule,
+        groups,
         solving: Mutex::new((Duration::ZERO, 0)),
     }
 }

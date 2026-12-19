@@ -293,6 +293,11 @@ pub struct ZoneWindow {
     /// limit), and what a run will do, in words: updated as shown.
     points: u64,
     estimate: String,
+    /// What [`ZoneWindow::estimate`] was made from: the line's version,
+    /// the window's settings, the points' revision and the routes worked
+    /// on (2026-12-19: made at every frame, 6.9 s each on a country
+    /// network).
+    estimate_of: Option<u64>,
     /// What the views draw of this window: shown (open with a report),
     /// the report's generation.
     drawn: Option<(bool, u64)>,
@@ -442,6 +447,7 @@ impl ZoneWindow {
             rows: Default::default(),
             points: 0,
             estimate: String::new(),
+            estimate_of: None,
         }
     }
 
@@ -706,13 +712,18 @@ impl ZoneWindow {
         // clearances; kept in the rule file's [check]).
         // Parameters per route (C3's question 14): the window's own
         // settings the finest of the sets of the sections checked, said.
-        let (defaults, parameters_note) =
-            crate::route_parameters::window_defaults(&model.line, &self.check);
-        let local = crate::local_solve::prepare(
-            &crate::route_parameters::with_check_defaults(&model.line, &defaults),
-            self.check.local,
-            LOCAL.0,
-        );
+        let (defaults, parameters_note) = {
+            let _s = crate::perf::span("run: the window's defaults");
+            crate::route_parameters::window_defaults(&model.line, &self.check)
+        };
+        let local = {
+            let _s = crate::perf::span("run: local conditions");
+            crate::local_solve::prepare_owned(
+                crate::route_parameters::with_check_defaults(&model.line, &defaults),
+                self.check.local,
+                LOCAL.0,
+            )
+        };
         let library = model.library.clone();
         let cloud = model.cloud.clone();
         let ground = model.ground_for_checks();
@@ -1091,6 +1102,16 @@ impl ZoneWindow {
     /// the widest reach of a rule, the LiDAR points of the rules' classes
     /// and the time limit.
     fn update_estimate(&mut self, model: &Model) {
+        let of = crate::revision::hash_debug(&(
+            model.line_version,
+            self.settings_hash(),
+            model.revisions.points,
+            model.working_on(),
+        ));
+        if self.estimate_of == Some(of) {
+            return;
+        }
+        self.estimate_of = Some(of);
         self.points = model
             .cloud
             .as_ref()
@@ -1103,16 +1124,24 @@ impl ZoneWindow {
             &self.wind,
         );
         let mut sections = zone::sections_needed(&model.line, &self.rules);
+        // Each id's first section (before: the line searched for each
+        // section needed, 31 000² comparisons on a country network).
+        let mut first: std::collections::HashMap<&str, &ohl_line::Section> =
+            std::collections::HashMap::new();
+        for s in &model.line.sections {
+            first.entry(s.id.as_str()).or_insert(s);
+        }
         sections.retain(|id| {
-            model
-                .line
-                .sections
-                .iter()
-                .find(|s| &s.id == id)
+            first
+                .get(id.as_str())
                 .is_some_and(|s| self.check.takes_circuit(&s.circuit_name))
         });
         if let Some((on, _)) = self.check.wires_on(&model.line) {
             sections.retain(|id| on.contains(id));
+        }
+        // The routes worked on only, as the run takes them.
+        if let Some(scope) = model.scope_kept() {
+            sections.retain(|id| scope.sections.contains(id));
         }
         let voltages = line_voltages(model);
         let margin = crate::route_parameters::window_defaults(&model.line, &self.check)

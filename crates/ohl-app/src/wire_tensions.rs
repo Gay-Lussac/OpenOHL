@@ -221,7 +221,11 @@ impl WireTensionsWindow {
     /// Starts a check: each weather case of the rules solved in the
     /// background (as the line is), every span checked.
     pub fn start(&mut self, model: &Model, ctx: &egui::Context) {
-        if let Some(why) = self.why_not_run().or_else(|| self.scope.why_not_on(model)) {
+        let why = {
+            let _s = crate::perf::span("run: why not");
+            self.why_not_run().or_else(|| self.scope.why_not_on(model))
+        };
+        if let Some(why) = why {
             self.job.result = Some(Err(format!("not run: {why}")));
             return;
         }
@@ -239,7 +243,11 @@ impl WireTensionsWindow {
         }
         // The line's calculation level (plan of 2026-11-15, phases 5 and
         // 6).
-        let level = match crate::calc_level::LevelInputs::of(model) {
+        let level = {
+            let _s = crate::perf::span("run: calculation level");
+            crate::calc_level::LevelInputs::of(model)
+        };
+        let level = match level {
             Ok(l) => l,
             Err(e) => {
                 self.job.result = Some(Err(format!("not run: {e}")));
@@ -250,10 +258,20 @@ impl WireTensionsWindow {
         // strength).
         // On the scope's sections; with the structures flexible on the
         // whole line (each structure moves every wire at it).
-        let on = RunOn::of(model, &self.scope, Reads::Own).flexible(level.level);
-        let local = crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0);
-        let library = model.library.clone();
+        let on = {
+            let _s = crate::perf::span("run: what it runs on");
+            RunOn::of(model, &self.scope, Reads::Own).flexible(level.level)
+        };
+        let local = {
+            let _s = crate::perf::span("run: local conditions");
+            crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0)
+        };
+        let library = {
+            let _s = crate::perf::span("run: the library copied");
+            model.library.clone()
+        };
         let rules = self.rules.clone();
+        let _s = crate::perf::span("run: the revision taken, the job started");
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let line = local.line();

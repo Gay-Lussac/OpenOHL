@@ -2386,6 +2386,21 @@ impl Model {
             })
     }
 
+    /// [`crate::worked_part::WorkedPart::of`] of the line for `scope`
+    /// (`index`: the line's), with what solves its sections together kept
+    /// by the line's version (2026-12-19: a check's run on a route of a
+    /// country worked it out again, 330-380 ms at each Run).
+    pub fn part_for(
+        &self,
+        index: &ohl_line::index::LineIndex,
+        scope: &Scope,
+    ) -> Option<crate::worked_part::WorkedPart> {
+        let joined = self.kept.worked_joined.get(self.line_version, || {
+            std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, index))
+        });
+        crate::worked_part::WorkedPart::of_joined(&self.line, index, scope, &joined)
+    }
+
     /// Structure `id` is shown at another place while it is dragged
     /// ([`Model::preview_move`]; the line's version before it: `before`):
     /// what the routes and alignments hold and the wires' colours stay

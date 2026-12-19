@@ -256,3 +256,216 @@ fn country_checks_benchmark() {
         });
     }
 }
+
+/// A check of [`country_checks_window_benchmark`]: set up, started as Run starts
+/// it, and whether its result is there.
+struct CheckRun {
+    name: &'static str,
+    open: fn(&mut crate::app::Ready),
+    start: fn(&mut crate::app::Ready, &egui::Context),
+    done: fn(&mut crate::app::Ready) -> bool,
+}
+
+/// The ground rule of the benchmark: an invented 12 m (not a
+/// regulation's value).
+fn bench_ground_rule() -> ohl_clearance::zone::ZoneRule {
+    ohl_clearance::zone::ZoneRule {
+        name: "invented 12 m".into(),
+        distance: ohl_clearance::rules::Requirement::Fixed(12.0),
+        ..crate::clearance_zones::first_rule()
+    }
+}
+
+const CHECK_RUNS: &[CheckRun] = &[
+    CheckRun {
+        name: "wire tensions",
+        open: |r| {
+            r.wire_tensions.show(&r.model);
+            r.wire_tensions.rules = vec![ohl_clearance::tension::TensionRule {
+                factor: 0.2,
+                ..ohl_clearance::tension::TensionRule::blank("invented 0.2")
+            }];
+        },
+        start: |r, ctx| r.wire_tensions.start(&r.model, ctx),
+        done: |r| r.wire_tensions.job.result.is_some(),
+    },
+    CheckRun {
+        name: "string checks",
+        open: |r| r.string_checks.show(&r.model),
+        start: |r, ctx| r.string_checks.start(&r.model, ctx),
+        done: |r| r.string_checks.job.result.is_some(),
+    },
+    CheckRun {
+        name: "internal clearances",
+        open: |r| {
+            r.internal_clearances.show(&r.model);
+            r.internal_clearances.rules = vec![ohl_clearance::internal::InternalRule {
+                distance: ohl_clearance::rules::Requirement::Fixed(3.0),
+                ..ohl_clearance::internal::InternalRule::blank("invented 3 m")
+            }];
+        },
+        start: |r, ctx| r.internal_clearances.start(&r.model, ctx),
+        done: |r| r.internal_clearances.job.result.is_some(),
+    },
+    CheckRun {
+        name: "wire clearances",
+        open: |r| {
+            r.clearances.rules = Some(Ok(ohl_clearance::RuleSet::parse(
+                "[[rule]]\nname = \"phase to phase\"\ntarget = \"same_line\"\nradial = \"3 m\"\n",
+            )
+            .unwrap()
+            .rules));
+        },
+        start: |r, ctx| crate::app::start_clearance_check(ctx, r),
+        done: |r| r.clearances.report.is_some() && !r.clearances.running(),
+    },
+    CheckRun {
+        name: "vertical clearances",
+        open: |r| {
+            r.vertical_clearances.show(&r.model);
+            r.vertical_clearances.rules = vec![bench_ground_rule()];
+        },
+        start: |r, ctx| r.vertical_clearances.start(&mut r.model, ctx),
+        done: |r| matches!(r.vertical_clearances.result(), (Some(_), false)),
+    },
+    CheckRun {
+        name: "radial clearances",
+        open: |r| {
+            r.radial_clearances.show(&r.model);
+            r.radial_clearances.rules = vec![bench_ground_rule()];
+        },
+        start: |r, ctx| r.radial_clearances.start(&mut r.model, ctx),
+        done: |r| matches!(r.radial_clearances.result(), (Some(_), false)),
+    },
+];
+
+/// The checks as the windows run them, one after another on one opening
+/// of a country with one route worked on (`OHL_BENCH_ROUTE`), its LiDAR
+/// and its ground (kept where `OHL_GROUND_FOLDER` names a folder), the
+/// ground clearances too: for each, what its start takes on the window's
+/// thread with its phases, the time until its result, the slowest frame
+/// meanwhile, the ground's pieces made. `OHL_BENCH_ONLY`: the checks whose
+/// name holds it.
+///
+/// ```bash
+/// OHL_BENCH_FILE=/path/to/copy.ohl OHL_BENCH_ROUTE=ID cargo test --profile bench-fast -p ohl-app country_checks_window_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture and OHL_BENCH_FILE"]
+fn country_checks_window_benchmark() {
+    let var = |n: &str| ohl_core::env::var(n).ok();
+    let Some(file) = ohl_core::env::var_os("OHL_BENCH_FILE") else {
+        eprintln!("OHL_BENCH_FILE not set");
+        return;
+    };
+    if !crate::bench::gpu() {
+        return;
+    }
+    if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::ground_file::begin(None);
+    }
+    let only = var("OHL_BENCH_ONLY");
+    println!("load {}", crate::country_bench::load());
+    let t = Instant::now();
+    let m = model::load(
+        Sources {
+            file: file.into(),
+            point_budget: 2_000_000,
+            corridor: 60.0,
+            ground_later: Some(model::SAMPLED_ABOVE),
+            streamed_above: Some(model::SAMPLED_ABOVE),
+            view: Some(ViewPrefs {
+                work_routes: var("OHL_BENCH_ROUTE").into_iter().collect(),
+                ..ViewPrefs::default()
+            }),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    println!(
+        "opened in {:.2} s: {} sections, {} of them worked on; memory {:.0} MB",
+        t.elapsed().as_secs_f64(),
+        m.line.sections.len(),
+        m.worked_part()
+            .map_or(m.line.sections.len(), |p| p.sections.len()),
+        crate::country_bench::memory()
+    );
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .with_max_steps(1)
+        .wgpu()
+        .build_eframe(|cc| crate::app::App::with_model(m, cc.wgpu_render_state.clone()));
+    crate::country_bench::settle(&mut h, 300.0);
+    // Its ground there (the ground rules wait for it).
+    let waited = Instant::now();
+    while h
+        .state_mut()
+        .ready()
+        .is_some_and(|r| r.model.ground_waits().is_some())
+        && waited.elapsed().as_secs() < 600
+    {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    crate::country_bench::settle(&mut h, 120.0);
+    println!(
+        "ready after {:.2} s; memory {:.0} MB; load {}",
+        t.elapsed().as_secs_f64(),
+        crate::country_bench::memory(),
+        crate::country_bench::load()
+    );
+    crate::perf::enable(true);
+    let pieces = |h: &mut egui_kittest::Harness<'_, crate::app::App>| {
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .ground
+            .as_ref()
+            .map(|g| (g.pieces().len(), g.num_parts()))
+    };
+    for c in CHECK_RUNS {
+        if only.as_ref().is_some_and(|o| !c.name.contains(o.as_str())) {
+            continue;
+        }
+        (c.open)(h.state_mut().ready().unwrap());
+        h.step();
+        h.step();
+        let _ = crate::perf::take();
+        let ctx = h.ctx.clone();
+        let at = Instant::now();
+        {
+            let _s = crate::perf::span("started");
+            (c.start)(h.state_mut().ready().unwrap(), &ctx);
+        }
+        let started = at.elapsed().as_secs_f64() * 1e3;
+        let before = pieces(&mut h);
+        let mut phases = crate::perf::take();
+        phases.sort_by_key(|p| std::cmp::Reverse(p.1));
+        let mut worst = 0f64;
+        while !(c.done)(h.state_mut().ready().unwrap()) && at.elapsed().as_secs() < 1_800 {
+            let one = Instant::now();
+            h.step();
+            worst = worst.max(one.elapsed().as_secs_f64() * 1e3);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        println!(
+            "  {}: started in {started:.0} ms ({}), result after {:.2} s, the slowest frame \
+             meanwhile {worst:.0} ms; the ground's pieces {before:?} before, {:?} after; memory \
+             {:.0} MB; load {}",
+            c.name,
+            phases
+                .iter()
+                .filter(|p| p.1.as_millis() >= 5)
+                .take(12)
+                .map(|(n, d, _)| format!("{n} {:.0}", d.as_secs_f64() * 1e3))
+                .collect::<Vec<_>>()
+                .join(", "),
+            at.elapsed().as_secs_f64(),
+            pieces(&mut h),
+            crate::country_bench::memory(),
+            crate::country_bench::load()
+        );
+    }
+}

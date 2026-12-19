@@ -5358,6 +5358,49 @@ the plugin's time limit). On the whole line, minutes of each such run go
 drawn (`ohl_line::bundles::BundleLines::new` searches the sections for every
 shape): a change in the line crate, not made here.
 
+### The checks' windows on a country with its LiDAR and ground (2026-12-19)
+
+The country network with the masts' outlines and the LiDAR of all its
+routes (31 029 sections), its ground kept (4 771 pieces of 1 km, 112 made
+near the route), one route worked on (515 sections), `bench-fast` build;
+each check's window opened and Run, timed on the window's thread (the
+frame of Run), to the result, and the slowest frame meanwhile; before:
+load 8 to 15; after: load 9 to 13 (a second run at load 14 to 17 was
+faster throughout):
+
+| Check | Run's frame, ms | Result after, s | Slowest frame meanwhile, ms |
+|---|---|---|---|
+| Wire tensions | 853 / 1 096 (598) | 1.6 / 2.3 (1.2) | 111 / 162 (87) |
+| String checks | 160 / 55 (32) | 0.7 / 1.1 (0.5) | 14 / 45 (12) |
+| Internal clearances | 169 / 66 (38) | 1.2 / 1.4 (0.8) | 221 / 274 (178) |
+| Wire clearances | 225 / 232 (185) | 11.8 / 10.7 (6.4) | 153 / 69 (48) |
+| Vertical clearances to the ground | 608 / 152 (422) | 29.9 / 19.2 (14.5) | 4 504 / 261 (171) |
+| Radial clearances to the ground | stopped after 20 min / 151 (443) | – / 19.6 (14.5) | – / 293 (164) |
+
+(before / after, the second run after in brackets; it ran before the
+ground clearances took the line's copy as their own.)
+
+What scaled with the network and not with the route: the radial
+clearance to the ground counted the ground's triangles for its marks,
+which made every piece of the country's ground (4 771 pieces, more than
+20 minutes; now the marks grow with the triangles met, only the pieces
+near the wires made: test on a ground made when asked, the same results
+as on the ground with every piece there, only the pieces near the wire made);
+the ground clearances' estimate in their window went through the whole
+line at each frame and looked for each section's first among all of them
+(now made again only when the line, its options, the points or the routes
+worked on change, by a table of the sections' ids, on the sections the
+run takes); each check's Run worked out again what solves the network's
+sections together (120–130 ms; now the one kept by the line's version:
+test, a check's part made with it is the one made anew); the ground
+clearances copied the whole line once more for the local conditions
+(about 270 ms; now the copy with the check's settings is taken as it is).
+
+What remains: the first check Run after a change of the line takes the
+line's revision, the whole line written out and hashed (about 830 ms on
+this network; the following checks find it kept); the parts of the
+line each check runs on (60–190 ms).
+
 Measured with the ignored test `country_checks_benchmark`
 (`crates/ohl-app/src/country_checks_bench.rs`), on a country file of your
 own (the synthetic country of the lists' benchmark):

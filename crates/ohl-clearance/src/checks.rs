@@ -1888,10 +1888,10 @@ thread_local! {
 fn nearest_triangle(terrain: &Terrain, p: P3, radius: f64) -> Option<(f64, P3)> {
     VISITED.with(|visited| {
         let (stamps, stamp) = &mut *visited.borrow_mut();
-        let n = terrain.num_triangles();
-        if stamps.len() < n {
-            stamps.resize(n, 0);
-        }
+        // (Grown as triangles are listed: a ground in pieces numbers those
+        // of the pieces made so far; its count made every piece of it,
+        // 2026-12-19: every 1 km piece of a country's LiDAR ground, more
+        // than 20 min, for radial clearances along one route.)
         *stamp = stamp.wrapping_add(1);
         if *stamp == 0 {
             stamps.fill(0);
@@ -1900,6 +1900,9 @@ fn nearest_triangle(terrain: &Terrain, p: P3, radius: f64) -> Option<(f64, P3)> 
         let stamp = *stamp;
         let mut nearest: Option<(f64, P3)> = None;
         terrain.triangles_near_indexed(p[0], p[1], radius, |k, [ta, tb, tc]| {
+            if stamps.len() <= k {
+                stamps.resize(k + 1, 0);
+            }
             if stamps[k] == stamp {
                 return;
             }
@@ -2422,6 +2425,54 @@ mod tests {
         // requirement there.
         assert!((high.reach(&[], &[], 2000.0) - (10.26 + high.search_margin)).abs() < 1e-9);
         assert!((top_of(&[wires[0].clone(), b]) - 2000.2).abs() < 1e-12);
+    }
+
+    /// The radial clearance to a ground in pieces made when asked for
+    /// (a country's LiDAR ground): only the pieces near the wire made
+    /// (2026-12-19: the count of its triangles made every piece), the same
+    /// results as on the ground with every piece there.
+    #[test]
+    fn a_ground_in_pieces_is_made_near_the_wire_only() {
+        use ohl_terrain::pieces::{Key, Make, Piece};
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let side = ohl_terrain::pieces::SIDE;
+        let mut points = Vec::new();
+        for i in 0..=(8.0 * side / 64.0) as i64 {
+            for j in 0..=(side / 64.0) as i64 {
+                let (x, y) = (i as f64 * 64.0, j as f64 * 64.0);
+                points.push([x, y, 0.01 * x + 3.0 * (y / 97.0).sin()]);
+            }
+        }
+        let pieces = ohl_terrain::pieces::of_points(&points, 200.0).unwrap();
+        assert!(pieces.len() >= 8, "{}", pieces.len());
+        struct Held(Vec<Arc<Piece>>, AtomicUsize);
+        impl Make for Held {
+            fn make(&self, key: Key) -> Result<Arc<Piece>, String> {
+                self.1.fetch_add(1, Ordering::Relaxed);
+                self.0
+                    .iter()
+                    .find(|p| p.key == key)
+                    .cloned()
+                    .ok_or_else(|| "none".into())
+            }
+        }
+        let held = Arc::new(Held(pieces.clone(), AtomicUsize::new(0)));
+        let keys: Vec<Key> = pieces.iter().map(|p| p.key).collect();
+        let asked = Terrain::asked(keys, 200.0, held.clone(), Vec::new());
+        let whole = Terrain::of_pieces(pieces.clone()).unwrap();
+        let wires = vec![straight(
+            "S",
+            "L1",
+            [100.0, 500.0, 12.0],
+            [900.0, 500.0, 18.0],
+        )];
+        let r = rule("[[rule]]\nname = \"g\"\ntarget = \"ground\"\nvertical = 9.0\nradial = 8.0");
+        let on_asked = ground_check(&r, &wires, &asked);
+        let made = held.1.load(Ordering::Relaxed);
+        assert!(made > 0 && made <= 3, "{made} of {}", pieces.len());
+        assert!(on_asked[0].radial.is_some());
+        assert_eq!(on_asked, ground_check(&r, &wires, &whole));
     }
 
     #[test]

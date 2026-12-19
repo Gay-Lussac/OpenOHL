@@ -190,7 +190,7 @@ impl RunOn {
         });
         let part = match shown {
             Some(p) => Some(p),
-            None => WorkedPart::of(line, index, &wanted).map(Arc::new),
+            None => model.part_for(index, &wanted).map(Arc::new),
         }
         .and_then(|p| with_potentials(model, index, p, wanted));
         Self {
@@ -525,7 +525,7 @@ fn with_potentials(
             wanted.sections.extend(path);
         }
     }
-    let part = WorkedPart::of(&model.line, index, &wanted)?;
+    let part = model.part_for(index, &wanted)?;
     other(&part)?.is_empty().then(|| Arc::new(part))
 }
 

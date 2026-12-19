@@ -916,6 +916,9 @@ fn what_is_solved_together_is_kept_from_the_opening() {
         if let Some(part) = m.worked_part() {
             let anew = crate::worked_part::WorkedPart::of(&m.line, &index, &m.scope().unwrap());
             assert!(anew.as_ref() == Some(&*part), "{id}");
+            // A check's own part (RunOn) made with what is kept is the
+            // one made anew.
+            assert!(m.part_for(&index, &m.scope().unwrap()) == anew, "{id}");
             compared += 1;
         }
     }
