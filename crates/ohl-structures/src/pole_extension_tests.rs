@@ -420,7 +420,14 @@ fn a_leg_extension_per_leg() {
                     .collect()
             })
             .collect();
-        assert_eq!(t.place_stick_legs(to, -71.5, e, &c).unwrap(), moved);
+        // Each point to its last bit (Debug writes it so), each joint
+        // held once.
+        let placed = t.place_stick_legs(to, -71.5, e, &c).unwrap();
+        assert_eq!(format!("{placed:?}"), format!("{moved:?}"));
+        assert!(
+            placed.points().len()
+                <= x.nodes.len() + t.body.iter().map(|o| o.points.len()).sum::<usize>()
+        );
         let members: Vec<_> = lines
             .iter()
             .filter_map(|(m, l)| Some((m.clone()?, l)))

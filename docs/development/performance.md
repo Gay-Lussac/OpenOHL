@@ -4866,6 +4866,29 @@ memory. The earlier "before" column had the file's pages in memory.
 While the ground near the route comes in, the profile is made again with
 each piece: its slowest frame 148 ms, the rest of the 511 frames below.
 
+### A country's structures in memory (2026-12-19)
+
+The country network with the masts' outlines (12 321 structures of 1 417
+types), its line and libraries as the project holds them, read and
+placed as the opening does (`ohl-line`'s `country_memory` benchmark: the
+memory the program holds, counted by its allocator; seconds of one core),
+load 8 to 17 on 10 cores:
+
+| | Before | After |
+|---|---|---|
+| The structures placed by their types, with the resolve cache's copy: memory, MB | 1 143 | 442 |
+| — in allocations | 13.9 million | 3.3 million |
+| — seconds | 3.95–4.88 | 2.18–2.38 |
+| Placed again from the cache, seconds | 1.13–2.13 | 0.76–0.77 |
+
+The placed line is the same (its JSON, hashed, the same before and
+after). Where the memory went: each structure's stick drawing a list per
+member (about 680 per mast, two points each), held twice (the line's and
+the resolve cache's copy); now one list of points, each joint once, and
+the polylines as places in it, shared by both copies. The time: the
+drawing placed per joint, not per member end, and the leg check (7 977
+structures choose their legs) no longer copies the type's members.
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then

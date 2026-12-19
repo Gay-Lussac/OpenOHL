@@ -59,7 +59,7 @@ fn rich_line() -> Line {
     s.strings[0].description = "glass, 2019".into();
     s.omit = vec!["gone \"x\"".into()];
     s.omit_sets = vec![2];
-    s.members = vec![vec![[0.5, 1.0, 500.0], [0.25, 1.0, 530.125]]];
+    s.members = vec![vec![[0.5, 1.0, 500.0], [0.25, 1.0, 530.125]]].into();
     let a = &mut s.strings[0];
     a.label = "top \"A\" & <b>".into();
     a.insulator = Some("v-string".into());

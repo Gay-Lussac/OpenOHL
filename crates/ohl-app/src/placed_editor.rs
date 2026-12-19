@@ -335,7 +335,7 @@ impl PlacedEditor {
             })
             .collect();
         s.members = if t.members.is_empty() && t.body.is_empty() {
-            Vec::new()
+            Default::default()
         } else {
             t.place_stick(s.position, s.orientation_deg, None)?
         };

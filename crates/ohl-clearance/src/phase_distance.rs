@@ -1256,7 +1256,7 @@ pub(crate) mod tests {
             ],
             omit: Vec::new(),
             omit_sets: Vec::new(),
-            members: Vec::new(),
+            members: Default::default(),
             routes: Vec::new(),
             weather_groups: Vec::new(),
             soil_resistivity_ohm_m: None,

@@ -8,6 +8,23 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-19 (built: a country's structures take less memory)
+
+**Decision (2026-12-19):** "Go ahead with the next points and keep going
+without me unless it's critical." — approving a change of the
+calculation core's memory form: lighter structure types and placed
+structures in memory, the results identical (every solve, check and
+drawing the same to the bit; the files unchanged).
+[Measured](performance.md#a-countrys-structures-in-memory-2026-12-19).
+
+- **A placed structure's stick drawing** (`Structure.members`) is held as
+  polylines through points held once (`ohl_structures::Stick`): each
+  joint once, shared by the copies of the structure (the resolve cache's
+  and the line's). Written and read as before; the polylines the same
+  points to the last bit (tests).
+- **The legs a structure chooses** are checked without copying its
+  type's members (`StructureType::check_legs`).
+
 ## 2026-12-18 (built: a route ticked on a country takes a third of a frame before)
 
 **Decision (2026-12-18):** "The most important is that the view when moving

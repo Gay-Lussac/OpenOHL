@@ -200,6 +200,7 @@ use ohl_core::units::Length;
 use serde::Deserialize;
 
 use crate::insulators::{AssemblyKind, InsulatorLibrary};
+use crate::stick::Stick;
 use crate::{Library, LibraryItem};
 
 /// File extension of structure types.
@@ -2984,70 +2985,57 @@ impl StructureType {
         extension: Option<&str>,
         legs: &crate::extensions::LegChoice,
     ) -> Result<Vec<StickPart>, String> {
-        self.stick_made(extension, legs, |m| m.map(str::to_owned), |p| p)
+        self.stick_made(extension, legs, |m| m.map(str::to_owned))
     }
 
-    /// [`StructureType::stick_parts_legs`] with each line's member id as
-    /// `id` gives it and each point as `at` moves it (the placed stick
-    /// drawing: no ids, each point placed as it is made, 2026-12-19).
-    fn stick_made<I>(
+    /// The members' body the stick drawing takes with `extension` and
+    /// `legs` (none: the type has no members and no `body`, a mast and
+    /// arms are drawn), how far its points rise and whether they all do
+    /// (the extension's piece standing on the ground).
+    fn stick_body(
         &self,
         extension: Option<&str>,
         legs: &crate::extensions::LegChoice,
-        id: impl Fn(Option<&str>) -> I,
-        at: impl Fn([f64; 3]) -> [f64; 3],
-    ) -> Result<Vec<Line<I>>, String> {
+    ) -> Result<Option<(crate::extensions::Extended<'_>, f64, bool)>, String> {
         let dz = self.lift(extension)?;
-        if !self.body.is_empty() || !self.members.is_empty() {
-            let foot = self.foot_level();
-            let with = extension
-                .and_then(|n| self.extension(n))
-                .filter(|e| e.changes_model());
-            let whole = with.is_some_and(|e| e.has_body());
-            // (Its members borrowed, not copied: 2026-12-19.)
-            let no_legs = crate::extensions::LegChoice::new();
-            let extended = if legs.is_empty() {
-                with.and_then(|e| self.extended_borrowed(Some(&e.name), &no_legs).ok())
-                    .unwrap_or_else(|| {
-                        self.extended_borrowed(None, &no_legs)
-                            .expect("no extension")
-                    })
-            } else {
-                self.extended_borrowed(with.map(|e| e.name.as_str()), legs)?
-            };
-            let up = |p: &[Length; 3]| {
-                let z = p[2].si();
-                at([
-                    p[0].si(),
-                    p[1].si(),
-                    if z > foot || whole { z + dz } else { z - foot },
-                ])
-            };
-            // The nodes by id, the first of an id (2026-12-18: searched
-            // for each end of each member, a quarter of opening a country
-            // network with the masts' outlines).
-            let mut by_id: std::collections::HashMap<&str, &[Length; 3]> =
-                std::collections::HashMap::with_capacity(extended.nodes.len());
-            for n in &extended.nodes {
-                by_id.entry(n.id.as_str()).or_insert(&n.point);
-            }
-            let joint = |id: &str| by_id.get(id).map(|p| up(p));
-            return Ok(extended
-                .members
-                .iter()
-                .filter_map(|m| {
-                    Some((
-                        id(Some(&m.id)),
-                        vec![joint(&m.nodes[0])?, joint(&m.nodes[1])?],
-                    ))
-                })
-                .chain(
-                    self.body
-                        .iter()
-                        .map(|o| (id(None), o.points.iter().map(up).collect())),
-                )
-                .collect());
+        if self.body.is_empty() && self.members.is_empty() {
+            return Ok(None);
         }
+        let with = extension
+            .and_then(|n| self.extension(n))
+            .filter(|e| e.changes_model());
+        let whole = with.is_some_and(|e| e.has_body());
+        // (Its members borrowed, not copied: 2026-12-19.)
+        let no_legs = crate::extensions::LegChoice::new();
+        let extended = if legs.is_empty() {
+            with.and_then(|e| self.extended_borrowed(Some(&e.name), &no_legs).ok())
+                .unwrap_or_else(|| {
+                    self.extended_borrowed(None, &no_legs)
+                        .expect("no extension")
+                })
+        } else {
+            self.extended_borrowed(with.map(|e| e.name.as_str()), legs)?
+        };
+        Ok(Some((extended, dz, whole)))
+    }
+
+    /// A point of the body in local axes as the stick drawing raises it
+    /// (`dz`, `whole`: [`StructureType::stick_body`]).
+    fn stick_up(&self, p: &[Length; 3], dz: f64, whole: bool) -> [f64; 3] {
+        let foot = self.foot_level();
+        let z = p[2].si();
+        [
+            p[0].si(),
+            p[1].si(),
+            if z > foot || whole { z + dz } else { z - foot },
+        ]
+    }
+
+    /// The stick drawing of a type without members and `body`: a mast
+    /// from the centre point to the top and a crossarm from the mast to
+    /// every attachment point, in local axes, raised by `extension`.
+    fn stick_mast(&self, extension: Option<&str>) -> Result<Vec<Vec<[f64; 3]>>, String> {
+        let dz = self.lift(extension)?;
         let points: Vec<[f64; 3]> = self
             .attachments
             .iter()
@@ -3057,16 +3045,58 @@ impl StructureType {
             .collect();
         let highest = points.iter().map(|p| p[2]).fold(0.0, f64::max);
         let top = self.height.map_or(highest, |h| (h.si() + dz).max(highest));
-        let mut lines = vec![(id(None), vec![at([0.0, 0.0, 0.0]), at([0.0, 0.0, top])])];
+        let mut lines = vec![vec![[0.0, 0.0, 0.0], [0.0, 0.0, top]]];
         // (An arm given twice drawn once, found in the type's axes.)
         let mut arms: Vec<[f64; 3]> = Vec::new();
         for p in points {
             if p[0].hypot(p[1]) > 1e-9 && !arms.contains(&p) {
                 arms.push(p);
-                lines.push((id(None), vec![at([0.0, 0.0, p[2]]), at(p)]));
+                lines.push(vec![[0.0, 0.0, p[2]], p]);
             }
         }
         Ok(lines)
+    }
+
+    /// [`StructureType::stick_parts_legs`] with each line's member id as
+    /// `id` gives it.
+    fn stick_made<I>(
+        &self,
+        extension: Option<&str>,
+        legs: &crate::extensions::LegChoice,
+        id: impl Fn(Option<&str>) -> I,
+    ) -> Result<Vec<Line<I>>, String> {
+        let Some((extended, dz, whole)) = self.stick_body(extension, legs)? else {
+            return Ok(self
+                .stick_mast(extension)?
+                .into_iter()
+                .map(|l| (id(None), l))
+                .collect());
+        };
+        let up = |p: &[Length; 3]| self.stick_up(p, dz, whole);
+        // The nodes by id, the first of an id (2026-12-18: searched for
+        // each end of each member, a quarter of opening a country network
+        // with the masts' outlines).
+        let mut by_id: std::collections::HashMap<&str, &[Length; 3]> =
+            std::collections::HashMap::with_capacity(extended.nodes.len());
+        for n in &extended.nodes {
+            by_id.entry(n.id.as_str()).or_insert(&n.point);
+        }
+        let joint = |id: &str| by_id.get(id).map(|p| up(p));
+        Ok(extended
+            .members
+            .iter()
+            .filter_map(|m| {
+                Some((
+                    id(Some(&m.id)),
+                    vec![joint(&m.nodes[0])?, joint(&m.nodes[1])?],
+                ))
+            })
+            .chain(
+                self.body
+                    .iter()
+                    .map(|o| (id(None), o.points.iter().map(up).collect())),
+            )
+            .collect())
     }
 
     /// The stick drawing placed at `position` with `rotation_deg`.
@@ -3075,7 +3105,7 @@ impl StructureType {
         position: [f64; 3],
         rotation_deg: f64,
         extension: Option<&str>,
-    ) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    ) -> Result<Stick, String> {
         self.place_stick_legs(
             position,
             rotation_deg,
@@ -3085,26 +3115,54 @@ impl StructureType {
     }
 
     /// [`StructureType::place_stick`] with each leg's own leg extension
-    /// (`legs`).
+    /// (`legs`): [`StructureType::stick_parts_legs`]'s lines moved to
+    /// `position` and turned by `rotation_deg` ([`to_global`]), without
+    /// the members' ids (2026-12-19: half of placing the structures of a
+    /// country network), each joint placed once and held once
+    /// ([`Stick`], the same points to the bit).
     pub fn place_stick_legs(
         &self,
         position: [f64; 3],
         rotation_deg: f64,
         extension: Option<&str>,
         legs: &crate::extensions::LegChoice,
-    ) -> Result<Vec<Vec<[f64; 3]>>, String> {
-        // Placed as made, without the members' ids (2026-12-19: half of
-        // placing the structures of a country network).
-        Ok(self
-            .stick_made(
-                extension,
-                legs,
-                |_| (),
-                |p| to_global(position, rotation_deg, p),
-            )?
-            .into_iter()
-            .map(|((), l)| l)
-            .collect())
+    ) -> Result<Stick, String> {
+        let at = |p: [f64; 3]| to_global(position, rotation_deg, p);
+        let mut out = crate::stick::StickBuilder::new();
+        let Some((extended, dz, whole)) = self.stick_body(extension, legs)? else {
+            for l in self.stick_mast(extension)? {
+                out.line_of(l.into_iter().map(at));
+            }
+            return Ok(out.build());
+        };
+        // The nodes by id, the first of an id, each placed when a member
+        // first reaches it.
+        let mut by_id: std::collections::HashMap<&str, usize> =
+            std::collections::HashMap::with_capacity(extended.nodes.len());
+        for (k, n) in extended.nodes.iter().enumerate() {
+            by_id.entry(n.id.as_str()).or_insert(k);
+        }
+        let mut placed = vec![u32::MAX; extended.nodes.len()];
+        for m in &extended.members {
+            let (Some(&a), Some(&b)) = (
+                by_id.get(m.nodes[0].as_str()),
+                by_id.get(m.nodes[1].as_str()),
+            ) else {
+                continue;
+            };
+            let mut place = |k: usize| {
+                if placed[k] == u32::MAX {
+                    placed[k] = out.point(at(self.stick_up(&extended.nodes[k].point, dz, whole)));
+                }
+                placed[k]
+            };
+            let (a, b) = (place(a), place(b));
+            out.line([a, b]);
+        }
+        for o in &self.body {
+            out.line_of(o.points.iter().map(|p| at(self.stick_up(p, dz, whole))));
+        }
+        Ok(out.build())
     }
 }
 

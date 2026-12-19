@@ -3993,7 +3993,7 @@ fn with_design_key<R>(
         .structures_of_ids(&ids)
         .into_iter()
         .map(|s| crate::Structure {
-            members: Vec::new(),
+            members: Default::default(),
             ..s.clone()
         })
         .collect();

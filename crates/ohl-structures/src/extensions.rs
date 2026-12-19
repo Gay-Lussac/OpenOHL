@@ -214,6 +214,14 @@ impl StructureType {
         })
     }
 
+    /// Whether [`StructureType::extended_legs`] takes `extension` and
+    /// `legs`: its error, else nothing — without copying the members
+    /// (2026-12-19: the copies a third of placing the structures of a
+    /// country network, for the leg check alone).
+    pub fn check_legs(&self, extension: Option<&str>, legs: &LegChoice) -> Result<(), String> {
+        self.extended_borrowed(extension, legs).map(|_| ())
+    }
+
     /// [`StructureType::extended_legs`] with its members borrowed (none of
     /// them is changed): what the stick drawing takes of it without
     /// copying every member (2026-12-19: the copies a third of placing the

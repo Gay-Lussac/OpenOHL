@@ -444,7 +444,7 @@ impl Structure {
             wires: Vec::new(),
             omit: Vec::new(),
             omit_sets: Vec::new(),
-            members: Vec::new(),
+            members: Default::default(),
             fields: Default::default(),
         }
     }
@@ -567,7 +567,7 @@ impl Structure {
             .iter_mut()
             .map(|p| &mut p.position)
             .chain(self.wires.iter_mut().map(|w| &mut w.position))
-            .chain(self.members.iter_mut().flatten())
+            .chain(self.members.points_mut().iter_mut())
     }
 
     /// Checks the strings: labels unique, every top and wire point there,
@@ -1185,7 +1185,7 @@ mod tests {
             wires,
             omit: Vec::new(),
             omit_sets: Vec::new(),
-            members: Vec::new(),
+            members: Default::default(),
             fields: Default::default(),
         }
     }

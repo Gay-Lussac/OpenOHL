@@ -1708,8 +1708,10 @@ pub struct Structure {
     pub omit_sets: Vec<u32>,
     /// Stick drawing (polylines, metres): from the structure type when it
     /// is placed, or given; for views and drawings only.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub members: Vec<Vec<Point>>,
+    /// Held as polylines through points held once
+    /// ([`ohl_structures::Stick`], 2026-12-19), written as lists of points.
+    #[serde(skip_serializing_if = "ohl_structures::Stick::is_empty")]
+    pub members: ohl_structures::Stick,
     /// The routes it is on, given: needed for a structure away from every
     /// alignment (a crossing line); empty: those of the alignments it
     /// stands on ([`Line::structure_routes`]).
@@ -1797,7 +1799,7 @@ struct StructureFile {
     #[serde(default)]
     omit_sets: Vec<u32>,
     #[serde(default)]
-    members: Vec<Vec<Point>>,
+    members: ohl_structures::Stick,
     #[serde(default)]
     routes: Vec<String>,
     #[serde(default)]
@@ -4011,7 +4013,7 @@ impl Line {
             ]);
             points.extend(s.points.iter().map(|p| p.position));
             points.extend(s.wires.iter().map(|w| w.position));
-            points.extend(s.members.iter().flatten());
+            points.extend(s.members.points());
         }
         for r in &self.routes {
             points.extend(r.legacy_alignment.iter().map(|a| a.position));

@@ -426,7 +426,7 @@ fn country_view_benchmark() {
     let ids: BTreeSet<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
     if let Some(n) = var("OHL_BENCH_BARS").and_then(|v| v.parse::<usize>().ok()) {
         for s in &mut m.line.structures {
-            s.members = outline(s, n);
+            s.members = outline(s, n).into();
         }
     }
     println!(

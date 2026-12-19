@@ -437,7 +437,7 @@ pub fn structure_lines(
         }
     } else {
         for m in &st.members {
-            out.push((Part::Member, m.clone()));
+            out.push((Part::Member, m.to_vec()));
         }
     }
     for x in &st.strings {

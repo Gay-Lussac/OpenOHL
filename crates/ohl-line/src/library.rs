@@ -121,7 +121,7 @@ fn without_component(
         wires: wires.clone(),
         omit: Vec::new(),
         omit_sets: Vec::new(),
-        members: Vec::new(),
+        members: Default::default(),
         fields: Default::default(),
     };
     let c = probe.component(label);
@@ -593,7 +593,7 @@ fn merge_type(
     // Each leg's own leg extension: one the type holds, on a leg it has
     // (refused, naming them, else).
     if !s.legs.is_empty() {
-        t.extended_legs(s.extension.as_deref(), &s.legs)
+        t.check_legs(s.extension.as_deref(), &s.legs)
             .map_err(|m| invalid(format!("structure {}: {m}", s.id)))?;
     }
     // The type's feet on the ground at the position, raised by the
@@ -1347,7 +1347,9 @@ mod tests {
         for (p, q) in a.wires.iter().zip(&b.wires) {
             assert!((q.position[2] - p.position[2] - 0.5).abs() < 1e-9);
         }
-        assert!((b.members[0][0][2] - a.members[0][0][2] - 0.5).abs() < 1e-9);
+        assert!(
+            (b.members.get(0).unwrap()[0][2] - a.members.get(0).unwrap()[0][2] - 0.5).abs() < 1e-9
+        );
         assert_eq!(a.position, b.position);
         // Written only when not zero, and read back.
         let json = after.to_json();

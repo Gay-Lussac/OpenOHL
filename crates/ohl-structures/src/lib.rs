@@ -33,6 +33,7 @@ pub mod extensions;
 pub mod insulators;
 pub mod on_members;
 pub mod pole;
+pub mod stick;
 pub mod string_volumes;
 pub mod structures;
 pub mod templates;
@@ -55,6 +56,7 @@ pub use insulators::{
     AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,
 };
 pub use pole::{InlinePole, PoleRef, PoleRing, PoleShape, PoleWall};
+pub use stick::{Stick, StickBuilder, StickLine};
 pub use string_volumes::{
     Along, Arrangement, ElectricalState, Freedom, ShapeKind, StringShape, StringVolumes,
 };

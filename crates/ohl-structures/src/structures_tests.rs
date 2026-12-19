@@ -529,7 +529,7 @@ fn stick_drawing() {
     assert_eq!(lines[0][0][2], 0.0);
     // Placed: rotated and moved like the attachments.
     let placed = t.place_stick([100.0, 50.0, 500.0], 90.0, None).unwrap();
-    assert_eq!(placed[0][1], [100.0, 50.0, 550.0]);
+    assert_eq!(placed.get(0).unwrap()[1], [100.0, 50.0, 550.0]);
     // Placed as made (2026-12-19): each line of the drawing in the type's
     // axes moved, to the last bit, with or without a body.
     for (t, e) in [(&t, None), (&t, Some("+3")), (&body, Some("+3"))] {
@@ -541,7 +541,8 @@ fn stick_drawing() {
             .into_iter()
             .map(|l| l.into_iter().map(|p| to_global(at, 37.25, p)).collect())
             .collect();
-        assert_eq!(placed, moved);
+        // (Debug writes each number to its last bit, -0 apart from 0.)
+        assert_eq!(format!("{placed:?}"), format!("{moved:?}"));
     }
 }
 

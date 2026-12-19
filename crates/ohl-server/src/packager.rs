@@ -1176,9 +1176,9 @@ pub(crate) fn context_structure(model: &str, s: &Structure) -> ContextStructure 
     let mut top = base[2];
     let mut stick: Vec<[[f64; 3]; 2]> = Vec::new();
     for m in &s.members {
-        for w in m.windows(2) {
-            top = top.max(w[0][2]).max(w[1][2]);
-            stick.push([cm(&w[0]), cm(&w[1])]);
+        for (a, b) in m.segments() {
+            top = top.max(a[2]).max(b[2]);
+            stick.push([cm(&a), cm(&b)]);
         }
     }
     let mut at: HashMap<&str, [f64; 3]> = HashMap::new();

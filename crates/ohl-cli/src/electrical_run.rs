@@ -964,7 +964,7 @@ fn steel(
             }
         } else if !st.members.is_empty() {
             for m in &st.members {
-                steel.push(member(m.clone(), DEFAULT_RADIUS));
+                steel.push(member(m.to_vec(), DEFAULT_RADIUS));
             }
         } else {
             left_out.push(st.id.clone());

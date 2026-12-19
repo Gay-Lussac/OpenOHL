@@ -104,7 +104,7 @@ fn the_3d_view_draws_the_members_of_levels_2_and_3() {
         .collect();
     assert_eq!(lines.len(), 178);
     for (l, s) in lines.iter().zip(&t2.members) {
-        assert_eq!(*l, s);
+        assert_eq!(**l, s.to_vec());
     }
     // Its 40 legs (4 per panel, 10 panels) with the library angle: solids
     // at level 0 only, 20 triangles each (6 sides, two ends of 4).

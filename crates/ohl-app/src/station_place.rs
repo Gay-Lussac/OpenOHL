@@ -1231,7 +1231,7 @@ impl StationWindow {
             ..Structure::new("outline", [0.0; 3])
         };
         ohl_line::library::resolve_structure(&s, types, insulators, Some(&model.resolve_cache))
-            .map(|s| s.members)
+            .map(|s| s.members.to_vecs())
             .unwrap_or_default()
     }
 }

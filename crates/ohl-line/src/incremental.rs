@@ -268,7 +268,7 @@ impl JumperInputs {
             structures: Self::structures_of(line, jumper)
                 .into_iter()
                 .map(|s| Structure {
-                    members: Vec::new(),
+                    members: Default::default(),
                     ..s.clone()
                 })
                 .collect(),

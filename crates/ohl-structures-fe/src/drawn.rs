@@ -1198,7 +1198,7 @@ mod tests {
         let at = [1000.0, 2000.0, 400.0];
         assert_eq!(
             bodies.get("type-02", None).unwrap().placed_lines(at, 30.0),
-            t.place_stick(at, 30.0, None).unwrap()
+            t.place_stick(at, 30.0, None).unwrap().to_vecs()
         );
     }
 
