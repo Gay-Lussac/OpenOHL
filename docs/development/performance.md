@@ -4835,6 +4835,35 @@ profile's points painted again (150 ms). The 3D view's chunks are still
 planned for the whole network at a tick, each layer from references: by
 route is the next step where that matters on the whole country.
 
+### The structures' chunks at a route ticked, on a country (2026-12-19)
+
+The country network with the masts' outlines and the LiDAR of all its
+routes (12 321 structures, 1 417 types), one route worked on, then another
+ticked; the opening benchmark (`OHL_BENCH_THEN`), load 6 to 17 on 10
+cores; the slowest frame of the tick, ms, first opening / again, two runs
+each:
+
+| | Before | After |
+|---|---|---|
+| The slowest frame | 2 974 / 2 420, 1 475 / 1 368 | 1 157 / 954, 1 119 / 960 |
+| of which the structures' chunks planned (`chunks: structures`) | 1 401 / 1 611, 668 / 272 | 24 / 24 |
+| of which the 3D view's chunks index made again | 281–363 | 100 |
+
+At each route ticked the 3D view's index of the structures is made again
+(their strings as solved change), and with it, for every structure of the
+network, how far it reaches: its points, members and strings as given
+(the same whatever the routes and the cases: now kept by the line's
+version) and the reach of its type's body, each of the types' bodies
+walked again member by member (now kept as long as the bodies drawn are
+the same ones; other bodies, after a change of the library or the
+reference state, have theirs worked out again). What is kept is what was
+worked out before, to the last bit: the test makes the index again with
+nothing kept and compares every structure's box.
+
+The tick's slowest frame is now the one the routes are applied in: the
+profile made and painted again (500–700 ms) and the 3D layers that are
+not chunked made again whole (about 320 ms).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

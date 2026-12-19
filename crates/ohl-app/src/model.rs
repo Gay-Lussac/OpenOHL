@@ -1831,6 +1831,18 @@ pub struct ModelKept {
     /// The height each structure's name is written at, by the line's
     /// version ([`crate::annotations::structure_tops`]).
     pub structure_tops: crate::kept::Kept<u64, std::sync::Arc<[f64]>>,
+    /// What each structure reaches but its strings as solved, by the
+    /// line's version ([`crate::scene::Structures::new`]; 2026-12-19: made
+    /// anew at each route ticked, with [`Self::body_reach`] 0.3–1.6 s on a
+    /// country network with the masts' outlines).
+    pub structure_reach: crate::kept::Kept<u64, std::sync::Arc<[ohl_render::Bounds]>>,
+    /// How far each drawn body reaches from its type's origin, by the
+    /// bodies drawn ([`crate::scene::Structures::new`]; 2026-12-19: each of
+    /// the types' bodies walked again at each route ticked).
+    pub body_reach: crate::kept::Kept<
+        crate::kept::Same<ohl_structures_fe::drawn::Bodies>,
+        std::sync::Arc<std::sync::Mutex<crate::scene::BodyReach>>,
+    >,
     /// Where the strings are drawn, by weather case
     /// ([`crate::selection::string_pieces`]).
     pub string_pieces: crate::selection::KeptPieces,

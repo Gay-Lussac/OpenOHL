@@ -328,3 +328,71 @@ fn the_properties_facts_are_the_lines() {
         assert_eq!(facts.section_wire(line, &s.id), line.section_wire(&s.id));
     }
 }
+
+/// The structures of the 3D view reach as far with what each reaches but
+/// its strings as solved kept by the line's version, and the bodies' reach
+/// kept by the bodies drawn, as made anew: with other routes worked on and
+/// solved, a structure moved and other bodies (2026-12-19).
+#[test]
+fn the_structures_reach_kept_is_the_reach_made_anew() {
+    let mut m = country("country-reach", 300);
+    let same = |m: &model::Model| {
+        let items = |s: &crate::scene::Structures| {
+            s.items
+                .iter()
+                .map(|i| format!("{:?}", (i.anchor, i.bounds, i.near)))
+                .collect::<Vec<_>>()
+        };
+        let kept = crate::scene::Structures::new(m, &m.line, &m.cases, 0, None);
+        // (Another line than the model's: made anew.)
+        let line = m.line.clone();
+        let anew = crate::scene::Structures::new(m, &line, &m.cases, 0, None);
+        assert!(!kept.items.is_empty());
+        assert_eq!(items(&kept), items(&anew));
+    };
+    same(&m);
+    let lib = m.library.clone();
+    let dirty: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
+    for k in [0, 1] {
+        let route = m.line.routes[k].id.clone();
+        m.set_work_routes([route].into());
+        let part = m.worked_part();
+        m.cases[0].update_on(&m.line, &lib, &dirty, part);
+        same(&m);
+    }
+    let on = m.scope_kept().expect("a route worked on");
+    let id = on.structures.iter().next().unwrap().clone();
+    let at = m.line.structure(&id).unwrap().position;
+    let version = m.line_version;
+    m.preview_move(0, &id, [at[0] + 40.0, at[1] - 3.0, at[2]]);
+    assert!(m.line_version > version);
+    same(&m);
+}
+
+/// The structures drawn with bodies reach as far with the bodies' reach
+/// kept as made anew, and other bodies drawn (equal ones, elsewhere) have
+/// theirs made again (2026-12-19).
+#[test]
+fn the_bodies_reach_kept_is_the_reach_made_anew() {
+    let mut m = typed_project("bodies-reach");
+    m.ensure_solved(0);
+    assert!(!m.bodies.is_empty());
+    let items = |m: &model::Model| {
+        let s = crate::scene::Structures::new(m, &m.line, &m.cases, 0, None);
+        s.items
+            .iter()
+            .map(|i| format!("{:?}", (i.anchor, i.bounds, i.near)))
+            .collect::<Vec<_>>()
+    };
+    let first = items(&m);
+    assert!(first.iter().any(|i| !i.ends_with("None)")), "{first:?}");
+    let before = m.kept.body_reach.peek().expect("kept");
+    assert!(!before.lock().unwrap().is_empty());
+    assert_eq!(items(&m), first);
+    m.kept.body_reach.forget();
+    assert_eq!(items(&m), first);
+    m.bodies = std::sync::Arc::new((*m.bodies).clone());
+    assert_eq!(items(&m), first);
+    let after = m.kept.body_reach.peek().expect("kept");
+    assert!(!std::sync::Arc::ptr_eq(&before, &after));
+}

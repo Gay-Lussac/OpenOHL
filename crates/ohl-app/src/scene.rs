@@ -649,6 +649,7 @@ impl Structures {
             std::collections::HashMap<&str, (u32, &ohl_line::solve::SectionShape)>,
         > = Default::default();
         // The strings as solved, by structure.
+        let strung = crate::perf::span("structures: strings found");
         let mut found: Vec<(u32, StringsAt)> = Vec::new();
         for sec in &line.sections {
             // The strings to their clamps in each case drawn.
@@ -720,6 +721,7 @@ impl Structures {
             }
         }
         found.sort_by_key(|f| f.0);
+        drop(strung);
         let mut out = Structures {
             items: Vec::with_capacity(line.structures.len()),
             strings: found.iter().map(|f| f.1).collect(),
@@ -733,11 +735,15 @@ impl Structures {
             scope: scope.clone(),
             of: &out,
         };
-        // How far a type's body reaches: once each.
-        let mut reach: std::collections::HashMap<
-            *const ohl_structures_fe::drawn::DrawnBody,
-            Reach,
-        > = Default::default();
+        // How far a type's body reaches: once each, kept while the bodies
+        // drawn are the same.
+        let reach = model
+            .kept
+            .body_reach
+            .get(crate::kept::Same::of(&model.bodies), Default::default);
+        let mut reach = reach
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let volumes: std::collections::HashMap<u32, Vec<Prim>> = placed
             .into_iter()
             .map(|(k, placed)| {
@@ -748,6 +754,23 @@ impl Structures {
                 )
             })
             .collect();
+        // What each reaches but its strings as solved: kept for the
+        // model's line.
+        let _given = crate::perf::span("structures: reach given");
+        let given = std::ptr::eq(line, &model.line).then(|| {
+            model.kept.structure_reach.get(model.line_version, || {
+                line.structures
+                    .iter()
+                    .map(|st| {
+                        let mut b = None;
+                        StructureMaker::reach_given(st, &mut b);
+                        b.expect("its position")
+                    })
+                    .collect()
+            })
+        });
+        drop(_given);
+        let _items = crate::perf::span("structures: items");
         let mut items = Vec::with_capacity(line.structures.len());
         let mut first = 0;
         for (k, st) in line.structures.iter().enumerate() {
@@ -767,8 +790,15 @@ impl Structures {
                 continue;
             }
             let body = drawn_body(&model.bodies, st);
-            let mut bounds = None;
-            maker.reach(st, &strings, &mut bounds);
+            let mut bounds = match &given {
+                Some(given) => Some(given[k as usize]),
+                None => {
+                    let mut b = None;
+                    StructureMaker::reach_given(st, &mut b);
+                    b
+                }
+            };
+            maker.reach_solved(&strings, &mut bounds);
             let mut near = None;
             if let Some(body) = body {
                 let of = body_box(st, body, &mut reach);
@@ -804,40 +834,46 @@ impl Structures {
 /// How far a body reaches from its type's origin: in plan whichever way it
 /// is turned, and its lowest and highest point.
 #[derive(Debug, Clone, Copy)]
-struct Reach {
+pub struct Reach {
     radius: f64,
     z: [f64; 2],
 }
 
 /// What `body` lies within where `st` stands, whichever way it is turned;
 /// how far each body reaches kept in `known`.
+/// How far each body of the model's bodies reaches ([`Reach`]), by its
+/// place in them (they are shared and never changed in place).
+pub type BodyReach = std::collections::HashMap<usize, Reach>;
+
 fn body_box(
     st: &ohl_line::Structure,
     body: &ohl_structures_fe::drawn::DrawnBody,
-    known: &mut std::collections::HashMap<*const ohl_structures_fe::drawn::DrawnBody, Reach>,
+    known: &mut BodyReach,
 ) -> ohl_render::Bounds {
-    let r = *known.entry(std::ptr::from_ref(body)).or_insert_with(|| {
-        let mut b = None;
-        for p in body
-            .placed_lines([0.0; 3], 0.0)
-            .into_iter()
-            .chain(body.placed_pole_rings([0.0; 3], 0.0))
-            .flatten()
-            .chain(body.placed_triangles([0.0; 3], 0.0))
-        {
-            grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
-        }
-        b.map_or(
-            Reach {
-                radius: 0.0,
-                z: [0.0; 2],
-            },
-            |b| Reach {
-                radius: b.max[0],
-                z: [b.min[2], b.max[2]],
-            },
-        )
-    });
+    let r = *known
+        .entry(std::ptr::from_ref(body) as usize)
+        .or_insert_with(|| {
+            let mut b = None;
+            for p in body
+                .placed_lines([0.0; 3], 0.0)
+                .into_iter()
+                .chain(body.placed_pole_rings([0.0; 3], 0.0))
+                .flatten()
+                .chain(body.placed_triangles([0.0; 3], 0.0))
+            {
+                grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
+            }
+            b.map_or(
+                Reach {
+                    radius: 0.0,
+                    z: [0.0; 2],
+                },
+                |b| Reach {
+                    radius: b.max[0],
+                    z: [b.min[2], b.max[2]],
+                },
+            )
+        });
     let at = type_origin(st);
     ohl_render::Bounds {
         min: [at[0] - r.radius, at[1] - r.radius, at[2] + r.z[0]],
@@ -949,13 +985,10 @@ impl<'a> StructureMaker<'a> {
     }
 
     /// Grows `bounds` by what `st` is drawn with besides its body
-    /// ([`body_box`]).
-    fn reach(
-        &self,
-        st: &ohl_line::Structure,
-        strings: &std::ops::Range<u32>,
-        bounds: &mut Option<ohl_render::Bounds>,
-    ) {
+    /// ([`body_box`]) and its strings as solved ([`Self::reach_solved`]):
+    /// its points, members and strings as given (the same whatever the
+    /// cases and routes).
+    fn reach_given(st: &ohl_line::Structure, bounds: &mut Option<ohl_render::Bounds>) {
         grow(bounds, st.position);
         for p in &st.points {
             grow(bounds, p.position);
@@ -969,6 +1002,14 @@ impl<'a> StructureMaker<'a> {
                 grow(bounds, wire.position);
             }
         }
+    }
+
+    /// [`Self::reach_given`] grown by `strings` as solved.
+    fn reach_solved(
+        &self,
+        strings: &std::ops::Range<u32>,
+        bounds: &mut Option<ohl_render::Bounds>,
+    ) {
         self.solved(strings, |_, top, bottom, _| {
             grow(bounds, top);
             grow(bounds, bottom);
@@ -1294,6 +1335,7 @@ impl<'a> WireMaker<'a> {
             // Sections not solved in this case (the working line): dashed red
             // where they were last solved (else another case's shape, else
             // their chords).
+            let _unsolved = crate::perf::span("wire items: not solved");
             if tint.is_none() {
                 for (id, _) in &solved.unsolved {
                     if shown == model.section_cases(id, case).contains(&k) {
@@ -1303,6 +1345,8 @@ impl<'a> WireMaker<'a> {
                     }
                 }
             }
+            drop(_unsolved);
+            let _shapes = crate::perf::span("wire items: shapes");
             for (n, shape) in solved.shapes.iter().enumerate() {
                 if shown != model.section_cases(&shape.section, case).contains(&k) {
                     continue;
@@ -1327,6 +1371,8 @@ impl<'a> WireMaker<'a> {
                 self.on_section(&mut made, shape);
                 out.extend(made.into_iter().map(WireItem::Made));
             }
+            drop(_shapes);
+            let _jumpers = crate::perf::span("wire items: jumpers, yokes");
             if this_case {
                 for (n, j) in solved.jumpers.iter().enumerate() {
                     let def = defs.get(j.jumper.as_str()).copied();

@@ -48,6 +48,25 @@ pub(crate) fn with_searches<R>(f: impl FnOnce() -> R) -> R {
     ohl_line::lookups::searched(f)
 }
 
+/// A key that is a shared value itself, the same one (not an equal one):
+/// for a value made from something replaced whole, never changed in
+/// place. It holds the value weakly: kept, it keeps no more than the
+/// allocation alive, so another value is never taken for it.
+#[derive(Debug)]
+pub struct Same<T>(std::sync::Weak<T>);
+
+impl<T> Same<T> {
+    pub fn of(value: &std::sync::Arc<T>) -> Self {
+        Self(std::sync::Arc::downgrade(value))
+    }
+}
+
+impl<T> PartialEq for Same<T> {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Weak::ptr_eq(&self.0, &other.0)
+    }
+}
+
 /// The last value made and what it was made from.
 #[derive(Debug)]
 pub struct Kept<K, V>(Mutex<Option<(K, V)>>);
