@@ -4911,6 +4911,35 @@ member's table is still made by the parser, then dropped for the one
 held (freeing them most of the added time); placing the structures
 saves about 2 s (above).
 
+Sharing them while parsing (a hash of each value, no limit of 64) or
+freeing the tables left on another thread measured no faster (2.2–2.6 s).
+
+The opening of the same network with the LiDAR of all its 154 routes, one
+route worked on, the ground made anew (an empty folder of kept pieces),
+each run on a fresh clone of the file; "before" the branch's start,
+"after" both changes above; seconds after the start, first opening /
+again in the same process:
+
+| | Before (load 8–9) | After (load 8–9) | Before (load 15–16) | After (load 14–17) |
+|---|---|---|---|---|
+| The structure library (parsed and placed) | 4.5 / 6.3 | 2.7 / 2.6 | 9.9–10.3 / 6.5–9.1 | 2.8–6.1 / 2.7–6.0 |
+| The model | 9.0 / 11.6 | 7.1 / 5.9 | 20.2 / 11.8–14.1 | 7.7–15.5 / 6.1–12.9 |
+| The first picture | 13.9 / 15.9 | 12.1 / 8.5 | 29.2–30.1 / 16.2–20.1 | 14.3–26.0 / 9.1–19.4 |
+| The ground near the route | 26.4 | 19.4 | 46.9–50.2 | 26.8–45.6 |
+| Memory with the ground in, MB | 7 857 / 8 669 | 6 813 / 6 456 | 7 740–7 857 / 8 912–9 216 | 6 500–6 866 / 6 605–6 940 |
+| Peak memory, MB | 8 856 | 6 708 | 8 511–8 692 | 6 553–6 672 |
+
+The slower parsing does not show: the library is parsed and placed in less
+time than before. At rest about 1.0–1.1 GB less after the first opening,
+2.2–2.6 GB less after the second (the first model's memory reused). Not
+reached: under 6.5 GB at rest after the first opening (6.5–6.9 GB).
+
+The line solved at 15 °C with the command line (`ohl line --temperature
+15 --spans-csv --csv`, the network with the masts' outlines and its
+ground, 31 029 sections): the spans and every wire point the same to the
+byte as with the installed release; its peak memory 3 450 MB before, 2 179
+MB after.
+
 ### A route ticked, and the points along the profile, on a country (2026-12-18)
 
 The same network with the LiDAR of ten routes, one route worked on, then
