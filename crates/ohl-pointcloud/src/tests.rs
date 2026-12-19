@@ -1007,6 +1007,122 @@ fn the_index_of_the_blocks_is_made_and_read_the_same() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// The blocks' digests are kept beside them and give the squares the
+/// digests worked out from their points, to the last bit; a block's is
+/// forgotten when the block is written, replaced or deleted.
+#[test]
+fn the_blocks_digests_are_kept_and_forgotten_when_written() {
+    use crate::squares::{BySquare as _, StoredSquares};
+    use sha2::{Digest as _, Sha256};
+    let dir = scratch("digests");
+    let db = dir.join("p.ohl");
+    let points = synthetic(2_600_000.0, 300, 120);
+    let mut store = Store::open(&db).unwrap();
+    store
+        .import_points(
+            "s",
+            "",
+            None,
+            DEFAULT_CHUNK,
+            0.001,
+            points.iter().copied(),
+            &Budget::new(),
+        )
+        .unwrap();
+    let cloud = store.cloud(None).unwrap();
+    let area = Corridor::new(
+        &[vec![[2_600_050.0, 1_200_010.0], [2_600_200.0, 1_200_090.0]]],
+        20.0,
+    );
+    let classes: Vec<u8> = (0..=255).collect();
+    let digests = |store: &Store| {
+        let squares = StoredSquares::new(store, &cloud, &area, &classes)
+            .unwrap()
+            .unwrap();
+        let mut reader = squares.reader().unwrap();
+        squares
+            .squares()
+            .into_iter()
+            .map(|k| reader.digest(k).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let kept = |store: &Store| -> i64 {
+        store
+            .conn
+            .query_row("SELECT COUNT(*) FROM pointcloud_digest", [], |r| r.get(0))
+            .unwrap_or(-1)
+    };
+    let sql = |store: &Store, q: &str, id: i64| {
+        store.conn.execute(q, [id]).unwrap();
+    };
+    assert_eq!(kept(&store), -1, "no table before the first digest");
+    let worked_out = digests(&store);
+    assert!(worked_out.len() > 1);
+    let n = kept(&store);
+    assert!(n > 1, "{n}");
+    // Each the SHA-256 of the block's points.
+    let rows: Vec<(Vec<u8>, Vec<u8>)> = store
+        .conn
+        .prepare(
+            "SELECT d.sha, b.xyz FROM pointcloud_digest d
+             JOIN pointcloud_block b ON b.id = d.block",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(rows.len() as i64, n);
+    for (sha, xyz) in &rows {
+        assert_eq!(sha[..], Sha256::digest(xyz)[..]);
+    }
+    assert_eq!(digests(&store), worked_out, "the same from those kept");
+    // Read from the table: a false one changes its square's digest.
+    let some: i64 = store
+        .conn
+        .query_row("SELECT block FROM pointcloud_digest LIMIT 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    sql(
+        &store,
+        "UPDATE pointcloud_digest SET sha = zeroblob(32) WHERE block = ?1",
+        some,
+    );
+    assert_ne!(digests(&store), worked_out);
+    // Written: forgotten, worked out again and kept.
+    sql(
+        &store,
+        "UPDATE pointcloud_block SET xyz = xyz WHERE id = ?1",
+        some,
+    );
+    assert_eq!(kept(&store), n - 1);
+    assert_eq!(digests(&store), worked_out);
+    assert_eq!(kept(&store), n);
+    // Replaced (its row deleted and inserted under the same id).
+    sql(
+        &store,
+        "UPDATE pointcloud_digest SET sha = zeroblob(32) WHERE block = ?1",
+        some,
+    );
+    sql(
+        &store,
+        "INSERT OR REPLACE INTO pointcloud_block
+             (id, cloud, cx, cy, class, count, z0, xyz, intensity, returns)
+         SELECT id, cloud, cx, cy, class, count, z0, xyz, intensity, returns
+         FROM pointcloud_block WHERE id = ?1",
+        some,
+    );
+    assert_eq!(kept(&store), n - 1);
+    assert_eq!(digests(&store), worked_out);
+    // Deleted: forgotten; the square's digest another.
+    sql(&store, "DELETE FROM pointcloud_block WHERE id = ?1", some);
+    assert_eq!(kept(&store), n - 1);
+    assert_ne!(digests(&store), worked_out);
+    drop(store);
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// Loading speed of a large synthetic cloud (release: `cargo test
 /// --release -p ohl-pointcloud -- --ignored --nocapture lod_speed`):
 /// 25 million points imported, levels built, then one view's selection

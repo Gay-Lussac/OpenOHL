@@ -1482,6 +1482,11 @@ fn country_opening_benchmark() {
                 t.elapsed().as_secs_f64(),
                 memory()
             );
+        } else {
+            println!(
+                "  the ground there by {:.2} s (there before the points near the route were drawn)",
+                t.elapsed().as_secs_f64()
+            );
         }
         let pieces = |h: &mut Harness<'_, App>| {
             let r = h.state_mut().ready().unwrap();

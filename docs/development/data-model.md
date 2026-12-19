@@ -4265,7 +4265,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note`, `vc_change`, `vc_route_revision`, `vc_route_ref`, `vc_snapshot` | `ols_meta` `session_schema` = `8` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); the index of the blocks in a store without blocks (2026-12-18; an older file's by `Store::index_blocks` at its first opening in OHL-Design); `pointcloud_note` made by the first note kept (2026-12-07); `pointcloud_withheld` made by the first point withheld (2026-12-13); `pointcloud_digest` and its triggers made by the first digest of a block kept (2026-12-19, `ohl_pointcloud::squares`) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 | `ohl_background::height::HeightStore::open` | `height_model`, `height_tile` (2026-12-15); `height_tile_import` only while an import runs | none (tables only added) |
 
@@ -4482,6 +4482,8 @@ pointcloud_lod    (block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DEL
 -- optional (2026-12-18): the index of the blocks
 INDEX pointcloud_block_place ON pointcloud_block (cloud, cx, cy, class, count, z0)
 INDEX pointcloud_lod_count   ON pointcloud_lod (block, level, count, z1)
+pointcloud_digest (block INTEGER PRIMARY KEY, sha BLOB NOT NULL) -- optional (2026-12-19)
+                  -- triggers pointcloud_digest_inserted / _written / _deleted on pointcloud_block
 pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
                    note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
 pointcloud_withheld (id INTEGER PRIMARY KEY,           -- optional (2026-12-13, O41)
@@ -4647,6 +4649,20 @@ height_tile       (level INTEGER NOT NULL, tx INTEGER NOT NULL, ty INTEGER NOT N
   per billion points), and reads a file that cannot be written without it.
   SQLite keeps it as blocks are written, by any build; no format change,
   the schema number stays 2.
+  **The blocks' digests** (2026-12-19, optional, `ohl_pointcloud::squares::BLOCK_DIGESTS`):
+  `pointcloud_digest` (`block`, `sha`) holds the SHA-256 of a block's
+  encoded `xyz`, what the digest of a square of points
+  (`SquareReader::digest`) is made of; a ground piece kept in its folder
+  is taken only when the digests of the squares it was made from are the
+  same, and worked out they read every point there again. Made with the
+  first digest kept, by the reader that works them out, only where the
+  block still holds the points it was worked out from (SQLite compares
+  them as it writes; not kept when the file is being written for more
+  than 0.2 s, or cannot be written). Three triggers on `pointcloud_block`
+  forget a block's digest when it is inserted (also a replacement), its
+  `id` or `xyz` written, or deleted; they are in the file, so any build
+  keeps the table right. No format change, the schema number stays 2;
+  files without it read as before.
   `pointcloud_withheld` (2026-12-13, O41, optional: made with the first
   point withheld, so files without it read as before and the schema
   number stays 2): the **withheld** points (deleted as withheld, the LAS

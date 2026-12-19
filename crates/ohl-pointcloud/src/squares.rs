@@ -12,10 +12,35 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ohl_lidar::Corridor;
+use rusqlite::OptionalExtension as _;
 use sha2::{Digest, Sha256};
 
 use crate::codec::Columns;
 use crate::{CloudInfo, Selected, Store, chunk_box};
+
+/// The digest of each block's points kept beside the blocks (2026-12-19):
+/// the SHA-256 of its encoded points (`xyz`), what a square's digest
+/// ([`SquareReader::digest`]) is made of. Taking a ground piece kept in its
+/// folder asks for the digests of all the squares it was made from; worked
+/// out, they read every point there again (on a country of 4.8 billion
+/// points, 25 s of the 38 s until the ground near a route at the second
+/// opening). Kept, a digest is a row read.
+///
+/// Optional, made with the first digest kept: files without it read as
+/// before, and the schema number stays 2. Its triggers forget a block's
+/// digest when the block is written, inserted (also by a replacement) or
+/// deleted, by any build: they are in the file.
+pub const BLOCK_DIGESTS: &str = "CREATE TABLE IF NOT EXISTS pointcloud_digest (
+         block INTEGER PRIMARY KEY, sha BLOB NOT NULL);
+     CREATE TRIGGER IF NOT EXISTS pointcloud_digest_inserted
+         AFTER INSERT ON pointcloud_block
+         BEGIN DELETE FROM pointcloud_digest WHERE block = NEW.id; END;
+     CREATE TRIGGER IF NOT EXISTS pointcloud_digest_written
+         AFTER UPDATE OF id, xyz ON pointcloud_block
+         BEGIN DELETE FROM pointcloud_digest WHERE block IN (OLD.id, NEW.id); END;
+     CREATE TRIGGER IF NOT EXISTS pointcloud_digest_deleted
+         AFTER DELETE ON pointcloud_block
+         BEGIN DELETE FROM pointcloud_digest WHERE block = OLD.id; END;";
 
 /// Points by square, found without reading them.
 pub trait BySquare: Send + Sync {
@@ -97,6 +122,7 @@ impl BySquare for StoredSquares {
         Ok(Box::new(Reader {
             of: self,
             store: Store::open(&self.file).map_err(|e| e.to_string())?,
+            kept: None,
         }))
     }
 }
@@ -104,6 +130,9 @@ impl BySquare for StoredSquares {
 struct Reader<'a> {
     of: &'a StoredSquares,
     store: Store,
+    /// Whether the file keeps the blocks' digests ([`BLOCK_DIGESTS`]);
+    /// looked at once.
+    kept: Option<bool>,
 }
 
 impl Reader<'_> {
@@ -117,6 +146,82 @@ impl Reader<'_> {
             .prepare_cached("SELECT xyz FROM pointcloud_block WHERE id = ?1")
             .and_then(|mut s| s.query_row([block.0], |r| r.get(0)))
             .map_err(|e| e.to_string())
+    }
+
+    /// The SHA-256 of the encoded points of each of `blocks`: those kept
+    /// beside the blocks ([`BLOCK_DIGESTS`]), the others worked out from
+    /// their points and kept.
+    ///
+    /// One worked out is kept only where the block still holds the points
+    /// it was worked out from (SQLite compares them as it writes), in a
+    /// write of its own that waits at most 0.2 s for another; not kept
+    /// (the file being written, or one that cannot be), it is worked out
+    /// again the next time.
+    ///
+    /// Cost: a row read per block kept; a block's points read and hashed
+    /// otherwise (some 0.5 GB/s), and read again as they are kept.
+    fn shas(&mut self, blocks: &[Selected]) -> Result<Vec<[u8; 32]>, String> {
+        let table = *self.kept.get_or_insert_with(|| {
+            self.store
+                .conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'
+                     AND name = 'pointcloud_digest'",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )
+                .is_ok_and(|n| n == 1)
+        });
+        let said = |e: rusqlite::Error| e.to_string();
+        let mut shas = Vec::with_capacity(blocks.len());
+        let mut new = Vec::new();
+        for b in blocks {
+            let kept = if table {
+                self.store
+                    .conn
+                    .prepare_cached("SELECT sha FROM pointcloud_digest WHERE block = ?1")
+                    .and_then(|mut s| s.query_row([b.0], |r| r.get::<_, Vec<u8>>(0)).optional())
+                    .map_err(said)?
+                    .and_then(|v| <[u8; 32]>::try_from(v).ok())
+            } else {
+                None
+            };
+            let sha = match kept {
+                Some(s) => s,
+                None => {
+                    let xyz = self.xyz(b)?;
+                    let s: [u8; 32] = Sha256::digest(&xyz).into();
+                    new.push((b.0, s, xyz));
+                    s
+                }
+            };
+            shas.push(sha);
+        }
+        if !new.is_empty() && self.keep(table, &new).is_ok() {
+            self.kept = Some(true);
+        }
+        Ok(shas)
+    }
+
+    /// Keeps the digests `new` (block, SHA-256, the points it is of) of
+    /// the blocks that still hold those points.
+    fn keep(&mut self, table: bool, new: &[(i64, [u8; 32], Vec<u8>)]) -> rusqlite::Result<()> {
+        let conn = &mut self.store.conn;
+        conn.busy_timeout(std::time::Duration::from_millis(200))?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        if !table {
+            tx.execute_batch(BLOCK_DIGESTS)?;
+        }
+        {
+            let mut put = tx.prepare_cached(
+                "INSERT OR REPLACE INTO pointcloud_digest (block, sha)
+                 SELECT ?1, ?2 WHERE (SELECT xyz FROM pointcloud_block WHERE id = ?1) = ?3",
+            )?;
+            for (id, sha, xyz) in new {
+                put.execute(rusqlite::params![id, &sha[..], xyz])?;
+            }
+        }
+        tx.commit()
     }
 }
 
@@ -156,7 +261,8 @@ impl SquareReader for Reader<'_> {
         for v in [square.0, square.1] {
             h.update(v.to_le_bytes());
         }
-        let blocks = self.blocks(square);
+        let of = self.of;
+        let blocks = of.blocks.get(&square).map_or(&[][..], Vec::as_slice);
         if blocks.is_empty() {
             return Ok(h.finalize().into());
         }
@@ -169,11 +275,12 @@ impl SquareReader for Reader<'_> {
                 h.update(v.to_bits().to_le_bytes());
             }
         }
-        for b in blocks {
+        let shas = self.shas(blocks)?;
+        for (b, sha) in blocks.iter().zip(shas) {
             for v in [i64::from(b.3), b.4 as i64, b.5] {
                 h.update(v.to_le_bytes());
             }
-            h.update(Sha256::digest(self.xyz(b)?));
+            h.update(sha);
         }
         Ok(h.finalize().into())
     }

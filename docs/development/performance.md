@@ -4707,6 +4707,35 @@ list of the streamed view's nodes is looked at whole in each frame (2 849
 squares of 256 m here, some 45 000 on the country: about 1 ms, not
 measured there yet).
 
+### The ground near the route from its kept pieces, on a country (2026-12-19)
+
+The country network with LiDAR on 50 routes (4.76 billion points, a
+33 GB file), one route worked on, its ground's pieces kept in their
+folder from an opening before (112 of 2 095 pieces near the route), load
+6 to 9 on 10 cores; seconds after the start, first opening / again:
+
+| | Before | After |
+|---|---|---|
+| The model | 16.5 / 15.3 | 16.5 / 15.2 |
+| The ground near the route | 62–64 / 37.7 | by 21.8 / by 18.6 (there before the points near the route were drawn) |
+
+A kept piece is taken only when the points it was made from are the
+same: the digest of each square of points it reached. That digest was
+the SHA-256 of every block's points there, worked out at every opening,
+so taking a piece read and hashed all its points again (a sample of the
+ground's threads: 99.8 % of taking pieces in the digest, 0.1 % in reading
+the piece's file). Now each block's SHA-256 is kept beside it in the
+project file (`pointcloud_digest`, optional; see the data model), kept
+right by triggers that forget it when the block is written, and read as
+a row: the squares' digests are the same to the last bit, so the pieces
+kept before stay valid. Worked out at the first opening of a file
+without it (as before) and kept then; a digest is kept only where the
+block still holds the points it was worked out from.
+
+Not changed: the first opening of a file with neither pieces nor digests
+(the pieces made from the points, 87 s until the ground near the route,
+with the index of the blocks made once, 25 s).
+
 ### The structures placed by their types at the opening, on a country (2026-12-18)
 
 The country network with the masts' outlines (12 321 structures of 1 417
