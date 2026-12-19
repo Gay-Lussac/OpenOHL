@@ -1405,6 +1405,14 @@ pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, Stri
     Ok((m.plugin.name, m.plugin.version, hash))
 }
 
+/// The tenth of the work `done` of `all` once it passes the tenth
+/// `last` printed (and at the end), else none: progress printed a line
+/// every tenth where it is not rewritten on one line.
+fn progress_tenth(done: usize, all: usize, last: usize) -> Option<usize> {
+    let tenth = (done * 10).checked_div(all).unwrap_or(10);
+    (tenth > last).then_some(tenth)
+}
+
 fn main() -> ExitCode {
     let code = output::run(command);
     ohl_io::cut_file::save();
@@ -2164,14 +2172,23 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 // Exit clause: ~0.3 ns per byte of points; 2 h is far beyond.
                 let budget = ohl_core::budget::Budget::new()
                     .time_limit(std::time::Duration::from_secs(7200));
+                // Progress on one line rewritten at a terminal; else a line
+                // every tenth (not hundreds of rewrites on one line).
+                let terminal = std::io::IsTerminal::is_terminal(&std::io::stderr());
                 for cloud in clouds {
                     let started = std::time::Instant::now();
+                    let mut tenth = 0;
                     let n = store
                         .digest_blocks(&cloud, &budget, |done, all| {
-                            eprint!("\r  \"{}\": {done}/{all} blocks", cloud.name);
+                            if terminal {
+                                eprint!("\r  \"{}\": {done}/{all} blocks", cloud.name);
+                            } else if let Some(t) = progress_tenth(done, all, tenth) {
+                                tenth = t;
+                                eprintln!("  \"{}\": {done}/{all} blocks", cloud.name);
+                            }
                         })
                         .map_err(|e| e.to_string())?;
-                    if n > 0 {
+                    if n > 0 && terminal {
                         eprintln!();
                     }
                     println!(
@@ -4313,4 +4330,19 @@ fn validate(path: &std::path::Path, report_path: Option<&std::path::Path>, list:
 fn the_command_line_is_well_formed() {
     use clap::CommandFactory;
     Cli::command().debug_assert();
+}
+
+#[cfg(test)]
+#[test]
+fn progress_away_from_a_terminal_is_a_line_every_tenth() {
+    let mut last = 0;
+    let mut lines = 0;
+    for done in 0..=601_755 {
+        if let Some(t) = progress_tenth(done, 601_755, last) {
+            last = t;
+            lines += 1;
+        }
+    }
+    assert_eq!((lines, last), (10, 10));
+    assert_eq!(progress_tenth(0, 0, 0), Some(10));
 }
