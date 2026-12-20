@@ -128,10 +128,12 @@ pub trait LibraryItem: Sized + for<'de> serde::Deserialize<'de> {
     }
 }
 
-/// Items loaded from a library directory, by id.
+/// Items loaded from a library directory, by id. Each item is held once,
+/// shared by the library's copies (2026-12-20: a copy costs its ids and
+/// paths only).
 #[derive(Debug, Clone)]
 pub struct Library<T> {
-    items: BTreeMap<String, T>,
+    items: BTreeMap<String, std::sync::Arc<T>>,
     /// The file each item was read from.
     paths: BTreeMap<String, PathBuf>,
 }
@@ -204,7 +206,7 @@ impl<T: LibraryItem> Library<T> {
             });
         }
         self.paths.insert(id.clone(), path.to_owned());
-        self.items.insert(id, item);
+        self.items.insert(id, std::sync::Arc::new(item));
         Ok(())
     }
 
@@ -216,12 +218,12 @@ impl<T: LibraryItem> Library<T> {
 
     /// Item by id.
     pub fn get(&self, id: &str) -> Option<&T> {
-        self.items.get(id)
+        self.items.get(id).map(|t| &**t)
     }
 
     /// All items, sorted by id.
     pub fn iter(&self) -> impl Iterator<Item = &T> {
-        self.items.values()
+        self.items.values().map(|t| &**t)
     }
 
     /// Number of items.
