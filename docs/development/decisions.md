@@ -8,6 +8,48 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-20 (built: the structures' bodies made when first drawn near, a change in the core)
+
+**Decision (2026-12-19):** "Go ahead with the next points and keep going
+without me unless it's critical." — approving among the next points
+memory made 1–2 GB less through lighter pylon types and members, a change
+in the core. A change in `ohl-structures-fe` (`drawn`), additive only:
+`Bodies::load`, `get`, `get_placed` and `placed` give what they gave.
+
+- **`Bodies::lean`**: each type's body made as `Bodies::load` makes it,
+  what every structure needs of it kept (`BodyRef`: its members' count
+  and box, its reach, its solids' triangles, its pole, and the plan's
+  outline of its members and of its solids with their heights, where a
+  turned body's extremes are), then the body let go; it is made again, whole, when first asked for (`get`, `get_placed`,
+  `BodyRef::made`), by the same code from the same library (held by the
+  bodies: a copy of a library shares its types, `ohl-structures`), and
+  kept. The bodies with legs chosen one by one are kept lean too. A
+  country network's 1 417 types and the 7 977 structures choosing their
+  legs held 1.2 GB of drawn members, most of them only ever seen from
+  afar.
+- The copies (`with_legs`, `with_placed`) share the bodies: a body made
+  for one is made for all (before, each copy held its own).
+- `Bodies::load`, `lean` and `with_legs` make the bodies on every core,
+  each on its own by the same code (before: one after another).
+- OHL-Design keeps its bodies lean: a structure's body is made when it is
+  first drawn near (its members at the nearest level, its solids within
+  the solids distance), in the profile and the drawings, picked, or asked
+  for by a check (the internal clearances, the electric field's steel);
+  the structures' reach, the selection's boxes, the count of bodies and
+  the camera fitted at the opening read what is known only. The command
+  line keeps them whole.
+- The same to the bit (tests: every type and extension of the example
+  and one with legs chosen, with solids and without, made late equals
+  made at once, and what is known of each that of the body; the
+  structures' bounds, what is drawn of them, the camera's fit and the
+  internal clearances' bodies the same with lean bodies as with whole
+  ones; the camera's fit by the outlines is the same up to the rounding of
+  a turn, to the bit on the tests' lines). Not the same: a
+  type's model file changed on the disk by another program while the
+  project is open is read as it is when the body is made (before: at the
+  opening, until the libraries were read again).
+  [Measured](performance.md#the-structures-bodies-made-when-first-drawn-near-on-a-country-2026-12-20).
+
 ## 2026-12-19 (built: a country's structures take less memory)
 
 **Decision (2026-12-19):** "Go ahead with the next points and keep going
