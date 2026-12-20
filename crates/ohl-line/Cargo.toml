@@ -19,6 +19,9 @@ nalgebra.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+# SHA-256 of the jumpers' cut keys (0.11: the processor's SHA instructions,
+# as ohl-io's cache).
+sha2-hw = { package = "sha2", version = "0.11" }
 
 [lints]
 workspace = true

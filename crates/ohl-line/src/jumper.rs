@@ -3952,12 +3952,29 @@ fn loads_reaching(
 /// process, another line, another test) does not change a cut. Kept as the
 /// 128-bit fingerprint of that text (item 14's question 30, 2026-12-11:
 /// the text itself takes tens of kilobytes per cut), the same in every run
-/// (2026-12-16: lengths are kept between runs, [`know_cuts`]).
+/// (2026-12-16: lengths are kept between runs, [`know_cuts`]): the first
+/// 128 bits of its SHA-256 (since 2026-12-20, [`CUT_METHOD`] 4; FNV-1a
+/// before, whose equal fingerprints of different texts can be made on
+/// purpose: a project file made so could have put its lengths under
+/// another project's keys in the cache all projects share).
 fn design_key(line: &Line, library: &ohl_cables::Library, jumper: &Jumper) -> CutKey {
     with_design_key(line, library, jumper, |read| {
-        let mut hash = crate::reference::StableHash::default();
-        hash.debug(read);
-        hash.words()
+        use sha2_hw::Digest as _;
+        /// The text written into the hash as it is made.
+        struct Into(sha2_hw::Sha256);
+        impl std::fmt::Write for Into {
+            fn write_str(&mut self, s: &str) -> std::fmt::Result {
+                self.0.update(s.as_bytes());
+                Ok(())
+            }
+        }
+        let mut hash = Into(sha2_hw::Sha256::new());
+        // Writing into a hash never fails.
+        let _ = std::fmt::Write::write_fmt(&mut hash, format_args!("{read:?}\u{1f}"));
+        let digest = hash.0.finalize();
+        let word =
+            |k: usize| u64::from_be_bytes(digest[k..k + 8].try_into().expect("8 bytes of 32"));
+        [word(0), word(8)]
     })
 }
 
@@ -5230,7 +5247,7 @@ mod tests {
             })
             .collect();
         let expected: (u32, [f64; 9]) = (
-            3,
+            4,
             [
                 10.818_953_989_866_978,
                 10.347_909_767_067_724,

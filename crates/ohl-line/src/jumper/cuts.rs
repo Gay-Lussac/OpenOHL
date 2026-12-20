@@ -47,7 +47,9 @@ pub type CutKey = [u64; 2];
 /// - 3: 2026-12-17, a length whose wire turns over kept as a negative
 ///   number (`CutLength`); other starts where a length of the search does
 ///   not solve from the hanging wire.
-pub const CUT_METHOD: u32 = 3;
+/// - 4: 2026-12-20, the keys the first 128 bits of the SHA-256 of their
+///   text (FNV-1a before); the lengths the same.
+pub const CUT_METHOD: u32 = 4;
 
 /// A jumper's cut length as it is kept: the length, and whether the wire cut
 /// to it turns over, its shape of lowest energy being another one than the

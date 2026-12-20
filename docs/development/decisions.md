@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-20 (built: three changes in the core after the code review)
+
+**Decision (2026-12-20):** "Yes for a b and d" — three changes in the
+core from the code review of 2026-12-20; the results the same to the bit.
+
+- **(a) The jumpers' cut keys** (`ohl_line::jumper`, `design_key`): the
+  first 128 bits of the SHA-256 of a jumper's design text, instead of its
+  FNV-1a 128-bit hash, whose equal fingerprints of different texts can be
+  made on purpose (a project file made so could have put its lengths under
+  another project's keys in the cache all projects share). `CUT_METHOD`
+  4: the cut files of method 3 are not read, their lengths made again.
+  The lengths the same (the pinned lengths' test).
+- **(b) Work over every core** (`ohl_core::parallel`: `on_every_core`,
+  `each_part`, `map_by_parts`, additive): one helper for every crate in
+  place of their own loops (OHL-Design, `ohl-structures`'s libraries,
+  `ohl-structures-fe`'s bodies, the ground's pieces, the drawings, the
+  session's values read): as many threads as cores, each taking the next
+  part in turn, the answers in the items' order, each the one given alone;
+  a worker's panic raised again as it was (test).
+- **(d) The plugin settings** (`ohl-plugins`, `PluginSettings::save`):
+  written beside the file under a name of its own for each write, then
+  renamed into place, the file beside removed when the writing or the
+  rename fails (two writes at once never share it; test) — the same as
+  `ohl_io::cache::write_replacing`, which `ohl-plugins` cannot reach.
+
 ## 2026-12-20 (built: the session's values kept as their text)
 
 **Decision (2026-12-20):** "Ok with A an C" — of the three ways to make
