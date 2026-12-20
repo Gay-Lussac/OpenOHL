@@ -732,3 +732,79 @@ fn work_off_the_windows_thread_settles_to_the_same_pictures() {
     assert!(off.0 == here.0, "the 3D view");
     assert!(off.1 == here.1, "the profile");
 }
+
+/// The alignments draped off the window's thread (a large line,
+/// 2026-12-20): not there at first, the layer waiting; once they come,
+/// the same to the bit as draped on the window's thread; a line changed
+/// meanwhile, those of before not taken, draped again for the new one.
+#[test]
+fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
+    let mut m = country("country-draped", 120);
+    let (lo, hi) = {
+        let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        for s in &m.line.structures {
+            for i in 0..2 {
+                lo[i] = lo[i].min(s.position[i] - 200.0);
+                hi[i] = hi[i].max(s.position[i] + 200.0);
+            }
+        }
+        (lo, hi)
+    };
+    let n = 120;
+    let points: Vec<[f64; 3]> = (0..n * n)
+        .map(|k| {
+            let at = |i: usize, k: usize| lo[i] + (hi[i] - lo[i]) * k as f64 / (n - 1) as f64;
+            let (x, y) = (at(0, k % n), at(1, k / n));
+            [x, y, 400.0 + 15.0 * (x / 90.0).sin() * (y / 70.0).cos()]
+        })
+        .collect();
+    m.ground = Some(std::sync::Arc::new(
+        ohl_terrain::Terrain::from_xyz(&points, None).unwrap(),
+    ));
+    let ctx = egui::Context::default();
+    let mut view = crate::view3d::View3d::default();
+    let bits = |d: &crate::scene::Draped| -> Vec<u64> {
+        d.0.iter()
+            .flatten()
+            .chain(&d.1)
+            .flat_map(|p| p.map(f64::to_bits))
+            .collect()
+    };
+    let settled = |view: &mut crate::view3d::View3d, m: &model::Model| {
+        let t = std::time::Instant::now();
+        while !view.draped_ready(&ctx, m) {
+            assert!(t.elapsed().as_secs() < 60, "not draped");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let key = (m.line_version, m.ground_drawn_key());
+        let (k, draped) = m.kept.alignments_draped.last().expect("kept");
+        assert_eq!(k, key);
+        draped
+    };
+    crate::off_thread::set_always(true);
+    assert!(!view.draped_ready(&ctx, &m), "draped at once");
+    let off = settled(&mut view, &m);
+    let here = crate::scene::alignments_draped_made(&m);
+    assert!(!here.0.is_empty() && here.0.iter().any(|r| r.len() > 2));
+    assert_eq!(bits(&off), bits(&here));
+    // Their layer, made there too: the one made here.
+    let layer = crate::scene::layer(&m, Layer::Alignment, 0, &Default::default());
+    assert_eq!(
+        format!("{:?}", view.draped_scene().expect("made")),
+        format!("{layer:?}")
+    );
+    // The line changed while they are draped: those for the line before
+    // are not taken.
+    m.line_version += 1;
+    assert!(!view.draped_ready(&ctx, &m));
+    m.line_version += 1;
+    let again = settled(&mut view, &m);
+    assert_eq!(
+        bits(&again),
+        bits(&crate::scene::alignments_draped_made(&m))
+    );
+    crate::off_thread::set_always(false);
+    // A small line: at once, on the window's thread.
+    m.line_version += 1;
+    assert!(view.draped_ready(&ctx, &m));
+}

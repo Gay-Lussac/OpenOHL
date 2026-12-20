@@ -5382,13 +5382,41 @@ turns, the load beside each):
   - in 2, the alignments draped again on the new ground when it comes,
     128–162 ms (40–93 ms in the others).
   Not reached: both. The alignments could be draped off the window's
-  thread as the chunks' indexes are (not built); for the first, see the
-  question in the report.
+  thread as the chunks' indexes are ([built](#the-alignments-draped-off-the-windows-thread-on-a-country-2026-12-20));
+  for the first, see the question in the report.
 - Spans added for the next measures: the 3D view's parts (camera fitted,
   handles and input, picked and used, painted over), the profile's
   corridor (dots; codes, sides, drawings, ground; shapes given), the
   windows' parts (plugins; checks; fields, strings, settings; the LiDAR
   ground) and the pieces for the routes worked on.
+
+### The alignments draped off the window's thread, on a country (2026-12-20)
+
+On a large line the alignments are draped on the ground drawn, and their
+layer of the 3D view made, on a thread of their own from a copy of the
+model, as the chunks' indexes are: the view keeps what it drew of them
+until they come, and takes them when they are for the line and the ground
+it holds then (else drapes them again). The same code on the same line and
+ground: the same points and the same layer, to the bit (test).
+
+The opening benchmark's route switch, 13 runs of two switches (26), the
+profile on the route worked on as Apply shows it:
+
+| | Before | Draped there | Draped and their layer made there |
+|---|---|---|---|
+| Load | – | 5–12 | 8–16 |
+| Switches whose slowest frame is the alignments | 2 (128–162 ms) | 2 (85–89 ms: the layer made from them) | 0 |
+| Slowest frame 42–100 ms | 14 | 16 | 9 |
+| Over 100 ms | 12 | 10 | 17 |
+
+Not reached: fewer frames over 100 ms. The frames over 100 ms left are
+other parts, each time another and more often under the higher load of
+the last runs: the chunks' plan (103–205 ms in 9, the tiles reset most
+of it in 7), the profile built (112–226 ms in 2), the chunks asked
+(47–86 ms of frames of 129–182 ms, in 2), a window's checks or tool
+windows (73–152 ms in 3), one with no part named; the first is the
+question in the report of the last frames over 100 ms
+([above](#the-last-frames-over-100-ms-on-a-country-2026-12-20)).
 
 ### The project's session on a country: what it holds (2026-12-20)
 

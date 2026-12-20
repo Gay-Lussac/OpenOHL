@@ -29,7 +29,10 @@ fn dir(name: &str) -> PathBuf {
 
 /// A project file's object rows (line, kind, id, text) and revision
 /// blobs (hash, bytes).
-type Rows = (Vec<(String, String, String, String)>, Vec<(String, Vec<u8>)>);
+type Rows = (
+    Vec<(String, String, String, String)>,
+    Vec<(String, Vec<u8>)>,
+);
 
 /// Every object row and every revision blob of the project file at
 /// `path`, as the file holds them (the bytes of each text).

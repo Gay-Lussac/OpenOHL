@@ -370,6 +370,20 @@ fn alignments_draped(model: &Model) -> std::sync::Arc<Draped> {
         })
 }
 
+/// The alignments' layer of `draped` ([`alignments_draped`]): their runs
+/// and points.
+pub(crate) fn alignment_scene(origin: [f64; 3], draped: &Draped) -> Scene {
+    let mut s = Scene::new(origin);
+    let (runs, points) = draped;
+    for pts in runs {
+        s.polyline(pts, [90, 200, 220, 200], 1.5);
+    }
+    for p in points {
+        s.point(*p, [90, 200, 220, 255], 8.0);
+    }
+    s
+}
+
 /// [`alignments_draped`] made.
 pub(crate) fn alignments_draped_made(model: &Model) -> Draped {
     let line = &model.line;
@@ -2804,15 +2818,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                 }
             }
         }
-        Layer::Alignment => {
-            let (runs, points) = &*alignments_draped(model);
-            for pts in runs {
-                s.polyline(pts, [90, 200, 220, 200], 1.5);
-            }
-            for p in points {
-                s.point(*p, [90, 200, 220, 255], 8.0);
-            }
-        }
+        Layer::Alignment => s = alignment_scene(model.origin, &alignments_draped(model)),
         // The rigid links: solid rods from the joints to the points.
         Layer::RigidLinks => {
             for (_, _, a, b) in crate::link_tool::drawn_links(model).iter() {

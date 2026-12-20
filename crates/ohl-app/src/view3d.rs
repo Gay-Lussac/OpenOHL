@@ -24,6 +24,11 @@ use crate::model::Model;
 use crate::scene::{self, Layer};
 use crate::selection::{self, Selection};
 
+/// The alignments draped and their layer made off the window's thread,
+/// for the line's version and the ground drawn ([`View3d::draped_ready`]).
+type DrapedPiece =
+    crate::off_thread::Piece<(u64, usize), (Arc<crate::scene::Draped>, ohl_render::Scene)>;
+
 /// State of the 3D view.
 #[derive(Default)]
 pub struct View3d {
@@ -176,6 +181,13 @@ pub struct View3d {
     /// wait for a frame with time to go to the graphics card.
     chunks_asked: HashSet<ChunkWanted>,
     chunk_piece: Option<crate::off_thread::Piece<(), Vec<ChunkBuilt>>>,
+    /// The alignments being draped off the window's thread (a large line:
+    /// 128–162 ms on a country when the ground's pieces near the route
+    /// come), for the line's version and the ground drawn.
+    draped_piece: Option<DrapedPiece>,
+    /// The alignments' layer made with them there, for the line's version
+    /// and the ground drawn it was made for (taken by the next rebuild).
+    draped_scene: Option<((u64, usize), ohl_render::Scene)>,
     chunks_ready: std::collections::VecDeque<ChunkBuilt>,
     /// The height model, by levels of detail ([`crate::height_view`]).
     pub height: crate::height_view::Terrain3d,
@@ -630,6 +642,7 @@ impl View3d {
             + self.height.stats.pending
             + self.deferred
             + usize::from(self.chunk_piece.is_some())
+            + usize::from(self.draped_piece.is_some())
             + self.chunks_ready.len()
     }
 
@@ -1123,6 +1136,71 @@ impl View3d {
             .insert(layer, (now, case, index.clone()));
         crate::off_thread::dropped(before);
         Some(index)
+    }
+
+    /// The alignments' layer made off the window's thread waiting to be
+    /// taken (the tests).
+    #[cfg(test)]
+    pub(crate) fn draped_scene(&self) -> Option<&ohl_render::Scene> {
+        self.draped_scene.as_ref().map(|(_, s)| s)
+    }
+
+    /// Whether the alignments draped for the line and the ground drawn now
+    /// are kept ([`crate::scene::alignments_draped_made`]), so that the
+    /// layer is made at once: always on the window's thread for a small
+    /// line; else draped, and their layer made, on a thread of their own
+    /// from a copy of the model (the same code on the same line and ground:
+    /// the same, to the bit), kept when they come for what the model still
+    /// holds (2026-12-20: 128–162 ms in a frame on a country, 85–89 ms of
+    /// it the layer made once draped off the window's thread).
+    pub(crate) fn draped_ready(&mut self, ctx: &egui::Context, model: &Model) -> bool {
+        let key = (model.line_version, model.ground_drawn_key());
+        if !crate::off_thread::wanted_for(model) {
+            crate::off_thread::dropped(self.draped_piece.take());
+            return true;
+        }
+        if model
+            .kept
+            .alignments_draped
+            .last()
+            .is_some_and(|(k, _)| k == key)
+        {
+            crate::off_thread::dropped(self.draped_piece.take());
+            return true;
+        }
+        let polled = self
+            .draped_piece
+            .as_ref()
+            .filter(|p| p.key == key)
+            .map(crate::off_thread::Piece::poll);
+        match polled {
+            // Under way.
+            Some(None) => false,
+            Some(Some(Some((draped, scene)))) => {
+                self.draped_piece = None;
+                model.kept.alignments_draped.put(key, draped);
+                self.draped_scene = Some((key, scene));
+                true
+            }
+            // Its thread ended without them (never seen): draped here.
+            Some(Some(None)) => {
+                self.draped_piece = None;
+                true
+            }
+            // None under way, or for what the model no longer holds.
+            None => {
+                crate::off_thread::dropped(self.draped_piece.take());
+                let _s = crate::perf::span("alignments draping started");
+                let copy = model.shared_copy();
+                self.draped_piece = Some(crate::off_thread::Piece::start(ctx, key, move |_| {
+                    let draped = crate::scene::alignments_draped_made(&copy);
+                    let scene = crate::scene::alignment_scene(copy.origin, &draped);
+                    crate::off_thread::dropped(copy);
+                    Some((Arc::new(draped), scene))
+                }));
+                false
+            }
+        }
     }
 
     /// Draws the outlines of the cuts' slabs (main view): thin, dashed at
@@ -2119,6 +2197,13 @@ impl View3d {
                 }
                 continue;
             }
+            // The alignments draped off the window's thread (a large
+            // line): what is drawn of them kept until they are.
+            if layer == Layer::Alignment && !self.draped_ready(ui.ctx(), model) {
+                self.dirty.receive([layer]);
+                self.deferred += 1;
+                continue;
+            }
             let s = match layer {
                 Layer::Clearances => scene::marks(model.origin, &self.marks, self.marks_stale),
                 Layer::GrowIn | Layer::FallIn | Layer::Isoclearance => {
@@ -2151,6 +2236,11 @@ impl View3d {
                     self.ground_lines.as_deref(),
                     &model.ground_lines,
                 ),
+                Layer::Alignment => self
+                    .draped_scene
+                    .take()
+                    .filter(|(k, _)| *k == (model.line_version, model.ground_drawn_key()))
+                    .map_or_else(|| scene::layer(model, layer, case, selection), |(_, s)| s),
                 _ => scene::layer(model, layer, case, selection),
             };
             self.gpu.insert(layer, GpuScene::new(device, &s));
