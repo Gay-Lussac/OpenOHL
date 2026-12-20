@@ -42,7 +42,6 @@ mod color_tool;
 mod context_tiles;
 mod contours;
 mod controls;
-mod cores;
 mod crs;
 mod default_cases;
 mod dockable;

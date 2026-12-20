@@ -173,22 +173,11 @@ impl<T: LibraryItem> Library<T> {
             let text = std::fs::read_to_string(path).map_err(|e| io(path, e))?;
             T::parse(path, &text)
         };
-        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads = ohl_core::parallel::count();
         let items: Vec<Result<T, LibraryError>> = if paths.len() < FEW || threads < 2 {
             paths.iter().map(read).collect()
         } else {
-            let per = paths.len().div_ceil(threads);
-            let read = &read;
-            std::thread::scope(|s| {
-                let parts: Vec<_> = paths
-                    .chunks(per)
-                    .map(|part| s.spawn(move || part.iter().map(read).collect::<Vec<_>>()))
-                    .collect();
-                parts
-                    .into_iter()
-                    .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-                    .collect()
-            })
+            ohl_core::parallel::map_by_parts(&paths, paths.len().div_ceil(threads), read)
         };
         for (path, item) in paths.iter().zip(items) {
             library.insert(path, item?)?;

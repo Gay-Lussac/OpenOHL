@@ -1732,7 +1732,7 @@ pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync)
         .div_ceil(threads.min(items.len() / (FEW / 2)).max(1));
     // (The ground's way over every core, shared, code review 2026-12-20.)
     let parts: Vec<&[T]> = items.chunks(per).collect();
-    let made = ohl_terrain::pieces::on_every_core(&parts, |part| {
+    let made = ohl_core::parallel::on_every_core(&parts, |part| {
         Ok::<_, std::convert::Infallible>(part.iter().map(&f).collect::<Vec<R>>())
     });
     let Ok(made) = made;

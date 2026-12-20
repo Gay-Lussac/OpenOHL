@@ -757,7 +757,7 @@ impl GroundTiles {
             let n = ground.part_triangles(i).1.len();
             shares.extend((0..n).step_by(per).map(|from| (i, from, per.min(n - from))));
         }
-        let parts = ohl_terrain::pieces::on_every_core(&shares, |&(i, from, n)| {
+        let parts = ohl_core::parallel::on_every_core(&shares, |&(i, from, n)| {
             let mut by = Tiles::new();
             let (first, corners) = ground.part_triangles(i);
             for (k, [a, b, c]) in corners.enumerate().skip(from).take(n) {

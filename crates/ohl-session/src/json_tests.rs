@@ -27,14 +27,13 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 
+/// A project file's object rows (line, kind, id, text) and revision
+/// blobs (hash, bytes).
+type Rows = (Vec<(String, String, String, String)>, Vec<(String, Vec<u8>)>);
+
 /// Every object row and every revision blob of the project file at
 /// `path`, as the file holds them (the bytes of each text).
-fn rows_of(
-    path: &Path,
-) -> (
-    Vec<(String, String, String, String)>,
-    Vec<(String, Vec<u8>)>,
-) {
+fn rows_of(path: &Path) -> Rows {
     let conn = rusqlite::Connection::open(path).unwrap();
     let mut q = conn
         .prepare("SELECT line, kind, id, json FROM model_object ORDER BY line, kind, id")

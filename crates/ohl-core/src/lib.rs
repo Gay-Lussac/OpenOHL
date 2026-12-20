@@ -12,6 +12,7 @@ pub mod files;
 pub mod geometry;
 pub mod grid;
 pub mod memory;
+pub mod parallel;
 pub mod pattern;
 pub mod round;
 pub mod text;

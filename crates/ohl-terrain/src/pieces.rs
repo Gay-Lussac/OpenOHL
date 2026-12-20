@@ -708,45 +708,9 @@ pub fn of_points(points: &[P], max_edge: f64) -> Result<Vec<Arc<Piece>>, Terrain
     })
 }
 
-/// `make` of each of `of`, in their order, one after the other on every
-/// core (as many threads as cores, fewer where there are fewer items, each
-/// taking the next item in turn); the first that fails. A panic in one is
-/// raised again here, as it was. The helper shared by the crates above the
-/// ground (code review 2026-12-20, C1: one for every "over every core").
-pub fn on_every_core<T: Sync, U: Send, E: Send>(
-    of: &[T],
-    make: impl Fn(&T) -> Result<U, E> + Sync,
-) -> Result<Vec<U>, E> {
-    let threads = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(of.len());
-    let next = AtomicUsize::new(0);
-    let work = || {
-        let mut made = Vec::new();
-        while let Some((i, t)) = {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            of.get(i).map(|t| (i, t))
-        } {
-            let one = make(t);
-            if one.is_err() {
-                // (Nothing more is begun.)
-                next.store(of.len(), Ordering::Relaxed);
-            }
-            made.push((i, one));
-        }
-        made
-    };
-    let mut all: Vec<(usize, Result<U, E>)> = std::thread::scope(|s| {
-        let handles: Vec<_> = (1..threads).map(|_| s.spawn(work)).collect();
-        let mut all = work();
-        for h in handles {
-            all.extend(h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
-        }
-        all
-    });
-    all.sort_by_key(|a| a.0);
-    all.into_iter().map(|a| a.1).collect()
-}
+/// The helper shared by the crates above the ground: work over every core
+/// (code review 2026-12-20, C1), [`ohl_core::parallel::on_every_core`].
+pub use ohl_core::parallel::on_every_core;
 
 /// Makes a piece when it is asked for.
 pub trait Make: Send + Sync {

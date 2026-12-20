@@ -427,10 +427,10 @@ pub fn line_hash(line: &ohl_line::Line) -> u64 {
 
 /// The values of `parts`, in their order, made on every core.
 fn on_every_core<'a>(parts: &[Box<dyn Fn() -> u64 + Send + Sync + 'a>]) -> Vec<u64> {
-    if parts.len() < 2 || crate::cores::count() < 2 {
+    if parts.len() < 2 || ohl_core::parallel::count() < 2 {
         return parts.iter().map(|p| p()).collect();
     }
-    crate::cores::each_part(parts, |p| p())
+    ohl_core::parallel::each_part(parts, |p| p())
 }
 
 /// A hash of a stored point of cloud `cloud` (its part of the cloud's

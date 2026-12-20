@@ -262,26 +262,12 @@ pub(crate) fn read_all<'a>(
     texts: impl Iterator<Item = Option<&'a String>>,
 ) -> Vec<Option<Result<Json, serde_json::Error>>> {
     let texts: Vec<Option<&String>> = texts.collect();
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let read = |part: &[Option<&String>]| -> Vec<Option<Result<Json, serde_json::Error>>> {
-        part.iter()
-            .map(|t| t.map(|t| Json::read(t.clone())))
-            .collect()
-    };
+    let read = |t: &Option<&String>| t.map(|t| Json::read(t.clone()));
+    let threads = ohl_core::parallel::count();
     if threads < 2 || texts.len() < 1000 {
-        return read(&texts);
+        return texts.iter().map(read).collect();
     }
-    let chunk = texts.len().div_ceil(threads * 4);
-    std::thread::scope(|s| {
-        let parts: Vec<_> = texts
-            .chunks(chunk)
-            .map(|part| s.spawn(move || read(part)))
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    })
+    ohl_core::parallel::map_by_parts(&texts, texts.len().div_ceil(threads * 4), read)
 }
 
 /// Whether two trees write the same text: as `==`, numbers by their text

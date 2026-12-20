@@ -9,6 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+ohl-core.workspace = true
 robust = "1.2"
 spade = "2.15"
 

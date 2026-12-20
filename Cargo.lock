@@ -5013,6 +5013,7 @@ dependencies = [
 name = "ohl-terrain"
 version = "0.0.4"
 dependencies = [
+ "ohl-core",
  "robust",
  "spade",
 ]

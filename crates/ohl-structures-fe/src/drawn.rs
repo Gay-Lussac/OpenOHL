@@ -985,38 +985,13 @@ impl Known {
 /// core (each body is made on its own: the same bodies as one after
 /// another).
 fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = ohl_core::parallel::count();
     if items.len() < 2 || threads < 2 {
         return items.iter().map(f).collect();
     }
     // (Small parts taken in turn: the bodies differ much in cost.)
-    let next = std::sync::atomic::AtomicUsize::new(0);
     let per = items.len().div_ceil(threads * 8).max(1);
-    let f = &f;
-    let next = &next;
-    let mut parts: Vec<(usize, Vec<U>)> = std::thread::scope(|s| {
-        let workers: Vec<_> = (0..threads.min(items.len()))
-            .map(|_| {
-                s.spawn(move || {
-                    let mut out = Vec::new();
-                    loop {
-                        let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) * per;
-                        if k >= items.len() {
-                            return out;
-                        }
-                        let part = &items[k..(k + per).min(items.len())];
-                        out.push((k, part.iter().map(f).collect()));
-                    }
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .flat_map(|w| w.join().expect("a part of the bodies"))
-            .collect()
-    });
-    parts.sort_by_key(|(k, _)| *k);
-    parts.into_iter().flat_map(|(_, p)| p).collect()
+    ohl_core::parallel::map_by_parts(items, per, f)
 }
 
 /// A body as kept: whole, or what is known of it until it is made.

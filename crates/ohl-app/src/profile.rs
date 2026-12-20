@@ -910,8 +910,8 @@ fn line_drawn(
 /// core (a point is projected on every stretch of the centreline: 2026-12-17,
 /// a second and more for a long line on one).
 fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sync) -> Vec<U> {
-    let per = items.len().div_ceil(crate::cores::count()).max(1_000);
-    crate::cores::map_by_parts(items, per, f)
+    let per = items.len().div_ceil(ohl_core::parallel::count()).max(1_000);
+    ohl_core::parallel::map_by_parts(items, per, f)
         .into_iter()
         .flatten()
         .collect()
@@ -3280,7 +3280,7 @@ fn first_on_each_pixel<'a, T: Sync>(
 ) -> Vec<(egui::Pos2, &'a T)> {
     /// Fewer than this: on one core.
     const FEW: usize = 20_000;
-    let threads = crate::cores::count();
+    let threads = ohl_core::parallel::count();
     let part = |items: &'a [T]| {
         let mut dotted = PixelSet::new(rect);
         items
@@ -3295,7 +3295,7 @@ fn first_on_each_pixel<'a, T: Sync>(
         return part(items);
     }
     let parts: Vec<&'a [T]> = items.chunks(items.len().div_ceil(threads)).collect();
-    crate::cores::each_part(&parts, |items: &&'a [T]| part(items))
+    ohl_core::parallel::each_part(&parts, |items: &&'a [T]| part(items))
         .into_iter()
         .flatten()
         .collect()

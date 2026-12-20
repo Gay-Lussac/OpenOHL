@@ -464,11 +464,11 @@ pub fn not_calculated_from<'i>(
     } else {
         let index = index();
         let draw = |s: &&Section| std::sync::Arc::new(NotCalculated::of(line, index, library, s));
-        let threads = crate::cores::count();
+        let threads = ohl_core::parallel::count();
         if todo.len() < FEW || threads < 2 {
             todo.iter().map(draw).collect()
         } else {
-            crate::cores::map_by_parts(&todo, todo.len().div_ceil(threads), draw)
+            ohl_core::parallel::map_by_parts(&todo, todo.len().div_ceil(threads), draw)
         }
     }
     .into_iter();
