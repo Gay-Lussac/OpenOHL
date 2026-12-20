@@ -5493,6 +5493,24 @@ other calculation options), the same when only the calculation option of
 the ice and wind changes (said on its own) and when what is not stored
 (the weather cases given) changes.
 
+#### The wire tensions' Run before and after the checks' work (2026-12-20)
+
+Its Run's frame was measured 853 ms before the work above and 1 096 ms
+after it, at different loads (8–15 and 9–13). On the same machine at the
+same load, three runs each, the builds taken in turns (load 5–10; the
+window benchmark added to the build before):
+
+| | Before the checks' work | After it | With the line's revision by parts |
+|---|---|---|---|
+| Run's frame | 679–686 ms | 578–585 ms | 170–173 ms |
+| The result after | 1.28 s | 1.18–1.19 s | 0.80–0.81 s |
+| The slowest frame meanwhile | 74–75 ms | 74–77 ms | 74–75 ms |
+
+Not slower: about 100 ms faster (what solves the sections together kept
+by the line's version, 101–103 ms each Run before); the two numbers of
+before differed by the load. What remains in Run's frame: the part it
+runs on (`run: what it runs on`, 85 ms).
+
 Measured with the ignored test `country_checks_benchmark`
 (`crates/ohl-app/src/country_checks_bench.rs`), on a country file of your
 own (the synthetic country of the lists' benchmark):
