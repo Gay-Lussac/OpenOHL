@@ -1426,8 +1426,6 @@ fn command() -> ExitCode {
         cli.jumper_cuts_kept
             .map(|n| usize::try_from(n).unwrap_or(usize::MAX)),
     );
-    // What the cache holds is taken only by a program of the same code.
-    ohl_io::cache::set_code(env!("OHL_CODE_ID"));
     ohl_io::cut_file::begin(cli.jumper_cuts_file.as_deref());
     // The plugins' extra time or memory allowed in the applications' plugin
     // manager holds here too.

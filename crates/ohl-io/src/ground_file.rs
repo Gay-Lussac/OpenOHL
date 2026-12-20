@@ -69,6 +69,7 @@ static IN_USE: OnceLock<Option<PathBuf>> = OnceLock::new();
 /// cache folder ([`crate::cache::dir`]); [`OFF`]: none. Once per program:
 /// the first one stays.
 pub fn begin(given: Option<&Path>) {
+    crate::cache::code_soon();
     IN_USE.get_or_init(|| {
         let named = given
             .map(Path::to_path_buf)

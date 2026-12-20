@@ -706,7 +706,10 @@ fn the_ground_of_fixed_points_is_that_of_its_method() {
     // (The piece beyond the border at 2 600 960 m, its points on both
     // sides of it.)
     let beyond = ohl_terrain::pieces::key_of(2_600_961.0, 1_200_050.0);
-    assert_ne!(beyond, ohl_terrain::pieces::key_of(2_600_959.0, 1_200_050.0));
+    assert_ne!(
+        beyond,
+        ohl_terrain::pieces::key_of(2_600_959.0, 1_200_050.0)
+    );
     struct All(Vec<[f64; 3]>);
     impl ohl_terrain::pieces::Elsewhere for All {
         fn near(

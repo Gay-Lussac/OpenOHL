@@ -9,24 +9,63 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The code of this program ([`set_code`]).
+/// The code of this program ([`code`]).
 static CODE: OnceLock<String> = OnceLock::new();
 
-/// Names the code this program is built from (code review 2026-12-20, I2):
-/// what a cache holds is taken only by a program of the same code. The
-/// applications give their build's (`OHL_CODE_ID`: the git commit, and
-/// where files differ from it a fingerprint of the differences), so that
-/// a program built from changed code never takes what older code made,
-/// though the version number is the same. Once per program: the first
-/// stays.
-pub fn set_code(id: &str) {
-    let _ = CODE.set(id.to_owned());
+/// The variable naming the code in place of the program's own digest
+/// (tests).
+pub const CODE_VARIABLE: &str = "OHL_CODE_ID";
+
+/// The code this program is built from (code review 2026-12-20, I2): what
+/// a cache holds is taken only by a program of the same code, so that a
+/// program built from changed code never takes what older code made,
+/// though the version number is the same. The SHA-256 of the program's
+/// own file (one build, one digest; nothing at build time), read once,
+/// when first asked ([`code_soon`] asks off the window's thread);
+/// `OHL_CODE_ID` in the environment names it instead; empty where the
+/// file cannot be read (the version alone tells programs apart then).
+pub fn code() -> &'static str {
+    CODE.get_or_init(|| {
+        if let Ok(id) = ohl_core::env::var(CODE_VARIABLE)
+            && !id.trim().is_empty()
+        {
+            return id.trim().to_owned();
+        }
+        std::env::current_exe()
+            .and_then(|exe| digest_of(&exe))
+            .unwrap_or_default()
+    })
 }
 
-/// The code named ([`set_code`]); empty where none was (the version alone
-/// tells programs apart then).
-pub fn code() -> &'static str {
-    CODE.get().map_or("", String::as_str)
+/// Works out [`code`] on a thread of its own, once: what reads a cache
+/// later finds it done (the window's thread never reads the program's
+/// file).
+pub fn code_soon() {
+    static ASKED: std::sync::Once = std::sync::Once::new();
+    ASKED.call_once(|| {
+        let _ = std::thread::Builder::new()
+            .name("code digest".into())
+            .spawn(|| {
+                code();
+            });
+    });
+}
+
+/// The SHA-256 of the file at `path`, hexadecimal, read in pieces.
+fn digest_of(path: &Path) -> std::io::Result<String> {
+    use sha2_hw::Digest as _;
+    use std::io::Read as _;
+    let mut file = std::fs::File::open(path)?;
+    let mut h = sha2_hw::Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(ohl_core::text::hex(h.finalize().as_slice()))
 }
 
 /// OpenOHL's folder in the system's cache folder (macOS
@@ -88,5 +127,24 @@ mod tests {
             .map(|e| e.unwrap().file_name())
             .collect();
         assert_eq!(names, ["b.bin"]);
+    }
+
+    /// The code is the digest of the program's own file: the same when
+    /// asked again, that of its bytes.
+    #[test]
+    fn the_code_is_the_programs_digest() {
+        let path = std::env::temp_dir().join(format!("ohl-cache-code-{}", std::process::id()));
+        std::fs::write(&path, b"abc").unwrap();
+        let d = digest_of(&path).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert_eq!(
+            d,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        if ohl_core::env::var(CODE_VARIABLE).is_err() {
+            let exe = digest_of(&std::env::current_exe().unwrap()).unwrap();
+            assert_eq!(code(), exe);
+            assert_eq!(code(), exe);
+        }
     }
 }

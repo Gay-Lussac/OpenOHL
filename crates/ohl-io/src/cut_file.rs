@@ -132,6 +132,7 @@ pub fn begin(given: Option<&Path>) {
         }
     });
     if let Some(path) = path.clone() {
+        crate::cache::code_soon();
         know_cuts(move || read(&path));
     }
 }

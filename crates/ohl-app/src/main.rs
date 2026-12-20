@@ -384,8 +384,6 @@ fn main() -> std::process::ExitCode {
         wgpu_options: ohl_ui::graphics::options(),
         ..Default::default()
     };
-    // What the caches hold is taken only by a program of the same code.
-    ohl_io::cache::set_code(env!("OHL_CODE_ID"));
     // The jumpers' cut lengths of earlier runs (written by `App::save`).
     ohl_io::cut_file::begin(None);
     // The grounds triangulated from LiDAR by earlier runs.
