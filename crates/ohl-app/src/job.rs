@@ -177,15 +177,44 @@ impl<T: Send + 'static> Job<T> {
 
 /// What `work` gives, refused where a piece of the ground it asked about
 /// could not be made ([`ohl_terrain::pieces::failures`]): that is no place
-/// without ground.
+/// without ground. Every run that takes a ground goes through it (or
+/// [`GroundWatch`]): [`Job::start`], [`crate::survey_io::Job::start`] and
+/// the windows with a thread of their own.
 pub fn on_ground<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    let before = ohl_terrain::pieces::failures().0;
-    let answer = work()?;
-    let (failed, why) = ohl_terrain::pieces::failures();
-    if failed > before {
-        return Err(format!("the ground could not be made: {why}"));
+    let watch = GroundWatch::begin();
+    watch.refuse(work())
+}
+
+/// Watches for a piece of a ground that could not be made while a run
+/// worked: its answer is then refused. The count is the program's
+/// ([`ohl_terrain::pieces::failures`]), not the run's own: a piece of
+/// another run's ground failing meanwhile refuses this run as well (the
+/// safe side: refused, never taken without its ground; a run's own worker
+/// threads, which no per-run mark could follow, are all counted).
+#[derive(Clone, Copy, Debug)]
+pub struct GroundWatch(usize);
+
+impl GroundWatch {
+    /// From now.
+    pub fn begin() -> Self {
+        Self(ohl_terrain::pieces::failures().0)
     }
-    Ok(answer)
+
+    /// Why the answer is refused: a piece could not be made since
+    /// [`GroundWatch::begin`]; none otherwise.
+    pub fn failed(&self) -> Option<String> {
+        let (failed, why) = ohl_terrain::pieces::failures();
+        (failed > self.0).then(|| format!("the ground could not be made: {why}"))
+    }
+
+    /// `answer`, or the refusal ([`GroundWatch::failed`]).
+    pub fn refuse<T>(&self, answer: Result<T, String>) -> Result<T, String> {
+        let answer = answer?;
+        match self.failed() {
+            Some(why) => Err(why),
+            None => Ok(answer),
+        }
+    }
 }
 
 /// Text for a value in a table, `-` without one.

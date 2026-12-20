@@ -723,7 +723,8 @@ impl ThermalWindow {
                 ClearanceMode::Limit => Answer::Limits(Err(e)),
                 ClearanceMode::AtCurrent => Answer::Checks(Err(e)),
             };
-            let answer = (|| -> Result<Answer, String> {
+            // (Refused where a piece of the ground could not be made.)
+            let answer = crate::job::on_ground(|| -> Result<Answer, String> {
                 let classes: Vec<Vec<u8>> = rules
                     .iter()
                     .map(|r| r.point_classes(|role| scheme.codes_with_role(role)))
@@ -772,7 +773,7 @@ impl ThermalWindow {
                     points: (!points.is_empty()).then_some(&mut feed as _),
                 };
                 Ok(run(&mut targets))
-            })();
+            });
             let _ = tx.send(answer.unwrap_or_else(fail));
             c.request_repaint();
         });

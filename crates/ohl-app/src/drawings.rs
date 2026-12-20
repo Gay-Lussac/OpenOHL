@@ -4133,8 +4133,9 @@ impl Drawings {
                         let (tx, rx) = std::sync::mpsc::channel();
                         let (route, page, ctx2) = (key.2.clone(), key.5.clone(), ctx.clone());
                         std::thread::spawn(move || {
-                            let _ =
-                                tx.send(sheet_pixels(&input, route.as_deref(), n, page.as_deref()));
+                            let _ = tx.send(crate::job::on_ground(|| {
+                                sheet_pixels(&input, route.as_deref(), n, page.as_deref())
+                            }));
                             ctx2.request_repaint();
                         });
                         self.sheet_job = Some((key, rx));
@@ -4542,7 +4543,7 @@ impl Drawings {
                 let (tx, rx) = std::sync::mpsc::channel();
                 let ctx = ctx.clone();
                 std::thread::spawn(move || {
-                    let _ = tx.send(preview_of(&input));
+                    let _ = tx.send(crate::job::on_ground(|| preview_of(&input)));
                     ctx.request_repaint();
                 });
                 self.preview_job = Some((key, rx));

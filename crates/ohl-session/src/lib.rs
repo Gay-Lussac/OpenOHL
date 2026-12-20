@@ -2142,7 +2142,10 @@ pub fn harden(conn: &Connection) -> Result<(), SessionError> {
 impl Session {
     /// For measuring only, as [`Session::let_go_for_measuring`]: how many
     /// objects the session holds, and the bytes of their values written as
-    /// compact JSON.
+    /// compact JSON. Behind the feature `measure` (the benchmarks' only:
+    /// the server and the command line cannot call it, code review
+    /// 2026-12-20, C3).
+    #[cfg(any(test, feature = "measure"))]
     #[doc(hidden)]
     pub fn objects_measured(&self) -> (usize, usize) {
         let text = self
@@ -2159,7 +2162,9 @@ impl Session {
     /// `index`, `places`, `sides`, `others` (the other project lines'
     /// states), `kept` (the trees, route histories and branch pages kept
     /// between commands); false for another name. The session is of no
-    /// use afterwards.
+    /// use afterwards. Behind the feature `measure`, as
+    /// [`Session::objects_measured`].
+    #[cfg(any(test, feature = "measure"))]
     #[doc(hidden)]
     pub fn let_go_for_measuring(&mut self, what: &str) -> bool {
         match what {

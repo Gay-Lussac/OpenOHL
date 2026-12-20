@@ -486,7 +486,10 @@ fn legs_ui(
     let kept = model
         .kept
         .legs
-        .get(key, || std::sync::Arc::new(foot_choices(s, t, &height, o)));
+        // (Refused where a piece of the ground could not be made.)
+        .get(key, || {
+            std::sync::Arc::new(crate::job::on_ground(|| foot_choices(s, t, &height, o)))
+        });
     let feet = match kept.as_ref() {
         Ok(f) => f,
         Err(e) => {

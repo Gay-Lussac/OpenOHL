@@ -200,9 +200,13 @@ points can be joined in several ways, and each is a Delaunay triangulation:
 the four corners of a cell of a regular grid along either diagonal. Which way
 was taken depended on the order the points were read in. Now the **highest**
 way is taken: over four points the diagonal that lies higher where the two
-cross; over more the way whose surface is nowhere below another's. Where that
-way has a side above \\( L \\), the way that leaves out the least ground is
-taken, and of those the highest. "On one circle" is meant exactly, for the
+cross, so nowhere below the other; over more the way of the greatest volume
+under it (each triangle's area times the sum of its corners' heights). Over
+five points and more that way is the highest on the whole, not at every
+place: another way may lie above it at some places (very rare in LiDAR
+points: five or more exactly on one circle). Where that way has a side
+above \\( L \\), the way that leaves out the least ground is taken, and of
+those the highest. "On one circle" is meant exactly, for the
 coordinates as the computer holds them; points a rounding away from one
 circle have one Delaunay triangulation only, and keep it.
 
@@ -213,9 +217,23 @@ else the heights are the same to less than a millionth of a millimetre.
 
 What the rule means for what reads the ground:
 
-- **Distances from a wire down to the ground, the danger lines of trees and
-  the height of a wire above ground**: on the safe side, compared with the
-  other ways to join the same points: the ground is the higher one.
+- **Distances from a wire down to the ground and the height of a wire
+  above ground**: on the safe side, compared with the other ways to join the
+  same points: the ground is the higher one (over five points and more on
+  one circle, the higher one on the whole, see above).
+- **NOT ON THE SAFE SIDE — what is measured up from the ground: the height
+  of a tree (danger trees, vegetation) and of a point above the ground.**
+  What is left out: the lower way to join the points at a tie. Why it can
+  be unsafe: a tree's height is its top less the ground below it; a higher
+  ground gives a shorter tree, so a smaller reach when it falls, and a
+  point at a smaller height above the ground may fall below the smallest
+  tree height and not be taken as a tree. By how much: at most the
+  difference of the two ways at the tree's base, there only (at ties: on
+  the line measured above, at most 26 cm at 49 places, mm to cm nearly
+  everywhere else it happens). What makes it safe: the danger-tree check's
+  clearance allowance \\( A \\) (2 m by default) is larger than that; with
+  \\( A = 0 \\) it is not covered, and the base is to be checked from the
+  points themselves where a tie lies under a tree that comes close.
 - **Electric and magnetic fields at a height above the ground**: the point
   looked at lies higher, so nearer to the conductors above it. On the safe
   side for the field of the conductors above; the rule makes no claim for a

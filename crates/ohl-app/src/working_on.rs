@@ -553,7 +553,7 @@ fn prepare(ctx: &egui::Context, r: &Ready, w: &WorkingOn) -> Option<Preparing> {
     Some(crate::off_thread::Piece::start(
         ctx,
         (m.line_version, routes),
-        move || copy.worked_part_made(),
+        move |_| Some(copy.worked_part_made()),
     ))
 }
 
@@ -569,12 +569,12 @@ fn prepared(ctx: &egui::Context, r: &mut Ready, w: &mut WorkingOn) -> bool {
             false
         }
         Some(made) => {
-            let Some(piece) = w.preparing.take() else {
+            let Some(mut piece) = w.preparing.take() else {
                 return false;
             };
             // (Its thread ended without it: made in Apply's frame.)
             if let Some(part) = made {
-                let (version, routes) = piece.key;
+                let (version, routes) = std::mem::take(&mut piece.key);
                 r.model.worked_part_given(version, routes, part);
             }
             true

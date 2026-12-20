@@ -375,7 +375,7 @@ pub fn after_run(
         let mut joints: BTreeSet<String> = BTreeSet::new();
         for g in &changed {
             for m in &g.group.members {
-                crate::sizing::set_section(&mut doc, m, &g.to);
+                crate::sizing::set_section(&mut doc, m, &g.to, None);
                 if let Some(mm) = t.members.iter().find(|x| &x.id == m) {
                     joints.extend(mm.nodes.iter().cloned());
                 }

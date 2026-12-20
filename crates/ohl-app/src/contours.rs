@@ -225,7 +225,10 @@ impl Contours {
             let (t, s) = (Arc::clone(&terrain), settings.clone());
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let _ = tx.send(Drawn::make(t, label, s.interval, s.index_every));
+                // (Refused where a piece of the ground could not be made.)
+                let _ = tx.send(crate::job::on_ground(|| {
+                    Drawn::make(t, label, s.interval, s.index_every)
+                }));
                 ctx.request_repaint();
             });
             self.last_try = Some((Arc::clone(&terrain), settings.clone()));

@@ -427,37 +427,10 @@ pub fn line_hash(line: &ohl_line::Line) -> u64 {
 
 /// The values of `parts`, in their order, made on every core.
 fn on_every_core<'a>(parts: &[Box<dyn Fn() -> u64 + Send + Sync + 'a>]) -> Vec<u64> {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let threads = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(parts.len());
-    if threads < 2 {
+    if parts.len() < 2 || crate::cores::count() < 2 {
         return parts.iter().map(|p| p()).collect();
     }
-    let next = AtomicUsize::new(0);
-    let mut out = vec![0; parts.len()];
-    std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let k = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(p) = parts.get(k) else {
-                            return done;
-                        };
-                        done.push((k, p()));
-                    }
-                })
-            })
-            .collect();
-        for w in workers {
-            for (k, h) in w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)) {
-                out[k] = h;
-            }
-        }
-    });
-    out
+    crate::cores::each_part(parts, |p| p())
 }
 
 /// A hash of a stored point of cloud `cloud` (its part of the cloud's

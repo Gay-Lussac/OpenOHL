@@ -2798,7 +2798,7 @@ pub fn apply(text: &str, creation: &Creation, accepted: &[String]) -> Result<Str
             }
             if on.is_none() {
                 for b in c.bolts.iter().filter(|b| b.members.contains(id)) {
-                    crate::sizing_bolts::set_bolts(&mut doc, id, &b.pick);
+                    crate::sizing_bolts::set_bolts(&mut doc, id, &b.pick, None);
                 }
             }
         }

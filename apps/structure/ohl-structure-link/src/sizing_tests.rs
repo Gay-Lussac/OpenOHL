@@ -1090,3 +1090,38 @@ fn the_final_choice_is_one_that_solves() {
             .any(|n| n.starts_with(sizing::FINAL_TAKEN_BACK))
     );
 }
+
+/// A member id on several extensions: the sizer on extension B changes B's
+/// member, never another extension's (code review 2026-12-20, M4); the
+/// body's member is found on any extension; without one, as written (the
+/// first).
+#[test]
+fn the_sizer_edits_the_member_of_its_extension() {
+    let text = "[[member]]\nid = \"m1\"\nsection = \"L50x5\"\n\n\
+                [[extension]]\nname = \"A\"\n[[extension.member]]\nid = \"e1\"\nsection = \"L60x6\"\n\n\
+                [[extension]]\nname = \"B\"\n[[extension.member]]\nid = \"e1\"\nsection = \"L60x6\"\n";
+    let section = |doc: &toml_edit::DocumentMut, e: usize| {
+        doc["extension"]
+            .as_array_of_tables()
+            .unwrap()
+            .get(e)
+            .unwrap()["member"]
+            .as_array_of_tables()
+            .unwrap()
+            .get(0)
+            .unwrap()["section"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let mut doc = sizing::structure_doc(text).unwrap();
+    sizing::set_section(&mut doc, "e1", "L70x7", Some("B"));
+    assert_eq!(section(&doc, 0), "L60x6");
+    assert_eq!(section(&doc, 1), "L70x7");
+    sizing::set_section(&mut doc, "m1", "L80x8", Some("B"));
+    assert_eq!(doc["member"][0]["section"].as_str(), Some("L80x8"));
+    let mut doc = sizing::structure_doc(text).unwrap();
+    sizing::set_section(&mut doc, "e1", "L70x7", None);
+    assert_eq!(section(&doc, 0), "L70x7");
+    assert_eq!(section(&doc, 1), "L60x6");
+}

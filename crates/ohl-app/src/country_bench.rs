@@ -1421,6 +1421,7 @@ fn country_opening_benchmark() {
     }
     // Grounds kept as the window keeps them, where a folder is named.
     if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::cache::set_code(env!("OHL_CODE_ID"));
         ohl_io::ground_file::begin(None);
     }
     // As the window: a large cloud's ground made after the opening.
@@ -1745,6 +1746,7 @@ fn country_memory_benchmark() {
         return;
     }
     if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::cache::set_code(env!("OHL_CODE_ID"));
         ohl_io::ground_file::begin(None);
     }
     println!("load {}", load());

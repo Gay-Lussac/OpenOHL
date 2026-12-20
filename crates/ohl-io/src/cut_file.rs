@@ -17,13 +17,14 @@
 //! A length taken from it is the one cutting the jumper again gives, to the
 //! last bit, or it is not taken:
 //!
-//! - the file names the program's version, the version of the method
-//!   ([`ohl_line::jumper::CUT_METHOD`]), the kind of computer and the last
-//!   digits of its sines, logarithms and the like (the system's own, which
-//!   may differ between computers and after an update of the system);
-//!   another one is not read;
-//! - it ends with a checksum of all of it: a file damaged or cut off is not
-//!   read. Nothing is said: the lengths are worked out again;
+//! - the file names the program's version and code ([`crate::cache::code`]:
+//!   a program built from other code, of the same version, does not read
+//!   it), the version of the method ([`ohl_line::jumper::CUT_METHOD`]), the
+//!   kind of computer and the last digits of its sines, logarithms and the
+//!   like (the system's own, which may differ between computers and after
+//!   an update of the system); another one is not read;
+//! - it ends with a checksum of all of it (SHA-256): a file damaged or cut
+//!   off is not read. Nothing is said: the lengths are worked out again;
 //! - it is written whole beside itself and renamed into place: a program
 //!   reading it, or stopped while writing, never meets half of it. Two
 //!   programs writing at once: the last one's file stays (it has what it
@@ -37,6 +38,7 @@ use std::sync::OnceLock;
 
 use ohl_line::jumper::{CUT_METHOD, CutKey, know_cuts, take_cuts};
 use ohl_line::reference::StableHash;
+use sha2::{Digest, Sha256};
 
 /// The lengths the file holds at most: some 30 large networks of 8 000
 /// jumpers given by their sag.
@@ -49,13 +51,13 @@ pub const VARIABLE: &str = "OHL_JUMPER_CUTS_FILE";
 pub const OFF: &str = "off";
 
 /// What the file begins with: its kind and the version of its layout.
-const MAGIC: &[u8; 8] = b"OHLCUTS1";
+const MAGIC: &[u8; 8] = b"OHLCUTS2";
 
 /// The bytes of one length: its key and itself.
 const ENTRY: usize = 24;
 
-/// The checksum's bytes (hexadecimal digits).
-const CHECK: usize = 32;
+/// The checksum's bytes (the hexadecimal digits of a SHA-256).
+const CHECK: usize = 64;
 
 /// The file this program uses (none: none).
 static IN_USE: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -63,8 +65,9 @@ static IN_USE: OnceLock<Option<PathBuf>> = OnceLock::new();
 /// What made the lengths: they are taken only by the same.
 fn made_by() -> String {
     format!(
-        "{} {CUT_METHOD} {} {} {}",
+        "{} {} {CUT_METHOD} {} {} {}",
         env!("CARGO_PKG_VERSION"),
+        crate::cache::code(),
         std::env::consts::ARCH,
         std::env::consts::OS,
         functions()
@@ -107,25 +110,10 @@ fn functions() -> &'static str {
 }
 
 /// The file when none is named: `jumper-cuts.bin` in OpenOHL's folder in the
-/// system's cache folder (macOS `~/Library/Caches/OpenOHL`, Linux
-/// `$XDG_CACHE_HOME/openohl` or `~/.cache/openohl`, Windows
-/// `%LOCALAPPDATA%\OpenOHL\cache`); none where there is no such folder.
+/// system's cache folder ([`crate::cache::dir`]); none where there is no
+/// such folder.
 pub fn default_path() -> Option<PathBuf> {
-    let home = std::env::home_dir();
-    let dir = if cfg!(target_os = "macos") {
-        home?.join("Library").join("Caches").join("OpenOHL")
-    } else if cfg!(windows) {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-            .join("OpenOHL")
-            .join("cache")
-    } else {
-        std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| home.map(|h| h.join(".cache")))?
-            .join("openohl")
-    };
-    Some(dir.join("jumper-cuts.bin"))
+    Some(crate::cache::dir()?.join("jumper-cuts.bin"))
 }
 
 /// Has the lengths read from the file (at the first jumper cut, not
@@ -186,9 +174,7 @@ fn head() -> Vec<u8> {
 }
 
 fn check(bytes: &[u8]) -> String {
-    let mut h = StableHash::default();
-    h.bytes(bytes);
-    h.hex()
+    ohl_core::text::hex(&Sha256::digest(bytes))
 }
 
 fn encode(cuts: &[(CutKey, f64)]) -> Vec<u8> {
@@ -242,22 +228,12 @@ fn write(path: &Path) -> std::io::Result<bool> {
 
 /// Writes `cuts` to `path`, the first of each key, at most [`ENTRIES_MOST`].
 fn write_all(path: &Path, cuts: impl Iterator<Item = (CutKey, f64)>) -> std::io::Result<()> {
-    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let mut seen = std::collections::HashSet::new();
     let cuts: Vec<(CutKey, f64)> = cuts
         .filter(|(key, _)| seen.insert(*key))
         .take(ENTRIES_MOST)
         .collect();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let beside = path.with_extension(format!("{}-{n}.tmp", std::process::id()));
-    std::fs::write(&beside, encode(&cuts))
-        .and_then(|()| std::fs::rename(&beside, path))
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(&beside);
-        })
+    crate::cache::write_replacing(path, &encode(&cuts))
 }
 
 #[cfg(test)]
@@ -306,14 +282,21 @@ mod tests {
         assert_eq!(decode(&[]), None);
     }
 
-    /// Sound, but of another program's version, method or computer: not
-    /// read.
+    /// Sound, but of another program's version, code (built from other
+    /// code of the same version, code review 2026-12-20, I2), method or
+    /// computer: not read.
     #[test]
     fn files_of_others_are_not_read() {
         let sound = encode(&cuts(3));
         let made = made_by();
+        let version = format!("{} {} ", env!("CARGO_PKG_VERSION"), crate::cache::code());
         for other in [
             made.replace(env!("CARGO_PKG_VERSION"), "0.0.0"),
+            made.replacen(
+                &version,
+                &format!("{} another-commit ", env!("CARGO_PKG_VERSION")),
+                1,
+            ),
             made.replace(&format!(" {CUT_METHOD} "), " 0 "),
             made.replace(std::env::consts::ARCH, "another"),
             made.replace(std::env::consts::OS, "another"),

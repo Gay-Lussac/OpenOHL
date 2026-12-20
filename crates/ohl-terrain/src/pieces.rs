@@ -21,15 +21,18 @@
 //! - **Four points and more on one circle**, with none inside, can be
 //!   joined in several ways, all of them Delaunay. The points themselves
 //!   decide which, not the order they come in (`joined`): the way that
-//!   lies highest. For the distance to something above the ground that is
-//!   the safe side.
+//!   lies highest (over four points everywhere; over five and more the
+//!   greatest volume, highest on the whole). For the distance down to the
+//!   ground from something above it that is the safe side; for what is
+//!   measured up from the ground (a tree's height) it is not (theory:
+//!   terrain, the ground in pieces).
 //! - **The corners of a triangle** begin with the first by x, then y, and
 //!   go round to the left; the triangles of a piece are in the order of
 //!   their corners. Heights are then the same to the last bit, whichever
 //!   pieces were made, and when.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use robust::{Coord, incircle, orient2d};
@@ -335,8 +338,10 @@ fn short(t: [&P; 3], longest2: f64) -> bool {
 /// The triangles joining points on one circle, as places in `ring`. The
 /// ring begins with the first by x, then y, and goes round to the left.
 /// Of all ways: one leaving out the least for a side above the longest
-/// (none, where it can be), and of those the highest, which is nowhere
-/// below another one; on a plane, where none is higher, the first met.
+/// (none, where it can be), and of those the highest: the greatest
+/// volume under it (over four points nowhere below the other way; over
+/// five and more highest on the whole, not at every place); on a plane,
+/// where none is higher, the first met.
 ///
 /// Cost: the cube of the points on the circle, nearly always four.
 pub(crate) fn joined(ring: &[P], longest2: f64) -> Vec<[usize; 3]> {
@@ -704,7 +709,10 @@ pub fn of_points(points: &[P], max_edge: f64) -> Result<Vec<Arc<Piece>>, Terrain
 }
 
 /// `make` of each of `of`, in their order, one after the other on every
-/// core; the first that fails.
+/// core (as many threads as cores, fewer where there are fewer items, each
+/// taking the next item in turn); the first that fails. A panic in one is
+/// raised again here, as it was. The helper shared by the crates above the
+/// ground (code review 2026-12-20, C1: one for every "over every core").
 pub fn on_every_core<T: Sync, U: Send, E: Send>(
     of: &[T],
     make: impl Fn(&T) -> Result<U, E> + Sync,
@@ -732,7 +740,7 @@ pub fn on_every_core<T: Sync, U: Send, E: Send>(
         let handles: Vec<_> = (1..threads).map(|_| s.spawn(work)).collect();
         let mut all = work();
         for h in handles {
-            all.extend(h.join().expect("a thread of the ground"));
+            all.extend(h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
         }
         all
     });
@@ -775,7 +783,13 @@ pub struct Set {
     /// How far its triangles reach beyond a piece at most, m.
     beyond: f64,
     make: Option<Arc<dyn Make>>,
+    /// Which ground it is: its own number, kept by a copy keeping some of
+    /// its pieces ([`Terrain::same_ground`]).
+    ground: u64,
 }
+
+/// The number of the next ground in pieces ([`Set::ground`]).
+static GROUNDS: AtomicU64 = AtomicU64::new(1);
 
 impl std::fmt::Debug for Set {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -796,6 +810,7 @@ impl Set {
             next: AtomicUsize::new(0),
             beyond,
             make,
+            ground: GROUNDS.fetch_add(1, Ordering::Relaxed),
         }
     }
 
@@ -850,7 +865,8 @@ impl Set {
     /// These pieces with only those there that `keep` says (by their
     /// place): the others to be made again when asked, by the same maker.
     fn keeping(&self, keep: &dyn Fn(Key) -> bool) -> Self {
-        let out = Self::new(self.keys.clone(), self.beyond, self.make.clone());
+        let mut out = Self::new(self.keys.clone(), self.beyond, self.make.clone());
+        out.ground = self.ground;
         if let Some(why) = self.closed.get() {
             let _ = out.closed.set(why.clone());
         }
@@ -1071,6 +1087,17 @@ impl Terrain {
             }
             _ => None,
         }
+    }
+
+    /// Whether `other` is this ground: the same, or a copy of it keeping
+    /// some of its pieces ([`Terrain::keeping`]), which answers as it does
+    /// everywhere, to the last bit.
+    pub fn same_ground(&self, other: &Terrain) -> bool {
+        std::ptr::eq(self, other)
+            || matches!(
+                (&self.parts, &other.parts),
+                (crate::Parts::Pieces(a), crate::Parts::Pieces(b)) if a.ground == b.ground
+            )
     }
 
     /// Whether a piece may still have to be made.
@@ -1493,6 +1520,16 @@ mod tests {
         assert_eq!(some.triangles(), whole.triangles());
         // The first ground is unchanged.
         assert_eq!(g.pieces().len(), keys.len());
+        // The copy is the same ground (what was worked out on it stays,
+        // code review 2026-12-20, M3), and its copy too; another ground
+        // made by the same maker, or a ground made otherwise, is not.
+        assert!(some.same_ground(&g) && g.same_ground(&some) && g.same_ground(&g));
+        let again = some.keeping(&|_| false).unwrap();
+        assert!(again.same_ground(&g));
+        let other = Terrain::asked(keys.clone(), 50.0, make.clone(), Vec::new());
+        assert!(!other.same_ground(&g) && !g.same_ground(&other));
+        assert!(!whole.same_ground(&g) && !g.same_ground(&whole));
+        assert!(whole.same_ground(&whole));
     }
 
     /// Too few points, or all on a line: no surface, said.

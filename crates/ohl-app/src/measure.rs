@@ -185,6 +185,7 @@ fn closest_on_line(a: &[P3], p: P3) -> Option<(P3, f64)> {
 /// and its distance: every triangle near, exactly.
 fn closest_ground(model: &Model, p: P3, radius: f64) -> Option<(P3, f64)> {
     let ground = model.ground_for_checks()?;
+    let watch = crate::job::GroundWatch::begin();
     let mut best: Option<(P3, f64)> = None;
     ground.triangles_near(p[0], p[1], radius, |t| {
         let q = ohl_clearance::geometry::closest_on_triangle(p, t[0], t[1], t[2]);
@@ -193,7 +194,9 @@ fn closest_ground(model: &Model, p: P3, radius: f64) -> Option<(P3, f64)> {
             best = Some((q, d));
         }
     });
-    best
+    // (None where a piece of the ground could not be made: a farther
+    // point is not the closest.)
+    best.filter(|_| watch.failed().is_none())
 }
 
 /// How far around point `p` (in plan) the ground's closest point can
@@ -1158,7 +1161,14 @@ pub fn measure_with(
             if let Some(w) = span_wire(model, case, &a.anchor).filter(|_| whole) {
                 match model.ground_for_checks() {
                     Some(terrain) => {
-                        let (v, s) = along_span(&w, &terrain);
+                        // (Refused where a piece of the ground could not
+                        // be made: no value without it.)
+                        let watch = crate::job::GroundWatch::begin();
+                        let (mut v, mut s) = along_span(&w, &terrain);
+                        if let Some(why) = watch.failed() {
+                            (v, s) = (None, None);
+                            notes.push(format!("along the span: not measured: {why}"));
+                        }
                         if let Some(v) = v {
                             rows.push(row("smallest vertical along the span", v, "m"));
                         }

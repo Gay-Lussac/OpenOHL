@@ -380,7 +380,7 @@ pub(crate) fn alignments_draped_made(model: &Model) -> Draped {
     // at each piece of the ground drawn).
     let views = model.alignment_views();
     let centrelines: Vec<Vec<[f64; 3]>> = views.iter().map(|r| r.centreline(line)).collect();
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = crate::cores::count();
     let runs = if centrelines.len() < 4 || threads < 2 {
         centrelines
             .iter()
@@ -408,22 +408,7 @@ pub(crate) fn draped_by_parts(
     ground: Option<&ohl_terrain::Terrain>,
     per: usize,
 ) -> Vec<Vec<[f64; 3]>> {
-    std::thread::scope(|scope| {
-        let parts: Vec<_> = centrelines
-            .chunks(per.max(1))
-            .map(|part| {
-                scope.spawn(move || {
-                    part.iter()
-                        .map(|c| drape_alignment(c, ground))
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    })
+    crate::cores::map_by_parts(centrelines, per, |c| drape_alignment(c, ground))
 }
 
 /// Centreline `c` draped on `ground` (none: as it is), 0.3 m above it,
@@ -550,7 +535,7 @@ pub fn placed_on_every_core(
 ) -> Vec<Option<([f64; 2], ohl_render::Bounds)>> {
     /// Fewer items than this: placed on one core.
     const FEW: usize = 20_000;
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = crate::cores::count();
     if items.len() < FEW || threads < 2 {
         return items.iter().map(|w| placer.place(w)).collect();
     }
@@ -563,18 +548,7 @@ pub(crate) fn placed_by_parts(
     items: &[WireItem],
     per: usize,
 ) -> Vec<Option<([f64; 2], ohl_render::Bounds)>> {
-    std::thread::scope(|scope| {
-        let parts: Vec<_> = items
-            .chunks(per.max(1))
-            .map(|part| {
-                scope.spawn(move || part.iter().map(|w| placer.place(w)).collect::<Vec<_>>())
-            })
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    })
+    crate::cores::map_by_parts(items, per, |w| placer.place(w))
 }
 
 /// The pole of a structure at level 2 or 3 as placed: its outer outline

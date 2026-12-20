@@ -491,6 +491,9 @@ fn pieces_let_go_are_read_again_to_the_last_bit() {
     ));
     let some = crate::lidar_edit::far_pieces_let_go(ground.clone(), near, &[], 0);
     assert!(!std::sync::Arc::ptr_eq(&some, &ground));
+    // The same ground: the clearances worked out on it are not stale (code
+    // review 2026-12-20, M3).
+    assert!(some.same_ground(&ground) && !some.same_ground(&plain));
     assert_eq!(
         some.pieces().iter().map(|p| p.key).collect::<Vec<_>>(),
         near
@@ -683,6 +686,67 @@ fn the_ground_of_fixed_points_is_that_of_its_method() {
     assert_eq!(
         (ohl_io::ground_file::METHOD, h.hex().as_str()),
         (2, "787010745cf4e81c5d525c2ef6413609"),
+        "{} points, {} triangles",
+        g.num_points(),
+        g.num_triangles()
+    );
+    // A regular grid across the border of two pieces, its heights with
+    // many ties (four points on one circle in every cell: `joined`), and
+    // one piece of it made alone, its points beyond its border asked
+    // (`Elsewhere`): the same piece, and the method's (code review
+    // 2026-12-20, C4: the pin did not reach either).
+    let mut grid = ohl_lidar::LowestPerCell::new(Some(1.0));
+    for i in 0..300u32 {
+        for j in 0..100u32 {
+            let z = 500.0 + f64::from((i * 7 + j * 13) % 50) / 10.0;
+            grid.add(2_600_800.5 + f64::from(i), 1_200_000.5 + f64::from(j), z);
+        }
+    }
+    let g = grid.terrain(Some(50.0)).unwrap();
+    // (The piece beyond the border at 2 600 960 m, its points on both
+    // sides of it.)
+    let beyond = ohl_terrain::pieces::key_of(2_600_961.0, 1_200_050.0);
+    assert_ne!(beyond, ohl_terrain::pieces::key_of(2_600_959.0, 1_200_050.0));
+    struct All(Vec<[f64; 3]>);
+    impl ohl_terrain::pieces::Elsewhere for All {
+        fn near(
+            &mut self,
+            _: &ohl_terrain::pieces::Circle,
+            visit: &mut dyn FnMut([f64; 3]) -> bool,
+        ) -> Result<(), String> {
+            // (Every point: more than within the circle do no harm.)
+            for p in &self.0 {
+                if !visit(*p) {
+                    break;
+                }
+            }
+            Ok(())
+        }
+    }
+    let all = g.points().to_vec();
+    let whole = g.pieces().into_iter().find(|p| p.key == beyond).unwrap();
+    assert!(whole.own() > 0 && whole.own() < whole.points().len());
+    let alone = ohl_terrain::pieces::make(whole.key, all.clone(), 50.0, &mut All(all)).unwrap();
+    assert!(
+        alone == *whole,
+        "a piece made alone is the one of the whole"
+    );
+    let mut h = ohl_line::reference::StableHash::default();
+    for v in g.points().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    for v in g.triangles().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    for v in alone.points().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    for v in alone.triangles().as_flattened() {
+        h.bytes(&v.to_le_bytes());
+    }
+    assert_eq!(
+        (ohl_io::ground_file::METHOD, h.hex().as_str()),
+        (2, "ae61c9fa50633ef27515ab6d1de5f5fb"),
         "{} points, {} triangles",
         g.num_points(),
         g.num_triangles()
@@ -1485,4 +1549,210 @@ fn drawing_on_the_ground_makes_no_piece_of_it() {
     // A calculation's height makes its piece (here: an empty one).
     assert!(m.ground_at(p[0], p[1]).is_none());
     assert!(made.0.load(Ordering::SeqCst) > 0);
+}
+
+/// A ground in pieces over the line of `m`, none of them there, made by
+/// `make` when asked.
+fn asked_over(
+    m: &Model,
+    make: std::sync::Arc<dyn ohl_terrain::pieces::Make>,
+) -> ohl_terrain::Terrain {
+    let k = |v: f64| (v / ohl_terrain::pieces::SIDE).floor() as i64;
+    let at = m.line.structures.iter().map(|s| s.position);
+    let (lo, hi) = at.fold(([i64::MAX; 2], [i64::MIN; 2]), |(lo, hi), p| {
+        (
+            [0, 1].map(|i| lo[i].min(k(p[i]) - 1)),
+            [0, 1].map(|i| hi[i].max(k(p[i]) + 1)),
+        )
+    });
+    let keys = (lo[0]..=hi[0])
+        .flat_map(|x| (lo[1]..=hi[1]).map(move |y| (x, y)))
+        .collect();
+    ohl_terrain::Terrain::asked(keys, 60.0, make, Vec::new())
+}
+
+/// Pieces that cannot be made (the project file gone, say).
+struct Gone;
+
+impl ohl_terrain::pieces::Make for Gone {
+    fn make(
+        &self,
+        _: ohl_terrain::pieces::Key,
+    ) -> Result<std::sync::Arc<ohl_terrain::pieces::Piece>, String> {
+        Err("the project's file could not be read (a test)".into())
+    }
+}
+
+/// Every run that takes a ground refuses its answer where a piece of the
+/// ground it asked about could not be made, as the theory promises (code
+/// review 2026-12-20, I1): the vertical and radial clearances, the
+/// thermal limits, the staking table, the runs of the Checks menu and
+/// the exports (the drawings) — never a place taken for one without
+/// ground. Here every piece fails after the run was let start (the
+/// failure not yet seen by the window).
+#[test]
+fn every_run_on_a_ground_that_cannot_be_made_is_refused() {
+    let mut m = crate::tests::synthetic_project_on_ground("ground-refused");
+    m.ground = Some(std::sync::Arc::new(asked_over(
+        &m,
+        std::sync::Arc::new(Gone),
+    )));
+    m.ground_tiles = None;
+    m.check_surface = None;
+    assert!(m.ground_waits().is_none());
+    let ctx = egui::Context::default();
+    fn refused<T>(r: Option<&Result<T, String>>, what: &str) {
+        match r {
+            Some(Err(e)) if e.contains("the ground could not be made") => {}
+            Some(Err(e)) => panic!("{what}: another reason: {e}"),
+            Some(Ok(_)) => panic!("{what}: taken without its ground"),
+            None => panic!("{what}: no answer"),
+        }
+    }
+    let wait = |done: &mut dyn FnMut() -> bool, what: &str| {
+        let t = Instant::now();
+        while !done() {
+            assert!(t.elapsed() < Duration::from_secs(300), "{what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    // The vertical and radial clearances (a thread of their own).
+    for measure in [
+        ohl_clearance::Measure::Vertical,
+        ohl_clearance::Measure::Radial,
+    ] {
+        let mut w = crate::clearance_zones::ZoneWindow::new(measure);
+        w.show(&m);
+        w.rules = vec![ohl_clearance::zone::ZoneRule {
+            name: "invented 12 m".into(),
+            distance: ohl_clearance::rules::Requirement::Fixed(12.0),
+            ..crate::clearance_zones::first_rule()
+        }];
+        w.start(&mut m, &ctx);
+        wait(
+            &mut || {
+                w.poll();
+                matches!(w.result(), (Some(_), false))
+            },
+            "the clearances",
+        );
+        refused(w.result().0, &format!("{measure:?} clearances"));
+    }
+    // The thermal limits (a thread of their own).
+    let mut w = crate::thermal::ThermalWindow::default();
+    w.start(&m, ohl_clearance::RuleSet::ground(6.0).rules, &ctx);
+    wait(
+        &mut || {
+            w.poll();
+            w.limits.is_some()
+        },
+        "the thermal limits",
+    );
+    refused(w.limits.as_ref(), "the thermal limits");
+    // The staking table (a thread of its own).
+    let mut w = crate::staking::StakingWindow::default();
+    w.start(&m, &ctx);
+    wait(
+        &mut || {
+            w.poll();
+            w.result.is_some()
+        },
+        "the staking table",
+    );
+    refused(w.result.as_ref(), "the staking table");
+    // A run of the Checks menu, and an export.
+    let ground = m.ground_for_checks();
+    let mut job = crate::job::Job::<Option<f64>>::default();
+    job.start(&ctx, move || Ok(ground.and_then(|g| g.height(0.0, 0.0))));
+    wait(
+        &mut || {
+            job.poll();
+            job.result.is_some()
+        },
+        "a run",
+    );
+    refused(job.result.as_ref(), "a run of the Checks menu");
+    let ground = m.ground_for_checks().unwrap();
+    let p = m.line.structures[0].position;
+    let mut export = crate::survey_io::Job::start("export".into(), false, &ctx, move |_| {
+        Ok(format!("{:?}", ground.height(p[0], p[1])))
+    });
+    wait(
+        &mut || {
+            export.poll();
+            export.done.is_some()
+        },
+        "an export",
+    );
+    refused(export.done.as_ref(), "an export");
+    // What watches says it; a ground made whole answers.
+    let watch = crate::job::GroundWatch::begin();
+    assert!(watch.failed().is_none());
+    assert!(m.ground_at(p[0], p[1]).is_none());
+    assert!(watch.failed().is_some());
+}
+
+/// The LiDAR ground points edited while the ground is one in pieces still
+/// to be made: what needs the ground waits for the new one (Run greyed,
+/// with the reason), as at the opening, never run on the old one, which
+/// makes no piece any more (code review 2026-12-20, I1).
+#[test]
+fn a_ground_being_made_again_after_an_edit_is_waited_for() {
+    use ohl_terrain::pieces::{Make, Piece};
+    struct Empty;
+    impl Make for Empty {
+        fn make(&self, key: ohl_terrain::pieces::Key) -> Result<std::sync::Arc<Piece>, String> {
+            Ok(std::sync::Arc::new(
+                Piece::kept(key, Vec::new(), 0, Vec::new(), Vec::new()).unwrap(),
+            ))
+        }
+    }
+    let (file, _) = project_with_cloud("lidar-edit-waits", 30);
+    let mut m = load(&file);
+    assert!(m.ground_from_lidar && m.ground_source.is_empty());
+    let old = std::sync::Arc::new(asked_over(&m, std::sync::Arc::new(Empty)));
+    assert!(old.is_part());
+    m.ground = Some(old.clone());
+    m.ground_tiles = None;
+    let mut h = harness(m, false);
+    let until_there = |h: &mut Harness<'_, App>| {
+        let t = Instant::now();
+        while h
+            .state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .ground_waits()
+            .is_some()
+        {
+            assert!(t.elapsed() < Duration::from_secs(120));
+            h.step();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    until_there(&mut h);
+    {
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.model.ground.as_ref().unwrap().same_ground(&old));
+        assert!(r.model.ground.as_ref().unwrap().is_part());
+        r.clearances.rules = Some(Ok(ohl_clearance::RuleSet::ground(100.0).rules));
+    }
+    h.state_mut().ready().unwrap().model.points_changed = Some(crate::lidar_edit::PointsChanged {
+        classes: [2].into_iter().collect(),
+        ..Default::default()
+    });
+    h.step();
+    let ctx = h.ctx.clone();
+    {
+        let r = h.state_mut().ready().unwrap();
+        let why = r.model.ground_waits().expect("waits for the new ground");
+        assert!(why.contains("still being made"), "{why}");
+        assert_eq!(crate::check_ui::ground_waits(&ctx), Some(why));
+        crate::app::start_clearance_check(&ctx, r);
+        assert!(!r.clearances.running(), "not run on the old ground");
+    }
+    // The new one: nothing waits any more.
+    until_there(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    assert!(!r.model.ground.as_ref().unwrap().same_ground(&old));
 }

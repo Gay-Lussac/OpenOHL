@@ -910,21 +910,11 @@ fn line_drawn(
 /// core (a point is projected on every stretch of the centreline: 2026-12-17,
 /// a second and more for a long line on one).
 fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> Option<U> + Sync) -> Vec<U> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
-    let per = items.len().div_ceil(threads).max(1_000);
-    std::thread::scope(|s| {
-        let handles: Vec<_> = items
-            .chunks(per)
-            .map(|part| {
-                let f = &f;
-                s.spawn(move || part.iter().filter_map(f).collect::<Vec<U>>())
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().expect("a thread of the profile's corridor"))
-            .collect()
-    })
+    let per = items.len().div_ceil(crate::cores::count()).max(1_000);
+    crate::cores::map_by_parts(items, per, f)
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// `items` sorted as `sort_by(cmp)` sorts them (stable: of those equal,
@@ -1649,8 +1639,8 @@ impl ProfileView {
                     self.piece = Some(crate::off_thread::Piece::start(
                         ui.ctx(),
                         key.clone(),
-                        move || {
-                            make_drawing(
+                        move |_| {
+                            Some(make_drawing(
                                 &copy,
                                 DrawingFor {
                                     case,
@@ -1661,7 +1651,7 @@ impl ProfileView {
                                     placed: &placed,
                                     corridors,
                                 },
-                            )
+                            ))
                         },
                     ));
                     return self.drawing.is_some().then_some(()).or_else(|| {
@@ -3290,7 +3280,7 @@ fn first_on_each_pixel<'a, T: Sync>(
 ) -> Vec<(egui::Pos2, &'a T)> {
     /// Fewer than this: on one core.
     const FEW: usize = 20_000;
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = crate::cores::count();
     let part = |items: &'a [T]| {
         let mut dotted = PixelSet::new(rect);
         items
@@ -3304,18 +3294,11 @@ fn first_on_each_pixel<'a, T: Sync>(
     if items.len() < FEW || threads < 2 {
         return part(items);
     }
-    let per = items.len().div_ceil(threads);
-    let part = &part;
-    std::thread::scope(|s| {
-        let parts: Vec<_> = items
-            .chunks(per)
-            .map(|items| s.spawn(move || part(items)))
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|p| p.join().expect("a part of the points"))
-            .collect()
-    })
+    let parts: Vec<&'a [T]> = items.chunks(items.len().div_ceil(threads)).collect();
+    crate::cores::each_part(&parts, |items: &&'a [T]| part(items))
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 pub(crate) struct PixelSet {

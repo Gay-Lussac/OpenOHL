@@ -1398,6 +1398,12 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
             if let Some(g) = &r.model.ground {
                 // (What is there stays until the new one comes.)
                 g.close("the LiDAR points changed, and their ground is being made again");
+                // A piece still to be made would now fail: what needs the
+                // ground waits for the new one (Run greyed, with the
+                // reason), as at the opening.
+                if g.is_part() {
+                    r.model.ground_wait = Some(crate::model::GroundWait::Making);
+                }
             }
         }
     }
@@ -1466,13 +1472,14 @@ pub fn frame(ctx: &egui::Context, r: &mut crate::app::Ready, editor_open: bool) 
                 pieces: (there, all),
             })) if r.model.ground_source.is_empty() => {
                 let whole = tiles.whole.clone();
-                // The ground that was there, with more pieces: what was
+                // The ground that was there, with more pieces or with far
+                // ones let go (the same answers everywhere): what was
                 // worked out on it stays.
                 let same = r
                     .model
                     .ground
                     .as_ref()
-                    .is_some_and(|g| std::sync::Arc::ptr_eq(g, &whole));
+                    .is_some_and(|g| g.same_ground(&whole));
                 r.lidar_ground_for.of = Some((std::sync::Arc::downgrade(&whole), routes));
                 // (The ground and tiles of before freed off the window's
                 // thread.)

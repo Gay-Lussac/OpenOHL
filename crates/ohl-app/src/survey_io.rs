@@ -296,7 +296,9 @@ impl Job {
                 let _ = tx.send(Msg::Progress(text, f));
                 ctx.request_repaint();
             };
-            let result = work(&report);
+            // (Refused where a piece of the ground could not be made: the
+            // drawings' export reads the ground.)
+            let result = crate::job::on_ground(|| work(&report));
             let _ = tx.send(Msg::Done(result));
             ctx.request_repaint();
         });

@@ -1730,17 +1730,13 @@ pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync)
     let per = items
         .len()
         .div_ceil(threads.min(items.len() / (FEW / 2)).max(1));
-    let f = &f;
-    std::thread::scope(|scope| {
-        let parts: Vec<_> = items
-            .chunks(per)
-            .map(|part| scope.spawn(move || part.iter().map(f).collect::<Vec<R>>()))
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|p| p.join().expect("a part of the items"))
-            .collect()
-    })
+    // (The ground's way over every core, shared, code review 2026-12-20.)
+    let parts: Vec<&[T]> = items.chunks(per).collect();
+    let made = ohl_terrain::pieces::on_every_core(&parts, |part| {
+        Ok::<_, std::convert::Infallible>(part.iter().map(&f).collect::<Vec<R>>())
+    });
+    let Ok(made) = made;
+    made.into_iter().flatten().collect()
 }
 
 /// Polylines in project coordinates along route `centre`: (station,

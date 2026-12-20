@@ -801,6 +801,8 @@ impl ZoneWindow {
         let hold = self.hold_report;
         std::thread::spawn(move || {
             let started = Instant::now();
+            // (Refused where a piece of the ground could not be made.)
+            let watch = crate::job::GroundWatch::begin();
             let surfaces = named.read();
             let r = run(
                 local.line(),
@@ -834,6 +836,7 @@ impl ZoneWindow {
                 rep.zone.notes.extend(survey_notes);
                 rep
             });
+            let r = watch.refuse(r);
             local.finish(LOCAL.1, started.elapsed());
             // Tests: held until Stop (ten minutes at most: under the full
             // check's load a run can take most of two, and a hold ending
@@ -855,7 +858,7 @@ impl ZoneWindow {
     }
 
     /// Takes a finished check's report; true when one arrived.
-    fn poll(&mut self) -> bool {
+    pub(crate) fn poll(&mut self) -> bool {
         let Some(r) = &self.running else {
             return false;
         };

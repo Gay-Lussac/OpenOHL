@@ -362,6 +362,7 @@ fn country_checks_window_benchmark() {
         return;
     }
     if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::cache::set_code(env!("OHL_CODE_ID"));
         ohl_io::ground_file::begin(None);
     }
     let only = var("OHL_BENCH_ONLY");

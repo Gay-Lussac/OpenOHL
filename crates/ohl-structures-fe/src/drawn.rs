@@ -1117,9 +1117,20 @@ impl Body {
     }
 
     fn made(&self) -> &DrawnBody {
-        self.made.get_or_init(|| match &self.again {
-            Some(a) => a.make(&self.outline, &self.known),
-            None => self.outline.clone(),
+        self.made.get_or_init(|| {
+            let b = match &self.again {
+                Some(a) => a.make(&self.outline, &self.known),
+                None => self.outline.clone(),
+            };
+            // A body made late is what was known of it when it was let
+            // go (code review 2026-12-20, M1): checked in debug builds
+            // (the tests).
+            debug_assert_eq!(
+                Known::of(&b),
+                self.known,
+                "a lean body made again differs from what was known of it"
+            );
+            b
         })
     }
 }

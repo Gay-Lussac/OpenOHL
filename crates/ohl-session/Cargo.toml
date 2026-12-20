@@ -29,6 +29,10 @@ zstd = "0.14"
 # The tests every store must pass (`store::suite`), for another store's
 # crate to run on its own store (ohl-store-pg's tests).
 store-suite = []
+# What only the benchmarks may call: a session measured part by part, and
+# its parts let go (`Session::objects_measured`,
+# `Session::let_go_for_measuring`).
+measure = []
 
 [dev-dependencies]
 ohl-lidar.workspace = true

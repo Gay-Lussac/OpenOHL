@@ -419,9 +419,15 @@ pub fn short_by(
 /// Member `id`'s own bolts in `doc` set to `pick`: the same bolt, at least
 /// `pick.count` of them; another bolt, `pick.count` of it with its hole
 /// and shear capacity (a capacity or hole given for the old bolt removed).
-/// False: no such member or bolts.
-pub fn set_bolts(doc: &mut DocumentMut, id: &str, pick: &BoltPick) -> bool {
-    let Some(t) = crate::sizing::member_table(doc, id) else {
+/// False: no such member or bolts. The member of `extension` where it is
+/// one ([`crate::sizing::member_of`]).
+pub fn set_bolts(
+    doc: &mut DocumentMut,
+    id: &str,
+    pick: &BoltPick,
+    extension: Option<&str>,
+) -> bool {
+    let Some(t) = crate::sizing::member_of(doc, id, extension) else {
         return false;
     };
     let Some(design) = t.get_mut("design") else {

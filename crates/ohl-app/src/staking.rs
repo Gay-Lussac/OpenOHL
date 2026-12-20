@@ -150,7 +150,7 @@ impl StakingWindow {
         self.stamp.started(model.revision());
         std::thread::spawn(move || {
             let t0 = Instant::now();
-            let failed = ohl_terrain::pieces::failures().0;
+            let watch = crate::job::GroundWatch::begin();
             // The ground round every structure, on every core (the table is
             // of the whole line).
             if let Some(g) = &ground {
@@ -193,18 +193,13 @@ impl StakingWindow {
                 stake_options,
                 &height,
             );
-            let (now, why) = ohl_terrain::pieces::failures();
-            let _ = tx.send(if now > failed {
-                Err(format!("the ground could not be made: {why}"))
-            } else {
-                Ok(Staked {
-                    paths: report::alignment_paths(&line),
-                    table,
-                    stakes,
-                    legs,
-                    seconds: t0.elapsed().as_secs_f64(),
-                })
-            });
+            let _ = tx.send(watch.refuse(Ok(Staked {
+                paths: report::alignment_paths(&line),
+                table,
+                stakes,
+                legs,
+                seconds: t0.elapsed().as_secs_f64(),
+            })));
             c.request_repaint();
         });
         self.running = Some(Running {

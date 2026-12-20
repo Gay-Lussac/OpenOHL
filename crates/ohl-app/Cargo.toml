@@ -75,6 +75,8 @@ python = ["dep:pyo3", "dep:pyo3-build-config"]
 pyo3-build-config = { version = "0.29", optional = true }
 
 [dev-dependencies]
+# The session measured part by part (the country's memory benchmark).
+ohl-session = { workspace = true, features = ["measure"] }
 egui_kittest = { version = "0.36", features = ["wgpu", "eframe"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Writing a small LAZ survey for the point-cloud tests.

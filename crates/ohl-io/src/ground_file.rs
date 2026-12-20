@@ -20,8 +20,9 @@
 //! A piece taken from it is the one triangulating again gives, the same
 //! points and triangles in the same order, or it is not taken:
 //!
-//! - the file names what made it: the program's version and the kind of
-//!   computer;
+//! - the file names what made it: the program's version and code
+//!   ([`crate::cache::code`]: a program built from other code, of the same
+//!   version, does not take it) and the kind of computer;
 //! - with it is the fingerprint of the points beyond the piece's border
 //!   that its triangles at the edge of the data were tested against;
 //! - it ends with a checksum of all of it: damaged or cut off, it is not
@@ -30,7 +31,6 @@
 //!
 //! The folder holds at most [`BYTES_MOST`]: the pieces used last stay.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -65,9 +65,9 @@ const CHECK: usize = 32;
 static IN_USE: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 /// Has grounds taken from the folder and kept in it from now on: the folder
-/// `given`, else the one [`VARIABLE`] names, else `grounds` beside the
-/// jumpers' file ([`crate::cut_file::default_path`]); [`OFF`]: none. Once
-/// per program: the first one stays.
+/// `given`, else the one [`VARIABLE`] names, else `grounds` in OpenOHL's
+/// cache folder ([`crate::cache::dir`]); [`OFF`]: none. Once per program:
+/// the first one stays.
 pub fn begin(given: Option<&Path>) {
     IN_USE.get_or_init(|| {
         let named = given
@@ -76,7 +76,7 @@ pub fn begin(given: Option<&Path>) {
         match named {
             Some(p) if p.as_os_str().is_empty() || p == Path::new(OFF) => None,
             Some(p) => Some(p),
-            None => Some(crate::cut_file::default_path()?.with_file_name("grounds")),
+            None => Some(crate::cache::dir()?.join("grounds")),
         }
     });
 }
@@ -97,21 +97,18 @@ pub fn key(points: &[u8; 32], key: Key, cell: f64, max_edge: f64) -> String {
     h.update(cell.to_bits().to_le_bytes());
     h.update(max_edge.to_bits().to_le_bytes());
     h.update(made_by().as_bytes());
-    hex(&h.finalize())
+    ohl_core::text::hex(&h.finalize())
 }
 
 /// What made a ground: it is taken only by the same.
 fn made_by() -> String {
     format!(
-        "{} {METHOD} {} {}",
+        "{} {} {METHOD} {} {}",
         env!("CARGO_PKG_VERSION"),
+        crate::cache::code(),
         std::env::consts::ARCH,
         std::env::consts::OS,
     )
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn path_of(folder: &Path, key: &str) -> PathBuf {
@@ -212,17 +209,7 @@ pub fn take(folder: &Path, name: &str, key: Key) -> Option<(Piece, [u8; 32])> {
 }
 
 fn keep_in(folder: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
-    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    std::fs::create_dir_all(folder)?;
-    let path = path_of(folder, name);
-    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let beside = path.with_extension(format!("{}-{n}.tmp", std::process::id()));
-    std::fs::File::create(&beside)
-        .and_then(|mut f| f.write_all(bytes))
-        .and_then(|()| std::fs::rename(&beside, &path))
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(&beside);
-        })
+    crate::cache::write_replacing(&path_of(folder, name), bytes)
 }
 
 /// Brings `folder` within [`BYTES_MOST`]: what was used longest ago goes
@@ -240,17 +227,24 @@ fn tidy_to(folder: &Path, most: u64) -> std::io::Result<()> {
             Some((m.modified().ok()?, m.len(), e.path()))
         })
         .collect();
-    let mut total: u64 = held.iter().map(|h| h.1).sum();
-    if total <= most {
-        return Ok(());
-    }
     held.sort();
+    trim(held, most)
+}
+
+/// `held` (oldest first) removed from the oldest until what is left is
+/// within `most` bytes.
+fn trim(held: Vec<(std::time::SystemTime, u64, PathBuf)>, most: u64) -> std::io::Result<()> {
+    let mut total: u64 = held.iter().map(|h| h.1).sum();
     for (_, n, old) in held {
         if total <= most {
             break;
         }
-        std::fs::remove_file(old)?;
-        total -= n;
+        // (Gone already: another program tidies too, code review
+        // 2026-12-20, M7.)
+        match std::fs::remove_file(old) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => total -= n,
+        }
     }
     Ok(())
 }
@@ -345,6 +339,17 @@ mod tests {
         assert!(there("a") && !there("b") && there("c") && there("d"));
         let left = std::fs::read_dir(&dir).unwrap().count();
         assert_eq!(left, 3, "nothing left beside them");
+        // One gone meanwhile (another program tidying): the others still
+        // go until the folder is within its size (code review 2026-12-20,
+        // M7).
+        let t = std::time::SystemTime::UNIX_EPOCH;
+        let listed = |name: &str| (t, one, path_of(&dir, name));
+        trim(
+            vec![listed("gone"), listed("a"), listed("c"), listed("d")],
+            one,
+        )
+        .unwrap();
+        assert!(!there("a") && !there("c") && there("d"));
     }
 
     /// Another place, cell, side or points: another piece.

@@ -1103,10 +1103,14 @@ impl View3d {
                     crate::off_thread::dropped(other);
                     let _s = crate::perf::span("3d chunk index started");
                     let copy = model.shared_copy();
-                    let piece = crate::off_thread::Piece::start(ctx, (now, case), move || {
+                    let piece = crate::off_thread::Piece::start(ctx, (now, case), move |c| {
                         let index = crate::chunks::ChunkIndex::new(&copy, layer, case);
+                        drop(copy);
+                        if c.is_set() {
+                            return None;
+                        }
                         let layout = index.cells().map(ohl_render::pyramid::Pyramid::layout);
-                        (Arc::new(index), layout)
+                        Some((Arc::new(index), layout))
                     });
                     self.index_pieces.insert(layer, piece);
                     return None;
@@ -2401,10 +2405,13 @@ impl View3d {
         let _s = crate::perf::span("chunks asked");
         self.chunks_asked.extend(asked.iter().map(|a| a.0));
         let copy = model.shared_copy();
-        self.chunk_piece = Some(crate::off_thread::Piece::start(ctx, (), move || {
+        self.chunk_piece = Some(crate::off_thread::Piece::start(ctx, (), move |c| {
             let started = std::time::Instant::now();
             let mut out = Vec::new();
             for ((layer, near, key, level), index, row) in asked {
+                if c.is_set() {
+                    return None;
+                }
                 if !out.is_empty() && started.elapsed() > PIECE_BUDGET {
                     break;
                 }
@@ -2420,7 +2427,7 @@ impl View3d {
                     scene,
                 });
             }
-            out
+            Some(out)
         }));
     }
 

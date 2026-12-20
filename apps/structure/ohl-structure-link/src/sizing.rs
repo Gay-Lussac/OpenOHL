@@ -437,6 +437,9 @@ pub struct Sizing {
     pub took: Duration,
     /// One bolt size per joint (stage 1c): the joints before and after.
     pub joint_sizes: JointBoltSizes,
+    /// The extension it was sized on ([`SizingInput::extension`]): its
+    /// members are those [`apply`] changes.
+    pub extension: Option<String>,
 }
 
 /// A section of the library a group may take.
@@ -782,10 +785,31 @@ pub(crate) fn member_table_on<'a>(
     }
 }
 
-/// Member `id`'s section set to `section` in `doc`, the design data fields
-/// describing the old section removed; the fields removed.
-pub(crate) fn set_section(doc: &mut DocumentMut, id: &str, section: &str) -> Vec<&'static str> {
-    match member_table(doc, id) {
+/// The table of member `id` in `doc` as the sizer edits it: on extension
+/// `extension` its own ([`member_table_on`]: an id may be a member of
+/// several extensions, code review 2026-12-20, M4), else as written
+/// ([`member_table`]).
+pub(crate) fn member_of<'a>(
+    doc: &'a mut DocumentMut,
+    id: &str,
+    extension: Option<&str>,
+) -> Option<&'a mut toml_edit::Table> {
+    match extension {
+        Some(_) => member_table_on(doc, id, extension),
+        None => member_table(doc, id),
+    }
+}
+
+/// Member `id`'s section (on `extension`, [`member_of`]) set to `section`
+/// in `doc`, the design data fields describing the old section removed;
+/// the fields removed.
+pub(crate) fn set_section(
+    doc: &mut DocumentMut,
+    id: &str,
+    section: &str,
+    extension: Option<&str>,
+) -> Vec<&'static str> {
+    match member_of(doc, id, extension) {
         Some(t) => set_section_in(t, section),
         None => Vec::new(),
     }
@@ -819,24 +843,25 @@ pub(crate) fn set_section_in(t: &mut toml_edit::Table, section: &str) -> Vec<&'s
 /// `doc` with each group of `groups` at its section in `choice` (the ones
 /// at their own section untouched) and the members' bolts as `bolts` (per
 /// member id; the others as they are): the text, and per group the fields
-/// removed.
+/// removed. The members of `extension` where it is one ([`member_of`]).
 fn with_choice(
     doc: &DocumentMut,
     groups: &[Group],
     choice: &[String],
     bolts: &[(String, BoltPick)],
+    extension: Option<&str>,
 ) -> (String, Vec<Vec<&'static str>>) {
     let mut doc = doc.clone();
     let mut removed = vec![Vec::new(); groups.len()];
     for (id, b) in bolts {
-        sizing_bolts::set_bolts(&mut doc, id, b);
+        sizing_bolts::set_bolts(&mut doc, id, b, extension);
     }
     for (k, g) in groups.iter().enumerate() {
         if choice[k] == g.section {
             continue;
         }
         for id in &g.members {
-            for f in set_section(&mut doc, id, &choice[k]) {
+            for f in set_section(&mut doc, id, &choice[k], extension) {
                 if !removed[k].contains(&f) {
                     removed[k].push(f);
                 }
@@ -1446,7 +1471,13 @@ fn pick(
                 _ => current[g].clone(),
             })
             .collect();
-        let (text, _) = with_choice(doc, groups, &choice, &bolt_plan.assign(&bolts, input_ids));
+        let (text, _) = with_choice(
+            doc,
+            groups,
+            &choice,
+            &bolt_plan.assign(&bolts, input_ids),
+            input.extension,
+        );
         let t = {
             use ohl_structures::LibraryItem as _;
             StructureType::parse(Path::new("structure.ohls"), &text).map_err(|e| e.message)?
@@ -2074,6 +2105,7 @@ pub(crate) fn size_from(
                     &groups,
                     &choice,
                     &bolt_plan.assign(&bolt_plan.now, &ids),
+                    input.extension,
                 );
                 match forces(input, &text, budget) {
                     Ok(x) => break x,
@@ -2261,6 +2293,7 @@ pub(crate) fn size_from(
                         &groups,
                         &trial,
                         &bolt_plan.assign(&bolt_plan.now, &ids),
+                        input.extension,
                     );
                     match forces(input, &text, budget) {
                         Ok(x) => {
@@ -2411,7 +2444,7 @@ pub(crate) fn size_from(
         if taken.is_empty() || !s.joint_fit {
             break;
         }
-        let (text, _) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
+        let (text, _) = with_choice(&doc, &groups, &choice, &with_taken(&taken), input.extension);
         let t = {
             use ohl_structures::LibraryItem as _;
             StructureType::parse(Path::new("structure.ohls"), &text).map_err(|e| e.message)?
@@ -2460,7 +2493,8 @@ pub(crate) fn size_from(
     // said, until it solves (all back: the choice last solved).
     let mut final_back: Vec<usize> = Vec::new();
     let (mut text, mut removed, mut after) = loop {
-        let (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
+        let (text, removed) =
+            with_choice(&doc, &groups, &choice, &with_taken(&taken), input.extension);
         let (run, _) = full_run(input, &text, budget)?;
         let words = match usages(&run) {
             Ok(u) => break (text, removed, u),
@@ -2537,7 +2571,8 @@ pub(crate) fn size_from(
         }
         if more {
             (taken, stops) = along(&frozen);
-            (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
+            (text, removed) =
+                with_choice(&doc, &groups, &choice, &with_taken(&taken), input.extension);
             let after_run = full_run(input, &text, budget)?.0;
             after = usages(&after_run)?;
         }
@@ -3023,6 +3058,7 @@ pub(crate) fn size_from(
     }
     let sized = |c: &GroupChange| !c.not_sized;
     Ok(Sizing {
+        extension: input.extension.map(str::to_owned),
         mass: [
             changes.iter().filter(|c| sized(c)).map(|c| c.mass[0]).sum(),
             changes.iter().filter(|c| sized(c)).map(|c| c.mass[1]).sum(),
@@ -3108,15 +3144,16 @@ pub fn apply(text: &str, sizing: &Sizing, accepted: &[String]) -> Result<String,
         if !c.changed() || !accepted.contains(&c.group.name) {
             continue;
         }
+        let on = sizing.extension.as_deref();
         for id in &c.group.members {
-            if member_table(&mut doc, id).is_none() {
+            if member_of(&mut doc, id, on).is_none() {
                 return Err(format!("member {id} is no longer in the file: size again"));
             }
             if c.from != c.to {
-                set_section(&mut doc, id, &c.to);
+                set_section(&mut doc, id, &c.to, on);
             }
             for b in c.bolts.iter().filter(|b| b.members.contains(id)) {
-                sizing_bolts::set_bolts(&mut doc, id, &b.pick);
+                sizing_bolts::set_bolts(&mut doc, id, &b.pick, on);
             }
         }
     }

@@ -1400,7 +1400,10 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
         Some(_) => Some(&ground),
         None => None,
     };
-    Some(ohl_session::impact::engineering_impact(
+    // (Refused where a piece of the ground could not be made: no section
+    // shown, the reason said.)
+    let watch = crate::job::GroundWatch::begin();
+    let mut impact = ohl_session::impact::engineering_impact(
         a,
         b,
         d,
@@ -1412,7 +1415,13 @@ pub(crate) fn impact_between(r: &Ready, a: &State, b: &State, d: &Diff) -> Optio
             max_sections: 200,
             time_limit: std::time::Duration::from_secs(10),
         },
-    ))
+    );
+    if let Some(why) = watch.failed() {
+        impact.skipped += impact.sections.len();
+        impact.sections.clear();
+        impact.stopped = Some(why);
+    }
+    Some(impact)
 }
 
 pub(crate) fn impact_ui(ui: &mut egui::Ui, impact: &Impact) {

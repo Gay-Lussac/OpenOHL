@@ -374,41 +374,44 @@ impl LidarWindow {
         let w = watch.clone();
         let cloud = name.unwrap_or_default();
         let split = self.split;
-        let handle = std::thread::spawn(move || -> Result<JobOut, String> {
-            let mut surfaces: Vec<(String, Tin)> =
-                named.read().into_iter().map(|(n, t)| (n, Tin(t))).collect();
-            if let Some(g) = held_ground {
-                surfaces.push((GROUND.to_owned(), Tin(g)));
-            }
-            for n in sel.surfaces() {
-                if !surfaces.iter().any(|s| s.0 == n) {
-                    return Err(format!("the surface {n} of the band could not be read"));
+        // (Refused where a piece of the ground could not be made.)
+        let handle = std::thread::spawn(move || {
+            crate::job::on_ground(|| -> Result<JobOut, String> {
+                let mut surfaces: Vec<(String, Tin)> =
+                    named.read().into_iter().map(|(n, t)| (n, Tin(t))).collect();
+                if let Some(g) = held_ground {
+                    surfaces.push((GROUND.to_owned(), Tin(g)));
                 }
-            }
-            let refs: Vec<(&str, &dyn ohl_pointcloud::select::Surface)> = surfaces
-                .iter()
-                .map(|(n, t)| (n.as_str(), t as &dyn ohl_pointcloud::select::Surface))
-                .collect();
-            let store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
-            let cloud = store
-                .cloud(Some(&cloud).filter(|c| !c.is_empty()).map(String::as_str))
-                .map_err(|e| e.to_string())?;
-            let (counts, picked) = store
-                .select(&cloud.name, &sel, &refs, of, !preview, Some(&w))
-                .map_err(|e| e.to_string())?;
-            if preview {
-                return Ok(JobOut::Counted(counts));
-            }
-            let n = counts.total() as usize;
-            if n > MAX_ACTION && !split {
-                return Err(format!(
-                    "{n} points: more than {MAX_ACTION} in one action — tick the split by area"
-                ));
-            }
-            Ok(JobOut::Changes(
-                counts,
-                split_changes(&picked, action, MAX_ACTION),
-            ))
+                for n in sel.surfaces() {
+                    if !surfaces.iter().any(|s| s.0 == n) {
+                        return Err(format!("the surface {n} of the band could not be read"));
+                    }
+                }
+                let refs: Vec<(&str, &dyn ohl_pointcloud::select::Surface)> = surfaces
+                    .iter()
+                    .map(|(n, t)| (n.as_str(), t as &dyn ohl_pointcloud::select::Surface))
+                    .collect();
+                let store = ohl_pointcloud::Store::open(&file).map_err(|e| e.to_string())?;
+                let cloud = store
+                    .cloud(Some(&cloud).filter(|c| !c.is_empty()).map(String::as_str))
+                    .map_err(|e| e.to_string())?;
+                let (counts, picked) = store
+                    .select(&cloud.name, &sel, &refs, of, !preview, Some(&w))
+                    .map_err(|e| e.to_string())?;
+                if preview {
+                    return Ok(JobOut::Counted(counts));
+                }
+                let n = counts.total() as usize;
+                if n > MAX_ACTION && !split {
+                    return Err(format!(
+                        "{n} points: more than {MAX_ACTION} in one action — tick the split by area"
+                    ));
+                }
+                Ok(JobOut::Changes(
+                    counts,
+                    split_changes(&picked, action, MAX_ACTION),
+                ))
+            })
         });
         self.job = Some(Job {
             preview,

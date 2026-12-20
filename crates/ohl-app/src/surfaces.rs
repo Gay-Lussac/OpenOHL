@@ -1198,9 +1198,13 @@ impl SurfacesWindow {
                 };
                 let (file, user) = (project.to_owned(), user.to_owned());
                 self.spawn("keeping the ground".into(), ctx, move |p| {
-                    Done::Stored(p.keeping().map_err(|e| e.to_string()).and_then(|()| {
-                        p.stage(STORING, "", None);
-                        keep(&file, &user, "ground", &source, &g)
+                    // (Refused where a piece of the ground could not be
+                    // made: never kept without it.)
+                    Done::Stored(crate::job::on_ground(|| {
+                        p.keeping().map_err(|e| e.to_string()).and_then(|()| {
+                            p.stage(STORING, "", None);
+                            keep(&file, &user, "ground", &source, &g)
+                        })
                     }))
                 });
                 false

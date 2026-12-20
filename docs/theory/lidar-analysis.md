@@ -446,6 +446,17 @@ the edge of its root ball: a hinge \\( H \\) on the ground at the
 fraction of the height (a user setting, default 0.05), on the side it
 falls to.
 
+**NOT ON THE SAFE SIDE — the ground under a tree at a tie.** Where four
+LiDAR ground points or more lie exactly on one circle, the ground joins
+them the highest way ([Terrain: the ground in
+pieces](terrain.md#the-ground-in-pieces)), on the safe side for distances down to the ground.
+What is left out here: the lower way. Why it can be unsafe: the base
+\\( B \\) lies higher, so the tree is shorter and reaches less when it
+falls, and a point may fall below the smallest tree height. By at most
+the difference of the two ways below the tree, mm to cm (at most 26 cm
+measured on one line). What makes it safe: the clearance allowance
+\\( A \\) (2 m by default) is larger; with \\( A = 0 \\) it is not covered.
+
 **The tree base needs a ground point near it** (optional,
 `max_base_ground_distance`, e.g. 5 m): the ground's height below the
 point — its base — is taken only when a point the terrain surface is built

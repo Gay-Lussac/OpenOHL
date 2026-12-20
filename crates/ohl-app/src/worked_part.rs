@@ -464,24 +464,11 @@ pub fn not_calculated_from<'i>(
     } else {
         let index = index();
         let draw = |s: &&Section| std::sync::Arc::new(NotCalculated::of(line, index, library, s));
-        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads = crate::cores::count();
         if todo.len() < FEW || threads < 2 {
             todo.iter().map(draw).collect()
         } else {
-            let per = todo.len().div_ceil(threads);
-            std::thread::scope(|scope| {
-                let parts: Vec<_> = todo
-                    .chunks(per)
-                    .map(|part| {
-                        let draw = &draw;
-                        scope.spawn(move || part.iter().map(draw).collect::<Vec<_>>())
-                    })
-                    .collect();
-                parts
-                    .into_iter()
-                    .flat_map(|p| p.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-                    .collect()
-            })
+            crate::cores::map_by_parts(&todo, todo.len().div_ceil(threads), draw)
         }
     }
     .into_iter();

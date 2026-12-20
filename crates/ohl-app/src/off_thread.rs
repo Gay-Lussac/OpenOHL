@@ -21,11 +21,38 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use eframe::egui;
 
 /// A piece of the display being made on its own thread, and what it is
-/// made for (`K`: compared by the view before it takes it).
+/// made for (`K`: compared by the view before it takes it). Dropped (a
+/// piece for what the model no longer holds, replaced), its work is
+/// cancelled ([`Cancel`]): it lets go of its copy of the model at its next
+/// step instead of running on (code review 2026-12-20, M6: while it holds
+/// the line, every edit copies it).
 pub struct Piece<K, T> {
     /// What it is made for.
     pub key: K,
     rx: Receiver<T>,
+    cancel: Cancel,
+}
+
+/// Whether a piece's work is still wanted ([`Piece`]): looked at between
+/// its heavy steps.
+#[derive(Clone, Debug, Default)]
+pub struct Cancel(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Cancel {
+    /// Whether nobody waits for the piece any more.
+    pub fn is_set(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn set(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl<K, T> Drop for Piece<K, T> {
+    fn drop(&mut self) {
+        self.cancel.set();
+    }
 }
 
 impl<K: std::fmt::Debug, T> std::fmt::Debug for Piece<K, T> {
@@ -38,25 +65,38 @@ impl<K: std::fmt::Debug, T> std::fmt::Debug for Piece<K, T> {
 
 impl<K, T: Send + 'static> Piece<K, T> {
     /// `make` started on a thread of its own; the window drawn again when
-    /// it is done.
-    pub fn start(ctx: &egui::Context, key: K, make: impl FnOnce() -> T + Send + 'static) -> Self {
+    /// it is done. `make` looks at its [`Cancel`] between its heavy steps
+    /// and gives none once it is set (the piece dropped: nobody takes it);
+    /// it is not begun when the piece was dropped before its thread ran.
+    pub fn start(
+        ctx: &egui::Context,
+        key: K,
+        make: impl FnOnce(&Cancel) -> Option<T> + Send + 'static,
+    ) -> Self {
         let (tx, rx) = channel();
         let ctx = ctx.clone();
+        let cancel = Cancel::default();
+        let token = cancel.clone();
         let spawned = std::thread::Builder::new()
             .name("display piece".into())
             .stack_size(16 << 20)
             .spawn(move || {
-                let made = make();
-                // (Nobody waits for it any more: dropped.)
-                let _ = tx.send(made);
-                ctx.request_repaint();
+                if token.is_set() {
+                    return;
+                }
+                // (Cancelled: nobody waits for it, nothing sent.)
+                if let Some(made) = make(&token) {
+                    // (Nobody waits for it any more: dropped.)
+                    let _ = tx.send(made);
+                    ctx.request_repaint();
+                }
             });
         if let Err(e) = spawned {
             // (No thread: never there; the view keeps what it has. Never
             // seen; said in the log.)
             log::warn!("a display piece could not start a thread: {e}");
         }
-        Self { key, rx }
+        Self { key, rx, cancel }
     }
 
     /// The piece when it is there (taken once): `Some(Some(_))`; not yet:
@@ -207,5 +247,55 @@ where
     type IntoIter = <&'a T as IntoIterator>::IntoIter;
     fn into_iter(self) -> Self::IntoIter {
         (&*self.0).into_iter()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A piece dropped (replaced) cancels its work: it lets go of what it
+    /// holds at its next step and sends nothing; one kept is taken (code
+    /// review 2026-12-20, M6).
+    #[test]
+    fn a_piece_dropped_lets_go_of_its_copy() {
+        let ctx = egui::Context::default();
+        let held = std::sync::Arc::new(vec![0_u8; 1 << 20]);
+        let copy = held.clone();
+        let begun = Cancel::default();
+        let steps = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (b, s) = (begun.clone(), steps.clone());
+        let piece = Piece::start(&ctx, 1, move |c| {
+            b.set();
+            for _ in 0..60_000 {
+                if c.is_set() {
+                    return None;
+                }
+                s.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            Some(copy.len())
+        });
+        let t = std::time::Instant::now();
+        while !begun.is_set() {
+            assert!(t.elapsed().as_secs() < 30);
+            std::thread::yield_now();
+        }
+        drop(piece);
+        while std::sync::Arc::strong_count(&held) > 1 {
+            assert!(t.elapsed().as_secs() < 30, "the copy still held");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(steps.load(std::sync::atomic::Ordering::Relaxed) < 60_000);
+        // One kept: taken.
+        let piece = Piece::start(&ctx, 2, |_| Some(7));
+        let made = loop {
+            if let Some(made) = piece.poll() {
+                break made;
+            }
+            assert!(t.elapsed().as_secs() < 30);
+            std::thread::yield_now();
+        };
+        assert_eq!(made, Some(7));
     }
 }

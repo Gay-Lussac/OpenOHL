@@ -175,8 +175,8 @@ Nothing has to be set.
   project. A copy of a project or another version of it finds them too,
   and OHL-Design and `ohl` share them.
 - **Never another result:** what a length depends on changed, another
-  version of OpenOHL, a damaged file: the jumper is cut again. Deleting
-  the file costs only that time.
+  version of OpenOHL or a program built from other code, a damaged file:
+  the jumper is cut again. Deleting the file costs only that time.
 - **Size:** 24 bytes per length, at most 250 000 lengths (6 MB); beyond,
   the ones not used for longest go.
 - **When:** OHL-Design writes it when it saves its settings (every 30 s
@@ -200,9 +200,9 @@ next opening takes it instead of making it again. Nothing has to be set.
   be deleted at any time: that costs only the time to make the ground again.
 - **Never another ground:** a piece is found by the stored points themselves
   (a fingerprint of their data near the piece), the corridor, the cell, the
-  longest side and the version of OpenOHL. A point changed, withheld or
-  added, or a span moved: the pieces near it are made again, the others are
-  taken. A file damaged or cut off is noticed by its checksum and made again.
+  longest side and the version of OpenOHL and the code it was built from.
+  A point changed, withheld or added, or a span moved: the pieces near it
+  are made again, the others are taken. A file damaged or cut off is noticed by its checksum and made again.
   The ground taken is the one made, to the last digit (tested).
 - **Size:** 24 bytes per point of the ground and 12 per triangle (about
   450 MB for the line above), at most 10 GB in all; beyond, the pieces not
