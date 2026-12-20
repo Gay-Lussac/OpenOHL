@@ -203,28 +203,70 @@ impl PluginSettings {
             .map_err(|e| format!("{}: {e}", path.display()))
     }
 
-    /// Writes `path` (its folder made if needed), through a temporary file
+    /// Writes `path` (its folder made if needed), through a file beside it
     /// renamed into place: another application reading it at that moment
     /// sees the old file or the new one, never half of it.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let at = |e: std::io::Error| format!("{}: {e}", path.display());
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(at)?;
-        }
         let body = toml::to_string(self).map_err(|e| e.to_string())?;
         let text = format!("# OpenOHL plugin settings (written by the applications)\n{body}");
-        let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
-        std::fs::write(&tmp, text).map_err(at)?;
-        std::fs::rename(&tmp, path).map_err(|e| {
-            let _ = std::fs::remove_file(&tmp);
-            at(e)
-        })
+        write_replacing(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
     }
+}
+
+/// Writes `bytes` to `path` (its folder made where needed) whole: beside
+/// it first, under a name of its own for each write (two writes at once
+/// never share it), then renamed into place; what was written beside it
+/// goes where the writing or the rename fails. (The same as
+/// `ohl_io::cache::write_replacing`, which this crate cannot reach: `ohl-io`
+/// depends on it.)
+fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let beside = path.with_extension(format!("toml.{}-{n}.tmp", std::process::id()));
+    std::fs::write(&beside, bytes)
+        .and_then(|()| std::fs::rename(&beside, path))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&beside);
+        })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saved from several threads at once: the file one of them whole,
+    /// nothing left beside it.
+    #[test]
+    fn saves_at_once_leave_one_whole_file() {
+        let dir = std::env::temp_dir().join(format!("ohl-plugin-saves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = PluginSettings::path(&dir.join("plugins"));
+        std::thread::scope(|s| {
+            for k in 0..8 {
+                let path = &path;
+                s.spawn(move || {
+                    for _ in 0..20 {
+                        let settings = PluginSettings {
+                            folders: vec![PathBuf::from(format!("/folder/{k}"))],
+                            ..PluginSettings::default()
+                        };
+                        settings.save(path).unwrap();
+                    }
+                });
+            }
+        });
+        let read = PluginSettings::load(&path).unwrap().unwrap();
+        assert_eq!(read.folders.len(), 1);
+        let left: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Written and read back; no file is no settings; a typo is an error
     /// naming the file.
