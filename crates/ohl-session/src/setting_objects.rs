@@ -227,7 +227,7 @@ impl Session {
                         .is_some_and(|r| objects.contains_key(&(Kind::Meta, r.to_owned()))),
                     objects: objects_in_order(objects, kind)
                         .into_iter()
-                        .map(|(id, o)| (id.clone(), (o.ord, (*o.value).clone())))
+                        .map(|(id, o)| (id.clone(), (o.ord, o.value.value())))
                         .collect(),
                 }
             })
@@ -381,7 +381,7 @@ impl Session {
                     out.push(Command::Put {
                         kind: *kind,
                         id: id.clone(),
-                        value: (*o.value).clone(),
+                        value: o.value.value(),
                         ord: Some(o.ord),
                     });
                     break;
@@ -394,13 +394,12 @@ impl Session {
 
 /// Whether item `v` of settings kind `kind` reads (the error the whole
 /// reading gives).
-pub(crate) fn parse_check(kind: Kind, v: &Value) -> Result<(), serde_json::Error> {
-    let v = v.clone();
+pub(crate) fn parse_check(kind: Kind, v: &crate::Json) -> Result<(), serde_json::Error> {
     match kind {
-        Kind::System => serde_json::from_value::<ohl_line::electrical::System>(v).map(drop),
-        Kind::Circuit => serde_json::from_value::<ohl_line::circuits::Circuit>(v).map(drop),
-        Kind::StructureGroup => serde_json::from_value::<ohl_line::StructureGroup>(v).map(drop),
-        Kind::CircuitStart => serde_json::from_value::<ohl_line::SectionPoint>(v).map(drop),
+        Kind::System => v.parse::<ohl_line::electrical::System>().map(drop),
+        Kind::Circuit => v.parse::<ohl_line::circuits::Circuit>().map(drop),
+        Kind::StructureGroup => v.parse::<ohl_line::StructureGroup>().map(drop),
+        Kind::CircuitStart => v.parse::<ohl_line::SectionPoint>().map(drop),
         _ => Ok(()),
     }
 }
@@ -423,8 +422,7 @@ pub(crate) fn read_into(
         _ => return Ok(()),
     }
     for (id, o) in objects_in_order(objects, kind) {
-        append(line, kind, (*o.value).clone())
-            .map_err(|e| format!("{} {id}: {e}", kind.as_str()))?;
+        append(line, kind, o.value.value()).map_err(|e| format!("{} {id}: {e}", kind.as_str()))?;
     }
     Ok(())
 }
@@ -450,8 +448,18 @@ pub(crate) fn old_case_sets_stored(objects: &BTreeMap<(Kind, String), Object>) -
         .range((Kind::Structure, String::new())..)
         .take_while(|((k, _), _)| *k == Kind::Structure)
         .any(|(_, o)| {
-            nonempty(o.value.get("load_cases"))
-                || o.value.get("no_load_cases").and_then(Value::as_bool) == Some(true)
+            // (The two fields read alone, the rest skipped.)
+            #[derive(serde::Deserialize)]
+            struct Cases {
+                #[serde(default)]
+                load_cases: Option<Value>,
+                #[serde(default)]
+                no_load_cases: Option<Value>,
+            }
+            o.value.parse::<Cases>().is_ok_and(|c| {
+                nonempty(c.load_cases.as_ref())
+                    || c.no_load_cases.as_ref().and_then(Value::as_bool) == Some(true)
+            })
         })
 }
 
@@ -465,7 +473,8 @@ pub(crate) fn stored_starts(
         .unwrap_or_default();
     for (id, o) in objects_in_order(objects, Kind::CircuitStart) {
         out.push(
-            serde_json::from_value((*o.value).clone())
+            o.value
+                .parse()
                 .map_err(|e| format!("{} {id}: {e}", Kind::CircuitStart.as_str()))?,
         );
     }

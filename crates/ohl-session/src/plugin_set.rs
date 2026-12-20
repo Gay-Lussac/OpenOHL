@@ -326,7 +326,7 @@ impl Session {
             .range((Kind::Library, String::new())..)
             .take_while(|((k, _), _)| *k == Kind::Library)
         {
-            if let Some((kind, name, text)) = crate::library_entry(&o.value) {
+            if let Some((kind, name, text)) = crate::library_entry_of(&o.value) {
                 let mut names = Vec::new();
                 names_in_text(&text, &mut names);
                 add(names, format!("{kind}/{name}"));

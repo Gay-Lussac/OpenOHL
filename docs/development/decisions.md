@@ -8,6 +8,27 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-20 (built: the session's values kept as their text)
+
+**Decision (2026-12-20):** "Ok with A an C" — of the three ways to make
+the project's session lighter on a country, A (each stored value held as
+its compact JSON text) and C (the session's line and index shared with
+the model's). A built here, in `ohl-session`.
+[Measured](performance.md#the-sessions-values-kept-as-their-text-on-a-country-2026-12-20).
+
+- **Each object's value** is held as its compact JSON text
+  (`ohl_session::Json`), the text the project file holds and a revision
+  hashes, read into a tree when asked. What is saved, read, merged and
+  hashed is the same to the byte: the text kept is the one written for
+  its tree; a row written otherwise (a server's database writes its own)
+  is kept as the text written for the tree read from it, as before; 0.0
+  and −0.0 compare equal as trees and differ to the bit, as before.
+- **A value of few parts holding long texts** (a library file) is held
+  as its tree, as before.
+- **The values read** from a project file's rows are read on every core;
+  a revision's blobs are kept as they are read, checked to be JSON.
+- The file format is unchanged.
+
 ## 2026-12-20 (built: the structures' bodies made when first drawn near, a change in the core)
 
 **Decision (2026-12-19):** "Go ahead with the next points and keep going

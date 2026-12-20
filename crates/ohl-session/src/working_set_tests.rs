@@ -15,7 +15,7 @@
 
 use super::*;
 use crate::in_place_tests::{Rng, command, rich};
-use crate::working_set::{Extent, Pick, Rows, object_hash};
+use crate::working_set::{Extent, Pick, Rows};
 use std::path::PathBuf;
 
 fn dir(name: &str) -> PathBuf {
@@ -373,7 +373,13 @@ fn a_replica_follows_by_rows() {
     let unchanged = e
         .keep
         .iter()
-        .filter(|k| held.get(*k) == s.objects.get(*k).map(|o| object_hash(&o.value)).as_ref())
+        .filter(|k| {
+            held.get(*k)
+                == s.objects
+                    .get(*k)
+                    .map(|o| crate::working_set::object_hash_of(&o.value))
+                    .as_ref()
+        })
         .count();
     assert_eq!(rows.puts.len(), e.keep.len() - unchanged);
     stale.take_rows("ana", rows).unwrap();

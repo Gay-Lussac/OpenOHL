@@ -49,7 +49,6 @@
 //! `route_branches`, a JSON map by name): no table and no format step.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -818,9 +817,7 @@ impl Session {
                 ours_s.objects.insert(k.clone(), v.clone());
             }
             if let Some(o) = branch_objects.get(k) {
-                theirs_s
-                    .objects
-                    .insert(k.clone(), (o.ord, Arc::clone(&o.value)));
+                theirs_s.objects.insert(k.clone(), (o.ord, o.value.clone()));
             }
         }
         // An object only joining or leaving a route, the same on all three
@@ -1404,8 +1401,9 @@ fn overlaps_of(a: &Changes<'_>, b: &Changes<'_>) -> Vec<Overlap> {
             .collect()
     };
     let (ta, tb) = (touched(a), touched(b));
-    let place_in =
-        |c: &Changes<'_>, k: &(Kind, String)| c.objects.get(k).and_then(|o| place(&o.value));
+    let place_in = |c: &Changes<'_>, k: &(Kind, String)| {
+        c.objects.get(k).and_then(|o| place(&o.value.value()))
+    };
     for k in ta.intersection(&tb) {
         // Added by both under one id: the same object only at one place.
         if a.added.contains(k)
@@ -1423,7 +1421,7 @@ fn overlaps_of(a: &Changes<'_>, b: &Changes<'_>) -> Vec<Overlap> {
                     continue;
                 }
                 if let Some(o) = y.objects.get(k)
-                    && names(&o.value, &d.1)
+                    && names(&o.value.value(), &d.1)
                 {
                     out.push(Overlap::Uses {
                         deleted: d.clone(),
@@ -1437,7 +1435,7 @@ fn overlaps_of(a: &Changes<'_>, b: &Changes<'_>) -> Vec<Overlap> {
         c.added
             .iter()
             .filter(|k| k.0 == Kind::Structure)
-            .filter_map(|k| Some((k.1.clone(), position(&c.objects.get(k)?.value)?)))
+            .filter_map(|k| Some((k.1.clone(), position(&c.objects.get(k)?.value.value())?)))
             .collect()
     };
     let (pa, pb) = (added(a), added(b));

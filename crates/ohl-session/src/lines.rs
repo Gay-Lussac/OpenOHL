@@ -48,11 +48,9 @@
 //! when it is first worked on.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use crate::store::Store;
 use ohl_line::Line;
-use serde_json::Value;
 
 use crate::versions::{
     Choices, Conflict, MAIN, MergeOutcome, RefKind, State, keep_both, merge_states_with, short,
@@ -227,7 +225,7 @@ pub(crate) fn objects_of_state(state: State) -> Objects {
             Object {
                 ord: k as i64,
                 version: 1,
-                value: Arc::new(crate::library_value(&kind, &name, &text)),
+                value: crate::Json::from(crate::library_value(&kind, &name, &text)),
             },
         );
     }
@@ -243,7 +241,7 @@ fn base_of(objects: &Objects) -> Objects {
     let mut files = Vec::new();
     for (k, o) in objects {
         if k.0 == Kind::Library {
-            if let Some(entry) = crate::library_entry(&o.value) {
+            if let Some(entry) = crate::library_entry_of(&o.value) {
                 files.push(entry);
             }
         } else {
@@ -268,37 +266,16 @@ fn base_of(objects: &Objects) -> Objects {
             Object {
                 ord: k as i64,
                 version: 1,
-                value: Arc::new(crate::library_value(&kind, &name, &text)),
+                value: crate::Json::from(crate::library_value(&kind, &name, &text)),
             },
         );
     }
     out
 }
 
-/// Whether two JSON values are the same to the bit (`==` takes 0.0 and
-/// −0.0 for equal, though their texts differ).
-fn same(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
-            (Some(p), Some(q)) if x.is_f64() && y.is_f64() => p.to_bits() == q.to_bits(),
-            _ => x == y,
-        },
-        (Value::Array(x), Value::Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q))
-        }
-        (Value::Object(x), Value::Object(y)) => {
-            x.len() == y.len()
-                && x.iter()
-                    .zip(y)
-                    .all(|((kp, p), (kq, q))| kp == kq && same(p, q))
-        }
-        _ => a == b,
-    }
-}
-
 /// Whether two objects have the same place and JSON (versions apart).
 fn same_object(a: &Object, b: &Object) -> bool {
-    a.ord == b.ord && (Arc::ptr_eq(&a.value, &b.value) || same(&a.value, &b.value))
+    a.ord == b.ord && crate::Json::same(&a.value, &b.value)
 }
 
 /// The rows a line based on `base` keeps to hold `objects`: the objects
@@ -309,7 +286,7 @@ fn overlay<'a>(objects: &'a Objects, base: &'a Objects) -> Vec<(&'a (Kind, Strin
     for (k, o) in objects {
         match base.get(k) {
             Some(b) if same_object(b, o) => {}
-            Some(b) if Arc::ptr_eq(&b.value, &o.value) || same(&b.value, &o.value) => {
+            Some(b) if crate::Json::same(&b.value, &o.value) => {
                 out.push((k, Row::Place(o)));
             }
             _ => out.push((k, Row::Object(o))),
@@ -326,12 +303,12 @@ fn overlay<'a>(objects: &'a Objects, base: &'a Objects) -> Vec<(&'a (Kind, Strin
 /// Lets the lines share the JSON of the objects they hold alike (one copy
 /// in memory instead of one per line).
 fn share<'a>(lines: impl IntoIterator<Item = &'a mut Objects>) {
-    let mut seen: BTreeMap<(Kind, String), Arc<Value>> = BTreeMap::new();
+    let mut seen: BTreeMap<(Kind, String), crate::Json> = BTreeMap::new();
     for objects in lines {
         for (k, o) in objects.iter_mut() {
             match seen.get(k) {
-                Some(v) if Arc::ptr_eq(v, &o.value) => {}
-                Some(v) if same(v, &o.value) => o.value = v.clone(),
+                Some(v) if crate::Json::ptr_eq(v, &o.value) => {}
+                Some(v) if crate::Json::same(v, &o.value) => o.value = v.clone(),
                 Some(_) => {}
                 None => {
                     seen.insert(k.clone(), o.value.clone());
@@ -354,7 +331,7 @@ fn objects_of_line(line: &Line) -> BTreeMap<(Kind, String), Object> {
                 Object {
                     ord: *ord - 1,
                     version: 1,
-                    value: Arc::new(value),
+                    value: crate::Json::of(&value),
                 },
             )
         })
@@ -764,7 +741,7 @@ impl Session {
             .objects
             .iter()
             .filter(|((k, _), _)| *k == Kind::Library)
-            .filter_map(|(_, o)| crate::library_entry(&o.value))
+            .filter_map(|(_, o)| crate::library_entry_of(&o.value))
             .filter(|(k, _, _)| k == kind)
             .map(|(_, n, t)| (n, t))
             .collect();

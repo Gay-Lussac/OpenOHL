@@ -2384,7 +2384,7 @@ pub fn uses_of_session(session: &Session, objects: Option<&[(Kind, String)]>) ->
             continue;
         }
         if let Some(v) = session.object_value(kind, &id) {
-            out.extend(uses_of_object(kind, &id, &v));
+            out.extend(uses_of_object(kind, &id, &v.value()));
         }
     }
     if objects.is_none()
@@ -2447,7 +2447,7 @@ pub fn plan_pins(
         .collect();
     for (k, id) in &keys {
         if let Some(v) = session.object_value(*k, id) {
-            for (lib, entry) in country::uses_of(*k, &v) {
+            for (lib, entry) in country::uses_of(*k, &v.value()) {
                 used.entry(lib.to_owned())
                     .or_default()
                     .entry(entry)
@@ -2733,7 +2733,7 @@ pub fn plan_route_pins(
             continue;
         }
         if let Some(v) = session.object_value(*k, id) {
-            for (lib, entry) in country::uses_of(*k, &v) {
+            for (lib, entry) in country::uses_of(*k, &v.value()) {
                 used.entry(lib.to_owned()).or_default().insert(entry);
             }
         }

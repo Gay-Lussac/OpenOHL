@@ -36,8 +36,8 @@ use std::time::Instant;
 
 use ohl_core::grid::Bounds;
 use ohl_session::offline::{
-    LeftOut, NEIGHBOURS_KEY, NeighbourLine, OfflineMeta, offline_changes, tree_object_hashes,
-    value_hash,
+    LeftOut, NEIGHBOURS_KEY, NeighbourLine, OfflineMeta, json_hash, offline_changes,
+    tree_object_hashes,
 };
 use ohl_session::part::PartSummary;
 use ohl_session::rights::{Permission, UserRights};
@@ -1192,7 +1192,7 @@ impl NetHost {
                 .filter(|((k, id), h)| {
                     m.session
                         .line_object_value(MAIN, *k, id)
-                        .is_none_or(|v| &value_hash(&v) != *h)
+                        .is_none_or(|v| &json_hash(&v) != *h)
                 })
                 .count()
         };

@@ -111,7 +111,7 @@ impl Session {
             .map(|((_, id), o)| Command::Put {
                 kind: Kind::Library,
                 id: id.clone(),
-                value: (*o.value).clone(),
+                value: o.value.value(),
                 ord: Some(o.ord),
             })
             .collect();

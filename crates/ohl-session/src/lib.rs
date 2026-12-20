@@ -142,7 +142,32 @@ pub(crate) fn library_value(kind: &str, name: &str, text: &str) -> Value {
     })
 }
 
-/// A library object's kind, name and text.
+/// A library object's kind, name and text, the three fields read alone
+/// (the value not made a tree); none where its name could leave its
+/// folder ([`safe_library_name`]).
+pub(crate) fn library_entry_of(v: &Json) -> Option<(String, String, String)> {
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        kind: String,
+        name: String,
+        text: String,
+    }
+    let e: Entry = v.parse().ok()?;
+    safe_library_name(&e.kind, &e.name).then_some((e.kind, e.name, e.text))
+}
+
+/// The kind of a library file kept (none: not one), read alone.
+pub(crate) fn library_kind_of(v: &Json) -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Kind<'a> {
+        #[serde(borrow)]
+        kind: std::borrow::Cow<'a, str>,
+    }
+    v.parse_in::<Kind>().ok().map(|k| k.kind.into_owned())
+}
+
+/// [`library_entry_of`] of a tree (the tests').
+#[cfg(test)]
 pub(crate) fn library_entry(v: &Value) -> Option<(String, String, String)> {
     let kind = v.get("kind")?.as_str()?;
     let name = v.get("name")?.as_str()?;
@@ -165,7 +190,7 @@ fn route_entries_of(objects: &BTreeMap<(Kind, String), Object>) -> Vec<country::
     objects
         .range((Kind::Library, country::ROUTE_ENTRY_PREFIX.to_owned())..)
         .take_while(|((k, id), _)| *k == Kind::Library && country::is_route_entry_id(id))
-        .filter_map(|(_, o)| country::RouteEntry::of_value(&o.value))
+        .filter_map(|(_, o)| country::RouteEntry::of_value(&o.value.value()))
         .collect()
 }
 
@@ -1158,13 +1183,13 @@ fn meta_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Option<Meta>, S
     let Some(base) = objects.get(&(Kind::Meta, "line".to_owned())) else {
         return Ok(None);
     };
-    let Value::Object(mut all) = (*base.value).clone() else {
+    let Value::Object(mut all) = base.value.value() else {
         return Err("line settings: not an object".into());
     };
     for key in META_ROWS {
         if let Some(Value::Object(row)) = objects
             .get(&(Kind::Meta, key.to_owned()))
-            .map(|o| (*o.value).clone())
+            .map(|o| o.value.value())
         {
             all.extend(row);
         }
@@ -1226,13 +1251,14 @@ pub fn line_circuits_change(before: &Line, after: &Line) -> Result<Command, Stri
     Ok(Command::Batch { commands })
 }
 
-/// One object of the model. Its JSON is shared (not copied) by the
+/// One object of the model. Its JSON is kept as its compact text
+/// ([`Json`], read into a tree when asked), shared (not copied) by the
 /// lines and states holding it unchanged.
 #[derive(Debug, Clone, PartialEq)]
 struct Object {
     ord: i64,
     version: i64,
-    value: Arc<Value>,
+    value: Json,
 }
 
 /// An open project.
@@ -1724,6 +1750,23 @@ fn put<T: Serialize>(kind: Kind, id: &str, v: &T) -> Command {
 /// Whether object `kind`/`id`'s value gives that id (the settings kept as
 /// objects: the id made of it, [`setting_objects::item_id`]; the settings
 /// rows: any).
+/// [`id_matches`] of a value kept: its `id` field read alone (a setting's
+/// id from its tree).
+pub(crate) fn id_matches_json(kind: Kind, id: &str, value: &Json) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Id<'a> {
+        #[serde(default, borrow)]
+        id: Option<std::borrow::Cow<'a, str>>,
+    }
+    match kind {
+        Kind::Meta => true,
+        k if setting_objects::is_setting(k) => id_matches(k, id, &value.value()),
+        _ => value
+            .parse_in::<Id>()
+            .is_ok_and(|v| v.id.as_deref() == Some(id)),
+    }
+}
+
 pub(crate) fn id_matches(kind: Kind, id: &str, value: &Value) -> bool {
     match kind {
         Kind::Meta => true,
@@ -1963,7 +2006,7 @@ pub(crate) fn upgrade_line_objects(
         *n += 1;
         let reorder = matches!(kind, Kind::Alignment | Kind::AlignmentPoint);
         let (ord, version) = match objects.get(&key) {
-            Some(o) if *o.value == value && (!reorder || o.ord == place) => continue,
+            Some(o) if o.value == value && (!reorder || o.ord == place) => continue,
             Some(o) => (if reorder { place } else { o.ord }, o.version + 1),
             None => (if reorder { place } else { k as i64 }, 1),
         };
@@ -1973,7 +2016,7 @@ pub(crate) fn upgrade_line_objects(
             Object {
                 ord,
                 version,
-                value: Arc::new(value),
+                value: crate::Json::of(&value),
             },
         );
     }
@@ -2045,42 +2088,43 @@ fn stored_line_of(objects: &BTreeMap<(Kind, String), Object>) -> Result<Line, Se
         defaults: meta.defaults,
     };
     for ((kind, id), o) in ordered {
-        let v = (*o.value).clone();
         let parse_err = |e: serde_json::Error| bad(format!("{} {id}: {e}", kind.as_str()));
         match kind {
             Kind::Meta => {}
             Kind::Route => line
                 .routes
-                .push(serde_json::from_value::<Route>(v).map_err(parse_err)?),
+                .push(o.value.parse::<Route>().map_err(parse_err)?),
             Kind::Alignment => line
                 .alignments
-                .push(serde_json::from_value::<ohl_line::Alignment>(v).map_err(parse_err)?),
-            Kind::AlignmentPoint => line
-                .alignment_points
-                .push(serde_json::from_value::<ohl_line::AlignmentPoint>(v).map_err(parse_err)?),
+                .push(o.value.parse::<ohl_line::Alignment>().map_err(parse_err)?),
+            Kind::AlignmentPoint => line.alignment_points.push(
+                o.value
+                    .parse::<ohl_line::AlignmentPoint>()
+                    .map_err(parse_err)?,
+            ),
             Kind::Structure => line
                 .structures
-                .push(serde_json::from_value::<Structure>(v).map_err(parse_err)?),
+                .push(o.value.parse::<Structure>().map_err(parse_err)?),
             Kind::Section => line
                 .sections
-                .push(serde_json::from_value::<Section>(v).map_err(parse_err)?),
+                .push(o.value.parse::<Section>().map_err(parse_err)?),
             Kind::Jumper => line
                 .jumpers
-                .push(serde_json::from_value::<Jumper>(v).map_err(parse_err)?),
+                .push(o.value.parse::<Jumper>().map_err(parse_err)?),
             // Kept with the line, not part of it.
             Kind::Report | Kind::Library | Kind::PointCloud | Kind::Surface | Kind::Annotation => {}
             Kind::Spacer => line
                 .spacers
-                .push(serde_json::from_value::<ohl_line::Spacer>(v).map_err(parse_err)?),
+                .push(o.value.parse::<ohl_line::Spacer>().map_err(parse_err)?),
             // After their row's items (projects written before).
             Kind::System | Kind::Circuit | Kind::StructureGroup | Kind::CircuitStart => {
-                setting_objects::append(&mut line, *kind, v).map_err(parse_err)?
+                setting_objects::append(&mut line, *kind, o.value.value()).map_err(parse_err)?
             }
         }
     }
     // Ids inside the JSON must match the object ids.
     for ((kind, id), o) in objects {
-        if !id_matches(*kind, id, &o.value) {
+        if !id_matches_json(*kind, id, &o.value) {
             return Err(bad(format!(
                 "{} {id}: its \"id\" field differs",
                 kind.as_str()
@@ -2148,11 +2192,7 @@ impl Session {
     #[cfg(any(test, feature = "measure"))]
     #[doc(hidden)]
     pub fn objects_measured(&self) -> (usize, usize) {
-        let text = self
-            .objects
-            .values()
-            .map(|o| serde_json::to_vec(&*o.value).map_or(0, |v| v.len()))
-            .sum();
+        let text = self.objects.values().map(|o| o.value.len()).sum();
         (self.objects.len(), text)
     }
 
@@ -2247,15 +2287,22 @@ impl Session {
         // Their base's objects at a place of their own (`gone` = 2).
         let mut placed: lines::Places = BTreeMap::new();
         {
-            for row in conn.object_rows()? {
+            let rows = conn.object_rows()?;
+            // Their values read on every core (some 230 MB of text on a
+            // country network: each read and written again,
+            // [`Json::read`]).
+            let mut values =
+                json::read_all(rows.iter().map(|r| (r.gone == 0).then_some(&r.json))).into_iter();
+            for row in rows {
+                let value = values.next().expect("one per row");
                 let store::ObjectRow {
                     line,
                     kind,
                     id,
                     ord,
                     version,
-                    json: text,
                     gone: gone_as,
+                    ..
                 } = row;
                 if gone_as == 2 {
                     placed
@@ -2270,14 +2317,15 @@ impl Session {
                         .insert((Kind::parse(&kind)?, id));
                     continue;
                 }
-                let value: Value =
-                    serde_json::from_str(&text).map_err(|e| SessionError::Store(e.to_string()))?;
+                let value = value
+                    .expect("read for a row kept")
+                    .map_err(|e| SessionError::Store(e.to_string()))?;
                 by_line.entry(line).or_default().insert(
                     (Kind::parse(&kind)?, id),
                     Object {
                         ord,
                         version,
-                        value: Arc::new(value),
+                        value,
                     },
                 );
             }
@@ -2445,7 +2493,7 @@ impl Session {
     }
 
     /// The JSON of object `kind`/`id` of the line worked on, as kept.
-    pub fn object_value(&self, kind: Kind, id: &str) -> Option<Arc<Value>> {
+    pub fn object_value(&self, kind: Kind, id: &str) -> Option<crate::Json> {
         self.objects
             .get(&(kind, id.to_owned()))
             .map(|o| o.value.clone())
@@ -2529,8 +2577,8 @@ impl Session {
             .objects
             .range((Kind::Library, String::new())..)
             .take_while(|((k, _), _)| *k == Kind::Library)
-            .filter(|(_, o)| o.value.get("kind").and_then(Value::as_str) == Some(kind))
-            .filter_map(|(_, o)| library_entry(&o.value))
+            .filter(|(_, o)| library_kind_of(&o.value).as_deref() == Some(kind))
+            .filter_map(|(_, o)| library_entry_of(&o.value))
             .map(|(_, name, text)| (name, text))
             .collect();
         out.sort();
@@ -2558,7 +2606,7 @@ impl Session {
         if self
             .objects
             .get(&(Kind::Library, id.clone()))
-            .is_some_and(|o| *o.value == value)
+            .is_some_and(|o| o.value == value)
         {
             return Ok(());
         }
@@ -2597,7 +2645,7 @@ impl Session {
             if self
                 .objects
                 .get(&(Kind::Library, id.clone()))
-                .is_none_or(|o| *o.value != value)
+                .is_none_or(|o| o.value != value)
             {
                 out.push(Command::Put {
                     kind: Kind::Library,
@@ -2634,7 +2682,7 @@ impl Session {
             match text {
                 Some(t) => {
                     let value = library_value(kind, name, t);
-                    if current.is_none_or(|o| *o.value != value) {
+                    if current.is_none_or(|o| o.value != value) {
                         commands.push(Command::Put {
                             kind: Kind::Library,
                             id,
@@ -2708,7 +2756,7 @@ impl Session {
         let mut out: Vec<(String, String, String)> = objects
             .range((Kind::Library, String::new())..)
             .take_while(|((k, _), _)| *k == Kind::Library)
-            .filter_map(|(_, o)| library_entry(&o.value))
+            .filter_map(|(_, o)| library_entry_of(&o.value))
             .collect();
         out.sort();
         Ok(out)
@@ -2784,7 +2832,7 @@ impl Session {
             match text {
                 Some(t) => {
                     let value = library_value(kind, name, t);
-                    if current.is_none_or(|o| *o.value != value) {
+                    if current.is_none_or(|o| o.value != value) {
                         commands.push(Command::Put {
                             kind: Kind::Library,
                             id,
@@ -2809,7 +2857,7 @@ impl Session {
             match entry {
                 Some(e) => {
                     let value = e.value();
-                    if current.is_none_or(|o| *o.value != value) {
+                    if current.is_none_or(|o| o.value != value) {
                         commands.push(Command::Put {
                             kind: Kind::Library,
                             id: id.clone(),
@@ -2985,7 +3033,7 @@ impl Session {
             let existing = |id: &str| {
                 self.objects
                     .get(&(Kind::Annotation, id.to_owned()))
-                    .map(|o| &*o.value)
+                    .map(|o| o.value.value())
             };
             if annotations::own_only(command, user, &existing) {
                 return Ok(());
@@ -3095,7 +3143,7 @@ impl Session {
             .objects
             .iter()
             .filter(|((k, _), _)| *k == Kind::Structure)
-            .filter_map(|(_, o)| serde_json::from_value::<Structure>((*o.value).clone()).ok())
+            .filter_map(|(_, o)| o.value.parse::<Structure>().ok())
             .filter(|s| !s.load_cases.is_empty() || s.no_load_cases);
         for mut s in stored {
             s.load_cases.clear();
@@ -3451,7 +3499,7 @@ impl Session {
                         kind.as_str()
                     )));
                 }
-                let mut value = (*old.value).clone();
+                let mut value = old.value.value();
                 value["id"] = Value::String(new_id.clone());
                 out.push(Command::Put {
                     kind,
@@ -3660,7 +3708,7 @@ impl Session {
                     if self
                         .objects
                         .get(&(kind, id.clone()))
-                        .is_some_and(|o| *o.value == value && o.ord == place)
+                        .is_some_and(|o| o.value == value && o.ord == place)
                     {
                         continue;
                     }
@@ -4522,7 +4570,7 @@ impl Session {
         // its own row only ([`META_ROWS`]).
         let same = |c: &Command| {
             matches!(c, Command::Put { kind: Kind::Meta, id, value, .. }
-                if self.objects.get(&(Kind::Meta, id.clone())).is_some_and(|o| *o.value == *value))
+                if self.objects.get(&(Kind::Meta, id.clone())).is_some_and(|o| o.value == *value))
         };
         if prims.iter().any(|c| !same(c)) {
             prims.retain(|c| !same(c));
@@ -4620,10 +4668,10 @@ impl Session {
                             inverse.push(Command::Put {
                                 kind: *kind,
                                 id: id.clone(),
-                                value: (*o.value).clone(),
+                                value: o.value.value(),
                                 ord: moved.map(|_| o.ord),
                             });
-                            o.value = Arc::new(value.clone());
+                            o.value = crate::Json::of(value);
                             o.version += 1;
                             if let Some(w) = moved {
                                 o.ord = w;
@@ -4641,7 +4689,7 @@ impl Session {
                                 Object {
                                     ord,
                                     version: 1,
-                                    value: Arc::new(value.clone()),
+                                    value: crate::Json::of(value),
                                 },
                             );
                         }
@@ -4657,7 +4705,7 @@ impl Session {
                     inverse.push(Command::Put {
                         kind: *kind,
                         id: id.clone(),
-                        value: Arc::unwrap_or_clone(old.value),
+                        value: old.value.value(),
                         ord: Some(old.ord),
                     });
                     changed.push((*kind, id.clone()));
@@ -4676,12 +4724,12 @@ impl Session {
             if *kind == Kind::Report
                 && let Some(o) = objects.get(&(*kind, id.clone()))
             {
-                reports::check_value(id, &o.value)?;
+                reports::check_value(id, &o.value.value())?;
             }
             if *kind == Kind::Annotation
                 && let Some(o) = objects.get(&(*kind, id.clone()))
             {
-                annotations::check_value(id, &o.value)?;
+                annotations::check_value(id, &o.value.value())?;
             }
         }
         let line = if objects_changed {
@@ -4696,7 +4744,10 @@ impl Session {
                 objects
                     .iter()
                     .filter(|((k, _), _)| *k == Kind::Annotation)
-                    .map(|((_, id), o)| (id, &*o.value)),
+                    .map(|((_, id), o)| (id, o.value.value()))
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .map(|(id, v)| (*id, v)),
                 &line,
             );
             for id in gone {
@@ -4707,7 +4758,7 @@ impl Session {
                         Command::Put {
                             kind: Kind::Annotation,
                             id: id.clone(),
-                            value: Arc::unwrap_or_clone(old.value),
+                            value: old.value.value(),
                             ord: Some(old.ord),
                         },
                     );
@@ -5053,8 +5104,13 @@ impl Session {
             }
         }
         for ((k, id), value) in &left {
-            let now = self.objects.get(&(*k, id.clone())).map(|o| &*o.value);
-            if now != value.as_ref() {
+            let now = self.objects.get(&(*k, id.clone())).map(|o| &o.value);
+            let same = match (now, value) {
+                (Some(n), Some(v)) => n == v,
+                (None, None) => true,
+                _ => false,
+            };
+            if !same {
                 return Err(refused(format!(
                     "{} {id} was changed after entry {seq}: undo those changes first or ask an admin to roll back",
                     k.as_str()
@@ -5139,7 +5195,7 @@ impl Session {
         let mut target: BTreeMap<(Kind, String), (Value, Option<i64>)> = self
             .objects
             .iter()
-            .map(|(k, o)| (k.clone(), ((*o.value).clone(), Some(o.ord))))
+            .map(|(k, o)| (k.clone(), (o.value.value(), Some(o.ord))))
             .collect();
         // Changed points: put back by the inverses, newest first.
         let mut points_back = Vec::new();
@@ -5171,7 +5227,7 @@ impl Session {
         let mut diff = points_back;
         for (key, o) in &self.objects {
             match target.get(key) {
-                Some((v, _)) if *v == *o.value => {}
+                Some((v, _)) if o.value == *v => {}
                 Some((v, _)) => diff.push(Command::Put {
                     kind: key.0,
                     id: key.1.clone(),
@@ -5221,6 +5277,12 @@ pub mod branch_rights;
 mod branch_rights_tests;
 pub mod collab;
 pub mod country;
+pub mod json;
+#[cfg(test)]
+mod json_tests;
+pub use json::Json;
+#[cfg(test)]
+mod country_bench;
 pub mod impact;
 pub(crate) mod in_place;
 #[cfg(test)]

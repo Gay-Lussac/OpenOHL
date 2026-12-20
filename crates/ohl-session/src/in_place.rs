@@ -35,12 +35,10 @@
 //! is refused half-way, and for the unit of work it is part of.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use ohl_line::index::{Item, LineIndex, Of};
 use ohl_line::validate::Scope;
 use ohl_line::{Line, SectionPoint};
-use serde_json::Value;
 
 use crate::{Applied, Command, Kind, Object, Session, SessionError, refused, spatial};
 
@@ -274,16 +272,15 @@ pub(crate) fn next_ord(objects: &Objects, kind: Kind) -> i64 {
 }
 
 /// Parses `value` as a line object of kind `of`.
-pub(crate) fn parse(of: Of, value: &Value) -> Result<Item, serde_json::Error> {
-    let v = value.clone();
+pub(crate) fn parse(of: Of, v: &crate::Json) -> Result<Item, serde_json::Error> {
     Ok(match of {
-        Of::Route => Item::Route(serde_json::from_value(v)?),
-        Of::Alignment => Item::Alignment(serde_json::from_value(v)?),
-        Of::AlignmentPoint => Item::AlignmentPoint(serde_json::from_value(v)?),
-        Of::Structure => Item::Structure(Box::new(serde_json::from_value(v)?)),
-        Of::Section => Item::Section(Box::new(serde_json::from_value(v)?)),
-        Of::Jumper => Item::Jumper(Box::new(serde_json::from_value(v)?)),
-        Of::Spacer => Item::Spacer(serde_json::from_value(v)?),
+        Of::Route => Item::Route(v.parse()?),
+        Of::Alignment => Item::Alignment(v.parse()?),
+        Of::AlignmentPoint => Item::AlignmentPoint(v.parse()?),
+        Of::Structure => Item::Structure(Box::new(v.parse()?)),
+        Of::Section => Item::Section(Box::new(v.parse()?)),
+        Of::Jumper => Item::Jumper(Box::new(v.parse()?)),
+        Of::Spacer => Item::Spacer(v.parse()?),
     })
 }
 
@@ -466,10 +463,10 @@ impl Session {
                             inverse.push(Command::Put {
                                 kind: *kind,
                                 id: id.clone(),
-                                value: (*o.value).clone(),
+                                value: o.value.value(),
                                 ord: moved.map(|_| o.ord),
                             });
-                            o.value = Arc::new(value.clone());
+                            o.value = crate::Json::of(value);
                             o.version += 1;
                             if let Some(w) = moved {
                                 o.ord = w;
@@ -487,7 +484,7 @@ impl Session {
                                 Object {
                                     ord: wanted.unwrap_or(next),
                                     version: 1,
-                                    value: Arc::new(value.clone()),
+                                    value: crate::Json::of(value),
                                 },
                             );
                         }
@@ -503,7 +500,7 @@ impl Session {
                     inverse.push(Command::Put {
                         kind: *kind,
                         id: id.clone(),
-                        value: (*old.value).clone(),
+                        value: old.value.value(),
                         ord: Some(old.ord),
                     });
                     j.objects.push((key, Some(old)));
@@ -521,12 +518,12 @@ impl Session {
             if *kind == Kind::Report
                 && let Some(o) = self.objects.get(&(*kind, id.clone()))
             {
-                crate::reports::check_value(id, &o.value)?;
+                crate::reports::check_value(id, &o.value.value())?;
             }
             if *kind == Kind::Annotation
                 && let Some(o) = self.objects.get(&(*kind, id.clone()))
             {
-                crate::annotations::check_value(id, &o.value)?;
+                crate::annotations::check_value(id, &o.value.value())?;
             }
         }
         let change = if objects_changed {
@@ -543,7 +540,10 @@ impl Session {
                 self.objects
                     .iter()
                     .filter(|((k, _), _)| *k == Kind::Annotation)
-                    .map(|((_, id), o)| (id, &*o.value)),
+                    .map(|((_, id), o)| (id, o.value.value()))
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .map(|(id, v)| (*id, v)),
                 &self.line,
             );
             for id in gone {
@@ -554,7 +554,7 @@ impl Session {
                         Command::Put {
                             kind: Kind::Annotation,
                             id: id.clone(),
-                            value: (*old.value).clone(),
+                            value: old.value.value(),
                             ord: Some(old.ord),
                         },
                     );
@@ -754,7 +754,7 @@ impl Session {
         by_key.dedup();
         for (kind, id) in by_key {
             if let Some(o) = self.objects.get(&(*kind, id.clone()))
-                && !crate::id_matches(*kind, id, &o.value)
+                && !crate::id_matches_json(*kind, id, &o.value)
             {
                 return Err(refused(format!(
                     "{} {id}: its \"id\" field differs",

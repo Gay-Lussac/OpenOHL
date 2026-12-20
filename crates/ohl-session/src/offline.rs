@@ -174,6 +174,11 @@ pub fn value_hash(v: &Value) -> String {
     hash(&canonical(v))
 }
 
+/// [`value_hash`] of a value kept: of its text (the same text).
+pub fn json_hash(v: &crate::Json) -> String {
+    hash(&v.text())
+}
+
 /// The objects of a flat tree's text, each with its value hash (a split
 /// tree's: refused — an offline file keeps flat trees).
 pub fn tree_object_hashes(tree: &str) -> Result<BTreeMap<(Kind, String), String>, SessionError> {

@@ -54,7 +54,6 @@ use std::sync::Arc;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::versions::canonical;
 use crate::{Kind, Object, SessionError};
 
 /// A SHA-256 hash.
@@ -296,7 +295,7 @@ fn leaf_text_of_values<'a>(entries: impl Iterator<Item = (Kind, &'a str, i64, &'
     let list: Vec<Value> = entries
         .map(|(k, id, ord, h)| serde_json::json!([k, id, ord, hex(h)]))
         .collect();
-    canonical(&serde_json::json!({ "e": list }))
+    crate::versions::canonical(&serde_json::json!({ "e": list }))
 }
 
 /// An inner node's text made through JSON values (as before).
@@ -307,7 +306,7 @@ fn inner_text_of_values(children: &[Option<H>; 16]) -> String {
         .enumerate()
         .filter_map(|(d, h)| h.map(|h| serde_json::json!([format!("{d:x}"), hex(&h)])))
         .collect();
-    canonical(&serde_json::json!({ "c": list }))
+    crate::versions::canonical(&serde_json::json!({ "c": list }))
 }
 
 /// A root's text made through JSON values (as before).
@@ -317,7 +316,7 @@ fn root_text_of_values(objects: Option<&H>, libraries: &BTreeMap<(String, String
         .iter()
         .map(|((k, n), h)| serde_json::json!([k, n, hex(h)]))
         .collect();
-    canonical(&serde_json::json!({
+    crate::versions::canonical(&serde_json::json!({
         "v": VERSION,
         "objects": objects.map(hex),
         "libraries": libs,
@@ -588,7 +587,7 @@ impl Src for Stored<'_> {
 
 /// What a tree keeps of one object: its JSON as hashed, its place, its
 /// value and key hashes.
-type Memo = (Arc<Value>, i64, H, H);
+type Memo = (crate::Json, i64, H, H);
 
 /// What the session keeps of a project line's tree: each object's value
 /// hash (with the JSON it was taken from: shared, never copied) and the
@@ -609,7 +608,7 @@ pub(crate) struct TreeIndex {
     /// changed since).
     nodes: HashMap<Prefix, H>,
     /// Library files: their object's JSON and the text's hash.
-    libraries: BTreeMap<(String, String), (Arc<Value>, H)>,
+    libraries: BTreeMap<(String, String), (crate::Json, H)>,
     /// The texts of the nodes whose hashes were made since they were last
     /// written ([`TreeIndex::new_nodes`] takes them): a node's text made
     /// once for its hash and its blob (R1's question 19).
@@ -673,30 +672,30 @@ impl TreeIndex {
     /// JSON is not the one hashed (a pointer compared) are hashed again,
     /// the nodes on their paths forgotten.
     pub(crate) fn update(&mut self, objects: &BTreeMap<(Kind, String), Object>) {
-        let mut libraries: BTreeMap<(String, String), (Arc<Value>, H)> = BTreeMap::new();
+        let mut libraries: BTreeMap<(String, String), (crate::Json, H)> = BTreeMap::new();
         let mut count = 0usize;
         for (key, o) in objects {
             if key.0 == Kind::Library {
-                let Some((kind, name, text)) = crate::library_entry(&o.value) else {
+                let Some((kind, name, text)) = crate::library_entry_of(&o.value) else {
                     continue;
                 };
                 let h = match self.libraries.get(&(kind.clone(), name.clone())) {
-                    Some((v, h)) if Arc::ptr_eq(v, &o.value) => *h,
+                    Some((v, h)) if crate::Json::ptr_eq(v, &o.value) => *h,
                     _ => sha(&text),
                 };
-                libraries.insert((kind, name), (Arc::clone(&o.value), h));
+                libraries.insert((kind, name), (o.value.clone(), h));
                 continue;
             }
             count += 1;
             if let Some((v, ord, _, _)) = self.memo.get(key)
-                && Arc::ptr_eq(v, &o.value)
+                && crate::Json::ptr_eq(v, &o.value)
                 && *ord == o.ord
             {
                 continue;
             }
             let value_hash = match self.memo.get(key) {
-                Some((v, _, h, _)) if Arc::ptr_eq(v, &o.value) => *h,
-                _ => sha(&canonical(&o.value)),
+                Some((v, _, h, _)) if crate::Json::ptr_eq(v, &o.value) => *h,
+                _ => sha(&o.value.text()),
             };
             // The same place and hash (its JSON only made again): no node
             // to make again.
@@ -706,7 +705,7 @@ impl TreeIndex {
             {
                 let kh = *kh;
                 self.memo
-                    .insert(key.clone(), (Arc::clone(&o.value), o.ord, value_hash, kh));
+                    .insert(key.clone(), (o.value.clone(), o.ord, value_hash, kh));
                 continue;
             }
             let kh = key_hash(key.0, &key.1);
@@ -714,7 +713,7 @@ impl TreeIndex {
             self.entries
                 .insert((kh, key.0, key.1.clone()), (o.ord, value_hash));
             self.memo
-                .insert(key.clone(), (Arc::clone(&o.value), o.ord, value_hash, kh));
+                .insert(key.clone(), (o.value.clone(), o.ord, value_hash, kh));
         }
         if self.memo.len() > count {
             let gone: Vec<(Kind, String)> = self
@@ -805,7 +804,7 @@ impl TreeIndex {
             .iter()
             .filter(|(k, o)| {
                 k.0 != Kind::Library
-                    && !matches!(self.memo.get(*k), Some((v, _, _, _)) if Arc::ptr_eq(v, &o.value))
+                    && !matches!(self.memo.get(*k), Some((v, _, _, _)) if crate::Json::ptr_eq(v, &o.value))
             })
             .collect();
         if threads > 1 && todo.len() >= PARALLEL_FROM {
@@ -816,7 +815,7 @@ impl TreeIndex {
                     .map(|part| {
                         s.spawn(move || {
                             part.iter()
-                                .map(|(k, o)| (sha(&canonical(&o.value)), key_hash(k.0, &k.1)))
+                                .map(|(k, o)| (sha(&o.value.text()), key_hash(k.0, &k.1)))
                                 .collect::<Vec<(H, H)>>()
                         })
                     })
@@ -831,7 +830,7 @@ impl TreeIndex {
                 self.entries
                     .insert((kh, key.0, key.1.clone()), (o.ord, value_hash));
                 self.memo
-                    .insert(key.clone(), (Arc::clone(&o.value), o.ord, value_hash, kh));
+                    .insert(key.clone(), (o.value.clone(), o.ord, value_hash, kh));
             }
         }
         // Places, removals and library files (no object hashed again).
@@ -866,18 +865,18 @@ impl TreeIndex {
     /// keeps none, the model's own history the project's).
     pub(crate) fn set_library_hashes(&mut self, libraries: &BTreeMap<(String, String), H>) {
         self.flat = None;
-        let none = Arc::new(Value::Null);
+        let none = crate::Json::of(&Value::Null);
         self.libraries = libraries
             .iter()
-            .map(|(k, h)| (k.clone(), (Arc::clone(&none), *h)))
+            .map(|(k, h)| (k.clone(), (none.clone(), *h)))
             .collect();
     }
 
     /// Object `key`'s value hash, as the index last hashed it from the
     /// JSON `value` (none: hashed from other JSON, or not hashed).
-    pub(crate) fn hash_of(&self, key: &(Kind, String), value: &Arc<Value>) -> Option<H> {
+    pub(crate) fn hash_of(&self, key: &(Kind, String), value: &crate::Json) -> Option<H> {
         match self.memo.get(key) {
-            Some((v, _, h, _)) if Arc::ptr_eq(v, value) => Some(*h),
+            Some((v, _, h, _)) if crate::Json::ptr_eq(v, value) => Some(*h),
             _ => None,
         }
     }
@@ -964,10 +963,10 @@ impl TreeIndex {
 
     /// The text hash of the library file whose object's JSON is `value`
     /// (the same JSON, a pointer compared), as last hashed.
-    pub(crate) fn library_hash_of(&self, value: &Arc<Value>) -> Option<H> {
+    pub(crate) fn library_hash_of(&self, value: &crate::Json) -> Option<H> {
         self.libraries
             .values()
-            .find(|(v, _)| Arc::ptr_eq(v, value))
+            .find(|(v, _)| crate::Json::ptr_eq(v, value))
             .map(|(_, h)| *h)
     }
 
@@ -1443,16 +1442,15 @@ impl crate::Session {
         &self,
         entries: impl Iterator<Item = ((Kind, String), (i64, H))>,
     ) -> Result<BTreeMap<(Kind, String), crate::versions::Placed>, SessionError> {
-        let mut read: HashMap<H, Arc<Value>> = HashMap::new();
+        let mut read: HashMap<H, crate::Json> = HashMap::new();
         let mut out = BTreeMap::new();
         for (key, (ord, h)) in entries {
             let v = match read.get(&h) {
-                Some(v) => Arc::clone(v),
+                Some(v) => v.clone(),
                 None => {
-                    let v: Value = serde_json::from_str(&self.read_blob(&hex(&h))?)
+                    let v = crate::Json::of_blob(self.read_blob(&hex(&h))?)
                         .map_err(|e| bad(&format!("an object: {e}")))?;
-                    let v = Arc::new(v);
-                    read.insert(h, Arc::clone(&v));
+                    read.insert(h, v.clone());
                     v
                 }
             };
@@ -1537,7 +1535,7 @@ impl crate::Session {
             let o = objects
                 .get(key)
                 .ok_or_else(|| bad("an object of the tree went while written"))?;
-            add(&mut batch, hex(h), canonical(&o.value))?;
+            add(&mut batch, hex(h), o.value.text().into_owned())?;
         }
         for ((kind, file), h) in &libraries {
             if parent_libs.get(&(kind.clone(), file.clone())) == Some(h) {
@@ -1545,7 +1543,7 @@ impl crate::Session {
             }
             let text = objects
                 .get(&(Kind::Library, crate::library_id(kind, file)))
-                .and_then(|o| crate::library_entry(&o.value))
+                .and_then(|o| crate::library_entry_of(&o.value))
                 .map(|(_, _, t)| t)
                 .ok_or_else(|| bad("a library file of the tree went while written"))?;
             add(&mut batch, hex(h), text)?;
@@ -1613,7 +1611,7 @@ impl crate::Session {
                     Object {
                         ord: o.ord,
                         version: 1,
-                        value: Arc::clone(&o.value),
+                        value: o.value.clone(),
                     },
                 )
             })
@@ -1647,7 +1645,7 @@ impl crate::Session {
         // same, else read; placed as a state places them.
         let texts: BTreeMap<(String, String), String> = objects
             .values()
-            .filter_map(|o| crate::library_entry(&o.value))
+            .filter_map(|o| crate::library_entry_of(&o.value))
             .map(|(k, n, t)| ((k, n), t))
             .collect();
         for (k, ((kind, file), h)) in libraries.iter().enumerate() {
@@ -1661,7 +1659,7 @@ impl crate::Session {
                 Object {
                     ord: k as i64,
                     version: 1,
-                    value: Arc::new(crate::library_value(kind, file, &text)),
+                    value: crate::Json::from(crate::library_value(kind, file, &text)),
                 },
             );
         }
@@ -1696,7 +1694,7 @@ mod tests {
                     Object {
                         ord: k as i64,
                         version: 1,
-                        value: Arc::new(serde_json::json!({"id": id, "tag": tag})),
+                        value: crate::Json::of(&serde_json::json!({"id": id, "tag": tag})),
                     },
                 )
             })
@@ -1733,14 +1731,15 @@ mod tests {
         let a = objects(700, "a");
         let mut b = a.clone();
         let changed = (Kind::Structure, "T5".to_owned());
-        b.get_mut(&changed).expect("there").value = Arc::new(serde_json::json!({"id": "T5"}));
+        b.get_mut(&changed).expect("there").value =
+            crate::Json::of(&serde_json::json!({"id": "T5"}));
         b.remove(&(Kind::Structure, "T6".to_owned()));
         b.insert(
             (Kind::Structure, "N1".to_owned()),
             Object {
                 ord: 9,
                 version: 1,
-                value: Arc::new(serde_json::json!({"id": "N1"})),
+                value: crate::Json::of(&serde_json::json!({"id": "N1"})),
             },
         );
         let (mut ia, mut ib) = (TreeIndex::default(), TreeIndex::default());
@@ -1883,7 +1882,7 @@ mod tests {
             Object {
                 ord: 3,
                 version: 1,
-                value: Arc::new(serde_json::json!({"id": "T3", "moved": true})),
+                value: crate::Json::of(&serde_json::json!({"id": "T3", "moved": true})),
             },
         );
         b.remove(&(Kind::Structure, "T9".to_owned()));

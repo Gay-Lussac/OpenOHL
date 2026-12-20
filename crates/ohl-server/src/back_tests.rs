@@ -87,7 +87,7 @@ fn on_network(url: &str) -> Session {
 
 fn position(s: &Session, line: &str, id: &str) -> Option<[f64; 3]> {
     s.line_object_value(line, Kind::Structure, id)
-        .map(|v| serde_json::from_value::<[f64; 3]>(v["position"].clone()).unwrap())
+        .map(|v| serde_json::from_value::<[f64; 3]>(v.value()["position"].clone()).unwrap())
 }
 
 /// Moves structure `id` of the file worked on by `dx` m.

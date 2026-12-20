@@ -345,10 +345,10 @@ pub fn only(command: &Command) -> bool {
 /// Whether `command` only adds, changes or deletes annotations `user`
 /// wrote — what a viewer may do (decided 2026-11-14). `existing`: the
 /// annotation kept now under an id.
-pub(crate) fn own_only<'a>(
+pub(crate) fn own_only(
     command: &Command,
     user: &str,
-    existing: &dyn Fn(&str) -> Option<&'a Value>,
+    existing: &dyn Fn(&str) -> Option<Value>,
 ) -> bool {
     let by_user = |v: &Value| v.get("author").and_then(Value::as_str) == Some(user);
     match command {
@@ -357,12 +357,12 @@ pub(crate) fn own_only<'a>(
             id,
             value,
             ..
-        } => by_user(value) && existing(id).is_none_or(by_user),
+        } => by_user(value) && existing(id).is_none_or(|v| by_user(&v)),
         Command::Delete {
             kind: Kind::Annotation,
             id,
             ..
-        } => existing(id).is_some_and(by_user),
+        } => existing(id).is_some_and(|v| by_user(&v)),
         Command::Batch { commands } => {
             !commands.is_empty() && commands.iter().all(|c| own_only(c, user, existing))
         }
@@ -560,7 +560,7 @@ impl crate::Session {
     fn annotations_where(&self, keep: impl Fn(&Annotation) -> bool) -> Vec<Annotation> {
         let mut v: Vec<(i64, Annotation)> = self
             .annotation_objects()
-            .filter_map(|(_, o)| Some((o.ord, serde_json::from_value((*o.value).clone()).ok()?)))
+            .filter_map(|(_, o)| Some((o.ord, o.value.parse().ok()?)))
             .filter(|(_, a): &(i64, Annotation)| keep(a))
             .collect();
         v.sort_by_key(|(ord, _)| *ord);

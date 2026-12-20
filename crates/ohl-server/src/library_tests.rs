@@ -343,7 +343,7 @@ fn country_libraries_on_the_server() {
     let s = Session::open_on(Box::new(net.store(&a).unwrap()), &a).unwrap();
     let st = s.line().structures[0].clone();
     let section = s.line().sections[0].id.clone();
-    let mut value = (*s.object_value(Kind::Section, &section).unwrap()).clone();
+    let mut value = s.object_value(Kind::Section, &section).unwrap().value();
     drop(s);
     ask(
         &bob,

@@ -2063,7 +2063,7 @@ fn settings_changed_by_two_users_are_both_kept() {
     objects
         .get_mut(&(Kind::Meta, "line".to_owned()))
         .unwrap()
-        .value = std::sync::Arc::new(json(&all));
+        .value = crate::Json::of(&json(&all));
     let read = meta_of(&objects).unwrap().unwrap();
     assert_eq!(read.name, "old form");
     assert_eq!(read.solver.jumper_loads, ohl_line::JumperLoads::Pull);
@@ -2099,7 +2099,9 @@ fn structure_groups_are_a_settings_row() {
         !s.objects
             .contains_key(&(Kind::Meta, "structure_groups".to_owned()))
     );
-    let object = &*s.objects[&(Kind::StructureGroup, "group/angle".to_owned())].value;
+    let object = &s.objects[&(Kind::StructureGroup, "group/angle".to_owned())]
+        .value
+        .value();
     assert_eq!(
         object,
         &serde_json::json!({
@@ -2193,7 +2195,7 @@ fn old_case_sets_become_groups_when_the_project_opens() {
         .unwrap();
     drop(s);
     let s = Session::open(&path).unwrap();
-    let stored = &*s.objects[&(Kind::Structure, "T2".to_owned())].value;
+    let stored = &s.objects[&(Kind::Structure, "T2".to_owned())].value.value();
     assert!(stored.get("load_cases").is_none(), "{stored}");
     let names: Vec<&str> = s
         .line()
@@ -2281,7 +2283,7 @@ fn old_case_sets_become_groups_on_a_line_kept_as_differences() {
     drop(s);
     let mut s = Session::open(&path).unwrap();
     s.select_line("phase 2").unwrap();
-    let stored = &*s.objects[&(Kind::Structure, "T2".to_owned())].value;
+    let stored = &s.objects[&(Kind::Structure, "T2".to_owned())].value.value();
     assert!(stored.get("load_cases").is_none(), "{stored}");
     let names: Vec<&str> = s
         .line()

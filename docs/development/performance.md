@@ -5411,7 +5411,7 @@ three times what they say. The session's line and reference index are
 its own, beside the model's line (in the rest) and the model's index
 (among what it keeps).
 
-Proposed, none built (how saves read values: asked first):
+Proposed (none built then):
 
 - **A. Each value held as its compact JSON text**, read into a tree
   when a command, a save or a page asks for it; what compares or digests
@@ -5420,7 +5420,7 @@ Proposed, none built (how saves read values: asked first):
   reads the few objects it changes; what reads every object (the route
   histories, the branch pages, a whole save) reads 232 MB of text, some
   0.5–0.8 s more on a country (estimated at 300–500 MB/s read, not
-  measured). Recommended.
+  measured). Recommended. [Built](#the-sessions-values-kept-as-their-text-on-a-country-2026-12-20).
 - **B. A digest of each value**, the value read again from the store
   when needed: some 0.69 GB less, every read a query (a command's undo,
   a branch page) and the store open beside it.
@@ -5430,6 +5430,69 @@ Proposed, none built (how saves read values: asked first):
 
 With A and C, at rest some 0.7 GB less (4.7–4.9 GB to some 4.0–4.2 GB
 resident after the opening).
+
+### The session's values kept as their text, on a country (2026-12-20)
+
+A of the proposals above, built ([decision
+log](decisions.md#2026-12-20-built-the-sessions-values-kept-as-their-text)):
+each object's value is held as its compact JSON text (`ohl_session::Json`),
+read into a tree when a command, a merge or a page asks for it. A value of
+few parts holding long texts (a library file kept with the line: 1 420 of
+them, 134 MB of text) is held as its tree: as a tree it takes no more, and
+reading its text, which every working state does, would unescape it again.
+The rows of the project file are read on every core at the opening; a
+revision's blobs are kept as they are read (each is the text written for
+its tree, stored under its hash), only checked to be JSON.
+
+The same country, one route worked on, then another far away
+(`country_memory_benchmark`, two runs before, one after; load 4–9):
+
+| | Before | After |
+|---|---|---|
+| The session's stored values (allocator) | 707 MB | 258 MB |
+| At rest after the opening, resident | 4 856–4 942 MB | 4 467 MB |
+| The allocator then | 3 801–4 040 MB | 3 619 MB |
+| At rest after the far route, resident | 5 469–5 508 MB | 5 071 MB |
+| Physical footprint then | 4.7 GB | 4.1 GB |
+
+The session's whole-line reads on the same file (its own benchmark,
+`ohl-session`'s `country_session_benchmark`: opened, a branch made and
+switched to, a structure turned, both lines' edits committed, merged,
+opened again; one run each after the last change, load 2–5; before, three
+runs, the same to some 0.1 s but the first commit, 6.0–7.1 s):
+
+| Step | Before, s | After, s |
+|---|---|---|
+| Opened | 2.04–2.05 | 1.85 |
+| The working state | 0.018–0.020 | 0.019 |
+| The line written whole (export) | 0.050–0.051 | 0.051 |
+| A first commit | 6.0–7.1 | 5.03 |
+| A branch made | 0.38 | 0.39 |
+| Switched to the branch | 0.23 | 0.24 |
+| The edit committed | 1.43 | 1.43 |
+| Main's edit committed | 0.87–0.88 | 0.87 |
+| The merge planned | 11.0–11.2 | 10.09 |
+| Merged | 12.7–12.9 | 11.70 |
+| The status | 0.012 | 0.011 |
+| Opened again | 4.34–4.36 | 3.93 |
+| Most memory held (peak footprint) | 4.25–4.34 GB | 3.01 GB |
+
+No read slower: none needed a tree kept beside its text. The first
+build was slower in five steps (opened 2.7 s, a branch made 0.9 s, the
+merge 14.2 s, opened again 5.6 s): each value read again was written again
+to see it was the text written for its tree, and the library files read
+as text unescaped in every working state; the blobs kept as read, the
+rows read on every core and the library files kept as trees brought each
+back. In OHL-Design the opening's first picture 7.76 s instead of 8.00 s
+and Apply's frames the same (one run each, load 15–17).
+
+Tests: a project edited, committed on two branches, merged and saved
+holds in each row the text written for its tree; read again and saved,
+the same rows and blobs to the byte, the same values and line; a text
+written otherwise (spaces, keys in another order) is kept as its tree
+writes it, a text that is not JSON refused; 0.0 and −0.0 equal as trees
+and different to the bit, as before; the session's tests (merges,
+branches, histories, conflicts) unchanged.
 
 ## Turning a country's 3D view (2026-12-18)
 

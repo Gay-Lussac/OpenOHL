@@ -1588,7 +1588,7 @@ impl Session {
                     } => self
                         .objects
                         .get(&(*kind, id.clone()))
-                        .is_some_and(|o| o.ord != *w && *o.value == *value)
+                        .is_some_and(|o| o.ord != *w && o.value == *value)
                         .then(|| (*kind, id.clone())),
                     _ => None,
                 })
@@ -1598,7 +1598,7 @@ impl Session {
                     value.is_some_and(|v| {
                         self.objects
                             .get(&(*kind, id.clone()))
-                            .is_some_and(|o| *o.value == *v)
+                            .is_some_and(|o| o.value == *v)
                     })
                 };
                 if of_kind(*kind).is_none()
@@ -2034,9 +2034,9 @@ pub fn connection_conflicts(
     always: bool,
 ) {
     use crate::versions::Side;
-    let same = |a: Option<&std::sync::Arc<Value>>, b: Option<&std::sync::Arc<Value>>| match (a, b) {
+    let same = |a: Option<&crate::Json>, b: Option<&crate::Json>| match (a, b) {
         (None, None) => true,
-        (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b) || a == b,
+        (Some(a), Some(b)) => crate::Json::ptr_eq(a, b) || a == b,
         _ => false,
     };
     let side = |s: Side| match s {
@@ -2067,8 +2067,8 @@ pub fn connection_conflicts(
             continue;
         };
         let (Ok(before), Ok(after)) = (
-            serde_json::from_value::<Structure>((*b.1).clone()),
-            serde_json::from_value::<Structure>((*changed.1).clone()),
+            serde_json::from_value::<Structure>(b.1.value()),
+            serde_json::from_value::<Structure>(changed.1.value()),
         ) else {
             continue;
         };
@@ -2084,7 +2084,7 @@ pub fn connection_conflicts(
             {
                 continue;
             }
-            let Some(u) = user_in(m.0, &m.1, &v.1, &key.1) else {
+            let Some(u) = user_in(m.0, &m.1, &v.1.value(), &key.1) else {
                 continue;
             };
             if let Some(why) = breaks(&before, &after, &u) {
@@ -2121,9 +2121,9 @@ pub fn connection_conflicts(
                 names.join(", "),
                 on_it[0].1
             ),
-            base: Some((*b.1).clone()),
-            ours: ours.objects.get(&key).map(|x| (*x.1).clone()),
-            theirs: theirs.objects.get(&key).map(|x| (*x.1).clone()),
+            base: Some(b.1.value()),
+            ours: ours.objects.get(&key).map(|x| x.1.value()),
+            theirs: theirs.objects.get(&key).map(|x| x.1.value()),
             chosen,
             keep_both: None,
         });

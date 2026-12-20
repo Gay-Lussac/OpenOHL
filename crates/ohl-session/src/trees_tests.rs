@@ -90,7 +90,7 @@ fn objects(state: &State) -> Vec<((Kind, String), i64, Value)> {
     state
         .objects
         .iter()
-        .map(|(k, (o, v))| (k.clone(), *o, (**v).clone()))
+        .map(|(k, (o, v))| (k.clone(), *o, v.value()))
         .collect()
 }
 
@@ -455,8 +455,8 @@ fn a_branchs_base_is_read_along_what_differs() {
         for (k, o) in &whole {
             let a = &along[k];
             assert_eq!(
-                (a.ord, a.version, &*a.value),
-                (o.ord, o.version, &*o.value),
+                (a.ord, a.version, &a.value),
+                (o.ord, o.version, &o.value),
                 "{k:?}"
             );
         }
@@ -470,7 +470,7 @@ fn a_branchs_base_is_read_along_what_differs() {
                 (
                     n.to_string(),
                     o.iter()
-                        .map(|(k, o)| (k.clone(), o.ord, (*o.value).clone()))
+                        .map(|(k, o)| (k.clone(), o.ord, o.value.value()))
                         .collect(),
                 )
             })

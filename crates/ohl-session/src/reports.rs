@@ -252,7 +252,7 @@ impl Session {
                 // A library file by its text (`library:kind/name`, as
                 // fingerprints were before libraries were objects).
                 let text = match k {
-                    Kind::Library => crate::library_entry(&o.value)
+                    Kind::Library => crate::library_entry_of(&o.value)
                         .map_or_else(|| o.value.to_string(), |(_, _, t)| t),
                     _ => o.value.to_string(),
                 };
@@ -272,7 +272,7 @@ impl Session {
         self.objects
             .iter()
             .filter(|((k, _), _)| *k == Kind::Report)
-            .filter_map(|(_, o)| serde_json::from_value((*o.value).clone()).ok())
+            .filter_map(|(_, o)| o.value.parse().ok())
             .collect()
     }
 
@@ -294,7 +294,7 @@ impl Session {
     pub fn report(&self, id: &str) -> Option<CheckReport> {
         self.objects
             .get(&(Kind::Report, id.to_owned()))
-            .and_then(|o| serde_json::from_value((*o.value).clone()).ok())
+            .and_then(|o| o.value.parse().ok())
     }
 
     /// The time now, UTC (`YYYY-MM-DDTHH:MM:SSZ`).

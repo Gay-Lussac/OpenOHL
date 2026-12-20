@@ -38,7 +38,6 @@
 //! branch-summary`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -48,7 +47,7 @@ use crate::route_branches::{
 };
 use crate::route_histories::MODEL;
 use crate::trees::{H, Side as TreeSide, sha};
-use crate::versions::{MAIN, State, canonical};
+use crate::versions::{MAIN, State};
 use crate::{Kind, Session, SessionError};
 
 type Key = (Kind, String);
@@ -390,7 +389,7 @@ fn value_hash(s: &Session, name: &str, key: &Key, o: &crate::Object) -> H {
     s.trees_lock()
         .get(name)
         .and_then(|t| t.hash_of(key, &o.value))
-        .unwrap_or_else(|| sha(&canonical(&o.value)))
+        .unwrap_or_else(|| sha(&o.value.text()))
 }
 
 /// Every text in JSON `v` (the ids it may name).
@@ -958,7 +957,7 @@ impl Session {
                 if *k != Kind::Library {
                     break;
                 }
-                if let Some((kind, file, text)) = crate::library_entry(&o.value) {
+                if let Some((kind, file, text)) = crate::library_entry_of(&o.value) {
                     now.insert((kind, file), sha(&text));
                 }
             }
@@ -991,16 +990,16 @@ impl Session {
             }
             if let Some(o) = objects.get(k) {
                 let mut t = BTreeSet::new();
-                texts(&o.value, &mut t);
+                texts(&o.value.value(), &mut t);
                 out.named.insert(k.clone(), t);
                 if h == How::Added
                     && k.0 == Kind::Structure
-                    && let Some(p) = position(&o.value)
+                    && let Some(p) = position(&o.value.value())
                 {
                     out.added.insert(k.1.clone(), p);
                 }
                 if h == How::Added
-                    && let Some(p) = place(&o.value)
+                    && let Some(p) = place(&o.value.value())
                 {
                     out.places.insert(k.clone(), p);
                 }
@@ -1234,7 +1233,7 @@ impl Session {
             let added: Vec<(&Key, (f64, f64))> = hows
                 .iter()
                 .filter(|(k, h)| k.0 == Kind::Structure && **h == How::Added)
-                .filter_map(|(k, _)| Some((*k, position(&objects.get(*k)?.value)?)))
+                .filter_map(|(k, _)| Some((*k, position(&objects.get(*k)?.value.value())?)))
                 .collect();
             let mut by_cell: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
             for (i, (_, q)) in added.iter().enumerate() {
@@ -1274,7 +1273,7 @@ impl Session {
                     .filter(|k| {
                         objects
                             .get(**k)
-                            .is_some_and(|o| section_names(&o.value, new))
+                            .is_some_and(|o| section_names(&o.value.value(), new))
                     })
                     .map(|k| k.1.clone())
                     .collect();
@@ -1363,10 +1362,7 @@ impl Session {
             }
         }
         for k in keys.keys().filter(|k| k.0 == Kind::StructureGroup) {
-            if let Some(list) = objects
-                .get(k)
-                .and_then(|o| o.value.get("structures"))
-                .and_then(Value::as_array)
+            if let Some(Value::Array(list)) = objects.get(k).and_then(|o| o.value.get("structures"))
             {
                 structures.extend(list.iter().filter_map(Value::as_str).map(str::to_owned));
             }
@@ -1422,12 +1418,12 @@ impl Session {
             let Some(o) = objects.get(k) else { continue };
             match k.0 {
                 Kind::Section => {
-                    if let Some(c) = o.value.get("cable").and_then(Value::as_str) {
+                    if let Some(c) = o.value.get_str("cable") {
                         used.insert(format!("wire {c}"));
                     }
                 }
                 Kind::Structure => {
-                    if let Some(t) = o.value.get("structure_type").and_then(Value::as_str) {
+                    if let Some(t) = o.value.get_str("structure_type") {
                         used.insert(format!("structure type {t}"));
                     }
                 }
@@ -1458,10 +1454,8 @@ impl Session {
         for k in keys.keys().filter(|k| k.0 == Kind::Circuit) {
             let n = objects
                 .get(k)
-                .and_then(|o| o.value.get("name"))
-                .and_then(Value::as_str)
-                .unwrap_or(&k.1)
-                .to_owned();
+                .and_then(|o| o.value.get_str("name"))
+                .unwrap_or_else(|| k.1.clone());
             circuits.entry(n).or_default();
         }
         for s in &line.sections {
@@ -1540,7 +1534,7 @@ impl Session {
         Ok(self
             .stored_values(entries.into_iter())?
             .into_iter()
-            .map(|(k, (_, v))| (k, (*v).clone()))
+            .map(|(k, (_, v))| (k, v.value()))
             .collect())
     }
 
@@ -1583,7 +1577,7 @@ impl Session {
             match values.get(k) {
                 Some(v) => {
                     let ord = entries.get(k).map_or(0, |e| e.0);
-                    before.objects.insert(k.clone(), (ord, Arc::new(v.clone())));
+                    before.objects.insert(k.clone(), (ord, crate::Json::of(v)));
                 }
                 None => {
                     before.objects.remove(k);
@@ -1642,9 +1636,7 @@ impl Session {
                     .line_objects_named(line)?
                     .iter()
                     .filter(|((k, _), _)| *k == Kind::Report)
-                    .filter_map(|((_, id), o)| {
-                        Some((id.clone(), serde_json::from_value((*o.value).clone()).ok()?))
-                    })
+                    .filter_map(|((_, id), o)| Some((id.clone(), o.value.parse().ok()?)))
                     .collect())
             };
         let on_main = reports(MAIN)?;
@@ -1669,7 +1661,7 @@ impl Session {
                     let tag = format!("{}:{}", k.0.as_str(), k.1);
                     let now = objects.get(k).map(|o| {
                         let text = match k.0 {
-                            Kind::Library => crate::library_entry(&o.value)
+                            Kind::Library => crate::library_entry_of(&o.value)
                                 .map_or_else(|| o.value.to_string(), |(_, _, t)| t),
                             _ => o.value.to_string(),
                         };

@@ -807,7 +807,7 @@ pub(crate) fn uses_cache(s: &Session) -> UsesCache {
     let mut out = UsesCache::new();
     for (k, id) in keys {
         if let Some(v) = s.object_value(k, &id) {
-            let u = ohl_session::country::uses_of(k, &v);
+            let u = ohl_session::country::uses_of(k, &v.value());
             if !u.is_empty() {
                 out.insert((k, id), u);
             }
@@ -830,7 +830,7 @@ pub(crate) fn uses_changed(
         }
         let now = s
             .object_value(key.0, &key.1)
-            .map(|v| ohl_session::country::uses_of(key.0, &v))
+            .map(|v| ohl_session::country::uses_of(key.0, &v.value()))
             .unwrap_or_default();
         let was = cache.get(key).cloned().unwrap_or_default();
         if now != was {
@@ -1539,9 +1539,7 @@ fn check_library_objects(
                 let Some((k, name)) = id.split_once('/') else {
                     continue;
                 };
-                let text = value
-                    .as_ref()
-                    .and_then(|v| v.get("text").and_then(|t| t.as_str()).map(str::to_owned));
+                let text = value.as_ref().and_then(|v| v.get_str("text"));
                 lib.state
                     .check_file(user, line, lib.branch, k, name, text.as_deref())?;
             }
@@ -1549,7 +1547,7 @@ fn check_library_objects(
                 let Some(v) = value else {
                     continue;
                 };
-                let uses = ohl_session::country::uses_of(*kind, &v);
+                let uses = ohl_session::country::uses_of(*kind, &v.value());
                 for (k, entry) in uses {
                     if !lib.state.withdrawn.contains(&(k.to_owned(), entry.clone())) {
                         continue;

@@ -315,6 +315,11 @@ pub struct StructureStation {
     pub position: [f64; 2],
 }
 
+/// [`object_hash`] of a value kept: of its text (the same text).
+pub fn object_hash_of(value: &crate::Json) -> u64 {
+    ohl_core::text::fnv1a(value.text().as_bytes())
+}
+
 /// A hash of an object's JSON (64-bit FNV-1a of its text as serde writes
 /// it): what a replica joining again says it holds.
 pub fn object_hash(value: &Value) -> u64 {
@@ -1031,7 +1036,7 @@ impl Session {
             kind: key.0,
             id: key.1.clone(),
             ord: o.ord,
-            value: (*o.value).clone(),
+            value: o.value.value(),
         })
     }
 
@@ -1266,7 +1271,7 @@ impl Session {
             .filter_map(|k| {
                 self.objects
                     .get(k)
-                    .map(|o| (k.clone(), object_hash(&o.value)))
+                    .map(|o| (k.clone(), object_hash_of(&o.value)))
             })
             .collect()
     }
@@ -1277,7 +1282,7 @@ impl Session {
         self.objects
             .iter()
             .filter(|((k, _), _)| kept_whole(*k) || of_kind(*k).is_some())
-            .map(|(k, o)| (k.clone(), object_hash(&o.value)))
+            .map(|(k, o)| (k.clone(), object_hash_of(&o.value)))
             .collect()
     }
 
@@ -1295,7 +1300,7 @@ impl Session {
             if self
                 .objects
                 .get(&key)
-                .is_some_and(|o| *o.value == r.value && o.ord == r.ord)
+                .is_some_and(|o| o.value == r.value && o.ord == r.ord)
             {
                 continue;
             }

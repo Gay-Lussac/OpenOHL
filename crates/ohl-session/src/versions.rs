@@ -75,7 +75,7 @@ pub struct State {
     /// The line's objects by kind and id: place among their kind, JSON
     /// (shared with the session's and other states' — a state is made
     /// and merged without copying the objects' data).
-    pub objects: BTreeMap<(Kind, String), (i64, Arc<Value>)>,
+    pub objects: BTreeMap<(Kind, String), (i64, crate::Json)>,
     /// Library files by kind and name: their text.
     pub libraries: BTreeMap<(String, String), String>,
 }
@@ -88,13 +88,13 @@ impl State {
             objects: objects
                 .iter()
                 .filter(|((k, _), _)| *k != Kind::Library)
-                .map(|(k, o)| (k.clone(), (o.ord, Arc::clone(&o.value))))
+                .map(|(k, o)| (k.clone(), (o.ord, o.value.clone())))
                 .collect(),
             libraries: BTreeMap::new(),
         };
         for ((k, _), o) in objects {
             if *k == Kind::Library
-                && let Some((kind, name, text)) = crate::library_entry(&o.value)
+                && let Some((kind, name, text)) = crate::library_entry_of(&o.value)
             {
                 state.libraries.insert((kind, name), text);
             }
@@ -113,7 +113,7 @@ impl State {
                     Object {
                         ord: *ord,
                         version: 1,
-                        value: Arc::clone(value),
+                        value: value.clone(),
                     },
                 )
             })
@@ -583,7 +583,7 @@ pub(crate) fn tree_of(state: &State) -> (Tree, BTreeMap<String, String>) {
     let mut blobs = BTreeMap::new();
     let mut tree = Tree::default();
     for ((kind, id), (ord, value)) in &state.objects {
-        let text = canonical(value);
+        let text = value.text().into_owned();
         let h = hash(&text);
         tree.objects.push((*kind, id.clone(), *ord, h.clone()));
         blobs.insert(h, text);
@@ -764,7 +764,7 @@ pub fn diff(a: &State, b: &State) -> Diff {
             (Some((oa, va)), Some((ob, vb))) if oa != ob || va != vb => {
                 let mut fields = Vec::new();
                 if va != vb {
-                    let (fa, fb) = (flatten(va), flatten(vb));
+                    let (fa, fb) = (flatten(&va.value()), flatten(&vb.value()));
                     let paths: BTreeSet<&Vec<String>> = fa.keys().chain(fb.keys()).collect();
                     for p in paths {
                         let (x, y) = (fa.get(p), fb.get(p));
@@ -831,7 +831,7 @@ pub fn merge_states(
 /// Objects of the other side as a merge takes them instead of the state's
 /// own: replaced or added (`Some`), or gone (`None`) — the few a
 /// [`keep_both`] renames, laid over the state (which is not copied).
-pub type Patch = BTreeMap<(Kind, String), Option<(i64, Arc<Value>)>>;
+pub type Patch = BTreeMap<(Kind, String), Option<(i64, crate::Json)>>;
 
 /// The kinds two sides can both keep under one id ([`Side::Both`]): those
 /// the rename command renames, what refers to them following.
@@ -916,9 +916,12 @@ pub fn keep_both(
         let (ord, value) = &theirs.objects[key];
         let mut out = Vec::new();
         crate::rename_references(line, kind, id, &new_id, &mut out)?;
-        let mut renamed = (**value).clone();
+        let mut renamed = value.value();
         renamed["id"] = Value::String(new_id.clone());
-        patch.insert((kind, new_id.clone()), Some((*ord, Arc::new(renamed))));
+        patch.insert(
+            (kind, new_id.clone()),
+            Some((*ord, crate::Json::of(&renamed))),
+        );
         patch.insert(key.clone(), None);
         for c in out {
             match c {
@@ -935,7 +938,7 @@ pub fn keep_both(
                             None => theirs.objects.get(&k).map(|o| o.0),
                         })
                         .unwrap_or(0);
-                    patch.insert(k, Some((place, Arc::new(value))));
+                    patch.insert(k, Some((place, crate::Json::of(&value))));
                 }
                 Command::Delete { kind, id, .. } => {
                     patch.insert((kind, id), None);
@@ -952,8 +955,8 @@ pub fn keep_both(
             key: object_key(kind, id),
             what: format!("{} {id}", kind.as_str()),
             base: None,
-            ours: ours.objects.get(key).map(|o| (*o.1).clone()),
-            theirs: Some((**value).clone()),
+            ours: ours.objects.get(key).map(|o| o.1.value()),
+            theirs: Some(value.value()),
             chosen: Some(Side::Both),
             keep_both: Some(new_id),
         });
@@ -1002,9 +1005,9 @@ pub fn merge_states_with(
         // (at the renamed object's place), the old id gone.
         let onto = |to: &String, changed: Option<&Placed>, renamed: Option<&Placed>| {
             let (changed, renamed) = (changed?, renamed?);
-            let mut value = (*changed.1).clone();
+            let mut value = changed.1.value();
             value["id"] = Value::String(to.clone());
-            Some(((key.0, to.clone()), (renamed.0, Arc::new(value))))
+            Some(((key.0, to.clone()), (renamed.0, crate::Json::of(&value))))
         };
         if let Some(to) = renamed_ours.get(key)
             && let Some(b) = base.objects.get(key)
@@ -1043,12 +1046,20 @@ pub fn merge_states_with(
             o.or(t)
                 .map(|_| (ord(o, t), ov.cloned().expect("same, present")))
         } else if same(bv, ov) {
-            t.map(|t| (ord(o, Some(t)), Arc::clone(&t.1)))
+            t.map(|t| (ord(o, Some(t)), t.1.clone()))
         } else if same(bv, tv) {
-            o.map(|o| (ord(Some(o), t), Arc::clone(&o.1)))
+            o.map(|o| (ord(Some(o), t), o.1.clone()))
         } else if let (Some(bv), Some(ov), Some(tv)) = (bv, ov, tv) {
-            match merge_fields(&okey, &what, bv, ov, tv, choices, &mut conflicts) {
-                Some(v) => Some((ord(o, t), Arc::new(v))),
+            match merge_fields(
+                &okey,
+                &what,
+                &bv.value(),
+                &ov.value(),
+                &tv.value(),
+                choices,
+                &mut conflicts,
+            ) {
+                Some(v) => Some((ord(o, t), crate::Json::of(&v))),
                 None => whole_conflict(&okey, &what, b, o, t, choices, &mut conflicts),
             }
         } else {
@@ -1100,7 +1111,7 @@ pub fn merge_states_with(
             .filter(|(m, v)| {
                 of(keeper, m).is_some_and(|x| same(Some(&x.1), Some(&v.1)))
                     && !same(base.objects.get(*m).map(|x| &x.1), Some(&v.1))
-                    && refers(&v.1, k.0, &k.1)
+                    && refers(&v.1.value(), k.0, &k.1)
             })
             .map(|(m, _)| m.clone())
             .collect();
@@ -1121,9 +1132,9 @@ pub fn merge_states_with(
                 k.1,
                 names.join(", ")
             ),
-            base: Some((*b.1).clone()),
-            ours: (deleter != Side::Ours).then(|| (*b.1).clone()),
-            theirs: (deleter != Side::Theirs).then(|| (*b.1).clone()),
+            base: Some(b.1.value()),
+            ours: (deleter != Side::Ours).then(|| b.1.value()),
+            theirs: (deleter != Side::Theirs).then(|| b.1.value()),
             chosen,
             keep_both: None,
         });
@@ -1249,10 +1260,9 @@ fn renames<'a>(
         _ => false,
     };
     for (k, v) in all.filter(|(k, _)| !base.objects.contains_key(*k)) {
-        if let Some((old, _)) = gone
-            .iter()
-            .find(|(old, b)| old.0 == k.0 && !out.contains_key(*old) && alike(&b.1, &v.1))
-        {
+        if let Some((old, _)) = gone.iter().find(|(old, b)| {
+            old.0 == k.0 && !out.contains_key(*old) && alike(&b.1.value(), &v.1.value())
+        }) {
             out.insert((*old).clone(), k.1.clone());
         }
     }
@@ -1294,7 +1304,10 @@ pub(crate) fn settle_merged(
             .objects
             .iter()
             .filter(|((k, _), _)| *k == Kind::Annotation)
-            .map(|((_, id), (_, v))| (id, &**v)),
+            .map(|((_, id), (_, v))| (id, v.value()))
+            .collect::<Vec<_>>()
+            .iter()
+            .map(|(id, v)| (*id, v)),
         &line,
     );
     for id in orphaned {
@@ -1333,15 +1346,14 @@ pub(crate) fn settle_local(
         .take_while(|((k, _), _)| *k == Kind::Annotation)
         .filter(|((k, id), (_, v))| {
             keys.contains(&(*k, id.clone()))
-                || serde_json::from_value::<crate::annotations::Annotation>((**v).clone())
-                    .is_ok_and(|a| {
-                        a.anchors.iter().any(|x| {
-                            x.object()
-                                .is_some_and(|(k, i)| keys.contains(&(k, i.to_owned())))
-                        })
+                || v.parse::<crate::annotations::Annotation>().is_ok_and(|a| {
+                    a.anchors.iter().any(|x| {
+                        x.object()
+                            .is_some_and(|(k, i)| keys.contains(&(k, i.to_owned())))
                     })
+                })
         })
-        .map(|((_, id), (_, v))| (id.clone(), (**v).clone()))
+        .map(|((_, id), (_, v))| (id.clone(), v.value()))
         .collect();
     if touched.is_empty() {
         return None;
@@ -1360,15 +1372,15 @@ pub(crate) fn settle_local(
 }
 
 /// An object of a state: its place among its kind and its JSON (shared).
-pub(crate) type Placed = (i64, Arc<Value>);
+pub(crate) type Placed = (i64, crate::Json);
 
 /// Whether two objects' values are the same: one and the same (shared
 /// between the states — most objects of two lines of one project: no
 /// comparison of their data), or equal.
-fn same(a: Option<&Arc<Value>>, b: Option<&Arc<Value>>) -> bool {
+fn same(a: Option<&crate::Json>, b: Option<&crate::Json>) -> bool {
     match (a, b) {
         (None, None) => true,
-        (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
+        (Some(a), Some(b)) => crate::Json::ptr_eq(a, b) || a == b,
         _ => false,
     }
 }
@@ -1386,9 +1398,9 @@ fn whole_conflict(
     conflicts.push(Conflict {
         key: okey.to_owned(),
         what: what.to_owned(),
-        base: b.map(|x| (*x.1).clone()),
-        ours: o.map(|x| (*x.1).clone()),
-        theirs: t.map(|x| (*x.1).clone()),
+        base: b.map(|x| x.1.value()),
+        ours: o.map(|x| x.1.value()),
+        theirs: t.map(|x| x.1.value()),
         chosen,
         keep_both: None,
     });
@@ -1686,11 +1698,11 @@ impl Session {
     }
 
     /// The JSON of object `kind`/`id` of project line `line` as it is now.
-    pub fn line_object_value(&self, line: &str, kind: Kind, id: &str) -> Option<Arc<Value>> {
+    pub fn line_object_value(&self, line: &str, kind: Kind, id: &str) -> Option<crate::Json> {
         self.line_objects_named(line)
             .ok()?
             .get(&(kind, id.to_owned()))
-            .map(|o| Arc::clone(&o.value))
+            .map(|o| o.value.clone())
     }
 
     /// The differences between revisions `a` and `b` (branches, tags or
@@ -1729,9 +1741,7 @@ impl Session {
                     let objects = self.line_objects_named(name)?;
                     entries
                         .filter_map(|(key, _)| {
-                            objects
-                                .get(&key)
-                                .map(|o| (key, (o.ord, Arc::clone(&o.value))))
+                            objects.get(&key).map(|o| (key, (o.ord, o.value.clone())))
                         })
                         .collect()
                 }
@@ -1745,7 +1755,7 @@ impl Session {
                     Some(name) => self
                         .line_objects_named(name)?
                         .get(&(Kind::Library, crate::library_id(&key.0, &key.1)))
-                        .and_then(|o| crate::library_entry(&o.value))
+                        .and_then(|o| crate::library_entry_of(&o.value))
                         .map(|(_, _, t)| t)
                         .ok_or_else(|| store("a library file went while read"))?,
                     None => self.read_blob(&crate::trees::hex(h))?,
@@ -1883,7 +1893,7 @@ impl Session {
         for ((kind, _), o) in &self.objects {
             if *kind != Kind::Library {
                 objects += 1;
-            } else if let Some((kind, name, _)) = crate::library_entry(&o.value) {
+            } else if let Some((kind, name, _)) = crate::library_entry_of(&o.value) {
                 libraries.insert((kind, name));
             }
         }
@@ -2006,7 +2016,8 @@ impl Session {
             }
             if let Some((ord, h)) = ia.get(key) {
                 let value: Value = serde_json::from_str(&self.read_blob(h)?).map_err(store)?;
-                a.objects.insert(key.clone(), (*ord, Arc::new(value)));
+                a.objects
+                    .insert(key.clone(), (*ord, crate::Json::of(&value)));
             }
             if let Some(x) = state.objects.get(key) {
                 b.objects.insert(key.clone(), x.clone());
@@ -2259,12 +2270,12 @@ impl Session {
                 None => true,
             };
             if new && let Some(o) = objects.get(&(*kind, id.clone())) {
-                out.push((h.clone(), canonical(&o.value)));
+                out.push((h.clone(), o.value.text().into_owned()));
             }
         }
         for (key, o) in objects {
             if key.0 == Kind::Library
-                && let Some((_, _, text)) = crate::library_entry(&o.value)
+                && let Some((_, _, text)) = crate::library_entry_of(&o.value)
             {
                 out.push((hash(&text), text));
             }
@@ -2508,7 +2519,10 @@ impl Session {
         for (k, ((kind, name), text)) in target.libraries.iter().enumerate() {
             wanted.insert(
                 (Kind::Library, crate::library_id(kind, name)),
-                (k as i64, Arc::new(crate::library_value(kind, name, text))),
+                (
+                    k as i64,
+                    crate::Json::from(crate::library_value(kind, name, text)),
+                ),
             );
         }
         let target_objects = &wanted;
@@ -2519,7 +2533,7 @@ impl Session {
                 _ => prims.push(Command::Put {
                     kind: key.0,
                     id: key.1.clone(),
-                    value: (**value).clone(),
+                    value: value.value(),
                     ord: Some(*ord),
                 }),
             }
@@ -2585,7 +2599,7 @@ impl Session {
                 (_, Some((ord, value))) => prims.push(Command::Put {
                     kind: key.0,
                     id: key.1.clone(),
-                    value: (**value).clone(),
+                    value: value.value(),
                     ord: Some(*ord),
                 }),
                 (Some(_), None) => prims.push(Command::Delete {

@@ -904,7 +904,7 @@ fn places_notes_and_counts_through_a_merge() {
     // The other line: T2 moved to the end of the structures (its value as
     // it is), and a note on T7.
     s.checkout("ana", "alt").unwrap();
-    let value = (*s.working_state().unwrap().objects[&key].1).clone();
+    let value = s.working_state().unwrap().objects[&key].1.value();
     s.apply(
         "ana",
         Command::Put {
@@ -1317,7 +1317,7 @@ fn flat_trees_through_the_index_are_the_states() {
         let main = s.line_objects_named(MAIN).unwrap();
         let other = s.line_objects_named("phase 1").unwrap();
         let key = (Kind::Structure, "T4".to_owned());
-        assert!(Arc::ptr_eq(&main[&key].value, &other[&key].value));
+        assert!(crate::Json::ptr_eq(&main[&key].value, &other[&key].value));
         assert!(s.trees_lock().contains_key("phase 1"));
     }
     assert!(!s.has_uncommitted("phase 1").unwrap());

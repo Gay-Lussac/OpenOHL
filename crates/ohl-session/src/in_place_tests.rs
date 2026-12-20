@@ -327,9 +327,10 @@ pub(crate) fn command(s: &Session, rng: &mut Rng) -> Command {
         }
         12 => match s.objects.keys().find(|(k, _)| *k == Kind::Spacer) {
             Some((_, id)) => {
-                let mut sp: ohl_line::Spacer =
-                    serde_json::from_value((*s.objects[&(Kind::Spacer, id.clone())].value).clone())
-                        .unwrap();
+                let mut sp: ohl_line::Spacer = s.objects[&(Kind::Spacer, id.clone())]
+                    .value
+                    .parse()
+                    .unwrap();
                 match rng.below(3) {
                     0 => sp.weight = -1.0,
                     1 => sp.weight = 5.0,
