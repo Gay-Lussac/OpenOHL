@@ -460,7 +460,7 @@ fn a_case_not_solved_yet_is_solved_for_the_run() {
         let r = harness.state_mut().ready().unwrap();
         let k = r.electric_field.case;
         let case = r.model.cases[k].case.clone();
-        r.model.cases[k] = crate::model::Solved::pending(case.clone());
+        r.model.cases[k] = crate::model::Solved::pending(case.clone()).into();
         r.electric_field.start(&r.model, &ctx);
         let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
         r.magnetic_field.set_current(&circuits[0].label(), 800.0);

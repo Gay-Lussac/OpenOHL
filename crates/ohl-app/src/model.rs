@@ -739,13 +739,13 @@ pub struct OtherLine {
     /// Its name.
     pub name: String,
     /// The line (structure types resolved).
-    pub line: Line,
+    pub line: crate::off_thread::Shared<Line>,
     /// Solved in each weather case of the model (same order): each case
     /// when first wanted, in the background, from the line worked on's
     /// solution with only the sections that differ solved again
     /// ([`Model::want_others`]); pending until then. Each case as it is
     /// given, as the line worked on's.
-    pub cases: Vec<Solved>,
+    pub cases: Vec<crate::off_thread::Shared<Solved>>,
     /// What differs from the line worked on (as it was when last
     /// compared, [`OtherLine::differs_for`]).
     pub differs: Differences,
@@ -862,9 +862,9 @@ pub struct Model {
     /// Where it came from.
     pub sources: Sources,
     /// The line (structure types resolved).
-    pub line: Line,
+    pub line: crate::off_thread::Shared<Line>,
     /// Weather cases, solved.
-    pub cases: Vec<Solved>,
+    pub cases: Vec<crate::off_thread::Shared<Solved>>,
     /// Ground surface (shared with clearance checks).
     pub ground: Option<std::sync::Arc<Terrain>>,
     /// Where the ground comes from, in words (empty: built at opening).
@@ -911,7 +911,7 @@ pub struct Model {
     /// Working on › Hide the other routes; this user's).
     pub hide_other_routes: bool,
     /// LiDAR points shown (thinned to the budget).
-    pub points: Vec<LidarPoint>,
+    pub points: crate::off_thread::Shared<Vec<LidarPoint>>,
     /// Origin of the points (and of the views), project coordinates.
     pub origin: [f64; 3],
     /// Class scheme of the points.
@@ -946,7 +946,7 @@ pub struct Model {
     routes_cache: std::sync::Mutex<Option<(u64, std::sync::Arc<RoutesOf>)>>,
     /// What else the views and windows ask every frame, each kept by
     /// what it is made from ([`ModelKept`]).
-    pub kept: ModelKept,
+    pub kept: std::sync::Arc<ModelKept>,
     /// The project to edit, or why the model is read-only.
     pub editing: Result<Editing, String>,
     /// The project's session when it is read-only for this user (a
@@ -2287,7 +2287,7 @@ impl Model {
         line: &ohl_line::Line,
         coloring: crate::wire_style::Coloring,
     ) -> std::sync::Arc<crate::wire_style::Styles> {
-        if !std::ptr::eq(line, &self.line) || crate::kept::searched() {
+        if !std::ptr::eq(line, &*self.line) || crate::kept::searched() {
             return std::sync::Arc::new(crate::wire_style::Styles::new(line, coloring));
         }
         self.kept
@@ -2458,7 +2458,7 @@ impl Model {
     /// the ids of all its sections again): the same answers as fresh
     /// lookups, the line's version being stepped at every change of it.
     pub(crate) fn line_indexed<R>(&self, f: impl FnOnce() -> R) -> R {
-        let at = std::ptr::from_ref(&self.line) as usize;
+        let at = std::ptr::from_ref::<Line>(&self.line) as usize;
         let kept = self.kept.lookups.get((self.line_version, at), || {
             ohl_line::lookups::KeptLookups::new(&self.line, self.line_version)
         });
@@ -2602,6 +2602,115 @@ impl Model {
         let drawn = self.not_calculated();
         let points = drawn.get(section)?.spans.get(span)?;
         (points.len() > 1).then(|| points.clone())
+    }
+
+    /// A copy of the model for a piece of the display made off the
+    /// window's thread ([`crate::off_thread`]): the line, the weather
+    /// cases' solutions, the points and what the model keeps shared with
+    /// it (no copy of them; a change of the model's afterwards leaves the
+    /// copy's as they were), the rest the display reads copied (small).
+    /// What the display does not read is left empty: the session and
+    /// editing, the solves under way, the project lines shown, the log,
+    /// the other surfaces, the plugins' columns and checks; the structure
+    /// types only with the volumes on the strings shown (the one drawing
+    /// that reads them).
+    ///
+    /// Expected cost: well under a millisecond (no copy of the line or
+    /// of a solution).
+    pub fn shared_copy(&self) -> Model {
+        let _s = crate::perf::span("model copied for a piece");
+        Model {
+            sources: self.sources.clone(),
+            line: self.line.clone(),
+            cases: self.cases.clone(),
+            ground: self.ground.clone(),
+            ground_source: self.ground_source.clone(),
+            surface_settings: self.surface_settings.clone(),
+            other_surfaces: Vec::new(),
+            check_surface: self.check_surface.clone(),
+            scan_times: self.scan_times.clone(),
+            check_ground: self.check_ground.clone(),
+            cloud: self.cloud.clone(),
+            backgrounds: self.backgrounds.clone(),
+            hidden_backgrounds: self.hidden_backgrounds.clone(),
+            profile_ratio: self.profile_ratio,
+            vegetation_colors: self.vegetation_colors,
+            ground_lines: self.ground_lines.clone(),
+            drawings_setting_changed: self.drawings_setting_changed,
+            work_routes: self.work_routes.clone(),
+            hide_other_routes: self.hide_other_routes,
+            points: self.points.clone(),
+            origin: self.origin,
+            scheme: self.scheme.clone(),
+            survey: self.survey.clone(),
+            log: Vec::new(),
+            library: self.library.clone(),
+            types: if self.section_display.string_volumes {
+                self.types.clone()
+            } else {
+                None
+            },
+            bodies: self.bodies.clone(),
+            reference_drawn: self.reference_drawn.clone(),
+            resolve_cache: Default::default(),
+            routes_cache: std::sync::Mutex::new(
+                self.routes_cache
+                    .lock()
+                    .map(|r| r.clone())
+                    .unwrap_or_default(),
+            ),
+            kept: self.kept.clone(),
+            editing: Err("a copy of the model for the display".into()),
+            viewer_session: None,
+            remote: None,
+            solving: Vec::new(),
+            line_version: self.line_version,
+            project_version: self.project_version,
+            shown_cases: self.shown_cases.clone(),
+            own: self.own.shared_copy(),
+            selection_case: self.selection_case,
+            result_case: self
+                .result_case
+                .as_ref()
+                .map(crate::result_case::ResultCase::shared_copy),
+            selected_also: Vec::new(),
+            recently_wanted: Default::default(),
+            edited_at: self.edited_at,
+            catch_up_armed: None,
+            catch_up_after: self.catch_up_after,
+            previewing: self.previewing,
+            in_step: None,
+            whole_wanted: Default::default(),
+            routes_chosen_for_you: None,
+            every_route: self.every_route,
+            ticks_edit: self.ticks_edit,
+            branch_ticks: Default::default(),
+            route_asked: None,
+            whole_line_edits: self.whole_line_edits,
+            last_edit: Default::default(),
+            usage_marks: self.usage_marks.clone(),
+            usage_out_of_date: self.usage_out_of_date,
+            other_lines: Vec::new(),
+            other_lines_whole: self.other_lines_whole,
+            lines_changed: self.lines_changed.clone(),
+            hidden_classes: self.hidden_classes.clone(),
+            class_counts: self.class_counts.clone(),
+            withheld_counts: self.withheld_counts.clone(),
+            point_entries: Default::default(),
+            points_changed: None,
+            ground_from_lidar: self.ground_from_lidar,
+            ground_wait: self.ground_wait.clone(),
+            ground_tiles: self.ground_tiles.clone(),
+            revisions: self.revisions.copy(),
+            points_percent: self.points_percent,
+            library_dir: self.library_dir.clone(),
+            section_display: self.section_display.clone(),
+            cases_shown: self.cases_shown,
+            plugin_columns: Vec::new(),
+            check_plugins: Vec::new(),
+            checks: Vec::new(),
+            check_problems: Vec::new(),
+        }
     }
 
     /// What the routes worked on hold; none: all the line is worked on.
@@ -3220,7 +3329,7 @@ impl Model {
             for (k, rx) in std::mem::take(&mut o.solving) {
                 match rx.try_recv() {
                     Ok(s) if k < o.cases.len() => {
-                        o.cases[k] = s.main;
+                        o.cases[k] = s.main.into();
                         o.serial = next_serial();
                         any = true;
                     }
@@ -3251,7 +3360,7 @@ impl Model {
                     }
                     done.push(s.case.name.clone());
                     s.inherit(&self.cases[k]);
-                    self.cases[k] = s;
+                    self.cases[k] = s.into();
                 }
                 Ok(_) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
                 Err(std::sync::mpsc::TryRecvError::Empty) => keep.push(run),
@@ -3272,7 +3381,7 @@ impl Model {
             let mut s = Solved::on_part(&self.line, &self.library, c.case.clone(), None, c.start());
             s.inherit(c);
             self.solving.retain(|run| run.case != k);
-            self.cases[k] = s;
+            self.cases[k] = s.into();
         }
     }
 
@@ -3294,7 +3403,7 @@ impl Model {
                 c.start(),
             );
             s.inherit(c);
-            self.cases[k] = s;
+            self.cases[k] = s.into();
         }
     }
 
@@ -3561,7 +3670,7 @@ impl Model {
         let index = ohl_line::index::LineIndex::of(&self.line);
         let part =
             crate::worked_part::WorkedPart::of(&self.line, &index, &scope).map(std::sync::Arc::new);
-        let on = part.as_ref().map_or(&self.line, |p| &p.line);
+        let on = part.as_ref().map_or(&*self.line, |p| &p.line);
         Solved::on_part(on, &self.library, c.case.clone(), part.clone(), None)
             .shapes
             .into_iter()
@@ -3750,8 +3859,11 @@ impl Model {
         // Solutions of the line left are dropped, those under way too.
         self.solving.clear();
         self.line_version += 1;
-        self.cases = cases.into_iter().map(Solved::pending).collect();
-        self.line = line;
+        self.cases = cases
+            .into_iter()
+            .map(|c| Solved::pending(c).into())
+            .collect();
+        self.line = line.into();
         self.now_in_step(false);
         Ok(())
     }
@@ -3912,8 +4024,8 @@ impl Model {
         );
         self.other_lines.push(OtherLine {
             name: name.to_owned(),
-            line,
-            cases,
+            line: line.into(),
+            cases: cases.into_iter().map(Into::into).collect(),
             color,
             serial: next_serial(),
             differs,
@@ -4002,11 +4114,11 @@ impl Model {
         self.line_version += 1;
         self.revisions.libraries += 1;
         let old = std::mem::take(&mut self.cases);
-        self.line = line;
+        self.line = line.into();
         self.library = library;
         // On the routes worked on, as the display solves them.
         let part = self.worked_part();
-        let on = part.as_ref().map_or(&self.line, |p| &p.line);
+        let on = part.as_ref().map_or(&*self.line, |p| &p.line);
         self.cases = cases
             .into_iter()
             .enumerate()
@@ -4019,9 +4131,9 @@ impl Model {
                     if let Some(o) = before {
                         s.inherit(o);
                     }
-                    s
+                    s.into()
                 } else {
-                    Solved::pending(c)
+                    Solved::pending(c).into()
                 }
             })
             .collect();
@@ -4868,8 +4980,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         checks: Vec::new(),
         check_problems: Vec::new(),
         sources,
-        line,
-        cases: solved,
+        line: line.into(),
+        cases: solved.into_iter().map(Into::into).collect(),
         ground,
         check_surface,
         scan_times: Default::default(),
@@ -4891,7 +5003,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         route_asked: None,
         routes_chosen_for_you: opening.said,
         hide_other_routes,
-        points,
+        points: points.into(),
         origin,
         scheme,
         survey,

@@ -118,9 +118,28 @@ fn run(
         drawn: [0; 3],
         draws: 0,
     };
+    // Every frame slower than OHL_BENCH_FRAMES ms said with its parts.
+    let over: Option<f64> = ohl_core::env::var("OHL_BENCH_FRAMES")
+        .ok()
+        .and_then(|v| v.parse().ok());
     for k in 0..n {
         motion(h, k);
         let (f, shapes, vertices) = frame(h, device);
+        if over.is_some_and(|o| f.app > o) {
+            let mut parts = f.phases.clone();
+            parts.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let parts: Vec<String> = parts
+                .iter()
+                .filter(|p| p.1 >= 10.0)
+                .take(20)
+                .map(|(n, ms)| format!("{n} {ms:.0}"))
+                .collect();
+            println!(
+                "      {name}, frame {k}: {:.0} ms: {}",
+                f.app,
+                parts.join(", ")
+            );
+        }
         out.frames.push(f);
         out.shapes = out.shapes.max(shapes);
         out.vertices = out.vertices.max(vertices);
@@ -243,13 +262,33 @@ pub(crate) fn load() -> String {
 pub(crate) fn settle(h: &mut Harness<'static, App>, s: f64) -> (usize, f64, f64) {
     let t = Instant::now();
     let (mut n, mut worst) = (0, 0f64);
+    // Every frame slower than OHL_BENCH_FRAMES ms said with its parts.
+    let over: Option<f64> = ohl_core::env::var("OHL_BENCH_FRAMES")
+        .ok()
+        .and_then(|v| v.parse().ok());
     loop {
+        let _ = crate::perf::take();
         let one = Instant::now();
         h.step();
-        worst = worst.max(one.elapsed().as_secs_f64() * 1e3);
+        let ms = one.elapsed().as_secs_f64() * 1e3;
+        worst = worst.max(ms);
         n += 1;
+        if over.is_some_and(|o| ms > o) {
+            let mut parts = crate::perf::take();
+            parts.sort_by_key(|p| std::cmp::Reverse(p.1));
+            let parts: Vec<String> = parts
+                .iter()
+                .filter(|p| p.1.as_millis() >= 10)
+                .take(20)
+                .map(|(n, d, _)| format!("{n} {:.0}", d.as_secs_f64() * 1e3))
+                .collect();
+            println!(
+                "      settling, frame {n}: {ms:.0} ms: {}",
+                parts.join(", ")
+            );
+        }
         let r = h.state_mut().ready().unwrap();
-        let left = r.view3d.pending() + r.model.solving.len();
+        let left = r.view3d.pending() + r.model.solving.len() + usize::from(r.profile.pending());
         if (left == 0 && n > 3) || t.elapsed().as_secs_f64() > s {
             return (n, t.elapsed().as_secs_f64(), worst);
         }
@@ -1526,7 +1565,8 @@ fn country_opening_benchmark() {
                     phases = parts;
                 }
                 let r = h.state_mut().ready().unwrap();
-                let settled = r.view3d.pending() + r.model.solving.len() == 0;
+                let settled =
+                    r.view3d.pending() + r.model.solving.len() == 0 && !r.profile.pending();
                 if (r.model.ground_waits().is_none() && (over.is_none() || settled))
                     || at.elapsed().as_secs() > 1_200
                 {

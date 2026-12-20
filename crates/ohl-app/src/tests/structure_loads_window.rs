@@ -461,7 +461,7 @@ fn a_run_reports_both_stages_and_stops_when_cancelled() {
     let model = synthetic_project("loads-window-stages");
     let library = ohl_loads::LoadCases::load(model.sources.load_cases.as_deref().unwrap()).unwrap();
     let inputs = crate::loads::Inputs {
-        line: model.line.clone(),
+        line: ohl_line::Line::clone(&model.line),
         library: model.library.clone(),
         types: model
             .types
@@ -516,7 +516,7 @@ fn a_run_at_level_three_keeps_the_larger_of_rigid_and_flexible() {
     let model = synthetic_project("loads-window-level3");
     let library = ohl_loads::LoadCases::load(model.sources.load_cases.as_deref().unwrap()).unwrap();
     let mut inputs = crate::loads::Inputs {
-        line: model.line.clone(),
+        line: ohl_line::Line::clone(&model.line),
         library: model.library.clone(),
         types: model
             .types
@@ -733,7 +733,7 @@ fn profile_structure_loads() {
         plan.pairs()
     );
     let inputs = crate::loads::Inputs {
-        line: model.line.clone(),
+        line: ohl_line::Line::clone(&model.line),
         library: model.library.clone(),
         types: model
             .types

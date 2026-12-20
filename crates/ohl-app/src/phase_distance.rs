@@ -1370,7 +1370,12 @@ impl PhaseDistanceWindow {
             .cases
             .iter()
             .filter_map(|k| model.cases.get(*k))
-            .map(|c| (c.clone(), own && on.solved(c).is_some()))
+            .map(|c| {
+                (
+                    crate::model::Solved::clone(c),
+                    own && on.solved(c).is_some(),
+                )
+            })
             .collect();
         let mut settings = self.settings.clone();
         settings.circuits = self.circuits.clone();

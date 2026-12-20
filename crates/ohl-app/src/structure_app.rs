@@ -271,7 +271,7 @@ impl LineInputs {
         level: ohl_line::solve::flexible::CalculationLevel,
     ) -> Self {
         Self {
-            line: model.line.clone(),
+            line: ohl_line::Line::clone(&model.line),
             library: model.library.clone(),
             weather: model.cases.iter().map(|c| c.case.clone()).collect(),
             load_cases: line_load_cases(model),

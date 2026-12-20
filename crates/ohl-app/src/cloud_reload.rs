@@ -70,7 +70,7 @@ pub fn apply(r: &mut Ready, read: CloudRead, log: Vec<String>) {
         .collect();
     let n = read.points.len();
     m.cloud = read.cloud;
-    m.points = read.points;
+    m.points = read.points.into();
     m.class_counts = read.class_counts;
     m.withheld_counts = read.withheld_counts;
     m.scheme = read.scheme;

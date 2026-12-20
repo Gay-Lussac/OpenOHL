@@ -524,8 +524,12 @@ impl ChunkIndex {
         let mut tiles = Vec::new();
         self.under(tile, &mut tiles);
         let (line, cases) = (&model.line, &model.cases);
+        let makers = crate::perf::span("chunk: makers");
         let structures = StructureMaker::new(model, line, cases, None, &net.structures);
-        let wires = WireMaker::new(model, line, cases, net.case, net.shown, None);
+        // (The structures' layer holds no wires: no wire maker for it.)
+        let wires = (layer != Layer::Structures)
+            .then(|| WireMaker::new(model, line, cases, net.case, net.shown, None));
+        drop(makers);
         debug_assert!(layer != Layer::Structures || net.wires.is_empty());
         let overview = detail == Detail::Level(DETAILS - 1);
         let (made_at, level) = match detail {
@@ -536,6 +540,7 @@ impl ChunkIndex {
             d => (d, 0),
         };
         let mut prims = Vec::new();
+        let _drawn = crate::perf::span("chunk: drawn");
         for t in &tiles {
             let Some((
                 _,
@@ -554,7 +559,7 @@ impl ChunkIndex {
                 }
             }
             for k in w {
-                let Some(item) = net.wires.get(*k as usize) else {
+                let (Some(item), Some(wires)) = (net.wires.get(*k as usize), &wires) else {
                     continue;
                 };
                 if overview {

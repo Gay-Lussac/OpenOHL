@@ -392,6 +392,18 @@ pub struct Revisions {
 }
 
 impl Revisions {
+    /// The same revisions ([`crate::model::Model::shared_copy`]).
+    pub fn copy(&self) -> Self {
+        Self {
+            points: self.points,
+            ground_points: self.ground_points,
+            ground: self.ground,
+            libraries: self.libraries,
+            line_cache: Cell::new(self.line_cache.get()),
+            library_cache: Cell::new(self.library_cache.get()),
+        }
+    }
+
     /// Points of cloud `cloud` changed: `from` became `to` (`ground`: a
     /// class has the role ground). A withheld point is no ground point
     /// (O41): withheld, the ground points change; restored, they are as

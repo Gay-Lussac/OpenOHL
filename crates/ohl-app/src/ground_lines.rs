@@ -281,7 +281,7 @@ pub struct ProjectLine<'a> {
     /// The line.
     pub line: &'a ohl_line::Line,
     /// Solved in each of the model's weather cases (the same order).
-    pub cases: &'a [Solved],
+    pub cases: &'a [crate::off_thread::Shared<Solved>],
     /// When it was shown ([`crate::model::OtherLine::serial`]).
     pub serial: u64,
     /// Its own wire library, where its library files differ (none: the
@@ -322,7 +322,10 @@ pub fn other_sides_wanted(model: &Model, chosen: &[usize]) -> Vec<(usize, Weathe
 }
 
 /// [`other_sides_wanted`] of a line solved in `cases`.
-fn sides_wanted(cases: &[Solved], chosen: &[usize]) -> Vec<(usize, WeatherCase)> {
+fn sides_wanted(
+    cases: &[crate::off_thread::Shared<Solved>],
+    chosen: &[usize],
+) -> Vec<(usize, WeatherCase)> {
     chosen
         .iter()
         .filter_map(|&k| {
@@ -1132,7 +1135,7 @@ pub fn own_solution<'a>(
 /// (by case index), each with its case's
 /// index; with the cases not solved yet, in words.
 pub fn solutions<'a>(
-    cases: &'a [Solved],
+    cases: &'a [crate::off_thread::Shared<Solved>],
     chosen: &[usize],
     others: &'a [(usize, Arc<Solved>)],
     name: Option<&str>,
@@ -1158,7 +1161,7 @@ pub fn solutions<'a>(
         }
         // Both sides: the case as drawn and its mirror (the lines go round
         // every side).
-        out.push((k, c));
+        out.push((k, &**c));
         out.extend(
             others
                 .iter()
@@ -1251,7 +1254,7 @@ pub fn compute_on(
     // The graph of a line: its axes, or its wires in the cases displayed.
     // (The working line's own case: `own`.)
     let mut graph_of = |line: &ohl_line::Line,
-                        cases: &[Solved],
+                        cases: &[crate::off_thread::Shared<Solved>],
                         others: &[(usize, Arc<Solved>)],
                         name: Option<&str>,
                         views: &[ohl_line::route::AlignmentView],

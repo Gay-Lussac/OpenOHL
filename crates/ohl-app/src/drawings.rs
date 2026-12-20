@@ -1537,7 +1537,7 @@ impl Input {
                 .other_lines
                 .iter()
                 .find(|o| o.name == v.line)
-                .map(|o| o.line.clone())
+                .map(|o| ohl_line::Line::clone(&o.line))
                 .or_else(|| model.session()?.line_named(&v.line).ok().cloned())
                 .ok_or_else(|| format!("no branch \"{}\"", v.line))?;
             versions.push(Version {
@@ -1714,7 +1714,7 @@ impl Input {
                 )
             });
         Ok(Self {
-            line: model.line.clone(),
+            line: ohl_line::Line::clone(&model.line),
             bodies: model.bodies.clone(),
             routes,
             ground: model.ground.clone(),

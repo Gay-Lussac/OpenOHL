@@ -5123,7 +5123,66 @@ split (load 7 to 25): the structures' items (60–200 ms), the wires'
 items of the selected case (100–150 ms), the wires placed in the tiles
 (70–130 ms), the profile's corridor and joined drawing (170–210 ms). Under
 100 ms needs these made off the window's thread, the model being shared
-with it (not done).
+with it (done 2026-12-20: the next section).
+
+### A route ticked and applied, its heavy pieces off the window's thread, on a country (2026-12-20)
+
+The same network and LiDAR, its ground kept, `bench-fast` build. A
+route ticked (`OHL_BENCH_THEN`, one route worked on, then another): the
+slowest frame of the tick, ms, first opening / again; Versions › Working
+on…, Apply: the slowest of its frames (the window's own part, without
+the graphics card's); two runs each, the builds before and after taken
+in turns, the load beside each:
+
+| | Before | After |
+|---|---|---|
+| A route ticked | 193 / 223 (load 3–11), 173 / 246 (load 6–12) | 71 / 47 (load 5–16), 106 / 45 (load 7–9), 48 / 54 (load 13) |
+| Apply: one route | 213 (load 17–26), 180 (load 16–23) | 83 (load 5–18), 125 and 73 (load 12) |
+| Apply: every route | 123, 118 | 34, 28, 41 |
+| Apply: every route again | 132, 108 | 36, 31, 32 |
+| Apply: half the routes | 507, 542 | 501, 496, 501 |
+
+On a network of more than 2 000 sections the heavy pieces of the display
+are made on threads of their own: the network's chunk indexes (the
+structures', the wires', the other cases'; their tiles laid out with
+them), the network's chunks, and the profile's drawing (the line's
+drawings, the corridors, joined, the spans not calculated). Each works on
+a copy of the model that shares its line, its solutions, its LiDAR points
+and what it keeps (an `Arc` each: the model's own copied only when it is
+changed while a piece holds it, which a drag avoids by making its pieces
+on the window's thread as before). The view shows what it had until the
+piece is there and takes it only when it was made from what the model
+holds now, in a frame with time for it; what it lets go (an index of
+before, a drawing of before: 50–150 ms to free on a country) is freed on
+a thread too. A tick now draws a new index's tiles from a layout made
+with the index (150 ms on the window's thread before). The pieces are made by the same code from the same data.
+
+Tests: the chunk indexes made on a shared copy on another thread give
+the same chunks, bounds and geometry at every level and of the solids as
+those made on the model (every route, one route worked on); with every
+piece made off the window's thread, a structure moved and another route
+ticked, the 3D view and the profile settle to the pictures made on the
+window's thread, to the bit.
+
+What remains, not reached:
+
+- **Apply of half the routes** (500 ms): the part of the line solved for
+  the routes is copied in Apply's frame (`worked part: the part copied`,
+  440 ms); it is what is solved, not a drawing. It could be made on a
+  thread while the routes are shown as not calculated yet (a change to how
+  the model takes the routes worked on, not done).
+- **Opening Versions › Working on…** (165 ms before and after, its first
+  frame).
+- **The profile's corridor painted** again when the view moves (40–80 ms
+  at load 5–18): made for the view's place on the screen, in the frame
+  that shows it.
+- **In the seconds after an Apply**, while the view fills (load 12): the
+  LiDAR streamed in the 3D view (50–90 ms; the nodes read now go to the
+  graphics card 12 ms of them a frame, the first always), the profile's
+  header (80 ms, once), its structures painted (75 ms, once).
+- **The first frame of an Apply of one route** (73–125 ms): the part
+  solved for the route made (37 ms), the window's own work (11–48 ms),
+  the alignments' 3D layer (17–28 ms).
 
 ## Turning a country's 3D view (2026-12-18)
 

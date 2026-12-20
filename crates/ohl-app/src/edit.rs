@@ -245,13 +245,13 @@ impl Model {
                 Err(crate::in_place::NotInPlace::Order(of)) => {
                     let why = format!("{} out of the session's order", of.field());
                     let line = self.session_line(times)?;
-                    self.line = line;
+                    self.line = line.into();
                     return Ok(Some(why));
                 }
             }
         }
         let line = self.session_line(times)?;
-        self.line = line;
+        self.line = line.into();
         Ok(why)
     }
 
@@ -349,7 +349,7 @@ impl Model {
             // In place equals the whole way (every test's edit).
             let again = self.session_line(&mut EditTimes::default())?;
             assert!(
-                again == self.line,
+                again == *self.line,
                 "{what}: the line kept in place differs from the line made again: {}",
                 crate::in_place::first_difference(&self.line, &again)
             );
@@ -425,7 +425,7 @@ impl Model {
                     let part = part.clone().filter(|_| !whole);
                     solved += c.update_on(&self.line, &self.library, &dirty, part);
                 } else if c.answered() {
-                    *c = crate::model::Solved::pending(c.case.clone());
+                    *c = crate::model::Solved::pending(c.case.clone()).into();
                     deferred += 1;
                 }
             }

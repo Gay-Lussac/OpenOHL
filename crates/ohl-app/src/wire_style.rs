@@ -175,7 +175,7 @@ impl StyleCache {
         coloring.hash(&mut h);
         // The line worked on: by its version (2026-12-17: every section
         // and jumper read in every frame, 5 ms on a country network).
-        if std::ptr::eq(line, &model.line) && !crate::kept::searched() {
+        if std::ptr::eq(line, &*model.line) && !crate::kept::searched() {
             model.line_version.hash(&mut h);
             return self.kept_as(h.finish(), model, line, coloring);
         }

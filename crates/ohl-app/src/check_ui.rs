@@ -3282,7 +3282,7 @@ mod tests {
     #[test]
     fn a_scope_naming_an_unknown_route_or_section_does_not_run() {
         let model = crate::tests::synthetic();
-        let line = &model.line;
+        let line: &ohl_line::Line = &model.line;
         let v = |x: &[&str]| x.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
         let check = |r: &[&str], a: &[&str], s: &[&str]| ohl_clearance::rules::CheckScope {
             routes: v(r),

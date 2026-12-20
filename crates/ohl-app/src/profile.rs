@@ -136,6 +136,12 @@ pub struct ProfileView {
     /// made again once the drag rests for [`RESTED`], counted from the
     /// first frame shown after its last step (none yet).
     outdated: Option<Option<std::time::Instant>>,
+    /// The drawing being made off the window's thread (a large line,
+    /// [`crate::off_thread`]), for what it shows.
+    piece: Option<crate::off_thread::Piece<Key, DrawingMade>>,
+    /// Why the drawing of what is shown could not be made (an alignment
+    /// without a profile): said until something changes.
+    failed: Option<(Key, String)>,
     /// The line or its solves changed: made again in frames with time
     /// for it ([`crate::frame_work`]), the drawing of before shown until
     /// then: the line's drawings first (`made`), then
@@ -638,6 +644,180 @@ const GROUND_WAITS: [&str; 2] = [
     "the ground along the line is being drawn again: the one shown is from before the change",
 ];
 
+/// What a drawing of the profile is made from besides the model
+/// ([`make_drawing`]).
+struct DrawingFor<'a> {
+    case: usize,
+    routes: &'a [ohl_line::route::AlignmentView],
+    show: &'a Show,
+    depth: f64,
+    /// The line's drawings when kept for what is shown.
+    made: Option<(Key, Vec<(usize, RouteDrawing)>)>,
+    /// The points read by place so far.
+    placed: &'a PlacedRead,
+    /// The corridors kept, one per route (handed back with the drawing).
+    corridors: Vec<(String, CorridorKey, Built)>,
+}
+
+/// A drawing of the profile made ([`make_drawing`]).
+pub(crate) struct DrawingMade {
+    /// The line's drawings, or why there is none.
+    lines: Result<Vec<(usize, RouteDrawing)>, String>,
+    /// The alignments drawn.
+    parts: Vec<Part>,
+    /// The corridors kept, one per route.
+    corridors: Vec<(String, CorridorKey, Built)>,
+    /// The points to read by place: route, key, centreline.
+    missing: Vec<(String, PlacedKey, Vec<[f64; 3]>)>,
+    points_note: Option<String>,
+    /// The drawing (none: nothing to draw).
+    built: Option<Built>,
+    not_calculated: Vec<Vec<[f64; 2]>>,
+    took: std::time::Duration,
+}
+
+/// The drawing of what the profile shows, from the model and `f`: the
+/// same whichever thread makes it (the window's, or its own on a large
+/// line).
+fn make_drawing(model: &Model, f: DrawingFor<'_>) -> DrawingMade {
+    let DrawingFor {
+        case,
+        routes,
+        show,
+        depth,
+        made,
+        placed,
+        mut corridors,
+    } = f;
+    let started = std::time::Instant::now();
+    let made_span = crate::perf::span("profile: drawn of the line");
+    let lines = match made {
+        Some((_, made)) => Ok(made),
+        None => line_drawn(model, case, routes, show, depth),
+    };
+    let lines = match lines {
+        Ok(lines) => lines,
+        Err((k, e)) => {
+            return DrawingMade {
+                lines: Err(format!("profile of {}: {e}", routes[k].id)),
+                parts: Vec::new(),
+                corridors,
+                missing: Vec::new(),
+                points_note: None,
+                built: None,
+                not_calculated: Vec::new(),
+                took: started.elapsed(),
+            };
+        }
+    };
+    drop(made_span);
+    let _rest = crate::perf::span("profile: corridors and joined");
+    let mut drawn = Vec::new();
+    let mut parts = Vec::new();
+    // The points read by place: those of every alignment drawn, the
+    // missing ones read on a thread (meanwhile those loaded).
+    let by_place = model.points_by_place();
+    let mut missing: Vec<(String, PlacedKey, Vec<[f64; 3]>)> = Vec::new();
+    let mut shares: Vec<f64> = Vec::new();
+    let mut at = 0.0;
+    for (k, d) in &lines {
+        let k = *k;
+        parts.push(Part {
+            id: routes[k].id.clone(),
+            centre: std::sync::Arc::new(d.centreline.clone()),
+            at,
+        });
+        at += d.length;
+        let placed = by_place.and_then(|spec| {
+            let key: PlacedKey = (
+                d.centreline.iter().flatten().map(|v| v.to_bits()).collect(),
+                depth.to_bits(),
+                spec.to_owned(),
+                model.revisions.points,
+            );
+            let held = placed
+                .iter()
+                .find(|(id, at, _)| *id == routes[k].id && *at == key)
+                .map(|p| p.2.clone());
+            if held.is_none() {
+                missing.push((routes[k].id.clone(), key, d.centreline.clone()));
+            }
+            held
+        });
+        if let Some(p) = &placed {
+            shares.push(p.share);
+        }
+        let points: &[crate::model::LidarPoint] =
+            placed.as_ref().map_or(&model.points, |p| &p.points);
+        let ck = corridor_key(model, points, &d.centreline, depth);
+        let route = &routes[k].id;
+        let kept = corridors
+            .iter()
+            .find(|(r, key, _)| r == route && *key == ck);
+        let mut b = match kept {
+            Some((.., b)) => b.clone(),
+            None => {
+                let _s = crate::perf::span("profile: corridor found");
+                let within = placed.as_ref().map(|p| &p.within[..]);
+                let b = corridor(model, points, within, &d.centreline, d.length, depth);
+                // One per route.
+                corridors.retain(|(r, ..)| r != route);
+                corridors.push((route.clone(), ck, b.clone()));
+                b
+            }
+        };
+        // What the drawings show along the line: a
+        // connection beside it only within the width.
+        b.drawing = {
+            let _s = crate::perf::span("profile: shown of the drawing");
+            d.shown(depth)
+        };
+        drawn.push((format!("alignment {}", routes[k].id), b));
+    }
+    let points_note = if !missing.is_empty() {
+        Some(POINTS_READ.into())
+    } else {
+        shares
+            .iter()
+            .copied()
+            .fold(None, |m: Option<f64>, s| Some(m.map_or(s, |m| m.min(s))))
+            .filter(|s| *s < 1.0)
+            .map(|s| {
+                format!(
+                    "LiDAR points near the line: about 1 in {:.0} of the cloud's (a \
+                     level of detail), at most {MAX_SURVEY} drawn",
+                    1.0 / s.max(1e-9)
+                )
+            })
+    };
+    let joining = crate::perf::span("profile: joined");
+    let built = joined(drawn).map(|mut built| {
+        // By station: those of the view found by bisection.
+        stable_sort_on_every_core(&mut built.lidar, |a, b| a.0[0].total_cmp(&b.0[0]));
+        built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        built
+    });
+    drop(joining);
+    let not_calculated = match &built {
+        Some(built) => {
+            let _s = crate::perf::span("profile: not calculated along");
+            not_calculated_along(model, case, &built.drawing)
+        }
+        None => Vec::new(),
+    };
+    DrawingMade {
+        lines: Ok(lines),
+        parts,
+        corridors,
+        missing,
+        points_note,
+        built,
+        not_calculated,
+        took: started.elapsed(),
+    }
+}
+
 /// The routes of `show` drawn from the line solved in `case` (without the
 /// ground): the drawings of the profile, before the corridors.
 fn line_drawn(
@@ -1075,13 +1255,23 @@ impl ProfileView {
             self.stale = true;
             self.rest_waits = false;
             self.made = None;
+            self.piece = None;
+            self.failed = None;
         } else {
             self.invalidate();
         }
     }
 
+    /// Whether its drawing is being made off the window's thread (the
+    /// benchmarks and tests wait for it).
+    pub fn pending(&self) -> bool {
+        self.piece.is_some()
+    }
+
     /// Forgets the drawing (after the model or case changed).
     pub fn invalidate(&mut self) {
+        self.piece = None;
+        self.failed = None;
         self.stale = false;
         self.rest_waits = false;
         self.made = None;
@@ -1155,8 +1345,10 @@ impl ProfileView {
         let height = f64::from(rect.height()).max(1.0);
         // A fixed ratio: pixels per metre of height, from the stations'.
         let ratio = model.profile_ratio.filter(|k| *k > 0.0);
+        let placing = crate::perf::span("profile: view placed");
         let ([s0, s1], area_done) = self.navigate(ui, &response, rect, width, ratio, buttons);
         let (z0, z1) = self.heights_shown(&[s0, s1], ratio, width, height);
+        drop(placing);
         self.shown = Some(([s0, s1], [z0, z1], [width, height]));
         self.rect = Some(rect);
         let fr = Frame {
@@ -1168,9 +1360,11 @@ impl ProfileView {
             width,
         };
         let painter = ui.painter_at(rect);
+        let first = crate::perf::span("profile: grid, vegetation, marks");
         paint_grid(&painter, &fr);
         self.paint_vegetation(&painter, &fr, depth);
         self.paint_marks(&painter, &fr, depth);
+        drop(first);
         let view_key: ViewKey = [
             s0.to_bits(),
             s1.to_bits(),
@@ -1188,7 +1382,10 @@ impl ProfileView {
         let span = crate::perf::span("profile: ground lines");
         self.paint_ground_lines(&painter, &fr, model);
         drop(span);
-        self.paint_joints(&painter, &fr);
+        {
+            let _s = crate::perf::span("profile: joints painted");
+            self.paint_joints(&painter, &fr);
+        }
         {
             let _s = crate::perf::span("profile: structures painted");
             self.paint_structures(&painter, &fr, model, selection);
@@ -1197,8 +1394,10 @@ impl ProfileView {
             let _s = crate::perf::span("profile: wires painted");
             self.paint_wires(&painter, &fr, model, case, selection, view_key);
         }
+        let last = crate::perf::span("profile: sheets and title");
         self.paint_sheets(&painter, &fr, sheets, curves);
         self.paint_title(&painter, &fr, ratio);
+        drop(last);
         if let Some(note) = &self.points_note {
             painter.text(
                 rect.center_top() + egui::vec2(0.0, 40.0),
@@ -1218,9 +1417,11 @@ impl ProfileView {
                 ui.visuals().warn_fg_color,
             );
         }
+        let pointer = crate::perf::span("profile: pointer");
         self.hover_and_measure(ui, &response, &fr, snaps);
         self.area_ui(ui, &fr, area_done);
         let used = self.clicks(ui, &response, &fr, snaps, selection, buttons);
+        drop(pointer);
         self.snap_hover.paint(&painter);
         used
     }
@@ -1285,20 +1486,24 @@ impl ProfileView {
     }
 
     /// Makes the drawing of what is shown when it is not the one kept
-    /// (none: an alignment has no profile, said in the view).
+    /// (none: an alignment has no profile, said in the view). On a large
+    /// line it is made off the window's thread ([`crate::off_thread`]),
+    /// the drawing of before shown until it is there.
     fn build(
         &mut self,
         ui: &mut egui::Ui,
         model: &Model,
         case: usize,
-        routes: &[ohl_line::route::AlignmentView],
+        routes: &std::sync::Arc<[ohl_line::route::AlignmentView]>,
         show: &Show,
         depth: f64,
     ) -> Option<()> {
         let key = (show.clone(), case, depth.to_bits());
+        let off = crate::off_thread::wanted_for(model);
         // After a change (a large line): the line's drawings in a frame,
-        // the rest in another, the drawing of before shown until then.
-        if self.stale {
+        // the rest in another, the drawing of before shown until then
+        // (made off the window's thread: all of it in one piece).
+        if self.stale && !off {
             if crate::frame_work::may_start() {
                 self.stale = false;
                 match line_drawn(model, case, routes, show, depth) {
@@ -1324,6 +1529,10 @@ impl ProfileView {
             let at = at.get_or_insert_with(std::time::Instant::now);
             match RESTED.checked_sub(at.elapsed()) {
                 Some(left) if !left.is_zero() => ui.ctx().request_repaint_after(left),
+                _ if off => {
+                    self.outdated = None;
+                    self.stale = true;
+                }
                 _ => self.invalidate(),
             }
         }
@@ -1342,157 +1551,167 @@ impl ProfileView {
                     // line since forgot them; one waiting for a drag to
                     // rest is made now).
                     let made = self.made.take().filter(|_| self.outdated.is_none());
-                    self.invalidate();
+                    if off && self.drawing.is_some() {
+                        // (The drawing of before shown until then.)
+                        self.outdated = None;
+                        self.stale = true;
+                    } else {
+                        self.invalidate();
+                    }
                     self.made = made;
                 }
             }
         }
-        if self.drawing.as_ref().is_none_or(|(k, _)| *k != key) {
-            self.outdated = None;
-            let started = std::time::Instant::now();
-            let made_span = crate::perf::span("profile: drawn of the line");
-            let kept = self.made.take().filter(|(k, _)| *k == key);
-            let made = match kept {
-                Some((_, made)) => {
-                    #[cfg(test)]
-                    {
-                        self.made_kept += 1;
-                    }
-                    Ok(made)
+        let wanted = self.drawing.as_ref().is_none_or(|(k, _)| *k != key) || (off && self.stale);
+        if !wanted {
+            self.piece = None;
+            return Some(());
+        }
+        if let Some((k, why)) = &self.failed
+            && *k == key
+        {
+            ui.label(why.as_str());
+            return None;
+        }
+        self.outdated = None;
+        let kept = self.made.take().filter(|(k, _)| *k == key);
+        #[cfg(test)]
+        let kept_used = kept.is_some();
+        let made = if off {
+            // Off the window's thread: taken when it is there and still
+            // for what is shown (a change since dropped it, [`Self::changed`]).
+            // (Taken in a frame with time for it: its painting takes
+            // 50-70 ms on a country.)
+            let polled = self.piece.as_ref().filter(|p| p.key == key).map(|p| {
+                if crate::frame_work::may_start() {
+                    p.poll()
+                } else {
+                    ui.ctx().request_repaint();
+                    None
                 }
-                None => line_drawn(model, case, routes, show, depth),
-            };
-            let made = match made {
-                Ok(made) => {
-                    self.made = Some((key.clone(), made.clone()));
+            });
+            match polled {
+                Some(Some(Some(made))) => {
+                    self.piece = None;
+                    self.stale = false;
                     made
                 }
-                Err((k, e)) => {
-                    ui.label(format!("profile of {}: {e}", routes[k].id));
-                    return None;
+                Some(None) => {
+                    self.made = kept;
+                    return self.drawing.is_some().then_some(()).or_else(|| {
+                        ui.label("Drawing the profile…");
+                        None
+                    });
                 }
-            };
-            drop(made_span);
-            let _rest = crate::perf::span("profile: corridors and joined");
-            let mut parts = Vec::new();
-            self.parts.clear();
-            // The points read by place: those of every alignment drawn, the
-            // missing ones read on a thread (meanwhile those loaded).
-            let by_place = model.points_by_place();
-            let mut missing: Vec<(String, PlacedKey, Vec<[f64; 3]>)> = Vec::new();
-            let mut shares: Vec<f64> = Vec::new();
-            let mut at = 0.0;
-            for (k, d) in made {
-                self.parts.push(Part {
-                    id: routes[k].id.clone(),
-                    centre: std::sync::Arc::new(d.centreline.clone()),
-                    at,
-                });
-                at += d.length;
-                let placed = by_place.and_then(|spec| {
-                    let key: PlacedKey = (
-                        d.centreline.iter().flatten().map(|v| v.to_bits()).collect(),
-                        depth.to_bits(),
-                        spec.to_owned(),
-                        model.revisions.points,
-                    );
-                    let held = self
-                        .placed
-                        .iter()
-                        .find(|(id, at, _)| *id == routes[k].id && *at == key)
-                        .map(|p| p.2.clone());
-                    if held.is_none() {
-                        missing.push((routes[k].id.clone(), key, d.centreline.clone()));
+                // None under way (or its thread ended without it: started
+                // again).
+                other => {
+                    crate::off_thread::dropped(other);
+                    let _s = crate::perf::span("profile: started");
+                    #[cfg(test)]
+                    {
+                        self.made_kept += usize::from(kept_used);
                     }
-                    held
-                });
-                if let Some(p) = &placed {
-                    shares.push(p.share);
+                    let copy = model.shared_copy();
+                    let (routes, show) = (routes.clone(), show.clone());
+                    let placed = self.placed.clone();
+                    let corridors = std::mem::take(&mut self.corridors);
+                    self.piece = Some(crate::off_thread::Piece::start(
+                        ui.ctx(),
+                        key.clone(),
+                        move || {
+                            make_drawing(
+                                &copy,
+                                DrawingFor {
+                                    case,
+                                    routes: &routes,
+                                    show: &show,
+                                    depth,
+                                    made: kept,
+                                    placed: &placed,
+                                    corridors,
+                                },
+                            )
+                        },
+                    ));
+                    return self.drawing.is_some().then_some(()).or_else(|| {
+                        ui.label("Drawing the profile…");
+                        None
+                    });
                 }
-                let points: &[crate::model::LidarPoint] =
-                    placed.as_ref().map_or(&model.points, |p| &p.points);
-                let ck = corridor_key(model, points, &d.centreline, depth);
-                let route = &routes[k].id;
-                let kept = self
-                    .corridors
-                    .iter()
-                    .find(|(r, key, _)| r == route && *key == ck);
-                let mut b = match kept {
-                    Some((.., b)) => b.clone(),
-                    None => {
-                        let _s = crate::perf::span("profile: corridor found");
-                        let within = placed.as_ref().map(|p| &p.within[..]);
-                        let b = corridor(model, points, within, &d.centreline, d.length, depth);
-                        // One per route.
-                        self.corridors.retain(|(r, ..)| r != route);
-                        self.corridors.push((route.clone(), ck, b.clone()));
-                        b
-                    }
-                };
-                // What the drawings show along the line: a
-                // connection beside it only within the width.
-                b.drawing = {
-                    let _s = crate::perf::span("profile: shown of the drawing");
-                    d.shown(depth)
-                };
-                parts.push((format!("alignment {}", routes[k].id), b));
             }
-            self.points_note = if !missing.is_empty() {
-                Some(POINTS_READ.into())
-            } else {
-                shares
-                    .iter()
-                    .copied()
-                    .fold(None, |m: Option<f64>, s| Some(m.map_or(s, |m| m.min(s))))
-                    .filter(|s| *s < 1.0)
-                    .map(|s| {
-                        format!(
-                            "LiDAR points near the line: about 1 in {:.0} of the cloud's (a \
-                             level of detail), at most {MAX_SURVEY} drawn",
-                            1.0 / s.max(1e-9)
-                        )
+        } else {
+            #[cfg(test)]
+            {
+                self.made_kept += usize::from(kept_used);
+            }
+            let inputs = DrawingFor {
+                case,
+                routes,
+                show,
+                depth,
+                made: kept,
+                placed: &self.placed,
+                corridors: std::mem::take(&mut self.corridors),
+            };
+            make_drawing(model, inputs)
+        };
+        self.take_drawing(ui, model, key, made)
+    }
+
+    /// The drawing made ([`make_drawing`]) taken: shown from now on, the
+    /// points it misses read on a thread (meanwhile those loaded).
+    fn take_drawing(
+        &mut self,
+        ui: &mut egui::Ui,
+        model: &Model,
+        key: Key,
+        made: DrawingMade,
+    ) -> Option<()> {
+        self.corridors = made.corridors;
+        let lines = match made.lines {
+            Ok(lines) => lines,
+            Err(why) => {
+                ui.label(why.as_str());
+                self.failed = Some((key, why));
+                return None;
+            }
+        };
+        self.made = Some((key.clone(), lines));
+        self.parts = made.parts;
+        self.points_note = made.points_note;
+        let missing = made.missing;
+        if !missing.is_empty() && self.placed_job.is_none() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let ctx = ui.ctx().clone();
+            let origin = model.origin;
+            let depth = f64::from_bits(key.2);
+            std::thread::spawn(move || {
+                let read = missing
+                    .into_iter()
+                    .map(|(id, key, centre)| {
+                        let p = read_placed(&key.2, origin, &centre, depth);
+                        (id, key, std::sync::Arc::new(p))
                     })
-            };
-            if !missing.is_empty() && self.placed_job.is_none() {
-                let (tx, rx) = std::sync::mpsc::channel();
-                let ctx = ui.ctx().clone();
-                let origin = model.origin;
-                std::thread::spawn(move || {
-                    let read = missing
-                        .into_iter()
-                        .map(|(id, key, centre)| {
-                            let p = read_placed(&key.2, origin, &centre, depth);
-                            (id, key, std::sync::Arc::new(p))
-                        })
-                        .collect();
-                    let _ = tx.send(read);
-                    ctx.request_repaint();
-                });
-                self.placed_job = Some(rx);
-                #[cfg(test)]
-                {
-                    self.placed_threads.0 += 1;
-                    self.placed_threads.1 |= self.points_note.as_deref() == Some(POINTS_READ);
-                }
+                    .collect();
+                let _ = tx.send(read);
+                ctx.request_repaint();
+            });
+            self.placed_job = Some(rx);
+            #[cfg(test)]
+            {
+                self.placed_threads.0 += 1;
+                self.placed_threads.1 |= self.points_note.as_deref() == Some(POINTS_READ);
             }
-            let joining = crate::perf::span("profile: joined");
-            let mut built = joined(parts)?;
-            // By station: those of the view found by bisection.
-            stable_sort_on_every_core(&mut built.lidar, |a, b| a.0[0].total_cmp(&b.0[0]));
-            built.targets.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-            built.off.sort_by(|a, b| a[0].total_cmp(&b[0]));
-            drop(joining);
-            self.not_calculated = {
-                let _s = crate::perf::span("profile: not calculated along");
-                not_calculated_along(model, case, &built.drawing)
-            };
-            self.drawing = Some((key, built));
-            self.drawing_serial += 1;
-            self.took = started.elapsed();
-            self.extent = None;
-            self.back = None;
-            self.wires = None;
         }
+        let built = made.built?;
+        self.not_calculated = made.not_calculated;
+        crate::off_thread::dropped(self.drawing.replace((key, built)));
+        self.drawing_serial += 1;
+        self.took = made.took;
+        self.extent = None;
+        self.back = None;
+        self.wires = None;
         Some(())
     }
 

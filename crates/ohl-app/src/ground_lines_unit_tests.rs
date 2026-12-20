@@ -104,11 +104,11 @@ fn the_key_follows_the_solutions_serials() {
     assert_eq!(of(&m, 0), first);
     // Case 1 solved again: case 0's lines are as they were.
     let case = m.cases[1].case.clone();
-    m.cases[1] = Solved::new(&m.line, &m.library, case);
+    m.cases[1] = Solved::new(&m.line, &m.library, case).into();
     assert_eq!(of(&m, 0), first);
     // Case 0 solved again: made again (the same lines).
     let case = m.cases[0].case.clone();
-    m.cases[0] = Solved::new(&m.line, &m.library, case);
+    m.cases[0] = Solved::new(&m.line, &m.library, case).into();
     let again = of(&m, 0);
     assert_ne!(again, first);
     assert_eq!(of(&m, 0), again);
@@ -122,7 +122,7 @@ fn the_key_follows_the_solutions_serials() {
     let of_axis = |m: &Model| key(m, &Displayed::of(m, 0), &[], &[], &[], &axis);
     let before = of_axis(&m);
     let case = m.cases[0].case.clone();
-    m.cases[0] = Solved::new(&m.line, &m.library, case);
+    m.cases[0] = Solved::new(&m.line, &m.library, case).into();
     assert_eq!(of_axis(&m), before);
 }
 

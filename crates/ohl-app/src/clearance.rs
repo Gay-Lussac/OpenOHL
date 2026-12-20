@@ -374,7 +374,7 @@ impl Input {
     ) -> Self {
         let full = case.wind_pressure.si();
         Self {
-            line: m.line.clone(),
+            line: ohl_line::Line::clone(&m.line),
             library: m.library.clone(),
             states: vec![WindState {
                 case: case.clone(),

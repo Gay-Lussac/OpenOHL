@@ -122,7 +122,7 @@ fn every_point_drawn_is_picked_and_no_other() {
     );
     // Loaded but not drawn: between the grid's points.
     let thinned: LidarPoint = ([1000, 1000, 5000], 2);
-    model.points = vec![thinned];
+    *model.points = vec![thinned];
     let size = [1200.0, 900.0];
     let cam = above(
         [

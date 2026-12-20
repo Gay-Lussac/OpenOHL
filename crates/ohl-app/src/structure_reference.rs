@@ -192,7 +192,7 @@ pub fn recheck(model: &mut Model) -> bool {
     }
     for c in &mut model.cases {
         if c.answered() {
-            *c = crate::model::Solved::pending(c.case.clone());
+            *c = crate::model::Solved::pending(c.case.clone()).into();
         }
     }
     model.line_version += 1;

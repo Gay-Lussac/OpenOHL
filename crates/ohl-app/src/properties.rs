@@ -1685,7 +1685,8 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
     let shown = model
         .selection_case
         .unwrap_or_else(|| model.section_case(&section, case));
-    let rows: Vec<(usize, &crate::model::Solved)> = model.cases.iter().enumerate().collect();
+    let rows: Vec<(usize, &crate::model::Solved)> =
+        model.cases.iter().map(|c| &**c).enumerate().collect();
     case_table(
         ui,
         "span-cases-scroll",

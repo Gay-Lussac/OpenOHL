@@ -201,7 +201,7 @@ fn the_fields_envelope_keeps_the_larger_per_span() {
 fn load_inputs(m: &model::Model) -> crate::loads::Inputs {
     let library = ohl_loads::LoadCases::load(m.sources.load_cases.as_deref().unwrap()).unwrap();
     crate::loads::Inputs {
-        line: m.line.clone(),
+        line: ohl_line::Line::clone(&m.line),
         library: m.library.clone(),
         types: m.types.as_ref().map(|(t, _)| t.clone()).unwrap_or_default(),
         weather: m.cases.iter().map(|c| c.case.clone()).collect(),
@@ -237,7 +237,7 @@ fn the_structure_loads_keep_the_larger_usage_under_each_set() {
     let stages = crate::loads::Stages::default;
     // One set on every route: as the line with that set.
     let p = other(&m.line);
-    let mut every = m.line.clone();
+    let mut every = ohl_line::Line::clone(&m.line);
     for r in &mut every.routes {
         r.parameters = Some(p.clone());
     }

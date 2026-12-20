@@ -124,7 +124,7 @@ fn withhold_points(h: &mut Harness<'_, App>) {
             let at = crate::selection::lidar_xyz(&r.model, &x.0);
             (at[0] - mid[0]).hypot(at[1] - mid[1])
         };
-        let mut near: Vec<crate::model::LidarPoint> = r.model.points.clone();
+        let mut near: Vec<crate::model::LidarPoint> = r.model.points.to_vec();
         near.sort_by(|p, q| d(p).total_cmp(&d(q)));
         near.truncate(40);
         let mut f = crate::lidar_edit::PointsForm::of(&r.model, &near).unwrap();

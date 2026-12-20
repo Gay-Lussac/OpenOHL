@@ -143,7 +143,7 @@ fn background_images() {
 fn the_ground_is_built_from_the_classes_ticked() {
     use egui_kittest::kittest::NodeT;
     let mut model = synthetic_project("build-classes");
-    model.points = vec![
+    *model.points = vec![
         ([0, 0, 0], 2),
         ([1000, 0, 0], 3),
         ([2000, 0, 0], 5),
@@ -203,7 +203,7 @@ fn surfaces_window_image() {
         return;
     };
     let mut model = synthetic_project("surfaces-shot");
-    model.points = vec![
+    *model.points = vec![
         ([0, 0, 0], 2),
         ([1000, 0, 0], 3),
         ([2000, 0, 0], 5),
@@ -1068,7 +1068,7 @@ fn surfaces_sections_image() {
         return;
     };
     let mut model = synthetic_project("surfaces-sections");
-    model.points = vec![([0, 0, 0], 2), ([1000, 0, 0], 5)];
+    *model.points = vec![([0, 0, 0], 2), ([1000, 0, 0], 5)];
     model.class_counts = vec![(2, 40), (5, 7)];
     model.cloud = Some("survey.ohl".into());
     let mut harness = Harness::builder()

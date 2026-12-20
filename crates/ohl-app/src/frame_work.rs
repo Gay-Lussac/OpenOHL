@@ -45,6 +45,12 @@ pub fn begin(spread: bool) {
     TAKEN.set(false);
 }
 
+/// Whether this frame spreads its heavy work (a large line, or the
+/// tests' `one_a_frame`).
+pub fn spreading() -> bool {
+    STARTED.get().is_some()
+}
+
 /// Whether heavy work may be started in this frame: spreading off, the
 /// first asking in the frame, or the frame has not taken [`BUDGET`] yet.
 /// No: the caller keeps what it shows and asks for another frame.

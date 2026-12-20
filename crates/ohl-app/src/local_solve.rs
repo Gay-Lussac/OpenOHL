@@ -438,7 +438,7 @@ mod tests {
             .unwrap()
             .case
             .clone();
-        (m.line, m.library, wind)
+        (ohl_line::Line::clone(&m.line), m.library, wind)
     }
 
     type Shapes = Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>;

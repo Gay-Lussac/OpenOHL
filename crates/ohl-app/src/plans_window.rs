@@ -1085,7 +1085,7 @@ mod tests {
         let mut model = crate::tests::synthetic();
         assert!(model.cases.len() > 1);
         let k = model.cases.len() - 1;
-        model.cases[k] = crate::model::Solved::pending(model.cases[k].case.clone());
+        model.cases[k] = crate::model::Solved::pending(model.cases[k].case.clone()).into();
         let mut w = crate::drawings::DrawingsWindow {
             formats: vec![ohl_drawing::export::Format::Pdf],
             ..Default::default()

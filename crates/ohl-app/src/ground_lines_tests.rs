@@ -594,7 +594,7 @@ fn with_a_gantry() -> model::Model {
     line.sections.push(s4);
     for k in 0..m.cases.len() {
         let case = m.cases[k].case.clone();
-        m.cases[k] = model::Solved::new(&m.line, &m.library, case);
+        m.cases[k] = model::Solved::new(&m.line, &m.library, case).into();
     }
     m
 }
@@ -1590,7 +1590,7 @@ fn a_displayed_project_line_adds_its_envelope_a_hidden_one_does_not() {
         library: None,
         cables_changed: Default::default(),
         line: variant,
-        cases,
+        cases: cases.into_iter().map(Into::into).collect(),
         color: [200, 100, 200],
         serial: model::next_serial(),
         part: None,

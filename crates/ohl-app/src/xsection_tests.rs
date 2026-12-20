@@ -998,7 +998,7 @@ fn lidar_points_within_the_slab_only() {
             5,
         ));
     }
-    m.points = points;
+    m.points = points.into();
     let p = placed(&m, At::Station(155.0));
     let grid = crate::xsection::PointGrid::new(&m);
     let s = crate::xsection::slab(&m, &grid, &p.plane, 10.0, 40.0);
@@ -1059,7 +1059,7 @@ fn pictures_of_the_cross_section() {
             }
         }
     }
-    m.points = points;
+    m.points = points.into();
     let Some(mut h) = gpu_harness(m) else {
         return;
     };

@@ -128,7 +128,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
         let stored = r
             .model
             .session()
-            .map_or_else(|| r.model.line.clone(), |s| s.export());
+            .map_or_else(|| ohl_line::Line::clone(&r.model.line), |s| s.export());
         w.plan = Some((ohl_io::import_into::plan(&stored, &libs, p, &w.how), stamp));
         w.stale = false;
     }

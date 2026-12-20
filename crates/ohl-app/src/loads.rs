@@ -1365,7 +1365,7 @@ impl LoadsPage {
             (a, b) => a.or(b),
         };
         let inputs = Inputs {
-            line: part.unwrap_or_else(|| model.line.clone()),
+            line: part.unwrap_or_else(|| ohl_line::Line::clone(&model.line)),
             library: model.library.clone(),
             types: model
                 .types
@@ -1391,7 +1391,7 @@ impl LoadsPage {
             model,
             &plan.order,
             || crate::loads_shared::UsageInputs {
-                line: model.line.clone(),
+                line: ohl_line::Line::clone(&model.line),
                 library: inputs.library.clone(),
                 types: inputs.types.clone(),
                 sections: inputs.sections.clone(),

@@ -827,7 +827,7 @@ pub(crate) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
             m,
             rules.iter().filter_map(|r| r.surface.clone()),
         ),
-        line: m.line.clone(),
+        line: ohl_line::Line::clone(&m.line),
         library: m.library.clone(),
         states,
         solved: None,

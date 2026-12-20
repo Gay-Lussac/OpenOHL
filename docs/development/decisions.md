@@ -31,6 +31,31 @@ drawing the same to the bit; the files unchanged).
   parsed the same (tests, and the debug text of a country's 1 417 types
   the same).
 
+## 2026-12-20 (built: the display's heavy pieces off the window's thread)
+
+**Decision (2026-12-19):** "Keep going without me unless it's critical"
+(the next points: a route ticked, applied and checked on the whole
+country without a frame over 100 ms). In the application only
+(`ohl-app`, and `ohl-render`'s tiles laid out in two steps); nothing in
+the core.
+
+- **The model shares what the display reads.** Its line, its solutions,
+  its own case's solution, its LiDAR points and what it keeps are held
+  by `Arc` (`off_thread::Shared`, copied on write): a copy of the model
+  for the display (`Model::shared_copy`) costs next to nothing and goes to
+  another thread; the model's own is copied only when it is changed while
+  a piece still holds it.
+- **The heavy pieces on a thread of their own** on a network of more than
+  2 000 sections: the network's chunk indexes and their tiles, its
+  chunks, the profile's drawing. The view shows what it had until the
+  piece is there, and takes it only when it was made from what the model
+  holds now, in a frame with time for it. While a structure is dragged
+  they are made on the window's thread as before (each step changes the
+  line, which a piece under way would have the model copy whole).
+- The pieces are made by the same code from the same data: the same to
+  the bit (tests: the indexes made on a shared copy on another thread;
+  the 3D view and the profile settled after a drag and a route ticked).
+
 ## 2026-12-19 (built: a line's lookups kept between scopes, a change in the core)
 
 **Decision (2026-12-19):** "Go ahead with the next points and keep going

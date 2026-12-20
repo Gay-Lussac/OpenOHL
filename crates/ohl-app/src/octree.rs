@@ -79,6 +79,10 @@ impl NodePoints {
     }
 }
 
+/// Time for the nodes read to go to the graphics card in one frame
+/// (beyond the first): the others in the next frames.
+const UPLOAD_TIME: std::time::Duration = std::time::Duration::from_millis(12);
+
 /// A node read.
 struct Done {
     node: usize,
@@ -130,6 +134,9 @@ pub struct PointOctree {
     /// Nodes that failed to read (not asked again until the settings
     /// change).
     failed: HashSet<usize>,
+    /// Nodes read, not on the graphics card yet: those beyond a frame's
+    /// time for them ([`UPLOAD_TIME`]) wait for the next.
+    arrived: VecDeque<Done>,
     /// What the last frame did.
     pub stats: StreamStats,
     /// The reader threads; each gives its reader (its connection to the
@@ -214,6 +221,7 @@ impl PointOctree {
             generation: 0,
             settings: None,
             failed: HashSet::new(),
+            arrived: VecDeque::new(),
             stats: StreamStats::default(),
             readers: threads,
         })
@@ -233,6 +241,7 @@ impl PointOctree {
         }
         self.generation += 1;
         self.failed.clear();
+        self.arrived.clear();
         let (lock, _) = &*self.queue;
         if let Ok(mut q) = lock.lock() {
             q.wanted.clear();
@@ -263,12 +272,24 @@ impl PointOctree {
             };
             // Under the lock: a node is either back here or still busy.
             while let Ok(d) = self.rx.try_recv() {
-                if d.generation != self.generation {
-                    continue;
+                if d.generation == self.generation {
+                    self.arrived.push_back(d);
+                }
+            }
+            // To the graphics card in their order, while the frame has
+            // time for them (at least one): a view moved far on a large
+            // cloud brought back 80 ms of them at once (2026-12-20).
+            let started = std::time::Instant::now();
+            let mut uploaded = 0;
+            while let Some(d) = self.arrived.pop_front() {
+                if uploaded > 0 && started.elapsed() > UPLOAD_TIME {
+                    self.arrived.push_front(d);
+                    break;
                 }
                 match d.scene {
                     Ok((scene, drawn, points)) => {
                         cache.insert(d.node, make(&scene, drawn), points);
+                        uploaded += 1;
                     }
                     Err(e) => {
                         log::warn!("LiDAR node {}: {e}", d.node);
@@ -276,13 +297,19 @@ impl PointOctree {
                     }
                 }
             }
+            let waiting: HashSet<usize> = self.arrived.iter().map(|d| d.node).collect();
             q.wanted = selection
                 .nodes
                 .iter()
                 .copied()
-                .filter(|i| !cache.contains(*i) && !q.busy.contains(i) && !self.failed.contains(i))
+                .filter(|i| {
+                    !cache.contains(*i)
+                        && !q.busy.contains(i)
+                        && !self.failed.contains(i)
+                        && !waiting.contains(i)
+                })
                 .collect();
-            q.wanted.len() + q.busy.len()
+            q.wanted.len() + q.busy.len() + self.arrived.len()
         };
         if pending > 0 {
             cv.notify_all();

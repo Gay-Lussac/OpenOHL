@@ -567,7 +567,7 @@ fn wire_clearances_check_all_four_pairs_of_two_still_shapes() {
         ..first.clone()
     });
     // Another line 4 m along, its jumper of two shapes too.
-    let mut beside = m.line.clone();
+    let mut beside = ohl_line::Line::clone(&m.line);
     beside.jumpers.truncate(1);
     for s in &mut beside.structures {
         s.position[0] += 4.0;

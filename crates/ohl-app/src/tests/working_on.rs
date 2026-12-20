@@ -213,7 +213,8 @@ fn loads_inputs(model: &model::Model, line: ohl_line::Line) -> crate::loads::Inp
 #[test]
 fn structure_loads_on_the_routes_worked_on_equal_the_whole_lines() {
     let mut model = synthetic();
-    let (whole, _) = crate::loads::compute(&loads_inputs(&model, model.line.clone()));
+    let (whole, _) =
+        crate::loads::compute(&loads_inputs(&model, ohl_line::Line::clone(&model.line)));
     let whole = whole.unwrap();
     model.set_work_routes(routes(&["branch"]));
     let on = model.scope().unwrap().structures;
@@ -297,7 +298,7 @@ fn structure_loads_on_the_routes_worked_on_equal_the_whole_lines() {
     );
     let part = part.unwrap();
     assert!(part.sections.len() < split.line.sections.len(), "{words}");
-    let (a, _) = crate::loads::compute(&loads_inputs(&split, split.line.clone()));
+    let (a, _) = crate::loads::compute(&loads_inputs(&split, ohl_line::Line::clone(&split.line)));
     let (b, _) = crate::loads::compute(&loads_inputs(&split, part));
     for (a, b) in a.unwrap().iter().zip(&b.unwrap()) {
         let keep = |l: &&ohl_loads::AttachmentLoad| on.contains(&l.structure);
@@ -492,7 +493,7 @@ fn working_on_benchmark() {
             )
             .0
             .unwrap(),
-            None => m.line.clone(),
+            None => ohl_line::Line::clone(&m.line),
         };
         crate::loads::Inputs {
             plan: None,
@@ -763,7 +764,7 @@ fn working_on_rendered_for_review() {
         r.model.routes_chosen_for_you =
             Some("Working on route main of 2: Versions › Working on…".into());
         for k in 0..r.model.cases.len() {
-            r.model.cases[k] = crate::model::Solved::pending(r.model.cases[k].case.clone());
+            r.model.cases[k] = crate::model::Solved::pending(r.model.cases[k].case.clone()).into();
         }
         let shown = r.case;
         r.model.ensure_drawn(shown);

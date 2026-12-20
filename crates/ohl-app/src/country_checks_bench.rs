@@ -137,7 +137,7 @@ fn country_checks_benchmark() {
             let mut case = c.case.clone();
             case.temperature =
                 ohl_core::units::Temperature::from_celsius(case.temperature.celsius() + 1e-3);
-            *c = model::Solved::pending(case);
+            *c = model::Solved::pending(case).into();
         }
         println!("{name:<32} {}", f(&m));
     };

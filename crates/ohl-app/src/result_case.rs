@@ -70,6 +70,21 @@ pub struct ResultCase {
 }
 
 impl ResultCase {
+    /// The same, nothing being solved ([`crate::model::Model::shared_copy`]).
+    pub fn shared_copy(&self) -> Self {
+        Self {
+            from: self.from,
+            selection: self.selection.clone(),
+            sections: self.sections.clone(),
+            case: self.case,
+            says: self.says.clone(),
+            at: self.at,
+            colour: self.colour,
+            wires: self.wires.clone(),
+            pending: None,
+        }
+    }
+
     /// A result of `from` that selected `selection`, found in sections
     /// `sections` in the case called `case` (`None` when not in the
     /// model's `cases`), said `says` at `at`.

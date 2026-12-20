@@ -414,7 +414,7 @@ fn write_cases(model: &mut model::Model, text: &str) {
 
 fn inputs(model: &model::Model, local: bool) -> crate::loads::Inputs {
     crate::loads::Inputs {
-        line: model.line.clone(),
+        line: ohl_line::Line::clone(&model.line),
         library: model.library.clone(),
         types: model
             .types

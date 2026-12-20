@@ -304,7 +304,10 @@ fn each_case_is_drawn_once_as_given() {
     )
     .unwrap()
     .cases;
-    m.cases = file.into_iter().map(Solved::pending).collect();
+    m.cases = file
+        .into_iter()
+        .map(|c| Solved::pending(c).into())
+        .collect();
     let (calm, right, left, ahead, gust, plain) = (0, 1, 2, 3, 4, 5);
     let show = |m: &mut crate::model::Model, cases: Vec<usize>| {
         m.shown_cases = cases.clone();

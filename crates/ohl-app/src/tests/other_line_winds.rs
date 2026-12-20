@@ -83,7 +83,10 @@ fn with_winds(name: &str) -> Model {
     )
     .unwrap()
     .cases;
-    m.cases = file.into_iter().map(Solved::pending).collect();
+    m.cases = file
+        .into_iter()
+        .map(|c| Solved::pending(c).into())
+        .collect();
     m.show_line("phase 1").unwrap();
     m
 }

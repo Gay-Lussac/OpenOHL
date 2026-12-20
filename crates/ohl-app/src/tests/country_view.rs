@@ -597,3 +597,138 @@ fn the_wires_placed_on_every_core_are_those_placed_on_one() {
     same(&crate::scene::placed_by_parts(maker.placer(), &items, 7));
     same(&crate::scene::placed_on_every_core(maker.placer(), &items));
 }
+
+/// The network's chunk indexes made off the window's thread on a copy of
+/// the model that shares its line and solutions (2026-12-20) are those
+/// made on the model: the same chunks, bounds and geometry at every level
+/// and of the solids, with every route and with one route worked on.
+#[test]
+fn the_indexes_made_on_a_shared_copy_are_those_made_on_the_model() {
+    use crate::chunks::ChunkIndex;
+    let lod = crate::lod::LodSettings::default();
+    let same = |m: &model::Model, what: &str| {
+        for layer in [Layer::Structures, Layer::Wires, Layer::OtherCases] {
+            let here = ChunkIndex::new(m, layer, 0);
+            let copy = m.shared_copy();
+            let there = std::thread::spawn(move || ChunkIndex::new(&copy, layer, 0))
+                .join()
+                .unwrap();
+            assert!(there.current(m), "{what} {layer:?}");
+            let keys = |i: &ChunkIndex| {
+                let mut k: Vec<String> = i.keys().map(|k| format!("{k:?}")).collect();
+                k.sort();
+                k
+            };
+            assert_eq!(keys(&here), keys(&there), "{what} {layer:?}");
+            let row = lod.row(layer);
+            let mut tiles: Vec<_> = here.keys().map(|(t, _)| t).collect();
+            tiles.sort();
+            // (The other cases' layer: none with one case shown.)
+            assert!(
+                !tiles.is_empty() || layer == Layer::OtherCases,
+                "{what} {layer:?}"
+            );
+            for t in &tiles {
+                for level in 0..ohl_render::pyramid::DETAILS {
+                    let a = format!("{:?}", here.build(m, layer, t, level, &row));
+                    let b = format!("{:?}", there.build(m, layer, t, level, &row));
+                    assert!(a == b, "{what} {layer:?} {t:?} level {level}");
+                }
+                let a = format!("{:?}", here.build_near(m, t));
+                let b = format!("{:?}", there.build_near(m, t));
+                assert!(a == b, "{what} {layer:?} {t:?} near");
+            }
+        }
+    };
+    let mut m = country("country-shared-index", 300);
+    same(&m, "every route");
+    let route = m.line.routes[1].id.clone();
+    m.set_work_routes([route].into());
+    let lib = m.library.clone();
+    let dirty: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
+    let part = m.worked_part();
+    m.cases[0].update_on(&m.line, &lib, &dirty, part);
+    same(&m, "a route worked on");
+}
+
+/// A line whose heavy pieces are made off the window's thread (the
+/// network's chunks and their indexes, the profile; 2026-12-20): a
+/// structure dragged and let go, another route ticked, the frames
+/// meanwhile show what was drawn before, and once settled the 3D view and
+/// the profile are drawn to the bit as when all is made again on the
+/// window's thread.
+#[test]
+fn work_off_the_windows_thread_settles_to_the_same_pictures() {
+    if !crate::tests::gpu() {
+        return;
+    }
+    let m = country("country-off-thread", 300);
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1200.0, 800.0))
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    let settle = |h: &mut Harness<'_, App>| -> usize {
+        let t = std::time::Instant::now();
+        let mut waited = 0;
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let left =
+                r.view3d.pending() + r.model.solving.len() + usize::from(r.profile.pending());
+            if left == 0 {
+                break;
+            }
+            waited += 1;
+            assert!(t.elapsed().as_secs() < 120, "not settled: {left}");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        h.run_steps(3);
+        waited
+    };
+    let shot = |h: &mut Harness<'_, App>, tab: crate::app::Tab| {
+        h.state_mut().show_tab(tab);
+        h.run_steps(3);
+        // (Whatever a tab's frames started: there before the picture.)
+        settle(h);
+        let image = h.render().expect("renders");
+        image.into_raw()
+    };
+    let pictures = |h: &mut Harness<'_, App>| {
+        settle(h);
+        let profile = shot(h, crate::app::Tab::Profile);
+        let view = shot(h, crate::app::Tab::View3d);
+        (view, profile)
+    };
+    h.state_mut().show_tab(crate::app::Tab::View3d);
+    settle(&mut h);
+    crate::off_thread::set_always(true);
+    // A structure dragged (its pieces made on the window's thread), let
+    // go without a command (the line changed back, then the views told),
+    // then another route ticked.
+    let r = h.state_mut().ready().unwrap();
+    let id = r.model.line.structures[4].id.clone();
+    let p = r.model.line.structure(&id).unwrap().position;
+    r.model.preview_move(0, &id, [p[0] + 20.0, p[1], p[2]]);
+    r.refresh_views();
+    settle(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    r.model.cancel_preview(0, &id);
+    r.refresh_views();
+    let waited = settle(&mut h);
+    assert!(waited > 0, "{waited}");
+    let r = h.state_mut().ready().unwrap();
+    let route = r.model.line.routes[1].id.clone();
+    r.model.set_work_routes([route].into());
+    r.refresh_views();
+    let waited = settle(&mut h);
+    assert!(waited > 0, "{waited}");
+    let off = pictures(&mut h);
+    crate::off_thread::set_always(false);
+    // All made again on the window's thread.
+    let r = h.state_mut().ready().unwrap();
+    r.view3d.rebuild_all();
+    r.profile.invalidate();
+    let here = pictures(&mut h);
+    assert!(off.0 == here.0, "the 3D view");
+    assert!(off.1 == here.1, "the profile");
+}

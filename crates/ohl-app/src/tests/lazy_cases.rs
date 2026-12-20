@@ -148,7 +148,7 @@ fn edit_catch_up_timing() {
     m.shown_cases = vec![0];
     m.selection_case = None;
     for k in 0..n {
-        m.cases[k] = model::Solved::pending(m.cases[k].case.clone());
+        m.cases[k] = model::Solved::pending(m.cases[k].case.clone()).into();
     }
     let t = Instant::now();
     m.ensure_solved(0);

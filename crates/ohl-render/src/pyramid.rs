@@ -84,6 +84,15 @@ pub struct Pyramid<K> {
     finest: usize,
 }
 
+/// The tiles of a [`Pyramid`] laid out ([`Pyramid::layout`]), nothing of
+/// them built.
+#[derive(Debug)]
+pub struct Layout<K> {
+    nodes: HashMap<K, Node<K>>,
+    roots: Vec<K>,
+    finest: usize,
+}
+
 impl<K> Default for Pyramid<K> {
     fn default() -> Self {
         Self {
@@ -105,40 +114,81 @@ impl<K: Eq + Hash + Clone + Ord> Pyramid<K> {
     /// The tiles `cells`; what was built before is drawn until it is built
     /// again (a tile gone: no longer).
     pub fn reset(&mut self, cells: impl IntoIterator<Item = Cell<K>>) {
-        let mut before = std::mem::take(&mut self.nodes);
-        self.drawn.clear();
-        self.finest = 0;
+        let before = self.reset_to(Self::layout(cells));
+        drop(before);
+    }
+
+    /// The tiles `cells` laid out for [`Pyramid::reset_to`]: on any thread
+    /// (2026-12-20: 150 ms on a country's network).
+    pub fn layout(cells: impl IntoIterator<Item = Cell<K>>) -> Layout<K> {
+        let mut p = Self::default();
         let mut inside: std::collections::HashSet<K> = std::collections::HashSet::new();
         for c in cells {
-            self.finest += usize::from(c.level == 0);
+            p.finest += usize::from(c.level == 0);
             inside.extend(c.children.iter().cloned());
-            let kept = before.remove(&c.key).filter(|n| n.level == c.level);
-            let used = kept.as_ref().map_or(0, |n| n.used);
-            let scene = kept.and_then(|n| n.scene);
-            self.nodes.insert(
+            p.nodes.insert(
                 c.key,
                 Node {
                     level: c.level,
                     bounds: c.bounds,
                     children: c.children,
                     finest: usize::from(c.level == 0),
-                    old: scene.is_some(),
-                    scene,
-                    used,
+                    old: false,
+                    scene: None,
+                    used: 0,
                 },
             );
         }
-        self.roots = self
+        p.roots = p
             .nodes
             .keys()
             .filter(|k| !inside.contains(k))
             .cloned()
             .collect();
-        self.roots.sort();
-        self.stats = PlanStats::default();
-        let roots = self.roots.clone();
+        p.roots.sort();
+        let roots = p.roots.clone();
         for k in &roots {
-            self.count(k);
+            p.count(k);
+        }
+        Layout {
+            nodes: p.nodes,
+            roots: p.roots,
+            finest: p.finest,
+        }
+    }
+
+    /// The tiles of `layout` ([`Pyramid::reset`] in two steps): what was
+    /// built before is drawn until it is built again (a tile gone: no
+    /// longer). What is let go is handed back, to be freed elsewhere.
+    pub fn reset_to(&mut self, layout: Layout<K>) -> Layout<K> {
+        let Layout {
+            mut nodes,
+            roots,
+            finest,
+        } = layout;
+        let before = std::mem::take(&mut self.nodes);
+        let mut gone: HashMap<K, Node<K>> = HashMap::new();
+        for (k, mut b) in before {
+            match nodes.get_mut(&k).filter(|n| n.level == b.level) {
+                Some(n) => {
+                    n.used = b.used;
+                    n.old = b.scene.is_some();
+                    n.scene = b.scene.take();
+                }
+                None => {
+                    gone.insert(k, b);
+                }
+            }
+        }
+        self.nodes = nodes;
+        self.drawn.clear();
+        self.finest = finest;
+        self.roots = roots;
+        self.stats = PlanStats::default();
+        Layout {
+            nodes: gone,
+            roots: Vec::new(),
+            finest: 0,
         }
     }
 

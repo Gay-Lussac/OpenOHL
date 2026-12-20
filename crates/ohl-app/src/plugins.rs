@@ -1715,7 +1715,7 @@ impl Plugins {
             Job::Import {
                 format: w.format.clone(),
                 path,
-                base: Box::new(model.line.clone()),
+                base: Box::new(ohl_line::Line::clone(&model.line)),
                 options,
             }
         };

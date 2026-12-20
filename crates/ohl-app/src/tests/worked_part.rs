@@ -147,7 +147,7 @@ pub(super) fn opened(name: &str, line: &ohl_line::Line) -> Model {
 /// No case solved any more.
 pub(super) fn forget(m: &mut Model) {
     for c in &mut m.cases {
-        *c = Solved::pending(c.case.clone());
+        *c = Solved::pending(c.case.clone()).into();
     }
 }
 

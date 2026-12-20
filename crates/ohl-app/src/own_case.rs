@@ -71,7 +71,7 @@ pub struct OwnCase {
     /// Its solution as drawn: every section and jumper of the one solve
     /// (pending until solved; while solved again, the sections as solved
     /// before drawn dashed red: [`Solved::last_solved`]).
-    pub solved: Solved,
+    pub solved: crate::off_thread::Shared<Solved>,
     /// The solve it was drawn from (Solve and keep keeps it when current).
     pub solve: Option<Arc<ReferenceSolve>>,
     /// What that solve was made from.
@@ -103,10 +103,21 @@ impl std::fmt::Debug for OwnCase {
     }
 }
 
+impl OwnCase {
+    /// Its solution as drawn, shared, and nothing under way
+    /// ([`crate::model::Model::shared_copy`]).
+    pub fn shared_copy(&self) -> Self {
+        Self {
+            solved: self.solved.clone(),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for OwnCase {
     fn default() -> Self {
         Self {
-            solved: Solved::pending(own_weather()),
+            solved: Solved::pending(own_weather()).into(),
             solve: None,
             from: None,
             checked: None,
@@ -141,7 +152,7 @@ impl Model {
         if k == OWN_CASE {
             Some(&self.own.solved)
         } else {
-            self.cases.get(k)
+            self.cases.get(k).map(|c| &**c)
         }
     }
 
@@ -275,7 +286,9 @@ impl Model {
         }
         // Drawn as solved before, dashed red, while solved again.
         if self.own.solved.ready {
-            let before = std::mem::replace(&mut self.own.solved, Solved::pending(own_weather()));
+            let before =
+                std::mem::replace(&mut self.own.solved, Solved::pending(own_weather()).into())
+                    .into_inner();
             let mut last = before.last_solved;
             for s in before.shapes {
                 last.insert(s.section.clone(), s);
@@ -346,7 +359,7 @@ impl Model {
         match answer {
             Ok(solve) => {
                 self.own.seconds = (solve.setup + solve.solve + solve.jumpers_time).as_secs_f64();
-                self.own.solved = solved_of(&self.line, &solve);
+                self.own.solved = solved_of(&self.line, &solve).into();
                 self.own.solve = Some(Arc::new(solve));
                 self.own.from = Some(from);
                 self.own.checked = None;
@@ -369,7 +382,7 @@ impl Model {
             token.cancel();
         }
         self.own.seconds = (solve.setup + solve.solve + solve.jumpers_time).as_secs_f64();
-        self.own.solved = solved_of(&self.line, solve);
+        self.own.solved = solved_of(&self.line, solve).into();
         self.own.solve = Some(Arc::new(solve.clone()));
         self.own.from = Some((solve.state.fingerprint.clone(), solve.state.level));
         self.own.checked = None;

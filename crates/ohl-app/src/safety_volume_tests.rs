@@ -246,7 +246,7 @@ fn safety_volumes_are_built_drawn_saved_and_exported() {
     // The line changed: out of date, dimmed, Run again offered.
     {
         let r = h.state_mut().ready().unwrap();
-        let mut line = r.model.line.clone();
+        let mut line = ohl_line::Line::clone(&r.model.line);
         line.structures[1].position[2] += 1.0;
         assert!(r.perform(crate::edit::Action::Command {
             what: "raised a structure".into(),

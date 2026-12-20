@@ -110,6 +110,7 @@ mod next_steps;
 mod notices;
 mod object_list;
 mod octree;
+mod off_thread;
 mod offline_copy;
 mod offline_neighbours;
 mod own_case;

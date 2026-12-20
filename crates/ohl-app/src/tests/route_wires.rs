@@ -140,7 +140,7 @@ fn families(m: &mut model::Model, line: &ohl_line::Line) -> Vec<(&'static str, S
         &line.defaults,
     );
     let bom = ohl_bom::bill_of_materials(line, &m.library, &ohl_bom::cost::Hardware::default());
-    let saved = std::mem::replace(&mut m.line, line.clone());
+    let saved = std::mem::replace(&mut m.line, line.clone().into());
     let rules = ohl_clearance::RuleSet::parse(
         "[[rule]]\nname = \"between wires\"\ntarget = \"same_line\"\nradial = 400.0\n",
     )

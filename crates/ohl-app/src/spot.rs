@@ -321,7 +321,7 @@ impl SpotWindow {
             }
         }
         Ok(Inputs {
-            line: model.line.clone(),
+            line: ohl_line::Line::clone(&model.line),
             ground,
             types,
             insulators,

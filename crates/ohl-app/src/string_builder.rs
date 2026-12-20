@@ -391,7 +391,7 @@ impl AssemblyList {
             let others: Vec<(&str, &ohl_line::Line)> = model
                 .other_lines
                 .iter()
-                .map(|o| (o.name.as_str(), &o.line))
+                .map(|o| (o.name.as_str(), &*o.line))
                 .collect();
             let uses = crate::library::LineUses::of(&model.line, model.working_on(), &others);
             self.uses = Some((key, uses));

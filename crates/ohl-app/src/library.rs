@@ -1859,7 +1859,7 @@ impl LibraryPage {
         let others: Vec<(&str, &ohl_line::Line)> = cx
             .other_lines
             .iter()
-            .map(|o| (o.name.as_str(), &o.line))
+            .map(|o| (o.name.as_str(), &*o.line))
             .collect();
         self.uses = Some((key, LineUses::of(line, cx.work_routes, &others)));
     }

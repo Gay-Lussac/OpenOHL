@@ -13,7 +13,7 @@ use super::*;
 fn hidden_lidar_classes_are_not_drawn() {
     let mut model = synthetic();
     // Ground (2) and high vegetation (5) points.
-    model.points = vec![([0, 0, 0], 2), ([1000, 0, 0], 5), ([2000, 0, 0], 5)];
+    *model.points = vec![([0, 0, 0], 2), ([1000, 0, 0], 5), ([2000, 0, 0], 5)];
     let drawn = |m: &model::Model| {
         crate::scene::layer(m, crate::scene::Layer::Points, 0, &Selection::None)
             .counts()
@@ -374,7 +374,7 @@ fn files_are_created_opened_and_closed() {
 fn the_survey_window_stays_open_for_several_classes() {
     let mut model = synthetic();
     // Ground (2), low and high vegetation (3, 5), building (6).
-    model.points = vec![
+    *model.points = vec![
         ([0, 0, 0], 2),
         ([1000, 0, 0], 3),
         ([2000, 0, 0], 5),
@@ -432,7 +432,7 @@ fn the_survey_window_stays_open_for_several_classes() {
 #[test]
 fn dragging_over_classes_gives_them_one_state() {
     let mut model = synthetic();
-    model.points = vec![
+    *model.points = vec![
         ([0, 0, 0], 2),
         ([1000, 0, 0], 3),
         ([2000, 0, 0], 4),

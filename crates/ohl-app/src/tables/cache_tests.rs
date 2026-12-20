@@ -80,7 +80,7 @@ fn cached_rows_follow_the_model() {
     let kind = TableKind::Sections;
     let before = page.cached_rows(kind, &model, 0);
     let case = model.cases[0].case.clone();
-    model.cases[0] = crate::model::Solved::new(&model.line, &model.library, case);
+    model.cases[0] = crate::model::Solved::new(&model.line, &model.library, case).into();
     assert!(!Arc::ptr_eq(&before, &page.cached_rows(kind, &model, 0)));
     // Another case.
     let again = page.cached_rows(kind, &model, 0);

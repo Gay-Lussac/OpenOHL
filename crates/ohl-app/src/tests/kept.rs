@@ -99,7 +99,7 @@ fn string_pieces_are_made_once_per_case_and_solution() {
         .position(|c| model::has_mirror(&c.case))
         .unwrap();
     let case = m.cases[windy].case.clone();
-    m.cases[windy] = model::Solved::as_shown(&m.line, &m.library, case);
+    m.cases[windy] = model::Solved::as_shown(&m.line, &m.library, case).into();
     for k in 0..n {
         assert_eq!(
             *crate::selection::string_pieces(&m, k),

@@ -552,7 +552,7 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
     }
     // Solved from scratch in every case (nothing before): the chords.
     for k in 0..m.cases.len() {
-        m.cases[k] = model::Solved::new(&m.line, &m.library, m.cases[k].case.clone());
+        m.cases[k] = model::Solved::new(&m.line, &m.library, m.cases[k].case.clone()).into();
     }
     let d = m.unsolved_drawn("S1", 0).unwrap();
     assert!(d.from.contains("chords"), "{}", d.from);

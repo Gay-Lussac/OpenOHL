@@ -449,7 +449,7 @@ pub(crate) fn drape_alignment(
 /// threads ([`WireMaker::placer`]).
 #[derive(Clone, Copy)]
 pub struct Placer<'a> {
-    cases: &'a [crate::model::Solved],
+    cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
     own: &'a crate::model::Solved,
     faded: &'a [std::sync::Arc<crate::worked_part::NotCalculated>],
 }
@@ -459,7 +459,7 @@ impl<'a> Placer<'a> {
         if k == crate::own_case::OWN_CASE {
             Some(self.own)
         } else {
-            self.cases.get(k)
+            self.cases.get(k).map(|c| &**c)
         }
     }
 
@@ -842,7 +842,7 @@ impl Structures {
     pub fn new(
         model: &Model,
         line: &ohl_line::Line,
-        cases: &[crate::model::Solved],
+        cases: &[crate::off_thread::Shared<crate::model::Solved>],
         case: usize,
         tint: Option<[u8; 3]>,
     ) -> Self {
@@ -987,7 +987,7 @@ impl Structures {
         // What each reaches but its strings as solved: kept for the
         // model's line.
         let _given = crate::perf::span("structures: reach given");
-        let given = std::ptr::eq(line, &model.line).then(|| {
+        let given = std::ptr::eq(line, &*model.line).then(|| {
             model.kept.structure_reach.get(model.line_version, || {
                 line.structures
                     .iter()
@@ -1147,7 +1147,7 @@ fn volumes_drawn(
 pub struct StructureMaker<'a> {
     model: &'a Model,
     line: &'a ohl_line::Line,
-    cases: &'a [crate::model::Solved],
+    cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
     /// One colour for everything (a project line).
     tint: Option<[u8; 3]>,
     scope: Option<std::sync::Arc<crate::model::Scope>>,
@@ -1159,7 +1159,7 @@ impl<'a> StructureMaker<'a> {
     pub fn new(
         model: &'a Model,
         line: &'a ohl_line::Line,
-        cases: &'a [crate::model::Solved],
+        cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
         tint: Option<[u8; 3]>,
         of: &'a Structures,
     ) -> Self {
@@ -1368,7 +1368,7 @@ pub fn structures(
     out: &mut Vec<Prim>,
     model: &Model,
     line: &ohl_line::Line,
-    cases: &[crate::model::Solved],
+    cases: &[crate::off_thread::Shared<crate::model::Solved>],
     case: usize,
     tint: Option<[u8; 3]>,
 ) {
@@ -1437,7 +1437,7 @@ pub enum WireItem {
 pub struct WireMaker<'a> {
     model: &'a Model,
     line: &'a ohl_line::Line,
-    cases: &'a [crate::model::Solved],
+    cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
     /// One colour for everything (a project line).
     tint: Option<[u8; 3]>,
     alpha: u8,
@@ -1460,7 +1460,7 @@ pub fn wires(
     out: &mut Vec<Prim>,
     model: &Model,
     line: &ohl_line::Line,
-    cases: &[crate::model::Solved],
+    cases: &[crate::off_thread::Shared<crate::model::Solved>],
     case: usize,
     shown: bool,
     tint: Option<[u8; 3]>,
@@ -1476,7 +1476,7 @@ impl<'a> WireMaker<'a> {
     pub fn new(
         model: &'a Model,
         line: &'a ohl_line::Line,
-        cases: &'a [crate::model::Solved],
+        cases: &'a [crate::off_thread::Shared<crate::model::Solved>],
         case: usize,
         shown: bool,
         tint: Option<[u8; 3]>,
@@ -1513,7 +1513,7 @@ impl<'a> WireMaker<'a> {
         if k == crate::own_case::OWN_CASE {
             Some(&self.model.own.solved)
         } else {
-            self.cases.get(k)
+            self.cases.get(k).map(|c| &**c)
         }
     }
 
@@ -1524,7 +1524,7 @@ impl<'a> WireMaker<'a> {
         // section and bundle, looked up rather than searched through the
         // whole line for every wire drawn — the same objects, so the same
         // wires.
-        if std::ptr::eq(self.line, &self.model.line) {
+        if std::ptr::eq(self.line, &*self.model.line) {
             self.model.line_indexed(|| self.items_in(case, shown))
         } else {
             ohl_line::lookups::indexed(self.line, None, || self.items_in(case, shown))
@@ -1564,7 +1564,7 @@ impl<'a> WireMaker<'a> {
         // these items, all the sections' ids gathered again at each route
         // ticked, 65-150 ms on a country network): the same section, the
         // first of its id.
-        let index = std::ptr::eq(line, &model.line).then(|| model.line_index());
+        let index = std::ptr::eq(line, &*model.line).then(|| model.line_index());
         let section = |id: &str| match &index {
             Some(i) => i
                 .position(ohl_line::index::Of::Section, id)

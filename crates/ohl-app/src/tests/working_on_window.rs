@@ -779,7 +779,7 @@ fn a_check_solves_what_it_covers_whatever_is_ticked() {
     assert!(r.model.worked_part().is_some(), "calculated in part");
     let k = 1;
     let case = r.model.cases[k].case.clone();
-    r.model.cases[k] = crate::model::Solved::pending(case);
+    r.model.cases[k] = crate::model::Solved::pending(case).into();
     r.model.whole_wanted.clear();
     r.model.ensure_drawn(k);
     assert!(!r.model.cases[k].ready, "calculated in part");

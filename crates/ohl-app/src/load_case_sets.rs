@@ -291,7 +291,7 @@ pub fn give_command(
         .editing
         .as_ref()
         .map_err(|e| format!("read-only: {e}"))?;
-    let mut line = model.line.clone();
+    let mut line = ohl_line::Line::clone(&model.line);
     if let Some(stored) = model.stored_line() {
         line.structure_groups = stored.structure_groups.clone();
     }
