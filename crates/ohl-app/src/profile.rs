@@ -1264,6 +1264,7 @@ impl ProfileView {
 
     /// Whether its drawing is being made off the window's thread (the
     /// benchmarks and tests wait for it).
+    #[cfg(test)]
     pub fn pending(&self) -> bool {
         self.piece.is_some()
     }
