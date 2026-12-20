@@ -254,26 +254,28 @@ impl WireTensionsWindow {
                 return;
             }
         };
-        // The line with the local conditions when ticked (the wind for
-        // strength).
-        // On the scope's sections; with the structures flexible on the
-        // whole line (each structure moves every wire at it).
-        let on = {
-            let _s = crate::perf::span("run: what it runs on");
-            RunOn::of(model, &self.scope, Reads::Own).flexible(level.level)
-        };
-        let local = {
-            let _s = crate::perf::span("run: local conditions");
-            crate::local_solve::prepare(on.line(&model.line), self.local, LOCAL.0)
-        };
         let library = {
             let _s = crate::perf::span("run: the library copied");
             model.library.clone()
         };
         let rules = self.rules.clone();
+        // What it runs on worked out with the job, off the window's thread
+        // (2026-12-20: 85 ms of Run's frame on a country), from a copy of
+        // the model sharing its line and what it keeps: the same part.
+        let copy = {
+            let _s = crate::perf::span("run: the model shared");
+            model.shared_copy()
+        };
+        let (scope, ticked) = (self.scope.clone(), self.local);
         let _s = crate::perf::span("run: the revision taken, the job started");
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
+            // The line with the local conditions when ticked (the wind for
+            // strength).
+            // On the scope's sections; with the structures flexible on the
+            // whole line (each structure moves every wire at it).
+            let on = RunOn::of(&copy, &scope, Reads::Own).flexible(level.level);
+            let local = crate::local_solve::prepare(on.line(&copy.line), ticked, LOCAL.0);
             let line = local.line();
             let mut notes = on.notes();
             notes.extend(local.notes());

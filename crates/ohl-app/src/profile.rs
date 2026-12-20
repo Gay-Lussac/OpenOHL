@@ -2118,6 +2118,7 @@ impl ProfileView {
             .is_none_or(|(k, _)| *k != (view_key, hidden))
         {
             let mut out = Vec::new();
+            let dots_span = crate::perf::span("corridor: dots");
             // The dots as one mesh of small squares (as a circle that
             // small looks): tens of thousands of circle shapes cost their
             // tessellation every frame, a mesh next to nothing.
@@ -2167,6 +2168,8 @@ impl ProfileView {
                 }
             }
             out.push(egui::Shape::mesh(dots));
+            drop(dots_span);
+            let _rest = crate::perf::span("corridor: codes, sides, drawings, ground");
             // The coded survey points (O28): a symbol in the class's
             // colour at the target, a stem down to the surveyed point
             // when the code gives an object height, the code beside it
@@ -2262,6 +2265,7 @@ impl ProfileView {
             self.back = Some(((view_key, hidden), out));
         }
         if let Some((_, shapes)) = &self.back {
+            let _s = crate::perf::span("corridor: shapes given");
             painter.extend(shapes.iter().cloned());
         }
     }

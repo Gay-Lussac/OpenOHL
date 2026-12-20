@@ -939,7 +939,10 @@ pub(super) fn tool_windows(
         ctx.request_repaint();
     }
     r.string_library_frame(ctx);
-    crate::lidar_edit::frame(ctx, r, editor_open);
+    {
+        let _s = crate::perf::span("tool windows: the LiDAR ground");
+        crate::lidar_edit::frame(ctx, r, editor_open);
+    }
     display_window(ctx, r);
     angles_window(ctx, r);
     survey_window(ctx, r);

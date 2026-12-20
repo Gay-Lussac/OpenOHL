@@ -5295,10 +5295,13 @@ routes, one route worked on, its ground kept (`bench-fast`):
 | The ground near the route there, opened again | 10.35 s, 10.49 s | 10.53 s, 10.74 s |
 
 (The openings: two runs each, the builds taken in turns, load 1.9–7.9;
-the memory: `country_memory_benchmark`, one run each.) The ground near
-the route comes 0.1–0.25 s later when the project is opened again (its
-pieces taken from the folder while the bodies are made on every core),
-within the spread of the first openings.
+the memory: `country_memory_benchmark`, one run each.) Measured again
+over more openings (load 1–15): the ground near the route there after
+10.41–10.78 s when the project is opened again (15 openings, the median
+10.55 s) against 10.35–10.49 s (4, the median 10.44 s), some 0.1 s later;
+at the first opening 11.33–11.77 s against 11.42–11.53 s. The bodies made
+on half the cores changed nothing (10.41 s, 10.50 s): not kept; why the
+ground comes later is not found.
 
 ### The ground's pieces far away let go, on a country (2026-12-20)
 
@@ -5339,6 +5342,53 @@ wherever asked, those let go made again once when asked about
 bit, none made anew, those the profile shows kept, and a ground check on
 a ground with its far pieces let go gives the same findings, to the last
 digit, as on the whole ground.
+
+### The last frames over 100 ms on a country (2026-12-20)
+
+The same country, one route worked on (`bench-fast`, the builds taken in
+turns, the load beside each):
+
+| Frame | Before | After |
+|---|---|---|
+| Opening Versions › Working on… | 165–169 ms (load 10–24) | 72–77 ms (load 10–21) |
+| The wire tensions' Run | 172–176 ms (load 6–47) | 85–88 ms (load 9–42) |
+| The profile's corridor painted, flying at 30 km | 27 ms | 29 ms |
+| Working on, Apply one route: applied, the worst | 22–32 ms | 21–40 ms |
+
+- **Opening Working on…** listed the routes by working out again which
+  routes each section is on and every section's voltage (157 ms): it
+  takes what the model keeps of both for the line worked on (another
+  branch's line is still worked out for it). Test: the voltages listed
+  are those of the line's potentials.
+- **The wire tensions' Run** worked out what it runs on (85 ms) in its
+  frame: now in its job, from a copy of the model sharing its line and
+  what it keeps; the result after 0.80–0.82 s as before. What is left of
+  the frame is the revision taken (library files read, 62 ms). Test: what
+  a run covers is the same on the model's copy, on every route.
+- **The profile's corridor** is drawn again when the view moved: its dots
+  22–56 ms on the frames after a route switch, 27–29 ms at worst flying
+  (none over 100 ms measured): kept.
+- **After Apply** (the opening benchmark's route switch, the profile on
+  the route worked on as Apply shows it; 26 switches over the runs above):
+  the slowest frame 42–92 ms in 14 of them. Over 100 ms in 12:
+  - in 10, one frame in the first 0.4 s took 127–234 ms, each time in
+    another part (the chunks' tiles reset 118–190 ms, 21–49 ms otherwise;
+    the 3D chunks asked 120 ms; parts with nothing in them 105–121 ms),
+    while the ground's pieces are made on every core and the chunks'
+    index on a thread; before these changes 2 of 4 switches too (129 and
+    143 ms). Tried: the pieces made on seven of the ten cores: none over
+    100 ms in six switches, but none in the six with every core either,
+    and the ground 0.3–0.4 s later: not kept.
+  - in 2, the alignments draped again on the new ground when it comes,
+    128–162 ms (40–93 ms in the others).
+  Not reached: both. The alignments could be draped off the window's
+  thread as the chunks' indexes are (not built); for the first, see the
+  question in the report.
+- Spans added for the next measures: the 3D view's parts (camera fitted,
+  handles and input, picked and used, painted over), the profile's
+  corridor (dots; codes, sides, drawings, ground; shapes given), the
+  windows' parts (plugins; checks; fields, strings, settings; the LiDAR
+  ground) and the pieces for the routes worked on.
 
 ## Turning a country's 3D view (2026-12-18)
 

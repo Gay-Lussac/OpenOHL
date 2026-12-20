@@ -2601,11 +2601,20 @@ impl eframe::App for App {
                 self.ready_hooks(ui);
                 let commands = self.ready_bars(ui, &ctx);
                 let windows = crate::perf::span("plugins and windows");
-                self.plugins_frame(ui, &ctx, commands);
-                self.check_windows(&ctx);
-                self.field_windows(&ctx);
-                self.string_windows(&ctx);
-                self.settings_windows(ui, &ctx);
+                {
+                    let _s = crate::perf::span("windows: plugins");
+                    self.plugins_frame(ui, &ctx, commands);
+                }
+                {
+                    let _s = crate::perf::span("windows: checks");
+                    self.check_windows(&ctx);
+                }
+                {
+                    let _s = crate::perf::span("windows: fields, strings, settings");
+                    self.field_windows(&ctx);
+                    self.string_windows(&ctx);
+                    self.settings_windows(ui, &ctx);
+                }
                 drop(windows);
                 self.dock_frame(ui, &ctx);
             }

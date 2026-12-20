@@ -1210,7 +1210,10 @@ impl View3d {
         if std::mem::take(&mut self.fit_asked) {
             self.camera = None;
         }
+        let fitting = crate::perf::span("3d: camera fitted");
         self.fit_camera(model, case, selection);
+        drop(fitting);
+        let input = crate::perf::span("3d: handles and input");
 
         // Input.
         let size = [f64::from(rect.width()), f64::from(rect.height())];
@@ -1314,12 +1317,16 @@ impl View3d {
             )
         };
         self.fly(ui, &response, handle_drag);
+        drop(input);
+        let picking = crate::perf::span("3d: picked and used");
         let used = self.pick_and_use(ui, &response, &fr, selection, pointer, clicks);
+        drop(picking);
         self.rebuild_layers(ui, rs, &fr, selection);
         let frustum = self.build_chunks(ui, rs, &fr);
         self.stream_height(ui, rs, &fr, &frustum);
         self.stream_cloud(ui, rs, &fr, frustum);
         let painter = self.render_image(ui, rs, &fr);
+        let _over = crate::perf::span("3d: painted over");
         self.paint_over(painter, &fr, selection, spots, structure);
         used
     }

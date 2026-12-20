@@ -174,15 +174,24 @@ struct RouteRow {
 }
 
 impl RoutesOf {
-    /// Those of `line`: one pass over its structures and sections.
-    fn of(line: &ohl_line::Line, may: &MayEdit, record: Option<&RouteBranch>) -> Self {
+    /// Those of `line`: one pass over its structures and sections, the
+    /// routes of each (`of`, [`crate::model::RoutesOf::of`]) and each
+    /// section's system (`phases`, [`ohl_line::Line::section_phases`])
+    /// given: the model's kept for its own line (2026-12-20: 157 ms found
+    /// again at the window's opening on a country network).
+    fn of(
+        line: &ohl_line::Line,
+        of: &crate::model::RoutesOf,
+        phases: &BTreeMap<String, Option<(usize, usize)>>,
+        may: &MayEdit,
+        record: Option<&RouteBranch>,
+    ) -> Self {
         let at: BTreeMap<&str, usize> = line
             .routes
             .iter()
             .enumerate()
             .map(|(k, r)| (r.id.as_str(), k))
             .collect();
-        let of = crate::model::RoutesOf::of(line);
         let rows = |ids: &Vec<String>| -> Vec<usize> {
             ids.iter()
                 .filter_map(|r| at.get(r.as_str()).copied())
@@ -198,15 +207,17 @@ impl RoutesOf {
         // none alone.
         let mut kv: Vec<Vec<f64>> = vec![Vec::new(); line.routes.len()];
         let mut shared: Vec<Vec<f64>> = kv.clone();
-        for (id, p) in line.potentials().unwrap_or_default() {
-            let (Some(p), Some(routes)) = (p, of.sections.get(&id)) else {
+        // (The voltage of its system: [`ohl_line::Line::potentials`].)
+        for (id, p) in phases {
+            let (Some((system, _)), Some(routes)) = (p, of.sections.get(id)) else {
                 continue;
             };
+            let nominal_kv = line.systems[*system].voltage_kv;
             let on = rows(routes);
             let list = if on.len() == 1 { &mut kv } else { &mut shared };
             for k in on {
-                if !list[k].contains(&p.nominal_kv) {
-                    list[k].push(p.nominal_kv);
+                if !list[k].contains(&nominal_kv) {
+                    list[k].push(nominal_kv);
                 }
             }
         }
@@ -350,6 +361,7 @@ impl WorkingOn {
     fn read(&mut self, r: &Ready) {
         let key = (r.model.project_version, r.model.line_version);
         if self.listed.as_ref().is_none_or(|(k, _)| *k != key) {
+            let _s = crate::perf::span("working on: the branches listed");
             let session = r.model.session();
             let records = session
                 .and_then(|s| s.route_branches().ok())
@@ -368,13 +380,20 @@ impl WorkingOn {
                 Listed {
                     branches,
                     routes: BTreeMap::new(),
-                    stale: r.model.stale_routes(),
-                    edited: r.model.edited_otherwise(),
+                    stale: {
+                        let _s = crate::perf::span("working on: stale routes");
+                        r.model.stale_routes()
+                    },
+                    edited: {
+                        let _s = crate::perf::span("working on: edited otherwise");
+                        r.model.edited_otherwise()
+                    },
                 },
             ));
         }
         let (_, listed) = self.listed.as_mut().expect("just read");
         if let Some(b) = listed.branches.iter_mut().find(|b| b.uncommitted.is_none()) {
+            let _s = crate::perf::span("working on: uncommitted");
             b.uncommitted = Some(if b.info.name == r.model.project_line() {
                 r.line_status.uncommitted() > 0
             } else {
@@ -384,6 +403,7 @@ impl WorkingOn {
             });
         }
         if !listed.routes.contains_key(&self.branch) {
+            let _s = crate::perf::span("working on: the routes listed");
             let row = listed.branches.iter().find(|b| b.info.name == self.branch);
             let read_only = MayEdit {
                 nothing: Some(
@@ -394,20 +414,33 @@ impl WorkingOn {
                 ),
                 only: None,
             };
+            let may = row.map_or(&read_only, |b| &b.may);
+            let record = row.and_then(|b| b.record.as_ref());
             let line = r
                 .model
                 .session()
+                .filter(|_| self.branch != r.model.project_line())
                 .and_then(|s| s.line_named(&self.branch).ok());
-            listed.routes.insert(
-                self.branch.clone(),
-                RoutesOf::of(
-                    line.unwrap_or(&r.model.line),
-                    row.map_or(&read_only, |b| &b.may),
-                    row.and_then(|b| b.record.as_ref()),
+            let routes = match line {
+                // Another branch's line: found for it.
+                Some(line) => RoutesOf::of(
+                    line,
+                    &crate::model::RoutesOf::of(line),
+                    &line.section_phases().unwrap_or_default(),
+                    may,
+                    record,
                 ),
-            );
+                // The line worked on: what the model keeps of it.
+                None => {
+                    let m = &r.model;
+                    let facts = m.panel_facts();
+                    RoutesOf::of(&m.line, &m.routes_of(), facts.phases(&m.line), may, record)
+                }
+            };
+            listed.routes.insert(self.branch.clone(), routes);
         }
         if !self.ticks.contains_key(&self.branch) {
+            let _s = crate::perf::span("working on: the first ticks");
             let ids = listed.routes[&self.branch].ids();
             let ticks = r.model.first_ticks(&self.branch).among(&ids);
             self.ticks.insert(self.branch.clone(), ticks);
@@ -1713,5 +1746,63 @@ pub fn question(ctx: &egui::Context, r: &mut Ready) {
             r.model.route_asked = None;
         }
         None => {}
+    }
+}
+
+#[cfg(test)]
+mod listed_tests {
+    use super::*;
+
+    /// The voltages listed per route from the routes and systems the model
+    /// keeps ([`RoutesOf::of`]) are those of the line's potentials
+    /// ([`ohl_line::Line::potentials`]): those a route carries alone, else
+    /// those of the sections it shares.
+    #[test]
+    fn the_voltages_listed_are_the_line_s_potentials() {
+        let country = ohl_synth::country(&ohl_synth::Settings {
+            pylons: 240,
+            extent_scale: 0.15,
+            ..Default::default()
+        })
+        .unwrap();
+        let line = country.line;
+        let may = MayEdit {
+            nothing: None,
+            only: None,
+        };
+        let of = crate::model::RoutesOf::of(&line);
+        let listed = RoutesOf::of(&line, &of, &line.section_phases().unwrap(), &may, None);
+        let k_of = |r: &str| line.routes.iter().position(|x| x.id == r).unwrap();
+        let mut own = vec![Vec::<f64>::new(); line.routes.len()];
+        let mut shared = own.clone();
+        for (id, p) in line.potentials().unwrap() {
+            let (Some(p), Some(routes)) = (p, of.sections.get(&id)) else {
+                continue;
+            };
+            let list = if routes.len() == 1 {
+                &mut own
+            } else {
+                &mut shared
+            };
+            for r in routes {
+                let k = k_of(r);
+                if !list[k].contains(&p.nominal_kv) {
+                    list[k].push(p.nominal_kv);
+                }
+            }
+        }
+        let mut said = 0;
+        for (k, row) in listed.rows.iter().enumerate() {
+            let mut kv = if own[k].is_empty() {
+                shared[k].clone()
+            } else {
+                own[k].clone()
+            };
+            kv.sort_by(|a, b| b.total_cmp(a));
+            let words: Vec<String> = kv.iter().map(|v| format!("{v}")).collect();
+            assert_eq!(row.kv, words.join("/"), "{}", row.id);
+            said += usize::from(!row.kv.is_empty());
+        }
+        assert!(said > 0, "no voltage listed");
     }
 }

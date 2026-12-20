@@ -480,6 +480,35 @@ fn systems_given_on_another_route_are_kept() {
     assert!(parts > 0, "no part of the line solved");
 }
 
+/// What a run covers worked out on the model's copy shared with a job
+/// ([`Model::shared_copy`], the wire tensions' Run off the window's
+/// thread) is what the model gives, part and words alike, on every route
+/// worked on, the part kept or not.
+#[test]
+fn what_a_run_covers_is_the_same_on_the_model_shared() {
+    let country = ohl_synth::country(&ohl_synth::Settings {
+        pylons: 240,
+        extent_scale: 0.15,
+        ..Default::default()
+    })
+    .unwrap();
+    let mut m = opened("checks-shared", &country.line);
+    let ids: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    let mut parts = 0;
+    for route in &ids {
+        m.set_work_routes(routes(&[route]));
+        let copy = m.shared_copy();
+        let first = RunOn::of(&copy, &Scope::default(), Reads::Own);
+        let own = RunOn::of(&m, &Scope::default(), Reads::Own);
+        assert_eq!(format!("{first:?}"), format!("{own:?}"), "{route}");
+        assert_eq!(first.notes(), own.notes(), "{route}");
+        let again = RunOn::of(&m.shared_copy(), &Scope::default(), Reads::Own);
+        assert_eq!(format!("{again:?}"), format!("{own:?}"), "{route}");
+        parts += usize::from(own.part().is_some());
+    }
+    assert!(parts > 0, "no part of the line solved");
+}
+
 /// The checks that read the points — vegetation and as-built wires — and
 /// the thermal rating's clearance search, each section on its own.
 #[test]
