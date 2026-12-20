@@ -5208,6 +5208,55 @@ thread, Apply waits for the part only, then the routes ticked are worked
 on and the part kept is the one made anew on the window's thread, to the
 bit.
 
+### A country's memory at rest, by part (2026-12-20)
+
+The country network with the masts' outlines and the LiDAR of all its
+routes opened as the opening benchmark opens it, one route worked on, its
+ground kept, everything drawn and the ground near the route made, then
+five seconds without frames: resident 6.0–6.7 GB (four runs, load 3–11),
+physical footprint 4.6–5.9 GB; the allocator holds 4.9 GB in 32 million
+blocks, 0.5 GB more of it resident but free (11 %); the model alone
+before the window opened 3.8–3.9 GB. Each part then let go one after
+another (the window benchmark `country_memory_benchmark`, macOS's `heap`
+and `vmmap`; the bytes the allocator held less after it, the same in each
+run to some 10 MB):
+
+| Part | Allocator, MB | Resident less, MB |
+|---|---|---|
+| The structures' drawn bodies (every type's members as solids, f64) | 1 132 | – |
+| The project's session (each object's stored value, its own line) | 1 003 | 30–90 |
+| The ground near the route (112 of 4 771 pieces made) | 961 | 980 |
+| The structure and insulator libraries | 449 | – |
+| The profile (its corridor, grounds, drawings) | 301 | 100–730 |
+| What the model keeps (lookups, worked part, scopes) | 229–240 | 270–280 |
+| The library's resolve cache | 196 | – |
+| The ground's tiles (their triangles' lists) | 95 | – |
+| The 3D view (chunks, indexes, tiles; its GPU buffers not counted) | 76–87 | 0–570 |
+| The solutions (every case) | 48 | – |
+| Left: the line and the rest | 379–380 | – |
+
+(Resident memory falls late, when the system takes back the pages freed:
+a dash where it did not fall at once; the 3D view's and the profile's
+falls hold their GPU buffers, some 0.4–0.6 GB.)
+
+What would bring it below 6.5 GB, none built (each a change in a crate
+others use, asked first):
+
+- **The drawn bodies** (1.1 GB): every one of the 1 417 types' 857 008
+  members held as solid triangles at f64 (72 bytes a triangle). Made per
+  type when first drawn near or asked for (most types are seen only as
+  lines at a country's scale), the same values: some 0.8–1.0 GB less
+  (`ohl-structures-fe`, core).
+- **The session's stored values** (part of its 1.0 GB, beside its own
+  copy of the line, not measured apart): each object's value as a JSON
+  tree, kept to see what changed at a save. A digest of it and the value
+  read from the store when needed: up to some 0.6 GB less, a save
+  reading what changed again (`ohl-session`).
+- **The ground's pieces** (0.96 GB): every piece made stays; those far
+  from the view and the route worked on could be let go and read again
+  from the ground folder (about 8.6 MB a piece): 0.3–0.6 GB less,
+  depending on the route (`ohl-terrain`).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

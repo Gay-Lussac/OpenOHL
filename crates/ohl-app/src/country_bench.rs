@@ -1616,3 +1616,206 @@ fn country_opening_benchmark() {
         }
     }
 }
+
+/// The bytes the program's allocator holds (all its zones), as macOS's
+/// `heap` counts them, and its largest block sizes; none where it cannot
+/// be asked.
+fn malloc_held() -> Option<(f64, String)> {
+    let out = std::process::Command::new("heap")
+        .args(["-q", &std::process::id().to_string()])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let sizes = text
+        .lines()
+        .find(|l| l.contains("nodes malloced - Sizes:"))
+        .map(|l| {
+            let s = l.split("Sizes:").nth(1).unwrap_or("").trim();
+            s.split_whitespace().take(12).collect::<Vec<_>>().join(" ")
+        })
+        .unwrap_or_default();
+    let bytes = text
+        .lines()
+        .find(|l| l.starts_with("All zones:") && l.contains("bytes)"))
+        .and_then(|l| l.split('(').nth(1))
+        .and_then(|l| l.split_whitespace().next())
+        .and_then(|b| b.parse::<f64>().ok())?;
+    Some((bytes / 1e6, sizes))
+}
+
+/// The regions of the program's memory as macOS's `vmmap -summary` sums
+/// them (resident and dirty, MB), the largest.
+fn regions() -> String {
+    let Ok(out) = std::process::Command::new("vmmap")
+        .args(["-summary", &std::process::id().to_string()])
+        .output()
+    else {
+        return String::new();
+    };
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let keep = [
+        "MALLOC",
+        "IOAccelerator",
+        "IOSurface",
+        "mapped file",
+        "VM_ALLOCATE",
+        "Stack",
+        "__DATA",
+        "TOTAL",
+        "Physical footprint",
+    ];
+    text.lines()
+        .filter(|l| keep.iter().any(|k| l.trim_start().starts_with(k)))
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Memory at rest after a country is opened as the opening benchmark opens
+/// it (`OHL_BENCH_FILE`, `OHL_BENCH_ROUTE`, the ground kept where
+/// `OHL_GROUND_FOLDER` names a folder): its regions, the allocator's
+/// bytes, then what each part of the program holds, let go one after
+/// another (the allocator's bytes and the resident memory before and
+/// after).
+///
+/// ```bash
+/// OHL_BENCH_FILE=/path/to/copy.ohl OHL_BENCH_ROUTE=ID cargo test --profile bench-fast -p ohl-app country_memory_benchmark -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "benchmark: run optimised with --ignored --nocapture and OHL_BENCH_FILE"]
+fn country_memory_benchmark() {
+    let var = |n: &str| ohl_core::env::var(n).ok();
+    let Some(file) = ohl_core::env::var_os("OHL_BENCH_FILE") else {
+        eprintln!("OHL_BENCH_FILE not set");
+        return;
+    };
+    if !crate::bench::gpu() {
+        return;
+    }
+    if var(ohl_io::ground_file::VARIABLE).is_some() {
+        ohl_io::ground_file::begin(None);
+    }
+    println!("load {}", load());
+    let m = model::load(
+        Sources {
+            file: file.into(),
+            point_budget: 2_000_000,
+            corridor: 60.0,
+            ground_later: Some(model::SAMPLED_ABOVE),
+            streamed_above: Some(model::SAMPLED_ABOVE),
+            view: Some(ViewPrefs {
+                work_routes: var("OHL_BENCH_ROUTE").into_iter().collect(),
+                ..ViewPrefs::default()
+            }),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    println!("the model: memory {:.0} MB", memory());
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .with_pixels_per_point(2.0)
+        .with_max_steps(1)
+        .wgpu()
+        .build_eframe(|cc| App::with_model(m, cc.wgpu_render_state.clone()));
+    settle(&mut h, 300.0);
+    let waited = Instant::now();
+    while h
+        .state_mut()
+        .ready()
+        .is_some_and(|r| r.model.ground_waits().is_some())
+        && waited.elapsed().as_secs() < 600
+    {
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    settle(&mut h, 120.0);
+    // At rest: a few seconds without frames, the threads' work freed.
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    println!("at rest: resident {:.0} MB; load {}", memory(), load());
+    println!("{}", regions());
+    let Some((mut held, sizes)) = malloc_held() else {
+        println!("the allocator's bytes: heap not available");
+        return;
+    };
+    println!("the allocator holds {held:.0} MB; the most common sizes: {sizes}");
+    let mut gone =
+        |h: &mut Harness<'static, App>, what: &str, f: &dyn Fn(&mut crate::app::Ready)| {
+            let before = memory();
+            f(h.state_mut().ready().unwrap());
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let now = malloc_held().map_or(held, |m| m.0);
+            println!(
+                "  {what:<52} {:>7.0} MB held by it (resident {:.0} → {:.0} MB)",
+                held - now,
+                before,
+                memory()
+            );
+            held = now;
+        };
+    gone(
+        &mut h,
+        "the 3D view (its chunks, indexes, tiles, points)",
+        &|r| {
+            r.view3d = Default::default();
+        },
+    );
+    gone(&mut h, "the profile", &|r| r.profile = Default::default());
+    gone(&mut h, "the plan", &|r| r.plan = Default::default());
+    gone(&mut h, "the LiDAR points held", &|r| {
+        r.model.points = Default::default();
+    });
+    gone(
+        &mut h,
+        "the ground's tiles (their triangles' lists)",
+        &|r| {
+            r.model.ground_tiles = None;
+        },
+    );
+    gone(&mut h, "the checks' ground", &|r| {
+        r.model.check_ground = None;
+    });
+    gone(&mut h, "the ground (its pieces made)", &|r| {
+        r.model.ground = None;
+    });
+    gone(&mut h, "the solutions (every case, the own case)", &|r| {
+        r.model.cases.clear();
+        r.model.own = Default::default();
+        r.model.result_case = None;
+    });
+    gone(
+        &mut h,
+        "what the model keeps (lookups, parts, scopes)",
+        &|r| {
+            r.model.kept = Default::default();
+        },
+    );
+    gone(&mut h, "the library's resolve cache", &|r| {
+        r.model.resolve_cache = Default::default();
+    });
+    gone(&mut h, "the structures' drawn bodies", &|r| {
+        r.model.bodies = Default::default();
+    });
+    gone(&mut h, "the structure and insulator libraries", &|r| {
+        r.model.types = None;
+    });
+    gone(
+        &mut h,
+        "the project's session (stored line, history)",
+        &|r| {
+            r.model.editing = Err("let go".into());
+            r.model.viewer_session = None;
+        },
+    );
+    gone(&mut h, "the backgrounds and survey", &|r| {
+        r.model.backgrounds = Default::default();
+        r.model.survey = None;
+    });
+    println!(
+        "  {:<52} {:>7.0} MB (resident {:.0} MB)",
+        "left: the line and the rest",
+        held,
+        memory()
+    );
+}
