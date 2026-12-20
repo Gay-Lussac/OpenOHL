@@ -233,6 +233,47 @@ fn solids_are_chunked_apart_from_the_levels() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A project line shown beside, whole: its solids within the solids
+/// distance drawn as the line's own structures' (2026-12-20: left out once
+/// the network's chunks drew no wires for the solids, the other lines'
+/// solids being their wires' items).
+#[test]
+fn another_lines_solids_are_drawn_near_as_the_lines_own() {
+    let dir = scratch("members-near-other");
+    let mut m = solved(typed_in(&dir, true));
+    let same = m.line.clone();
+    let cases: Vec<model::Solved> = m
+        .cases
+        .iter()
+        .map(|c| model::Solved::new(&same, &m.library, c.case.clone()))
+        .collect();
+    m.other_lines.push(model::OtherLine {
+        name: "beside".into(),
+        differs: model::Differences::between_with(&m.line, &same, &Default::default()),
+        differs_for: m.line_version,
+        solving: Vec::new(),
+        library: None,
+        cables_changed: Default::default(),
+        line: same,
+        cases: cases.into_iter().map(Into::into).collect(),
+        color: [200, 100, 200],
+        serial: model::next_serial(),
+        part: None,
+    });
+    m.other_lines_whole = true;
+    let near = |layer: Layer| {
+        let index = crate::chunks::ChunkIndex::new(&m, layer, 0);
+        index
+            .near_keys()
+            .map(|(t, _)| index.build_near(&m, &t).counts().2)
+            .sum::<usize>()
+    };
+    // Two towers' 40 legs of 20 triangles, and the pole's 128.
+    assert_eq!(near(Layer::Structures), 2 * 40 * 20 + 128);
+    assert_eq!(near(Layer::OtherLines), 2 * 40 * 20 + 128);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_click_on_a_member_selects_the_structure_and_the_member() {
     let dir = scratch("members-pick");

@@ -506,15 +506,7 @@ impl ChunkIndex {
 
     /// Draws the structures and wires of tile `tile` (of any size) as
     /// `detail` says: at level 3 the overview, else made at their level.
-    fn draw_net(
-        &self,
-        s: &mut Scene,
-        model: &Model,
-        layer: Layer,
-        tile: &Tile,
-        detail: Detail,
-        per_span: usize,
-    ) {
+    fn draw_net(&self, s: &mut Scene, model: &Model, tile: &Tile, detail: Detail, per_span: usize) {
         let Some(net) = &self.net else {
             return;
         };
@@ -526,11 +518,13 @@ impl ChunkIndex {
         let (line, cases) = (&model.line, &model.cases);
         let makers = crate::perf::span("chunk: makers");
         let structures = StructureMaker::new(model, line, cases, None, &net.structures);
-        // (The structures' layer holds no wires: no wire maker for it.)
-        let wires = (layer != Layer::Structures)
+        // (An index without wires, the structures' layer's: no wire maker.
+        // Decided by what the index holds, not by a layer: the solids
+        // within the solids distance are drawn for any index, the other
+        // project lines' with their wires' items.)
+        let wires = (!net.wires.is_empty())
             .then(|| WireMaker::new(model, line, cases, net.case, net.shown, None));
         drop(makers);
-        debug_assert!(layer != Layer::Structures || net.wires.is_empty());
         let overview = detail == Detail::Level(DETAILS - 1);
         let (made_at, level) = match detail {
             Detail::Level(l) => {
@@ -617,17 +611,12 @@ impl ChunkIndex {
     }
 
     /// The solids of chunk `tile` drawn within the solids distance
-    /// ([`crate::scene::Prim::near`]), at their own level 0; empty for other layers.
+    /// ([`crate::scene::Prim::near`]), at their own level 0, of what the
+    /// index holds (the structures', the other project lines'); empty
+    /// where it holds none.
     pub fn build_near(&self, model: &Model, tile: &Tile) -> Scene {
         let mut s = Scene::new(model.origin);
-        self.draw_net(
-            &mut s,
-            model,
-            Layer::Structures,
-            tile,
-            Detail::Near,
-            usize::MAX,
-        );
+        self.draw_net(&mut s, model, tile, Detail::Near, usize::MAX);
         s
     }
 
@@ -649,7 +638,7 @@ impl ChunkIndex {
                 detail(level).round() as usize
             };
             // (Solids go by the solids distance: [`Self::build_near`].)
-            self.draw_net(&mut s, model, layer, tile, Detail::Level(level), per_span);
+            self.draw_net(&mut s, model, tile, Detail::Level(level), per_span);
             return s;
         }
         let Some((_, content)) = self.chunks.get(tile) else {

@@ -1747,7 +1747,7 @@ fn country_memory_benchmark() {
             std::thread::sleep(std::time::Duration::from_secs(2));
             let now = malloc_held().map_or(held, |m| m.0);
             println!(
-                "  {what:<52} {:>7.0} MB held by it (resident {:.0} → {:.0} MB)",
+                "  {what:<52} {:>7.0} MB held by it (resident {:.0} MB, then {:.0} MB)",
                 held - now,
                 before,
                 memory()
