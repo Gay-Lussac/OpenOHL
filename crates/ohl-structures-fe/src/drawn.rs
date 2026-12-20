@@ -37,8 +37,9 @@
 //! model is a separate `.ohlfe` file has no legs in it: its members drawn
 //! as that model has them (its analysis says the legs are not modelled).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
+use std::sync::{Arc, OnceLock};
 
 use ohl_sections::{SectionLibrary, Shape};
 use ohl_structures::structures::to_global;
@@ -814,20 +815,401 @@ pub fn ring(d: f64, sides: Option<u32>) -> Vec<[f64; 2]> {
 }
 
 /// The drawn bodies of a structure library, by type and extension.
-#[derive(Debug, Clone, Default, PartialEq)]
+///
+/// Made whole ([`Bodies::load`]: every body with its members and their
+/// solids, as kept since they were first drawn), or lean ([`Bodies::lean`],
+/// decided 2026-12-20: a country's 1 417 types and 7 977 structures
+/// choosing their legs held 1.2 GB of drawn members, most of them only
+/// ever seen from afar): each body made once to know what is asked of
+/// every structure ([`BodyRef`]: its members' count and box, its reach,
+/// its solids' reach, its pole), then let go and made again, whole, when
+/// first asked for ([`Bodies::get`], [`BodyRef::made`]), by the same code
+/// from the same library, the same to the last bit. The bodies are shared
+/// by the copies ([`Bodies::with_legs`], [`Bodies::with_placed`]): a body
+/// made for one is made for all.
+#[derive(Debug, Clone, Default)]
 pub struct Bodies {
-    bodies: BTreeMap<(String, Option<String>), DrawnBody>,
+    bodies: Arc<BTreeMap<(String, Option<String>), Body>>,
     /// Bodies with legs chosen one by one, by type, extension and legs
     /// ([`Bodies::with_legs`]).
-    legged: BTreeMap<LegKey, DrawnBody>,
+    legged: BTreeMap<LegKey, Arc<Body>>,
     /// Placed structures drawn with a body of their own (deflected: the
     /// line's reference state, [`Bodies::with_placed`]), by structure id.
-    placed: BTreeMap<String, DrawnBody>,
+    placed: Arc<BTreeMap<String, Body>>,
+    /// Lean: what its bodies are made again from.
+    lean: Option<Arc<Source>>,
+}
+
+/// The same bodies, made (lean or whole alike).
+impl PartialEq for Bodies {
+    fn eq(&self, other: &Self) -> bool {
+        self.bodies == other.bodies && self.legged == other.legged && self.placed == other.placed
+    }
 }
 
 /// A type, an extension and legs chosen one by one: what a placed
 /// structure's body is made with.
 pub type LegKey = (String, Option<String>, LegChoice);
+
+/// How far a body reaches, as placed at the origin unturned: every point
+/// of its members' lines, of its pole's outline at each height and of its
+/// solids.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Reach {
+    /// The farthest point from the structure's axis in plan
+    /// (`x.hypot(y)`), m.
+    pub radius: f64,
+    /// The lowest and the highest point, m.
+    pub z: [f64; 2],
+}
+
+/// What is known of a body without it.
+#[derive(Debug, Clone, PartialEq)]
+struct Known {
+    members: usize,
+    members_box: Option<([f64; 3], [f64; 3])>,
+    reach: Option<Reach>,
+    triangles: usize,
+    /// The plan's outline of the members' points ([`BodyRef::members_outline`]),
+    members_plan: Vec<[f64; 2]>,
+    /// of the solids' corners, and their heights ([`BodyRef::solids_outline`]).
+    solids_plan: Vec<[f64; 2]>,
+    solids_z: Option<[f64; 2]>,
+}
+
+/// The corners of the convex hull of `points` in plan, every point on its
+/// edges kept (Andrew's monotone chain); those not finite left out.
+fn plan_outline<'a>(points: impl Iterator<Item = &'a [f64; 3]>) -> Vec<[f64; 2]> {
+    let mut p: Vec<[f64; 2]> = points
+        .map(|q| [q[0], q[1]])
+        .filter(|q| q[0].is_finite() && q[1].is_finite())
+        .collect();
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    p.dedup();
+    if p.len() < 3 {
+        return p;
+    }
+    let turn = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let half = |from: &mut dyn Iterator<Item = [f64; 2]>| {
+        let mut out: Vec<[f64; 2]> = Vec::new();
+        for q in from {
+            while out.len() >= 2 && turn(out[out.len() - 2], out[out.len() - 1], q) < 0.0 {
+                out.pop();
+            }
+            out.push(q);
+        }
+        out.pop();
+        out
+    };
+    let mut out = half(&mut p.iter().copied());
+    out.extend(half(&mut p.iter().rev().copied()));
+    out
+}
+
+impl Known {
+    fn of(b: &DrawnBody) -> Self {
+        let mut members_box: Option<([f64; 3], [f64; 3])> = None;
+        for p in b.members.iter().flat_map(|m| m.points.iter()) {
+            match &mut members_box {
+                None => members_box = Some((*p, *p)),
+                Some((lo, hi)) => {
+                    // (A coordinate that is not a number widens it without
+                    // end.)
+                    for i in 0..3 {
+                        if p[i].is_finite() {
+                            lo[i] = lo[i].min(p[i]);
+                            hi[i] = hi[i].max(p[i]);
+                        } else {
+                            (lo[i], hi[i]) = (f64::NEG_INFINITY, f64::INFINITY);
+                        }
+                    }
+                }
+            }
+        }
+        let mut reach: Option<Reach> = None;
+        // (Placed as `placed_lines`, `placed_pole_rings` and
+        // `placed_triangles` place them at the origin, unturned, without
+        // their lists.)
+        let at = |p: &[f64; 3]| to_global([0.0; 3], 0.0, *p);
+        let points = b
+            .members
+            .iter()
+            .flat_map(|m| m.points.iter().map(at))
+            .chain(b.placed_pole_rings([0.0; 3], 0.0).into_iter().flatten())
+            .chain(
+                b.members
+                    .iter()
+                    .flat_map(|m| m.solid.iter().flatten())
+                    .chain(b.pole.iter().flat_map(|p| p.solid.iter().flatten()))
+                    .map(at),
+            );
+        for p in points {
+            let r = p[0].hypot(p[1]);
+            match &mut reach {
+                None => {
+                    reach = Some(Reach {
+                        radius: r,
+                        z: [p[2], p[2]],
+                    });
+                }
+                Some(x) => {
+                    x.radius = x.radius.max(r);
+                    x.z = [x.z[0].min(p[2]), x.z[1].max(p[2])];
+                }
+            }
+        }
+        let solids = || {
+            b.members
+                .iter()
+                .flat_map(|m| m.solid.iter().flatten())
+                .chain(b.pole.iter().flat_map(|p| p.solid.iter().flatten()))
+        };
+        let solids_z = solids().fold(None, |z: Option<[f64; 2]>, p| {
+            Some(z.map_or([p[2], p[2]], |z| [z[0].min(p[2]), z[1].max(p[2])]))
+        });
+        Self {
+            members: b.members.len(),
+            members_box,
+            reach,
+            triangles: b.triangles(),
+            members_plan: plan_outline(b.members.iter().flat_map(|m| m.points.iter())),
+            solids_plan: plan_outline(solids()),
+            solids_z,
+        }
+    }
+}
+
+/// What `f` gives for each of `items`, in their order, worked out on every
+/// core (each body is made on its own: the same bodies as one after
+/// another).
+fn on_every_core<T: Sync, U: Send>(items: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    if items.len() < 2 || threads < 2 {
+        return items.iter().map(f).collect();
+    }
+    // (Small parts taken in turn: the bodies differ much in cost.)
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let per = items.len().div_ceil(threads * 8).max(1);
+    let f = &f;
+    let next = &next;
+    let mut parts: Vec<(usize, Vec<U>)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..threads.min(items.len()))
+            .map(|_| {
+                s.spawn(move || {
+                    let mut out = Vec::new();
+                    loop {
+                        let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) * per;
+                        if k >= items.len() {
+                            return out;
+                        }
+                        let part = &items[k..(k + per).min(items.len())];
+                        out.push((k, part.iter().map(f).collect()));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().expect("a part of the bodies"))
+            .collect()
+    });
+    parts.sort_by_key(|(k, _)| *k);
+    parts.into_iter().flat_map(|(_, p)| p).collect()
+}
+
+/// A body as kept: whole, or what is known of it until it is made.
+#[derive(Debug)]
+struct Body {
+    /// Its pole alone (no member).
+    outline: DrawnBody,
+    known: Known,
+    /// The body whole: at once, or (lean) when first asked for.
+    made: OnceLock<DrawnBody>,
+    /// Lean: what it is made again from.
+    again: Option<Again>,
+}
+
+/// The library a lean body is made again from.
+#[derive(Debug)]
+struct Source {
+    types: StructureLibrary,
+    sections: SectionLibrary,
+}
+
+/// How a lean body is made again: as [`Bodies::load`] or
+/// [`Bodies::with_legs`] made it.
+#[derive(Debug)]
+struct Again {
+    source: Arc<Source>,
+    /// The type, the extension drawn and the one its model is read with,
+    /// the legs chosen one by one (none: the type's body).
+    id: String,
+    extension: Option<String>,
+    model_extension: Option<String>,
+    legs: Option<LegChoice>,
+}
+
+impl Again {
+    /// The body made again.
+    fn make(&self, outline: &DrawnBody, known: &Known) -> DrawnBody {
+        let src = &self.source;
+        let Some(t) = src.types.get(&self.id) else {
+            return outline.clone();
+        };
+        // (Without solids and a separate model: no model to read, the
+        // members' lines alone.)
+        let model = if t.model.is_none() && known.triangles == 0 {
+            None
+        } else {
+            read_model(
+                &src.types,
+                t,
+                &src.sections,
+                self.model_extension.as_deref(),
+                self.legs.as_ref(),
+            )
+        };
+        let ext = self.extension.as_deref();
+        let body = match &self.legs {
+            Some(legs) => DrawnBody::of_legs(t, ext, legs, model.as_ref()),
+            None => DrawnBody::of(t, ext, model.as_ref()),
+        };
+        match body {
+            Some(mut b) => {
+                b.pole = outline.pole.clone();
+                b
+            }
+            None => outline.clone(),
+        }
+    }
+}
+
+impl Body {
+    /// `b` kept whole.
+    fn whole(b: DrawnBody) -> Self {
+        Self {
+            outline: DrawnBody {
+                members: Vec::new(),
+                pole: b.pole.clone(),
+            },
+            known: Known::of(&b),
+            made: OnceLock::from(b),
+            again: None,
+        }
+    }
+
+    /// `b` kept whole, or (`again`) what is known of it, to be made again.
+    fn kept(b: DrawnBody, again: Option<Again>) -> Self {
+        match again {
+            None => Self::whole(b),
+            Some(again) => Self {
+                known: Known::of(&b),
+                outline: DrawnBody {
+                    members: Vec::new(),
+                    pole: b.pole,
+                },
+                made: OnceLock::new(),
+                again: Some(again),
+            },
+        }
+    }
+
+    fn made(&self) -> &DrawnBody {
+        self.made.get_or_init(|| match &self.again {
+            Some(a) => a.make(&self.outline, &self.known),
+            None => self.outline.clone(),
+        })
+    }
+}
+
+/// Two bodies are the same when made (a lean one made for it).
+impl PartialEq for Body {
+    fn eq(&self, other: &Self) -> bool {
+        self.made() == other.made()
+    }
+}
+
+/// A body of [`Bodies`]: what is known of it at once, the body whole made
+/// when first asked for ([`BodyRef::made`]).
+#[derive(Debug, Clone, Copy)]
+pub struct BodyRef<'a>(&'a Body);
+
+impl<'a> BodyRef<'a> {
+    /// The body whole: its members' lines and solids and its pole; a lean
+    /// body made when first asked for (the same to the last bit as made at
+    /// once, [`Bodies::load`]).
+    ///
+    /// Expected cost: the first time for a lean body, its type's lines
+    /// placed and, with solids, its model read (a few milliseconds for a
+    /// lattice tower of some hundred members); nothing after.
+    pub fn made(self) -> &'a DrawnBody {
+        self.0.made()
+    }
+
+    /// Its pole alone ([`DrawnBody::pole`]; no member): at once.
+    pub fn outline(self) -> &'a DrawnBody {
+        &self.0.outline
+    }
+
+    /// How many members and polylines it has ([`DrawnBody::members`]).
+    pub fn members(self) -> usize {
+        self.0.known.members
+    }
+
+    /// The box of its members' points (structure axes as placed; a
+    /// coordinate that is not a number widens it without end); none
+    /// without members.
+    pub fn members_box(self) -> Option<([f64; 3], [f64; 3])> {
+        self.0.known.members_box
+    }
+
+    /// How far it reaches ([`Reach`], every point of its members' lines,
+    /// its pole's outline and its solids as placed at the origin unturned:
+    /// [`DrawnBody::placed_lines`], [`DrawnBody::placed_pole_rings`],
+    /// [`DrawnBody::placed_triangles`]); none without a point.
+    pub fn reach(self) -> Option<Reach> {
+        self.0.known.reach
+    }
+
+    /// Triangles of all its solids ([`DrawnBody::triangles`]).
+    pub fn triangles(self) -> usize {
+        self.0.known.triangles
+    }
+
+    /// Whether it is made ([`BodyRef::made`]: whole at once, or a lean
+    /// one asked for already).
+    pub fn is_made(self) -> bool {
+        self.0.made.get().is_some()
+    }
+
+    /// The corners of the plan's outline of its members' points (their
+    /// convex hull, every point on its edges kept; structure axes as
+    /// placed) and their lowest and highest z: a body turned and moved
+    /// reaches as far as its outline's corners at these heights do (up to
+    /// the rounding of the turn), without being made. Empty without
+    /// members.
+    pub fn members_outline(self) -> (&'a [[f64; 2]], Option<[f64; 2]>) {
+        let k = &self.0.known;
+        (
+            &k.members_plan,
+            k.members_box.map(|(lo, hi)| [lo[2], hi[2]]),
+        )
+    }
+
+    /// The same of its solids' corners (the members', the pole's:
+    /// [`DrawnBody::placed_triangles`]).
+    pub fn solids_outline(self) -> (&'a [[f64; 2]], Option<[f64; 2]>) {
+        let k = &self.0.known;
+        (&k.solids_plan, k.solids_z)
+    }
+
+    /// The same body (of these bodies or a copy) is the same number.
+    pub fn id(self) -> usize {
+        std::ptr::from_ref(self.0) as usize
+    }
+}
 
 impl Bodies {
     /// The bodies of every type of `types` at level 2 or 3, as written and
@@ -839,34 +1221,87 @@ impl Bodies {
     /// extension that changes it (a few milliseconds for a lattice tower
     /// of some hundred members).
     pub fn load(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
-        let mut out = Self::default();
-        for t in types.iter() {
+        Self::load_kept(types, sections, None)
+    }
+
+    /// [`Bodies::load`] kept lean: each body made as there, what is known
+    /// of it kept ([`BodyRef`]), then let go, and made again from `types`
+    /// and `sections` (held: a copy of the library shares its types) when
+    /// first asked for ([`Bodies::get`], [`BodyRef::made`]; a type's model
+    /// file changed on the disk meanwhile is read as it is then). The
+    /// bodies with legs chosen one by one ([`Bodies::with_legs`]) are kept
+    /// lean too.
+    ///
+    /// Expected cost: as [`Bodies::load`]; the memory of what is known.
+    pub fn lean(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
+        let source = Arc::new(Source {
+            types: types.clone(),
+            sections: sections.clone(),
+        });
+        Self::load_kept(types, sections, Some(source))
+    }
+
+    fn load_kept(
+        types: &StructureLibrary,
+        sections: &SectionLibrary,
+        lean: Option<Arc<Source>>,
+    ) -> Self {
+        let all: Vec<&StructureType> = types.iter().collect();
+        let made = on_every_core(&all, |t| {
+            let mut bodies = Vec::new();
             let path = types.path(&t.id);
             let pole = PoleOutline::of(t, path.and_then(|p| p.parent()), sections);
             let read = |extension: Option<&str>| read_model(types, t, sections, extension, None);
+            let again = |extension: Option<&str>, read_as: Option<&str>| {
+                Some(Again {
+                    source: lean.clone()?,
+                    id: t.id.clone(),
+                    extension: extension.map(str::to_owned),
+                    model_extension: read_as.map(str::to_owned),
+                    legs: None,
+                })
+            };
             let base = read(None);
-            out.add(t, None, base.as_ref(), pole.as_ref());
+            let mut add =
+                |extension: Option<&str>, model: Option<&Model>, read_as: Option<&str>| {
+                    if let Some(b) = Self::body(t, extension, model, pole.as_ref()) {
+                        bodies.push((
+                            (t.id.clone(), extension.map(str::to_owned)),
+                            Body::kept(b, again(extension, read_as)),
+                        ));
+                    }
+                };
+            add(None, base.as_ref(), None);
             for e in &t.extensions {
                 if e.changes_model() && t.model.is_none() {
                     let own = read(Some(&e.name));
-                    out.add(t, Some(&e.name), own.as_ref(), pole.as_ref());
+                    add(Some(&e.name), own.as_ref(), Some(&e.name));
                 } else {
-                    out.add(t, Some(&e.name), base.as_ref(), pole.as_ref());
+                    add(Some(&e.name), base.as_ref(), None);
                 }
             }
+            bodies
+        });
+        // (In the library's order, as one after another: a later type of
+        // the same id and extension replaces an earlier one.)
+        let bodies: BTreeMap<_, _> = made.into_iter().flatten().collect();
+        Self {
+            bodies: Arc::new(bodies),
+            lean,
+            ..Self::default()
         }
-        out
     }
 
-    fn add(
-        &mut self,
+    /// The body of `t` on `extension` with its members' solids from
+    /// `model` and its pole drawn from `pole`; none at level 1.
+    fn body(
         t: &StructureType,
         extension: Option<&str>,
         model: Option<&Model>,
         pole: Option<&PoleOutline>,
-    ) {
+    ) -> Option<DrawnBody> {
         let pole = pole.and_then(|p| DrawnPole::new(p, t.lift(extension).ok()?));
-        let body = match DrawnBody::of(t, extension, model) {
+        match DrawnBody::of(t, extension, model) {
             Some(mut b) => {
                 b.pole = pole;
                 Some(b)
@@ -875,18 +1310,15 @@ impl Bodies {
                 members: Vec::new(),
                 pole: Some(p),
             }),
-        };
-        if let Some(b) = body {
-            self.bodies
-                .insert((t.id.clone(), extension.map(str::to_owned)), b);
         }
     }
 
     /// These bodies with those of `wanted` too (type, extension, legs
     /// chosen one by one: the line's structures choosing legs), the members'
     /// profiles from `sections`: those already made kept, the others made
-    /// (the type's model read with the legs), those not wanted any more
-    /// left out. A combination the type refuses has none (the structure is
+    /// (the type's model read with the legs; lean when these are, made
+    /// again from `types` and `sections`), those not wanted any more left
+    /// out. A combination the type refuses has none (the structure is
     /// drawn as its type).
     ///
     /// Expected cost: reading the type's model once per new combination (a
@@ -899,29 +1331,55 @@ impl Bodies {
         wanted: impl IntoIterator<Item = &'a LegKey>,
     ) -> Self {
         let mut legged = BTreeMap::new();
+        let mut new = BTreeSet::new();
         for key in wanted {
             if key.2.is_empty() || legged.contains_key(key) {
                 continue;
             }
-            if let Some(b) = self.legged.get(key) {
-                legged.insert(key.clone(), b.clone());
-                continue;
+            match self.legged.get(key) {
+                Some(b) => {
+                    legged.insert(key.clone(), b.clone());
+                }
+                None => {
+                    new.insert(key);
+                }
             }
-            let Some(t) = types.get(&key.0) else {
-                continue;
-            };
+        }
+        let source = (self.lean.is_some() && !new.is_empty()).then(|| {
+            Arc::new(Source {
+                types: types.clone(),
+                sections: sections.clone(),
+            })
+        });
+        let new: Vec<&LegKey> = new.into_iter().collect();
+        let made = on_every_core(&new, |key| {
+            let t = types.get(&key.0)?;
             let ext = key.1.as_deref();
             let model = read_model(types, t, sections, ext, Some(&key.2));
-            let pole = self.get(&key.0, ext).and_then(|b| b.pole.clone());
-            if let Some(mut b) = DrawnBody::of_legs(t, ext, &key.2, model.as_ref()) {
-                b.pole = pole;
-                legged.insert(key.clone(), b);
+            let pole = self
+                .get_ref(&key.0, ext)
+                .and_then(|b| b.outline().pole.clone());
+            let mut b = DrawnBody::of_legs(t, ext, &key.2, model.as_ref())?;
+            b.pole = pole;
+            let again = source.as_ref().map(|source| Again {
+                source: source.clone(),
+                id: key.0.clone(),
+                extension: key.1.clone(),
+                model_extension: key.1.clone(),
+                legs: Some(key.2.clone()),
+            });
+            Some(Arc::new(Body::kept(b, again)))
+        });
+        for (key, b) in new.into_iter().zip(made) {
+            if let Some(b) = b {
+                legged.insert((*key).clone(), b);
             }
         }
         Self {
             bodies: self.bodies.clone(),
             legged,
             placed: self.placed.clone(),
+            lean: self.lean.clone(),
         }
     }
 
@@ -940,33 +1398,75 @@ impl Bodies {
 
     /// The body a placed structure of type `id` on `extension` with legs
     /// `legs` chosen one by one is drawn with ([`Bodies::with_legs`]);
-    /// without legs, or without its body made, [`Bodies::get`].
+    /// without legs, or without its body made, [`Bodies::get`]. A lean
+    /// body made when first asked for.
     pub fn get_placed(
         &self,
         id: &str,
         extension: Option<&str>,
         legs: &LegChoice,
     ) -> Option<&DrawnBody> {
+        self.get_placed_ref(id, extension, legs).map(BodyRef::made)
+    }
+
+    /// [`Bodies::get_placed`] as a [`BodyRef`]: what is known of it at
+    /// once, the body made when asked for.
+    pub fn get_placed_ref(
+        &self,
+        id: &str,
+        extension: Option<&str>,
+        legs: &LegChoice,
+    ) -> Option<BodyRef<'_>> {
         if !legs.is_empty()
             && let Some(b) =
                 self.legged
                     .get(&(id.to_owned(), extension.map(str::to_owned), legs.clone()))
         {
-            return Some(b);
+            return Some(BodyRef(b));
         }
-        self.get(id, extension)
+        self.get_ref(id, extension)
     }
 
     /// The body of type `id` on `extension` (none: as written); none at
-    /// level 1.
+    /// level 1. A lean body made when first asked for.
     pub fn get(&self, id: &str, extension: Option<&str>) -> Option<&DrawnBody> {
+        self.get_ref(id, extension).map(BodyRef::made)
+    }
+
+    /// [`Bodies::get`] as a [`BodyRef`]: what is known of it at once, the
+    /// body made when asked for.
+    pub fn get_ref(&self, id: &str, extension: Option<&str>) -> Option<BodyRef<'_>> {
         self.bodies
             .get(&(id.to_owned(), extension.map(str::to_owned)))
+            .map(BodyRef)
     }
 
     /// Whether no type has a body drawn.
     pub fn is_empty(&self) -> bool {
         self.bodies.is_empty()
+    }
+
+    /// Whether its bodies are made when first asked for
+    /// ([`Bodies::lean`]).
+    pub fn is_lean(&self) -> bool {
+        self.lean.is_some()
+    }
+
+    /// Of the lean bodies (the types' and those with legs chosen), how many
+    /// have been made, of how many.
+    pub fn made_count(&self) -> (usize, usize) {
+        let mut out = (0, 0);
+        let all = self
+            .bodies
+            .values()
+            .chain(self.legged.values().map(|b| &**b));
+        for b in all.filter(|b| b.again.is_some()) {
+            out.1 += 1;
+            if b.made.get().is_some() {
+                out.0 += 1;
+            }
+        }
+        out
     }
 
     /// These bodies with placed structures drawn with their own
@@ -976,14 +1476,25 @@ impl Bodies {
         Self {
             bodies: self.bodies.clone(),
             legged: self.legged.clone(),
-            placed,
+            placed: Arc::new(
+                placed
+                    .into_iter()
+                    .map(|(k, b)| (k, Body::whole(b)))
+                    .collect(),
+            ),
+            lean: self.lean.clone(),
         }
     }
 
     /// The body placed structure `structure` is drawn with when it has
     /// its own ([`Bodies::with_placed`]).
     pub fn placed(&self, structure: &str) -> Option<&DrawnBody> {
-        self.placed.get(structure)
+        self.placed.get(structure).map(Body::made)
+    }
+
+    /// [`Bodies::placed`] as a [`BodyRef`].
+    pub fn placed_ref(&self, structure: &str) -> Option<BodyRef<'_>> {
+        self.placed.get(structure).map(BodyRef)
     }
 
     /// The placed structures drawn with their own body.
@@ -1037,7 +1548,10 @@ mod tests {
     fn example_with_a_set() -> (StructureLibrary, SectionLibrary, std::path::PathBuf) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let ex = root.join("examples/synthetic-line/Structures");
-        let dir = std::env::temp_dir().join(format!("ohl-fe-legs-{}", std::process::id()));
+        // (A folder per call: the tests may run side by side.)
+        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("ohl-fe-legs-{}-{n}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         for e in std::fs::read_dir(&ex).unwrap() {
@@ -1099,6 +1613,88 @@ mod tests {
         let none = with.with_legs(&types, &sections, []);
         assert!(none.has_legs_of([]));
         assert_eq!(none.get_placed("type-02", None, &legs), Some(plain));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The example's legs, braces and arms as invented library angles (the
+    /// members then have solids).
+    fn angles() -> SectionLibrary {
+        SectionLibrary::parse(
+            "format = \"ohl-sections\"\nversion = 1\nname = \"b\"\ndefault_material = \"s\"\n\
+             [[material]]\nid = \"s\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
+             [[section]]\nid = \"leg\"\nshape = \"equal_angle\"\nh = \"100 mm\"\nt = \"10 mm\"\nr = \"0 mm\"\n\
+             [[section]]\nid = \"brace\"\nshape = \"equal_angle\"\nh = \"60 mm\"\nt = \"6 mm\"\nr = \"0 mm\"\n\
+             [[section]]\nid = \"arm\"\nshape = \"equal_angle\"\nh = \"80 mm\"\nt = \"8 mm\"\nr = \"0 mm\"\n",
+        )
+        .unwrap()
+    }
+
+    /// Lean bodies (decided 2026-12-20): what is known of each at once is
+    /// what the body made at once gives; each made when first asked for,
+    /// the same to the last bit as made at once (every type and extension,
+    /// and a type with legs chosen one by one, with solids and without);
+    /// once made, kept, and shared by the copies.
+    #[test]
+    fn a_body_made_late_is_the_one_made_at_once() {
+        let (types, _, dir) = example_with_a_set();
+        let legs: LegChoice = [("A".to_owned(), "+1.0".to_owned())].into();
+        let key: LegKey = ("type-02".into(), None, legs.clone());
+        for sections in [angles(), SectionLibrary::default()] {
+            let whole = Bodies::load(&types, &sections).with_legs(&types, &sections, [&key]);
+            let lean = Bodies::lean(&types, &sections).with_legs(&types, &sections, [&key]);
+            assert!(lean.is_lean() && !whole.is_lean());
+            let (made, of) = lean.made_count();
+            assert_eq!(made, 0);
+            assert!(of >= 3, "{of}");
+            let mut keys: Vec<(String, Option<String>, LegChoice)> = Vec::new();
+            for t in types.iter() {
+                keys.push((t.id.clone(), None, LegChoice::new()));
+                for e in &t.extensions {
+                    keys.push((t.id.clone(), Some(e.name.clone()), LegChoice::new()));
+                }
+            }
+            keys.push(key.clone());
+            for (id, ext, legs) in &keys {
+                let (w, l) = (
+                    whole.get_placed_ref(id, ext.as_deref(), legs),
+                    lean.get_placed_ref(id, ext.as_deref(), legs),
+                );
+                assert_eq!(w.is_some(), l.is_some(), "{id} {ext:?}");
+                let (Some(w), Some(l)) = (w, l) else {
+                    continue;
+                };
+                // At once: what is known of it.
+                let b = w.made();
+                let known = Known::of(b);
+                assert_eq!(l.members(), b.members.len());
+                assert_eq!(l.members_box(), known.members_box);
+                assert_eq!(l.reach(), known.reach);
+                assert_eq!(l.triangles(), b.triangles());
+                assert_eq!(l.outline().pole, b.pole);
+                assert!(l.outline().members.is_empty());
+            }
+            assert_eq!(lean.made_count().0, 0);
+            // A copy made before the bodies are: shares those made later.
+            let copy = lean.with_placed(BTreeMap::new());
+            for (id, ext, legs) in &keys {
+                let (w, l) = (
+                    whole.get_placed(id, ext.as_deref(), legs),
+                    lean.get_placed(id, ext.as_deref(), legs),
+                );
+                assert_eq!(l, w, "{id} {ext:?}");
+                // (To the last bit.)
+                assert_eq!(format!("{l:?}"), format!("{w:?}"));
+            }
+            let b = lean.get_placed("type-02", None, &legs).unwrap();
+            assert_eq!(b.triangles() > 0, sections != SectionLibrary::default());
+            let (made, of) = lean.made_count();
+            assert!(made > 0);
+            assert_eq!(copy.made_count(), (made, of));
+            assert!(std::ptr::eq(
+                copy.get_placed("type-02", None, &legs).unwrap(),
+                b
+            ));
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 
