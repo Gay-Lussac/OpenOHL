@@ -1948,6 +1948,29 @@ fn country_memory_benchmark() {
     gone(&mut h, "the structure and insulator libraries", &|r| {
         r.model.types = None;
     });
+    if let Ok(e) = &h.state_mut().ready().unwrap().model.editing {
+        let (n, text) = e.session.objects_measured();
+        println!(
+            "  the session's objects: {n}, their values {:.0} MB as compact JSON",
+            text as f64 / 1e6
+        );
+    }
+    for (part, what) in [
+        ("objects", "the session's objects (their stored values)"),
+        ("line", "the session's line (made of them)"),
+        ("spatial", "the session's spatial entries"),
+        ("index", "the session's reference index"),
+        ("places", "the session's index by place"),
+        ("sides", "the session's wind sides"),
+        ("others", "the session's other project lines"),
+        ("kept", "the session's trees, histories, pages kept"),
+    ] {
+        gone(&mut h, what, &|r| {
+            if let Ok(e) = &mut r.model.editing {
+                e.session.let_go_for_measuring(part);
+            }
+        });
+    }
     gone(
         &mut h,
         "the project's session (stored line, history)",

@@ -2867,3 +2867,24 @@ fn a_routes_parameters_are_its_object_and_parts_keep_them() {
     let of_part = ohl_line::solve::solve_line(&part, &lib, &case);
     assert_eq!(format!("{:?}", whole[2]), format!("{:?}", of_part[k]));
 }
+
+/// What the memory benchmark measures of a session: its objects and the
+/// bytes of their values as compact JSON, each part let go by its name
+/// (nothing else for another name).
+#[test]
+fn a_session_is_measured_part_by_part() {
+    let (_, mut s) = project("measured");
+    let (n, text) = s.objects_measured();
+    assert_eq!(n, s.objects.len());
+    assert!(n > 0 && text > n, "{n} objects, {text} bytes");
+    assert!(!s.let_go_for_measuring("nothing of it"));
+    assert_eq!(s.objects_measured(), (n, text));
+    assert!(s.let_go_for_measuring("line"));
+    assert!(s.line.structures.is_empty() && s.line.sections.is_empty());
+    for part in ["spatial", "index", "places", "sides", "others", "kept"] {
+        assert!(s.let_go_for_measuring(part), "{part}");
+    }
+    assert!(s.spatial.is_empty() && s.index.is_none() && s.others.is_empty());
+    assert!(s.let_go_for_measuring("objects"));
+    assert_eq!(s.objects_measured(), (0, 0));
+}

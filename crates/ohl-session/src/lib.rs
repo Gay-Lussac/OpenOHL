@@ -2140,6 +2140,51 @@ pub fn harden(conn: &Connection) -> Result<(), SessionError> {
 }
 
 impl Session {
+    /// For measuring only, as [`Session::let_go_for_measuring`]: how many
+    /// objects the session holds, and the bytes of their values written as
+    /// compact JSON.
+    #[doc(hidden)]
+    pub fn objects_measured(&self) -> (usize, usize) {
+        let text = self
+            .objects
+            .values()
+            .map(|o| serde_json::to_vec(&*o.value).map_or(0, |v| v.len()))
+            .sum();
+        (self.objects.len(), text)
+    }
+
+    /// For measuring only (the country's memory benchmark): lets go of
+    /// part `what` of what the session holds in memory — `objects` (every
+    /// object's stored value), `line` (the line made of them), `spatial`,
+    /// `index`, `places`, `sides`, `others` (the other project lines'
+    /// states), `kept` (the trees, route histories and branch pages kept
+    /// between commands); false for another name. The session is of no
+    /// use afterwards.
+    #[doc(hidden)]
+    pub fn let_go_for_measuring(&mut self, what: &str) -> bool {
+        match what {
+            "objects" => self.objects = BTreeMap::new(),
+            "line" => {
+                let l = &mut self.line;
+                (l.structures, l.sections, l.jumpers, l.spacers) =
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                (l.routes, l.alignments, l.alignment_points) = (Vec::new(), Vec::new(), Vec::new());
+            }
+            "spatial" => self.spatial = BTreeMap::new(),
+            "index" => self.index = None,
+            "places" => self.places = None,
+            "sides" => self.sides = None,
+            "others" => self.others = BTreeMap::new(),
+            "kept" => {
+                *self.trees.lock().expect("trees") = Default::default();
+                *self.route_trees.lock().expect("route trees") = Default::default();
+                *self.pages.lock().expect("pages") = Default::default();
+            }
+            _ => return false,
+        }
+        true
+    }
+
     /// Opens a project file (created if missing; an empty project has no
     /// line until [`Session::import`]).
     pub fn open(path: &Path) -> Result<Self, SessionError> {

@@ -5390,6 +5390,47 @@ turns, the load beside each):
   windows' parts (plugins; checks; fields, strings, settings; the LiDAR
   ground) and the pieces for the routes worked on.
 
+### The project's session on a country: what it holds (2026-12-20)
+
+The 1.0 GB of the project's session ([above](#a-countrys-memory-at-rest-by-part-2026-12-20))
+measured by its parts, each let go one after another (the same country,
+one route worked on, then another, `country_memory_benchmark`; the
+allocator's bytes, five runs, the same to some 5 MB):
+
+| Part | Allocator, MB |
+|---|---|
+| Each object's stored value (88 325 objects, as JSON trees) | 707 |
+| Its own line, made of them | 177 |
+| Its reference index of that line | 89 |
+| The wind sides of its sections | 20 |
+| Its index of the objects by place (spatial entries) | 10 |
+| Its index by place of the line, the other project lines, the trees, histories and pages kept | 0–1 |
+
+The stored values written as compact JSON take 232 MB: the trees hold
+three times what they say. The session's line and reference index are
+its own, beside the model's line (in the rest) and the model's index
+(among what it keeps).
+
+Proposed, none built (how saves read values: asked first):
+
+- **A. Each value held as its compact JSON text**, read into a tree
+  when a command, a save or a page asks for it; what compares or digests
+  them compares the text (the same text for the same tree: written by
+  one writer): 707 MB down to some 240 MB, some 0.47 GB less. A command
+  reads the few objects it changes; what reads every object (the route
+  histories, the branch pages, a whole save) reads 232 MB of text, some
+  0.5–0.8 s more on a country (estimated at 300–500 MB/s read, not
+  measured). Recommended.
+- **B. A digest of each value**, the value read again from the store
+  when needed: some 0.69 GB less, every read a query (a command's undo,
+  a branch page) and the store open beside it.
+- **C. The session's line and index shared with the model's** (copied
+  where one of them changes, as the model's copies are): some 0.27 GB
+  less, beside A or B (`ohl-session` and OHL-Design).
+
+With A and C, at rest some 0.7 GB less (4.7–4.9 GB to some 4.0–4.2 GB
+resident after the opening).
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),
