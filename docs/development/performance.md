@@ -5457,8 +5457,41 @@ clearances copied the whole line once more for the local conditions
 
 What remains: the first check Run after a change of the line takes the
 line's revision, the whole line written out and hashed (about 830 ms on
-this network; the following checks find it kept); the parts of the
-line each check runs on (60–190 ms).
+this network; the following checks find it kept; 21–24 ms since
+2026-12-20, below); the parts of the line each check runs on (60–190 ms).
+
+#### The line's revision by parts (2026-12-20)
+
+The revision every result is stamped with (`Model::revision`) hashed a
+copy of the whole stored line written out as JSON on one core, and the
+project's library files as their debug text (every character looked at
+for escapes). Now the line is hashed as it is, without a copy: its own
+settings in one part, its structures and its sections by parts of 512,
+the parts on every core (every field of the line named in the code, so
+that a field added later is not left out unseen); the library files'
+names and texts are hashed as they are. The revision is never stored
+(a saved run takes the model's revision when it is read), so no file
+changes; the values are hashes of the same content as before, now
+computed otherwise.
+
+The same network, one route worked on, its ground kept, the wire
+tensions' Run, the first check after the opening (`bench-fast`, load
+5–8, two runs each, the builds taken in turns):
+
+| | Before | After |
+|---|---|---|
+| The revision taken at Run | 495–500 ms | 84–87 ms |
+| of which the line (at every change of the line) | about 235 ms | 21–24 ms |
+| of which the library files (once after the opening and after a library change) | about 260 ms | 62 ms |
+| Run's frame in all | 582–589 ms | 170–173 ms |
+
+Test: the line's hash is the same for the same content (a copy, again)
+and another for a change in any part (a structure in the first and the
+last part, a section, the line's name and coordinate system, a structure
+moved to the next part, one structure fewer and one section more, the
+other calculation options), the same when only the calculation option of
+the ice and wind changes (said on its own) and when what is not stored
+(the weather cases given) changes.
 
 Measured with the ignored test `country_checks_benchmark`
 (`crates/ohl-app/src/country_checks_bench.rs`), on a country file of your

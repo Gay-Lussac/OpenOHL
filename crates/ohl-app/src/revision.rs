@@ -353,6 +353,113 @@ pub fn hash_json(value: &(impl serde::Serialize + std::fmt::Debug)) -> u64 {
     std::hash::Hasher::finish(&w.0)
 }
 
+/// Structures or sections hashed in one part ([`line_hash`]): fixed, so
+/// that the hash is the same on every machine.
+const PER_PART: usize = 512;
+
+/// A hash of `line` as it is stored (what is not stored left out), its
+/// calculation option of the ice and wind left out too (said on its own,
+/// [`Revision::loads_per`]): its parts as JSON ([`hash_json`]), the
+/// structures and sections by parts of [`PER_PART`], on every core
+/// (2026-12-20: the whole line copied, then written out on one core,
+/// 830 ms on a country's network). Every field is named: a field added to
+/// the line is not left out unseen (the program does not build).
+pub fn line_hash(line: &ohl_line::Line) -> u64 {
+    let ohl_line::Line {
+        format,
+        version,
+        name,
+        crs,
+        height_datum,
+        alignment,
+        routes,
+        alignments,
+        alignment_points,
+        structures,
+        sections,
+        jumpers,
+        spacers,
+        systems,
+        circuits,
+        display,
+        creep_stretch,
+        bimetallic,
+        solver,
+        defaults,
+        circuit_starts,
+        structure_loads,
+        structure_groups,
+        electrical,
+        reference,
+        // Not stored: given by the program.
+        feet_state: _,
+        condition_cases: _,
+        route_libraries: _,
+    } = line;
+    let solver = ohl_line::SolverOptions {
+        loads_per: ohl_line::LoadsPer::default(),
+        ..*solver
+    };
+    type Part<'a> = Box<dyn Fn() -> u64 + Send + Sync + 'a>;
+    let mut parts: Vec<Part<'_>> = vec![
+        Box::new(|| {
+            hash_json(&(
+                (format, version, name, crs, height_datum, alignment, routes),
+                (alignments, jumpers, spacers, systems, circuits, display),
+                (creep_stretch, bimetallic, &solver, defaults, circuit_starts),
+                (structure_loads, structure_groups, electrical),
+            ))
+        }),
+        Box::new(|| hash_json(alignment_points)),
+        Box::new(|| hash_json(reference)),
+    ];
+    for p in structures.chunks(PER_PART) {
+        parts.push(Box::new(move || hash_json(&p)));
+    }
+    for p in sections.chunks(PER_PART) {
+        parts.push(Box::new(move || hash_json(&p)));
+    }
+    // (How many of each: a structure moved into the sections' parts
+    // hashes otherwise.)
+    let counts = (structures.len(), sections.len());
+    hash_debug(&(counts, on_every_core(&parts)))
+}
+
+/// The values of `parts`, in their order, made on every core.
+fn on_every_core<'a>(parts: &[Box<dyn Fn() -> u64 + Send + Sync + 'a>]) -> Vec<u64> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let threads = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(parts.len());
+    if threads < 2 {
+        return parts.iter().map(|p| p()).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut out = vec![0; parts.len()];
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let k = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(p) = parts.get(k) else {
+                            return done;
+                        };
+                        done.push((k, p()));
+                    }
+                })
+            })
+            .collect();
+        for w in workers {
+            for (k, h) in w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)) {
+                out[k] = h;
+            }
+        }
+    });
+    out
+}
+
 /// A hash of a stored point of cloud `cloud` (its part of the cloud's
 /// hash).
 pub fn point_hash(cloud: &str, p: &ohl_pointcloud::edit::StoredPoint) -> u64 {
@@ -450,14 +557,15 @@ impl Model {
                 // The line as stored (its structures' types are in the
                 // library files, hashed with them below): the same
                 // content as the line resolved, much less to write out.
-                let mut l = self.stored_line().unwrap_or(&self.line).clone();
-                l.set_weather_cases(&cases);
-                // Said on its own (Revision::loads_per).
-                l.solver.loads_per = ohl_line::LoadsPer::default();
-                // The line as JSON (written out faster than as text: no
-                // field names twice, numbers by the fast writer), the
-                // wire library and the cases as text.
-                let h = hash_debug(&(hash_json(&l), &self.library, &cases));
+                // As JSON (written out faster than as text: no field
+                // names twice, numbers by the fast writer), by parts on
+                // every core; the wire library and the cases as text.
+                let _s = crate::perf::span("the line's revision");
+                let l = self.stored_line().unwrap_or(&self.line);
+                let lh = line_hash(l);
+                drop(_s);
+                let _s = crate::perf::span("revision: wire library and cases");
+                let h = hash_debug(&(lh, &self.library, &cases));
                 r.line_cache.set(Some((self.line_version, h)));
                 h
             }
@@ -465,13 +573,20 @@ impl Model {
         let libraries = match r.library_cache.get() {
             Some((v, h)) if v == r.libraries => h,
             _ => {
+                let _s = crate::perf::span("revision: library files");
                 let mut texts = Vec::new();
                 if let Some(s) = self.session() {
+                    let _s = crate::perf::span("revision: library files read");
                     for (kind, _) in crate::model::PROJECT_LIBRARIES {
                         texts.push((kind, s.library_files(kind).unwrap_or_default()));
                     }
                 }
-                let h = hash_debug(&texts);
+                // Their names and texts as they are (2026-12-20: as their
+                // debug text, every character looked at for escapes, 260
+                // ms for a country's library).
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                texts.hash(&mut h);
+                let h = h.finish();
                 r.library_cache.set(Some((r.libraries, h)));
                 h
             }
@@ -549,6 +664,77 @@ mod tests {
         assert_eq!(s.from(), Some(a));
         s.arrived();
         assert_eq!(s.from(), Some(a));
+    }
+
+    /// The line's hash by parts on every core (2026-12-20): the same for
+    /// the same content (a copy, a line whose parts fall on other cores),
+    /// another for a change in any part — a structure, a section, the
+    /// line's own settings, a structure moved from one part to the next —
+    /// and the same when only the calculation option of the ice and wind
+    /// changes (said on its own).
+    #[test]
+    fn the_line_hash_follows_every_part() {
+        let m = crate::tests::synthetic();
+        let mut line = ohl_line::Line::clone(&m.line);
+        // Parts of a few: the line's structures and sections in several.
+        while line.structures.len() < 3 * PER_PART {
+            let mut s = line.structures[line.structures.len() % m.line.structures.len()].clone();
+            s.id = format!("copy {}", line.structures.len());
+            line.structures.push(s);
+        }
+        while line.sections.len() < 2 * PER_PART + 5 {
+            let mut s = line.sections[line.sections.len() % m.line.sections.len()].clone();
+            s.id = format!("copy {}", line.sections.len());
+            line.sections.push(s);
+        }
+        let h = line_hash(&line);
+        assert_eq!(line_hash(&line.clone()), h, "a copy");
+        assert_eq!(line_hash(&line), h, "again");
+        let changed = |f: &dyn Fn(&mut ohl_line::Line)| {
+            let mut l = line.clone();
+            f(&mut l);
+            line_hash(&l)
+        };
+        let last = line.structures.len() - 1;
+        assert_ne!(changed(&|l| l.structures[0].position[0] += 0.001), h);
+        assert_ne!(changed(&|l| l.structures[last].height_adjust += 0.001), h);
+        assert_ne!(changed(&|l| l.structures[PER_PART].id.push('x')), h);
+        assert_ne!(changed(&|l| l.sections[PER_PART + 3].id.push('x')), h);
+        assert_ne!(changed(&|l| l.name.push('x')), h);
+        assert_ne!(changed(&|l| l.crs.push('x')), h);
+        assert_ne!(
+            changed(&|l| {
+                let s = l.structures.remove(0);
+                l.structures.insert(PER_PART, s);
+            }),
+            h,
+            "a structure moved to the next part"
+        );
+        assert_ne!(
+            changed(&|l| {
+                l.structures.pop();
+                l.sections.push(l.sections[0].clone());
+            }),
+            h
+        );
+        assert_ne!(
+            changed(&|l| {
+                l.solver.blocks = match l.solver.blocks {
+                    ohl_line::InTheBlocks::Sheaves => ohl_line::InTheBlocks::EqualH,
+                    ohl_line::InTheBlocks::EqualH => ohl_line::InTheBlocks::Sheaves,
+                }
+            }),
+            h,
+            "the other calculation options"
+        );
+        let other = match line.solver.loads_per {
+            ohl_line::LoadsPer::Stretched => ohl_line::LoadsPer::Unstretched,
+            _ => ohl_line::LoadsPer::Stretched,
+        };
+        assert_eq!(changed(&|l| l.solver.loads_per = other), h, "said apart");
+        // What is not stored: not part of it.
+        let cases: Vec<ohl_weather::WeatherCase> = m.cases.iter().map(|c| c.case.clone()).collect();
+        assert_eq!(changed(&|l| l.set_weather_cases(&cases)), h);
     }
 
     #[test]
