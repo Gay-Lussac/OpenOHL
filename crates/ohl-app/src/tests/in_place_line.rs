@@ -250,6 +250,14 @@ fn answer(r: Result<String, crate::edit::EditError>) -> String {
 /// The two models hold the same line and the same solved cases.
 fn same(a: &model::Model, b: &model::Model, at: &str) {
     assert!(a.line == b.line, "{at}: the lines differ");
+    // The line's index (the one kept between edits, the session's, or one
+    // made) is the line's.
+    for m in [a, b] {
+        assert!(
+            *m.line_index() == ohl_line::index::LineIndex::of(&m.line),
+            "{at}: the line's index"
+        );
+    }
     assert_eq!(a.cases.len(), b.cases.len());
     for (x, y) in a.cases.iter().zip(&b.cases) {
         assert_eq!(x.ready, y.ready, "{at}: {}", x.case.name);
@@ -402,4 +410,52 @@ fn an_edit_says_when_the_line_is_made_again_whole() {
     )
     .unwrap();
     assert_eq!(m.last_edit.whole, None);
+}
+
+/// The session's reference index taken for the line (2026-12-20: one
+/// index instead of two): before any edit and with every edit made whole,
+/// the model's index is the session's, the line's; a copy of the model for
+/// another thread holds it, and the edits meanwhile never change it behind
+/// its back: the copy's stays the index of its line.
+#[test]
+fn the_sessions_index_is_shared_and_never_changed_behind_a_copys_back() {
+    let mut m = project("synthetic-line-typed.ohl.json", "session-index", true);
+    m.set_whole_line_edits(true);
+    let types: Vec<String> = m
+        .types
+        .as_ref()
+        .map(|(t, _)| t.iter().map(|x| x.id.clone()).collect())
+        .unwrap_or_default();
+    // (None: the session made its line again whole, its index when next
+    // needed.)
+    let session_index = |m: &model::Model| {
+        m.session()
+            .unwrap()
+            .line_index_made()
+            .map(|i| i as *const ohl_line::index::LineIndex)
+    };
+    let index = m.line_index();
+    assert!(matches!(index, crate::model::IndexOf::Kept(_)));
+    assert!(session_index(&m).is_some_and(|i| std::ptr::eq(&*index, i)));
+    drop(index);
+    let mut rng = Rng(2026);
+    let mut shared = 0;
+    for step in 0..40 {
+        let copy = m.shared_copy();
+        let held = &*copy.line_index() as *const ohl_line::index::LineIndex;
+        if session_index(&m).is_some_and(|i| std::ptr::eq(held, i)) {
+            shared += 1;
+        }
+        let c = command(&m, &mut rng, &types);
+        let _ = m.apply("edit", c);
+        assert!(
+            *copy.line_index() == ohl_line::index::LineIndex::of(&copy.line),
+            "step {step}: the copy's"
+        );
+        assert!(
+            *m.line_index() == ohl_line::index::LineIndex::of(&m.line),
+            "step {step}: the model's"
+        );
+    }
+    assert!(shared >= 10, "{shared}");
 }

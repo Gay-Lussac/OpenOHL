@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-20 (built: the session's reference index shared with the model)
+
+**Decision (2026-12-20):** "Ok with A an C" — C, its part without a
+change in the core: the session's line and index shared with the model's.
+[Measured](performance.md#the-sessions-reference-index-shared-with-the-model-on-a-country-2026-12-20).
+
+- **The reference index**: OHL-Design takes the session's index of the
+  line worked on (`Session::line_index_made`, `line_index_shared`) when
+  its line is the session's line resolved at its version, instead of
+  making its own; the session holds it shared and copies it before a
+  change while another holds it (`ohl-session`, `ohl-app`).
+- **The line** stays apart: the session's holds the structures as stored,
+  the model's resolved; sharing what both hold alike would need the core's
+  line to hold its lists shared (not made: asked).
+
 ## 2026-12-20 (built: three changes in the core after the code review)
 
 **Decision (2026-12-20):** "Yes for a b and d" — three changes in the

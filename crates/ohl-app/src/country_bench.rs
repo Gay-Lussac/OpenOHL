@@ -1932,6 +1932,10 @@ fn country_memory_benchmark() {
         r.model.own = Default::default();
         r.model.result_case = None;
     });
+    gone(&mut h, "the model's reference indexes", &|r| {
+        let (kept, made) = r.model.let_go_indexes_for_measuring();
+        println!("  (the one kept between edits: {kept}, one made for the version: {made})");
+    });
     gone(
         &mut h,
         "what the model keeps (lookups, parts, scopes)",

@@ -5494,6 +5494,44 @@ writes it, a text that is not JSON refused; 0.0 and −0.0 equal as trees
 and different to the bit, as before; the session's tests (merges,
 branches, histories, conflicts) unchanged.
 
+### The session's reference index shared with the model, on a country (2026-12-20)
+
+C of the proposals above, its part without a change in the core: the
+model's reference index of its line is the session's when the line is the
+session's line resolved at its version (the same objects in the same
+places: the same index), instead of one made for the version; a copy of
+the model taken to another thread (the worked part for Apply, the
+display's pieces) holds it shared, the session copying it before a change
+while one is held. The session's line itself stays apart from the model's:
+its structures are not resolved, the model's are, and sharing the lists
+both hold alike (sections, jumpers, spacers…) needs the line's lists held
+shared, a change in the core not made ([decision
+log](decisions.md#2026-12-20-built-the-sessions-reference-index-shared-with-the-model)).
+
+The same country, one route worked on, then another far away
+(`country_memory_benchmark`, one run each; load 5–12):
+
+| | Part A built | And the index shared |
+|---|---|---|
+| The model's own reference index, after the far route | 94 MB | none |
+| At rest after the opening, resident | 4 467–4 590 MB | 4 458 MB |
+| The allocator then | 3 619–3 625 MB | 3 518 MB |
+| At rest after the far route, resident | 5 071–5 153 MB | 5 028 MB |
+| The allocator then | 4 024–4 050 MB | 3 957 MB |
+
+Not reached: the far route below 4.5 GB resident (some 0.5 GB above;
+the ground's pieces near both routes take 1.4 GB of it). After the first
+edit taken in place the model keeps an index of its own again (89 MB):
+its edit reads the index of the line before the change, which the
+session's no longer is then; sharing it there too would need the edit to
+work from the session's index after the change (not built).
+
+Tests: random commands applied while the index taken before each is
+held: the one held stays the index of its line, the session's the index of
+its line now; in OHL-Design, the model's index (kept, the session's or
+made) is its line's after every random command, undo, redo and drag, and
+a copy's stays its line's through the edits meanwhile.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

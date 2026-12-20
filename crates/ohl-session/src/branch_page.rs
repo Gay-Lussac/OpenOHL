@@ -620,13 +620,13 @@ impl Session {
         SessionError,
     > {
         if name == self.current {
-            return Ok((&self.line, self.index.as_ref(), self.places.as_ref()));
+            return Ok((&self.line, self.index.as_deref(), self.places.as_ref()));
         }
         let o = self
             .others
             .get(name)
             .ok_or_else(|| crate::refused(format!("no branch \"{name}\"")))?;
-        Ok((&o.line, o.index.as_ref(), o.places.as_ref()))
+        Ok((&o.line, o.index.as_deref(), o.places.as_ref()))
     }
 
     fn pages_lock(&self) -> std::sync::MutexGuard<'_, Pages> {

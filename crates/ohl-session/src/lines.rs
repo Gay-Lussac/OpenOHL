@@ -66,7 +66,7 @@ pub(crate) struct LineState {
     pub(crate) line: Line,
     pub(crate) spatial: BTreeMap<(Kind, String), spatial::Entry>,
     /// The reference index of `line`, when made ([`ohl_line::index`]).
-    pub(crate) index: Option<ohl_line::index::LineIndex>,
+    pub(crate) index: Option<std::sync::Arc<ohl_line::index::LineIndex>>,
     /// The index by place of `line`, when made ([`crate::places`]).
     pub(crate) places: Option<crate::places::PlaceIndex>,
     /// Whether the file's spatial index of the line is `spatial` (written
@@ -415,7 +415,7 @@ impl LineSource {
                 objects: self.objects,
                 line,
                 spatial: entries,
-                index: Some(index),
+                index: Some(std::sync::Arc::new(index)),
                 places: None,
                 indexed: false,
             },

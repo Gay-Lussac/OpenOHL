@@ -424,7 +424,7 @@ fn same(a: &Session, b: &Session, at: &str) {
     a.check_kept().unwrap_or_else(|e| panic!("{at}: {e}"));
     if let Some(index) = &a.index {
         assert!(
-            *index == ohl_line::index::LineIndex::of(&a.line),
+            **index == ohl_line::index::LineIndex::of(&a.line),
             "{at}: reference index"
         );
     }
@@ -981,4 +981,39 @@ fn a_unit_not_kept_is_put_back_as_the_project_read_again() {
         put_back > 100 && read_again > 5,
         "{put_back} / {read_again}"
     );
+}
+
+/// The reference index shared with a program holding the line resolved
+/// (2026-12-20): random commands applied while the index taken before
+/// each is held; the one held stays the index of the line it was taken
+/// with, the session's is the index of its line now (copied before the
+/// change, never changed behind the holder's back).
+#[test]
+fn an_index_held_elsewhere_is_never_changed_behind_its_back() {
+    let (_, mut a) = open("shared-index", &rich());
+    let mut rng = Rng(0x5DEE_CE66_D1CE_4E5B);
+    let mut changed = 0;
+    for k in 0..400 {
+        let before = a.line().clone();
+        let held = a.line_index_shared();
+        let c = command(&a, &mut rng);
+        let _ = a.apply("ana", c);
+        if let Some(held) = &held {
+            assert!(
+                **held == ohl_line::index::LineIndex::of(&before),
+                "step {k}: held"
+            );
+        }
+        if let Some(now) = a.line_index_made() {
+            assert!(
+                *now == ohl_line::index::LineIndex::of(a.line()),
+                "step {k}: now"
+            );
+            if held.as_deref().is_some_and(|h| h != now) {
+                changed += 1;
+            }
+        }
+    }
+    // (Most commands move objects: their index the same.)
+    assert!(changed >= 5, "{changed}");
 }

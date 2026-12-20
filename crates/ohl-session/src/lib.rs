@@ -1286,8 +1286,10 @@ pub struct Session {
     unit: Option<UnitKept>,
     /// The reference index of `line` ([`ohl_line::index`]), made when
     /// first needed and kept up to date by the commands applied in place
-    /// ([`in_place`]); none after the line was made again whole.
-    index: Option<ohl_line::index::LineIndex>,
+    /// ([`in_place`]); none after the line was made again whole. Shared
+    /// with a program holding the line resolved ([`Session::line_index_shared`]),
+    /// copied before a change only while it holds it.
+    index: Option<Arc<ohl_line::index::LineIndex>>,
     /// The index by place of `line` ([`places`]), made when first needed
     /// and kept up to date by the commands applied in place; none after
     /// the line was made again whole.

@@ -69,7 +69,7 @@ impl Session {
             return Err(refused(format!("{}: exists already", path.display())));
         }
         let index = match &self.index {
-            Some(index) => std::borrow::Cow::Borrowed(index),
+            Some(index) => std::borrow::Cow::Borrowed(&**index),
             None => std::borrow::Cow::Owned(LineIndex::of(&self.line)),
         };
         let mut keep: BTreeSet<(Of, String)> = BTreeSet::new();

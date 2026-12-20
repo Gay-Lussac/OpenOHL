@@ -1011,6 +1011,10 @@ pub struct Model {
     /// place, [`crate::in_place`]); none: made again whole at the next
     /// edit.
     pub in_step: Option<crate::in_place::InStep>,
+    /// A copy of the model for another thread ([`Model::shared_copy`]):
+    /// the session's reference index shared, for the line's version it was
+    /// taken at ([`Model::session_index`]).
+    session_index: Option<(u64, std::sync::Arc<ohl_line::index::LineIndex>)>,
     /// When the whole line of a weather case was last asked for by
     /// something shown (a sheet's preview, the lines on the ground,
     /// [`Model::want_whole`]): kept whole by the edits meanwhile, not
@@ -2523,14 +2527,61 @@ impl Model {
     }
 
     /// The line's index: the one kept between edits when it is in step,
-    /// else one made for this version of the line and kept with it.
+    /// else the session's when the line is its line resolved (the same
+    /// objects in the same places: the same index; 2026-12-20, one index
+    /// instead of two, 89 MB on a country), else one made for this version
+    /// of the line and kept with it.
     pub(crate) fn line_index(&self) -> IndexOf<'_> {
-        match self.kept_index() {
+        match self.kept_index().or_else(|| self.session_index()) {
             Some(i) => IndexOf::Kept(i),
             None => IndexOf::Made(self.kept.line_index.get(self.line_version, || {
                 std::sync::Arc::new(ohl_line::index::LineIndex::of(&self.line))
             })),
         }
+    }
+
+    /// The session's reference index, when the line is the session's line
+    /// resolved at this version (in step with it, nothing previewed) and
+    /// the session has made it.
+    pub(crate) fn session_index(&self) -> Option<&ohl_line::index::LineIndex> {
+        if let Some((version, index)) = &self.session_index {
+            return (*version == self.line_version).then_some(&**index);
+        }
+        self.session_in_step()?.line_index_made()
+    }
+
+    /// The session, when the line is its line resolved at this version
+    /// (in step with it, nothing previewed).
+    fn session_in_step(&self) -> Option<&ohl_session::Session> {
+        let step = self.in_step.as_ref()?;
+        let session = self.session()?;
+        (step.version == self.line_version
+            && step.previewed.is_empty()
+            && !self.previewing
+            && step.line == session.current_line())
+        .then_some(session)
+    }
+
+    /// The session's reference index for a copy of the model
+    /// ([`Model::shared_copy`]): shared, the session copying it before a
+    /// change while the copy holds it.
+    fn session_index_shared(&self) -> Option<(u64, std::sync::Arc<ohl_line::index::LineIndex>)> {
+        if let Some(kept) = &self.session_index {
+            return Some(kept.clone());
+        }
+        let index = self.session_in_step()?.line_index_shared()?;
+        Some((self.line_version, index))
+    }
+
+    /// Lets go of the line's reference indexes the model holds (the one
+    /// kept between edits, the one made for a version): for measuring
+    /// what they hold only.
+    #[cfg(test)]
+    pub(crate) fn let_go_indexes_for_measuring(&mut self) -> (bool, bool) {
+        let kept = self.in_step.as_mut().and_then(|s| s.index.take()).is_some();
+        let made = self.kept.line_index.last().is_some();
+        self.kept.line_index.forget();
+        (kept, made)
     }
 
     /// The line's reference index kept between edits, when it is in step.
@@ -2738,6 +2789,7 @@ impl Model {
             catch_up_after: self.catch_up_after,
             previewing: self.previewing,
             in_step: None,
+            session_index: self.session_index_shared(),
             whole_wanted: Default::default(),
             routes_chosen_for_you: None,
             every_route: self.every_route,
@@ -5090,6 +5142,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         previewing: false,
         whole_wanted: Default::default(),
         in_step: None,
+        session_index: None,
         whole_line_edits: false,
         last_edit: Default::default(),
         usage_marks: Default::default(),

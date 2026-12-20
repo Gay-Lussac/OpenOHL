@@ -512,7 +512,7 @@ fn a_line_made_ready_elsewhere_is_the_line_made_here() {
         assert_eq!(a.line, b.line);
         assert_eq!(a.spatial, b.spatial);
         assert_eq!(
-            b.index.as_ref().unwrap(),
+            &**b.index.as_ref().unwrap(),
             &ohl_line::index::LineIndex::of(&a.line)
         );
         assert_eq!(s.line_tree("here").unwrap(), s.line_tree("ready").unwrap());

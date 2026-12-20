@@ -35,6 +35,7 @@
 //! is refused half-way, and for the unit of work it is part of.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ohl_line::index::{Item, LineIndex, Of};
 use ohl_line::validate::Scope;
@@ -140,7 +141,7 @@ struct LineChange {
 pub(crate) fn revert(
     objects: &mut Objects,
     line: &mut Line,
-    index: &mut Option<LineIndex>,
+    index: &mut Option<Arc<LineIndex>>,
     spatial: &mut Spatial,
     j: Journal,
 ) {
@@ -155,7 +156,7 @@ pub(crate) fn revert(
         }
     }
     if !j.items.is_empty() {
-        let index = index.get_or_insert_with(|| LineIndex::of(line));
+        let index = Arc::make_mut(index.get_or_insert_with(|| Arc::new(LineIndex::of(line))));
         for (of, id, _) in &j.items {
             index.remove(line, *of, id);
         }
@@ -218,7 +219,10 @@ impl Session {
                 }
             };
         if sides.is_some() && !j.items.is_empty() {
-            let index = self.index.get_or_insert_with(|| LineIndex::of(&self.line));
+            let index = Arc::make_mut(
+                self.index
+                    .get_or_insert_with(|| Arc::new(LineIndex::of(&self.line))),
+            );
             after = j
                 .items
                 .iter()
@@ -245,7 +249,10 @@ impl Session {
             && touched_sides
             && !after.is_empty()
         {
-            let index = self.index.get_or_insert_with(|| LineIndex::of(&self.line));
+            let index = Arc::make_mut(
+                self.index
+                    .get_or_insert_with(|| Arc::new(LineIndex::of(&self.line))),
+            );
             moved_by(&mut moved, index, &after);
             kept.update(
                 &self.line,
@@ -285,10 +292,27 @@ pub(crate) fn parse(of: Of, v: &crate::Json) -> Result<Item, serde_json::Error> 
 }
 
 impl Session {
+    /// The current line's reference index when it is made (it is at the
+    /// opening, and kept up to date by the commands applied in place): for
+    /// a program holding the line resolved, whose index it is too (the
+    /// same objects in the same places; OHL-Design, 2026-12-20: one index
+    /// instead of two, 89 MB on a country).
+    pub fn line_index_made(&self) -> Option<&LineIndex> {
+        self.index.as_deref()
+    }
+
+    /// [`Session::line_index_made`], shared: what a copy of that program's
+    /// line taken to another thread holds. The session copies it before
+    /// changing it while one is held: the copy's stays as it was, the
+    /// index of the line it was taken with.
+    pub fn line_index_shared(&self) -> Option<Arc<LineIndex>> {
+        self.index.clone()
+    }
+
     /// The current line's reference index (made when first needed).
     pub(crate) fn line_index(&mut self) -> &LineIndex {
         if self.index.is_none() {
-            self.index = Some(LineIndex::of(&self.line));
+            self.index = Some(Arc::new(LineIndex::of(&self.line)));
         }
         self.index.as_ref().expect("made above")
     }
@@ -311,7 +335,7 @@ impl Session {
             return Err("the spatial index kept differs from the one made again".into());
         }
         if let Some(index) = &self.index
-            && *index != LineIndex::of(&self.line)
+            && **index != LineIndex::of(&self.line)
         {
             return Err("the reference index kept differs from the one made again".into());
         }
@@ -701,7 +725,7 @@ impl Session {
         j: &mut Journal,
     ) -> Result<Option<LineChange>, SessionError> {
         if self.index.is_none() {
-            self.index = Some(LineIndex::of(&self.line));
+            self.index = Some(Arc::new(LineIndex::of(&self.line)));
         }
         // The line's objects changed, read in the order the line is read
         // (kind, place): the first that does not read is the one said.
@@ -928,7 +952,8 @@ impl Session {
         j.items.extend(before.iter().cloned());
         // Into the line: first everything but the sections, then the
         // sections (their spacers' clamps read from the line).
-        let mut index = self.index.take().expect("made above");
+        let mut shared = self.index.take().expect("made above");
+        let index = Arc::make_mut(&mut shared);
         let line = &mut self.line;
         let objects = &self.objects;
         let ord_of = |of: Of, id: &str| objects[&(kind_of(of), id.to_owned())].ord;
@@ -947,7 +972,7 @@ impl Session {
                     continue;
                 };
                 if let Item::Section(s) = &mut item {
-                    clamp_spacer_ends(&index, line, s);
+                    clamp_spacer_ends(index, line, s);
                 }
                 let same_place = was.is_some()
                     && j.objects
@@ -1025,9 +1050,9 @@ impl Session {
                 j.starts = Some(std::mem::replace(&mut line.circuit_starts, starts));
             }
         }
-        scope.merge(Scope::of_change(line, &index, &made));
-        placed.extend(placed_by(line, &index, &made));
-        let checked = line.validate_local(&index, &scope);
+        scope.merge(Scope::of_change(line, index, &made));
+        placed.extend(placed_by(line, index, &made));
+        let checked = line.validate_local(index, &scope);
         // The checks of the whole validation reading the settings changed
         // (session schema 7), in its order: the groups, the systems with
         // every conductor path's phase, the circuits. The line was valid
@@ -1051,8 +1076,8 @@ impl Session {
         {
             problems.push(ohl_line::LineError::Invalid(e));
         }
-        moved_by(&mut moved, &index);
-        self.index = Some(index);
+        moved_by(&mut moved, index);
+        self.index = Some(shared);
         if checked.is_err() && !problems.is_empty() {
             return Ok(None);
         }
