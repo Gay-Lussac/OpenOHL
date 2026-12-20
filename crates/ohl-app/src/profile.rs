@@ -47,6 +47,9 @@ pub struct ProfileView {
     ground_in: Option<GroundIn>,
     /// Those being made on a thread.
     ground_job: Option<std::sync::mpsc::Receiver<Vec<Made>>>,
+    /// The line width the ground along the alignments was last asked
+    /// with, m ([`ProfileView::ground_boxes`]).
+    ground_depth: f64,
     /// The LiDAR points of each alignment's corridor read from the cloud
     /// by place, where those loaded are a thinned share
     /// ([`Model::points_by_place`]), by alignment id;
@@ -342,6 +345,32 @@ pub(crate) fn default_show(model: &Model, routes: &[ohl_line::route::AlignmentVi
         .rev()
         .max_by_key(|r| count(&r.id))
         .map_or(Show::All, |r| Show::Route(r.id.clone()))
+}
+
+impl ProfileView {
+    /// Where the profile asks the ground along the alignments it draws:
+    /// the box of each piece of their centrelines, the line width (at
+    /// least a metre) on either side; with a key, the same while they are
+    /// (decided 2026-12-20: the pieces of the ground there are kept, as
+    /// those near the routes worked on, when the others are let go).
+    pub(crate) fn ground_boxes(&self) -> (u64, Vec<crate::lidar_edit::Box2>) {
+        use std::hash::{Hash, Hasher};
+        let mut key = std::collections::hash_map::DefaultHasher::new();
+        let reach = self.ground_depth.max(1.0);
+        reach.to_bits().hash(&mut key);
+        let mut boxes = Vec::new();
+        for p in &self.parts {
+            p.id.hash(&mut key);
+            (std::sync::Arc::as_ptr(&p.centre) as usize).hash(&mut key);
+            boxes.extend(p.centre.windows(2).map(|w| {
+                (
+                    [0, 1].map(|k| w[0][k].min(w[1][k]) - reach),
+                    [0, 1].map(|k| w[0][k].max(w[1][k]) + reach),
+                )
+            }));
+        }
+        (key.finish(), boxes)
+    }
 }
 
 /// An alignment drawn: its id, its centreline and where it begins on the
@@ -1748,6 +1777,7 @@ impl ProfileView {
             return;
         }
         self.ground_waits = false;
+        self.ground_depth = depth;
         let mut now: Vec<Option<Arc<Along>>> = Vec::new();
         if let Some(g) = &model.ground {
             let mut missing: Vec<Missing> = Vec::new();

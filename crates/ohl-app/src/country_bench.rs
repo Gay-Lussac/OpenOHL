@@ -1570,7 +1570,13 @@ fn country_opening_benchmark() {
         if let Some(then) = var("OHL_BENCH_THEN") {
             let routes = then_routes(&h.state_mut().ready().unwrap().model, &then);
             let at = Instant::now();
-            h.state_mut().ready().unwrap().model.set_work_routes(routes);
+            // (The profile shows the first of them, as Apply in Versions ›
+            // Working on… does.)
+            let r = h.state_mut().ready().unwrap();
+            r.profile.show = routes
+                .first()
+                .map(|id| crate::profile::Show::Route(id.clone()));
+            r.model.set_work_routes(routes);
             let mut worst = 0.0f64;
             // Every frame slower than OHL_BENCH_FRAMES ms said with its
             // parts; the frames counted until the ground is there and
@@ -1799,10 +1805,28 @@ fn country_memory_benchmark() {
         };
         println!("  pieces of the ground there: {:?}", pieces(&mut h));
         let routes = then_routes(&h.state_mut().ready().unwrap().model, &then);
-        h.state_mut().ready().unwrap().model.set_work_routes(routes);
+        // (The profile shows the first of them, as Apply in Versions ›
+        // Working on… does.)
+        let r = h.state_mut().ready().unwrap();
+        r.profile.show = routes
+            .first()
+            .map(|id| crate::profile::Show::Route(id.clone()));
+        r.model.set_work_routes(routes);
         let waited = Instant::now();
+        let mut seen = pieces(&mut h);
         loop {
             h.step();
+            // (Each change of the pieces there said: made for the routes,
+            // let go, asked about.)
+            let now = pieces(&mut h);
+            if now != seen {
+                println!(
+                    "  {:.2} s: pieces there {:?}",
+                    waited.elapsed().as_secs_f64(),
+                    now
+                );
+                seen = now;
+            }
             let r = h.state_mut().ready().unwrap();
             let settled = r.view3d.pending() + r.model.solving.len() == 0 && !r.profile.pending();
             if (r.model.ground_waits().is_none() && settled) || waited.elapsed().as_secs() > 600 {

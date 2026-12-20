@@ -5255,7 +5255,8 @@ others use, asked first):
 - **The ground's pieces** (0.96 GB): every piece made stays; those far
   from the view and the route worked on could be let go and read again
   from the ground folder (about 8.6 MB a piece): 0.3–0.6 GB less,
-  depending on the route (`ohl-terrain`).
+  depending on the route (`ohl-terrain`; [built](#the-grounds-pieces-far-away-let-go-on-a-country-2026-12-20):
+  beyond 1 GB, some 0.9 GB less after a second route).
 
 ### The structures' bodies made when first drawn near, on a country (2026-12-20)
 
@@ -5298,6 +5299,46 @@ the memory: `country_memory_benchmark`, one run each.) The ground near
 the route comes 0.1–0.25 s later when the project is opened again (its
 pieces taken from the folder while the bodies are made on every core),
 within the spread of the first openings.
+
+### The ground's pieces far away let go, on a country (2026-12-20)
+
+Every piece of the ground made stayed: working on a route far away after
+the first kept both routes' pieces (249 of the country's 4 771, some
+2.0 GB). Now, when the pieces there with those still to make near the
+routes worked on would take more than 1 GB (by 7 MB a piece), those far
+from the routes worked on and from where the profile shows the ground are
+let go once those near are made; a piece let go is made again when
+something asks for it, read from the folder of pieces made before (the
+same points and triangles to the last bit). Where the profile shows the
+ground changes, it is looked at again (the profile follows the routes
+worked on after Apply).
+
+The same country with the LiDAR of all its routes, the ground kept; after
+the opening a route of a like size 152 km away worked on, the profile on
+it as Apply shows it (`country_memory_benchmark` with `OHL_BENCH_THEN=far`,
+`bench-fast`):
+
+| At rest after the second route | Every piece kept | Far ones let go |
+|---|---|---|
+| Pieces there | 249 | 137 |
+| The ground's pieces, allocator | 2 001–2 004 MB | 1 156–1 158 MB |
+| The allocator holds | 5 122–5 135 MB | 4 175–4 186 MB |
+| Physical footprint | 5.9–6.0 GB | 4.5–4.6 GB |
+| Resident | 6 772–6 828 MB | 5 360–5 454 MB |
+| At rest after | 8.8 s | 9.1–9.3 s (14.2 s at load 15) |
+
+(Two runs every piece kept, load 2–4; three with those far let go, load 5–15; at the opening nothing changes: 112
+pieces, within the budget.) The pieces near the second route are made on
+the ground there, then those far let go: at first the profile still
+showed the first route, whose pieces were kept until it moved (244, then
+137).
+
+Tests: a ground keeping some pieces answers as the whole one, to the bit,
+wherever asked, those let go made again once when asked about
+(`ohl-terrain`); the pieces let go read again from the folder to the last
+bit, none made anew, those the profile shows kept, and a ground check on
+a ground with its far pieces let go gives the same findings, to the last
+digit, as on the whole ground.
 
 ## Turning a country's 3D view (2026-12-18)
 

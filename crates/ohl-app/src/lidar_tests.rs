@@ -440,6 +440,106 @@ fn every_point_streamed_into_the_3d_view_is_clickable() {
     assert_eq!(picked, Selection::None);
 }
 
+/// The ground's pieces far from the routes worked on and from what the
+/// profile shows let go beyond the budget (decided 2026-12-20): those near
+/// either kept, the others read again from the folder of pieces made
+/// before when asked about (none made anew), the whole the same points and
+/// triangles to the last bit; within the budget, none let go.
+#[test]
+fn pieces_let_go_are_read_again_to_the_last_bit() {
+    let (file, _) = project_with_cloud("lidar-let-go", 30);
+    let spec = file.display().to_string();
+    let line = load(&file).line.clone();
+    let folder = file.parent().unwrap().join("grounds");
+    let corridor = ohl_lidar::Corridor::along_spans(&line, 60.0);
+    let maker = || {
+        let source = ohl_pointcloud::open_source(&spec).unwrap();
+        ohl_io::ground_pieces::Maker::new(
+            source.as_ref(),
+            &corridor,
+            &[2],
+            (1.0, 50.0),
+            Some(&folder),
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let plain = maker().ground(&|| true).unwrap().unwrap();
+    let make = std::sync::Arc::new(maker());
+    let ground = std::sync::Arc::new(ohl_terrain::Terrain::asked(
+        make.pieces(),
+        50.0,
+        make.clone(),
+        Vec::new(),
+    ));
+    let keys: Vec<_> = plain.pieces().iter().map(|p| p.key).collect();
+    assert!(keys.len() > 2, "{keys:?}");
+    ground.prepare(&keys, &|| true).unwrap();
+    assert_eq!(make.counts(), (0, keys.len()), "all taken from the folder");
+    let near = &keys[..1];
+    let same = crate::lidar_edit::far_pieces_let_go(ground.clone(), near, &[], u64::MAX);
+    assert!(std::sync::Arc::ptr_eq(&same, &ground), "within the budget");
+    // (One more kept where the profile shows the ground.)
+    let shown = crate::lidar_edit::far_pieces_let_go(ground.clone(), near, &keys[1..2], 0);
+    assert_eq!(
+        shown.pieces().iter().map(|p| p.key).collect::<Vec<_>>(),
+        &keys[..2]
+    );
+    assert!(std::sync::Arc::ptr_eq(
+        &shown.pieces()[1],
+        &ground.pieces()[1]
+    ));
+    let some = crate::lidar_edit::far_pieces_let_go(ground.clone(), near, &[], 0);
+    assert!(!std::sync::Arc::ptr_eq(&some, &ground));
+    assert_eq!(
+        some.pieces().iter().map(|p| p.key).collect::<Vec<_>>(),
+        near
+    );
+    // (The near one kept: the same piece.)
+    assert!(std::sync::Arc::ptr_eq(
+        &some.pieces()[0],
+        &ground.pieces()[0]
+    ));
+    assert_eq!(some.points(), plain.points());
+    assert_eq!(some.triangles(), plain.triangles());
+    assert_eq!(some.pieces().len(), keys.len());
+    assert_eq!(
+        make.counts(),
+        (0, 2 * keys.len() - 1),
+        "read again from the folder, none made anew"
+    );
+    // A ground check on a ground with its far pieces let go: the same
+    // findings, to the last digit, as on the whole ground.
+    let check = |g: std::sync::Arc<ohl_terrain::Terrain>| {
+        let mut m = load(&file);
+        m.ground = Some(g);
+        let mut h = harness(m, false);
+        h.run_steps(3);
+        let until = |h: &mut Harness<'_, App>, what: &str, done: &dyn Fn(&mut Ready) -> bool| {
+            let t = Instant::now();
+            while !done(h.state_mut().ready().unwrap()) {
+                assert!(t.elapsed() < Duration::from_secs(120), "{what}");
+                h.step();
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        until(&mut h, "the ground", &|r| r.model.ground_waits().is_none());
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.clearances.rules = Some(Ok(ohl_clearance::RuleSet::ground(100.0).rules));
+        r.clearances.report = None;
+        crate::app::start_clearance_check(&ctx, r);
+        until(&mut h, "the check", &|r| r.clearances.report.is_some());
+        let r = h.state_mut().ready().unwrap();
+        let report = r.clearances.report.as_ref().unwrap().as_ref().unwrap();
+        assert!(!report.findings.is_empty());
+        format!("{:?}", report.findings)
+    };
+    let let_go = crate::lidar_edit::far_pieces_let_go(ground.clone(), near, &[], 0);
+    assert_eq!(let_go.pieces().len(), 1);
+    assert_eq!(check(let_go), check(std::sync::Arc::new(plain)));
+}
+
 /// The ground of a cloud's points taken from the folder of pieces made
 /// before: the same points and triangles to the last bit, and those of the
 /// ground made at once; a damaged piece made again; a point raised: the

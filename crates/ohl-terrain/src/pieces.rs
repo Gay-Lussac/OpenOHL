@@ -847,6 +847,23 @@ impl Set {
         Some(make.make(self.keys[i]).map(|p| self.put(i, p)))
     }
 
+    /// These pieces with only those there that `keep` says (by their
+    /// place): the others to be made again when asked, by the same maker.
+    fn keeping(&self, keep: &dyn Fn(Key) -> bool) -> Self {
+        let out = Self::new(self.keys.clone(), self.beyond, self.make.clone());
+        if let Some(why) = self.closed.get() {
+            let _ = out.closed.set(why.clone());
+        }
+        for (i, s) in self.slots.iter().enumerate() {
+            if let Some((_, p)) = s.get()
+                && keep(self.keys[i])
+            {
+                out.put(i, p.clone());
+            }
+        }
+        out
+    }
+
     /// Makes every piece not there, on every core.
     pub(crate) fn make_all(&self) {
         if self.make.is_some() && self.slots.iter().any(|s| s.get().is_none()) {
@@ -1038,6 +1055,21 @@ impl Terrain {
         match &self.parts {
             crate::Parts::One(_) => Vec::new(),
             crate::Parts::Pieces(s) => s.there().cloned().collect(),
+        }
+    }
+
+    /// This ground with only those of its pieces there that `keep` says (by
+    /// their place, [`key_of`]), the others let go (decided 2026-12-20: a
+    /// piece some 8.6 MB): made again when asked about, by the same maker,
+    /// the same to the last bit. None for a ground not made piece by piece
+    /// when asked (nothing would make them again). Its triangles are
+    /// numbered anew: what holds numbers of this one holds this one.
+    pub fn keeping(&self, keep: &dyn Fn(Key) -> bool) -> Option<Self> {
+        match &self.parts {
+            crate::Parts::Pieces(s) if s.make.is_some() => {
+                Some(Self::of(crate::Parts::Pieces(Arc::new(s.keeping(keep)))))
+            }
+            _ => None,
         }
     }
 
@@ -1390,6 +1422,77 @@ mod tests {
         assert_eq!(g.height(500.0, 500.0), None);
         assert!(failures().0 > before);
         assert!(g.prepare(&some, &|| true).is_err());
+    }
+
+    /// Pieces let go (decided 2026-12-20): the ground keeping some answers
+    /// as the whole one, to the bit, wherever asked; those kept are not
+    /// made again, those let go are, once, when asked about; what is there
+    /// for drawing is what was kept. A ground made otherwise keeps all.
+    #[test]
+    fn pieces_let_go_are_made_again_when_asked() {
+        let mut n = noise(22);
+        let points: Vec<P> = (0..60_000)
+            .map(|_| [4000.0 * n(), 3000.0 * n(), 10.0 * n()])
+            .collect();
+        let all = of_points(&points, 50.0).unwrap();
+        let whole = Terrain::of_pieces(all.clone()).unwrap();
+        assert!(whole.keeping(&|_| true).is_none());
+        let keys: Vec<Key> = all.iter().map(|p| p.key).collect();
+        // (Each made anew: a copy of the piece, not the one held.)
+        let by: HashMap<Key, Arc<Piece>> = all
+            .iter()
+            .map(|p| (p.key, Arc::new(Piece::clone(p))))
+            .collect();
+        struct Copied(HashMap<Key, Arc<Piece>>, Mutex<HashMap<Key, usize>>);
+        impl Make for Copied {
+            fn make(&self, key: Key) -> Result<Arc<Piece>, String> {
+                *self.1.lock().unwrap().entry(key).or_default() += 1;
+                let p = self.0.get(&key).ok_or("not there".to_owned())?;
+                Ok(Arc::new(Piece::clone(p)))
+            }
+        }
+        let make = Arc::new(Copied(by, Mutex::default()));
+        let g = Terrain::asked(keys.clone(), 50.0, make.clone(), Vec::new());
+        g.prepare(&keys, &|| true).unwrap();
+        assert_eq!(g.pieces().len(), keys.len());
+        let kept = [(0, 0), (1, 1)];
+        let some = g.keeping(&|k| kept.contains(&k)).unwrap();
+        assert_eq!(
+            some.pieces().iter().map(|p| p.key).collect::<Vec<_>>(),
+            kept
+        );
+        assert!(some.is_part());
+        assert_eq!(some.there().num_triangles(), {
+            let two: Vec<_> = all
+                .iter()
+                .filter(|p| kept.contains(&p.key))
+                .cloned()
+                .collect();
+            Terrain::of_pieces(two).unwrap().num_triangles()
+        });
+        let near = |g: &Terrain, x: f64, y: f64| {
+            let mut out: Corners = Vec::new();
+            g.triangles_near(x, y, 30.0, |c| out.push(c.map(|p| p.map(f64::to_bits))));
+            out.sort_unstable();
+            out
+        };
+        for _ in 0..40 {
+            let (x, y) = (4000.0 * n(), 3000.0 * n());
+            let height = |g: &Terrain| g.height(x, y).map(f64::to_bits);
+            assert_eq!(height(&some), height(&whole));
+            assert_eq!(near(&some, x, y), near(&whole, x, y));
+        }
+        let counts = make.1.lock().unwrap().clone();
+        for k in &keys {
+            let want = if kept.contains(k) { 1 } else { 2 };
+            assert!(counts.get(k).is_none_or(|c| *c <= want), "{k:?} {counts:?}");
+        }
+        assert!(counts.values().any(|c| *c == 2));
+        // The whole asked for: the same points and triangles, in order.
+        assert_eq!(some.points(), whole.points());
+        assert_eq!(some.triangles(), whole.triangles());
+        // The first ground is unchanged.
+        assert_eq!(g.pieces().len(), keys.len());
     }
 
     /// Too few points, or all on a line: no surface, said.
