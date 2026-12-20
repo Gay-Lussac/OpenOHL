@@ -1229,8 +1229,10 @@ fn load_types(
 /// The structure types' bodies as drawn in the 3D view and the drawings
 /// (levels 2 and 3: members, their profiles from the section library in
 /// `sections`; [`ohl_structures_fe::drawn`]): made once per type and
-/// extension, shared by the structures of a type. A section library that
-/// does not read leaves the members as lines.
+/// extension, shared by the structures of a type, kept lean (2026-12-20:
+/// 1.2 GB on a country network): each made again when first drawn near or
+/// asked for by a check ([`ohl_structures_fe::drawn::Bodies::lean`]). A
+/// section library that does not read leaves the members as lines.
 ///
 /// Expected cost: reading each designed type's model (milliseconds).
 pub fn drawn_bodies(
@@ -1247,7 +1249,7 @@ pub fn drawn_bodies(
         log::warn!("cross-section library not read for the drawn members: {e}");
         Default::default()
     });
-    std::sync::Arc::new(ohl_structures_fe::drawn::Bodies::load(structures, &library))
+    std::sync::Arc::new(ohl_structures_fe::drawn::Bodies::lean(structures, &library))
 }
 
 /// The types' bodies as drawn ([`drawn_bodies`], their profiles from the

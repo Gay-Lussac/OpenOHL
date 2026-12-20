@@ -5223,7 +5223,7 @@ run to some 10 MB):
 
 | Part | Allocator, MB | Resident less, MB |
 |---|---|---|
-| The structures' drawn bodies (every type's members as solids, f64) | 1 132 | – |
+| The structures' drawn bodies (every type's members' lines: no solids, [below](#the-structures-bodies-made-when-first-drawn-near-on-a-country-2026-12-20)) | 1 132 | – |
 | The project's session (each object's stored value, its own line) | 1 003 | 30–90 |
 | The ground near the route (112 of 4 771 pieces made) | 961 | 980 |
 | The structure and insulator libraries | 449 | – |
@@ -5242,11 +5242,11 @@ falls hold their GPU buffers, some 0.4–0.6 GB.)
 What would bring it below 6.5 GB, none built (each a change in a crate
 others use, asked first):
 
-- **The drawn bodies** (1.1 GB): every one of the 1 417 types' 857 008
-  members held as solid triangles at f64 (72 bytes a triangle). Made per
-  type when first drawn near or asked for (most types are seen only as
-  lines at a country's scale), the same values: some 0.8–1.0 GB less
-  (`ohl-structures-fe`, core).
+- **The drawn bodies** (1.1 GB): every body's members held (their lines:
+  the types have no solids, [built](#the-structures-bodies-made-when-first-drawn-near-on-a-country-2026-12-20)).
+  Made per type when first drawn near or asked for (most types are seen
+  only as lines at a country's scale), the same values: some 0.8–1.0 GB
+  less (`ohl-structures-fe`, core).
 - **The session's stored values** (part of its 1.0 GB, beside its own
   copy of the line, not measured apart): each object's value as a JSON
   tree, kept to see what changed at a save. A digest of it and the value
@@ -5256,6 +5256,48 @@ others use, asked first):
   from the view and the route worked on could be let go and read again
   from the ground folder (about 8.6 MB a piece): 0.3–0.6 GB less,
   depending on the route (`ohl-terrain`).
+
+### The structures' bodies made when first drawn near, on a country (2026-12-20)
+
+The drawn bodies (the 1.1 GB above) were the members' lines, not solids:
+the country's types have none (0 triangles). 4 615 bodies of types and
+extensions held 2 410 852 members, the 7 502 bodies of the structures
+choosing their legs one by one 4 153 776 more, every one of them made at
+the opening and kept. Now the bodies are kept lean
+([decision](decisions.md#2026-12-20-built-the-structures-bodies-made-when-first-drawn-near-a-change-in-the-core)):
+each made at the opening, what is known of it kept (its members' count
+and box, how far it reaches, its pole, the plan's outline of its members
+and solids), then let go; made again whole when a structure of its type
+is first drawn near (at the nearest level, within the solids distance),
+in the profile or the drawings, picked, or asked for by a check, and
+kept. The bodies are made on every core (one after another before).
+
+Found on the way: the camera fitted at the opening drew the structures'
+layer whole for its bounds, which made 8 851 of the 12 117 bodies again
+at once (and took the window's thread meanwhile). It is fitted by the
+bodies' outlines instead: the corners of the plan's outline of a body's
+members at its lowest and highest points, where a turned body's extremes
+are (test: the same bounds, to the bit, as the layer drawn whole).
+
+The country network with the masts' outlines and the LiDAR of all its
+routes, one route worked on, its ground kept (`bench-fast`):
+
+| | Before | After |
+|---|---|---|
+| At rest after the opening, resident | 6 762 MB (load 4.7) | 4 724 MB (load 8.8) |
+| The allocator holds | 4 902 MB | 3 812 MB |
+| The structures' drawn bodies | 1 132 MB | 45 MB (234 of 12 117 bodies made) |
+| The first picture, first opening | 8.84 s, 8.83 s | 7.98 s, 8.02 s |
+| The first picture, opened again | 7.84 s, 7.92 s | 7.15 s, 7.38 s |
+| Everything drawn, first opening | 11.35 s, 11.34 s | 11.10 s, 11.20 s |
+| The ground near the route there, first opening | 11.49 s, 11.45 s | 11.39 s, 11.52 s |
+| The ground near the route there, opened again | 10.35 s, 10.49 s | 10.53 s, 10.74 s |
+
+(The openings: two runs each, the builds taken in turns, load 1.9–7.9;
+the memory: `country_memory_benchmark`, one run each.) The ground near
+the route comes 0.1–0.25 s later when the project is opened again (its
+pieces taken from the folder while the bodies are made on every core),
+within the spread of the first openings.
 
 ## Turning a country's 3D view (2026-12-18)
 

@@ -103,7 +103,7 @@ pub(crate) fn steel_of(model: &Model) -> (Vec<electric::SteelMember>, Vec<String
             points,
             radius,
         };
-        if let Some(b) = crate::scene::drawn_body(&model.bodies, st) {
+        if let Some(b) = crate::scene::drawn_body(&model.bodies, st).map(|b| b.made()) {
             let at = crate::scene::type_origin(st);
             for (points, radius) in b.placed_steel(at, st.orientation_deg, DEFAULT_RADIUS) {
                 steel.push(member(points, radius));

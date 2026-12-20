@@ -22,7 +22,7 @@
 //! # OHL_BENCH_PROFILE=closed       the profile's page closed
 //! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 use eframe::egui;
@@ -1568,7 +1568,7 @@ fn country_opening_benchmark() {
         println!("  pieces of the ground there: {:?}", pieces(&mut h));
         // Other routes worked on: how long what needs the ground waits.
         if let Some(then) = var("OHL_BENCH_THEN") {
-            let routes = then.split(',').map(str::to_owned).collect();
+            let routes = then_routes(&h.state_mut().ready().unwrap().model, &then);
             let at = Instant::now();
             h.state_mut().ready().unwrap().model.set_work_routes(routes);
             let mut worst = 0.0f64;
@@ -1671,6 +1671,52 @@ fn regions() -> String {
         .join("\n")
 }
 
+/// The routes `then` names (OHL_BENCH_THEN, by commas), or with `far` the
+/// route farthest from those worked on (by the middle of their
+/// structures) among those with half to twice as many structures: the
+/// ground of another part of the country.
+fn then_routes(m: &crate::model::Model, then: &str) -> BTreeSet<String> {
+    if then != "far" {
+        return then.split(',').map(str::to_owned).collect();
+    }
+    let of = m.routes_of();
+    let mut middle: BTreeMap<&str, ([f64; 2], usize)> = BTreeMap::new();
+    for st in m.line.structures.iter() {
+        for r in of.structures.get(&st.id).into_iter().flatten() {
+            let e = middle.entry(r.as_str()).or_insert(([0.0; 2], 0));
+            e.0 = [e.0[0] + st.position[0], e.0[1] + st.position[1]];
+            e.1 += 1;
+        }
+    }
+    let at = |r: &str| {
+        middle
+            .get(r)
+            .map(|(p, n)| ([p[0] / *n as f64, p[1] / *n as f64], *n))
+    };
+    let now: Vec<String> = m.work_routes.iter().cloned().collect();
+    let Some((here, n)) = now.first().and_then(|r| at(r)) else {
+        return BTreeSet::new();
+    };
+    let far = middle
+        .keys()
+        .filter_map(|r| Some((*r, at(r)?)))
+        .filter(|(r, (_, k))| !now.iter().any(|x| x == r) && *k * 2 >= n && *k <= 2 * n)
+        .max_by(|a, b| {
+            let d = |p: [f64; 2]| (p[0] - here[0]).hypot(p[1] - here[1]);
+            d(a.1.0).total_cmp(&d(b.1.0))
+        });
+    match far {
+        Some((r, (p, k))) => {
+            println!(
+                "  the route far away: {r}, {k} structures (those worked on: {n}), {:.0} km away",
+                (p[0] - here[0]).hypot(p[1] - here[1]) / 1000.0
+            );
+            BTreeSet::from([r.to_owned()])
+        }
+        None => BTreeSet::new(),
+    }
+}
+
 /// Memory at rest after a country is opened as the opening benchmark opens
 /// it (`OHL_BENCH_FILE`, `OHL_BENCH_ROUTE`, the ground kept where
 /// `OHL_GROUND_FOLDER` names a folder): its regions, the allocator's
@@ -1734,12 +1780,90 @@ fn country_memory_benchmark() {
     // At rest: a few seconds without frames, the threads' work freed.
     std::thread::sleep(std::time::Duration::from_secs(5));
     println!("at rest: resident {:.0} MB; load {}", memory(), load());
+    println!(
+        "  the structures' bodies made: {:?}",
+        h.state_mut().ready().unwrap().model.bodies.made_count()
+    );
+    // Other routes worked on (OHL_BENCH_THEN), their ground made, at rest
+    // again.
+    if let Some(then) = var("OHL_BENCH_THEN") {
+        if let Some((held, _)) = malloc_held() {
+            println!("  the allocator holds {held:.0} MB");
+        }
+        let pieces = |h: &mut Harness<'static, App>| {
+            let r = h.state_mut().ready().unwrap();
+            r.model
+                .ground
+                .as_ref()
+                .map(|g| (g.pieces().len(), g.num_parts()))
+        };
+        println!("  pieces of the ground there: {:?}", pieces(&mut h));
+        let routes = then_routes(&h.state_mut().ready().unwrap().model, &then);
+        h.state_mut().ready().unwrap().model.set_work_routes(routes);
+        let waited = Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let settled = r.view3d.pending() + r.model.solving.len() == 0 && !r.profile.pending();
+            if (r.model.ground_waits().is_none() && settled) || waited.elapsed().as_secs() > 600 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        settle(&mut h, 120.0);
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        println!(
+            "routes {then} worked on after {:.1} s, at rest: resident {:.0} MB; pieces of the \
+             ground there: {:?}; load {}",
+            waited.elapsed().as_secs_f64(),
+            memory(),
+            pieces(&mut h),
+            load()
+        );
+    }
     println!("{}", regions());
     let Some((mut held, sizes)) = malloc_held() else {
         println!("the allocator's bytes: heap not available");
         return;
     };
     println!("the allocator holds {held:.0} MB; the most common sizes: {sizes}");
+    {
+        let m = &h.state_mut().ready().unwrap().model;
+        let (made, lean) = m.bodies.made_count();
+        println!(
+            "the structures' bodies with their solids made since the opening: {made} of {lean}"
+        );
+        let (mut bodies, mut members, mut triangles) = (0, 0, 0);
+        if let Some((types, _)) = &m.types {
+            for t in types.iter() {
+                let exts =
+                    std::iter::once(None).chain(t.extensions.iter().map(|e| Some(e.name.as_str())));
+                for e in exts {
+                    if let Some(b) = m.bodies.get_ref(&t.id, e) {
+                        bodies += 1;
+                        members += b.members();
+                        triangles += b.triangles();
+                    }
+                }
+            }
+        }
+        let keys = crate::model::leg_keys(&m.line);
+        let (mut legged, mut legged_members, mut legged_triangles) = (0, 0, 0);
+        for k in &keys {
+            if let Some(b) = m.bodies.get_placed_ref(&k.0, k.1.as_deref(), &k.2) {
+                legged += 1;
+                legged_members += b.members();
+                legged_triangles += b.triangles();
+            }
+        }
+        println!(
+            "  the types' bodies: {bodies}, {members} members, {triangles} triangles; with legs \
+             chosen: {} combinations, {legged} bodies, {legged_members} members, \
+             {legged_triangles} triangles; drawn deflected: {}",
+            keys.len(),
+            m.bodies.placed_count()
+        );
+    }
     let mut gone =
         |h: &mut Harness<'static, App>, what: &str, f: &dyn Fn(&mut crate::app::Ready)| {
             let before = memory();

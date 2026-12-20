@@ -966,7 +966,10 @@ impl PickRun {
 fn structure_segments(model: &Model, s: &ohl_line::Structure, out: &mut Vec<Seg>) {
     out.push((s.position, s.position));
     // (As `structure_lines` places them, without a list per member.)
-    if let Some(b) = crate::scene::drawn_body(&model.bodies, s).filter(|b| !b.members.is_empty()) {
+    if let Some(b) = crate::scene::drawn_body(&model.bodies, s)
+        .filter(|b| b.members() > 0)
+        .map(|b| b.made())
+    {
         let at = crate::scene::type_origin(s);
         let place = |p: [f64; 3]| ohl_structures::structures::to_global(at, s.orientation_deg, p);
         for m in &b.members {
@@ -997,19 +1000,10 @@ pub type BodyBoxes = std::collections::HashMap<usize, Option<([f64; 3], [f64; 3]
 fn structure_box(model: &Model, s: &ohl_line::Structure, bodies: &mut BodyBoxes) -> Seg {
     let (mut lo, mut hi) = (s.position, s.position);
     let mut add = |p: [f64; 3]| widen(&mut lo, &mut hi, p, p);
-    match crate::scene::drawn_body(&model.bodies, s).filter(|b| !b.members.is_empty()) {
+    match crate::scene::drawn_body(&model.bodies, s).filter(|b| b.members() > 0) {
         Some(b) => {
-            let local = *bodies
-                .entry(std::ptr::from_ref(b) as usize)
-                .or_insert_with(|| {
-                    let mut it = b.members.iter().flat_map(|m| m.points.iter());
-                    let first = *it.next()?;
-                    let (mut l, mut h) = (first, first);
-                    for p in it {
-                        widen(&mut l, &mut h, *p, *p);
-                    }
-                    Some((l, h))
-                });
+            // (Known without the body: a lean body is not made for it.)
+            let local = *bodies.entry(b.id()).or_insert_with(|| b.members_box());
             if let Some((l, h)) = local {
                 let at = crate::scene::type_origin(s);
                 for k in 0..8 {

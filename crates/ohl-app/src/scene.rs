@@ -280,16 +280,21 @@ pub fn type_origin(st: &ohl_line::Structure) -> [f64; 3] {
 
 /// The body a structure is drawn with: its type's at level 2 or 3 on its
 /// extension ([`ohl_structures_fe::drawn`]); none at level 1 or without a
-/// type.
+/// type. What is known of it at once (its members' count and box, its
+/// reach, its solids' triangles, its pole); the body itself made when first
+/// asked for ([`BodyRef::made`]: the types' bodies are kept lean,
+/// [`crate::model::drawn_bodies`]).
+///
+/// [`BodyRef::made`]: ohl_structures_fe::drawn::BodyRef::made
 pub fn drawn_body<'a>(
     bodies: &'a ohl_structures_fe::drawn::Bodies,
     st: &ohl_line::Structure,
-) -> Option<&'a ohl_structures_fe::drawn::DrawnBody> {
+) -> Option<ohl_structures_fe::drawn::BodyRef<'a>> {
     // Its own when drawn deflected (the line's reference state in use).
-    if let Some(b) = bodies.placed(&st.id) {
+    if let Some(b) = bodies.placed_ref(&st.id) {
         return Some(b);
     }
-    bodies.get_placed(
+    bodies.get_placed_ref(
         st.structure_type.as_deref()?,
         st.extension.as_deref(),
         &st.legs,
@@ -302,7 +307,11 @@ pub fn placed_members(
     bodies: &ohl_structures_fe::drawn::Bodies,
     st: &ohl_line::Structure,
 ) -> Vec<(Option<String>, Vec<[f64; 3]>)> {
-    let Some(b) = drawn_body(bodies, st) else {
+    // (A body without members not made for none.)
+    let Some(b) = drawn_body(bodies, st)
+        .filter(|b| b.members() > 0)
+        .map(|b| b.made())
+    else {
         return Vec::new();
     };
     b.members
@@ -330,13 +339,17 @@ pub fn set_drawn_members(
     d.set_members(|id| {
         let st = *by_id.get(id)?;
         drawn_body(bodies, st)
-            .map(|b| b.placed_lines(type_origin(st), st.orientation_deg))
+            .filter(|b| b.members() > 0)
+            .map(|b| b.made().placed_lines(type_origin(st), st.orientation_deg))
             .filter(|l| !l.is_empty())
     });
     d.set_poles(|id| {
         let st = *by_id.get(id)?;
         drawn_body(bodies, st)
-            .map(|b| b.placed_pole_rings(type_origin(st), st.orientation_deg))
+            .map(|b| {
+                b.outline()
+                    .placed_pole_rings(type_origin(st), st.orientation_deg)
+            })
             .filter(|r| !r.is_empty())
     });
 }
@@ -571,7 +584,8 @@ pub fn placed_pole(
     st: &ohl_line::Structure,
 ) -> Vec<Vec<[f64; 3]>> {
     drawn_body(bodies, st).map_or_else(Vec::new, |b| {
-        b.placed_pole_rings(type_origin(st), st.orientation_deg)
+        b.outline()
+            .placed_pole_rings(type_origin(st), st.orientation_deg)
     })
 }
 
@@ -964,6 +978,7 @@ impl Structures {
             tint,
             scope: scope.clone(),
             of: &out,
+            known_only: false,
         };
         // How far a type's body reaches: once each, kept while the bodies
         // drawn are the same.
@@ -1077,33 +1092,23 @@ pub type BodyReach = std::collections::HashMap<usize, Reach>;
 
 fn body_box(
     st: &ohl_line::Structure,
-    body: &ohl_structures_fe::drawn::DrawnBody,
+    body: ohl_structures_fe::drawn::BodyRef<'_>,
     known: &mut BodyReach,
 ) -> ohl_render::Bounds {
-    let r = *known
-        .entry(std::ptr::from_ref(body) as usize)
-        .or_insert_with(|| {
-            let mut b = None;
-            for p in body
-                .placed_lines([0.0; 3], 0.0)
-                .into_iter()
-                .chain(body.placed_pole_rings([0.0; 3], 0.0))
-                .flatten()
-                .chain(body.placed_triangles([0.0; 3], 0.0))
-            {
-                grow(&mut b, [p[0].hypot(p[1]), 0.0, p[2]]);
-            }
-            b.map_or(
-                Reach {
-                    radius: 0.0,
-                    z: [0.0; 2],
-                },
-                |b| Reach {
-                    radius: b.max[0],
-                    z: [b.min[2], b.max[2]],
-                },
-            )
-        });
+    // (Its reach as its lines, its pole and its solids give it, known
+    // without the body: a lean body is not made for it.)
+    let r = *known.entry(body.id()).or_insert_with(|| {
+        body.reach().map_or(
+            Reach {
+                radius: 0.0,
+                z: [0.0; 2],
+            },
+            |b| Reach {
+                radius: b.radius,
+                z: b.z,
+            },
+        )
+    });
     let at = type_origin(st);
     ohl_render::Bounds {
         min: [at[0] - r.radius, at[1] - r.radius, at[2] + r.z[0]],
@@ -1152,6 +1157,9 @@ pub struct StructureMaker<'a> {
     tint: Option<[u8; 3]>,
     scope: Option<std::sync::Arc<crate::model::Scope>>,
     of: &'a Structures,
+    /// For their bounds only ([`structures_bounds`]): a body not made yet
+    /// stood in for by its outline at its heights.
+    known_only: bool,
 }
 
 impl<'a> StructureMaker<'a> {
@@ -1170,7 +1178,28 @@ impl<'a> StructureMaker<'a> {
             tint,
             scope: model.scope_kept(),
             of,
+            known_only: false,
         }
+    }
+
+    /// The corners of `outline` (a body's,
+    /// [`ohl_structures_fe::drawn::BodyRef::members_outline`])
+    /// at its lowest and highest z, as structure `st` places them.
+    fn outline_placed(
+        st: &ohl_line::Structure,
+        (plan, z): (&[[f64; 2]], Option<[f64; 2]>),
+    ) -> Vec<[f64; 3]> {
+        let Some(z) = z else {
+            return Vec::new();
+        };
+        let at = type_origin(st);
+        z.iter()
+            .flat_map(|z| {
+                plan.iter().map(move |c| {
+                    ohl_structures::structures::to_global(at, st.orientation_deg, [c[0], c[1], *z])
+                })
+            })
+            .collect()
     }
 
     /// Off the route worked on: faded.
@@ -1270,28 +1299,42 @@ impl<'a> StructureMaker<'a> {
         let blue = pick(tint.map_or([120, 180, 255, 255], |c| rgba(c, 230)));
         let at = st.position;
         let body = drawn_body(&model.bodies, st);
-        let lattice = !st.members.is_empty() || body.is_some_and(|b| b.has_members());
+        let lattice = !st.members.is_empty() || body.is_some_and(|b| b.members() > 0);
         // Members with a profile (level 3) and poles at levels 2 and 3:
         // their solids within the solids distance (`near`), over the lines
         // they are drawn with from afar. The type's geometry is shared,
         // only moved here.
+        // (For the bounds only, a body not made: its outline.)
+        let outline = body.filter(|b| self.known_only && !b.is_made());
         if detail.near()
             && let Some(b) = body.filter(|b| b.triangles() > 0)
         {
-            let mut s = Prim::new(
-                at,
-                b.placed_triangles(type_origin(st), st.orientation_deg),
-                steel,
-                0.0,
-            )
+            // (A body made when first drawn near.)
+            let mut s = match outline {
+                Some(b) => Prim::new(at, Self::outline_placed(st, b.solids_outline()), steel, 0.0),
+                None => {
+                    let mut s = Prim::new(
+                        at,
+                        b.made()
+                            .placed_triangles(type_origin(st), st.orientation_deg),
+                        steel,
+                        0.0,
+                    );
+                    s.filled = true;
+                    s
+                }
+            }
             .at(0, 0);
-            s.filled = true;
             s.near = true;
             out.push(s);
         }
         // (A lattice's members at level 0 only: not made for the others.)
         if detail.at(0, if lattice { 0 } else { 2 }) {
-            for (part, pts) in structure_lines(&model.bodies, st) {
+            let lines = match outline.filter(|b| b.members() > 0) {
+                Some(b) => vec![(Part::Member, Self::outline_placed(st, b.members_outline()))],
+                None => structure_lines(&model.bodies, st),
+            };
+            for (part, pts) in lines {
                 let prim = match part {
                     // Stick drawings: the mast at every level, arms down
                     // to 1.
@@ -1377,6 +1420,29 @@ pub fn structures(
     for item in &all.items {
         maker.make(out, item, Detail::All);
     }
+}
+
+/// The bounds of the structures' layer ([`layer`], [`Layer::Structures`])
+/// without making the bodies not made yet: each stood in for by the
+/// corners of its plan's outline at its lowest and highest points
+/// ([`ohl_structures_fe::drawn::BodyRef::members_outline`]), where its
+/// turned members' extremes are (2026-12-20: the camera fitted at the opening made every body of a
+/// country network).
+///
+/// Expected cost: the structures' layer without their members, a pass over
+/// the line's structures.
+pub fn structures_bounds(model: &Model, case: usize) -> Option<ohl_render::Bounds> {
+    let line = &model.line;
+    let all = Structures::new(model, line, &model.cases, case, None);
+    let mut maker = StructureMaker::new(model, line, &model.cases, None, &all);
+    maker.known_only = true;
+    let mut out = Vec::new();
+    for item in &all.items {
+        maker.make(&mut out, item, Detail::All);
+    }
+    let mut s = Scene::new(model.origin);
+    draw_prims(&mut s, &out, 0, usize::MAX);
+    s.bounds()
 }
 
 /// The middle of a polyline's plan extent (its chunk).

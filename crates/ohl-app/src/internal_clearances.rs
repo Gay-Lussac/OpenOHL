@@ -411,9 +411,10 @@ pub fn bodies_count(model: &Model) -> (usize, usize) {
             st.structure_type
                 .as_deref()
                 .and_then(|t| {
+                    // (Without making a lean body's solids.)
                     model
                         .bodies
-                        .get_placed(t, st.extension.as_deref(), &st.legs)
+                        .get_placed_ref(t, st.extension.as_deref(), &st.legs)
                 })
                 .is_some()
         })

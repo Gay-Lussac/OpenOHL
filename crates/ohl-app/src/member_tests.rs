@@ -484,6 +484,74 @@ fn the_3d_view_draws_solids_within_their_distance() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The types' bodies kept lean (2026-12-20): the structures reach as far
+/// and are drawn to the bit as with the bodies made whole at once, and the
+/// internal clearances take the same bodies; a body is made only when
+/// drawn near or asked for by a check (none for the structures' reach, the
+/// selection's boxes or what is counted), then kept.
+#[test]
+fn lean_bodies_are_drawn_as_the_bodies_made_whole() {
+    let dir = scratch("lean-bodies");
+    let mut m = typed_with(&dir, Some(ALL_ANGLES));
+    m.ensure_solved(0);
+    assert!(m.bodies.is_lean());
+    let sections = ohl_sections::SectionLibrary::load(&m.sections_folder()).unwrap();
+    let types = &m.types.as_ref().unwrap().0;
+    let whole = ohl_structures_fe::drawn::Bodies::load(types, &sections).with_legs(
+        types,
+        &sections,
+        &crate::model::leg_keys(&m.line),
+    );
+    let made = |m: &Model| m.bodies.made_count();
+    assert!(made(&m).1 > 0, "{:?}", made(&m));
+    assert_eq!(made(&m).0, 0);
+    let items = |m: &Model| {
+        let s = scene::Structures::new(m, &m.line, &m.cases, 0, None);
+        s.items
+            .iter()
+            .map(|i| format!("{:?}", (i.anchor, i.bounds, i.near)))
+            .collect::<Vec<_>>()
+    };
+    let lean_items = items(&m);
+    assert!(lean_items.iter().any(|i| !i.ends_with("None)")));
+    let _ = crate::internal_clearances::bodies_count(&m);
+    let _ = crate::selection::pick_set(&m, 0, &crate::selection::Snaps::default());
+    let bounds = scene::structures_bounds(&m, 0);
+    assert!(bounds.is_some());
+    assert_eq!(
+        made(&m).0,
+        0,
+        "made for the reach, the boxes, a count or the bounds"
+    );
+    let lean_prims = format!("{:?}", scene::prims(&m, Layer::Structures, 0));
+    assert!(lean_prims.contains("filled: true"));
+    assert!(made(&m).0 > 0);
+    let lean = m.bodies.clone();
+    m.bodies = std::sync::Arc::new(whole);
+    m.kept.body_reach.forget();
+    assert_eq!(items(&m), lean_items);
+    assert_eq!(
+        format!("{:?}", scene::prims(&m, Layer::Structures, 0)),
+        lean_prims
+    );
+    // The camera fitted to the same bounds, to the last bit.
+    let sel = crate::selection::Selection::None;
+    let drawn = scene::layer(&m, Layer::Structures, 0, &sel).bounds();
+    assert_eq!(format!("{bounds:?}"), format!("{drawn:?}"));
+    assert_eq!(
+        format!("{:?}", scene::structures_bounds(&m, 0)),
+        format!("{drawn:?}")
+    );
+    // The check's bodies the same too.
+    let whole_bodies = format!("{:?}", crate::internal_clearances::structure_bodies(&m));
+    m.bodies = lean;
+    assert_eq!(
+        format!("{:?}", crate::internal_clearances::structure_bodies(&m)),
+        whole_bodies
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The solids distance's benchmark (docs/development/performance.md):
 /// 400 towers 400 m apart, every member a library angle (1.42 million
 /// triangles in all), the 3D view looking down the line from 80 m and

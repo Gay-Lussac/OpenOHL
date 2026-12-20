@@ -1339,17 +1339,18 @@ impl View3d {
         self.camera.get_or_insert_with(|| {
             // The line's structures, else its wires, else its alignments,
             // else the ground.
-            let mut s = scene::layer(model, Layer::Structures, case, selection);
-            if s.bounds().is_none() {
-                s = scene::layer(model, Layer::Wires, case, selection);
+            // (The structures' bounds without making their bodies.)
+            let mut bounds = scene::structures_bounds(model, case);
+            if bounds.is_none() {
+                bounds = scene::layer(model, Layer::Wires, case, selection).bounds();
             }
-            *fitted_on_line = s.bounds().is_some();
+            *fitted_on_line = bounds.is_some();
             for layer in [Layer::Alignment, Layer::Ground] {
-                if s.bounds().is_none() {
-                    s = scene::layer(model, layer, case, selection);
+                if bounds.is_none() {
+                    bounds = scene::layer(model, layer, case, selection).bounds();
                 }
             }
-            s.bounds().map_or(
+            bounds.map_or(
                 Camera::fit(&ohl_render::Bounds {
                     min: model.origin,
                     max: model.origin,
