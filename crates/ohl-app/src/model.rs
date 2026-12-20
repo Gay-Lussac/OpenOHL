@@ -935,6 +935,9 @@ pub struct Model {
     /// structures of a reference state in use drawn deflected, each with
     /// its own ([`crate::structure_reference::frame`]).
     pub bodies: std::sync::Arc<ohl_structures_fe::drawn::Bodies>,
+    /// The types' files as `bodies` were made from them, looked at again
+    /// while the window draws ([`crate::model_files`]).
+    pub model_files: crate::model_files::Stamps,
     /// The reference state whose deflected bodies are drawn (its key;
     /// none: the structures as drawn).
     pub reference_drawn: Option<String>,
@@ -1255,7 +1258,8 @@ pub fn drawn_bodies(
 /// The types' bodies as drawn ([`drawn_bodies`], their profiles from the
 /// section library in `sections`), with those of the structures choosing
 /// their legs one by one (`wanted`, [`leg_keys`]) as
-/// [`Model::bodies_with_legs`] makes them.
+/// [`Model::bodies_with_legs`] makes them; with the types' files as they
+/// were made from them ([`crate::model_files`]).
 fn bodies_made(
     types: &(
         ohl_structures::StructureLibrary,
@@ -1263,16 +1267,23 @@ fn bodies_made(
     ),
     sections: &Path,
     wanted: &std::collections::BTreeSet<ohl_structures_fe::drawn::LegKey>,
-) -> std::sync::Arc<ohl_structures_fe::drawn::Bodies> {
+) -> (
+    crate::model_files::Stamps,
+    std::sync::Arc<ohl_structures_fe::drawn::Bodies>,
+) {
+    let stamps = crate::model_files::Stamps::of(&types.0);
     let bodies = drawn_bodies(Some(types), sections);
     if bodies.has_legs_of(wanted) {
-        return bodies;
+        return (stamps, bodies);
     }
     let library = ohl_sections::SectionLibrary::load(sections).unwrap_or_else(|e| {
         log::warn!("cross-section library not read for the drawn members: {e}");
         Default::default()
     });
-    std::sync::Arc::new(bodies.with_legs(&types.0, &library, wanted))
+    (
+        stamps,
+        std::sync::Arc::new(bodies.with_legs(&types.0, &library, wanted)),
+    )
 }
 
 /// What the structures of `line` choosing their legs one by one are drawn
@@ -1312,6 +1323,23 @@ impl Model {
                 Default::default()
             });
         self.bodies = std::sync::Arc::new(self.bodies.with_legs(types, &library, &wanted));
+    }
+
+    /// A file of the types' changed on the disk since the bodies were made
+    /// from them ([`crate::model_files`]; code review 2026-12-20, M1): the
+    /// bodies made again from the files as they are now, and what was
+    /// worked out from them (their reach, the checks) taken as after a
+    /// library change.
+    pub fn model_files_changed(&mut self) {
+        self.model_files = self
+            .types
+            .as_ref()
+            .map(|(t, _)| crate::model_files::Stamps::of(t))
+            .unwrap_or_default();
+        self.bodies = drawn_bodies(self.types.as_ref(), &self.sections_folder());
+        self.bodies_with_legs();
+        self.line_version += 1;
+        self.revisions.libraries += 1;
     }
 }
 
@@ -2680,6 +2708,7 @@ impl Model {
                 None
             },
             bodies: self.bodies.clone(),
+            model_files: self.model_files.clone(),
             reference_drawn: self.reference_drawn.clone(),
             resolve_cache: Default::default(),
             routes_cache: std::sync::Mutex::new(
@@ -4168,6 +4197,10 @@ impl Model {
             .collect();
         // Project lines shown: solved again in the new cases.
         let others: Vec<String> = self.other_lines.drain(..).map(|o| o.name).collect();
+        self.model_files = types
+            .as_ref()
+            .map(|(t, _)| crate::model_files::Stamps::of(t))
+            .unwrap_or_default();
         self.bodies = drawn_bodies(types.as_ref(), &self.sections_folder());
         self.types = types;
         self.bodies_with_legs();
@@ -4998,7 +5031,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         .map(|v| v.shown_lines.clone())
         .unwrap_or_default();
     // The types' bodies as drawn (made on their thread).
-    let bodies = match bodies_job {
+    let (model_files, bodies) = match bodies_job {
         Some(job) => job.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
         None => Default::default(),
     };
@@ -5039,6 +5072,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         log,
         library,
         bodies,
+        model_files,
         types,
         resolve_cache,
         routes_cache: Default::default(),

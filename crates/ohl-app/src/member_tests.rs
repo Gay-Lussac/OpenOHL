@@ -728,3 +728,50 @@ fn a_pick_among_towers_is_the_same_with_their_segments_made_when_near() {
     assert!(picked.len() > 20, "{} picked: {picked:?}", picked.len());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A type's file written on the disk after the drawn bodies were made from
+/// it (by another program): seen on the watch's thread, the bodies made
+/// again from it, the line's version stepped (code review 2026-12-20, M1).
+#[test]
+fn a_types_file_changed_on_the_disk_makes_its_bodies_again() {
+    let dir = scratch("model-files");
+    let mut m = typed_in(&dir, true);
+    assert!(!m.model_files.is_empty());
+    assert!(!m.model_files.changed());
+    let ctx = egui::Context::default();
+    let mut watch = crate::model_files::Watch::default();
+    assert!(!watch.frame(&m.model_files, &ctx));
+    let path = m
+        .types
+        .as_ref()
+        .unwrap()
+        .0
+        .path("type-02")
+        .unwrap()
+        .to_path_buf();
+    std::fs::File::options()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+    assert!(m.model_files.changed());
+    // Seen within the look after the next (every 3 s).
+    let began = Instant::now();
+    while !watch.frame(&m.model_files, &ctx) {
+        assert!(began.elapsed().as_secs() < 30, "the change not seen");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let (version, bodies) = (m.line_version, m.bodies.clone());
+    m.model_files_changed();
+    assert!(!m.model_files.changed());
+    assert!(m.line_version > version);
+    assert!(!std::sync::Arc::ptr_eq(&bodies, &m.bodies));
+    // Nothing more seen of the stamps taken again.
+    std::thread::sleep(std::time::Duration::from_millis(3100));
+    let began = Instant::now();
+    while began.elapsed().as_millis() < 300 {
+        assert!(!watch.frame(&m.model_files, &ctx));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

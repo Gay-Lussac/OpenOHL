@@ -548,6 +548,9 @@ pub struct Ready {
     pub string_library: Option<crate::string_library_window::Window>,
     /// Structure files open in the structure application (Edit), watched.
     pub structure_apps: crate::structure_app::StructureApps,
+    /// The types' files the drawn bodies were made from, looked at
+    /// ([`crate::model_files`]).
+    pub model_files: crate::model_files::Watch,
     /// A menu was open last frame.
     pub menu_open: bool,
     /// Table pages opened.
@@ -737,6 +740,7 @@ impl Ready {
             placed: None,
             string_library: None,
             structure_apps: Default::default(),
+            model_files: Default::default(),
             ground_lines: Default::default(),
             coord_dialog: None,
             route_choice: None,
@@ -2741,6 +2745,13 @@ impl App {
             ready.solving_frame(ui.ctx());
         }
         ready.structure_apps_frame(ui.ctx());
+        if ready.model_files.frame(&ready.model.model_files, ui.ctx()) {
+            ready.model.model_files_changed();
+            ready.clearances.stale = true;
+            let text = "a structure type's file changed on the disk: its drawn bodies made again";
+            log::info!("{text}");
+            ready.status = Some((text.to_owned(), false));
+        }
         crate::structure_app::report_window(ui.ctx(), &mut ready.structure_apps);
         history_window(ui.ctx(), ready);
         crate::versions::window(ui.ctx(), ready);
