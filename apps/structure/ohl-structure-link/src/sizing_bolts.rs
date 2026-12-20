@@ -420,7 +420,7 @@ pub fn short_by(
 /// `pick.count` of them; another bolt, `pick.count` of it with its hole
 /// and shear capacity (a capacity or hole given for the old bolt removed).
 /// False: no such member or bolts. The member of `extension` where it is
-/// one ([`crate::sizing::member_of`]).
+/// one (as `sizing::member_of` finds it).
 pub fn set_bolts(
     doc: &mut DocumentMut,
     id: &str,
