@@ -737,6 +737,26 @@ mod tests {
         assert_eq!(changed(&|l| l.set_weather_cases(&cases)), h);
     }
 
+    /// The calculation option of the ice and wind is left out of the
+    /// line's hash (as it was before 2026-12-20, set to its default before
+    /// the line was written out) but never out of the revision: a result
+    /// computed with the other option is out of date, said on its own.
+    #[test]
+    fn the_ice_and_wind_option_makes_a_result_out_of_date() {
+        let mut m = crate::tests::synthetic();
+        let before = m.revision();
+        let other = match m.line.solver.loads_per {
+            ohl_line::LoadsPer::Stretched => ohl_line::LoadsPer::Unstretched,
+            _ => ohl_line::LoadsPer::Stretched,
+        };
+        m.line.solver.loads_per = other;
+        m.line_version += 1;
+        let now = m.revision();
+        assert_ne!(before, now);
+        let said = before.changed(&now, Uses::LINE).expect("out of date");
+        assert!(said.starts_with("the calculation options"), "{said}");
+    }
+
     #[test]
     fn the_points_hash_is_a_set() {
         use ohl_pointcloud::edit::StoredPoint;
