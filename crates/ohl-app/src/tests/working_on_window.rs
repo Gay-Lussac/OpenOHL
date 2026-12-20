@@ -1259,3 +1259,43 @@ fn set_up(r: &mut crate::app::Ready) {
         .mark_stale("ana", &[names[4].clone()], "a tower moved 0.80 m")
         .unwrap();
 }
+
+/// On a large line the part of the line the routes ticked need is made
+/// off the window's thread after Apply (2026-12-20): Apply waits for it
+/// (greyed, said), then is done; the part worked on is the one made on
+/// the window's thread, to the bit, and the routes those ticked.
+#[test]
+fn apply_waits_for_the_part_made_off_the_windows_thread() {
+    let m = super::country_view::country("working-on-off-thread", 300);
+    let ids: Vec<String> = m.line.routes.iter().map(|r| r.id.clone()).collect();
+    let mut h = harness(m, egui::vec2(1400.0, 900.0));
+    settled(&mut h);
+    crate::off_thread::set_always(true);
+    open(&mut h);
+    let ticked: BTreeSet<String> = [ids[1].clone(), ids[2].clone()].into();
+    {
+        let w = h.state_mut().ready().unwrap().working_on.as_mut().unwrap();
+        let branch = w.branch.clone();
+        w.ticks.insert(branch, ticked.clone());
+    }
+    h.run_steps(2);
+    in_window(&h, "Apply").click();
+    h.step();
+    let mut waited = 0;
+    let t = std::time::Instant::now();
+    while let Some(w) = &h.state_mut().ready().unwrap().working_on {
+        assert!(w.preparing(), "Apply waits for the part only");
+        assert!(t.elapsed().as_secs() < 60, "not applied");
+        waited += 1;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        h.step();
+    }
+    crate::off_thread::set_always(false);
+    assert!(waited > 0, "{waited}");
+    let m = &h.state_mut().ready().unwrap().model;
+    assert_eq!(m.work_routes, ticked);
+    let kept = m.worked_part().expect("a part of the line");
+    let anew = m.worked_part_made().expect("a part of the line");
+    assert!(!std::sync::Arc::ptr_eq(&kept, &anew));
+    assert!(*kept == *anew, "the same part");
+}

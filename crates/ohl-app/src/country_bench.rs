@@ -962,6 +962,37 @@ fn working_on(
                 h.key_press(egui::Key::Enter);
             }
         });
+        // (On a large line Apply waits for the part of the line the routes
+        // need, made off the window's thread: its frames until then.)
+        let preparing = |h: &mut Harness<'static, App>| {
+            h.state_mut()
+                .ready()
+                .unwrap()
+                .working_on
+                .as_ref()
+                .is_some_and(crate::working_on::WorkingOn::preparing)
+        };
+        if preparing(h) {
+            let (mut n, mut worst, waiting) = (0, 0f64, Instant::now());
+            while preparing(h) && waiting.elapsed().as_secs() < 60 {
+                let _ = crate::perf::take();
+                let one = Instant::now();
+                h.step();
+                worst = worst.max(one.elapsed().as_secs_f64() * 1e3);
+                n += 1;
+            }
+            println!(
+                "    {name}: the part prepared in {:.2} s ({n} frames, the slowest {worst:.0} ms)",
+                waiting.elapsed().as_secs_f64()
+            );
+            run(
+                h,
+                device,
+                &format!("Working on, {name}, applied"),
+                6,
+                |_, _| {},
+            );
+        }
         let (n, _, worst) = settle(h, 300.0);
         println!(
             "    {name}: all drawn after {:.2} s ({n} frames more, the slowest {worst:.0} ms)",

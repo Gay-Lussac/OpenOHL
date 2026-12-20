@@ -5168,9 +5168,7 @@ What remains, not reached:
 
 - **Apply of half the routes** (500 ms): the part of the line solved for
   the routes is copied in Apply's frame (`worked part: the part copied`,
-  440 ms); it is what is solved, not a drawing. It could be made on a
-  thread while the routes are shown as not calculated yet (a change to how
-  the model takes the routes worked on, not done).
+  440 ms); done the same day, below.
 - **Opening Versions › Working on…** (165 ms before and after, its first
   frame).
 - **The profile's corridor painted** again when the view moves (40–80 ms
@@ -5183,6 +5181,32 @@ What remains, not reached:
 - **The first frame of an Apply of one route** (73–125 ms): the part
   solved for the route made (37 ms), the window's own work (11–48 ms),
   the alignments' 3D layer (17–28 ms).
+
+### Apply's part of the line made off the window's thread, on a country (2026-12-20)
+
+Apply in Versions › Working on… made the part of the line the routes
+ticked need in its frame (`worked part made`: the sections solved
+exactly, then the part copied, 440 ms for half the routes). On a network
+of more than 2 000 sections it is now made first on a thread of its own,
+from a copy of the model that shares its line and what it keeps, by the
+same code; Apply is greyed meanwhile, its reason beside it (*Preparing
+the part of the line the routes ticked need…*), and is done when the part
+is there: the model takes it for the line's version and routes it was
+made for (the line changed meanwhile: made again in Apply's frame, as
+before). The same network, the window's part of the slowest frame (load
+5–6):
+
+| Apply | Before | After: while the part is made | After: applied |
+|---|---|---|---|
+| One route | 73–125 ms | 28 ms (0.04 s) | 46 ms |
+| Half the routes | 496–501 ms | 29 ms (0.51 s) | 3 ms |
+| Every route | 28–41 ms | – (nothing to make) | 34 ms |
+| Every route again | 31–36 ms | – | 32 ms |
+
+Test: on a synthetic country with every piece made off the window's
+thread, Apply waits for the part only, then the routes ticked are worked
+on and the part kept is the one made anew on the window's thread, to the
+bit.
 
 ## Turning a country's 3D view (2026-12-18)
 

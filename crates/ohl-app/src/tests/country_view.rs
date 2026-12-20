@@ -14,7 +14,7 @@ use crate::scene::Layer;
 use crate::selection::{self, LidarShown, Snap, Snaps};
 
 /// A generated country of `pylons`, its first case solved.
-fn country(name: &str, pylons: usize) -> model::Model {
+pub(super) fn country(name: &str, pylons: usize) -> model::Model {
     let dir = crate::temp_dirs::removed_at_end(
         std::env::temp_dir().join(format!("ohl-{name}-{}", std::process::id())),
     );

@@ -108,7 +108,18 @@ pub struct WorkingOn {
     pub error: Option<String>,
     /// What is listed, and the version of the project it was read at.
     listed: Option<((u64, u64), Listed)>,
+    /// The part of the line the routes ticked need, being made off the
+    /// window's thread on a large line after Apply (2026-12-20: 440 ms in
+    /// Apply's frame for half a country's routes): Apply is done when it
+    /// is there. For the line's version and the routes worked on then.
+    preparing: Option<Preparing>,
 }
+
+/// [`WorkingOn::preparing`].
+type Preparing = crate::off_thread::Piece<
+    (u64, BTreeSet<String>),
+    Option<std::sync::Arc<crate::worked_part::WorkedPart>>,
+>;
 
 /// What the window lists of the project.
 #[derive(Debug, Default)]
@@ -460,16 +471,89 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     }
     let close = match pressed {
         Some(Pressed::Cancel) => true,
-        Some(Pressed::Action) => apply(r, &mut w),
-        None => false,
+        Some(Pressed::Action) => match prepare(ctx, r, &w) {
+            Some(piece) => {
+                w.preparing = Some(piece);
+                false
+            }
+            None => apply(r, &mut w),
+        },
+        None => match prepared(ctx, r, &mut w) {
+            true => apply(r, &mut w),
+            false => false,
+        },
     };
     if !close {
         r.working_on = Some(w);
     }
 }
 
+impl WorkingOn {
+    /// Whether Apply waits for the part of the line being prepared.
+    #[cfg(test)]
+    pub fn preparing(&self) -> bool {
+        self.preparing.is_some()
+    }
+}
+
+/// On a large line, the part of the line the routes ticked need made off
+/// the window's thread before Apply ([`WorkingOn::preparing`]): by the
+/// same code from the same line as Apply would make it in its frame. None:
+/// Apply now (a small line, another branch, every route, the part kept
+/// already, or one that is not made for the routes).
+fn prepare(ctx: &egui::Context, r: &Ready, w: &WorkingOn) -> Option<Preparing> {
+    let m = &r.model;
+    if !crate::off_thread::wanted_for(m)
+        || (m.session().is_some() && w.branch != m.project_line())
+        || m.ground_lines.reads_wires()
+    {
+        return None;
+    }
+    let ticked = w.ticks.get(&w.branch)?;
+    let routes = m.routes_ticked(ticked);
+    if routes.is_empty() || routes == m.work_routes {
+        return None;
+    }
+    let mut copy = m.shared_copy();
+    copy.work_routes = routes.clone();
+    let _s = crate::perf::span("working on: the part started");
+    Some(crate::off_thread::Piece::start(
+        ctx,
+        (m.line_version, routes),
+        move || copy.worked_part_made(),
+    ))
+}
+
+/// Whether the part being prepared ([`prepare`]) is there: given to the
+/// model for the routes it was made for, Apply then done.
+fn prepared(ctx: &egui::Context, r: &mut Ready, w: &mut WorkingOn) -> bool {
+    let Some(piece) = &w.preparing else {
+        return false;
+    };
+    match piece.poll() {
+        None => {
+            ctx.request_repaint();
+            false
+        }
+        Some(made) => {
+            let Some(piece) = w.preparing.take() else {
+                return false;
+            };
+            // (Its thread ended without it: made in Apply's frame.)
+            if let Some(part) = made {
+                let (version, routes) = piece.key;
+                r.model.worked_part_given(version, routes, part);
+            }
+            true
+        }
+    }
+}
+
 /// Why Apply is greyed (`None`: it is not).
 fn why_not(w: &WorkingOn) -> Option<&'static str> {
+    if w.preparing.is_some() {
+        return Some("Preparing the part of the line the routes ticked need…");
+    }
     let routes = w
         .listed
         .as_ref()

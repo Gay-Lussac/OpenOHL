@@ -2368,22 +2368,49 @@ impl Model {
         self.kept
             .worked_part
             .get((self.line_version, self.work_routes.clone()), || {
-                let _made = crate::perf::span("worked part made");
-                let scope = {
-                    let _s = crate::perf::span("worked part: scope");
-                    self.scope()?
-                };
-                let index = {
-                    let _s = crate::perf::span("worked part: line index");
-                    self.line_index()
-                };
-                // What solves sections together, kept over the ticks.
-                let joined = self.kept.worked_joined.get(self.line_version, || {
-                    std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, &index))
-                });
-                crate::worked_part::WorkedPart::of_joined(&self.line, &index, &scope, &joined)
-                    .map(std::sync::Arc::new)
+                self.worked_part_made()
             })
+    }
+
+    /// [`Model::worked_part`] made anew, not kept: what a copy of the
+    /// model on another thread makes for routes about to be applied
+    /// ([`crate::working_on`]), handed to the model by
+    /// [`Model::worked_part_given`].
+    pub fn worked_part_made(&self) -> Option<std::sync::Arc<crate::worked_part::WorkedPart>> {
+        self.working_on()?;
+        if self.ground_lines.reads_wires() {
+            return None;
+        }
+        let _made = crate::perf::span("worked part made");
+        let scope = {
+            let _s = crate::perf::span("worked part: scope");
+            self.scope()?
+        };
+        let index = {
+            let _s = crate::perf::span("worked part: line index");
+            self.line_index()
+        };
+        // What solves sections together, kept over the ticks.
+        let joined = self.kept.worked_joined.get(self.line_version, || {
+            std::sync::Arc::new(crate::worked_part::Joined::of(&self.line, &index))
+        });
+        crate::worked_part::WorkedPart::of_joined(&self.line, &index, &scope, &joined)
+            .map(std::sync::Arc::new)
+    }
+
+    /// The worked part `part` made ([`Model::worked_part_made`]) for the
+    /// line at version `version` and `routes`, kept for them: what
+    /// [`Model::worked_part`] answers once they are worked on (a line
+    /// changed since: not kept, made again then).
+    pub fn worked_part_given(
+        &self,
+        version: u64,
+        routes: std::collections::BTreeSet<String>,
+        part: Option<std::sync::Arc<crate::worked_part::WorkedPart>>,
+    ) {
+        if version == self.line_version && !routes.is_empty() && !self.ground_lines.reads_wires() {
+            self.kept.worked_part.put((version, routes), part);
+        }
     }
 
     /// [`crate::worked_part::WorkedPart::of`] of the line for `scope`

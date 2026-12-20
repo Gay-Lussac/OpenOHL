@@ -93,6 +93,12 @@ impl<K: PartialEq, V: Clone> Kept<K, V> {
         v
     }
 
+    /// `value`, made elsewhere for `key` (by the same code as
+    /// [`Kept::get`] would), kept for it from now on.
+    pub fn put(&self, key: K, value: V) {
+        *self.lock() = Some((key, value));
+    }
+
     /// The value kept for `from` kept for `to` from now on, as `change`
     /// makes it; kept for another key, or nothing: left as it is. For a
     /// change of the inputs whose effect on the value is known.

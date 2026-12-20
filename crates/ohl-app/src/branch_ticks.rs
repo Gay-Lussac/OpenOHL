@@ -294,6 +294,23 @@ impl Model {
         self.put_ticks(&ticks)
     }
 
+    /// The routes worked on (calculated) once `routes` are ticked
+    /// ([`Model::tick_routes`]): none, every route.
+    pub fn routes_ticked(&self, routes: &BTreeSet<String>) -> BTreeSet<String> {
+        let all = self.all_routes();
+        Self::calculated(&Ticks::of(routes, &all, true), &all)
+    }
+
+    /// The routes calculated for `ticks` among `all`: none, every route.
+    fn calculated(ticks: &Ticks, all: &BTreeSet<String>) -> BTreeSet<String> {
+        let routes = ticks.among(all);
+        if routes.len() >= all.len() {
+            BTreeSet::new()
+        } else {
+            routes
+        }
+    }
+
     /// [`Model::tick_routes`] of ticks kept: as calculated only when they
     /// were ([`Ticks::edit`]).
     pub(crate) fn put_ticks(&mut self, ticks: &Ticks) -> Result<(), String> {
@@ -305,11 +322,7 @@ impl Model {
                 self.set_working_set(set).map_err(|e| e.to_string())?;
             }
         }
-        self.work_routes = if routes.len() >= all.len() {
-            BTreeSet::new()
-        } else {
-            routes
-        };
+        self.work_routes = Self::calculated(ticks, &all);
         self.every_route = self.work_routes.is_empty();
         self.routes_chosen_for_you = None;
         self.ticks_edit = ticks.edit;

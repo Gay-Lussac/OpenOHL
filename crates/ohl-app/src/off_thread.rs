@@ -28,6 +28,14 @@ pub struct Piece<K, T> {
     rx: Receiver<T>,
 }
 
+impl<K: std::fmt::Debug, T> std::fmt::Debug for Piece<K, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Piece")
+            .field("key", &self.key)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<K, T: Send + 'static> Piece<K, T> {
     /// `make` started on a thread of its own; the window drawn again when
     /// it is done.
