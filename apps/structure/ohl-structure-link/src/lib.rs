@@ -114,6 +114,9 @@ pub mod joint_review;
 #[cfg(test)]
 mod joint_review_tests;
 mod joint_sheet;
+pub mod joint_state;
+#[cfg(test)]
+mod joint_state_tests;
 mod joints;
 #[cfg(test)]
 mod joints_tests;

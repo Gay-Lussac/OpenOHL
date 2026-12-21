@@ -159,7 +159,20 @@ fn the_joints_left_are_listed_ticked_and_cleared_by_a_change_of_their_layout() {
     for r in &list.rows {
         match rec.hand.get(&r.joint) {
             Some(w) => assert_eq!(r.reasons.join("; "), *w),
-            None => assert!(r.reasons.is_empty() && !rec.joints.contains(&r.joint)),
+            // (Without a reason recorded: not laid out; a foot, the leg's
+            // end on the foundation without a detail; or laid out with
+            // ends without a detail, those said as its reason.)
+            None => {
+                use ohl_structure_link::joint_state::{ENDS_BARE_WORDS, JointState};
+                let ok = match &r.state {
+                    JointState::Foot => r.reasons.is_empty(),
+                    JointState::Left(w) => {
+                        r.reasons == [w.clone()] && w.starts_with(ENDS_BARE_WORDS)
+                    }
+                    _ => r.reasons.is_empty() && !rec.joints.contains(&r.joint),
+                };
+                assert!(ok, "{r:?}");
+            }
         }
     }
     // Every joint left ticked; saved and read again: all reviewed.

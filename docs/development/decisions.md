@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: one rule for a whole joint; feet counted apart)
+
+- **Fault**: Lay out joints' result counted a joint whole when the run
+  laid out every end it lays out; Joints to detail counted it detailed only
+  when every member end there has its joint detail. On an invented pylon
+  the window said 24 of 63 whole and the kinds 20: the four feet, where the
+  leg's end on the foundation has no detail (the layout never makes a base).
+- **Decision** (2026-12-21): one rule, the stricter one, in one function
+  (`ohl_structure_link::joint_state`), called by the list of joints, the
+  run's result line, Review the joints left and Joints to detail. Whole:
+  no hand detail asked for and every member end detailed, whoever gave it.
+  A **foot** — every end detailed but the ends on the foundation — has its
+  own state and line, "foot: base detail by hand (stub or base plate)",
+  in the warning colour, counted apart ("20 of 63 joints whole, 4 feet wait
+  for their base detail, …"), never whole and never "nothing to lay out".
+  A connection given for the leg's end makes it whole; the foundation is
+  not covered by the program.
+- A joint a run laid out with member ends still without a detail (most
+  often the pieces of a leg in line through it, until they are confirmed
+  one part under *Proposals waiting for you*) is not whole either: "member
+  ends without a joint detail: M1, M17", its own line in the result and its
+  own group in the review. On an invented tapering body 12 of 20 joints the
+  run counts whole read so until their 12 pieces in line are confirmed.
+- Left as it was: the run's own count (`ohl-structure-layout`, the measured
+  shares in the user guide), in which a foot it laid out is whole; the
+  layout's own rules are unchanged.
+- Built, in active development (not approved yet).
+
 ## 2026-12-21 (built: a leg is not given up before its bracing has its section)
 
 - **Fault**: Choose the members and Create the members try all groups

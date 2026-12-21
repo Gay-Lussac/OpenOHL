@@ -10,11 +10,16 @@
 //! grouped by reason, and a reviewer's tick per joint stored with the joint.
 //!
 //! **What is listed.** The joints where two or more members meet, and any
-//! other joint the layout record names. *Whole*: laid out by a run and no
-//! member there left for a hand detail. Every other joint is *left*: with
-//! the reasons the record keeps, or, where it keeps none, in the group
-//! [`NO_REASON`] (the layout found nothing it could lay out there, or no run
-//! asked it). Nothing here runs the layout: the list reads the file.
+//! other joint the layout record names. *Whole* by the one rule of
+//! [`crate::joint_state`] (2026-12-21): every member end there has its joint
+//! detail and no hand detail is asked for. Every other joint is *left*:
+//! with the reasons the record keeps; a foot (whole but for its base, by
+//! hand) in a group of its own ([`foot_group`]), counted apart; ends a run
+//! left without a detail and no reason in the group
+//! [`crate::joint_state::ENDS_BARE_WORDS`]; where the
+//! record keeps none, in the group [`NO_REASON`] (the layout found nothing
+//! it could lay out there, or no run asked it). Nothing here runs the
+//! layout: the list reads the file.
 //!
 //! **The groups.** One reason, one group: [`reason_group`] — the one place
 //! the grouping is decided (today from the reasons' words; the layout's own
@@ -39,6 +44,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ohl_structures::{LibraryItem, StructureType};
 use toml_edit::{DocumentMut, Item};
 
+use crate::joint_state::{ENDS_BARE_WORDS, FOOT_WORDS, JointState};
 use crate::layout_run::LayoutRecord;
 
 /// The key of the tick on a `[[node]]`.
@@ -137,6 +143,13 @@ pub fn no_reason_group() -> ReasonGroup {
     ReasonGroup::of(u32::MAX, NO_REASON)
 }
 
+/// The group of the feet ([`JointState::Foot`]): their own, after the
+/// reasons and before [`NO_REASON`], so that they do not hide among the
+/// joints a person has to look into.
+pub fn foot_group() -> ReasonGroup {
+    ReasonGroup::of(u32::MAX - 1, FOOT_WORDS)
+}
+
 /// A joint's reasons as the record keeps them (one text, the members'
 /// reasons joined by "; "), one per member: split at a "; " outside
 /// brackets where the next reason begins with a name and ":" ("D4: …") or
@@ -191,6 +204,8 @@ pub struct ReviewRow {
     pub stamp: String,
     /// The members meeting there.
     pub members: Vec<String>,
+    /// Where it stands ([`crate::joint_state`]; never whole here).
+    pub state: JointState,
 }
 
 /// The joints left after the layout, for review.
@@ -199,9 +214,11 @@ pub struct ReviewList {
     /// The joints counted: where two or more members meet, and any other
     /// the layout record names.
     pub total: usize,
-    /// Of those, laid out whole.
+    /// Of those, whole ([`JointState::Whole`]: every member end detailed,
+    /// no hand detail asked for).
     pub whole: usize,
-    /// Every other, in the file's order.
+    /// Every other, in the file's order (the feet among them, in their own
+    /// group).
     pub rows: Vec<ReviewRow>,
     /// A layout run is recorded in the file (none: nothing laid out yet,
     /// every joint left).
@@ -248,47 +265,60 @@ impl ReviewList {
     /// 2026-11-29): a layout run is recorded, nothing is laid out there
     /// and the record keeps no reason — every member running on, none
     /// bolting there, only members the layout does not lay out, or a
-    /// joint no run was asked for. Counted apart from the share of joints
-    /// whole; still rows of the list (their group [`NO_REASON`]).
+    /// joint no run was asked for ([`JointState::Nothing`]). Counted apart
+    /// from the share of joints whole; still rows of the list (their group
+    /// [`NO_REASON`]).
     pub fn nothing(&self) -> usize {
-        if !self.run {
-            return 0;
-        }
         self.rows
             .iter()
-            .filter(|r| !r.written && r.reasons.is_empty())
+            .filter(|r| r.state == JointState::Nothing)
+            .count()
+    }
+
+    /// The feet ([`JointState::Foot`]): whole but for their base, given by
+    /// hand. Counted apart, never whole; rows of the list in their own
+    /// group ([`foot_group`]).
+    pub fn feet(&self) -> usize {
+        self.rows
+            .iter()
+            .filter(|r| r.state == JointState::Foot)
             .count()
     }
 
     /// The joints the layout can lay out: those counted without the ones
-    /// with nothing to lay out ([`ReviewList::nothing`]).
+    /// with nothing to lay out ([`ReviewList::nothing`]) and the feet
+    /// ([`ReviewList::feet`]).
     pub fn can(&self) -> usize {
-        self.total - self.nothing()
+        self.total - self.nothing() - self.feet()
     }
 
     /// The counts in one line (O44 L34, decision 28: the share of the
-    /// joints the layout can lay out, those with nothing to lay out
-    /// counted apart): "312 of the 400 joints the layout can lay out laid
-    /// out whole (78 %), 88 left; 25 more with nothing to lay out, counted
-    /// apart — 113 in the list (12 reviewed)".
+    /// joints the layout can lay out, the feet and those with nothing to
+    /// lay out counted apart): "312 of the 400 joints the layout can lay
+    /// out are whole (78 %), 88 left; 4 feet wait for their base detail
+    /// (stub or base plate, by hand); 25 more with nothing to lay out,
+    /// counted apart — 117 in the list (12 reviewed)".
     pub fn summary(&self) -> String {
         let nothing = self.nothing();
+        let feet = self.feet();
         let can = self.can();
         let pct = if can > 0 {
             format!(" ({:.0} %)", 100.0 * self.whole as f64 / can as f64)
         } else {
             String::new()
         };
+        let feet_words =
+            crate::joint_state::feet_words(feet).map_or(String::new(), |w| format!("; {w}"));
         let apart = if nothing > 0 {
             format!("; {nothing} more with nothing to lay out, counted apart")
         } else {
             String::new()
         };
         format!(
-            "{} of the {can} joints the layout can lay out laid out whole{pct}, {} left{apart} — \
-             {} in the list ({} reviewed)",
+            "{} of the {can} joints the layout can lay out are whole{pct}, {} left{feet_words}\
+             {apart} — {} in the list ({} reviewed)",
             self.whole,
-            self.left() - nothing,
+            self.left() - nothing - feet,
             self.left(),
             self.reviewed()
         )
@@ -379,52 +409,54 @@ pub fn review_list_of(t: &StructureType, text: &str) -> Result<ReviewList, Strin
             members.entry(n.as_str()).or_default().push(m.id.clone());
         }
     }
-    let counted = |id: &str| {
-        members.get(id).is_some_and(|v| v.len() >= 2)
-            || rec.joints.contains(id)
-            || rec.hand.contains_key(id)
-    };
     let mut list = ReviewList {
         run: rec.settings.is_some() || !rec.joints.is_empty() || !rec.hand.is_empty(),
         ..Default::default()
     };
+    // (Where each joint stands: the one rule, crate::joint_state.)
     let mut left = Vec::new();
-    for n in &t.nodes {
-        if !counted(&n.id) {
-            continue;
-        }
+    for (id, state) in crate::joint_state::joint_states_with(t, &rec) {
         list.total += 1;
-        let whole = rec.joints.contains(&n.id) && !rec.hand.contains_key(&n.id);
-        if whole {
+        if state == JointState::Whole {
             list.whole += 1;
         } else {
-            left.push(n);
+            left.push((id, state));
         }
     }
-    let wanted: BTreeSet<String> = left.iter().map(|n| n.id.clone()).collect();
+    let wanted: BTreeSet<String> = left.iter().map(|n| n.0.clone()).collect();
     let stamps = layout_stamps(t, text, &wanted)?;
-    for n in left {
-        let reasons = rec
-            .hand
-            .get(&n.id)
-            .map(|w| reasons_of(w))
-            .unwrap_or_default();
-        let group = reasons
-            .iter()
-            .map(|w| reason_group(w))
-            .min()
-            .unwrap_or_else(no_reason_group);
-        let stamp = stamps.get(&n.id).cloned().unwrap_or_default();
-        let given = n.reviewed.as_deref();
+    let reviewed: BTreeMap<&str, &str> = t
+        .nodes
+        .iter()
+        .filter_map(|n| Some((n.id.as_str(), n.reviewed.as_deref()?)))
+        .collect();
+    for (id, state) in left {
+        let mut reasons = rec.hand.get(&id).map(|w| reasons_of(w)).unwrap_or_default();
+        let group = match &state {
+            JointState::Foot => foot_group(),
+            JointState::Left(w) if reasons.is_empty() && w.starts_with(ENDS_BARE_WORDS) => {
+                // (Its members said as its reason.)
+                reasons.push(w.clone());
+                ReasonGroup::of(12, ENDS_BARE_WORDS)
+            }
+            _ => reasons
+                .iter()
+                .map(|w| reason_group(w))
+                .min()
+                .unwrap_or_else(no_reason_group),
+        };
+        let stamp = stamps.get(&id).cloned().unwrap_or_default();
+        let given = reviewed.get(id.as_str()).copied();
         list.rows.push(ReviewRow {
-            joint: n.id.clone(),
             reasons,
             group,
-            written: rec.joints.contains(&n.id),
+            written: rec.joints.contains(&id),
             reviewed: given == Some(stamp.as_str()),
             cleared: given.is_some_and(|g| g != stamp),
             stamp,
-            members: members.get(n.id.as_str()).cloned().unwrap_or_default(),
+            members: members.get(id.as_str()).cloned().unwrap_or_default(),
+            state,
+            joint: id,
         });
     }
     Ok(list)

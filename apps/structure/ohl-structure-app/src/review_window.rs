@@ -284,8 +284,11 @@ impl StructureApp {
                      one to see it in the Detail view, step through them, and tick each one you \
                      have reviewed.",
                     "Read from the file: the joints where two or more members meet (and any other \
-                     the layout's record names), each either laid out whole by a run (no member \
-                     there left for a hand detail) or left. A joint left is listed with the \
+                     the layout's record names), each either whole (every member end there has \
+                     its joint detail and none is asked for by hand) or left. A foot, whole but \
+                     for the leg's end on the foundation whose base (stub or base plate) is given \
+                     by hand, is never whole: it has a group of its own, after the reasons, and \
+                     is counted apart. A joint left is listed with the \
                      reasons the layout recorded for its members, in the group of its first \
                      reason in the groups' order (a leg splice, bolts joining nothing, an end out \
                      of the flange's plane, a bolted leg not flat, a built-up member, then room: \

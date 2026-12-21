@@ -73,10 +73,11 @@ panel: one line per kind of joint, those that come back most often first.
 
 | What it shows | What it does |
 |---|---|
-| the first line | the kinds, the joints, how many are detailed, how many kinds are finished |
+| the first line | the kinds, the joints, how many are detailed, how many feet wait for their base detail, how many kinds are finished |
 | **J10 and 7 more** | the joints of the kind; a click shows them in the 3D view |
 | *2 leg, 4 bracing* | the members arriving at each of them, by class (by group where a member has no class) |
-| **not detailed**, **1 of 8 detailed**, **detailed** | how far the kind is. A joint is detailed when each of its member ends has its joint detail and no hand detail is asked for there |
+| **not detailed**, **1 of 8 detailed**, **detailed** | how far the kind is. A joint is detailed when each of its member ends has its joint detail and no hand detail is asked for there: the one rule of whole of the [list of joints](joint-layout.md#the-list-of-joints) |
+| **4 feet: base detail by hand (stub or base plate)** | in the warning colour: joints whole but for the leg's end on the foundation, whose base is given by hand. Never detailed, and their kind never finished; counted apart |
 | **Open J10** | nothing detailed yet: opens the joint in the [Detail view](structure-joints.md#the-detail-view), to detail it once |
 | **Use J10's at the others…** | one is detailed: opens [Use this detail at other joints](joint-layout.md#use-this-detail-at-other-joints) for it |
 

@@ -20,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui;
+use ohl_structure_link::joint_state::RunJoints;
 use ohl_structure_link::{BoltArea, JointDetails, LayoutRecord, LayoutRun, LayoutSettings};
 
 use crate::app::StructureApp;
@@ -86,6 +87,9 @@ pub struct Preview {
     /// The members Orient angles turned before the run (asked with it):
     /// legs and chords, the others.
     pub oriented: Option<(usize, usize)>,
+    /// The run's joints by where they stand in the file it gives (the one
+    /// rule of [`ohl_structure_link::joint_state`]).
+    pub counts: RunJoints,
 }
 
 /// Joints laid out whole, member ends laid out, plates.
@@ -682,6 +686,7 @@ impl StructureApp {
         // the legs would spoil them: Orient angles itself has them follow.)
         let elsewhere = w.rows.1.iter().any(|r| {
             (r.kind == crate::layout_joints::Stands::Whole as usize
+                || r.kind == crate::layout_joints::Stands::Foot as usize
                 || r.kind == crate::layout_joints::Stands::ByHand as usize)
                 && !w.ticked.contains(&r.key)
         });
@@ -1249,15 +1254,26 @@ impl StructureApp {
                     }
                 });
             }
-            let (whole, part, left, _) = joint_counts(&p.run);
+            let RunJoints {
+                whole,
+                feet,
+                part,
+                left,
+                ..
+            } = RunJoints::of_run(&p.run);
             let oriented = p.oriented.map_or(String::new(), |(a, b)| {
                 format!("{} members oriented first; ", a + b)
             });
+            let feet = match feet {
+                0 => String::new(),
+                1 => ", 1 foot waiting for its base detail".to_owned(),
+                n => format!(", {n} feet waiting for their base detail"),
+            };
             self.message = Some((
                 format!(
-                    "{oriented}{} laid out, {whole} whole and {part} in part ({plates} plate(s), \
-                     one undo step){}{taken}; clashes at them {} to {}. The members' results \
-                     change with it: run them after",
+                    "{oriented}{} laid out, {whole} whole{feet} and {part} in part ({plates} \
+                     plate(s), one undo step){}{taken}; clashes at them {} to {}. The members' \
+                     results change with it: run them after",
                     joints_words(laid),
                     if part + left > 0 {
                         format!(
@@ -1698,59 +1714,72 @@ fn run_line(ui: &mut egui::Ui, joints: usize, estimate: Option<crate::layout_est
     });
 }
 
-/// The counts of a run's joints as the window says them everywhere: whole,
-/// in part, left as they are, with nothing to lay out.
-pub(crate) fn joint_counts(r: &LayoutRun) -> (usize, usize, usize, usize) {
-    let share = ohl_structure_link::left_reasons::WholeShare::of_run(r);
-    let part = r.laid_out().filter(|o| !o.whole()).count();
-    (
-        share.whole,
-        part,
-        share.left.saturating_sub(part),
-        share.nothing,
-    )
-}
-
 /// What a run found, first in one line, then why the joints not whole are
 /// not, then the numbers.
 fn layout_result(ui: &mut egui::Ui, p: &Preview) {
-    let (whole, part, left, nothing) = joint_counts(&p.run);
-    let all = whole + part + left;
+    let RunJoints {
+        whole,
+        feet,
+        part,
+        left,
+        nothing,
+        ..
+    } = p.counts;
+    let all = p.counts.all();
+    let feet_part = match feet {
+        0 => String::new(),
+        1 => ", 1 foot waits for its base detail".to_owned(),
+        n => format!(", {n} feet wait for their base detail"),
+    };
     let mut head = match all {
         0 => "No joint here for the layout.".to_owned(),
-        1 if whole == 1 => "The joint is laid out whole.".to_owned(),
+        1 if whole == 1 => "The joint is whole.".to_owned(),
+        1 if feet == 1 => "The joint is a foot: whole but for its base detail.".to_owned(),
         1 if part == 1 => "The joint is laid out in part.".to_owned(),
         1 => "The joint is left as it is.".to_owned(),
-        _ if whole == all => format!("All {all} joints laid out whole."),
-        _ => format!(
-            "{whole} of {all} joints laid out whole, {part} in part, {left} left as they are."
-        ),
+        _ if whole == all => format!("All {all} joints whole."),
+        _ => {
+            let mut h = format!("{whole} of {all} joints whole{feet_part}");
+            if part > 0 {
+                h.push_str(&format!(", {part} in part"));
+            }
+            if left > 0 {
+                h.push_str(&format!(", {left} left as they are"));
+            }
+            h.push('.');
+            h
+        }
     };
     if nothing > 0 {
         head.push_str(&format!(" {nothing} more have nothing to lay out."));
     }
-    let share = ohl_structure_link::left_reasons::WholeShare::of_run(&p.run);
-    ui.label(egui::RichText::new(head).strong())
-        .on_hover_text(format!(
-            "Whole: every member end placed, every plate held by bolts, no clash. In part: the \
-             ends that fit are placed, the others are left for a person. Nothing to lay out: \
-             every member runs on, or none bolts there. In full: {}.",
-            share.words()
-        ));
+    ui.label(egui::RichText::new(head).strong()).on_hover_text(
+        "Whole: every member end has its joint detail and none is asked for by hand (every plate \
+         held by bolts, no clash). A foot: whole but for the leg's end on the foundation, whose \
+         base (a stub or a base plate) is given by hand; the layout does not make it, so a foot \
+         is never whole. In part: the ends that fit are placed, the others are left for a \
+         person. Nothing to lay out: every member runs on, or none bolts there. Whole says \
+         nothing of whether a joint holds: the calculation does.",
+    );
     if let Some((legs, others)) = p.oriented {
         ui.label(format!(
             "The angles were oriented first: {legs} legs and chords and {others} other members \
              turned."
         ));
     }
-    if whole + part > 0 {
+    let written = p.counts.written();
+    if written > 0 {
         ui.label(format!(
             "Nothing is written yet: Apply writes {}{}.",
-            joints_words(whole + part),
-            if part > 0 { ", whole or in part" } else { "" }
+            joints_words(written),
+            if part + feet > 0 && whole > 0 {
+                ", whole or in part"
+            } else {
+                ""
+            }
         ));
     }
-    left_why(ui, p, all, whole + part > 0);
+    left_why(ui, p, all, written > 0);
     shifted_note(ui, p);
     result_numbers(ui, p);
 }
@@ -1768,7 +1797,8 @@ fn left_why(ui: &mut egui::Ui, p: &Preview, all: usize, written: bool) {
     }
     let mut list: Vec<(LeftReason, usize)> = joints.into_iter().collect();
     list.sort_by_key(|x| std::cmp::Reverse(x.1));
-    if list.is_empty() {
+    let (feet, bare) = (p.counts.feet, p.counts.bare);
+    if list.is_empty() && feet == 0 && bare == 0 {
         return;
     }
     ui.label(if all == 1 {
@@ -1776,6 +1806,58 @@ fn left_why(ui: &mut egui::Ui, p: &Preview, all: usize, written: bool) {
     } else {
         "Why the others are not whole, the most frequent first:"
     });
+    // (Laid out by the run, ends there without a detail all the same.)
+    if bare > 0 {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.label(if all == 1 {
+                format!("   {}", ohl_structure_link::joint_state::ENDS_BARE_WORDS)
+            } else {
+                format!(
+                    "   {}: {}",
+                    joints_words(bare),
+                    ohl_structure_link::joint_state::ENDS_BARE_WORDS
+                )
+            });
+            ohl_ui::tool_window::question(
+                ui,
+                "What to look at: the run placed every end it lays out, but some member ends \
+                 there have no joint detail, so the joint is not whole. Most often they are the \
+                 pieces of a leg in line through the joint: each piece ends there until you \
+                 confirm them one part, or their splice, under Proposals waiting for you (on the \
+                 safe side). The list of joints names the members of each.",
+            );
+        });
+    }
+    // (The feet on a line of their own, never among the problems.)
+    if feet > 0 {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let words = if all == 1 {
+                format!("   {}", ohl_structure_link::joint_state::FOOT_WORDS)
+            } else {
+                format!(
+                    "   {}: {}",
+                    if feet == 1 {
+                        "1 foot".to_owned()
+                    } else {
+                        format!("{feet} feet")
+                    },
+                    ohl_structure_link::joint_state::FOOT_WORDS
+                        .trim_start_matches("foot: ")
+                )
+            };
+            ui.label(egui::RichText::new(words).color(ui.visuals().warn_fg_color));
+            ohl_ui::tool_window::question(
+                ui,
+                "What to look at: every end there is detailed but the leg's end on the \
+                 foundation. Its base, a stub set in the foundation or a base plate on anchor \
+                 bolts, is not made by the layout: give it by hand (a connection given for that end \
+                 makes the joint whole). The foundation itself is not checked by \
+                 the program.",
+            );
+        });
+    }
     for (why, n) in list.iter().take(3) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;

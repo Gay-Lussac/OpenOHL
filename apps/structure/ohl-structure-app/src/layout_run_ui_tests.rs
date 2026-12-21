@@ -111,6 +111,16 @@ fn nothing_runs_before_run_is_pressed_and_a_change_asks_to_run_again() {
     assert!(h.query_by_label_contains("Apply (").is_none());
     h.get_by_label("Run").click();
     h.run_steps(2);
+    // (The run waits while the look at the legs works beside the window: a
+    // busy machine may take some frames.)
+    for _ in 0..400 {
+        let w = h.state().layout_window.as_ref().unwrap();
+        if w.running.is_some() || w.preview.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
     let w = h.state().layout_window.as_ref().unwrap();
     assert!(w.running.is_some() || w.preview.is_some());
     wait_apply(&mut h);
@@ -148,6 +158,15 @@ fn a_run_is_cancelled_and_keeps_nothing() {
     // the keys.
     h.state_mut().layout_window.as_mut().unwrap().ask_run = true;
     h.step();
+    // (The run waits while the look at the legs works beside the window: a
+    // busy machine may take some frames.)
+    for _ in 0..400 {
+        if h.state().layout_window.as_ref().unwrap().running.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
+    }
     assert!(h.state().layout_window.as_ref().unwrap().running.is_some());
     h.key_press(eframe::egui::Key::Escape);
     let mut n = 0;
@@ -293,11 +312,19 @@ fn a_row_says_where_its_joint_stands() {
     rec.hand.insert("L1-3".into(), "M5: a clash".into());
     let all = rows_of(t, &rec);
     let of = |j: &str| all.iter().find(|r| r.key == j).unwrap();
-    assert_eq!(of("L1-1").kind, Stands::Whole as usize);
+    // (2026-12-21, one rule) Laid out by the record's word but without a
+    // detail at its ends in the file: not whole, said why.
+    assert_eq!(of("L1-1").kind, Stands::ByHand as usize);
+    assert!(
+        of("L1-1")
+            .why
+            .starts_with(ohl_structure_link::joint_state::ENDS_BARE_WORDS)
+    );
     assert_eq!(of("L1-2").kind, Stands::ByHand as usize);
     assert_eq!(of("L1-2").why, "M4: too short");
     assert_eq!(of("L1-3").kind, Stands::ByHand as usize);
-    assert_eq!(of("L2-1").kind, Stands::NotYet as usize);
+    // A run recorded that laid nothing out there.
+    assert_eq!(of("L2-1").kind, Stands::Nothing as usize);
     // Found by its group too.
     assert!(of("L1-1").search.contains("bracing"));
     std::fs::remove_dir_all(dir).ok();
@@ -402,12 +429,9 @@ fn the_angles_are_oriented_with_the_run() {
     let counts = |h: &Harness<'static, StructureApp>| {
         let w = h.state().layout_window.as_ref().unwrap();
         let p = w.preview.as_ref().unwrap();
-        (
-            crate::layout_window::joint_counts(&p.run),
-            p.oriented.is_some(),
-        )
+        (p.counts.whole, p.oriented.is_some())
     };
-    let ((plain, ..), oriented) = counts(&h);
+    let (plain, oriented) = counts(&h);
     assert!(!oriented);
     // With it: more joints whole, said in the result.
     h.get_by_label(TICK).scroll_to_me();
@@ -417,7 +441,7 @@ fn the_angles_are_oriented_with_the_run() {
     h.get_by_label("Run again");
     crate::layout_ui_tests::press_run(&mut h);
     crate::layout_ui_tests::wait_run(&mut h);
-    let ((whole, ..), oriented) = counts(&h);
+    let (whole, oriented) = counts(&h);
     assert!(oriented);
     println!("whole without {plain}, with {whole}");
     assert!(whole > plain, "{whole} against {plain}");
@@ -480,8 +504,9 @@ fn the_window_and_its_result_rendered_for_review() {
         crate::layout_ui_tests::press_run(&mut h);
         crate::layout_ui_tests::wait_run(&mut h);
         let w = h.state().layout_window.as_ref().unwrap();
-        let (whole, part, left, _) =
-            crate::layout_window::joint_counts(&w.preview.as_ref().unwrap().run);
+        let ohl_structure_link::joint_state::RunJoints {
+            whole, part, left, ..
+        } = w.preview.as_ref().unwrap().counts;
         println!("longest pull-back {} mm: {whole} {part} {left}", 20 * pull);
         if part + left > 0 {
             break;

@@ -22,9 +22,11 @@ sessions.
    left…** in Joint details at a joint left). The window opens at the
    joint of Joint details when it is left.
 3. Read the counts at the top ("312 of the 400 joints the layout can lay
-   out laid out whole (78 %), 88 left; 25 more with nothing to lay out,
-   counted apart — 113 in the list (0 reviewed)") and the groups: each reason with its joints and how many
-   are reviewed. A click on a group's heading closes or opens it.
+   out are whole (78 %), 88 left; 4 feet wait for their base detail (stub
+   or base plate, by hand); 25 more with nothing to lay out, counted apart
+   — 117 in the list (0 reviewed)") and the groups: each reason with its
+   joints and how many are reviewed. A click on a group's heading closes
+   or opens it.
 4. **Click a joint**: it is selected with its members in the 3D view and
    opens in the **Detail view** (on top of the 3D view), its details on
    the left in Joint details (the two panes: text and edits left, the
@@ -49,7 +51,7 @@ sessions.
 
 | Field | What it does |
 |---|---|
-| (the counts) | the joints laid out whole **of the joints the layout can lay out** (since 2026-11-29, O44 L34: a joint with nothing to lay out — nothing laid out there and no reason recorded — is counted apart and said; it stays in the list, in the group *no reason recorded*), the joints left, how many are in the list and how many of them are reviewed; how many are still to go; how long reading the list took (measured, in ms) |
+| (the counts) | the joints whole **of the joints the layout can lay out** (since 2026-12-21 by the one rule of the [list of joints](joint-layout.md#the-list-of-joints): every member end detailed and no hand detail asked for). Counted apart and said: a joint with nothing to lay out (since 2026-11-29, O44 L34: nothing laid out there and no reason recorded; it stays in the list, in the group *no reason recorded*) and a **foot** (whole but for the leg's end on the foundation, whose base, a stub or a base plate, is given by hand; in the group *foot: base detail by hand*, after the reasons, never whole); the joints left, how many are in the list and how many of them are reviewed; how many are still to go; how long reading the list took (measured, in ms) |
 | NOT ON THE SAFE SIDE | always shown: what a tick is and is not (below) |
 | Order (?) | **by reason** (default): the groups in their order, each heading with its joints and how many are reviewed; **by joint**: the file's order. The view only: nothing is worked out again |
 | Hide reviewed | the joints ticked reviewed left out of the list and of Previous / Next (the view only; off by default) |
@@ -61,13 +63,15 @@ sessions.
 | **Reviewed, next ›** | ticks the joint shown, then shows the next (Enter) |
 | Close, Escape | closes the window; the ticks made stay (each was one undo step) |
 
-![The same window after two joints ticked reviewed, the reviewed ones hidden: the counts say 2 reviewed; joint J20 shown (1 of 5) with its reason, the problem Joint details finds, Previous, Next, Solve the clashes and the Reviewed tick](../images/structure-tools/tool-review-the-joints-left-after.png)
+![The same window after two joints ticked reviewed, the reviewed ones hidden: the counts say 3 feet apart and 2 reviewed; joint J13 shown (1 of 15) with its reason, the problem Joint details finds, Previous, Next, Solve the clashes and the Reviewed tick](../images/structure-tools/tool-review-the-joints-left-after.png)
 
 **Which joints are counted, and which are left.** The joints where two or
 more members meet, and any other joint the layout's record names. A joint
-is **whole** when a layout run laid it out and left no member there for a
-hand detail; every other joint is **left**: laid out in part (some members
-left as they were), or not laid out. A joint the record keeps no reason
+is **whole** when every member end there has its joint detail and no hand
+detail is asked for there (since 2026-12-21: the one rule of the [list of
+joints](joint-layout.md#the-list-of-joints)); every other joint is
+**left**: laid out in part (some members left as they were), laid out
+with ends still without a detail, a foot, or not laid out. A joint the record keeps no reason
 for — the layout found nothing it could lay out there (its members all
 run through as one part, say), or no run asked it — is listed last, under
 *no reason recorded*.
@@ -93,6 +97,8 @@ theory](../theory/joint-layout.md#what-leaves-an-end-for-a-hand-detail):
 | no room on one plate | two members within a few degrees of each other |
 | too short for its bolts | the member shorter than its bolts need |
 | other | any other reason |
+| member ends without a joint detail | laid out by a run, no reason recorded, but those ends have no detail (the members named): most often the pieces of a leg in line through the joint, until they are confirmed one part |
+| foot: base detail by hand | (since 2026-12-21) the leg's end on the foundation: its base, a stub or a base plate, is given by hand. Counted apart, never whole |
 | no reason recorded | (above) |
 
 **Good to know:**

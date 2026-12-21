@@ -218,14 +218,33 @@ fn the_list_counts_the_joints_whole_and_left_and_groups_them() {
     assert_eq!(by, ["J2", "J1", "J3"]);
     assert_eq!(
         list.summary(),
-        "0 of the 2 joints the layout can lay out laid out whole (0 %), 2 left; 1 more with \
+        "0 of the 2 joints the layout can lay out are whole (0 %), 2 left; 1 more with \
          nothing to lay out, counted apart — 3 in the list (0 reviewed)"
     );
     assert_eq!((list.nothing(), list.can()), (1, 2));
-    // J1 laid out whole once its reason is gone.
-    let whole = BODY.replace(
+    // Its reason gone, J1 is a foot (the leg A1's end on the foundation
+    // without a detail): not whole, in its own group, counted apart.
+    let foot = BODY.replace(
         "[\"J1\", \"B1: its axis runs 4° out of the face of A1's flange it bolts onto\"], ",
         "",
+    );
+    let list = review_list(&foot).unwrap();
+    assert_eq!((list.total, list.whole, list.left()), (3, 0, 3));
+    assert_eq!((list.feet(), list.can()), (1, 1));
+    assert_eq!(
+        list.row("J1").unwrap().group,
+        crate::joint_review::foot_group()
+    );
+    assert_eq!(
+        list.summary(),
+        "0 of the 1 joints the layout can lay out are whole (0 %), 1 left; 1 foot waits for its \
+         base detail (stub or base plate, by hand); 1 more with nothing to lay out, counted apart \
+         — 3 in the list (0 reviewed)"
+    );
+    // Its base given: whole.
+    let whole = foot.replace(
+        "[[generator]]",
+        "[[connection]]\nmember = \"A1\"\njoint = \"J1\"\n\n[[generator]]",
     );
     let list = review_list(&whole).unwrap();
     assert_eq!((list.total, list.whole, list.left()), (3, 1, 2));
@@ -403,7 +422,7 @@ fn the_list_as_text_and_csv() {
     );
     let text = list.text();
     assert!(text.contains(
-        "0 of the 2 joints the layout can lay out laid out whole (0 %), 2 left; 1 more with \
+        "0 of the 2 joints the layout can lay out are whole (0 %), 2 left; 1 more with \
          nothing to lay out, counted apart — 3 in the list (0 reviewed)"
     ));
     assert!(text.contains("By reason:"));
