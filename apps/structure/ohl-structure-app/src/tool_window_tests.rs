@@ -149,7 +149,7 @@ pub(crate) fn panel_shot(h: &mut Harness<'static, StructureApp>, name: &str) {
 }
 
 /// The window titled `title` (its largest node), for the picture.
-fn window_rect(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
+pub(crate) fn window_rect(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
     h.query_all_by_label_contains(title)
         .map(|n| n.rect())
         .max_by(|a, b| a.area().total_cmp(&b.area()))

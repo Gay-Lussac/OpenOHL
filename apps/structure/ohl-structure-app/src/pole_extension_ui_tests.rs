@@ -93,11 +93,13 @@ fn a_pole_without_its_elasticity_is_not_ready() {
     std::fs::write(&path, format!("{}\n{pole}", kept.join("\n"))).unwrap();
     let mut h = harness(&path);
     h.get_by_label("Level 3 — full design, without the pole's elasticity");
-    assert!(h.query_by_label("ready to calculate").is_none());
-    h.get_by_label("1 to do").click();
+    assert!(h.query_by_label_contains("ready").is_none());
+    assert!(h.query_by_label_contains("passes").is_none());
+    // The Design steps name it, and their next step leads to it.
+    h.state_mut().focus(Panel::Level);
     h.run();
-    h.get_by_label_contains("pole: no elasticity — NOT ON THE SAFE SIDE")
-        .click();
+    h.get_by_label_contains("no elasticity");
+    h.get_by_label("Next: Pole design").click();
     h.run();
     assert_eq!(h.state_mut().focused(), Some(Panel::PoleDesign));
     // Said in Pole design too, with the wood's bending-only check.
@@ -124,7 +126,10 @@ fn a_pole_without_its_elasticity_is_not_ready() {
         f.text()
     );
     h.get_by_label("Level 3 — full design");
-    h.get_by_label("ready to calculate");
+    assert!(
+        h.query_by_label("Level 3 — full design, without the pole's elasticity")
+            .is_none()
+    );
     std::fs::remove_dir_all(dir).ok();
 }
 

@@ -16,16 +16,24 @@ joints of the shaft (slip joints, flanges), openings, the base plate and
 the foundation; you get the moment at the ground. How far the top moves
 is not held against a limit.
 
-## 1. A new file
+**The head line leads you**: the level, what is known of the design, and
+**Next: …**, the button that opens the next step's window. **Design
+steps** lists them all.
+
+## 1. A new structure
 
 1. Start OHL-Structure and click **New structure…**.
-2. Choose **Template pole-1c**. Type the id *tutorial-pole* and the name
-   *Tutorial pole*.
-3. Keep the tick to copy the examples. Click **Create…** and choose an
-   empty folder.
+2. Under **Start from**, choose **Pole, one circuit, staggered**. The
+   dimensions below are its arms' heights and reach: three arms at 15,
+   13.5 and 12 m, 1.5 m long, the top at 16 m. Leave them.
+3. Type the id *tutorial-pole* and the name *Tutorial pole*. Keep the
+   tick to copy the examples. Click **Create…** and choose an empty
+   folder.
 
-The template brings three arms at 15, 13.5 and 12 m with their strings
-and the set numbers 1, 2, 3.
+![The New structure window: the pole's shape, its dimensions and its
+front view](../images/tutorial-structure/pole-new.png)
+
+The pole brings its strings and the set numbers 1, 2, 3.
 
 ## 2. The shaft
 
@@ -49,15 +57,17 @@ only has to carry what hangs there.
 
 ## 3. Steel
 
-1. Open **Design › Pole design** and choose the material **steel**.
+1. Click **Next: Pole design** and choose the material **steel**.
 2. At **cross-section** choose **POLE-12-430**.
 
-That is all. The cross-section brings its wall, its yield stress and its
-elasticity, and the pole takes its twelve sides and its 430 mm at the
-ground. The head line says **Level 3 — full design**.
+That is all. The cross-section brings its wall, and its steel brings the
+yield stress, the elasticity and the density; the pole takes its twelve
+sides and its 430 mm at the ground. The head line says **Level 3 — full
+design**, and no line in Pole design is orange.
 
-![Pole design: steel, the cross-section POLE-12-430, the yield stress and
-the elasticity taken from its material](../images/tutorial-structure/pole-design.png)
+![Pole design: steel, the cross-section POLE-12-430; the yield stress,
+the elasticity and the density taken from its
+material](../images/tutorial-structure/pole-design.png)
 
 <details>
 <summary>Why it works this way</summary>
@@ -73,38 +83,37 @@ the twist of a broken wire. A fibre stress gives a check of the bending
 alone.
 
 **The elasticity.** A loaded pole leans, and its load leans with it: that
-adds bending. Without the elasticity the program cannot work it out. It
-then says so in orange and does not call the pole ready: the usage would
-be too low.
+adds bending (P-Delta). Without the elasticity the program cannot work it
+out. **The density.** Without it the pole weighs nothing: its own weight
+is left out of its check. For each, Pole design says in orange that the
+result is **NOT ON THE SAFE SIDE**, what is left out and what to give;
+the calculation carries the same words into the results and the report.
 
 </details>
 
 ## 4. The load cases
 
-1. Open **Loads › Load case editor** and click **+ Case**; name it *wind
-   across*. Add a **wind** from the **left** of 950 Pa and the point
-   loads of the table.
-2. Make the case *broken wire*. (Or **Import recipes…** and choose
-   *pole-load-cases.ohlslc* in OpenOHL's `examples/tutorial-structures`.)
+1. Click **Next: Loads without a line…**. The three wires are one row.
+2. Type the **Wind on the wires**, 950 Pa, and for the row: weight 5 N/m,
+   width 12 mm, wind span 150 m, weight span 180 m, tension 8 kN. Leave
+   **Another case with the wind from the other side** ticked.
+3. Click **Add the two cases** and close the window.
+4. **Loads › Load case editor › Import recipes…**: choose
+   *pole-load-cases.ohlslc* in OpenOHL's `examples/tutorial-structures`.
+   It adds *broken wire*: 8 kN ahead at the top wire.
 
-| | wind across | broken wire |
-|---|---|---|
-| wind on the pole, from the left | 950 Pa | — |
-| each wire (sets 1, 2, 3), down | 4 kN | 4 kN |
-| each wire, to the right | 3 kN | — |
-| the wire of set 1, ahead | — | 8 kN |
+![Loads without a line for the pole: the wind on the wires from their
+spans, the forces at each point](../images/tutorial-structure/pole-loads.png)
 
-![The Load case editor with the pole's
-cases](../images/tutorial-structure/pole-load-case.png)
-
-The wires do most of the bending here, not the wind on the pole: 3 kN at
-12 to 15 m. The broken wire acts at the end of an arm of 1.5 m and twists
-the pole.
+The wires do most of the bending here, not the wind on the pole: about
+1.7 kN each at 12 to 15 m. The broken wire acts at the end of an arm of
+1.5 m and twists the pole.
 
 ## 5. Is it strong enough?
 
-1. Choose **Results › Run the cases**.
-2. Read the usage per case. **Under 100 % passes**.
+1. Click **Next: Calculate**.
+2. Read the usage per case: 53 % with the wind from the left. **Under
+   100 % passes**.
 3. Read what governs, at which height, and the **moment at the ground**:
    the number the foundation needs.
 
@@ -122,10 +131,8 @@ moment at the ground](../images/tutorial-structure/pole-results.png)
 ## 6. On paper
 
 **File › Export › Structure report…** writes the pole, the cases and the
-check. A pole's weight and an export of its shape to other programs are
-not there yet: weigh it by hand.
-<!-- a-findings P (weight, BoM, IFC of a pole): structure-fixes adds the
-density; check this sentence after the merge. -->
+check. A pole's weight in Weight & quantities and an export of its shape
+to other programs are not there yet: weigh it by hand.
 
 **File › Save**: OHL-Design places the file like any other structure type.
 The finished pole ships as
@@ -137,14 +144,19 @@ invented, for learning only.
 1. In **Pole design** choose the cross-section **—** and the material
    **wood**; tick **no hollow**. In **Body › Pole** choose the
    cross-section **round**.
-2. Choose the **strength class** C24. The head line says what is still
-   missing: the elasticity.
+2. Choose the **strength class** C24. Two lines turn orange, both
+   **NOT ON THE SAFE SIDE**: no density (the pole's own weight is left
+   out) and no elasticity (its lean is left out). The head line says
+   *without the pole's elasticity*.
 3. Click **take…** beside **elasticity** and choose the one of C24.
-4. Run the cases again. The pole **fails**, by far.
+4. Type the **density** your wood has; this tutorial invents 500 kg/m3.
+   Both orange lines are gone.
+5. Run the cases again. The pole **fails**, by far: some 1 400 % in
+   *broken wire*.
 
-![Pole design for wood: the strength class C24, and in orange that
-without the elasticity the result would not be on the safe
-side](../images/tutorial-structure/pole-wood.png)
+![Pole design for wood: the strength class C24, and in orange the two
+values whose absence would make the result too
+good](../images/tutorial-structure/pole-wood.png)
 
 <details>
 <summary>Why it works this way</summary>
@@ -157,10 +169,16 @@ smaller loads. Undo brings the steel back.
 The class brings the check of shear and twist too. A **fibre stress**
 typed instead checks the bending alone, and the panel says so.
 
+The wood pole's result still carries one note **not on the safe side**:
+its own weight is in its lean but not yet in its axial force. The note
+says what to do until it is: give the pole's weight as a vertical load at
+its top too.
+
 </details>
 
 **The common mistakes** with poles: a fibre stress for a steel tube (the
 thin wall is then not looked at); no elasticity (the lean is left out);
+no density (the pole weighs nothing);
 no case with a broken wire (nothing twists the pole); taking the result
 for the arms too (nobody looked at them).
 
