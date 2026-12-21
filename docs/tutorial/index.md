@@ -39,8 +39,8 @@ Each on its own; you need no line and none of the chapters above.
 
 | Tutorial | You do |
 |---|---|
-| [Design a lattice pylon from nothing](structure-lattice.md) | points, body, loads, steel, check (about 30 minutes) |
-| [Design a pole from nothing](structure-pole.md) | a steel pole checked by its code, then wood (about 15 minutes) |
+| [Design a lattice pylon from nothing](structure-lattice.md) | points, body, loads, steel, check, joints, copy and paste (about 30 minutes) |
+| [Design a pole from nothing](structure-pole.md) | a steel pole checked by its code, then wood with its density and elasticity (about 15 minutes) |
 
 **Help › Start from scratch (tutorial)…** opens this page. The pictures
 are made by a test that does every step, so they match the program.

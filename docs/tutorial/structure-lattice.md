@@ -2,11 +2,11 @@
 
 In this tutorial you design a small lattice pylon in OHL-Structure: from
 the points where the wires hang to a steel body in which every member has
-a cross-section and passes its check. It takes about 30 minutes.
+a cross-section and passes its check, and most joints are laid out. It
+takes about 30 minutes.
 
 ![This is what you will build: a pylon of 34 m for one circuit and one
-earth wire, its members coloured by how much of their strength they
-use](../images/tutorial-structure/pylon-results.png)
+earth wire, its members coloured by their check](../images/tutorial-structure/pylon-results.png)
 
 Every value in it is **invented**: it teaches the program, not design.
 Built, in active development (not approved yet); every result must be
@@ -14,107 +14,80 @@ checked by a qualified engineer.
 
 **What the program does not do for you.** It does not say which loads
 your pylon must carry: that is your code's and your line's. It does not
-design the foundation: it gives you the forces on it. And it draws and
-checks the joints only in part: step 8 says how far that goes.
+design the foundation: it gives you the forces on it. It lays out most
+joints, not all: step 7 says how many are left to you.
 
 You do not need a line. If you have one, step 9 brings the two together.
 
-## 1. A new file
+**The head line leads you.** Beside the file's name it says the
+structure's **level** (1 the points, 2 a body of sticks, 3 every member
+with its cross-section, 4 every joint with its bolts and plates), what is
+known of the design (*not complete*, *no load case*, *calculated: …*),
+and a button **Next: …** that opens the window of the next step. **Design
+steps** lists them all in the order of the work.
+
+## 1. A new structure
 
 **Goal:** a pylon with its points, strings and set numbers.
 
 1. Start OHL-Structure and click **New structure…**.
-2. Choose **Template delta-1c: Delta, one circuit, one earth wire**.
-3. Type the **id** *tutorial-pylon* and the **name** *Tutorial pylon*.
-4. Leave **built for** at **suspension** and the tick to copy the
+2. Under **Start from**, choose **Delta, one circuit, one earth wire**.
+3. Under **Dimensions**, read the heights and distances: the lower
+   crossarm at 22 m with a phase 5 m to each side, the upper one at 28 m
+   with its phase 4 m to the right, the earth wire at 34 m. Change one and
+   watch the front view on the right; put it back.
+4. Type the **id** *tutorial-pylon* and the **name** *Tutorial pylon*.
+   Leave **built for** at **suspension** and the tick to copy the
    examples.
 5. Click **Create…** and choose an empty folder.
-   <!-- a-findings 7 (structure-start): once a new structure brings the
-   example bolts and the series of angles by itself, step 6 goes. -->
-6. **File › Import**: bring the bolts *example-bolts.ohlb* and the
-   cross-sections *example-angles.ohlsec* (both in OpenOHL's
-   `libraries` folder), if your folder does not have them in `Bolts` and
-   `Sections`.
 
-![The New structure window: the template delta-1c, the id and the
-name](../images/tutorial-structure/pylon-new.png)
+![The New structure window: the shape, its dimensions, the id and the
+name, and the front view](../images/tutorial-structure/pylon-new.png)
 
 <details>
 <summary>Why it works this way</summary>
 
-A **template** is a family of structures given by a few heights and
-distances. It brings what is easy to forget: the strings, the points
-where the wires are clamped, the set numbers a line strings to. An
-**empty** structure has one point and you make the rest.
+A **shape** is a family of structures given by a few heights and
+distances. It brings what is easy to forget: the insulator strings, the
+points where the wires are clamped, the set numbers a line strings to.
+**a structure you have…** starts from a copy of one of yours; **nothing**
+from one point.
 
-A structure is judged by what it holds. The program calls that its
-**level**: 1 the points, 2 a body of sticks, 3 every member with its
-cross-section, 4 every joint with its bolts and plates. The head line
-always says where you are and what is missing.
+**Your own heights** come from the electrical clearances: the sag of the
+lowest wire at its hottest, the clearance to the ground under it, the
+length of the string, and the distance between phases and to the steel
+when a string swings. OHL-Design works all of that out on a line. Settle
+them first: every later step builds on them.
 
-The example cross-sections are invented, odd sizes on purpose. For your
-own pylon put the angles you can buy in a file of your own
-([Section library](../user-guide/section-library.md)).
+The tick copies the example cross-sections (a series of invented equal
+angles among them), bolts and insulators beside the file. They are odd
+sizes on purpose. For your own pylon put the angles you can buy in a
+file of your own ([Section library](../user-guide/section-library.md)).
 
 </details>
 
-## 2. Where the wires hang
-
-**Goal:** the heights are right before you build steel to them.
-
-1. Open **Geometry › Points & strings**.
-2. Read the four points: *A-L1* and *A-L3* at 22 m, 5 m to the left and
-   the right; *A-L2* at 28 m, 4 m to the right; the earth wire's *A-E1*
-   at 34 m on the axis.
-3. For another pylon you type your own numbers here. Leave them now.
-
-![The points and strings of the template beside the drawing: orange where
-a string hangs, blue where the wire is
-clamped](../images/tutorial-structure/pylon-points.png)
-
-> **Your own heights.** They come from the electrical clearances: the
-> sag of the lowest wire at its hottest, the clearance to the ground
-> under it, the length of the string, and the distance between phases and
-> to the steel when a string swings. OHL-Design works all of that out on
-> a line. Settle them first: every later step builds on them.
-
-## 3. The body
+## 2. The body
 
 **Goal:** legs, bracing, arms and peak as sticks, standing on four feet.
 
-<!-- After the merge of the one Body window (structure-start): replace the
-steps 1 to 6 by
-  1. Choose **Body › Body from the attachment points…**. A body is
-     proposed and drawn in the view.
-  2. Look at the numbers, change one and watch the drawing …
-  3. **It stands** must be green. Click **Apply**.
-and the test's three generators by the window. The table and the reasons
-below stay. -->
+1. Click **Next: Propose the body…**. The window **Body from the
+   attachment points** proposes a whole body from the height and the
+   points and draws it in the 3D view.
+2. Read its values: the width at the feet, at the lowest arm and at the
+   top, the bracing and its slope, the height of each arm at the body.
+   Change one and watch the drawing; **Back to the proposal** undoes your
+   changes.
+3. Wait for the green line **It stands**: every joint is held. Leave
+   **Support the feet (pinned)** ticked.
+4. Click **Apply**. The pylon has 80 joints and 312 members, and the head
+   line says **Level 2**.
 
-1. Open **Body › Generators** and click **legs and panels**.
-2. Type **5 m** at the feet and **1.6 m** at the waist. Give the body ten
-   panels with these tops, all with crossed bracing (**x**) and a
-   horizontal:
+![Body from the attachment points: the proposed widths, bracing and arms,
+and "It stands"](../images/tutorial-structure/pylon-body.png)
 
-   | Panel | Top | Also |
-   |---|---|---|
-   | 1, 2 | 5, 9.5 m | redundants: one |
-   | 3, 4, 5 | 13.5, 17, 20 m | |
-   | 6, 7 | 22, 23.5 m | width 1.6 m: the lower arms sit here |
-   | 8, 9, 10 | 26, 28, 30 m | the upper arm sits at 28 to 30 m |
-
-   Choose the plan bracing **x** and click **Apply**. (A red line about
-   the waist while you type goes away with the last panel.)
-   <!-- a-findings 1 / D1: the form opens on this error for arms at
-   several heights; fixed on structure-start. -->
-3. Click **crossarms**, tick *A-L1*, *A-L2*, *A-L3*, **Apply**.
-4. Click **peak**, tick *A-E1*, **Apply**.
-5. Choose **Design › Support the feet (pinned)**.
-6. The head line now says **Level 2**.
-
-![The body built: legs, crossed bracing, three arms and the peak, 64
-joints and 224 members; the generators in the table on the
-left](../images/tutorial-structure/pylon-body.png)
+The line *On one side of the line only: A-L2* is right for this pylon: the
+upper phase hangs on one arm. **The other side too** would give it a
+second arm.
 
 <details>
 <summary>Why it works this way</summary>
@@ -123,73 +96,71 @@ left](../images/tutorial-structure/pylon-body.png)
 post held at the ground. The legs carry that bending as a pair: push on
 one side, pull on the other. Twice the width halves the force in the
 legs and on the foundation, but makes every brace at the bottom longer.
-A seventh of the height is a usual start.
+The proposal takes the proportions of lattice masts measured in laser
+scans; the window says each as a share.
 
 **The panels get lower towards the top.** A diagonal should lie at some
 35 to 45 degrees. A steep one does little against sideways forces; a flat
 one is long. The body is narrower at the top, so the panels must be lower
-there.
+there: the window makes each panel as high as the slope asks.
 
-**A panel's top at each arm.** An arm has a lower chord that is pushed and
-an upper one that is pulled. Both must reach the legs at a joint: hence
-the levels at 22 and 23.5 m, and at 28 and 30 m. A chord that ends between two
-joints bends the leg.
+**A joint at each arm.** An arm has a lower chord that is pushed and an
+upper one that is pulled. Both must reach the legs at a joint, so the
+body gets a level at each; a chord that ends between two joints bends
+the leg. **Plan bracing** lying flat at the arms keeps the square body
+from bending into a lozenge when a broken wire twists it.
 
-**Horizontals and plan bracing.** A broken wire on one arm twists the
-body. Without bracing lying flat inside it at the arms, the square bends
-into a lozenge.
+**The common mistakes.** An arm with no joint at its height. Forgetting
+the feet (nothing holds the pylon). One long bottom panel: its legs and
+braces buckle, and bigger angles do not help much; more panels do.
 
-**Redundants** carry almost no force. They hold a long member in its
-middle, so that it cannot buckle over its whole length.
-
-**The common mistakes.** An arm with no joint at its height (it hangs in
-the air). Forgetting the feet (nothing holds the pylon). One long bottom
-panel (its legs and braces buckle, and bigger angles do not help much:
-more panels do).
+Each part can be changed later on its own in **Body › Generators**.
 
 </details>
 
-## 4. The load cases
+## 3. The loads
 
-**Goal:** three cases that try the pylon in three ways. **Do this before
+**Goal:** four cases that try the pylon in three ways. **Do this before
 the steel**: the program sizes the members for the cases there are, and
 for nothing else.
 
-1. Open **Loads › Load case editor** and click **+ Case**. Name it
-   *wind across*.
-2. Under **2. Loads on the structure itself** add a **wind** from the
-   **left**: 950 Pa.
-3. Add the **point loads** of the first column below: a value, a
-   direction, and the points: those of the sets 1, 2, 3, or the point
-   *A-E1*. The sentence under the description says in words what the case
-   does: read it.
-4. Make the cases *ice* and *broken wire* the same way. (Or **Import
-   recipes…** and choose *pylon-load-cases.ohlslc* in OpenOHL's
-   `examples/tutorial-structures`: it holds all three.)
+1. Click **Next: Loads without a line…**. The window has one row per kind
+   of wire: the three phases, and the earth wire.
+2. Type the **Wind on the wires**, 950 Pa, and for each row the wire's
+   weight, its width, the spans and its tension:
 
-| | wind across | ice | broken wire |
-|---|---|---|---|
-| wind on the body, from the left | 950 Pa | — | — |
-| each phase (sets 1, 2, 3), down | 12 kN | 28 kN | 12 kN |
-| each phase, to the right | 15 kN | — | — |
-| earth wire (*A-E1*), down | 5 kN | 11 kN | 5 kN |
-| earth wire, to the right | 6 kN | — | — |
-| the point *A-L1*, ahead | — | — | 20 kN |
+   | | Weight N/m | Width mm | Wind span m | Weight span m | Tension kN |
+   |---|---|---|---|---|---|
+   | phases | 16 | 30 | 350 | 420 | 30 |
+   | earth wire | 6 | 16 | 350 | 420 | 15 |
 
-![The Load case editor: the case wind across, its sentence in words, the
-wind and the point loads](../images/tutorial-structure/pylon-load-case.png)
+   Each row shows its forces at every point as you type. Leave **Another
+   case with the wind from the other side** ticked.
+3. Click **Add the two cases**, then close the window.
+4. **Loads › Load case editor › Import recipes…**: choose
+   *pylon-load-cases.ohlslc* in OpenOHL's `examples/tutorial-structures`.
+   It adds *ice* and *broken wire*.
+
+![Loads without a line: the wind on the wires from their spans, the
+forces at each point, the two cases](../images/tutorial-structure/pylon-loads.png)
 
 <details>
 <summary>Why it works this way</summary>
 
-Each case is a different way to break a pylon. **Wind across** bends it:
-the legs on the sheltered side are pushed. **Ice** pulls the arms down:
-it is hard on the arms and easy on the body. A **broken wire** twists it:
-the bracing of the body takes that, and no other case tries it.
+Each case is a different way to break a pylon. **Wind** bends it: the
+legs on the sheltered side are pushed. **Ice** pulls the arms down: it is
+hard on the arms and easy on the body. A **broken wire** twists it: the
+bracing of the body takes that, and no other case tries it.
 
-A real design has more: wind from the other side (**Mirror wind** makes
-it, and asks which loads turn with the wind), wind along the line, ice on
-one side only, erection. Which, with which factors, is your code's
+The window turns the line's numbers into forces: the wind on the span
+the wind blows on, the weight of the span the pylon carries, the pull of
+the wires where the line turns. **From both sides** because at an angle
+one side adds to the pull of the wires and the other works against it.
+The cases are said to be *typed by hand, not from a line* in the results
+and the report.
+
+A real design has more: wind along the line, ice on one side only,
+erection. Which, with which factors, is your code's
 ([Design codes](../user-guide/design-codes.md)). With the pylon in a line
 the wires' forces come from the line, and you type none.
 
@@ -198,75 +169,69 @@ it.
 
 </details>
 
-## 5. The steel
+## 4. The steel
 
-**Goal:** a cross-section for every member, and the joints laid out where
-the program can.
+**Goal:** a cross-section for every member.
 
-1. Choose **Design › Create the members from the outline…**.
-2. Open **5. Level 2 to 4: lay out the joints too** and tick **Lay out
-   the joints too** and **Orient angles before each layout**. Set
-   **Rounds at most** to 1.
-   <!-- structure-start turns the angles by itself: the second tick goes
-   then. -->
-3. Click **Create and lay out the joints** and wait: about half a minute.
-   (Without the first tick you get the members alone, in some seconds.)
-4. Read the table: how much steel, how many joints are whole. Nothing has
-   changed yet.
-5. Click **Apply (the best round)**. The head line says **Level 3**. One
+![Design steps: what the pylon has, and the next step with its
+button](../images/tutorial-structure/pylon-steps.png)
+
+1. Click **Next: Create the members…**.
+2. Click **Create the members** and wait some seconds.
+3. Read the result: about 8.4 t of steel in 44 groups, the largest usage,
+   and in orange what the sizing left out. Nothing has changed yet.
+4. Click **Apply (44 group(s))**. The head line says **Level 3**. One
    **Undo** takes it all back.
 
-![The Create the members window after its run: the steel, the joints
-whole and left](../images/tutorial-structure/pylon-create.png)
+![Create the members from the outline after its run: the steel, the
+groups, what was left out](../images/tutorial-structure/pylon-create.png)
 
 <details>
 <summary>Why it works this way</summary>
 
-You could give each of the 224 members its cross-section by hand. The
+You could give each of the 312 members its cross-section by hand. The
 program does what you would do, faster: it puts members that do the same
 work into a **group**, starts with a size that is not too slender, works
 out the forces, and takes the lightest size that passes; then again,
-because other sizes mean other forces.
+because other sizes mean other forces. It turns the angles into the
+faces of the body as it goes: legs heel out, bracing in the faces.
 
 It sizes for the **strength** you gave it loads for, with the sizes you
-gave it. A group with no size that passes stays a stick and is named:
-the answer then is a wider body or shorter members rather than a bigger
-angle.
+gave it. A group with no size that passes is named: the answer then is a
+wider body or shorter members rather than a bigger angle.
+
+**Design › Choose the members…** sizes the groups again later, after a
+change.
 
 Orange text says what the run left out and how to make it safe. Read it
 each time; it is never decoration.
 
 </details>
 
-## 6. Is it strong enough?
+## 5. Is it strong enough?
 
 **Goal:** the forces of every case, and the weakest member.
 
-1. Choose **Results › Run the cases**.
+1. Click **Next: Calculate**.
 2. Read the first line under **Check**: the largest usage of the members,
-   the case, and what governs. **Under 100 % passes.**
-3. Click a case in the list: the view shows the pylon bent by it (drawn
-   ten times larger) and the forces at the feet.
-4. Click a coloured member: the Inspector says its force and its strength.
+   the case, and what governs: 82 % in *ice*. **Under 100 % passes.**
+3. Click a case in the list: the view shows the pylon bent by it and the
+   forces at the feet.
+4. Click a member: the Inspector says its force and its strength.
 
 ![The results: the largest usage, the cases, the forces at the feet, the
-pylon coloured by usage](../images/tutorial-structure/pylon-results.png)
+pylon coloured by its check](../images/tutorial-structure/pylon-results.png)
 
-Not every line will be green. **Violet** means: within its strength, but
-something was not on the safe side, and the orange line says what. Here it
-is the self-weight without a factor (a real load case gives one).
-
-**Red** on the line *joints (plates, bolts)*, with a usage of many hundred
-per cent, is meant: some joints step 5 could not finish have too few bolts
-for their force. The members pass; **the pylon does not, until its joints
-do** (step 8).
+**Violet, and the head line says *not on the safe side*.** The members
+are within their strength, but the check left something out, and the
+step **Not on the safe side** in Design steps says what: here the
+self-weight without a factor for bolts and plates, and the members
+checked in their simple form, without their joints. The next step does
+the joints; the factor is given with the orange line's words.
 
 > **Over 100 %?** Choose **Design › Choose the members…**. It keeps the
 > body and takes other sizes. If a member stays over: it is too long
 > (another panel, or redundants), or the body is too narrow there.
-> <!-- a-findings U1/U2: until structure-fixes is merged, Create the
-> members and Choose the members leave out (or misjudge) the wind on the
-> members, so a run after them can show more than they promised. -->
 
 <details>
 <summary>Why it works this way</summary>
@@ -279,66 +244,125 @@ speaks of *KL/r*, its slenderness.
 
 </details>
 
-## 7. On paper
+## 6. The joints laid out
 
-1. **File › Export › Structure report…** writes the cases, the forces and
-   every member's check.
-2. **Design › Weight & quantities** gives the steel by size.
-3. **File › Export** also writes the pylon for other programs (IFC and
-   more: [Import and export](../user-guide/import-export.md)).
+**Goal:** bolts and plates at every joint the program can do.
 
-The report's reactions are what a foundation designer needs. The
-foundation itself is not designed here.
+1. In **Design steps** open **Joints** and click **Lay out joints…**.
+2. Leave every setting as it is and click **Run**. It takes about half a
+   minute and shows its progress.
+3. Read the result: **60** of the 80 joints whole, 17 in part, 3 left as
+   they are, and why, the most frequent reason first. **Before and
+   after** shows a joint as it is and as it would be.
+4. Click **Apply (77 joints)**, then **Next: Calculate** again.
 
-## 8. The joints
+![Lay out joints after its run: the joints whole, in part and left, why,
+and one joint before and after](../images/tutorial-structure/pylon-layout.png)
+
+The members still pass. **Four joints do not**: the plate's net section at
+joints like *body-L1-1*, a few per cent over. The head line says
+*calculated: 4 joints not passing* and Design steps names them. A
+thicker plate or another bolt there is yours to choose, in **Joint
+details**.
+
+<details>
+<summary>Why it works this way</summary>
+
+A joint is laid out by pulling each member end back from the others,
+bolting it onto the leg or onto a plate, and checking that nothing runs
+into anything. **Orient the whole tower's angles first** is offered
+where the angles stand turned off the faces; here step 4 turned them
+already.
+
+With the joints in the file the members are checked with their bolts
+too, and the bolts and plates are checked themselves: the result can get
+worse. That is the calculation getting honest, not the pylon getting
+weaker.
+
+</details>
+
+## 7. The joints left to you
 
 **Goal:** you know which joints are finished and which are yours to do.
 
-<!-- structure-reuse (copying a joint's detail) and
-structure-layout-window change this step: rewrite it after the merge,
-with their windows' pictures. Finding a-steps-1, "Joints": 36 of 64 whole
-here. -->
+1. Open the **Joints** panel and unfold **Joints to detail**. Joints
+   whose members arrive in the same way, mirrored, turned, at any width
+   of the body, are one **kind**: 9 kinds, 80 joints, 56 joints detailed.
+2. One kind is finished: the layout did all its 56 joints.
+3. The other **8** kinds, **24** joints, wait for you; each row has
+   **Open …**, which shows one of them in the Detail view.
 
-A joint is **whole** when every member that arrives is bolted, the bolts
-have their distances, and nothing runs into anything else. The program
-laid out all 64 joints in step 5 and about half of them are whole. The
-others need you.
+![Joints to detail: nine kinds, how many of each are detailed, Open for
+the first joint of each kind left](../images/tutorial-structure/pylon-kinds.png)
 
-1. **View › Joints by their details** colours the joints: green is whole.
-2. Click a joint that is not. **Design › Joint details** lists the
-   members arriving and says what is wrong with each.
-3. Most often the wish is a **gusset plate**, a bigger leg to bolt to, or
-   one member stopped a little earlier
-   ([Joint details](../user-guide/structure-joints.md)).
-4. Have one joint of a kind right, then **Apply to…** gives its detail to
-   the joints like it.
+What is left to do by hand is not 24 joints but **8** kinds: detail one
+joint of each in **Joint details** (a gusset plate, a bigger leg to bolt
+to, a member stopped a little earlier:
+[Joint details](../user-guide/structure-joints.md)). Its row then offers
+**Use …'s at the others…**: the window [Use this detail at other
+joints](../user-guide/joint-layout.md#use-this-detail-at-other-joints)
+lists the joints of the kind with what differs at each and copies the
+detail where it fits. That is 8 joints by hand and the other 16 copies;
+where a copy does not fit, the window says so and the joint stays yours.
 
-![A joint in Joint details, coloured by its
-state](../images/tutorial-structure/pylon-joints.png)
+**The four feet** are among them: laid out whole, they still wait for
+their **base detail** (the stub or base plate and its anchors), which is
+always done by hand.
 
 **Be patient with this step, or leave it out.** The members' checks do
 not need it: level 3 is enough for a study, a tender or a line in
 OHL-Design, as long as you say that the joints are not designed. A pylon
-that is to be built needs every joint, and today a good part of them still
-by hand.
+that is to be built needs every joint.
 
-## 9. Into the line
+## 8. Copy and paste
 
-**File › Save**. In OHL-Design the file is a structure type like any
-other: put it in the project's `Structures` folder, or import it in the
-[structure library](../user-guide/structure-library.md). Place it, then
-**Open in OHL-Structure…** on the placed structure: the wires' forces now
-come from the line ([9. Loads for the structures](09-ohl-structure.md)).
+Members copy like text: select them and press **Cmd+C** (Ctrl+C), click
+where they go and press **Cmd+V** (Ctrl+V). The window **Paste members**
+draws them there before anything is written.
 
-The pylon as it stands after step 6, about half of its joints still open,
-ships with OpenOHL: `examples/tutorial-structures/tutorial-pylon.ohls`. Its
-sizes and loads are invented: it is for learning, never for building.
+1. Select the upper arm's four members and copy them.
+2. Paste, click a joint of the body at the arm's height, and choose
+   **Turned by 180°**: the arm is drawn on the other side, its root
+   stretched to the legs there.
+3. **Paste 4 member(s)** would write it; for this pylon press
+   **Cancel**.
+
+![Paste members: the upper arm copied, drawn turned onto the other side
+of the body](../images/tutorial-structure/pylon-paste.png)
+
+A panel of the body copies the same way, onto another level, stretched
+to the legs there. With **with the joints' details** ticked the pasted
+members bring their joints' bolts and plates; a joint's detail alone is
+copied by selecting the joint. Another structure open in the same way
+takes the copy too, with its cross-sections
+([Copy, cut and paste](../user-guide/structure-tools.md#copy-cut-and-paste)).
+
+## 9. On paper and into the line
+
+1. **File › Export › Structure report…** writes the cases, the forces and
+   every member's and joint's check, with what is not on the safe side.
+2. **Design › Weight & quantities** gives the steel by size.
+3. **File › Save**. In OHL-Design the file is a structure type like any
+   other: put it in the project's `Structures` folder, or import it in
+   the [structure library](../user-guide/structure-library.md). Place it,
+   then **Open in OHL-Structure…** on the placed structure: the wires'
+   forces now come from the line
+   ([9. Loads for the structures](09-ohl-structure.md)).
+
+The report's reactions are what a foundation designer needs. The
+foundation itself is not designed here.
+
+The pylon as it stands after step 5 ships with OpenOHL:
+`examples/tutorial-structures/tutorial-pylon.ohls`. Its sizes and loads
+are invented: it is for learning, never for building.
 
 Read more: [A structure from geometry to
 joints](../user-guide/workflow-structure.md) (every step in order, with
-its reference), [Generators](../user-guide/structure-body.md#generators),
-[Structure load cases](../user-guide/structure-load-cases.md),
+its reference), [Body from the attachment
+points](../user-guide/structure-body.md#body-from-the-attachment-points),
+[Loads without a line](../user-guide/structure-loads.md#loads-without-a-line),
 [Create the members](../user-guide/outline-members.md),
-[Results](../user-guide/structure-results.md).
+[Results](../user-guide/structure-results.md),
+[Lay out joints](../user-guide/joint-layout.md).
 
 Next: [Design a pole from nothing](structure-pole.md).
