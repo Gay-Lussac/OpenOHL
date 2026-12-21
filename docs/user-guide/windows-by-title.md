@@ -107,6 +107,7 @@ tables by `tools/windows_index.py`; do not edit by hand.
 | Members / Groups | OHL-Structure | Body menu | [structure-body#members](structure-body.md#members) |
 | Merge a review / Revert a revision | OHL-Design | Revisions window › Merge… / Revert… | [versions#merge-a-review-and-revert-a-revision](versions.md#merge-a-review-and-revert-a-revision) |
 | Merge duplicate weather cases | OHL-Design | Project › Criteria › Merge duplicate weather cases… | [weather-case-groups#merge-duplicate-weather-cases](weather-case-groups.md#merge-duplicate-weather-cases) |
+| Mirror wind | OHL-Structure | Loads › Load case editor › Mirror wind (a case with loads across the line) | [structure-load-cases#convert-and-mirror-wind](structure-load-cases.md#convert-and-mirror-wind) |
 | Model page (layers) | OHL-Design | View › Advanced › Model | [project-windows#model](project-windows.md#model) |
 | Move structure | OHL-Design | tool Move structure (M) | [tools-structures#move-structure](tools-structures.md#move-structure) |
 | New alignment / Add alignment point | OHL-Design | tools New alignment, Add alignment point | [tools-alignments#new-alignment](tools-alignments.md#new-alignment) |

@@ -248,6 +248,9 @@ fn mirror_wind_turns_the_body_wind_too() {
     h.run();
     shot(&mut h, "load-case-editor.png");
     press(&mut h, "Mirror wind");
+    // The line here sends no "high wind": the window says it first.
+    assert!(h.state().mirror_window.is_some());
+    press(&mut h, "Add the mirrored case");
     let m = last_case(&h);
     assert_eq!(m.name, "high wind, from the right");
     assert_eq!(m.line[0].result, "high wind — wind from the right");
@@ -270,7 +273,65 @@ fn mirror_wind_turns_the_body_wind_too() {
     h.state_mut().loads.recipe = k;
     h.run();
     press(&mut h, "Mirror wind");
+    press(&mut h, "Add the mirrored case");
     assert_eq!(h.state().loads.recipes().unwrap().len(), n);
+    assert!(h.state().message.as_ref().unwrap().1);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
+/// A case with loads across the line: the Mirror wind window lists them,
+/// ticked; the wires' pull at an angle unticked stays, the wind on the
+/// wires turns; Escape adds nothing; a line result without its other side
+/// is said with the mark.
+#[test]
+fn mirror_wind_asks_which_loads_turn() {
+    use ohl_structure_loads::{Direction, LineForces, PointLoad};
+    let (path, at) = placed("mirror-across");
+    let mut h = harness(&path, &at);
+    menu(&mut h, "Loads", "Load case editor");
+    press(&mut h, "+ Case");
+    let mut c = last_case(&h);
+    let point = |value: f64, set: u32| PointLoad {
+        value,
+        direction: Direction::Right,
+        points: None,
+        sets: vec![set],
+        phases: Vec::new(),
+        note: String::new(),
+    };
+    c.line.push(LineForces::new("high wind"));
+    c.structure = Some(ohl_structure_loads::OwnLoads {
+        point: vec![point(9000.0, 1), point(4000.0, 2)],
+        ..Default::default()
+    });
+    let n = h.state().loads.recipes().unwrap().len();
+    h.state_mut().mirror_case(&c);
+    h.run();
+    h.get_by_label("9 kN to the right at the points of set 1");
+    h.get_by_label_contains("NOT ON THE SAFE SIDE where the line case \"high wind\"");
+    crate::tool_window_tests::window_shot(&mut h, "Mirror wind", "mirror-wind");
+    h.key_press(egui::Key::Escape);
+    h.run();
+    assert!(h.state().mirror_window.is_none());
+    assert_eq!(h.state().loads.recipes().unwrap().len(), n);
+    // Again, set 2's load not of the wind.
+    h.state_mut().mirror_case(&c);
+    h.run();
+    press(&mut h, "4 kN to the right at the points of set 2");
+    press(&mut h, "Add the mirrored case");
+    let m = last_case(&h);
+    assert_eq!(m.name, "case 1 (mirrored)");
+    let d: Vec<Direction> = m
+        .structure
+        .as_ref()
+        .unwrap()
+        .point
+        .iter()
+        .map(|p| p.direction)
+        .collect();
+    assert_eq!(d, [Direction::Left, Direction::Right]);
+    assert!(m.description.contains("kept as it was, not of the wind"));
+    assert!(m.description.contains("NOT ON THE SAFE SIDE"));
     assert!(h.state().message.as_ref().unwrap().1);
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }

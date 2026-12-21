@@ -244,14 +244,15 @@ fn level_2_to_4_in_one_run_and_one_undo_step() {
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    {
+    let found = {
         let w = h.state().create_window.as_ref().unwrap();
         let r = &w.level4.as_ref().expect("no level 2 to 4 answer").run;
         assert!(!r.rounds.is_empty(), "{r:?}");
         let best = &r.rounds[r.best];
         assert!(r.rounds.iter().all(|x| x.whole <= best.whole));
         assert!(!r.ended.is_empty());
-    }
+        r.text.clone()
+    };
     h.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(
         1290.0, 890.0,
     )));
@@ -260,7 +261,9 @@ fn level_2_to_4_in_one_run_and_one_undo_step() {
     h.get_by_label("Apply (the best round)").click();
     h.run_steps(2);
     let f = h.state().file.as_ref().unwrap();
-    assert_ne!(f.text(), before);
+    // The file is the round shown, its joints not laid out once more
+    // after it (until 2026-12-22 they were, and fewer stayed whole).
+    assert_eq!(f.text(), found);
     assert!(
         f.undo_name()
             .unwrap()

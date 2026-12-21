@@ -236,6 +236,8 @@ pub struct StructureApp {
     /// The joints left read from the file, for its revision
     /// ([`StructureApp::review_list`]).
     pub review_cache: crate::review_window::ReviewCache,
+    /// The Mirror wind window ([`crate::case_editor`]).
+    pub mirror_window: Option<crate::case_editor::MirrorWindow>,
     /// The Orient angles window ([`crate::orient_window`]).
     pub orient_window: Option<crate::orient_window::OrientWindow>,
     /// The Loads without a line window ([`crate::hand_loads`]).
@@ -351,6 +353,7 @@ impl StructureApp {
             solve_window: None,
             review_window: None,
             review_cache: None,
+            mirror_window: None,
             orient_window: None,
             hand_loads: None,
             body_window: None,
@@ -658,6 +661,7 @@ impl StructureApp {
             || self.joint_tools.continuous.is_some()
             || self.layout_window.is_some()
             || self.solve_window.is_some()
+            || self.mirror_window.is_some()
             || self.orient_window.is_some()
             || self.body_window.is_some()
             || self.hand_loads.is_some()
@@ -670,6 +674,7 @@ impl StructureApp {
         self.confirm = None;
         self.layout_window = None;
         self.solve_window = None;
+        self.mirror_window = None;
         self.orient_window = None;
         self.hand_loads = None;
         if self.body_window.take().is_some() {
@@ -1217,6 +1222,7 @@ impl eframe::App for StructureApp {
         self.layout_window(&ctx);
         self.solve_window(&ctx);
         self.review_window(&ctx);
+        self.mirror_window(&ctx);
         self.orient_window(&ctx);
         self.body_window(&ctx);
         self.hand_loads_window(&ctx);

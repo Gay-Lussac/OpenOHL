@@ -556,7 +556,10 @@ impl StructureApp {
             let best = &r.run.rounds[r.run.best];
             let new = r.run.text.clone();
             if let Some(f) = self.file.as_mut() {
-                f.edit(
+                // The layout's own run: not laid out once more after it (that
+                // undid what the round had found: 24 joints whole shown, 6
+                // in the file).
+                f.edit_alone(
                     "Create the members and lay out the joints (level 2 to 4)",
                     |doc, _| {
                         if let Ok(d) = new.parse::<toml_edit::DocumentMut>() {

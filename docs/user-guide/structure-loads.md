@@ -61,7 +61,7 @@ the parts. When the cases do not read, the reason is shown in red.
 | **+ Case** | a new load case, empty (one undo step) |
 | **Duplicate** | a copy of the case chosen, to change (greyed: no case, or the cases do not read) |
 | **🗑 Case** | deletes the case chosen (Undo takes it back) |
-| **Mirror wind** | a copy with the wind from the other side: *left* and *right* swapped in its name, its line cases and its wind on the body (ahead and back stay); greyed when the case takes no line case or body wind with a side ([Convert and Mirror wind](structure-load-cases.md#convert-and-mirror-wind)) |
+| **Mirror wind** | a copy with the wind from the other side: *left* and *right* swapped in its name, its line cases and its wind on the body (ahead and back stay); with loads across the line a window asks which turn with the wind; greyed when the case takes no line case, body wind or load with a side ([Convert and Mirror wind](structure-load-cases.md#convert-and-mirror-wind)) |
 | **Import recipes…** | takes the cases of a `.ohlslc` or CSV file: a case with the name of one in the structure replaces it, the others are added (one undo step) |
 | **Export recipes…** | writes the cases as `.ohlslc`, or CSV (cases in the older form only; a case with the parts is refused there, said) |
 | **Take the line's load cases as they are** | (while the structure has no case and the line sends older cases) [below](#take-the-lines-load-cases) |

@@ -121,9 +121,10 @@ mod table;
 
 pub use by_hand::{Pull, STORED_FROM_LINE, TYPED_BY_HAND, WireLoad, parse_sets, typed_by_hand};
 pub use parts::{
-    BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, OwnLoads, PART_BLOCK, Part,
-    PointLoad, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, convert_older, describe, ice_text,
-    line_forces_text, mirror_wind, point_text, snow_text, span_share_text, wind_text,
+    AcrossLoad, BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, Mirrored, OwnLoads,
+    PART_BLOCK, Part, PointLoad, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, across_loads,
+    convert_older, describe, ice_text, line_forces_text, mirror_wind, point_text, snow_text,
+    span_share_text, wind_text,
 };
 pub use placed::{
     CaseSource, Governing, LINE_VALUES_FILE_FORMAT, LINE_VALUES_FILE_VERSION,
