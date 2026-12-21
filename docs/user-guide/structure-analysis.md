@@ -292,7 +292,7 @@ A placed structure standing on an extension that has a **piece** (its own joints
 
 `ohl structures fe structure.ohls --extension "+3"` solves the model standing on extension `+3`.
 
-OHL-Structure's FE results solve the same model on the extension chosen in the panel, and the structure report (`ohl-structure-report --extension "+3"`) too ([Structure application](structure-results.md#fe-results)). On an extension the type's wind bands rise by its `dz` (the same force, acting higher; [Structure loads](loads.md)); the pole check is the same on every extension (the pole and its points rise together).
+OHL-Structure's FE results solve the same model on the extension chosen in the panel, and the structure report (`ohl-structure-report --extension "+3"`) too ([Structure application](structure-results.md#fe-results)). On an extension the type's wind bands rise by its `dz` (the same force, acting higher; [Structure loads](loads.md)); the pole check at the pole's ground line is the same on every extension (the pole and its points rise together); the shaft of the extension below it is not in the file and not checked: the result is marked **NOT ON THE SAFE SIDE** with the bending at the real ground ([A pole on an extension](structure-results.md#a-pole-on-an-extension)).
 
 ## In the application and the line run
 

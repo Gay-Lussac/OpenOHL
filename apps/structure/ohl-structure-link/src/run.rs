@@ -31,7 +31,8 @@
 //!   `pole` check): the case's point rows at the structure's points as
 //!   written above the feet (the pole and its loads rise together on an
 //!   extension: the moments about the pole's own ground line are the
-//!   same), the horizontal pressures of the case's surface loads on
+//!   same, those at the real ground larger: marked not on the safe side),
+//!   the horizontal pressures of the case's surface loads on
 //!   `members = "all"` and of its wind on the body (pressure × factor,
 //!   from its direction) as the wind pressure on the pole (times the
 //!   pole's drag), the case's strength factor, P-Delta when the pole gives
@@ -849,6 +850,11 @@ fn pole_case(
     // The pole's own weight in the P-Delta model times the case's
     // self-weight factor, as the members' (physics review 2026-10-26).
     let mut on_pole = PoleCase::new(case.strength, case.self_weight);
+    // On an extension its real ground is lower (2026-12-21).
+    on_pole.raised = input
+        .extension
+        .and_then(|e| t.extension(e))
+        .map_or(0.0, |e| e.dz.si());
     let mut elsewhere = 0;
     // A fixed post's moment at a point (2026-11-14): taken there, bending
     // and twisting the pole below it (2026-11-25; before, left out and

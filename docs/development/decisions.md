@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-21 (built: a pole on an extension is never a pass)
+
+A pole on a height extension was checked at its own ground line as if it
+stood on the ground; nothing said that the real ground is lower. Built, in
+active development (not approved yet); no usage changes.
+
+- **Marked NOT ON THE SAFE SIDE** in both applications with the case's
+  first-order moment at the real ground and how many times it is that of
+  the ground line checked (24 m on +6 m, a load at the top: 1.25).
+- **Not refused**: the check of the pole itself is right as far as it goes.
+  The extension's shaft has no place in the file (a pole's outline starts at
+  the feet), so it cannot be checked; the way is a structure type with the
+  whole height.
+
 ## 2026-12-21 (built: members chosen with the wind on their own sections)
 
 Choose the members kept the wind on the body, the ice and the snow of the

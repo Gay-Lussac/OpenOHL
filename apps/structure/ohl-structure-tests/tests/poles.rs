@@ -23,6 +23,16 @@ fn structures() -> PathBuf {
 }
 
 fn run(text: &str, recipes: &[LoadCaseRecipe], line: &LineValues) -> StructureRun {
+    run_on(text, recipes, line, None)
+}
+
+/// [`run`] standing on `extension`.
+fn run_on(
+    text: &str,
+    recipes: &[LoadCaseRecipe],
+    line: &LineValues,
+    extension: Option<&str>,
+) -> StructureRun {
     let t = StructureType::parse(&structures().join("type-05.ohls"), text).unwrap();
     let lib = ohl_sections::SectionLibrary::default();
     let dir = structures();
@@ -41,7 +51,7 @@ fn run(text: &str, recipes: &[LoadCaseRecipe], line: &LineValues) -> StructureRu
             table: &table,
             recipes,
             cases: &cases,
-            extension: None,
+            extension,
             bolts: None,
             feet: None,
             legs: None,
@@ -175,6 +185,42 @@ fn a_wood_pole_says_its_weight_is_not_in_its_axial_force() {
     assert!(governs.contains("not in its axial force"), "{governs}");
     assert_eq!(
         ohl_structure_link::case_state(&run.cases[0]).standing(),
+        ohl_structure_link::Standing::NotSafe
+    );
+}
+
+/// A pole on an extension (2026-12-21; before, checked as if it stood on
+/// the ground, without a word): 1 kN across at the top of a 24 m pole on a
+/// +6 m extension bends the real ground 30 kN m, 30/24 = 1.25 times the
+/// 24 kN m of the ground line checked — said NOT ON THE SAFE SIDE, never a
+/// pass; as written nothing of it is said.
+#[test]
+fn a_pole_on_an_extension_is_never_a_pass() {
+    let text = "format = \"ohl-structure\"\nversion = 3\nid = \"p\"\nname = \"p\"\n\
+         kind = \"other\"\n[[point]]\nlabel = \"A1\"\npoint = [\"0 m\", \"0 m\", \"24 m\"]\n\
+         [pole]\nmaterial = \"steel\"\nwall = \"8 mm\"\nsides = 12\nyield = \"355 MPa\"\n\
+         bend_radius = \"30 mm\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\
+         [[pole.outline]]\nz = \"0 m\"\ndiameter = \"600 mm\"\n\
+         [[pole.outline]]\nz = \"24 m\"\ndiameter = \"300 mm\"\n\
+         [[extension]]\nname = \"+6\"\ndz = \"6 m\"\n\
+         [[load_case]]\nname = \"top\"\n[[load_case.load]]\nvalue = \"1 kN\"\n\
+         direction = \"x\"\npoints = [\"A1\"]\n";
+    let (_, recipes) =
+        ohl_structure_export::own_load_table(text, &ohl_sections::SectionLibrary::default())
+            .unwrap();
+    let as_written = run(text, &recipes, &LineValues::default());
+    let raised = run_on(text, &recipes, &LineValues::default(), Some("+6"));
+    let (a, b) = (pole(&as_written, "top"), pole(&raised, "top"));
+    assert!((a.usage - b.usage).abs() < 1e-12);
+    assert!(!a.governs.contains("extension"), "{}", a.governs);
+    for word in [
+        "[not on the safe side: it stands on an extension 6.00 m high",
+        "the real ground is 30.0 kN m, 1.25 times",
+    ] {
+        assert!(b.governs.contains(word), "{}", b.governs);
+    }
+    assert_eq!(
+        ohl_structure_link::case_state(&raised.cases[0]).standing(),
         ohl_structure_link::Standing::NotSafe
     );
 }

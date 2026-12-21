@@ -172,6 +172,12 @@ pub struct PoleCase {
     /// The lean of a tilted base, its axis's move per metre of height
     /// (x, y; zero: upright).
     pub lean: [f64; 2],
+    /// How far the pole's ground line stands above the real ground, m: on
+    /// an extension its height `dz` (0: none). The shaft below the
+    /// structure's feet is not in the file (a pole's outline starts at
+    /// them), so it is not checked: said, not on the safe side
+    /// ([`PoleCase::raised_mark`]).
+    pub raised: f64,
 }
 
 impl PoleCase {
@@ -185,7 +191,61 @@ impl PoleCase {
             strength,
             self_weight,
             lean: [0.0; 2],
+            raised: 0.0,
         }
+    }
+
+    /// The first-order bending moments (N·m) of the case on `pole` at its
+    /// ground line and at the real ground, [`PoleCase::raised`] lower: the
+    /// loads and the wind on the shaft above the ground line; the wind on
+    /// the extension itself is not in it (its width is not known).
+    pub fn moments_down_to_the_ground(&self, pole: &Pole) -> [f64; 2] {
+        const PIECES: usize = 50;
+        let wind = self.wind.map(|w| w * self.iced(pole) * pole.drag_factor());
+        let dz = pole.height() / PIECES as f64;
+        let on_shaft: Vec<(f64, f64)> = (0..PIECES)
+            .map(|k| (k as f64 + 0.5) * dz)
+            .map(|z| (z, pole.diameter_at(z) * dz))
+            .collect();
+        [0.0, -self.raised].map(|h| {
+            let mut m = [0.0; 2];
+            for l in &self.loads {
+                let z = l.point[2] - h;
+                m[0] += l.point[1] * l.force[2] - z * l.force[1] + l.moment[0];
+                m[1] += z * l.force[0] - l.point[0] * l.force[2] + l.moment[1];
+            }
+            for (z, area) in &on_shaft {
+                m[0] -= (z - h) * wind[1] * area;
+                m[1] += (z - h) * wind[0] * area;
+            }
+            m[0].hypot(m[1])
+        })
+    }
+
+    /// What is said of a pole standing on an extension (2026-12-21; before,
+    /// nothing): the bending at the real ground against that at the ground
+    /// line checked, and what makes it safe. None: not on one.
+    fn raised_mark(&self, pole: &Pole) -> Option<String> {
+        if self.raised <= 0.0 {
+            return None;
+        }
+        let [at_line, at_ground] = self.moments_down_to_the_ground(pole);
+        let times = if at_line > 1e-6 * at_ground {
+            format!(
+                "{:.2} times that at the ground line checked",
+                at_ground / at_line
+            )
+        } else {
+            "none at the ground line checked".to_owned()
+        };
+        Some(format!(
+            "it stands on an extension {:.2} m high, whose shaft is not in the file and not \
+             checked: the bending moment at the real ground is {:.1} kN m, {times} (first order, \
+             without the wind on the extension), so its usage can be higher than shown; check it \
+             as a structure of its own with its whole height",
+            self.raised,
+            at_ground / 1e3
+        ))
     }
 
     /// Puts `ice` on the shaft of `pole`: its weight times `factor` on the
@@ -217,6 +277,7 @@ impl PoleCase {
     ) -> Result<(PoleCheck, Option<[f64; 2]>), String> {
         let iced = self.iced(pole);
         let wind = self.wind.map(|w| w * iced);
+        let raised = self.raised_mark(pole);
         let run = |lean: [f64; 2]| {
             ohl_structures_fe::check_pole_leaning(
                 pole,
@@ -230,6 +291,10 @@ impl PoleCase {
             )
             .map(|mut c| {
                 mark_pole(pole, &mut c.governs);
+                if let Some(m) = &raised {
+                    let mark = ohl_structures_fe::check::NOT_SAFE;
+                    c.governs.push_str(&format!(" {mark} {m}]"));
+                }
                 c
             })
         };

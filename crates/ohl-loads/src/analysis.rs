@@ -1111,6 +1111,10 @@ impl Analyses {
         // factor, as the members' own weight in the fe check (physics
         // review 2026-10-26).
         let mut on_pole = PoleCase::new(case.strength, case.vertical);
+        // On an extension its real ground is lower (2026-12-21).
+        on_pole.raised = placed
+            .and_then(|s| t.extension(s.extension.as_deref()?))
+            .map_or(0.0, |e| e.dz.si());
         for (label, [tr, lo, ve], extra) in loads {
             // A post insulator's moment (decided 2026-11-14): taken at its
             // point, bending and twisting the pole below it (2026-11-25;

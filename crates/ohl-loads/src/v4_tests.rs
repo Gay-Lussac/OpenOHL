@@ -733,6 +733,56 @@ fn the_ice_on_a_pole_counts_from_its_feet() {
     }
 }
 
+/// A pole placed on an extension (2026-12-21; before, checked as if it
+/// stood on the ground, without a word): the example's pole T6 on a +6 m
+/// extension has the same usage at its ground line, but is marked not on
+/// the safe side with the bending at the real ground; without one it is
+/// not.
+#[test]
+fn a_pole_on_an_extension_is_not_a_pass() {
+    let dir = ex().join("Structures");
+    let mut types = ohl_structures::StructureLibrary::default();
+    for t in ohl_structures::StructureLibrary::load_dir(&dir)
+        .unwrap()
+        .iter()
+    {
+        let mut t = t.clone();
+        if t.id == "type-05" {
+            t.extensions = vec![ohl_structures::Extension::plain("+6", 6.0)];
+        }
+        types
+            .insert(&dir.join(format!("{}.ohls", t.id)), t)
+            .unwrap();
+    }
+    let line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    let (_, weather) = example();
+    let library = library();
+    let case = LoadCase::from_weather("everyday");
+    let loads = structure_loads(&line, &library, &weather, &[case], &default_budget()).unwrap();
+    let pole = |extension: Option<&str>| {
+        let mut line = line.clone();
+        let t6 = line.structures.iter_mut().find(|s| s.id == "T6").unwrap();
+        t6.extension = extension.map(str::to_owned);
+        let usage = capacity::usage(&line, &types, &library, &weather, &loads);
+        let t6 = usage[0].structures.iter().find(|s| s.structure == "T6");
+        t6.unwrap().pole.clone().unwrap()
+    };
+    let (ground, raised) = (pole(None), pole(Some("+6")));
+    assert!((ground.usage - raised.usage).abs() < 1e-12);
+    assert!(!ground.governs.contains("extension"), "{}", ground.governs);
+    assert!(
+        raised
+            .governs
+            .contains("[not on the safe side: it stands on an extension 6.00 m high"),
+        "{}",
+        raised.governs
+    );
+    assert!(raised.not_safe > 0);
+}
+
 /// `use_local`: the wires and the body wind take the structures'
 /// wind_static (one structure × 1.5): its load across the line larger
 /// than the same case without.

@@ -152,9 +152,8 @@ loads](loads.md)); it is never in the model.
 A structure with a pole (`pole = "…"` or a `[pole]`
 table the check can read) gets the line's pole check
 ([Structure analysis](structure-analysis.md)) in every case: the case's
-point rows at the structure's points as written (on an extension the
-pole and its points rise together, so the moments about the pole's own
-ground line are the same; the piece below the feet is not checked), the
+point rows at the structure's points as written (on an extension, see
+[below](#a-pole-on-an-extension)), the
 horizontal pressures of the case's surface loads on **all members** as
 the wind pressure on the pole (times the pole's drag — none given: a
 round pole 1.2, a polygon the member wind's 2.1 on its width across
@@ -169,6 +168,17 @@ check** with the usage, what governs (moment against capacity at a
 height), the ground-line moment with its wind part, the P-Delta factor
 and the wind used. A pole structure without members has the pole check
 only.
+
+### A pole on an extension
+
+The pole and its points rise together, so the check at the pole's own
+ground line is the same on every extension — but the real ground is
+lower, and the shaft down to it is not in the file. **NOT ON THE SAFE
+SIDE** (2026-12-21: said on the result, with the bending at the real
+ground and how many times that of the ground line checked; before,
+nothing said so): the moment at the real ground is larger, e.g. 1.25
+times for a load at the top of a 24 m pole on +6 m. To check it, give the
+pole its whole height as a structure type of its own.
 
 ### The pole's own weight
 
