@@ -662,7 +662,10 @@ fn work_off_the_windows_thread_settles_to_the_same_pictures() {
     if !crate::tests::gpu() {
         return;
     }
-    let m = country("country-off-thread", 300);
+    // (With a ground: its chunks are built off the window's thread too,
+    // 2026-12-21.)
+    let mut m = country("country-off-thread", 300);
+    with_ground(&mut m, 60);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1200.0, 800.0))
         .wgpu()
@@ -700,6 +703,18 @@ fn work_off_the_windows_thread_settles_to_the_same_pictures() {
         (view, profile)
     };
     h.state_mut().show_tab(crate::app::Tab::View3d);
+    // (Near the line: its ground drawn, within 30 km.)
+    let r = h.state_mut().ready().unwrap();
+    let at = r.model.line.structures[4].position;
+    r.view3d.set_camera(ohl_render::Camera {
+        target: at,
+        distance: 3_000.0,
+        yaw: (-120f64).to_radians(),
+        pitch: 35f64.to_radians(),
+        fov_y: 45f64.to_radians(),
+        exaggeration: 1.0,
+        ortho: false,
+    });
     settle(&mut h);
     crate::off_thread::set_always(true);
     // A structure dragged (its pieces made on the window's thread), let
@@ -719,10 +734,17 @@ fn work_off_the_windows_thread_settles_to_the_same_pictures() {
     let r = h.state_mut().ready().unwrap();
     let route = r.model.line.routes[1].id.clone();
     r.model.set_work_routes([route].into());
+    // (The ground drawn again too: its chunks built off the window's
+    // thread.)
+    r.view3d.dirty.insert(Layer::Ground);
     r.refresh_views();
     let waited = settle(&mut h);
     assert!(waited > 0, "{waited}");
     let off = pictures(&mut h);
+    let r = h.state_mut().ready().unwrap();
+    for layer in [Layer::Structures, Layer::Wires, Layer::Ground] {
+        assert!(r.view3d.built_off.contains(&layer), "{layer:?}");
+    }
     crate::off_thread::set_always(false);
     // All made again on the window's thread.
     let r = h.state_mut().ready().unwrap();
@@ -733,13 +755,9 @@ fn work_off_the_windows_thread_settles_to_the_same_pictures() {
     assert!(off.1 == here.1, "the profile");
 }
 
-/// The alignments draped off the window's thread (a large line,
-/// 2026-12-20): not there at first, the layer waiting; once they come,
-/// the same to the bit as draped on the window's thread; a line changed
-/// meanwhile, those of before not taken, draped again for the new one.
-#[test]
-fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
-    let mut m = country("country-draped", 120);
+/// A rolling ground of `n` × `n` points under `m`'s structures, 200 m
+/// around them.
+fn with_ground(m: &mut model::Model, n: usize) {
     let (lo, hi) = {
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
         for s in &m.line.structures {
@@ -750,7 +768,6 @@ fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
         }
         (lo, hi)
     };
-    let n = 120;
     let points: Vec<[f64; 3]> = (0..n * n)
         .map(|k| {
             let at = |i: usize, k: usize| lo[i] + (hi[i] - lo[i]) * k as f64 / (n - 1) as f64;
@@ -761,6 +778,16 @@ fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
     m.ground = Some(std::sync::Arc::new(
         ohl_terrain::Terrain::from_xyz(&points, None).unwrap(),
     ));
+}
+
+/// The alignments draped off the window's thread (a large line,
+/// 2026-12-20): not there at first, the layer waiting; once they come,
+/// the same to the bit as draped on the window's thread; a line changed
+/// meanwhile, those of before not taken, draped again for the new one.
+#[test]
+fn alignments_draped_off_the_windows_thread_are_those_draped_here() {
+    let mut m = country("country-draped", 120);
+    with_ground(&mut m, 120);
     let ctx = egui::Context::default();
     let mut view = crate::view3d::View3d::default();
     let bits = |d: &crate::scene::Draped| -> Vec<u64> {

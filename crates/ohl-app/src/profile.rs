@@ -1294,9 +1294,10 @@ impl ProfileView {
         self.failed = None;
         self.stale = false;
         self.rest_waits = false;
-        self.made = None;
+        // (Freed off the window's thread on a large line.)
+        crate::off_thread::dropped(self.made.take());
         self.outdated = None;
-        self.drawing = None;
+        crate::off_thread::dropped(self.drawing.take());
         self.extent = None;
         self.back = None;
         self.wires = None;
@@ -1688,7 +1689,11 @@ impl ProfileView {
         key: Key,
         made: DrawingMade,
     ) -> Option<()> {
-        self.corridors = made.corridors;
+        let _s = crate::perf::span("profile: drawing taken");
+        // (What it replaces freed off the window's thread on a large line,
+        // [`crate::off_thread::dropped`]: up to 85 ms on a country,
+        // 2026-12-21.)
+        crate::off_thread::dropped(std::mem::replace(&mut self.corridors, made.corridors));
         let lines = match made.lines {
             Ok(lines) => lines,
             Err(why) => {
@@ -1697,8 +1702,8 @@ impl ProfileView {
                 return None;
             }
         };
-        self.made = Some((key.clone(), lines));
-        self.parts = made.parts;
+        crate::off_thread::dropped(self.made.replace((key.clone(), lines)));
+        crate::off_thread::dropped(std::mem::replace(&mut self.parts, made.parts));
         self.points_note = made.points_note;
         let missing = made.missing;
         if !missing.is_empty() && self.placed_job.is_none() {
@@ -1706,7 +1711,7 @@ impl ProfileView {
             let ctx = ui.ctx().clone();
             let origin = model.origin;
             let depth = f64::from_bits(key.2);
-            std::thread::spawn(move || {
+            crate::off_thread::spawn("profile points read", None, move || {
                 let read = missing
                     .into_iter()
                     .map(|(id, key, centre)| {
@@ -1725,7 +1730,10 @@ impl ProfileView {
             }
         }
         let built = made.built?;
-        self.not_calculated = made.not_calculated;
+        crate::off_thread::dropped(std::mem::replace(
+            &mut self.not_calculated,
+            made.not_calculated,
+        ));
         crate::off_thread::dropped(self.drawing.replace((key, built)));
         self.drawing_serial += 1;
         self.took = made.took;
@@ -1806,7 +1814,7 @@ impl ProfileView {
                 if self.ground_job.is_none() {
                     let (tx, rx) = std::sync::mpsc::channel();
                     let ctx = ctx.clone();
-                    std::thread::spawn(move || {
+                    crate::off_thread::spawn("profile ground", None, move || {
                         let _ = tx.send(make(missing));
                         ctx.request_repaint();
                     });

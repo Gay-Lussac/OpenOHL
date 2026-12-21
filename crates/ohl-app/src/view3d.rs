@@ -155,6 +155,9 @@ pub struct View3d {
     /// Chunks built so far (tests: none while the camera stands still).
     #[cfg(test)]
     pub chunks_built: usize,
+    /// The layers whose chunks were built off the window's thread (tests).
+    #[cfg(test)]
+    pub built_off: HashSet<Layer>,
     /// Images drawn so far (tests: none while nothing changes).
     #[cfg(test)]
     pub images_drawn: usize,
@@ -260,6 +263,15 @@ struct ChunkBuilt {
     index: Arc<crate::chunks::ChunkIndex>,
     detail: [f64; 2],
     scene: ohl_render::Scene,
+}
+
+/// Whether the chunks of `layer` are built off the window's thread on a
+/// large line ([`View3d::ask_chunks`]): the network's, the ground's and
+/// the drawings' (built from their index alone, the ground's 50-80 ms a
+/// chunk on a country; 2026-12-21). Not the other surfaces (not in the
+/// model's copy) nor the points (streamed).
+fn built_off(layer: Layer) -> bool {
+    crate::lod::of_the_network(layer) || matches!(layer, Layer::Ground | Layer::Drawings)
 }
 
 /// Time a piece building the network's chunks off the window's thread
@@ -389,11 +401,18 @@ impl Tiles {
     }
 
     /// The tiles of `index`: of the network's, those drawn now stay until
-    /// they are built again.
+    /// they are built again. What goes is freed off the window's thread
+    /// on a large line ([`crate::off_thread::dropped`]).
     fn reset(&mut self, index: &crate::chunks::ChunkIndex) {
         match self {
-            Tiles::Chunks(c) => c.reset(index.keys()),
-            Tiles::Net(p) => p.reset(index.cells().unwrap_or_default()),
+            Tiles::Chunks(c) => {
+                crate::off_thread::dropped(std::mem::take(c));
+                c.reset(index.keys());
+            }
+            Tiles::Net(p) => {
+                let layout = Pyramid::layout(index.cells().unwrap_or_default());
+                crate::off_thread::dropped(p.reset_to(layout));
+            }
         }
     }
 
@@ -467,6 +486,43 @@ struct Chunked {
 }
 
 impl Chunked {
+    /// Its tiles and solids those of `index` (its layer changed): what is
+    /// drawn stays until it is built again, the tiles laid out with the
+    /// index when it was made off the window's thread (`layout`); what
+    /// goes is freed there too (2026-12-21: the tiles of before freed here
+    /// took 120-190 ms of a frame on a country's network).
+    fn reset(
+        &mut self,
+        index: Arc<crate::chunks::ChunkIndex>,
+        layout: Option<(Arc<crate::chunks::ChunkIndex>, TilesLayout)>,
+    ) {
+        let s = crate::perf::span("chunks: tiles reset");
+        let laid = match layout {
+            Some((of, layout)) if Arc::ptr_eq(&of, &index) => Some(layout),
+            other => {
+                crate::off_thread::dropped(other);
+                None
+            }
+        };
+        match (&mut self.set, laid) {
+            (Tiles::Net(p), Some(layout)) => {
+                let _s = crate::perf::span("tiles: reset to their layout");
+                crate::off_thread::dropped(p.reset_to(layout));
+            }
+            (set, laid) => {
+                let _s = crate::perf::span("tiles: laid out here");
+                crate::off_thread::dropped(laid);
+                set.reset(&index);
+            }
+        }
+        drop(s);
+        let _s = crate::perf::span("chunks: solids reset");
+        let mut near = ChunkSet::default();
+        near.reset(index.near_keys());
+        crate::off_thread::dropped(std::mem::replace(&mut self.near, near));
+        crate::off_thread::dropped(std::mem::replace(&mut self.index, index));
+    }
+
     /// What it draws in this frame: its chunks at their levels, and the
     /// solids within the solids distance.
     fn drawn(&self) -> impl Iterator<Item = &GpuScene> {
@@ -2167,23 +2223,18 @@ impl View3d {
                     self.deferred += 1;
                     continue;
                 };
-                let mut near = ChunkSet::default();
-                near.reset(index.near_keys());
                 match self.chunks.get_mut(&layer) {
-                    // What is drawn stays until it is built again (the
-                    // tiles laid out with the index when it was made off
-                    // the window's thread; what goes freed there too).
-                    Some(c) => {
-                        match (self.layouts.remove(&layer), &mut c.set) {
-                            (Some((of, layout)), Tiles::Net(p)) if Arc::ptr_eq(&of, &index) => {
-                                crate::off_thread::dropped(p.reset_to(layout));
-                            }
-                            _ => c.set.reset(&index),
-                        }
-                        crate::off_thread::dropped(std::mem::replace(&mut c.near, near));
-                        crate::off_thread::dropped(std::mem::replace(&mut c.index, index));
-                    }
+                    // Its tiles already this index's (taken by the chunks'
+                    // plan while the layer waited to be made again):
+                    // nothing to do (before 2026-12-21, laid out again
+                    // here, 150 ms on a country, and every tile built
+                    // again).
+                    Some(c) if Arc::ptr_eq(&c.index, &index) => {}
+                    // What is drawn stays until it is built again.
+                    Some(c) => c.reset(index, self.layouts.remove(&layer)),
                     None => {
+                        let mut near = ChunkSet::default();
+                        near.reset(index.near_keys());
                         self.chunks.insert(
                             layer,
                             Chunked {
@@ -2300,18 +2351,7 @@ impl View3d {
                 continue;
             };
             if let Some(c) = self.chunks.get_mut(&layer) {
-                crate::off_thread::dropped(std::mem::replace(&mut c.index, index));
-                let _s = crate::perf::span("chunks: tiles reset");
-                match (self.layouts.remove(&layer), &mut c.set) {
-                    // Laid out with the index (off the window's thread).
-                    (Some((of, layout)), Tiles::Net(p)) if Arc::ptr_eq(&of, &c.index) => {
-                        crate::off_thread::dropped(p.reset_to(layout));
-                    }
-                    _ => c.set.reset(&c.index),
-                }
-                drop(_s);
-                let _s = crate::perf::span("chunks: solids reset");
-                c.near.reset(c.index.near_keys());
+                c.reset(index, self.layouts.remove(&layer));
                 self.generation += 1;
             }
         }
@@ -2357,14 +2397,17 @@ impl View3d {
         // The frame took its time (a large line): built in the next, what
         // is drawn kept until then (the first chunk of a layer made again
         // draws the sections not calculated, 50-130 ms on a country).
-        // On a large line the network's chunks are built off the window's
-        // thread ([`crate::off_thread`]): those built before go to the
+        // On a large line the network's, the ground's and the drawings'
+        // chunks are built off the window's thread ([`crate::off_thread`],
+        // [`built_off`]): those built before go to the
         // graphics card, in frames with time for them; the others wanted
         // are asked for.
         if crate::off_thread::wanted_for(model) {
+            let s = crate::perf::span("chunks: built ones taken");
             self.take_chunks_built(&mut built, &mut n_built, started, device);
+            drop(s);
             self.ask_chunks(ui.ctx(), model, &wanted);
-            wanted.retain(|(layer, ..)| !crate::lod::of_the_network(*layer));
+            wanted.retain(|(layer, ..)| !built_off(*layer));
         }
         let waits = !wanted.is_empty() && !crate::frame_work::may_start();
         if waits {
@@ -2377,12 +2420,15 @@ impl View3d {
             let Some(c) = self.chunks.get_mut(layer) else {
                 continue;
             };
+            let here = crate::perf::span("chunk built here");
             if *near {
                 let s = c.index.build_near(model, &w.key);
+                drop(here);
                 let _s = crate::perf::span("chunk: to the graphics card");
                 c.near.insert(&w.key, 0, GpuScene::new(device, &s));
             } else {
                 let s = c.index.build(model, *layer, &w.key, w.level, &c.row);
+                drop(here);
                 let _s = crate::perf::span("chunk: to the graphics card");
                 c.set.insert(&w.key, w.level, GpuScene::new(device, &s));
             }
@@ -2432,6 +2478,9 @@ impl View3d {
             // again.)
             self.chunks_asked.clear();
         }
+        // (Those of an index or details the layer no longer has freed off
+        // the window's thread: their scenes, some 10 MB each on a country.)
+        let mut stale = Vec::new();
         while let Some(b) = self.chunks_ready.pop_front() {
             if *n_built > 0 && started.elapsed() > BUILD_BUDGET {
                 self.chunks_ready.push_front(b);
@@ -2443,6 +2492,7 @@ impl View3d {
                 .get_mut(&layer)
                 .filter(|c| Arc::ptr_eq(&c.index, &b.index) && c.row.detail == b.detail)
             else {
+                stale.push(b);
                 continue;
             };
             let _s = crate::perf::span("chunk: to the graphics card");
@@ -2456,11 +2506,16 @@ impl View3d {
             #[cfg(test)]
             {
                 self.chunks_built += 1;
+                self.built_off.insert(layer);
             }
+        }
+        if !stale.is_empty() {
+            crate::off_thread::dropped(stale);
         }
     }
 
-    /// The network's chunks `wanted` (nearest first) not built nor asked
+    /// The chunks `wanted` (nearest first) built off the window's thread
+    /// ([`built_off`]) not built nor asked
     /// for yet asked for: built on a thread of their own, from a copy of
     /// the model that shares its line and solutions, when none is under
     /// way (the next asked when it is done).
@@ -2477,7 +2532,7 @@ impl View3d {
             crate::lod::LodRow,
         )> = Vec::new();
         for (layer, near, w) in wanted {
-            if !crate::lod::of_the_network(*layer) {
+            if !built_off(*layer) {
                 continue;
             }
             let at = (*layer, *near, w.key, w.level);

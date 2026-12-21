@@ -159,35 +159,32 @@ impl<K: Eq + Hash + Clone + Ord> Pyramid<K> {
 
     /// The tiles of `layout` ([`Pyramid::reset`] in two steps): what was
     /// built before is drawn until it is built again (a tile gone: no
-    /// longer). What is let go is handed back, to be freed elsewhere.
+    /// longer). What is let go is handed back, to be freed elsewhere: the
+    /// tiles of before, whole, but the scenes carried over (only the tiles
+    /// built are looked at; 2026-12-21: the tiles of before freed one by
+    /// one here took 120–190 ms on a country's network).
     pub fn reset_to(&mut self, layout: Layout<K>) -> Layout<K> {
         let Layout {
             mut nodes,
             roots,
             finest,
         } = layout;
-        let before = std::mem::take(&mut self.nodes);
-        let mut gone: HashMap<K, Node<K>> = HashMap::new();
-        for (k, mut b) in before {
-            match nodes.get_mut(&k).filter(|n| n.level == b.level) {
-                Some(n) => {
-                    n.used = b.used;
-                    n.old = b.scene.is_some();
-                    n.scene = b.scene.take();
-                }
-                None => {
-                    gone.insert(k, b);
-                }
+        let mut before = std::mem::take(&mut self.nodes);
+        for (k, b) in before.iter_mut().filter(|(_, b)| b.scene.is_some()) {
+            if let Some(n) = nodes.get_mut(k).filter(|n| n.level == b.level) {
+                n.used = b.used;
+                n.old = true;
+                n.scene = b.scene.take();
             }
         }
         self.nodes = nodes;
         self.drawn.clear();
         self.finest = finest;
-        self.roots = roots;
+        let roots_before = std::mem::replace(&mut self.roots, roots);
         self.stats = PlanStats::default();
         Layout {
-            nodes: gone,
-            roots: Vec::new(),
+            nodes: before,
+            roots: roots_before,
             finest: 0,
         }
     }
@@ -508,5 +505,61 @@ mod tests {
         // What is not drawn goes first when the layer takes too much.
         p.let_go(0);
         assert_eq!(p.scenes().count(), 1);
+    }
+
+    /// A reset in two steps keeps the scenes of the tiles still there
+    /// (drawn until built again) and hands back every tile of before, with
+    /// the scenes of those gone, to be freed elsewhere.
+    #[test]
+    fn a_reset_keeps_the_tiles_still_there_and_hands_back_the_rest() {
+        let Ok((device, _)) = crate::headless_device() else {
+            return;
+        };
+        let mut p = Pyramid::default();
+        p.reset(cells(200));
+        // Built around 150 km: tiles on both sides of what stays.
+        let near = seen(150e3, 2e3);
+        while let Some(w) = p.plan(&near, &RULE).first().cloned() {
+            p.insert(&w.key, scene(&device));
+        }
+        let far = seen(100e3, 400e3);
+        for w in p.plan(&far, &RULE) {
+            p.insert(&w.key, scene(&device));
+        }
+        let built: Vec<(usize, u32)> = p
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.scene.is_some())
+            .map(|(k, _)| *k)
+            .collect();
+        let new = cells(150);
+        let stays = |k: &(usize, u32)| new.iter().any(|c| c.key == *k);
+        let (kept, gone): (Vec<_>, Vec<_>) = built.iter().partition(|k| stays(k));
+        assert!(!kept.is_empty() && !gone.is_empty(), "{built:?}");
+        let back = p.reset_to(Pyramid::layout(new));
+        // Every tile of before handed back, the scenes of those gone with
+        // them, none of those still there.
+        assert_eq!(back.nodes.len(), 200 + 20 + 1);
+        for k in &gone {
+            assert!(back.nodes[k].scene.is_some(), "{k:?}");
+        }
+        assert_eq!(
+            back.nodes.values().filter(|n| n.scene.is_some()).count(),
+            gone.len()
+        );
+        // Those still there drawn until built again.
+        assert_eq!(p.scenes().count(), kept.len());
+        for k in &kept {
+            assert!(p.nodes[k].old && p.nodes[k].scene.is_some(), "{k:?}");
+        }
+        assert_eq!(p.finest, 150);
+        assert_eq!(p.roots, vec![(2, 0)]);
+        let wanted = p.plan(&far, &RULE);
+        assert_eq!(wanted.len(), 1);
+        assert_eq!(
+            p.stats.drawn,
+            [0, 0, 150, 0],
+            "the root of before drawn meanwhile"
+        );
     }
 }

@@ -5560,6 +5560,57 @@ its line now; in OHL-Design, the model's index (kept, the session's or
 made) is its line's after every random command, undo, redo and drag, and
 a copy's stays its line's through the edits meanwhile.
 
+### The frames after a route switch, more of their work off the window's thread, on a country (2026-12-21)
+
+The opening benchmark's route switch on the same country, 13 runs of two
+switches (26) for each build, the builds taken in turns (`bench-fast`),
+the profile on the route worked on as Apply shows it:
+
+| | Before | After |
+|---|---|---|
+| Load | 3.8–15.1 | 4.3–12.8 |
+| Switches whose slowest frame is over 100 ms | 17 | 9 |
+| Their slowest frames | 103–293 ms | 104–171 ms |
+| The chunks' plan or build the slowest part | 3 (90–117 ms) | 1 (35 ms of 104 ms) |
+| Tool windows, menus, the model's tab the slowest part | 6 (101–204 ms) | 0 |
+
+What changed:
+
+- **The chunks' tiles reset** for a new index looked at every tile of the
+  line's layout and freed the layout of before on the window's thread
+  (118–190 ms): it looks only at the tiles built (those kept that are
+  still there at the same level), and the layout of before, the chunks
+  of before and the index they were for are freed off the window's
+  thread (by a thread kept for it, below). Test: a reset keeps the tiles
+  still there, hands back the others, draws the new ones.
+- **The ground's and the drawings' chunks** are built off the window's
+  thread on a large line, as the network's are (the ground's chunk
+  built on it took up to 95 ms). Test: the view settles to the same
+  pictures; the structures', the wires' and the ground's chunks built
+  there.
+- **Threads for the display's pieces** are made by one thread kept for it
+  (a piece's thread started on the window's thread took 117–236 ms in a
+  frame of such a start; the launcher made each in at most 3 ms), and
+  what the display lets go is freed by one thread kept for it instead of
+  a thread each time. The profile's corridors, drawings and parts it
+  replaces are freed there too (up to 85 ms).
+- Spans added: the chunks built taken, the tiles reset and laid out, the
+  tool windows' parts; the opening benchmark says how many frames of a
+  switch are over 100 ms and the longest a thread took to be made.
+
+Not reached: no frame over 100 ms. The 9 left: the LiDAR points streamed
+(81–168 ms in 4), the profile's structures or corridor painted (101–121
+ms in 3), the chunks' solids reset (33 ms of a 104 ms frame), one with
+the 3D view's tab and no part under it (136 ms). None of these does more
+work in those frames than in others (the same parts take 10–50 ms in
+the frames around them): the window's thread waits for a core while the
+ground's pieces, the chunks' indexes and chunks, the profile's parts and
+the LiDAR nodes are made on every core. Tried on the same build, 6 runs
+in turns (load 5–15): the work over every core on 8 of the 10 cores, 1
+switch of 12 over 100 ms (171 ms, the points streamed) instead of 6 of 12
+on every core (125–242 ms), the ground there after 3.01–3.32 s instead of
+2.84–3.30 s; not kept: a change in the core, asked.
+
 ## Turning a country's 3D view (2026-12-18)
 
 The country network above (154 routes, 12 321 structures, 31 029 sections),

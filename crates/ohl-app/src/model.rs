@@ -3287,7 +3287,7 @@ impl Model {
         let whole = part.is_none();
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
-        std::thread::spawn(move || {
+        crate::off_thread::spawn("a case solved", None, move || {
             let on = match (&line, &part) {
                 (Some(l), _) => l,
                 (None, Some(p)) => &p.line,
@@ -3337,7 +3337,7 @@ impl Model {
             if self.catch_up_armed != Some(at) {
                 self.catch_up_armed = Some(at);
                 let (ctx, wait) = (ctx.clone(), settle - since);
-                std::thread::spawn(move || {
+                crate::off_thread::spawn("a frame asked later", None, move || {
                     std::thread::sleep(wait);
                     ctx.request_repaint();
                 });
@@ -3420,7 +3420,7 @@ impl Model {
                 let part = part.clone();
                 let (tx, rx) = std::sync::mpsc::channel();
                 let ctx = ctx.clone();
-                std::thread::spawn(move || {
+                crate::off_thread::spawn("another line solved", None, move || {
                     main.update_on(&line, &library, &dirty, part);
                     let _ = tx.send(OtherSolve { main });
                     ctx.request_repaint();

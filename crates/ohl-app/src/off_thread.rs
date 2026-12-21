@@ -77,25 +77,20 @@ impl<K, T: Send + 'static> Piece<K, T> {
         let ctx = ctx.clone();
         let cancel = Cancel::default();
         let token = cancel.clone();
-        let spawned = std::thread::Builder::new()
-            .name("display piece".into())
-            .stack_size(16 << 20)
-            .spawn(move || {
-                if token.is_set() {
-                    return;
-                }
-                // (Cancelled: nobody waits for it, nothing sent.)
-                if let Some(made) = make(&token) {
-                    // (Nobody waits for it any more: dropped.)
-                    let _ = tx.send(made);
-                    ctx.request_repaint();
-                }
-            });
-        if let Err(e) = spawned {
-            // (No thread: never there; the view keeps what it has. Never
-            // seen; said in the log.)
-            log::warn!("a display piece could not start a thread: {e}");
-        }
+        // (No thread: its sender dropped, the piece never there, made
+        // again by the caller as after a panic. Never seen; said in the
+        // log.)
+        spawn("display piece", Some(16 << 20), move || {
+            if token.is_set() {
+                return;
+            }
+            // (Cancelled: nobody waits for it, nothing sent.)
+            if let Some(made) = make(&token) {
+                // (Nobody waits for it any more: dropped.)
+                let _ = tx.send(made);
+                ctx.request_repaint();
+            }
+        });
         Self { key, rx, cancel }
     }
 
@@ -114,16 +109,106 @@ impl<K, T: Send + 'static> Piece<K, T> {
 /// Lets go of `t` on a thread of its own when the heavy pieces are made
 /// off the window's thread ([`wanted`]): a chunk index of a country takes
 /// 50-120 ms to free. Else here.
+///
+/// One thread kept for it frees them one after another (2026-12-21:
+/// before, a thread made for each, on the window's thread, several
+/// freeing at once).
 pub fn dropped<T: Send + 'static>(t: T) {
     if !wanted() {
         drop(t);
         return;
     }
-    let spawned = std::thread::Builder::new()
-        .name("display piece dropped".into())
-        .spawn(move || drop(t));
-    if let Err(e) = spawned {
-        log::warn!("a thread to free a display piece: {e}");
+    let dropper = DROPPER.get_or_init(|| {
+        let (tx, rx) = channel::<Box<dyn Send>>();
+        let made = std::thread::Builder::new()
+            .name("display pieces dropped".into())
+            .spawn(move || rx.into_iter().for_each(drop));
+        made.is_ok().then_some(tx)
+    });
+    let t: Box<dyn Send> = Box::new(t);
+    match dropper {
+        Some(tx) => {
+            if let Err(back) = tx.send(t) {
+                spawn("display piece dropped", None, move || drop(back.0));
+            }
+        }
+        None => spawn("display piece dropped", None, move || drop(t)),
+    }
+}
+
+/// The thread that frees what [`dropped`] is given; none where it could
+/// not be made.
+static DROPPER: std::sync::OnceLock<Option<std::sync::mpsc::Sender<Box<dyn Send>>>> =
+    std::sync::OnceLock::new();
+
+/// A job to start on a thread of its own ([`spawn`]).
+struct Launch {
+    name: &'static str,
+    stack: Option<usize>,
+    job: Box<dyn FnOnce() + Send>,
+}
+
+/// The thread that starts the others ([`spawn`]); none where it could not
+/// be made.
+static LAUNCHER: std::sync::OnceLock<Option<std::sync::mpsc::Sender<Launch>>> =
+    std::sync::OnceLock::new();
+
+/// The longest a thread took to be made by the launcher, µs (the
+/// benchmarks).
+pub static SLOWEST_START_US: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// `job` run on a thread of its own named `name` (with `stack` bytes of
+/// stack where given), made by a thread kept for it (the launcher): the
+/// window's thread hands it over and goes on, never waiting for a thread
+/// to be made (2026-12-21: on a country, single frames after a route
+/// switch spent 117-236 ms where a piece's thread was started, while the
+/// ground's pieces were made on every core; made by the launcher, a
+/// thread took at most 3 ms). Started at once on this thread where the
+/// launcher could not be made.
+pub fn spawn(name: &'static str, stack: Option<usize>, job: impl FnOnce() + Send + 'static) {
+    let launch = Launch {
+        name,
+        stack,
+        job: Box::new(job),
+    };
+    let launcher = LAUNCHER.get_or_init(|| {
+        let (tx, rx) = channel::<Launch>();
+        let made = std::thread::Builder::new()
+            .name("display launcher".into())
+            .spawn(move || {
+                for l in rx {
+                    let at = std::time::Instant::now();
+                    start(l);
+                    let us = u64::try_from(at.elapsed().as_micros()).unwrap_or(u64::MAX);
+                    SLOWEST_START_US.fetch_max(us, std::sync::atomic::Ordering::Relaxed);
+                }
+            });
+        match made {
+            Ok(_) => Some(tx),
+            Err(e) => {
+                log::warn!("the display's launcher thread: {e}");
+                None
+            }
+        }
+    });
+    match launcher {
+        Some(tx) => {
+            if let Err(back) = tx.send(launch) {
+                start(back.0);
+            }
+        }
+        None => start(launch),
+    }
+}
+
+/// `l` started on a thread of its own.
+fn start(l: Launch) {
+    let mut b = std::thread::Builder::new().name(l.name.into());
+    if let Some(bytes) = l.stack {
+        b = b.stack_size(bytes);
+    }
+    if let Err(e) = b.spawn(l.job) {
+        log::warn!("a thread for a {}: {e}", l.name);
     }
 }
 

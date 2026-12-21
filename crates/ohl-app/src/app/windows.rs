@@ -918,6 +918,7 @@ pub(super) fn tool_windows(
         }
     }
     crate::tools::inventory_ui(ctx, &mut r.inventory, &mut r.hotbar);
+    let part = crate::perf::span("tool windows: editors and tools");
     goto_window(ctx, r);
     cut_window(ctx, r);
     move_window(ctx, r);
@@ -939,10 +940,12 @@ pub(super) fn tool_windows(
         ctx.request_repaint();
     }
     r.string_library_frame(ctx);
+    drop(part);
     {
         let _s = crate::perf::span("tool windows: the LiDAR ground");
         crate::lidar_edit::frame(ctx, r, editor_open);
     }
+    let part = crate::perf::span("tool windows: display, survey, drawings, plans");
     display_window(ctx, r);
     angles_window(ctx, r);
     survey_window(ctx, r);
@@ -974,6 +977,8 @@ pub(super) fn tool_windows(
         }
         w.ui(ctx, &r.model, r.case, r.drawings.settings());
     }
+    drop(part);
+    let part = crate::perf::span("tool windows: stations, measures, settings");
     super::station::station_frame(ctx, r);
     measuring_frame(ctx, r);
     if let Some((path, text)) = r.case_groups.ui(ctx, &r.model)
@@ -1001,6 +1006,8 @@ pub(super) fn tool_windows(
     {
         r.status = Some(note);
     }
+    drop(part);
+    let _part = crate::perf::span("tool windows: backgrounds, working on, checks' windows");
     defaults_window(ctx, r);
     crs_windows(ctx, r);
     if let Some(changed) = r.backgrounds.show(ctx, &r.model) {

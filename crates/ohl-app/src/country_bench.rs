@@ -1583,6 +1583,11 @@ fn country_opening_benchmark() {
             // everything is drawn and solved.
             let over: Option<f64> = var("OHL_BENCH_FRAMES").and_then(|v| v.parse().ok());
             let mut n = 0;
+            // Each part at its slowest over these frames, and the frames
+            // over 100 ms.
+            let mut slowest: std::collections::HashMap<&str, f64> = Default::default();
+            let mut over_100 = 0;
+            crate::off_thread::SLOWEST_START_US.store(0, std::sync::atomic::Ordering::Relaxed);
             loop {
                 let _ = crate::perf::take();
                 let step = Instant::now();
@@ -1590,6 +1595,11 @@ fn country_opening_benchmark() {
                 n += 1;
                 let ms = step.elapsed().as_secs_f64() * 1e3;
                 let parts = crate::perf::take();
+                over_100 += usize::from(ms > 100.0);
+                for (name, d, _) in &parts {
+                    let p = slowest.entry(name).or_default();
+                    *p = p.max(d.as_secs_f64() * 1e3);
+                }
                 if over.is_some_and(|o| ms > o) {
                     println!(
                         "    frame {n} at {:.2} s: {ms:.0} ms: {}",
@@ -1618,6 +1628,22 @@ fn country_opening_benchmark() {
                 said(&mut phases),
                 pieces(&mut h),
                 memory()
+            );
+            let mut slowest: Vec<(&str, f64)> = slowest.into_iter().collect();
+            slowest.sort_by(|a, b| b.1.total_cmp(&a.1));
+            println!(
+                "    {n} frames, {over_100} over 100 ms; a thread made by the launcher in at most \
+                 {:.1} ms; the parts at their slowest: {}",
+                crate::off_thread::SLOWEST_START_US.load(std::sync::atomic::Ordering::Relaxed)
+                    as f64
+                    / 1e3,
+                slowest
+                    .iter()
+                    .filter(|p| p.1 >= 10.0)
+                    .take(40)
+                    .map(|(n, ms)| format!("{n} {ms:.0}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
         }
     }
