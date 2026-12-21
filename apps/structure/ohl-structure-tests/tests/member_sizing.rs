@@ -619,3 +619,146 @@ fn a_load_typed_on_a_member_stays_as_typed() {
         "narrower: less wind"
     );
 }
+
+/// An invented leg in two pieces of 1.5 m, 250 kN down it, its middle held
+/// by a strut along each axis (2.92 m to its foot), with a small push into
+/// both struts; angles from 40 to 100 mm.
+fn held_leg() -> (String, SectionLibrary) {
+    let mut lib = String::from(
+        "format = \"ohl-sections\"\nversion = 1\nname = \"Angles (invented)\"\n\
+         default_material = \"s355\"\n[[material]]\nid = \"s355\"\nname = \"Steel (invented)\"\n\
+         elasticity = \"210 GPa\"\nshear_modulus = \"81 GPa\"\ndensity = \"7850 kg/m3\"\n\
+         yield = \"355 MPa\"\nultimate = \"510 MPa\"\n",
+    );
+    for (b, t) in [
+        (40, 4),
+        (45, 4),
+        (50, 5),
+        (60, 6),
+        (70, 7),
+        (80, 8),
+        (90, 9),
+        (100, 10),
+    ] {
+        lib.push_str(&format!(
+            "[[section]]\nid = \"L{b}x{t}\"\nshape = \"equal_angle\"\nh = \"{b} mm\"\n\
+             t = \"{t} mm\"\nr = \"{} mm\"\n",
+            t + 1
+        ));
+    }
+    let mut text = String::from(
+        "format = \"ohl-structure\"\nversion = 21\nid = \"held-leg\"\n\
+         name = \"Held leg (invented)\"\nkind = \"lattice\"\n[analysis]\nself_weight = false\n",
+    );
+    for (id, at, support) in [
+        ("A", ["0 m", "0 m", "0 m"], "support = \"pinned\"\n"),
+        ("X", ["2.5 m", "0 m", "0 m"], "support = \"pinned\"\n"),
+        ("Y", ["0 m", "2.5 m", "0 m"], "support = \"pinned\"\n"),
+        ("M", ["0 m", "0 m", "1.5 m"], ""),
+        ("C", ["0 m", "0 m", "3 m"], "support = [\"x\", \"y\"]\n"),
+    ] {
+        text.push_str(&format!(
+            "[[node]]\nid = \"{id}\"\npoint = {at:?}\n{support}"
+        ));
+    }
+    for (id, nodes, section, group, class) in [
+        ("low", ["A", "M"], "L90x9", "leg", "leg"),
+        ("high", ["M", "C"], "L90x9", "leg", "leg"),
+        ("SX", ["M", "X"], "L50x5", "strut", "bracing"),
+        ("SY", ["M", "Y"], "L50x5", "strut", "bracing"),
+    ] {
+        text.push_str(&format!(
+            "[[member]]\nid = \"{id}\"\nnodes = {nodes:?}\nsection = \"{section}\"\n\
+             group = \"{group}\"\ndesign = {{ class = \"{class}\", \
+             bolts = {{ diameter = \"16 mm\", count = 4 }} }}\n"
+        ));
+    }
+    text.push_str(
+        "[[load]]\nnode = \"C\"\nforce = [\"0 kN\", \"0 kN\", \"-250 kN\"]\n\
+         [[load]]\nnode = \"M\"\nforce = [\"3 kN\", \"3 kN\", \"0 kN\"]\n",
+    );
+    (text, SectionLibrary::parse(&lib).unwrap())
+}
+
+/// The sizer's answer for `text` with `settings`.
+fn sized_with(text: &str, lib: &SectionLibrary, settings: &Settings) -> sizing::Sizing {
+    let t = StructureType::parse(Path::new("t.ohls"), text).unwrap();
+    let (table, recipes) = own_table(text, lib);
+    let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+    let d = dir();
+    sizing::size(
+        &SizingInput {
+            structure: &t,
+            text,
+            dir: Some(&d),
+            bolts: None,
+            sections: lib,
+            table: &table,
+            recipes: &recipes,
+            cases: &cases,
+            extension: None,
+            settings,
+        },
+        &ohl_core::budget::Budget::new(),
+    )
+    .unwrap()
+}
+
+/// A leg is not given up because its bracing had no section yet
+/// (2026-12-21). The force starts the leg near the end of its list, the
+/// struts start at its lightest; while they are over their own KL/r of 200
+/// they do not hold the leg, whose 3 m are then above L/r 150 with every
+/// section. Before, the leg came to the end of its list there and was left
+/// as it was.
+#[test]
+fn a_leg_waits_for_the_section_of_its_bracing() {
+    let (text, lib) = held_leg();
+    let s = sized_with(&text, &lib, &Settings::default());
+    let of = |name: &str| s.groups.iter().find(|g| g.group.name == name).unwrap();
+    let (leg, strut) = (of("leg"), of("strut"));
+    assert_eq!(strut.basis, sizing::Basis::Passes, "{strut:?}");
+    assert_eq!(leg.basis, sizing::Basis::Passes, "{leg:?}");
+    assert!(s.over_target.is_empty(), "{:?}", s.over_target);
+    // The lightest for the leg with those struts: the next lighter fails.
+    assert!(passes(&s.text, &lib).unwrap());
+    let ids = [
+        "L40x4", "L45x4", "L50x5", "L60x6", "L70x7", "L80x8", "L90x9", "L100x10",
+    ];
+    let at = ids.iter().position(|i| *i == leg.to).unwrap();
+    let lighter = s.text.replace(
+        &format!("section = \"{}\"\ngroup = \"leg\"", ids[at]),
+        &format!("section = \"{}\"\ngroup = \"leg\"", ids[at - 1]),
+    );
+    assert_ne!(lighter, s.text);
+    assert!(!passes(&lighter, &lib).unwrap_or(false));
+}
+
+/// With struts kept too slender to hold it no section holds the leg: given
+/// up, and the reason names the limit, its value, the member and the struts
+/// that may not count.
+#[test]
+fn a_leg_given_up_says_which_limit_and_what_holds_it() {
+    let (text, lib) = held_leg();
+    let s = sized_with(
+        &text,
+        &lib,
+        &Settings {
+            keep: vec!["strut".into()],
+            ..Settings::default()
+        },
+    );
+    let leg = s.groups.iter().find(|g| g.group.name == "leg").unwrap();
+    assert_eq!(leg.basis, sizing::Basis::Left, "{leg:?}");
+    assert_eq!(leg.to, "L90x9");
+    for part in [
+        "the other groups as chosen",
+        "L100x10, member ",
+        "L/r, the slenderness of a leg",
+        "above 150",
+        "at M by SX (over a limit itself, so it may not count: KL/r",
+        "above 200",
+        "SY (over a limit itself",
+    ] {
+        assert!(leg.why.contains(part), "{part}: {}", leg.why);
+    }
+}

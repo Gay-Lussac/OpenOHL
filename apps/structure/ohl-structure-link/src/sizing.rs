@@ -1387,9 +1387,108 @@ struct Pick {
     bolts_govern: Vec<Option<String>>,
 }
 
+/// The most times the groups nothing passed for are tried again in a round
+/// with the other groups as chosen by then ([`pick`]).
+const MAX_AGAIN: usize = 3;
+
+/// Why no section of a group meets the code's limits: the nearest one.
+struct Over {
+    /// The largest share of a limit its members take.
+    usage: f64,
+    /// The section, the member, the limit and what holds the member.
+    words: String,
+}
+
+/// The limit most broken of the members `members` of `model` (`broken`: by
+/// member, compression limits only where compressed; `limits`: all): which
+/// member, which limit, its value and what holds the member at its two
+/// joints — a slenderness runs on past a joint whose bracing a code does
+/// not count, so a holding member over a limit of its own is said.
+fn over(
+    model: &Model,
+    members: &[usize],
+    broken: &HashMap<usize, Vec<Limit>>,
+    limits: &Limits,
+    section: &str,
+) -> Option<Over> {
+    let worst = members
+        .iter()
+        .filter_map(|k| broken.get(k))
+        .flatten()
+        .max_by(|a, b| a.usage().total_cmp(&b.usage()))?;
+    let k = worst.member;
+    let id = |k: usize| model.members[k].id.as_str();
+    let mut words = format!("{section}, member {}: {}", id(k), worst.words());
+    // A bound from above is a slenderness or a flat width; what holds the
+    // member says something of the first only, the one that holds for a
+    // member compressed.
+    let bracing = ohl_structures_fe::bracing::bracing(model);
+    if worst.compression
+        && worst.maximum.is_some()
+        && let Some((run, (from, to))) = bracing.of(k)
+    {
+        let mut at_ends = Vec::new();
+        for p in &run.points {
+            let end = (p.at - from).abs() < 1e-6 || (p.at - to).abs() < 1e-6;
+            let Some(j) = p.joint.filter(|_| end) else {
+                continue;
+            };
+            let mut by: Vec<String> = p
+                .restraints
+                .iter()
+                .filter_map(|r| r.member)
+                .map(|m| {
+                    let own = match limits {
+                        Limits::Given { limits, .. } => limits
+                            .iter()
+                            .filter(|l| l.member == m && l.compression && l.broken())
+                            .max_by(|a, b| a.usage().total_cmp(&b.usage())),
+                        Limits::Unknown(_) => None,
+                    };
+                    match own {
+                        Some(l) => format!(
+                            "{} (over a limit itself, so it may not count: {})",
+                            id(m),
+                            l.words()
+                        ),
+                        None => id(m).to_owned(),
+                    }
+                })
+                .collect();
+            by.dedup();
+            let more = by.len().saturating_sub(4);
+            by.truncate(4);
+            let mut held = if by.is_empty() {
+                if p.support { "a support" } else { "nothing" }.to_owned()
+            } else {
+                by.join(", ")
+            };
+            if more > 0 {
+                held.push_str(&format!(" and {more} more"));
+            }
+            at_ends.push(format!("at {} by {held}", model.nodes[j].id));
+        }
+        if !at_ends.is_empty() {
+            words.push_str(&format!("; held {}", at_ends.join(", ")));
+        }
+    }
+    Some(Over {
+        usage: worst.usage(),
+        words,
+    })
+}
+
 /// Per group the lightest candidate passing with the forces `f` (`index`:
 /// the model's member places of each group's members; `rules`: the
 /// detailing practice's).
+///
+/// The groups are tried together, each going up its list, and what one
+/// passes with hangs on the others: a leg's buckling length runs past a
+/// joint whose bracing is over its own slenderness limit. A group that came
+/// to the end of its list while another still had a section it did not keep
+/// is therefore tried again from its lightest, the others as chosen, and
+/// given up only when nothing passes with them (2026-12-21; at most
+/// [`MAX_AGAIN`] times a round).
 #[allow(clippy::too_many_arguments)]
 fn pick(
     input: &SizingInput,
@@ -1457,8 +1556,15 @@ fn pick(
             pointer[g] = pointer[g].max(at);
         }
     }
+    let first = pointer.clone();
     let mut trials = 0;
     let mut limits_note = None;
+    // Per group the nearest to the code's limits of the sections over
+    // them; the groups' sections in each trial that refused one of its own
+    // (since it was last started); how often groups were tried again.
+    let mut nearest: Vec<Option<Over>> = (0..n).map(|_| None).collect();
+    let mut refused_with: Vec<Vec<std::rc::Rc<Vec<String>>>> = vec![Vec::new(); n];
+    let mut again = 0;
     loop {
         if cancelled(budget) {
             return Err("cancelled".into());
@@ -1469,7 +1575,37 @@ fn pick(
             })
             .collect();
         if trying.is_empty() {
-            break;
+            // What each group has now, given up or not.
+            let now: Vec<Option<&str>> = (0..n)
+                .map(|g| {
+                    let l = lists[g].as_ref()?;
+                    let i = done[g].or(no_fit[g]).or(best[g].map(|b| b.1));
+                    Some(i.map_or(current[g].as_str(), |i| l[i].id.as_str()))
+                })
+                .collect();
+            let retry: Vec<usize> = (0..n)
+                .filter(|&g| {
+                    open[g]
+                        && done[g].is_none()
+                        && bolt_blocked[g].is_none()
+                        && refused_with[g]
+                            .iter()
+                            .any(|c| (0..n).any(|h| h != g && now[h].is_some_and(|id| c[h] != id)))
+                })
+                .collect();
+            if retry.is_empty() || again == MAX_AGAIN {
+                break;
+            }
+            again += 1;
+            for g in retry {
+                pointer[g] = first[g];
+                no_fit[g] = None;
+                at_one[g] = None;
+                best[g] = None;
+                nearest[g] = None;
+                refused_with[g].clear();
+            }
+            continue;
         }
         progress(&format!(
             "trial {}: {} group(s) still open",
@@ -1480,9 +1616,14 @@ fn pick(
             .map(|g| match (&lists[g], done[g]) {
                 (Some(l), Some(i)) => l[i].id.clone(),
                 (Some(l), None) if pointer[g] < l.len() => l[pointer[g]].id.clone(),
+                // At the end of its list: what it would be left with.
+                (Some(l), None) => no_fit[g]
+                    .or(best[g].map(|b| b.1))
+                    .map_or_else(|| current[g].clone(), |i| l[i].id.clone()),
                 _ => current[g].clone(),
             })
             .collect();
+        let choice = std::rc::Rc::new(choice);
         let (text, _) = with_choice(
             doc,
             groups,
@@ -1642,6 +1783,13 @@ fn pick(
             if ok_usage && ok_limits && ok_fit {
                 done[g] = Some(pointer[g]);
             } else {
+                refused_with[g].push(choice.clone());
+                if !ok_limits
+                    && let Some(o) = over(&model, &index[g], &broken, &limits, &choice[g])
+                    && nearest[g].as_ref().is_none_or(|b| o.usage < b.usage)
+                {
+                    nearest[g] = Some(o);
+                }
                 pointer[g] += 1;
             }
         }
@@ -1694,9 +1842,16 @@ fn pick(
                 );
             }
             (None, None, None) => {
-                why[g] =
-                    "no section of its family meets the code's limits with a usage: left as it is"
-                        .into();
+                why[g] = match &nearest[g] {
+                    Some(o) => format!(
+                        "no section of its family meets the code's limits, the other groups as \
+                         chosen: left as it is; the nearest: {}",
+                        o.words
+                    ),
+                    None => {
+                        "no section of its family has a usage in any case: left as it is".to_owned()
+                    }
+                };
             }
         }
         if let Some(i) = no_fit[g]

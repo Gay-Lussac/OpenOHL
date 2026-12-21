@@ -209,6 +209,13 @@ its own beside `ohl-structure-report` and `ohl-structure-layout`.
 - A group no section of its family passes at the target gets the one
   using least among those meeting the limits, said in its row (choose
   another family or arrangement).
+- A group no section of its family meets the code's limits for is left as
+  it is. Its row says which member is over, which limit, by how much, and
+  which members hold it at its two joints. A holding member *over a limit
+  itself* does not count for the code: give that one a heavier section or
+  a shorter length first. The group is given up only with the bracing as
+  finally chosen
+  ([theory](../theory/member-sizing.md#a-leg-and-its-bracing)).
 - Pieces of one member line of one section (a leg split at its joints)
   are one part for the joint fit: their ends there hold no bolts.
 - At level 4 the joints' details were laid out for the old sections: lay

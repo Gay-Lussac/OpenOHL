@@ -698,14 +698,21 @@ fn design_basis(h: &mut String, input: &ReportInput) {
 /// rows there), the members' surface loads as one row a case (2026-12-21).
 fn loads_table(h: &mut String, input: &ReportInput) {
     use ohl_structure_loads::At;
+    /// The rows of the table at one place of a case, together.
+    #[derive(Default)]
+    struct Sum {
+        force: [f64; 3],
+        moment: [f64; 3],
+        rows: usize,
+        missing: usize,
+    }
     h.push_str(
         "<h2>Loads per point</h2>\n<table><tr><th>Case</th><th>At</th><th>Right kN</th>\
          <th>Ahead kN</th><th>Down kN</th><th>M<sub>x</sub>; M<sub>y</sub>; M<sub>z</sub> kN·m</th>\
          <th>Rows</th><th>Without a value</th></tr>\n",
     );
     for c in &input.run.cases {
-        let mut at: std::collections::BTreeMap<(u8, &str), ([f64; 3], [f64; 3], usize, usize)> =
-            Default::default();
+        let mut at: std::collections::BTreeMap<(u8, &str), Sum> = Default::default();
         for r in input.table.case(&c.name) {
             let key = match r.at {
                 At::Point => (0, r.label.as_str()),
@@ -714,13 +721,19 @@ fn loads_table(h: &mut String, input: &ReportInput) {
             };
             let e = at.entry(key).or_default();
             for k in 0..3 {
-                e.0[k] += r.force[k];
-                e.1[k] += r.moment[k];
+                e.force[k] += r.force[k];
+                e.moment[k] += r.moment[k];
             }
-            e.2 += 1;
-            e.3 += usize::from(r.missing.is_some());
+            e.rows += 1;
+            e.missing += usize::from(r.missing.is_some());
         }
-        for ((kind, label), (f, m, rows, missing)) in at {
+        for ((kind, label), sum) in at {
+            let Sum {
+                force: f,
+                moment: m,
+                rows,
+                missing,
+            } = sum;
             let what = match kind {
                 0 => format!("point {label}"),
                 1 => format!("joint {label}"),
